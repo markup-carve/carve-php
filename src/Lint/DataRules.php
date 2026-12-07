@@ -11,9 +11,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
-use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Generated\LintRules;
-use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Resolve\PlainText;
@@ -58,42 +56,6 @@ final class DataRules
         'thematic-break-spelling' => 'lead',
         'description-separator-below-content-column' => 'text',
     ];
-
-    /**
-     * Byte-mode fallback for patterns that gained Unicode whitespace matching.
-     *
-     * @var array<string, string>
-     */
-    private static array $bytePatterns = [];
-
-    /**
-     * @var array<string, array<int, mixed>> The plan of `run` for each set of active rules (`activeKey`).
-     */
-    private static array $plans = [];
-
-    /**
-     * One interpreter for every run, so the compiled `when` closures, which hold it, are made once per process.
-     */
-    private static ?self $interpreter = null;
-
-    private static ?bool $markerOnlyWildcardInlineLookup = null;
-
-    private static function markerOnlyWildcardInlineLookup(): bool
-    {
-        if (self::$markerOnlyWildcardInlineLookup !== null) {
-            return self::$markerOnlyWildcardInlineLookup;
-        }
-        foreach (DataRulePlan::rules() as $rule) {
-            $blocks = [];
-            $inline = [];
-            DataRulePlan::lookupTypes($rule, $blocks, $inline);
-            if (isset($inline['*']) && $rule['id'] !== 'block-marker-as-text') {
-                return self::$markerOnlyWildcardInlineLookup = false;
-            }
-        }
-
-        return self::$markerOnlyWildcardInlineLookup = true;
-    }
 
     /**
      * @var array<string, mixed>
@@ -170,7 +132,7 @@ final class DataRules
      */
     public static function attributesActive(Context $context): bool
     {
-        foreach (DataRulePlan::attributeRules() as $rule) {
+        foreach (DataRuleSet::shared()->attributeRules as $rule) {
             if ($context->activeRule($rule['id'])) {
                 return true;
             }
@@ -188,21 +150,38 @@ final class DataRules
             return;
         }
         $rules = [];
-        foreach (DataRulePlan::attributeRules() as $rule) {
+        foreach (DataRuleSet::shared()->attributeRules as $rule) {
             if ($context->activeRule($rule['id'])) {
                 $rules[] = $rule;
             }
         }
-        $self = self::$interpreter ??= new self($context);
-        $self->context = $context;
-        foreach (DataAttributes::records($context) as $record) {
-            foreach ($rules as $rule) {
-                if ($rule['types'] === null || in_array($record->owner->type, $rule['types'], true)) {
-                    $self->apply($rule, $record);
+        $self = new self($context);
+        try {
+            foreach (DataAttributes::records($context) as $record) {
+                foreach ($rules as $rule) {
+                    if ($rule['types'] === null || in_array($record->owner->type, $rule['types'], true)) {
+                        $self->apply($rule, $record);
+                    }
                 }
             }
+        } finally {
+            $self->release();
         }
-        unset($self->context);
+    }
+
+    /**
+     * Drops the compiled closures, which are bound to this interpreter, so it is freed without the cycle collector.
+     */
+    private function release(): void
+    {
+        $this->compiledWhen = [];
+        $this->compiledReport = [];
+        $this->compiledKeys = [];
+        $this->keyShapes = [];
+        $this->generatedRuleCache = [];
+        $this->generatedExprs = [];
+        $this->generatedReportLoaded = [];
+        $this->generatedActiveRule = '';
     }
 
     /**
@@ -303,6 +282,16 @@ final class DataRules
     }
 
     /**
+     * @param string $type
+     *
+     * @return array{0: list<array{0: bool, 1: list<string>}>, 1: list<list<string>>}
+     */
+    private function nodePlan(string $type): array
+    {
+        return $this->context->dataPlan?->nodePlan($type) ?? [[], []];
+    }
+
+    /**
      * The fields of a node the active rules name, copied in AST JSON form; nothing else of the node is converted.
      *
      * @return array<string, mixed>
@@ -310,7 +299,7 @@ final class DataRules
     private function nodeData(Node $node): array
     {
         $type = $node->type()->value;
-        [$plan, $itemPlan] = DataRulePlan::nodePlan($type);
+        [$plan, $itemPlan] = $this->nodePlan($type);
         $out = [];
         foreach ($plan as [$children, $parts]) {
             if ($children) {
@@ -420,47 +409,34 @@ final class DataRules
 
     public static function run(Context $context): void
     {
-        if (DataRulePlan::rules() === []) {
+        $plan = $context->dataPlan;
+        if ($plan === null || DataRuleSet::shared()->rules === []) {
             return;
         }
-        /**
-         * @var array{line: list<Rule>, block: list<Rule>, inline: list<Rule>} $byKind
-         * @var array<string, array{
-         *     leafs: array<string, true>|null, shapes: array<string, true>|null, texts: list<array{0: string, 1: string, 2: string}>,
-         * }> $lineFilters
-         * @var list<array{0: string, 1: list<mixed>|null, 2: array<string, true>, 3: array<string, true>}> $lookupDemand
-         * @var array<string, bool> $lookupRules
-         * @var array{inline: array<string, list<Rule>>, block: array<string, list<Rule>>} $typedRules
-         * @var array{inline: list<Rule>, block: list<Rule>} $untypedRules
-         * @var array<string, true> $typedBlocks
-         * @var list<array{id: string, parents: array<string, true>|null, itemOwners: array<string, true>|null}> $genericBlocks
-         * @var array<int|string, true> $verbatimLeaves
-         * @var array<string, array<string, true>|null> $typedBlockParents
-         */
-        [
-            $byKind, $lineFilters, $lookupDemand, $lookupRules,
-            $typedRules, $untypedRules, $typedBlocks, $genericBlocks, $verbatimLeaves, $typedBlockParents,
-        ] = self::$plans[DataRulePlan::activeKey($context)] ??= DataRulePlan::plan($context);
+        $run = $plan->run($context);
+        $byKind = $run->byKind;
+        $typedRules = $run->typedRules;
+        $untypedRules = $run->untypedRules;
+        $genericBlocks = $run->genericBlocks;
         $absentRule = self::absentRules($context);
-        [$needBlocks, $needInline] = self::lookupNeeds($context, $lookupDemand, $absentRule);
+        [$needBlocks, $needInline] = self::lookupNeeds($context, $run->lookupDemand, $absentRule);
         $plainTableCellGate = self::plainTableCellGate($needBlocks, $genericBlocks, $typedRules);
         self::trimWildcardInline($context, $byKind, $needInline);
         $textRunNeedles = self::textRunNeedles($needInline, $untypedRules, $typedRules);
-        $self = self::$interpreter ??= new self($context);
-        $self->context = $context;
+        $self = new self($context);
         $state = new DataRunState(
             $self,
             $context,
             $typedRules,
             $untypedRules,
-            $lookupRules,
-            $typedBlockParents,
+            $run->lookupRules,
+            $run->typedBlockParents,
             $genericBlocks,
             $needBlocks,
             $needInline,
             $plainTableCellGate,
             $absentRule,
-            self::deferredRules($typedRules, $untypedRules, $lookupRules),
+            self::deferredRules($typedRules, $untypedRules, $run->lookupRules),
         );
         $model = new DataModel(
             $context,
@@ -473,7 +449,11 @@ final class DataRules
             $textRunNeedles,
             $plainTableCellGate,
         );
-        $self->finishRun($context, $model, $state, $byKind, $lineFilters, $verbatimLeaves);
+        try {
+            $self->finishRun($context, $model, $state, $byKind, $run->lineFilters, $run->verbatimLeaves);
+        } finally {
+            $self->release();
+        }
     }
 
     /**
@@ -912,7 +892,7 @@ final class DataRules
     {
         $textRunNeedles = '';
         // Wildcard inline lookups index nodes only; the block-marker rule cannot consume a text run.
-        $wildcardTextRunLookup = isset($needInline['*']) && !self::markerOnlyWildcardInlineLookup();
+        $wildcardTextRunLookup = isset($needInline['*']) && !DataRuleSet::shared()->markerOnlyWildcardInlineLookup();
         if (!$wildcardTextRunLookup && !isset($needInline['text_run']) && $untypedRules['inline'] === []) {
             foreach ($typedRules['inline']['text_run'] ?? [] as $rule) {
                 $literal = null;
@@ -1163,8 +1143,9 @@ final class DataRules
     private static function matchOne(string $pattern, string $value, mixed &$parts, int $flags): int|false
     {
         $found = preg_match($pattern, $value, $parts, $flags);
-        if ($found === false && preg_last_error() === PREG_BAD_UTF8_ERROR && isset(self::$bytePatterns[$pattern])) {
-            return preg_match(self::$bytePatterns[$pattern], $value, $parts, $flags);
+        $bytes = $found === false && preg_last_error() === PREG_BAD_UTF8_ERROR ? RegexDialect::bytes($pattern) : null;
+        if ($bytes !== null) {
+            return preg_match($bytes, $value, $parts, $flags);
         }
         if ($found === false && preg_last_error() === PREG_JIT_STACKLIMIT_ERROR) {
             $jit = ini_set('pcre.jit', '0');
@@ -1190,8 +1171,9 @@ final class DataRules
     {
         $flags = PREG_SET_ORDER | PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL;
         $found = preg_match_all($pattern, $value, $matches, $flags);
-        if ($found === false && preg_last_error() === PREG_BAD_UTF8_ERROR && isset(self::$bytePatterns[$pattern])) {
-            preg_match_all(self::$bytePatterns[$pattern], $value, $matches, $flags);
+        $bytes = $found === false && preg_last_error() === PREG_BAD_UTF8_ERROR ? RegexDialect::bytes($pattern) : null;
+        if ($bytes !== null) {
+            preg_match_all($bytes, $value, $matches, $flags);
 
             return;
         }
@@ -1218,75 +1200,7 @@ final class DataRules
 
     public static function pattern(string $source, string $flags = ''): string
     {
-        static $cache = [];
-        // ECMAScript's whitespace class includes FEFF and excludes NEL and the obsolete Mongolian vowel separator.
-        $whitespace = '\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}'
-            . '\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}';
-        $key = $flags . "\0" . $source;
-        if (isset($cache[$key])) {
-            return $cache[$key];
-        }
-        if (str_contains($source, '\\u{')) {
-            $source = str_replace('\\u{', '\\x{', $source);
-        }
-        $originalUnicode = str_contains($flags, 'u') || str_contains($source, '\\p{') || str_contains($source, '\\x{');
-
-        $escaped = '';
-        $byteEscaped = '';
-        $slashes = 0;
-        $inClass = false;
-        $translated = false;
-        for ($i = 0, $length = strlen($source); $i < $length; $i++) {
-            $char = $source[$i];
-            $pair = substr($source, $i, 6);
-            if ($char === '[' && ($pair === '[\\s\\S]' || $pair === '[\\S\\s]') && $slashes % 2 === 0) {
-                // The complementary pair means any character, including the characters where PCRE and JS disagree.
-                $escaped .= $pair;
-                $byteEscaped .= $pair;
-                $i += 5;
-                $slashes = 0;
-
-                continue;
-            }
-            if ($char === '\\' && $slashes % 2 === 0 && ($source[$i + 1] ?? '') === 's') {
-                $escaped .= $inClass ? $whitespace : '[' . $whitespace . ']';
-                $byteEscaped .= '\\s';
-                $translated = true;
-                $i++;
-                $slashes = 0;
-
-                continue;
-            }
-            if ($char === '\\' && $slashes % 2 === 0 && ($source[$i + 1] ?? '') === 'S' && !$inClass) {
-                $escaped .= '[^' . $whitespace . ']';
-                $byteEscaped .= '\\S';
-                $translated = true;
-                $i++;
-                $slashes = 0;
-
-                continue;
-            }
-            if ($slashes % 2 === 0 && ($char === '[' || $char === ']')) {
-                $inClass = $char === '[';
-            }
-            if ($char === '~' && $slashes % 2 === 0) {
-                $escaped .= '\\';
-                $byteEscaped .= '\\';
-            }
-            $escaped .= $char;
-            $byteEscaped .= $char;
-            $slashes = $char === '\\' ? $slashes + 1 : 0;
-        }
-
-        if (!str_contains($flags, 'u') && ($originalUnicode || $translated)) {
-            $flags .= 'u';
-        }
-        $pattern = '~' . $escaped . '~' . $flags;
-        if ($translated && !$originalUnicode) {
-            self::$bytePatterns[$pattern] = '~' . $byteEscaped . '~' . str_replace('u', '', $flags);
-        }
-
-        return $cache[$key] = $pattern;
+        return RegexDialect::pattern($source, $flags);
     }
 
     /**
@@ -1814,9 +1728,7 @@ final class DataRules
             return $value;
         }
         if (is_string($value)) {
-            $fromData = DataRulePlan::data()[$value] ?? null;
-
-            return is_array($fromData) ? $fromData : [];
+            return DataRuleSet::shared()->sets[$value] ?? [];
         }
 
         return [];
@@ -2130,29 +2042,6 @@ final class DataRules
     }
 
     /**
-     * Each name a catalog row registers, its own or that of a node it brings, with whether it counts as marked `ids`.
-     *
-     * @return array<string, bool>
-     */
-    private static function catalogNames(): array
-    {
-        static $names = null;
-        if ($names === null) {
-            // A row's own mark wins over that of a row that also registers it (`carve.term` beside `carve.glossary`).
-            $names = Tables::EXTENSION_ROWS;
-            foreach (Tables::EXTENSION_ROWS as $row => $ids) {
-                foreach (Standard::definitions($row) ?? [] as $definition) {
-                    if (!isset(Tables::EXTENSION_ROWS[$definition->name])) {
-                        $names[$definition->name] = ($names[$definition->name] ?? false) || $ids;
-                    }
-                }
-            }
-        }
-
-        return $names;
-    }
-
-    /**
      * C2-X-079: the registered extensions that generate ids. A catalog row counts where it is marked `ids`; a
      * definition whose name no catalog row registers is a host extension and counts too.
      *
@@ -2171,7 +2060,7 @@ final class DataRules
             if ($name === null) {
                 continue;
             }
-            if (self::catalogNames()[$name] ?? true) {
+            if (DataRuleSet::shared()->catalogNames()[$name] ?? true) {
                 $out[] = $name;
             }
         }

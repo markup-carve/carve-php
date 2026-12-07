@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['e9adb08f24f5627f'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['e9adb08f24f5627f'] = function (stdClass $record) : mixed {
         if (self::truthy((($record->leaf ?? null) === ('paragraph'))) === false) {
             return false;
         }

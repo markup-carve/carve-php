@@ -10,10 +10,10 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['f47f84805dad6fe6'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['f47f84805dad6fe6'] = function (stdClass $record) : mixed {
         return $this->field('text', $record);
     };
-    $functions['c795dcb0856bfac7'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['c795dcb0856bfac7'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = self::sliceValue($this->field('text', $record), (self::integer($this->groups['b'][0] ?? null) - self::integer($record->start ?? null)), (self::integer($this->groups['b'][1] ?? null) - self::integer($record->start ?? null)), true);
         if (!is_string($a)) {
@@ -63,7 +63,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['d90c1ce9ec76b268'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['d90c1ce9ec76b268'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = self::sliceValue($this->field('text', $record), (self::integer($this->groups['name'][0] ?? null) - self::integer($record->start ?? null)), (self::integer($this->groups['name'][1] ?? null) - self::integer($record->start ?? null)), true);
         if (!is_string($a)) {
@@ -113,22 +113,22 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['a623a6334a361a87'] = function (stdClass $record) use (&$functions): mixed {
-        if (self::truthy((!self::truthy($functions['c795dcb0856bfac7']($record)))) === false) {
+    $functions['a623a6334a361a87'] = function (stdClass $record) : mixed {
+        if (self::truthy((!self::truthy($this->generatedRuleCache['inline sigil-after-letter']['c795dcb0856bfac7']($record)))) === false) {
             return false;
         }
         if (self::truthy(((self::sliceValue($this->field('text', $record), (self::integer($this->groups['next'][0] ?? null) - self::integer($record->start ?? null)), (self::integer($this->groups['next'][1] ?? null) - self::integer($record->start ?? null)), true)) === (''))) === false) {
             return false;
         }
-        if (self::truthy($functions['d90c1ce9ec76b268']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['inline sigil-after-letter']['d90c1ce9ec76b268']($record)) === false) {
             return false;
         }
         return true;
     };
-    $functions['02c25c5fbd81e6b4'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['02c25c5fbd81e6b4'] = function (stdClass $record) : mixed {
         return $this->groups['s'][0] ?? null;
     };
-    $functions['4a30cc7e4ee7d954'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['4a30cc7e4ee7d954'] = function (stdClass $record) : mixed {
         return $this->groups['s'][1] ?? null;
     };
 

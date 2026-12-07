@@ -10,25 +10,25 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['2d89181080a21a6a'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['2d89181080a21a6a'] = function (stdClass $record) : mixed {
         return self::truthy((!self::truthy(in_array($this->simpleRelatedField($record, 'item', 'type'), self::set(array (
   0 => 'comment',
   1 => 'comment_block',
 )), true)))) ? $this->field('item.ancestor_ids.0', $record) : false;
     };
-    $functions['e6a198134990690d'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['e6a198134990690d'] = function (stdClass $record) : mixed {
         return !self::truthy(in_array($this->simpleRelatedField($record, 'item', 'type'), self::set(array (
   0 => 'comment',
   1 => 'comment_block',
 )), true));
     };
-    $functions['bf71ac3a0fd78c5c'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['bf71ac3a0fd78c5c'] = function (stdClass $record) : mixed {
         return $this->field('item.ancestor_ids.0', $record);
     };
-    $functions['e23a4bbbd310e92c'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['e23a4bbbd310e92c'] = function (stdClass $record) : mixed {
         return $this->simpleRelatedField($record, 'item', 'start');
     };
-    $functions['f51ef21a6e9def24'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['f51ef21a6e9def24'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -78,10 +78,10 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => $this->field('item.ancestor_ids.0', $itemRecord);
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['4b334045c3d9bcaa'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['4b334045c3d9bcaa'] = function (stdClass $record) : mixed {
         return $this->simpleRelatedField($record, 'item', 'identity');
     };
-    $functions['14b0a22008dd146c'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['14b0a22008dd146c'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -105,8 +105,8 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => $this->field('item.ancestor_ids.0', $itemRecord);
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['d74762339d7f14dd'] = function (stdClass $record) use (&$functions): mixed {
-        $list = $functions['14b0a22008dd146c']($record);
+    $functions['d74762339d7f14dd'] = function (stdClass $record) : mixed {
+        $list = $this->generatedRuleCache['block tight-list-item-with-blank-line']['14b0a22008dd146c']($record);
         if (!is_array($list)) {
             return false;
         }
@@ -121,28 +121,28 @@ return function (): array {
 
         return false;
     };
-    $functions['3ab3b2364195dae9'] = function (stdClass $record) use (&$functions): mixed {
-        return self::truthy((self::truthy((($this->field('item.parent.type', $record)) === ('list_item'))) && self::truthy(self::compareValue('gt', $this->field('item.layout.blankLinesAfter', $record), 0)) && self::truthy(self::compareValue('ge', $functions['f51ef21a6e9def24']($record), 0)) && self::truthy($functions['d74762339d7f14dd']($record)))) ? $this->field('item.ancestor_ids.1', $record) : false;
+    $functions['3ab3b2364195dae9'] = function (stdClass $record) : mixed {
+        return self::truthy((self::truthy((($this->field('item.parent.type', $record)) === ('list_item'))) && self::truthy(self::compareValue('gt', $this->field('item.layout.blankLinesAfter', $record), 0)) && self::truthy(self::compareValue('ge', $this->generatedRuleCache['block tight-list-item-with-blank-line']['f51ef21a6e9def24']($record), 0)) && self::truthy($this->generatedRuleCache['block tight-list-item-with-blank-line']['d74762339d7f14dd']($record)))) ? $this->field('item.ancestor_ids.1', $record) : false;
     };
-    $functions['9f45fdf0fd01fd92'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['9f45fdf0fd01fd92'] = function (stdClass $record) : mixed {
         if (self::truthy((($this->field('item.parent.type', $record)) === ('list_item'))) === false) {
             return false;
         }
         if (self::truthy(self::compareValue('gt', $this->field('item.layout.blankLinesAfter', $record), 0)) === false) {
             return false;
         }
-        if (self::truthy(self::compareValue('ge', $functions['f51ef21a6e9def24']($record), 0)) === false) {
+        if (self::truthy(self::compareValue('ge', $this->generatedRuleCache['block tight-list-item-with-blank-line']['f51ef21a6e9def24']($record), 0)) === false) {
             return false;
         }
-        if (self::truthy($functions['d74762339d7f14dd']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['block tight-list-item-with-blank-line']['d74762339d7f14dd']($record)) === false) {
             return false;
         }
         return true;
     };
-    $functions['1ce69998680fe2c5'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['1ce69998680fe2c5'] = function (stdClass $record) : mixed {
         return $this->field('item.ancestor_ids.1', $record);
     };
-    $functions['1c7e46d74861eff4'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['1c7e46d74861eff4'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -287,11 +287,11 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => $itemRecord->identity ?? null;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['5bfdc3a0cb25cc35'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['5bfdc3a0cb25cc35'] = function (stdClass $record) : mixed {
         if (self::truthy((($this->field('node.spacing', $record)) === ('tight'))) === false) {
             return false;
         }
-        if (self::truthy(self::compareValue('ge', $functions['1c7e46d74861eff4']($record), 0)) === false) {
+        if (self::truthy(self::compareValue('ge', $this->generatedRuleCache['block tight-list-item-with-blank-line']['1c7e46d74861eff4']($record), 0)) === false) {
             return false;
         }
         return true;

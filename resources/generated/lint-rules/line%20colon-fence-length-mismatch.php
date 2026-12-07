@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['ebf783913cf8e491'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['ebf783913cf8e491'] = function (stdClass $record) : mixed {
         if (self::truthy(self::startsValue($record->body ?? null, ':::')) === false) {
             return false;
         }

@@ -10,10 +10,10 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['f47f84805dad6fe6'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['f47f84805dad6fe6'] = function (stdClass $record) : mixed {
         return $this->field('text', $record);
     };
-    $functions['16521d962bbcf3f3'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['16521d962bbcf3f3'] = function (stdClass $record) : mixed {
         $a = (self::integer($this->groups['pair'][1] ?? null) - self::integer($record->start ?? null));
         $b = 1;
         if ((is_float($a) && is_nan($a))) {
@@ -24,9 +24,9 @@ return function (): array {
         $sum += self::integer(1);
         return $sum;
     };
-    $functions['4b1a7b896499bfb8'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['4b1a7b896499bfb8'] = function (stdClass $record) : mixed {
         static $pattern = null;
-        $a = self::sliceValue($this->field('text', $record), (self::integer($this->groups['pair'][1] ?? null) - self::integer($record->start ?? null)), $functions['16521d962bbcf3f3']($record), true);
+        $a = self::sliceValue($this->field('text', $record), (self::integer($this->groups['pair'][1] ?? null) - self::integer($record->start ?? null)), $this->generatedRuleCache['inline djot-intraword-underscore']['16521d962bbcf3f3']($record), true);
         if (!is_string($a)) {
             return false;
         }
@@ -82,10 +82,10 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['cc34ac06060c5f3a'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['cc34ac06060c5f3a'] = function (stdClass $record) : mixed {
         return $this->groups['pair'][0] ?? null;
     };
-    $functions['4e50f203f13666b4'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['4e50f203f13666b4'] = function (stdClass $record) : mixed {
         return $this->groups['pair'][1] ?? null;
     };
 

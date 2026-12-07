@@ -10,13 +10,13 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['c0272f3f7e6e1328'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['c0272f3f7e6e1328'] = function (stdClass $record) : mixed {
         return $record->start ?? null;
     };
-    $functions['13af0cbd5130fa68'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['13af0cbd5130fa68'] = function (stdClass $record) : mixed {
         return $record->end ?? null;
     };
-    $functions['c058c1ff52984f66'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['c058c1ff52984f66'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {
@@ -31,16 +31,16 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['562cb5ac03112400'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['562cb5ac03112400'] = function (stdClass $record) : mixed {
         if (self::truthy((($record->type ?? null) === ('emphasis'))) === false) {
             return false;
         }
-        if (self::truthy($functions['c058c1ff52984f66']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['inline comment-shaped-emphasis']['c058c1ff52984f66']($record)) === false) {
             return false;
         }
         return true;
     };
-    $functions['549ef98db4862677'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['549ef98db4862677'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {
@@ -55,11 +55,11 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['de300edcba32bf6a'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['de300edcba32bf6a'] = function (stdClass $record) : mixed {
         if (self::truthy((($record->type ?? null) === ('strong'))) === false) {
             return false;
         }
-        if (self::truthy($functions['549ef98db4862677']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['inline comment-shaped-emphasis']['549ef98db4862677']($record)) === false) {
             return false;
         }
         return true;

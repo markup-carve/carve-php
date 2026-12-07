@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['ef5c767e3de0991c'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['ef5c767e3de0991c'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $record->body ?? null;
         if (!is_string($a)) {
@@ -25,14 +25,14 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['6577f1c9730049ac'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['6577f1c9730049ac'] = function (stdClass $record) : mixed {
         if (self::truthy((($record->leaf ?? null) === ('paragraph'))) === false) {
             return false;
         }
         if (self::truthy($record->leaf_first ?? null) === false) {
             return false;
         }
-        if (self::truthy($functions['ef5c767e3de0991c']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['line djot-definition-list']['ef5c767e3de0991c']($record)) === false) {
             return false;
         }
         return true;

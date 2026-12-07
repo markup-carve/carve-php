@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['68eec7cd2288de78'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['68eec7cd2288de78'] = function (stdClass $record) : mixed {
         if (self::truthy(self::compareValue('ge', $record->index ?? null, 1)) === false) {
             return false;
         }
@@ -25,10 +25,10 @@ return function (): array {
         }
         return true;
     };
-    $functions['4b334045c3d9bcaa'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['4b334045c3d9bcaa'] = function (stdClass $record) : mixed {
         return $this->simpleRelatedField($record, 'item', 'identity');
     };
-    $functions['c8ed11f928c1b8a7'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['c8ed11f928c1b8a7'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -52,10 +52,10 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => $this->field('ancestor_ids.0', $itemRecord);
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['bf71ac3a0fd78c5c'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['bf71ac3a0fd78c5c'] = function (stdClass $record) : mixed {
         return $this->field('item.ancestor_ids.0', $record);
     };
-    $functions['ecd7e2cf46a6d587'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['ecd7e2cf46a6d587'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -79,7 +79,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => $this->field('ancestor_ids.0', $itemRecord);
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['40a7f9d1d4aa0555'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['40a7f9d1d4aa0555'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;

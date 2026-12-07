@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['83a51026d71e94b8'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['83a51026d71e94b8'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {
@@ -25,7 +25,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['5b15e4881864d779'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['5b15e4881864d779'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $record->raw_body ?? null;
         if (!is_string($a)) {
@@ -40,11 +40,11 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['670365414fdf9f88'] = function (stdClass $record) use (&$functions): mixed {
-        if (self::truthy($functions['83a51026d71e94b8']($record)) === false) {
+    $functions['670365414fdf9f88'] = function (stdClass $record) : mixed {
+        if (self::truthy($this->generatedRuleCache['line blockquote-marker-without-space']['83a51026d71e94b8']($record)) === false) {
             return false;
         }
-        if (self::truthy((!self::truthy($functions['5b15e4881864d779']($record)))) === false) {
+        if (self::truthy((!self::truthy($this->generatedRuleCache['line blockquote-marker-without-space']['5b15e4881864d779']($record)))) === false) {
             return false;
         }
         return true;

@@ -25,6 +25,7 @@ use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\Platform;
 use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\LayoutResult;
 use MarkupCarve\Carve\OptionError;
@@ -81,21 +82,6 @@ final class Linter
         'thematic_break' => true,
         'table_row' => true,
     ];
-
-    /**
-     * @var array<string, array{severity: string, default: string|null, status: string|null}>|null
-     */
-    private static ?array $catalog = null;
-
-    /**
-     * @var array<string, array<array{0: array<string>|null, 1: string}>>|null The field names and path suffix of each slot.
-     */
-    private static ?array $slots = null;
-
-    /**
-     * @var array<string, array<array{0: string, 1: \Closure}>>|null
-     */
-    private static ?array $byType = null;
 
     /**
      * @param \MarkupCarve\Carve\PreparedLint|string $source
@@ -267,7 +253,7 @@ final class Linter
                 $rawRefs[] = $entry;
             }
         }
-        $entries = DataRulePlan::enabled() ? self::layoutEntries((array)($parsed->layout['nodes'] ?? [])) : [];
+        $entries = DataRuleSet::shared()->enabled() ? self::layoutEntries((array)($parsed->layout['nodes'] ?? [])) : [];
         $plus = (new PlusEventStore())->of($document);
         unset($parsed);
         $snippets = Snippets::findings($document, $source, $options);
@@ -400,10 +386,8 @@ final class Linter
     public static function lintPayload(string $text, AstNode $node, string $path, array $options): array
     {
         $c = new Context($text, $options + ['payload' => true], self::catalog());
-        foreach (self::rulesFor($node->type()->value) as [$id, $check]) {
-            if ($id === 'bidi-control-in-source' && $c->active($id)) {
-                $check($node, $path, $c);
-            }
+        if (in_array($node->type()->value, NodeRule::BidiControl->types(), true) && $c->active(NodeRule::BidiControl->value)) {
+            NodeRule::BidiControl->check($node, $path, $c);
         }
 
         return $c->diagnostics;
@@ -445,11 +429,11 @@ final class Linter
             self::placed($node, $type, $path, $pos, $c, $controls);
         }
         $rules = $c->nodeRules[$type] ??= array_values(array_filter(
-            self::rulesFor($type),
-            static fn (array $rule): bool => $c->active($rule[0]),
+            NodeRule::forType($type),
+            static fn (NodeRule $rule): bool => $c->active($rule->value),
         ));
-        foreach ($rules as [, $check]) {
-            $check($node, $path, $c);
+        foreach ($rules as $rule) {
+            $rule->check($node, $path, $c);
         }
     }
 
@@ -521,7 +505,7 @@ final class Linter
     private static function children(AstNode $node, string $path): array
     {
         $out = [];
-        foreach (self::slotsOf($node->type()->value) as [$names, $suffix]) {
+        foreach (Tables::LINT_NODE_SLOTS[$node->type()->value] as [$names, $suffix]) {
             if ($names === null) {
                 $slots = property_exists($node, 'slots') ? $node->slots : null;
                 foreach ($slots instanceof NodeSlots ? $slots->items : [] as $name => $value) {

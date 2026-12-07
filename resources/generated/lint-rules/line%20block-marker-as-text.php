@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['4ecd56b4b4fe9629'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['4ecd56b4b4fe9629'] = function (stdClass $record) : mixed {
         $a = $record->leaf ?? null;
         $b = array (
   0 => 'caption',
@@ -21,13 +21,13 @@ return function (): array {
 );
         return in_array($a, self::set($b), true);
     };
-    $functions['bf2052473c82b997'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['bf2052473c82b997'] = function (stdClass $record) : mixed {
         $from = self::integer($record->leaf_start ?? null);
         $line = $record->line->text ?? $record->text ?? '';
         $start = $record->line->start ?? $record->start ?? 0;
         return rtrim(substr($line, $from - $start), " \t");
     };
-    $functions['86b355144ac99590'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['86b355144ac99590'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {
@@ -42,22 +42,22 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['53113b9bdd5b46f3'] = function (stdClass $record) use (&$functions): mixed {
-        return self::truthy((self::truthy(self::compareValue('ge', $record->leaf_start ?? null, $record->start ?? null)) && self::truthy(self::compareValue('lt', $record->leaf_start ?? null, $record->end ?? null)))) ? $functions['bf2052473c82b997']($record) : (self::truthy($functions['86b355144ac99590']($record)) ? self::sliceValue($this->field('text', $record), (self::integer($this->groups['c'][0] ?? null) - self::integer($record->start ?? null)), (self::integer($this->groups['c'][1] ?? null) - self::integer($record->start ?? null)), true) : '');
+    $functions['53113b9bdd5b46f3'] = function (stdClass $record) : mixed {
+        return self::truthy((self::truthy(self::compareValue('ge', $record->leaf_start ?? null, $record->start ?? null)) && self::truthy(self::compareValue('lt', $record->leaf_start ?? null, $record->end ?? null)))) ? $this->generatedRuleCache['line block-marker-as-text']['bf2052473c82b997']($record) : (self::truthy($this->generatedRuleCache['line block-marker-as-text']['86b355144ac99590']($record)) ? self::sliceValue($this->field('text', $record), (self::integer($this->groups['c'][0] ?? null) - self::integer($record->start ?? null)), (self::integer($this->groups['c'][1] ?? null) - self::integer($record->start ?? null)), true) : '');
     };
-    $functions['a732deadab59079c'] = function (stdClass $record) use (&$functions): mixed {
-        return self::truthy((self::truthy(self::compareValue('ge', $record->leaf_start ?? null, $record->start ?? null)) && self::truthy(self::compareValue('lt', $record->leaf_start ?? null, $record->end ?? null)))) ? $record->leaf_start ?? null : (self::truthy($functions['86b355144ac99590']($record)) ? $this->groups['c'][0] ?? null : $record->start ?? null);
+    $functions['a732deadab59079c'] = function (stdClass $record) : mixed {
+        return self::truthy((self::truthy(self::compareValue('ge', $record->leaf_start ?? null, $record->start ?? null)) && self::truthy(self::compareValue('lt', $record->leaf_start ?? null, $record->end ?? null)))) ? $record->leaf_start ?? null : (self::truthy($this->generatedRuleCache['line block-marker-as-text']['86b355144ac99590']($record)) ? $this->groups['c'][0] ?? null : $record->start ?? null);
     };
-    $functions['67a15d81794ca41a'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['67a15d81794ca41a'] = function (stdClass $record) : mixed {
         return self::truthy((!self::truthy((($this->simpleRelatedField($record, 'item', 'type')) === ('text'))))) ? $this->simpleRelatedField($record, 'item', 'start') : false;
     };
-    $functions['0f3aa91069b3d922'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['0f3aa91069b3d922'] = function (stdClass $record) : mixed {
         return !self::truthy((($this->simpleRelatedField($record, 'item', 'type')) === ('text')));
     };
-    $functions['e23a4bbbd310e92c'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['e23a4bbbd310e92c'] = function (stdClass $record) : mixed {
         return $this->simpleRelatedField($record, 'item', 'start');
     };
-    $functions['529a4a20f3769174'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['529a4a20f3769174'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;

@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['8c16ec623f793bc6'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['8c16ec623f793bc6'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = self::sliceValue($this->field('text', $record), 0, (self::integer($record->opener_start ?? null) - self::integer($record->start ?? null)), true);
         if (!is_string($a)) {
@@ -46,11 +46,11 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['27c10c4f34c0e5fc'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['27c10c4f34c0e5fc'] = function (stdClass $record) : mixed {
         if (self::truthy($record->attributed ?? null) === false) {
             return false;
         }
-        if (self::truthy($functions['8c16ec623f793bc6']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['block deprecated-loose-attribute']['8c16ec623f793bc6']($record)) === false) {
             return false;
         }
         return true;

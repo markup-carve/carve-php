@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['64ecc69d965aa4f7'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['64ecc69d965aa4f7'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $record->value ?? null;
         if (!is_string($a)) {
@@ -25,14 +25,14 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['b7b7ed7336b60df1'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['b7b7ed7336b60df1'] = function (stdClass $record) : mixed {
         if (self::truthy((($record->kind ?? null) === ('key'))) === false) {
             return false;
         }
         if (self::truthy($record->last_key ?? null) === false) {
             return false;
         }
-        if (self::truthy($functions['64ecc69d965aa4f7']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['attribute table-row-count-clamped']['64ecc69d965aa4f7']($record)) === false) {
             return false;
         }
         if (self::truthy((self::truthy((self::truthy((($record->key ?? null) === ('footer-rows'))) && self::truthy(self::compareValue('gt', $this->variable('count', $record), $this->variable('below', $record))))) || self::truthy((self::truthy((($record->key ?? null) === ('header-rows'))) && self::truthy(self::compareValue('gt', $this->variable('count', $record), $this->variable('all_rows', $record))))))) === false) {
@@ -40,7 +40,7 @@ return function (): array {
         }
         return true;
     };
-    $functions['e75a201de4994b5c'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['e75a201de4994b5c'] = function (stdClass $record) : mixed {
         $a = $this->simpleRelatedField($record, 'owner', 'body_rows');
         $b = $this->simpleRelatedField($record, 'owner', 'foot_rows');
         if ((is_float($a) && is_nan($a)) || (is_float($b) && is_nan($b))) {
@@ -51,7 +51,7 @@ return function (): array {
         $sum += self::integer($this->simpleRelatedField($record, 'owner', 'foot_rows'));
         return $sum;
     };
-    $functions['a95c1dfd23343793'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['a95c1dfd23343793'] = function (stdClass $record) : mixed {
         $a = $this->simpleRelatedField($record, 'owner', 'head_rows');
         $b = $this->simpleRelatedField($record, 'owner', 'body_rows');
         if ((is_float($a) && is_nan($a)) || (is_float($b) && is_nan($b))) {
@@ -63,7 +63,7 @@ return function (): array {
         $sum += self::integer($this->simpleRelatedField($record, 'owner', 'foot_rows'));
         return $sum;
     };
-    $functions['e9a9ec23b0f0f74d'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['e9a9ec23b0f0f74d'] = function (stdClass $record) : mixed {
         return self::truthy(((self::lengthValue($record->value ?? null)) === (0))) ? '1' : $record->value ?? null;
     };
 

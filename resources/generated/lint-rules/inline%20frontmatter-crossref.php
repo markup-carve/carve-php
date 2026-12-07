@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['7af92e7e16fdd810'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['7af92e7e16fdd810'] = function (stdClass $record) : mixed {
         if (self::truthy((($this->variable('owner', $record)) === ('frontmatter'))) === false) {
             return false;
         }
@@ -19,23 +19,23 @@ return function (): array {
         }
         return true;
     };
-    $functions['9480caf70d589835'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['9480caf70d589835'] = function (stdClass $record) : mixed {
         return $this->simpleRelatedField($record, 'item', 'id');
     };
-    $functions['1906cb6a9a979bdf'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['1906cb6a9a979bdf'] = function (stdClass $record) : mixed {
         return $this->moreNfc(array (
   'f' => 'item.id',
 ), $record, 'nfc');
     };
-    $functions['2956ac81d36a217f'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['2956ac81d36a217f'] = function (stdClass $record) : mixed {
         return $this->field('node.key', $record);
     };
-    $functions['4447f6596c5937a6'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['4447f6596c5937a6'] = function (stdClass $record) : mixed {
         return $this->moreNfc(array (
   'f' => 'node.key',
 ), $record, 'nfc');
     };
-    $functions['96ab8afb0510e132'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['96ab8afb0510e132'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -58,16 +58,16 @@ return function (): array {
   'field' => 'owner',
 );
         $site ??= self::lookupSite($expr, $this->vars);
-        $valueOf ??= fn (stdClass $itemRecord): mixed => $functions['4447f6596c5937a6']($itemRecord);
+        $valueOf ??= fn (stdClass $itemRecord): mixed => $this->generatedRuleCache['inline frontmatter-crossref']['4447f6596c5937a6']($itemRecord);
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['687ecc987c2a3ee4'] = function (stdClass $record) use (&$functions): mixed {
-        return self::truthy($this->simpleRelatedField($record, 'item', 'xref')) ? $functions['1906cb6a9a979bdf']($record) : false;
+    $functions['687ecc987c2a3ee4'] = function (stdClass $record) : mixed {
+        return self::truthy($this->simpleRelatedField($record, 'item', 'xref')) ? $this->generatedRuleCache['inline frontmatter-crossref']['1906cb6a9a979bdf']($record) : false;
     };
-    $functions['ec26eecd1e45bc4c'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['ec26eecd1e45bc4c'] = function (stdClass $record) : mixed {
         return $this->simpleRelatedField($record, 'item', 'xref');
     };
-    $functions['bae46fd51ea8f9d9'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['bae46fd51ea8f9d9'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -101,7 +101,7 @@ return function (): array {
   'field' => 'xref',
 );
         $site ??= self::lookupSite($expr, $this->vars);
-        $valueOf ??= fn (stdClass $itemRecord): mixed => $functions['4447f6596c5937a6']($itemRecord);
+        $valueOf ??= fn (stdClass $itemRecord): mixed => $this->generatedRuleCache['inline frontmatter-crossref']['4447f6596c5937a6']($itemRecord);
         return $this->lookup($expr, $record, $site, $valueOf);
     };
 

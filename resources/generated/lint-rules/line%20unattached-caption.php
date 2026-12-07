@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['e56c63fa9e8d01f0'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['e56c63fa9e8d01f0'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->simpleRelatedField($record, 'prev', 'raw_body');
         if (!is_string($a)) {
@@ -25,7 +25,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['4e99bd0d7e675bae'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['4e99bd0d7e675bae'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = self::sliceValue($this->field('prev.text', $record), 0, (self::integer($this->simpleRelatedField($record, 'prev', 'body_start')) - self::integer($this->simpleRelatedField($record, 'prev', 'start'))), true);
         if (!is_string($a)) {
@@ -61,7 +61,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['eef6c5427b369451'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['eef6c5427b369451'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {
@@ -76,7 +76,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['7daae4c518c9e96d'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['7daae4c518c9e96d'] = function (stdClass $record) : mixed {
         if (self::truthy(in_array($record->leaf ?? null, self::set(array (
   0 => 'caption',
   1 => 'definition_term',
@@ -98,7 +98,7 @@ return function (): array {
   2 => 'heading',
   3 => 'line',
   4 => 'paragraph',
-)), true)))) && self::truthy($functions['e56c63fa9e8d01f0']($record)) && self::truthy($functions['4e99bd0d7e675bae']($record)) && self::truthy((!self::truthy($functions['eef6c5427b369451']($record)))))))) === false) {
+)), true)))) && self::truthy($this->generatedRuleCache['line unattached-caption']['e56c63fa9e8d01f0']($record)) && self::truthy($this->generatedRuleCache['line unattached-caption']['4e99bd0d7e675bae']($record)) && self::truthy((!self::truthy($this->generatedRuleCache['line unattached-caption']['eef6c5427b369451']($record)))))))) === false) {
             return false;
         }
         return true;

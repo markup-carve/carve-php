@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['5156a583a403d276'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['5156a583a403d276'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->field('line.text', $record);
         if (!is_string($a)) {
@@ -25,7 +25,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['69ab2c7b942a1fcf'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['69ab2c7b942a1fcf'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->field('line.text', $record);
         if (!is_string($a)) {
@@ -40,11 +40,11 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['7c5b87ffa74d5f7f'] = function (stdClass $record) use (&$functions): mixed {
-        if (self::truthy($functions['5156a583a403d276']($record)) === false) {
+    $functions['7c5b87ffa74d5f7f'] = function (stdClass $record) : mixed {
+        if (self::truthy($this->generatedRuleCache['block figure-group-opener-metadata']['5156a583a403d276']($record)) === false) {
             return false;
         }
-        if (self::truthy($functions['69ab2c7b942a1fcf']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['block figure-group-opener-metadata']['69ab2c7b942a1fcf']($record)) === false) {
             return false;
         }
         return true;

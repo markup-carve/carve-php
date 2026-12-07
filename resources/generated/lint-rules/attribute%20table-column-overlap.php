@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['d332094d733a1c4e'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['d332094d733a1c4e'] = function (stdClass $record) : mixed {
         if (self::truthy((($record->kind ?? null) === ('key'))) === false) {
             return false;
         }

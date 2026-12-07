@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['fee4f4aa9d8bb5a5'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['fee4f4aa9d8bb5a5'] = function (stdClass $record) : mixed {
         $list = $this->field('node.attrs.keyValues', $record);
         if (!is_array($list)) {
             return false;
@@ -26,7 +26,7 @@ return function (): array {
 
         return false;
     };
-    $functions['0990a37267a08005'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['0990a37267a08005'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {
@@ -41,7 +41,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['2f3d8ec1bff61a69'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['2f3d8ec1bff61a69'] = function (stdClass $record) : mixed {
         if (self::truthy($this->field('node.options.lines', $record) !== null) === false) {
             return false;
         }
@@ -51,10 +51,10 @@ return function (): array {
 )), true)) === false) {
             return false;
         }
-        if (self::truthy($functions['fee4f4aa9d8bb5a5']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['block include-lines-table-rows-hint']['fee4f4aa9d8bb5a5']($record)) === false) {
             return false;
         }
-        if (self::truthy($functions['0990a37267a08005']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['block include-lines-table-rows-hint']['0990a37267a08005']($record)) === false) {
             return false;
         }
         return true;

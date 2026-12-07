@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['ef60ec16f8dccb5c'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['ef60ec16f8dccb5c'] = function (stdClass $record) : mixed {
         if (self::truthy($this->field('node.key', $record) !== null) === false) {
             return false;
         }
@@ -19,23 +19,23 @@ return function (): array {
         }
         return true;
     };
-    $functions['8173b4dc39e75d94'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['8173b4dc39e75d94'] = function (stdClass $record) : mixed {
         return $this->field('item.node.key', $record);
     };
-    $functions['1f3774df07c699af'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['1f3774df07c699af'] = function (stdClass $record) : mixed {
         return $this->moreFold(array (
   'f' => 'item.node.key',
 ), $record, 'fold');
     };
-    $functions['2956ac81d36a217f'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['2956ac81d36a217f'] = function (stdClass $record) : mixed {
         return $this->field('node.key', $record);
     };
-    $functions['49f2bac5851652e9'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['49f2bac5851652e9'] = function (stdClass $record) : mixed {
         return $this->moreFold(array (
   'f' => 'node.key',
 ), $record, 'fold');
     };
-    $functions['b4eb5dd0d4227226'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['b4eb5dd0d4227226'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -63,18 +63,18 @@ return function (): array {
   'field' => 'node.key',
 );
         $site ??= self::lookupSite($expr, $this->vars);
-        $valueOf ??= fn (stdClass $itemRecord): mixed => $functions['49f2bac5851652e9']($itemRecord);
+        $valueOf ??= fn (stdClass $itemRecord): mixed => $this->generatedRuleCache['inline unresolved-reference-link']['49f2bac5851652e9']($itemRecord);
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['4d61898372c79ec1'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['4d61898372c79ec1'] = function (stdClass $record) : mixed {
         return $this->simpleRelatedField($record, 'item', 'heading_text');
     };
-    $functions['238390a1ca26bc39'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['238390a1ca26bc39'] = function (stdClass $record) : mixed {
         return $this->moreFoldSpace(array (
   'f' => 'item.heading_text',
 ), $record, 'fold_space');
     };
-    $functions['64073960e25f9c93'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['64073960e25f9c93'] = function (stdClass $record) : mixed {
         return $this->moreFold(array (
   'fold_space' => 
   array (
@@ -82,21 +82,21 @@ return function (): array {
   ),
 ), $record, 'fold');
     };
-    $functions['d7bfa4aa6a0c6b1e'] = function (stdClass $record) use (&$functions): mixed {
-        return self::truthy($this->field('item.heading_text', $record) !== null) ? $functions['64073960e25f9c93']($record) : false;
+    $functions['d7bfa4aa6a0c6b1e'] = function (stdClass $record) : mixed {
+        return self::truthy($this->field('item.heading_text', $record) !== null) ? $this->generatedRuleCache['inline unresolved-reference-link']['64073960e25f9c93']($record) : false;
     };
-    $functions['64407d23cfe6705a'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['64407d23cfe6705a'] = function (stdClass $record) : mixed {
         return $this->field('item.heading_text', $record) !== null;
     };
-    $functions['0d5e1a77cb8ad076'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['0d5e1a77cb8ad076'] = function (stdClass $record) : mixed {
         return $this->field('key_text', $record);
     };
-    $functions['9de619aad665e710'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['9de619aad665e710'] = function (stdClass $record) : mixed {
         return $this->moreFoldSpace(array (
   'f' => 'key_text',
 ), $record, 'fold_space');
     };
-    $functions['bb60d32e13847f8d'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['bb60d32e13847f8d'] = function (stdClass $record) : mixed {
         return $this->moreFold(array (
   'fold_space' => 
   array (
@@ -104,7 +104,7 @@ return function (): array {
   ),
 ), $record, 'fold');
     };
-    $functions['b2d84eb1b21c3440'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['b2d84eb1b21c3440'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -145,16 +145,16 @@ return function (): array {
   'field' => 'heading_text',
 );
         $site ??= self::lookupSite($expr, $this->vars);
-        $valueOf ??= fn (stdClass $itemRecord): mixed => $functions['bb60d32e13847f8d']($itemRecord);
+        $valueOf ??= fn (stdClass $itemRecord): mixed => $this->generatedRuleCache['inline unresolved-reference-link']['bb60d32e13847f8d']($itemRecord);
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['17f8259608828932'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['17f8259608828932'] = function (stdClass $record) : mixed {
         return $this->variable('labels', $record);
     };
-    $functions['7de76e60fd2ab034'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['7de76e60fd2ab034'] = function (stdClass $record) : mixed {
         return !self::truthy((($record->item ?? null) === ($this->field('node.key', $record))));
     };
-    $functions['a722623b7ae4babd'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['a722623b7ae4babd'] = function (stdClass $record) : mixed {
         return $this->moreFind(array (
   'in' => 
   array (
@@ -179,13 +179,13 @@ return function (): array {
   ),
 ), $record, 'find');
     };
-    $functions['1af662d2a94e7ef3'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['1af662d2a94e7ef3'] = function (stdClass $record) : mixed {
         return $this->variable('ids', $record);
     };
-    $functions['64efb8e0db0b49bd'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['64efb8e0db0b49bd'] = function (stdClass $record) : mixed {
         return !self::truthy((($record->item ?? null) === ($this->field('key_text', $record))));
     };
-    $functions['d767fb542141ee61'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['d767fb542141ee61'] = function (stdClass $record) : mixed {
         return $this->moreFind(array (
   'in' => 
   array (
@@ -210,10 +210,10 @@ return function (): array {
   ),
 ), $record, 'find');
     };
-    $functions['e4291a983da680d7'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['e4291a983da680d7'] = function (stdClass $record) : mixed {
         return self::truthy(self::compareValue('ge', self::lengthValue($this->variable('label', $record)), 1)) ? $this->variable('label', $record) : (self::truthy((self::truthy((($record->type ?? null) === ('link'))) && self::truthy(self::compareValue('ge', self::lengthValue($this->variable('id', $record)), 1)))) ? $this->variable('id', $record) : '');
     };
-    $functions['550ecf293f17a68b'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['550ecf293f17a68b'] = function (stdClass $record) : mixed {
         return self::truthy(self::compareValue('ge', self::lengthValue($this->variable('labels', $record)), 1)) ? $this->variable('labels', $record) : $this->variable('ids', $record);
     };
 
