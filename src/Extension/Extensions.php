@@ -317,16 +317,19 @@ final class Extensions
      */
     private function replace(Node $node, ?array $parent): Node
     {
+        $site = null;
         foreach ($this->claimants[$node->type] ?? [] as $definition) {
             $transform = $definition->transform;
-            $claim = $transform === null ? null : $this->claim($node, $definition);
+            $site ??= new EngineClaimSite($node, $this->texts, $this->encoder ??= new TreeEncoder(), $this->divSource(...));
+            $claim = $transform === null ? null : $this->claim($node, $definition, $site);
             if ($transform === null || $claim === null) {
                 continue;
             }
-            $transformed = $claim->apply($transform);
-            if ($transformed === null) {
+            $typed = $transform->transform($claim);
+            if ($typed === null) {
                 continue;
             }
+            $transformed = $site->engineOf($typed);
             self::coreFallbacks($transformed);
             if (!$this->valid($transformed, $claim, $definition, $parent)) {
                 $this->findings?->add(
@@ -337,7 +340,7 @@ final class Extensions
 
                 break;
             }
-            $this->attach($transformed, $claim);
+            $this->attach($transformed, $claim, $node);
             $this->replaceIn($transformed);
 
             return $transformed;
@@ -406,7 +409,7 @@ final class Extensions
         return $span;
     }
 
-    private function claim(Node $node, ExtensionDefinition $definition): ?Claim
+    private function claim(Node $node, ExtensionDefinition $definition, EngineClaimSite $site): ?Claim
     {
         $matcher = $definition->matcher;
         if ($matcher === null) {
@@ -423,17 +426,7 @@ final class Extensions
             default => ['form' => 'inline', 'name' => $name, 'body' => $this->inlineBody($node, $name)],
         };
 
-        return new Claim(
-            $matcher['form'],
-            $name,
-            $node,
-            $source,
-            static fn (Node $div): ?string => $div->sourceName,
-            $this->divSource(...),
-            $this->texts,
-            $this->encoder ??= new TreeEncoder(),
-            (new PlainText())->textQuotes(),
-        );
+        return new Claim($matcher['form'], $name, $source, $site, (new PlainText())->textQuotes());
     }
 
     private static function matches(Node $node, string $form, string $name): bool
@@ -621,15 +614,15 @@ final class Extensions
         return false;
     }
 
-    private function attach(Node $node, Claim $claim): void
+    private function attach(Node $node, Claim $claim, Node $claimed): void
     {
         $node->f['source'] = $claim->source;
-        $attrs = $claim->form === 'div' ? self::remainingAttrs($claim->engineNode) : $claim->engineNode->attrs();
+        $attrs = $claim->form === 'div' ? self::remainingAttrs($claimed) : $claimed->attrs();
         if ($attrs instanceof Attrs) {
             $node->f['attrs'] = $attrs;
         }
-        $node->start = $claim->engineNode->start;
-        $node->end = $claim->engineNode->end;
+        $node->start = $claimed->start;
+        $node->end = $claimed->end;
     }
 
     /**
