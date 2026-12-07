@@ -311,6 +311,12 @@ final class TableReader
      */
     private function clamp(array $rows, HtmlNode $node): array
     {
+        $sourceRows = [];
+        foreach ($node->elements() as $child) {
+            if ($child->name === 'tr') {
+                $sourceRows[] = $child;
+            }
+        }
         foreach ($rows as $index => $row) {
             $room = count($rows) - $index;
             $cells = J::nodes($row);
@@ -319,7 +325,11 @@ final class TableReader
                 if ($span === null || $span <= $room) {
                     continue;
                 }
-                $this->context->report($node, 'import-structure-repaired', 'HTML rowspan past the end of its row group clamped');
+                $this->context->report(
+                    $sourceRows[$index],
+                    'import-structure-repaired',
+                    'HTML rowspan past the end of its row group clamped',
+                );
                 $cells[$at]['rowspan'] = $room;
                 if ($room <= 1) {
                     unset($cells[$at]['rowspan']);
