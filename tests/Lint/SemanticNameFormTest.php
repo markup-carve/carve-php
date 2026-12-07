@@ -78,6 +78,13 @@ final class SemanticNameFormTest extends TestCase
         self::assertStringContainsString('fixed deprecated-semantic-name-form 2', (string)stream_get_contents($err));
     }
 
+    public function testAttributeQuoteAfterEscapedBackslashClosesBeforeSemanticKey(): void
+    {
+        $source = ':kbd[x]{title="x' . str_repeat('\\', 2) . '" abbr}';
+        $expected = '[x]{kbd}{title="x' . str_repeat('\\', 2) . '" ABBR}';
+        self::assertSame($expected, Fixer::fix($source, ['upgrade' => true]));
+    }
+
     public function testNameContentContainerAndSiblingVariants(): void
     {
         $names = ['abbr', 'time', 'kbd', 'samp', 'var', 'dfn'];

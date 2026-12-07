@@ -147,7 +147,7 @@ final class SemanticNameFix
                 break;
             }
             $block = substr($this->source, $at, $next - $at);
-            if (AttributeParser::$lastEmpty && $block === '{}') {
+            if ($block === '{}') {
                 $detached = true;
             }
             $output .= ($detached ? '\\' : '') . ($detached ? $block : self::renameKeys($block));
@@ -166,8 +166,14 @@ final class SemanticNameFix
             $char = $block[$i];
             if ($quote !== '') {
                 $out .= $char;
-                if ($char === $quote && $block[$i - 1] !== '\\') {
-                    $quote = '';
+                if ($char === $quote) {
+                    $slashes = 0;
+                    for ($before = $i - 1; $before >= 0 && $block[$before] === '\\'; $before--) {
+                        $slashes++;
+                    }
+                    if ($slashes % 2 === 0) {
+                        $quote = '';
+                    }
                 }
                 $i++;
 
