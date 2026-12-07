@@ -9,6 +9,7 @@ use Composer\InstalledVersions;
 use InvalidArgumentException;
 use LogicException;
 use MarkupCarve\Carve\Ast\EditorSession;
+use MarkupCarve\Carve\Ast\TreeTypography;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TreeSink;
 use MarkupCarve\Carve\Diagnostics\Cap;
@@ -1544,6 +1545,32 @@ final class Carve
     public static function validateTree(Node|array $tree, array $options = []): void
     {
         self::readTree($tree, self::treeOptions($options));
+    }
+
+    /**
+     * C2-T-061 (staged): a fresh tree with literal Unicode punctuation in its prose text; the caller's tree is unchanged.
+     *
+     * @param \MarkupCarve\Carve\Node|array<string, mixed> $document
+     * @param array<string, mixed> $options `locale` (`en` by default, matched as C2-X-075) and `extensions`.
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     *
+     * @return \MarkupCarve\Carve\Node
+     */
+    public static function smartTypographyTree(Node|array $document, array $options = []): Node
+    {
+        foreach (array_diff(array_keys($options), ['locale', 'extensions']) as $name) {
+            throw new OptionError('unknown option ' . $name);
+        }
+        $locale = $options['locale'] ?? 'en';
+        if (!is_string($locale)) {
+            throw new OptionError('option locale: expected a string', path: '/locale');
+        }
+        unset($options['locale']);
+        $copy = self::readTree($document, self::treeOptions($options));
+        TreeTypography::apply($copy, $locale);
+
+        return $copy;
     }
 
     /**

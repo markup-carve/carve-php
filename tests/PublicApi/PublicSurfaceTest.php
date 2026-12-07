@@ -14,9 +14,7 @@ final class PublicSurfaceTest extends TestCase
     /**
      * @var array<string, true>
      */
-    private const PINNED_LAG = [
-        'smartTypographyTree' => true,
-    ];
+    private const PINNED_LAG = [];
 
     /**
      * The calls of `Carve`; a change here is an API change and needs a migration note.
@@ -36,7 +34,8 @@ final class PublicSurfaceTest extends TestCase
             'parseWithDiagnostics',
             'parseWithLayout', 'plainText', 'positionOf', 'prepareLint', 'render', 'renderDiff', 'renderView', 'renderWithDiagnostics',
             'renderWithDocumentTransforms', 'renderWithTablePreservation',
-            'safeCodeFence', 'selectIncludeRegion', 'sourceFingerprint', 'summarizeTreeChanges', 'supportsIncrementalParagraphReuse',
+            'safeCodeFence', 'selectIncludeRegion', 'smartTypographyTree', 'sourceFingerprint', 'summarizeTreeChanges',
+            'supportsIncrementalParagraphReuse',
             'tableGrid', 'toHtml',
             'toJson',
             'treeFingerprint', 'tryRenderHtmlStreaming', 'validateLayout',

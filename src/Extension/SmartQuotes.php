@@ -54,8 +54,7 @@ final class SmartQuotes
         ?string $openSingleQuote = null,
         ?string $closeSingleQuote = null,
     ): Bundle {
-        [$exact, $language] = self::keys($locale);
-        $quotes = self::LOCALES[$exact] ?? self::LOCALES[$language] ?? self::LOCALES['en'];
+        $quotes = self::glyphs($locale);
 
         return new Bundle([
             new ExtensionDefinition('carve.smartQuotes', '1', quotes: [
@@ -65,6 +64,20 @@ final class SmartQuotes
                 $closeSingleQuote ?? $quotes[3],
             ], apostrophe: $closeSingleQuote),
         ]);
+    }
+
+    /**
+     * The quote glyphs of a locale (C2-X-075): the exact locale, then its language, then English.
+     *
+     * @param string $locale
+     *
+     * @return array{0: string, 1: string, 2: string, 3: string}
+     */
+    public static function glyphs(string $locale): array
+    {
+        [$exact, $language] = self::keys($locale);
+
+        return self::LOCALES[$exact] ?? self::LOCALES[$language] ?? self::LOCALES['en'];
     }
 
     /**
