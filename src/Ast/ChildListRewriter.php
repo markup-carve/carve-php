@@ -108,8 +108,10 @@ final readonly class ChildListRewriter
     /**
      * @param \Closure(list<\MarkupCarve\Carve\Ast\Node>, \MarkupCarve\Carve\Ast\ChildSlot): list<\MarkupCarve\Carve\Ast\Node> $edit
      * @param list<\MarkupCarve\Carve\Ast\ChildSlot> $skip Slots the rewriter neither edits nor enters.
+     * @param array<string, list<string>> $slotOrder Declared slot names per extension name; the walk visits slots in
+     *   this order, then any undeclared ones in stored order.
      */
-    public function __construct(private Closure $edit, array $skip = [])
+    public function __construct(private Closure $edit, private array $skip = [], private array $slotOrder = [])
     {
         $skipped = [];
         foreach ($skip as $slot) {
@@ -119,9 +121,19 @@ final readonly class ChildListRewriter
         $this->records = new ChildListRecords($this);
     }
 
+    /**
+     * Rewrites a document, visiting extension slots in the order its extension declarations give.
+     */
     public function document(Document $document): Document
     {
-        return $this->rewriteDocument($document);
+        $order = [];
+        foreach ($document->extensions ?? [] as $extension) {
+            $order[$extension->name] = $extension->slots;
+        }
+
+        return $order === $this->slotOrder
+            ? $this->rewriteDocument($document)
+            : (new self($this->edit, $this->skip, $order))->rewriteDocument($document);
     }
 
     public function skips(ChildSlot $slot): bool
@@ -184,14 +196,16 @@ final readonly class ChildListRewriter
         return $this->typed($this->rewrite($node), $type);
     }
 
-    private function slots(?NodeSlots $slots, ChildSlot $slot): ?NodeSlots
+    private function slots(?NodeSlots $slots, ChildSlot $slot, string $extension): ?NodeSlots
     {
         if ($slots === null) {
             return null;
         }
-        $items = [];
-        foreach ($slots->items as $name => $nodes) {
-            $items[$name] = $this->list($nodes, $slot, Node::class);
+        $items = $slots->items;
+        foreach (array_unique([...$this->slotOrder[$extension] ?? [], ...array_keys($items)]) as $name) {
+            if (isset($items[$name])) {
+                $items[$name] = $this->list($items[$name], $slot, Node::class);
+            }
         }
 
         return $items === $slots->items ? $slots : new NodeSlots($items);
@@ -409,7 +423,7 @@ final readonly class ChildListRewriter
     private function rewriteBlockExtension(BlockExtension $node): BlockExtension
     {
         $children = $this->list($node->children, ChildSlot::Children, BlockContent::class);
-        $slots = $this->slots($node->slots, ChildSlot::Slots);
+        $slots = $this->slots($node->slots, ChildSlot::Slots, $node->name);
         $fallback = $this->list($node->fallback, ChildSlot::Fallback, BlockContent::class);
         $metadata = $node->metadata === null
             ? null
@@ -652,7 +666,7 @@ final readonly class ChildListRewriter
     private function rewriteInlineExtension(InlineExtension $node): InlineExtension
     {
         $children = $this->list($node->children, ChildSlot::Children, InlineContent::class);
-        $slots = $this->slots($node->slots, ChildSlot::Slots);
+        $slots = $this->slots($node->slots, ChildSlot::Slots, $node->name);
         $fallback = $this->optionalList($node->fallback, ChildSlot::Fallback, InlineContent::class);
         $metadata = $node->metadata === null
             ? null

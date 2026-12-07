@@ -24,6 +24,7 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\CitationLocator;
+use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
 use MarkupCarve\Carve\Ast\Value\Metadata;
 use MarkupCarve\Carve\Ast\Value\MetadataBibliography;
 use MarkupCarve\Carve\Ast\Value\MetadataRoot;
@@ -186,6 +187,30 @@ final class ChildListRewriterTest extends TestCase
         self::assertNotContains(ChildSlot::Fallback, $seen);
         self::assertSame($extension->fallback, $rewritten->fallback);
         self::assertSame('edited', self::cast(self::cast($rewritten->children[0], Paragraph::class)->children[0], Text::class)->value);
+    }
+
+    public function testExtensionSlotsAreVisitedInDeclaredOrder(): void
+    {
+        $extension = new BlockExtension([], 'x.panel', [], '1', slots: new NodeSlots([
+            'second' => [new Paragraph([new Text('second')])],
+            'extra' => [new Paragraph([new Text('extra')])],
+            'first' => [new Paragraph([new Text('first')])],
+        ]));
+        $declared = new DocumentExtensionsItem('x.panel', false, '1', ['first', 'second']);
+        $document = new Document([$extension], '2.0', extensions: [$declared]);
+        $seen = [];
+        $rewriter = new ChildListRewriter(static function (array $nodes, ChildSlot $slot) use (&$seen): array {
+            if ($slot === ChildSlot::Slots) {
+                $seen[] = self::cast(self::cast($nodes[0], Paragraph::class)->children[0], Text::class)->value;
+            }
+
+            return $nodes;
+        });
+
+        $rewriter->document($document);
+        $rewriter->rewrite($extension);
+
+        self::assertSame(['first', 'second', 'extra', 'second', 'extra', 'first'], $seen);
     }
 
     public function testMetadataValuesAreVisitedInKeyOrderAndKeepTheirStoredOrder(): void

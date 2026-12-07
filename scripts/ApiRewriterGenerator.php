@@ -217,7 +217,7 @@ final class ApiRewriterGenerator
         $nullable = $type !== $field['php'];
         $element = $field['doc'] !== null && str_starts_with($field['doc'], 'list<') ? substr($field['doc'], 5, -1) : null;
         if ($type === self::AST . 'Value\\NodeSlots' && $rest === ['*' => true]) {
-            return "{$own}slots($read, ChildSlot::{$this->cases[$path . '.*']})";
+            return "{$own}slots($read, ChildSlot::{$this->cases[$path . '.*']}, " . substr($read, 0, (int) strrpos($read, '->')) . '->name)';
         }
         if ($rest === true && $element !== null && $this->isNode($element)) {
             return $this->call($own . ($nullable ? 'optionalList' : 'list'), [$read, 'ChildSlot::' . $this->cases[$path], "$element::class"]);
