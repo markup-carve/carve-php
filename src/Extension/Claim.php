@@ -22,6 +22,7 @@ use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
 
@@ -42,6 +43,8 @@ final class Claim
      * @param \Closure(\MarkupCarve\Carve\Node): ?string $sourceName The source name of a div in the body. @internal
      * @param \Closure(\MarkupCarve\Carve\Node, string): array<string, string> $divSource The source record of a div.
      * @param array<string, string> $texts The source texts by file, for the positions of `typedNode()`.
+     * @param \MarkupCarve\Carve\Json\TreeEncoder|null $encoder Shared by the claims of one pass, so each text's line
+     *   starts are read once.
      */
     public function __construct(
         public readonly string $form,
@@ -51,6 +54,7 @@ final class Claim
         public readonly Closure $sourceName,
         public readonly Closure $divSource,
         private readonly array $texts = [],
+        private readonly ?TreeEncoder $encoder = null,
     ) {
     }
 
@@ -59,7 +63,7 @@ final class Claim
      */
     public function typedNode(): TypedNode
     {
-        $this->map ??= new TypedNodeMap($this->texts, true);
+        $this->map ??= new TypedNodeMap($this->texts, true, $this->encoder);
 
         return $this->map->typed($this->engineNode);
     }
@@ -69,7 +73,7 @@ final class Claim
      */
     public function divName(TypedNode $div): ?string
     {
-        $this->map ??= new TypedNodeMap($this->texts, true);
+        $this->map ??= new TypedNodeMap($this->texts, true, $this->encoder);
 
         return ($this->sourceName)($this->map->engineNode($div));
     }
@@ -81,7 +85,7 @@ final class Claim
      */
     public function divSourceOf(TypedNode $div, string $name): array
     {
-        $this->map ??= new TypedNodeMap($this->texts, true);
+        $this->map ??= new TypedNodeMap($this->texts, true, $this->encoder);
 
         return ($this->divSource)($this->map->engineNode($div), $name);
     }
@@ -102,15 +106,27 @@ final class Claim
 
     /**
      * The claimed inline content as a fallback can hold it: each core inline extension in it, at any depth, becomes the
-     * span the renderer writes for it (C2-X-022, C2-A-124). Empty for a claim of another form.
+     * span the renderer writes for it (C2-X-022, C2-A-124). Empty for a claim of another form. `$bare` writes the span
+     * with only its `ext-NAME` class, as the glossary term of 0.1 does.
      *
-     * @return array<\MarkupCarve\Carve\Ast\InlineContent>
+     * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>
      */
-    public function fallbackInlines(): array
+    public function fallbackInlines(bool $bare = false): array
     {
         $core = $this->typedNode();
 
-        return $core instanceof InlineExtension ? array_map($this->lowered(...), $core->children) : [];
+        return $core instanceof InlineExtension ? $this->loweredAll($core->children, $bare) : [];
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param bool $bare
+     *
+     * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>
+     */
+    private function loweredAll(array $nodes, bool $bare): array
+    {
+        return array_map(fn (InlineContent $node): InlineContent => $this->lowered($node, $bare), $nodes);
     }
 
     /**
@@ -137,16 +153,18 @@ final class Claim
         if ($node === null) {
             return null;
         }
-        $this->map ??= new TypedNodeMap($this->texts, true);
+        $this->map ??= new TypedNodeMap($this->texts, true, $this->encoder);
 
         return $this->map->engineOf($node);
     }
 
-    private function lowered(InlineContent $node): InlineContent
+    private function lowered(InlineContent $node, bool $bare): InlineContent
     {
         if ($node instanceof InlineExtension && !str_contains($node->name, '.')) {
-            return new Span(
-                children: array_map($this->lowered(...), $node->children),
+            $children = $this->loweredAll($node->children, $bare);
+
+            return $bare ? new Span($children, new Attributes(classes: ['ext-' . $node->name])) : new Span(
+                children: $children,
                 attrs: new Attributes($node->attrs?->id, ['ext-' . $node->name, ...$node->attrs->classes ?? []], $node->attrs?->keyValues),
                 pos: $node->pos,
             );
@@ -159,7 +177,7 @@ final class Claim
         ) {
             return $node;
         }
-        $children = array_map($this->lowered(...), $node->children);
+        $children = $this->loweredAll($node->children, $bare);
 
         // An unchanged node stays the claimed one, which keeps its engine facts.
         return $children === $node->children ? $node : $node->withChildren($children);

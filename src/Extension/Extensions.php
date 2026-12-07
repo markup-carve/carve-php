@@ -8,6 +8,7 @@ use Closure;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\Findings;
+use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Walk;
@@ -38,6 +39,8 @@ final class Extensions
      * @var array<string, array<\MarkupCarve\Carve\Extension\ExtensionDefinition>>
      */
     private array $claimants = [];
+
+    private ?TreeEncoder $encoder = null;
 
     /**
      * @param array<\MarkupCarve\Carve\Extension\ExtensionDefinition> $definitions
@@ -428,6 +431,7 @@ final class Extensions
             static fn (Node $div): ?string => $div->sourceName,
             $this->divSource(...),
             $this->texts,
+            $this->encoder ??= new TreeEncoder(),
         );
     }
 

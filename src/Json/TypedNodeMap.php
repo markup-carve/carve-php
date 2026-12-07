@@ -214,13 +214,18 @@ final class TypedNodeMap
         $engine->layout = $origin->layout;
     }
 
-    private function pair(TypedNode $typed, Node $node): void
+    private function rememberPosition(TypedNode $typed, Node $node): void
     {
-        $this->engine[$typed] = $node;
         $pos = property_exists($typed, 'pos') ? $typed->pos : null;
         if ($pos instanceof Position) {
             $this->positions[$pos] = $node;
         }
+    }
+
+    private function pair(TypedNode $typed, Node $node): void
+    {
+        $this->engine[$typed] = $node;
+        $this->rememberPosition($typed, $node);
         foreach (get_object_vars($typed) as $field => $value) {
             if ($field === 'children' && is_array($value)) {
                 $this->pairList($value, $node->children ?? []);

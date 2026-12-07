@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Extension;
 
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Node;
@@ -44,20 +45,20 @@ final class Glossary
             '1',
             ['text'],
             matcher: ['form' => 'inline', 'name' => 'term'],
-            transform: new EngineTransform(static function (Claim $claim): ?Node {
-                if ($claim->form !== 'inline') {
+            transform: new ClosureTransform(static function (Claim $claim): ?InlineExtension {
+                $core = $claim->typedNode();
+                if ($claim->form !== 'inline' || !$core instanceof InlineExtension) {
                     return null;
                 }
-                $children = $claim->engineNode->children ?? [];
-                $node = new Node('inline_extension', []);
-                $node->f['name'] = self::TERM;
-                $node->f['version'] = '1';
-                if ($children !== []) {
-                    $node->f['slots'] = ['text' => $children];
-                }
-                $node->f['fallback'] = Apparatus::coreInlines($children);
+                $slot = array_values(array_filter($core->children, static fn (object $n): bool => $n instanceof TypedNode));
 
-                return $node;
+                return new InlineExtension(
+                    [],
+                    self::TERM,
+                    '1',
+                    slots: $slot === [] ? null : new NodeSlots(['text' => $slot]),
+                    fallback: $claim->fallbackInlines(true),
+                );
             }),
             renderer: new ClosureRenderer(self::renderTerm(...)),
             buildTimeRenderer: new ClosureRenderer(self::renderTerm(...)),

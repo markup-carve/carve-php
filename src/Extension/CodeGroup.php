@@ -8,10 +8,12 @@ use Closure;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
 
 /**
  * Provisional. `::: code-group` of code blocks as one switcher with a panel per block (`carve.codeGroup`).
@@ -73,7 +75,7 @@ final class CodeGroup
                 '1',
                 ['panels'],
                 matcher: ['form' => 'div', 'name' => 'code-group'],
-                transform: new EngineTransform(self::transform(...)),
+                transform: new ClosureTransform(self::transform(...)),
                 renderer: new ClosureRenderer($mode === 'aria' ? $group->renderAria(...) : $group->renderCss(...)),
                 buildTimeRenderer: new ClosureRenderer($group->renderStatic(...)),
             ),
@@ -190,24 +192,20 @@ final class CodeGroup
     /**
      * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function transform(Claim $claim): ?Node
+    public static function transform(Claim $claim): ?BlockExtension
     {
-        if ($claim->form !== 'div') {
+        $div = $claim->typedNode();
+        if ($claim->form !== 'div' || !$div instanceof Div) {
             return null;
         }
-        $body = $claim->engineNode->children ?? [];
-        $panels = array_values(array_filter($body, static fn (Node $n): bool => $n->type !== 'comment'));
+        $panels = array_values(array_filter($div->children, static fn (object $n): bool => !$n instanceof Comment));
+        $code = array_values(array_filter($panels, static fn (object $n): bool => $n instanceof CodeBlock));
         // Like tabs (C2-X-040): other blocks keep the div, so no authored content is dropped.
-        if ($panels === [] || array_filter($panels, static fn (Node $n): bool => $n->type !== 'code_block') !== []) {
+        if ($panels === [] || count($code) !== count($panels)) {
             return null;
         }
-        $node = new Node('block_extension', []);
-        $node->f['name'] = 'carve.codeGroup';
-        $node->f['version'] = '1';
-        $node->f['slots'] = ['panels' => $panels];
-        $node->f['fallback'] = array_map(Extensions::copy(...), $body);
 
-        return $node;
+        return new BlockExtension([], 'carve.codeGroup', $div->children, '1', slots: new NodeSlots(['panels' => $code]));
     }
 
     /**

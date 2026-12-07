@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Extension;
 
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
@@ -62,20 +63,21 @@ final class IndexTerms
             '1',
             ['term'],
             matcher: ['form' => 'inline', 'name' => 'index'],
-            transform: new EngineTransform(static function (Claim $claim): ?Node {
-                if ($claim->form !== 'inline') {
+            transform: new ClosureTransform(static function (Claim $claim): ?InlineExtension {
+                $core = $claim->typedNode();
+                if ($claim->form !== 'inline' || !$core instanceof InlineExtension) {
                     return null;
                 }
-                // The marker is invisible: it gives no text (C2-H-143), so its fallback is empty.
-                $node = new Node('inline_extension', []);
-                $node->f['name'] = self::MARKER;
-                $node->f['version'] = '1';
-                if (($claim->engineNode->children ?? []) !== []) {
-                    $node->f['slots'] = ['term' => $claim->engineNode->children];
-                }
-                $node->f['fallback'] = [];
+                $term = array_values(array_filter($core->children, static fn (object $n): bool => $n instanceof TypedNode));
 
-                return $node;
+                // The marker is invisible: it gives no text (C2-H-143), so its fallback is empty.
+                return new InlineExtension(
+                    [],
+                    self::MARKER,
+                    '1',
+                    slots: $term === [] ? null : new NodeSlots(['term' => $term]),
+                    fallback: [],
+                );
             }),
             renderer: new ClosureRenderer(self::renderMarker(...)),
             buildTimeRenderer: new ClosureRenderer(self::renderMarker(...)),

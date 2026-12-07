@@ -7,8 +7,9 @@ namespace MarkupCarve\Carve\Extension;
 use Closure;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Ast\Value\JsonValue;
 use ReflectionFunction;
 use ReflectionNamedType;
 use ReflectionParameter;
@@ -328,17 +329,19 @@ enum Name: string
             '1',
             [],
             matcher: ['form' => 'fence', 'name' => $language],
-            transform: new EngineTransform(static function (Claim $claim) use ($name): Node {
-                $node = new Node('block_extension', []);
-                $node->f = [
-                    'name' => $name,
-                    'version' => '1',
-                    'slots' => [],
-                    'props' => ['body' => $claim->source['body'] ?? ''],
-                    'fallback' => [$claim->copyNode()],
-                ];
+            transform: new ClosureTransform(static function (Claim $claim) use ($name): ?BlockExtension {
+                $fence = $claim->typedNode();
 
-                return $node;
+                return $fence instanceof CodeBlock ? new BlockExtension(
+                    children: [],
+                    name: $name,
+                    fallback: [$fence],
+                    version: '1',
+                    props: new JsonValue(json_encode(
+                        ['body' => $claim->source['body'] ?? ''],
+                        JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
+                    )),
+                ) : null;
             }),
             renderer: new ClosureRenderer(static function (TypedNode $node, RenderHost $host) use ($class): string {
                 $body = $node instanceof BlockExtension ? (new Props($node->props))->string('body') : null;

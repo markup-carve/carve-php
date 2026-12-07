@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Extension;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
-use MarkupCarve\Carve\Node;
 
 /**
  * Provisional. `:spoiler[text]` (`carve.spoiler`) and `::: spoiler "Title"` (`carve.spoilerBlock`): hidden by the host
@@ -21,7 +20,7 @@ final class Spoiler
             'carve.spoiler',
             '1',
             matcher: ['form' => 'inline', 'name' => 'spoiler'],
-            transform: new EngineTransform(self::transform(...)),
+            transform: new ClosureTransform(self::transform(...)),
             renderer: new ClosureRenderer(static fn (TypedNode $node, RenderHost $host): string => self::span($node, $host, ['spoiler'])),
             // Hiding means nothing offline, so static output is revealed.
             buildTimeRenderer: new ClosureRenderer(static fn (TypedNode $node, RenderHost $host): string => self::span(
@@ -48,18 +47,14 @@ final class Spoiler
     /**
      * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function transform(Claim $claim): ?Node
+    public static function transform(Claim $claim): ?InlineExtension
     {
-        if ($claim->form !== 'inline') {
+        $core = $claim->typedNode();
+        if ($claim->form !== 'inline' || !$core instanceof InlineExtension) {
             return null;
         }
-        $children = $claim->engineNode->children ?? [];
-        $node = new Node('inline_extension', []);
-        $node->f['name'] = 'carve.spoiler';
-        $node->f['version'] = '1';
-        $node->f['fallback'] = array_map(Extensions::copy(...), $children);
 
-        return $node;
+        return new InlineExtension([], 'carve.spoiler', '1', fallback: $claim->fallbackInlines());
     }
 
     /**

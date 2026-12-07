@@ -10,7 +10,6 @@ use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Resolve\PlainText;
 
 /**
  * Provisional. The diagram fences (`carve.fencedRender.<word>`): the fence body goes to a client library as text, or
@@ -83,7 +82,7 @@ final class FencedRender
                 self::name($word),
                 '1',
                 matcher: ['form' => 'fence', 'name' => $word],
-                transform: new EngineTransform(self::transform(...)),
+                transform: new ClosureTransform(self::transform(...)),
                 renderer: new ClosureRenderer($render),
                 buildTimeRenderer: $static === null ? null : new ClosureRenderer($static),
             );
@@ -95,19 +94,9 @@ final class FencedRender
     /**
      * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function transform(Claim $claim): ?Node
+    public static function transform(Claim $claim): ?TypedNode
     {
-        if ($claim->form !== 'fence') {
-            return null;
-        }
-        $node = new Node('block_extension', []);
-        $node->f['name'] = self::name($claim->name);
-        $node->f['version'] = '1';
-        $node->f['props'] = ['language' => $claim->name];
-        $node->f['payload'] = [['format' => 'text/plain', 'value' => PlainText::str($claim->engineNode->f['value'] ?? '')]];
-        $node->f['fallback'] = [self::bareFallback($claim->engineNode)];
-
-        return $node;
+        return $claim->form === 'fence' ? (new FenceExtension(self::name($claim->name), 'text/plain'))->of($claim) : null;
     }
 
     /**

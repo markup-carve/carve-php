@@ -6,11 +6,13 @@ namespace MarkupCarve\Carve\Extension;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\Div;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Strong;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Generated\Option\RenderMode;
-use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Resolve\PlainText;
 
 /**
  * Provisional. `::: details "Title"` as a native disclosure (`carve.details`); static mode writes it expanded.
@@ -43,19 +45,18 @@ final class Details
             '1',
             ['title', 'body'],
             matcher: ['form' => 'div', 'name' => $source],
-            transform: new EngineTransform(static function (Claim $claim) use ($name): ?Node {
-                if ($claim->form !== 'div') {
+            transform: new ClosureTransform(static function (Claim $claim) use ($name): ?BlockExtension {
+                $div = $claim->typedNode();
+                if ($claim->form !== 'div' || !$div instanceof Div) {
                     return null;
                 }
-                $title = PlainText::nodes($claim->engineNode->f['title'] ?? []);
-                $body = $claim->engineNode->children ?? [];
-                $node = new Node('block_extension', []);
-                $node->f['name'] = $name;
-                $node->f['version'] = '1';
-                $node->f['slots'] = ['title' => $title, 'body' => $body];
-                $node->f['fallback'] = self::titledFallback($title, $body);
+                $title = $div->title ?? [];
+                $slots = [];
+                foreach (['title' => $title, 'body' => $div->children] as $slot => $list) {
+                    $slots[$slot] = array_values(array_filter($list, static fn (object $n): bool => $n instanceof TypedNode));
+                }
 
-                return $node;
+                return new BlockExtension([], $name, self::titledFallback($title, $div->children), '1', slots: new NodeSlots($slots));
             }),
             renderer: new ClosureRenderer($render),
             buildTimeRenderer: new ClosureRenderer($static),
@@ -67,16 +68,14 @@ final class Details
      *
      * @internal Called by the extension bundle; hosts use the bundle.
      *
-     * @param array<\MarkupCarve\Carve\Node> $title
-     * @param array<\MarkupCarve\Carve\Node> $body
+     * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $title
+     * @param array<int, \MarkupCarve\Carve\Ast\BlockContent> $body
      *
-     * @return array<\MarkupCarve\Carve\Node>
+     * @return array<int, \MarkupCarve\Carve\Ast\BlockContent>
      */
     public static function titledFallback(array $title, array $body): array
     {
-        $out = $title === [] ? [] : [new Node('paragraph', [new Node('strong', array_map(Extensions::copy(...), $title))])];
-
-        return [...$out, ...array_map(Extensions::copy(...), $body)];
+        return $title === [] ? $body : [new Paragraph([new Strong($title)]), ...$body];
     }
 
     /**

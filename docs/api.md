@@ -2367,7 +2367,10 @@ Class. The registration of an extension (C2-X-001, C2-X-002, C2-X-033): its qual
 Class. What a matcher receives for the core node it claims (C2-X-007, C2-X-009, C2-X-011).
 
 - `typedNode(): Node`: The claimed core node.
-- `fallbackInlines(): array`: The claimed inline content as a fallback can hold it: each core inline extension in it, at any depth, becomes the span the renderer writes for it (C2-X-022, C2-A-124). Empty for a claim of another form.
+- `divName(Node $div): ?string`: The source name of a div inside the claimed node (`::: tab` is `tab`), or null for one written without a name.
+- `divSourceOf(Node $div, string $name): array`: C2-X-024: the source record of a div inside the claimed node, as an extension node it becomes carries it.
+- `divAttrs(?Attributes $attrs): ?Attributes`: C2-X-024: the attributes of a named div without its name class.
+- `fallbackInlines(bool $bare = false): array`: The claimed inline content as a fallback can hold it: each core inline extension in it, at any depth, becomes the span the renderer writes for it (C2-X-022, C2-A-124). Empty for a claim of another form. `$bare` writes the span with only its `ext-NAME` class, as the glossary term of 0.1 does.
 
 ### `MarkupCarve\Carve\Extension\ClaimTransform`
 

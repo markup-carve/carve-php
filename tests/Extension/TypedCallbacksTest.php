@@ -227,7 +227,11 @@ final class TypedCallbacksTest extends TestCase
                         $definition->name,
                     );
                 }
-                self::assertTrue($definition->transform === null || $definition->transform instanceof EngineTransform, $definition->name);
+                // carve.wiki reads the engine's plain text until the typed claim pass.
+                self::assertTrue(
+                    $definition->transform instanceof EngineTransform === ($definition->name === 'carve.wiki'),
+                    $definition->name,
+                );
                 self::assertTrue(
                     $definition->documentTransform === null || $definition->documentTransform instanceof EngineViewTransform,
                     $definition->name,
