@@ -847,12 +847,6 @@ parameters:
 			path: ../../src/Json/FastTreeValidator.php
 
 		-
-			message: '#^Binary operation "\." between ''/'' and mixed results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 1
-			path: ../../src/Json/SchemaValidator.php
-
-		-
 			message: '#^Cannot access property \$const on mixed\.$#'
 			identifier: property.nonObject
 			count: 1
