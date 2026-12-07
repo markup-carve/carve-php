@@ -21,7 +21,9 @@ use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Include\FileResolver;
+use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResolver;
+use MarkupCarve\Carve\Include\IncludeResponse;
 use MarkupCarve\Carve\InputError;
 use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Layout\Layout;
@@ -164,9 +166,9 @@ final class PublicApiTest extends TestCase
         $this->assertSame($want, Carve::includeDependencies(Carve::parse($source, Opts::of(['includes' => $resolver]))));
 
         $host = new class implements IncludeResolver {
-            public function resolve(array $request): array
+            public function resolve(IncludeRequest $request): IncludeResponse
             {
-                return ['text' => 'From ' . $request['path'] . "\n", 'id' => 'mem:' . $request['path']];
+                return new IncludeResponse('From ' . $request->path . "\n", 'mem:' . $request->path);
             }
         };
         $this->assertSame('<p>From x.crv</p>', Carve::render('{{ x.crv }}', ...Opts::render(['includes' => $host])));

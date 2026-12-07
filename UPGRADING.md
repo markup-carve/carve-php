@@ -42,6 +42,11 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
     `writeWithDiagnostics()`, `format()` and `formatWithDiagnostics()` take one instead of an array. Build a sidecar
     with `new Layout([new LayoutNode('/children/0', bare: false)])`; `json_encode()` and `toArray()` give the
     record's JSON as before.
+11. **Include resolvers.** `IncludeResolver::resolve()` takes an `IncludeRequest` (`path`, `budget`, `options` as the
+    tree's `IncludeNodeOptions`, `section`, `from`) and returns an `IncludeResponse` (`text` and `id`, or a `failure`
+    from `IncludeFailure`). `Includes` takes the resolver object itself, or a closure of the same shape, instead of an
+    array callback. `FileResolver::forRoot()` gives a typed resolver; `FileResolver::closure()` stays the array form
+    the array options of `Engine` read.
 
 ## New
 

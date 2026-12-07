@@ -17,6 +17,8 @@ use MarkupCarve\Carve\Generated\Option\SoftBreak;
 use MarkupCarve\Carve\Generated\Option\UrlPolicy;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
+use MarkupCarve\Carve\Include\IncludeRequest;
+use MarkupCarve\Carve\Include\IncludeResponse;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options as EngineOptions;
 use MarkupCarve\Carve\RenderError;
@@ -269,7 +271,7 @@ final class TypedHtmlRendererTest extends TestCase
     {
         $files = ['p.crv' => "# Included\n\nOne paragraph.\n", 'q.crv' => "only\n"];
         $options = new Options(includes: new Includes(
-            resolver: static fn (array $request): array => ['text' => $files[$request['path']], 'id' => $request['path']],
+            resolver: static fn (IncludeRequest $request): IncludeResponse => new IncludeResponse($files[$request->path], $request->path),
         ));
         $source = "Before.\n\n{{ p.crv }}\n\n> {{ q.crv }}\n\n- {{ q.crv }}\n";
         $doc = Carve::parse($source, $options);
@@ -353,7 +355,7 @@ final class TypedHtmlRendererTest extends TestCase
     {
         $files = ['a.md' => "Included *para*.\n"];
         $options = new Options(includes: new Includes(
-            resolver: static fn (array $request): array => ['text' => $files[$request['path']], 'id' => $request['path']],
+            resolver: static fn (IncludeRequest $request): IncludeResponse => new IncludeResponse($files[$request->path], $request->path),
         ));
         $source = "::: figure\n{{ a.md }}\n\n![i](i.png)\n^ cap\n:::\n\nx[^n]\n\n[^n]: {{ a.md }}\n";
         $doc = Carve::parse($source, $options);

@@ -28,18 +28,18 @@ final class FileResolver
         $read = self::closure($root, $allowAbsolute);
 
         return new class ($read) implements IncludeResolver {
+            private ResolverBridge $bridge;
+
             public function __construct(private Closure $read)
             {
+                $this->bridge = new ResolverBridge();
             }
 
-            /**
-             * @param array<string, mixed> $request
-             *
-             * @return array{text: string, id: string}|array{error: string, id?: string}
-             */
-            public function resolve(array $request): array
+            public function resolve(IncludeRequest $request): IncludeResponse
             {
-                return ($this->read)($request);
+                $answer = ($this->read)($this->bridge->requestArray($request));
+
+                return $this->bridge->response($answer);
             }
         };
     }

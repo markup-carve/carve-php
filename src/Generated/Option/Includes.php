@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Generated\Option;
 
 use Closure;
+use MarkupCarve\Carve\Include\IncludeResolver;
+use MarkupCarve\Carve\Include\ResolverBridge;
 use MarkupCarve\Carve\Options as LegacyOptions;
 
 /**
@@ -13,8 +15,16 @@ use MarkupCarve\Carve\Options as LegacyOptions;
  */
 final readonly class Includes
 {
+    /**
+     * @param \MarkupCarve\Carve\Include\IncludeResolver|\Closure $resolver A closure takes an `IncludeRequest` and returns an
+     *   `IncludeResponse`, as `IncludeResolver::resolve()`.
+     * @param string|null $file
+     * @param int|null $depth
+     * @param int|null $bytes
+     * @param int|null $maxDiagnostics
+     */
     public function __construct(
-        public Closure $resolver,
+        public IncludeResolver|Closure $resolver,
         public ?string $file = null,
         public ?int $depth = null,
         public ?int $bytes = null,
@@ -26,7 +36,7 @@ final readonly class Includes
     /** @return array{resolver: Closure, file?: string|null, depth?: int, bytes?: int, maxDiagnostics?: int} */
     public function toArray(): array
     {
-        $out = ['resolver' => $this->resolver];
+        $out = ['resolver' => (new ResolverBridge())->arrayClosure($this->resolver)];
         if ($this->file !== null) {
             $out['file'] = $this->file;
         }

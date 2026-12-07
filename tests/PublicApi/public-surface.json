@@ -5453,7 +5453,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(Closure $resolver, ?string $file = NULL, ?int $depth = NULL, ?int $bytes = NULL, ?int $maxDiagnostics = NULL)",
+            "__construct(MarkupCarve\\Carve\\Include\\IncludeResolver|Closure $resolver, ?string $file = NULL, ?int $depth = NULL, ?int $bytes = NULL, ?int $maxDiagnostics = NULL)",
             "toArray(): array"
         ],
         "properties": [
@@ -5461,7 +5461,7 @@
             "readonly ?int $depth",
             "readonly ?int $maxDiagnostics",
             "readonly ?string $file",
-            "readonly Closure $resolver"
+            "readonly MarkupCarve\\Carve\\Include\\IncludeResolver|Closure $resolver"
         ]
     },
     "MarkupCarve\\Carve\\Generated\\Option\\OptionDefault": {
@@ -5926,6 +5926,35 @@
         ],
         "properties": []
     },
+    "MarkupCarve\\Carve\\Include\\IncludeFailure": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case NonText = \"non_text\"",
+            "case NotFound = \"not_found\"",
+            "case OutsideRoot = \"outside_root\"",
+            "case SizeExceeded = \"size_exceeded\"",
+            "case Unreadable = \"unreadable\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
     "MarkupCarve\\Carve\\Include\\IncludeRegion": {
         "kind": "class",
         "modifiers": [
@@ -5945,6 +5974,28 @@
             "readonly int $start"
         ]
     },
+    "MarkupCarve\\Carve\\Include\\IncludeRequest": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $path, int $budget, ?MarkupCarve\\Carve\\Ast\\Value\\IncludeNodeOptions $options = NULL, ?string $section = NULL, ?string $from = NULL)"
+        ],
+        "properties": [
+            "readonly ?MarkupCarve\\Carve\\Ast\\Value\\IncludeNodeOptions $options",
+            "readonly ?string $from",
+            "readonly ?string $section",
+            "readonly int $budget",
+            "readonly string $path"
+        ]
+    },
     "MarkupCarve\\Carve\\Include\\IncludeResolver": {
         "kind": "interface",
         "modifiers": [
@@ -5956,9 +6007,29 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "abstract resolve(array $request): array"
+            "abstract resolve(MarkupCarve\\Carve\\Include\\IncludeRequest $request): MarkupCarve\\Carve\\Include\\IncludeResponse"
         ],
         "properties": []
+    },
+    "MarkupCarve\\Carve\\Include\\IncludeResponse": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(?string $text = NULL, ?string $id = NULL, ?MarkupCarve\\Carve\\Include\\IncludeFailure $failure = NULL)"
+        ],
+        "properties": [
+            "readonly ?MarkupCarve\\Carve\\Include\\IncludeFailure $failure",
+            "readonly ?string $id",
+            "readonly ?string $text"
+        ]
     },
     "MarkupCarve\\Carve\\Include\\RegionMode": {
         "kind": "enum",

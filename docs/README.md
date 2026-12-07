@@ -135,22 +135,26 @@ envelope (C2-A-029). The reader checks the sidecar and leaves it unchanged.
 
 Pass a resolver in the `includes` option: `Include\FileResolver::forRoot()` reads files under an absolute root
 (C2-N-012). Its `allowAbsolute` argument defaults to `true`; set it to `false` to reject absolute include paths
-before reading. Or implement `Include\IncludeResolver` to read from anywhere else. Without a resolver an include stays
-unexpanded and is reported.
+before reading. Or implement `Include\IncludeResolver` to read from anywhere else: it gets an `IncludeRequest`
+(`path`, `options`, `section`, `from`, `budget`) and returns an `IncludeResponse` with the text and a stable file id,
+or with an `IncludeFailure`. A closure of the same shape works too. Without a resolver an include stays unexpanded
+and is reported.
 
 ```php
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Option\Includes;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResolver;
+use MarkupCarve\Carve\Include\IncludeResponse;
 
 $resolver = new class implements IncludeResolver {
-    public function resolve(array $request): array
+    public function resolve(IncludeRequest $request): IncludeResponse
     {
-        return ['text' => "Included *text*.\n", 'id' => 'db:' . $request['path']];
+        return new IncludeResponse("Included *text*.\n", 'db:' . $request->path);
     }
 };
-$options = new Options(includes: new Includes($resolver->resolve(...)));
+$options = new Options(includes: new Includes($resolver));
 assert(Carve::render('{{ intro.crv }}', $options) === '<p>Included <strong>text</strong>.</p>');
 assert(Carve::includeDependencies('{{ intro.crv }}', $options)[0]['file'] === 'db:intro.crv');
 ```

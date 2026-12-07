@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Include\IncludeResolver;
+use MarkupCarve\Carve\Include\ResolverBridge;
 use MarkupCarve\Carve\Json\Envelope;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeMigration;
@@ -431,9 +432,9 @@ trait TreeOperations
         }
         $includes = $options['includes'] ?? null;
         if ($includes instanceof IncludeResolver) {
-            $options['includes'] = $includes->resolve(...);
+            $options['includes'] = (new ResolverBridge())->arrayClosure($includes);
         } elseif (is_array($includes) && ($includes['resolver'] ?? null) instanceof IncludeResolver) {
-            $includes['resolver'] = $includes['resolver']->resolve(...);
+            $includes['resolver'] = (new ResolverBridge())->arrayClosure($includes['resolver']);
             $options['includes'] = $includes;
         }
 
