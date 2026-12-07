@@ -47,7 +47,7 @@ final class TypedMarkdownCopyRefs
     /**
      * The document the cross-reference targets are read from: the caller's without its snippets (TypedMarkdownSnippets::targets()).
      */
-    public ?Document $targets = null;
+    public ?TypedMarkdownTargets $targets = null;
 
     public function __construct(private Document $doc, private Options $o)
     {
@@ -119,7 +119,7 @@ final class TypedMarkdownCopyRefs
     {
         if ($this->xrefs === null) {
             $written = new TypedPlainText(!$this->o->smartTypography, $this->o->textQuotes());
-            $this->xrefs = new TypedXrefs($this->targets ?? $this->doc, $this->o, $written);
+            $this->xrefs = new TypedXrefs($this->targets?->document() ?? $this->doc, $this->o, $written);
         }
 
         return $this->xrefs->plain($key) === null ? null : '#' . $key;

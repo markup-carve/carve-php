@@ -75,7 +75,8 @@ final class TypedMarkdownScan
         foreach (array_reverse($doc->children) as $child) {
             $pending[] = [$child, false];
         }
-        while ($pending !== []) {
+        // A snippet use ends the walk: the export walks the expanded document instead.
+        while ($pending !== [] && !$this->snippetUses) {
             [$node, $inNote] = array_pop($pending);
             if ($node instanceof Heading) {
                 $this->heading($node, $inNote, $headingShift);

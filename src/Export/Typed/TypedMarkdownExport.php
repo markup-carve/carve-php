@@ -109,12 +109,11 @@ final class TypedMarkdownExport
         return $output === null ? null : $this->run->losses->finish($this->doc, $output, $this->o);
     }
 
-    private function write(Document $doc, ?Document $targets = null): ?string
+    private function write(Document $doc, bool $expanded = false): ?string
     {
         $this->doc = $doc;
         $this->run = new TypedMarkdownRun();
         $this->leaves = new TypedMarkdownLeaves($this->o, $this->run, $doc);
-        $this->leaves->targets = $targets;
         $this->exporters = new TypedMarkdownExporters($this->o);
         $this->inline = new TypedMarkdownInlines($this->run, $this->leaves, $this->exporters);
         $this->carriers = new TypedMarkdownCarriers($this->o->roundtrip);
@@ -124,14 +123,17 @@ final class TypedMarkdownExport
         try {
             $scan = new TypedMarkdownScan($this->run, $this->leaves);
             $scan->document($doc, $this->o->headingShift);
-            if ($targets === null && ($scan->snippetUses || $this->run->nodes->extensions)) {
+            if (!$expanded && $scan->snippetUses) {
                 // C2-N-091: the export reads the tree its snippet uses expanded in.
                 $refs = new TypedMarkdownCopyRefs($doc, $this->o);
                 $snippets = new TypedMarkdownSnippets($doc, $refs);
-                $refs->targets = $snippets->targets($doc);
-                $expanded = $scan->snippetUses ? $snippets->expand($doc) : $doc;
+                $refs->targets = new TypedMarkdownTargets($snippets, $doc);
 
-                return $this->write($expanded, $snippets->targets($expanded));
+                return $this->write($snippets->expand($doc), true);
+            }
+            if ($expanded || $this->run->nodes->extensions) {
+                $refs = new TypedMarkdownCopyRefs($doc, $this->o);
+                $this->leaves->targets = new TypedMarkdownTargets(new TypedMarkdownSnippets($doc, $refs), $doc);
             }
             $this->profile($doc);
             if ($scan->aboveSix !== null) {

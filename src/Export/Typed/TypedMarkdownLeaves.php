@@ -80,7 +80,7 @@ final class TypedMarkdownLeaves
      * The document the cross-reference targets are read from where it is not the exported one: the expanded document
      * without its snippet definitions.
      */
-    public ?Document $targets = null;
+    public ?TypedMarkdownTargets $targets = null;
 
     private ?TypedPlainText $glyphs = null;
 
@@ -255,7 +255,7 @@ final class TypedMarkdownLeaves
     {
         if ($this->xrefs === null) {
             $written = new TypedPlainText(!$this->o->smartTypography, $this->o->textQuotes());
-            $this->xrefs = new TypedXrefs($this->targets ?? $this->document, $this->o, $written);
+            $this->xrefs = new TypedXrefs($this->targets?->document() ?? $this->document, $this->o, $written);
         }
 
         return $this->xrefs->plain($key);
