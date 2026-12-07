@@ -122,12 +122,12 @@ trait WriteCandidateAndSourceRules
      *
      * @param array<mixed> $tree
      */
-    private function hasPunctuation(array $tree): bool
+    private function hasPunctuation(Node|array $tree): bool
     {
         $pending = [$tree];
         while (($node = array_pop($pending)) !== null) {
-            foreach ($node as $key => $value) {
-                if (is_array($value)) {
+            foreach ($node instanceof Node ? (array)$node : $node as $key => $value) {
+                if ($value instanceof Node || is_array($value)) {
                     $pending[] = $value;
                 } elseif (!isset(self::NO_SPELLING[$key]) && is_string($value) && strpbrk($value, self::PUNCTUATION) !== false) {
                     return true;
@@ -144,7 +144,7 @@ trait WriteCandidateAndSourceRules
      *
      * @param array<mixed> $tree
      */
-    private function hasRoundRisk(array $tree): bool
+    private function hasRoundRisk(Node|array $tree): bool
     {
         return $this->nodeHasRoundRisk($tree, false, false);
     }
@@ -323,12 +323,12 @@ trait WriteCandidateAndSourceRules
      * @param bool $pairedBefore
      * @param bool $bracketedBefore
      */
-    private function nodeHasRoundRisk(array $node, bool $pairedBefore, bool $bracketedBefore): bool
+    private function nodeHasRoundRisk(Node|array $node, bool $pairedBefore, bool $bracketedBefore): bool
     {
         $children = $this->nodeRead->childList($node);
         $paired = 0;
         foreach ($children as $child) {
-            if (is_array($child) && in_array($this->nodeRead->kind($child), self::PAIRED_INLINES, true)) {
+            if (in_array($this->nodeRead->kind($child), self::PAIRED_INLINES, true)) {
                 $paired++;
                 if ($paired >= 2) {
                     break;
@@ -342,7 +342,7 @@ trait WriteCandidateAndSourceRules
             return true;
         }
         foreach ($children as $child) {
-            if (is_array($child) && $this->nodeHasRoundRisk($child, $pairedHere, $bracketed)) {
+            if ($this->nodeHasRoundRisk($child, $pairedHere, $bracketed)) {
                 return true;
             }
         }
