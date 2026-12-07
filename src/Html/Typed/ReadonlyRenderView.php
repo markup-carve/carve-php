@@ -30,22 +30,28 @@ final class ReadonlyRenderView
      */
     public function of(Document $input, ?TypedOptions $options, ?PhpRender $host): ?string
     {
-        $origin = TypedSources::origin($input);
-        if ($origin?->headingIds === null || $origin->includes) {
-            return null;
-        }
         $opts = $options === null
             ? Options::from([], ['parse', 'resolve', 'render'])
             : $options->toInternalFor(['parse', 'resolve', 'render']);
         $host?->apply($opts);
-        if (
-            $opts->headingIds !== $origin->headingIds || $opts->headingShift !== 0 || $opts->extensions !== []
-            || $opts->rendered !== [] || $this->tooLong($origin->source, $opts) || !$this->resolved($input, $origin->source)
-        ) {
-            return null;
+
+        return $this->isOwnView($input, $opts)
+            ? TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($input))
+            : null;
+    }
+
+    /**
+     * Whether resolving `$input` again for a render with `$opts` changes nothing, so the tree is its render view.
+     */
+    public function isOwnView(Document $input, Options $opts): bool
+    {
+        $origin = TypedSources::origin($input);
+        if ($origin?->headingIds === null || $origin->includes) {
+            return false;
         }
 
-        return TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($input));
+        return $opts->headingIds === $origin->headingIds && $opts->headingShift === 0 && $opts->extensions === []
+            && $opts->rendered === [] && !$this->tooLong($origin->source, $opts) && $this->resolved($input, $origin->source);
     }
 
     /**

@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Html\Typed\ReadonlyDiff;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Html\Typed\ReadonlyRenderView;
 use MarkupCarve\Carve\Import\ImportResult;
@@ -212,7 +213,8 @@ final class Carve
      */
     public static function renderDiff(Document $before, Document $after, ?TypedOptions $options = null): string
     {
-        return Engine::renderDiff(TypedSources::internal($before), TypedSources::internal($after), $options?->toSelectedArray() ?? []);
+        return (new ReadonlyDiff())->of($before, $after, $options)
+            ?? Engine::renderDiff(TypedSources::internal($before), TypedSources::internal($after), $options?->toSelectedArray() ?? []);
     }
 
     /**

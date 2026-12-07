@@ -1,0 +1,353 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Html\Typed\Diff;
+
+use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\DefinitionList;
+use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Generated\ListNode;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\TableBody;
+use MarkupCarve\Carve\Ast\Generated\TableCell;
+use MarkupCarve\Carve\Ast\Generated\TableFoot;
+use MarkupCarve\Carve\Ast\Generated\TableHead;
+use MarkupCarve\Carve\Ast\Node;
+
+/**
+ * C2-H-220: the paired quotes, lists, tables and description lists of a diff. Their required `li`, `tr`, `td`, `dt`
+ * and `dd` elements stay in place and the markers go inside their content.
+ *
+ * @phpstan-type RowGroup \MarkupCarve\Carve\Ast\Generated\TableHead|\MarkupCarve\Carve\Ast\Generated\TableBody|\MarkupCarve\Carve\Ast\Generated\TableFoot
+ *
+ * @internal
+ */
+final readonly class DiffStructures
+{
+    /**
+     * The row groups of a table and their elements, in document order.
+     *
+     * @var array<class-string<RowGroup>, string>
+     */
+    private const GROUPS = [TableHead::class => 'thead', TableBody::class => 'tbody', TableFoot::class => 'tfoot'];
+
+    /**
+     * Where a row group missing from the after table goes: before this tag.
+     *
+     * @var array<class-string<RowGroup>, string>
+     */
+    private const GROUP_ANCHORS = [TableHead::class => '<tbody', TableBody::class => '<tfoot', TableFoot::class => '</table>'];
+
+    /**
+     * @var string
+     */
+    private const CELL = '~<t[dh]\\b[^>]*>.*?</t[dh]>~s';
+
+    /**
+     * @param \MarkupCarve\Carve\Html\Typed\Diff\TypedDiffRenderer $diff
+     * @param \MarkupCarve\Carve\Html\Typed\Diff\DiffMarkup $markup
+     * @param \MarkupCarve\Carve\Html\Typed\Diff\DiffAlignment<\MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    public function __construct(private TypedDiffRenderer $diff, private DiffMarkup $markup, private DiffAlignment $nodes)
+    {
+    }
+
+    public function quote(BlockQuote $old, BlockQuote $next, string $html): string
+    {
+        $a = $old->children;
+        $b = $next->children;
+        if (
+            count($a) === 1 && count($b) === 1 && $a[0] instanceof Paragraph && $b[0] instanceof Paragraph
+            && !str_contains($html, "\n")
+        ) {
+            return $this->markup->replaceText($html, $this->diff->inlineSteps($a[0]->children, $b[0]->children));
+        }
+        $start = strpos($html, '<blockquote');
+        $open = $start === false ? false : strpos($html, '>', $start);
+        $close = strrpos($html, '</blockquote>');
+        if ($start === false || $open === false || $close === false) {
+            return $html;
+        }
+        $body = $this->diff->blockSteps($a, $b);
+        preg_match('/(?:^|\n)( *)$/', substr($html, 0, $start), $indent);
+        $level = intdiv(strlen($indent[1] ?? ''), 2);
+        $padding = str_repeat('  ', $level + 1);
+
+        return substr($html, 0, $open + 1) . "\n" . $padding . str_replace("\n", "\n" . $padding, $body)
+            . "\n" . str_repeat('  ', $level) . substr($html, $close);
+    }
+
+    public function list(ListNode $old, ListNode $next, string $html): string
+    {
+        $out = [];
+        foreach ($this->nodes->align($old->children, $next->children) as $step) {
+            $out[] = $this->listItemStep($step, $old, $next);
+        }
+        $first = strpos($html, '<li');
+        $end = strrpos($html, '</li>');
+        if ($first === false || $end === false) {
+            return $html;
+        }
+        $head = strrpos(substr($html, 0, $first), "\n");
+        $head = $head === false ? $first : $head + 1;
+
+        return substr($html, 0, $head) . '  ' . implode("\n  ", $out) . substr($html, $end + 5);
+    }
+
+    public function table(Table $old, Table $next, string $html): string
+    {
+        foreach (self::GROUPS as $class => $tag) {
+            $a = $this->group($old, $class);
+            $b = $this->group($next, $class);
+            if ($a === null && $b === null) {
+                continue;
+            }
+            $rows = [];
+            foreach ($this->nodes->align($a->children ?? [], $b->children ?? []) as $step) {
+                $rows[] = $this->rowStep($step, $old, $next, $a, $b);
+            }
+            $replacement = '<' . $tag . ">\n" . implode("\n", array_map(
+                static fn (string $row): string => '    ' . str_replace("\n", "\n    ", $row),
+                $rows,
+            )) . "\n  </" . $tag . '>';
+            $html = $b !== null ? (preg_replace('~<' . $tag . '\\b[^>]*>.*?</' . $tag . '>~s', $replacement, $html, 1) ?? $html)
+                : $this->insertTableGroup($html, self::GROUP_ANCHORS[$class], $replacement);
+        }
+
+        return $html;
+    }
+
+    public function definitions(DefinitionList $old, DefinitionList $next, string $html): string
+    {
+        $items = [];
+        foreach ($this->nodes->align($old->children, $next->children) as $step) {
+            $items[] = $this->definitionStep($step, $old, $next);
+        }
+
+        return $this->markup->withInside($html, "\n  " . implode("\n  ", $items) . "\n");
+    }
+
+    private function itemHtml(ListNode $list, Node $item, bool $deleted): string
+    {
+        $html = $this->diff->fragment($list->withChildren([$item]), $deleted);
+        $start = strpos($html, '<li');
+        $end = strrpos($html, '</li>');
+
+        return $start === false || $end === false ? '' : substr($html, $start, $end + 5 - $start);
+    }
+
+    /**
+     * One list item, its `li` element kept.
+     */
+    private function listItemStep(DiffStep $step, ListNode $old, ListNode $next): string
+    {
+        $before = $step->old instanceof Node ? $this->itemHtml($old, $step->old, true) : '';
+        $after = $step->next instanceof Node ? $this->itemHtml($next, $step->next, false) : '';
+        if ($step->kind === DiffStepKind::Old || $step->kind === DiffStepKind::New) {
+            return $this->markup->markInside($step->kind, $step->kind === DiffStepKind::Old ? $before : $after);
+        }
+        if ($step->kind === DiffStepKind::Same) {
+            return $after;
+        }
+        $left = $this->diff->children($this->diff->node($step->old)) ?? [];
+        $right = $this->diff->children($this->diff->node($step->next)) ?? [];
+        $a = $left[0] ?? null;
+        $b = $right[0] ?? null;
+        if (count($left) <= 1 && count($right) <= 1 && $a instanceof Paragraph && $b instanceof Paragraph) {
+            return $this->markup->replaceText($after, $this->diff->inlineSteps($a->children, $b->children));
+        }
+
+        return $this->markup->withInside($after, str_replace(
+            "\n",
+            "\n  ",
+            $this->markup->mark(DiffStepKind::Old, $this->markup->inside($before))
+                . $this->markup->mark(DiffStepKind::New, $this->markup->inside($after)),
+        ));
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Generated\Table $table
+     * @param class-string<RowGroup> $class
+     */
+    private function group(Table $table, string $class): TableHead|TableBody|TableFoot|null
+    {
+        foreach ($table->children as $child) {
+            if ($child instanceof $class) {
+                return $child;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The `tr` of `$row` alone in `$group`, with every group of that kind in the table replaced by it.
+     */
+    private function rowHtml(Table $table, TableHead|TableBody|TableFoot $group, Node $row, bool $deleted): string
+    {
+        $only = $group->withChildren([$row]);
+        $children = [];
+        foreach ($table->children as $part) {
+            $children[] = $part::class === $group::class ? $only : $part;
+        }
+        $html = $this->diff->fragment($table->withChildren($children), $deleted);
+        $section = strpos($html, '<' . self::GROUPS[$group::class]);
+        $start = $section === false ? false : strpos($html, '<tr', $section);
+        $end = $start === false ? false : strpos($html, '</tr>', $start);
+
+        return $start === false || $end === false ? '' : substr($html, $start, $end + 5 - $start);
+    }
+
+    private function rowStep(
+        DiffStep $step,
+        Table $old,
+        Table $next,
+        TableHead|TableBody|TableFoot|null $a,
+        TableHead|TableBody|TableFoot|null $b,
+    ): string {
+        $before = $a !== null && $step->old instanceof Node ? $this->rowHtml($old, $a, $step->old, true) : '';
+        $after = $b !== null && $step->next instanceof Node ? $this->rowHtml($next, $b, $step->next, false) : '';
+        if ($step->kind === DiffStepKind::Same) {
+            return $after;
+        }
+        if ($step->kind === DiffStepKind::Pair) {
+            return $this->pairedRow($this->diff->node($step->old), $this->diff->node($step->next), $before, $after);
+        }
+        $kind = $step->kind;
+        $target = $kind === DiffStepKind::Old ? $before : $after;
+        $markup = $this->markup;
+
+        $mark = /** @param array<int|string, string> $m */
+            static fn (array $m): string => $m[1] . $markup->mark($kind, $m[2]) . $m[3];
+
+        return preg_replace_callback('~(<t[dh]\\b[^>]*>)(.*?)(</t[dh]>)~s', $mark, $target) ?? $target;
+    }
+
+    private function pairedRow(Node $old, Node $next, string $before, string $after): string
+    {
+        preg_match_all(self::CELL, $before, $oldTags);
+        preg_match_all(self::CELL, $after, $nextTags);
+        $a = $this->cells($old);
+        $b = $this->cells($next);
+        if (count($a) !== count($oldTags[0]) || count($b) !== count($nextTags[0])) {
+            return $after;
+        }
+        $parts = [];
+        $oi = 0;
+        $ni = 0;
+        foreach ($this->nodes->align($a, $b) as $step) {
+            $left = $step->old !== null ? $oldTags[0][$oi++] : '';
+            $right = $step->next !== null ? $nextTags[0][$ni++] : '';
+            $parts[] = $this->cellStep($step, $left, $right);
+        }
+        $start = strpos($after, '<td');
+        if ($start === false) {
+            $start = strpos($after, '<th');
+        }
+        $lastTag = end($nextTags[0]);
+        $end = $lastTag === false ? false : strrpos($after, $lastTag);
+
+        return $start === false || $end === false ? $after
+            : substr($after, 0, $start) . implode('', $parts) . substr($after, $end + strlen($lastTag));
+    }
+
+    /**
+     * The cells of a row that write an element: span placeholders write none.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function cells(Node $row): array
+    {
+        $out = [];
+        foreach ($this->diff->children($row) ?? [] as $cell) {
+            if (!$cell instanceof TableCell || $cell->span === null) {
+                $out[] = $cell;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * One table cell, its element kept.
+     */
+    private function cellStep(DiffStep $step, string $left, string $right): string
+    {
+        if ($step->kind === DiffStepKind::Old || $step->kind === DiffStepKind::New) {
+            return $this->markup->markInside($step->kind, $step->kind === DiffStepKind::Old ? $left : $right);
+        }
+        if ($step->kind === DiffStepKind::Same && $this->markup->inert($left) === $this->markup->inert($right)) {
+            return $right;
+        }
+        $oldText = $this->firstChildInlines($this->diff->node($step->old));
+        $newText = $this->firstChildInlines($this->diff->node($step->next));
+
+        return $oldText !== null && $newText !== null
+            ? $this->markup->withInside($right, $this->diff->inlineSteps($oldText, $newText))
+            : $this->markup->withInside($left, $this->markup->mark(DiffStepKind::Old, $this->markup->inside($left)));
+    }
+
+    /**
+     * The children of the first child of `$node`, as a cell's or a description's text.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>|null
+     */
+    private function firstChildInlines(Node $node): ?array
+    {
+        $first = ($this->diff->children($node) ?? [])[0] ?? null;
+
+        return $first === null ? null : $this->diff->children($first);
+    }
+
+    private function insertTableGroup(string $html, string $anchor, string $replacement): string
+    {
+        $at = strpos($html, $anchor);
+        if ($at === false) {
+            $at = strpos($html, '</table>');
+        }
+        if ($at === false) {
+            return $html;
+        }
+        $line = strrpos(substr($html, 0, $at), "\n");
+        $line = $line === false ? 0 : $line + 1;
+        if (trim(substr($html, $line, $at - $line)) === '') {
+            $at = $line;
+        }
+
+        return substr($html, 0, $at) . '  ' . $replacement . "\n" . substr($html, $at);
+    }
+
+    private function definitionStep(DiffStep $step, DefinitionList $old, DefinitionList $next): string
+    {
+        $a = $step->old instanceof Node ? $step->old : null;
+        $b = $step->next instanceof Node ? $step->next : null;
+        $before = $a === null ? '' : $this->definitionElement($old, $a, true);
+        $after = $b === null ? '' : $this->definitionElement($next, $b, false);
+        if ($step->kind === DiffStepKind::Old || $step->kind === DiffStepKind::New) {
+            return $this->markup->markInside($step->kind, $step->kind === DiffStepKind::Old ? $before : $after);
+        }
+        if ($step->kind === DiffStepKind::Same && $this->markup->inert($before) === $this->markup->inert($after)) {
+            return $after;
+        }
+        if ($a === null || $b === null) {
+            return $after;
+        }
+        $left = $a instanceof DefinitionTerm ? $a->children : $this->firstChildInlines($a);
+        $right = $b instanceof DefinitionTerm ? $b->children : $this->firstChildInlines($b);
+
+        return $left !== null && $right !== null && !str_contains($after, '<p')
+            ? $this->markup->withInside($after, $this->diff->inlineSteps($left, $right))
+            : $this->markup->withInside($after, $this->markup->mark(DiffStepKind::Old, $this->markup->inside($before))
+                . $this->markup->mark(DiffStepKind::New, $this->markup->inside($after)));
+    }
+
+    private function definitionElement(DefinitionList $list, Node $child, bool $deleted): string
+    {
+        $html = $this->diff->fragment($list->withChildren([$child]), $deleted);
+        $tag = $child instanceof DefinitionTerm ? 'dt' : 'dd';
+
+        return preg_match('~<' . $tag . '\\b[^>]*>.*?</' . $tag . '>~s', $html, $match) ? $match[0] : '';
+    }
+}

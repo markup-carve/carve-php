@@ -117,6 +117,27 @@ final class DiffRendererTest extends TestCase
         self::assertStringNotContainsString('&lt;b&gt;highlight&lt;/b&gt;', $html);
     }
 
+    /**
+     * C2-H-219, C2-H-222: a fragment keeps the resolution of its whole tree, as `render(after)` writes it.
+     */
+    public function testFragmentsKeepTheResolutionOfTheirTree(): void
+    {
+        $notes = "One[^a] and two[^b].\n\nOld text[^b] here.\n\n[^a]: Note A.\n\n[^b]: Note B.\n";
+        $html = Carve::renderDiff(Carve::parse($notes), Carve::parse(str_replace('Old', 'New', $notes)));
+        self::assertStringContainsString(
+            ' text<a id="fnref2-2" href="#fn2" role="doc-noteref"><sup>2</sup></a> here.',
+            $html,
+        );
+
+        $figure = "{#sun}\n![Sun](sun.png)\n^ Figure #: Sun\n";
+        $html = Carve::renderDiff(Carve::parse($figure), Carve::parse($figure . "\n{#moon}\n![Moon](moon.png)\n^ Figure #: Moon\n"));
+        self::assertStringContainsString('<figcaption>Figure 2: Moon</figcaption>', $html);
+
+        $link = "# Café\n\nOld [Café][]\n";
+        $html = Carve::renderDiff(Carve::parse($link), Carve::parse(str_replace('Old', 'New', $link)));
+        self::assertStringContainsString('<ins class="carve-diff">New</ins> <a href="#Café">Café</a>', $html);
+    }
+
     public function testDeletedFootnoteEscapesHostHtml(): void
     {
         $options = ['codeBlockRenderer' => static fn (): string => '<img src=x onerror=alert(1)>'];
