@@ -119,7 +119,7 @@ final class TreeEquality
     private static function sameValues(mixed $a, mixed $b, bool $marksA, bool $marksB): bool
     {
         if (!is_array($a) || !is_array($b)) {
-            return $a === $b;
+            return $a === $b || ($a instanceof NodeType && $a->value === $b) || ($b instanceof NodeType && $b->value === $a);
         }
         $list = array_is_list($a);
         if ($list !== array_is_list($b)) {

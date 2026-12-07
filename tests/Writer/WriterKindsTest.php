@@ -56,6 +56,8 @@ Some *strong* and /em/ text with [a link](u).
         $this->assertSame(TreeEquality::fingerprint($strings), TreeEquality::fingerprint($cases));
         $this->assertTrue(TreeEquality::equal($strings, $cases));
         $this->assertTrue(TreeEquality::same($cases, TreeEncoder::decodedForWriter(Engine::parse(self::SOURCE), kinds: true)));
+        $this->assertTrue(TreeEquality::same($strings, $cases));
+        $this->assertTrue(TreeEquality::same($cases, $strings));
     }
 
     public function testEntryConvertsNodesButNotPayloads(): void

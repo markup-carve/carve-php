@@ -36,7 +36,8 @@ trait InlineRules9
         $source = self::str($node, 'source');
         if ($source !== '"' && $source !== "'") {
             // C2-W-078: a run character beside the node can lengthen or change its run.
-            $afterRun = isset(self::SMART_RUN[$this->visibleLast]) && Kinds::of($this->before) === NodeType::Text;
+            $afterRun = isset(self::SMART_RUN[$this->visibleLast]) && is_array($this->before)
+                && ($this->before['type'] ?? null) === NodeType::Text;
             if ($afterRun || isset(self::SMART_RUN[$this->visibleNext])) {
                 $this->w->smartRun = true;
             }

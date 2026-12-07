@@ -94,7 +94,10 @@ final class Node
         $slots = [];
         foreach ($node as $name => $field) {
             $name = (string)$name;
-            if (is_array($field) && !array_is_list($field) && Kinds::name($field) !== '' && $name !== 'attrs') {
+            if (
+                is_array($field) && !array_is_list($field) && $name !== 'attrs'
+                && (($field['type'] ?? null) instanceof NodeType || is_string($field['type'] ?? null))
+            ) {
                 // A single node, as a caption: a slot of one, at the path of the field.
                 $childPath = $readback ? ($name === 'caption' ? "{$path}/caption" : '') : "{$path}/{$name}";
                 $slots[$name] = [self::mirror($field, $childPath, $reuseWrittenTree, $readback)];
@@ -140,7 +143,10 @@ final class Node
         $slots = [];
         foreach (array_keys($node) as $name) {
             $field = &$node[$name];
-            if (is_array($field) && !array_is_list($field) && Kinds::name($field) !== '' && $name !== 'attrs') {
+            if (
+                is_array($field) && !array_is_list($field) && $name !== 'attrs'
+                && (($field['type'] ?? null) instanceof NodeType || is_string($field['type'] ?? null))
+            ) {
                 $childPath = $name === 'caption' ? "{$path}/caption" : '';
                 $slots[(string)$name] = [self::mirrorConsumed($field, $childPath)];
             } elseif (is_array($field) && self::isNodeList($field)) {
@@ -197,7 +203,7 @@ final class Node
             return false;
         }
         foreach ($field as $item) {
-            if (!is_array($item) || Kinds::name($item) === '') {
+            if (!is_array($item) || !(($item['type'] ?? null) instanceof NodeType || is_string($item['type'] ?? null))) {
                 return false;
             }
         }

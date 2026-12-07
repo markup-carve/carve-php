@@ -450,7 +450,7 @@ trait InlineRules3
      */
     public static function openText(array $node, string $mark): string
     {
-        $type = Kinds::of($node);
+        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
         if ($type === NodeType::Text) {
             return self::str($node, 'value') . "\0";
         }
@@ -497,7 +497,7 @@ trait InlineRules3
      */
     private static function spellsBareMark(array $node, string $mark): bool
     {
-        $type = Kinds::of($node);
+        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
         if ((self::PAIRED[$type->value ?? ''] ?? '') === $mark) {
             return true;
         }

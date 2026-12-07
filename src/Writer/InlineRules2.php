@@ -438,7 +438,7 @@ trait InlineRules2
     private function loseLoneEmptyText(array $nodes, int $at, string $path): void
     {
         $before = $nodes[$at - 1] ?? null;
-        if (Kinds::of($before) === NodeType::Text) {
+        if (is_array($before) && ($before['type'] ?? null) === NodeType::Text) {
             return;
         }
         $run = self::emptyTextRun($nodes, $at);
@@ -477,10 +477,11 @@ trait InlineRules2
     private static function emptyTextRun(array $nodes, int $at): ?array
     {
         $node = $nodes[$at] ?? null;
-        if (!is_array($node) || Kinds::of($node) !== NodeType::Text || ($node['value'] ?? null) !== '') {
+        if (!is_array($node) || ($node['type'] ?? null) !== NodeType::Text || ($node['value'] ?? null) !== '') {
             return null;
         }
-        $empty = static fn (mixed $node): bool => is_array($node) && Kinds::of($node) === NodeType::Text && ($node['value'] ?? null) === '';
+        $empty = static fn (mixed $node): bool => is_array($node) && ($node['type'] ?? null) === NodeType::Text
+            && ($node['value'] ?? null) === '';
         $first = $at;
         $last = $at;
         while (Kinds::of($nodes[$first - 1] ?? null) === NodeType::Text) {
@@ -506,7 +507,7 @@ trait InlineRules2
      */
     private function spanLineTail(array $node): ?string
     {
-        $type = Kinds::of($node);
+        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
         if (!in_array($type, self::KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE, true)) {
             return null;
         }

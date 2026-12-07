@@ -94,7 +94,7 @@ trait InlineRules4
         $spans = [];
         $end = $at;
         while (is_array($nodes[$end] ?? null)) {
-            $type = Kinds::of($nodes[$end]);
+            $type = ($nodes[$end]['type'] ?? null) instanceof NodeType ? $nodes[$end]['type'] : null;
             $allowed = $end === $at ? self::KINDS_CODE_MATH : self::KINDS_CODE_RAW_INLINE;
             if (!in_array($type, $allowed, true)) {
                 break;
@@ -360,7 +360,7 @@ trait InlineRules4
         }
         $children = array_values($children);
         $lead = $children[0];
-        $leadType = Kinds::of($lead);
+        $leadType = is_array($lead) && ($lead['type'] ?? null) instanceof NodeType ? $lead['type'] : null;
         // A first child that writes something of its own leaves the content nonempty (`emptyNested()`).
         if (
             !is_array($lead) || ($leadType === NodeType::Text ? ($lead['value'] ?? '') !== ''
@@ -449,7 +449,7 @@ trait InlineRules4
             if (!is_array($child)) {
                 return null;
             }
-            $type = Kinds::of($child);
+            $type = ($child['type'] ?? null) instanceof NodeType ? $child['type'] : null;
             if (
                 $type === NodeType::Text ? ($child['value'] ?? '') !== '' : !isset(self::PAIRED[$type->value ?? ''])
                 && !isset(self::BRACED[$type->value ?? ''])
@@ -483,7 +483,7 @@ trait InlineRules4
             if (!is_array($child)) {
                 return false;
             }
-            $type = Kinds::of($child);
+            $type = ($child['type'] ?? null) instanceof NodeType ? $child['type'] : null;
             if ($type === NodeType::Text) {
                 if (($child['value'] ?? '') !== '') {
                     return false;
