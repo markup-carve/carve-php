@@ -117,6 +117,11 @@ final class TypedSnippets
      */
     private bool $retitled = false;
 
+    /**
+     * A use was written as a copy of its definition.
+     */
+    public bool $expanded = false;
+
     public function __construct(
         private readonly Document $doc,
         private readonly TypedHtmlRenderer $r,
@@ -383,6 +388,7 @@ final class TypedSnippets
             throw new UnsupportedNode();
         }
         $this->inline->spans->spend(Expander::NODE_COST * $count + $bytes);
+        $this->expanded = true;
 
         return $def;
     }

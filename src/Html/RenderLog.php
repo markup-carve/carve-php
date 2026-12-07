@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use Throwable;
+use WeakMap;
 
 /**
  * The render-loss entries of one render (C2-H-132, C2-A-173).
@@ -29,6 +31,25 @@ final class RenderLog
     private array $losses = [];
 
     public ?Node $currentNode = null;
+
+    /**
+     * The readonly node being written, in a render of readonly nodes that reports or counts its losses.
+     */
+    public ?TypedNode $currentTyped = null;
+
+    /**
+     * Set when the losses of a render of readonly nodes are reported or counted; otherwise it keeps no current node
+     * and logs none of its own losses.
+     */
+    public bool $tracking = false;
+
+    /**
+     * Readonly nodes written in place of a node of the tree (a block image with its paragraph's attributes), each
+     * with the node it stands for.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Ast\Node>|null
+     */
+    public ?WeakMap $standIns = null;
 
     /**
      * Entries held back until a loss of a later node in the same file is logged, keyed by file.
@@ -62,6 +83,7 @@ final class RenderLog
      * @param int $variant
      * @param \MarkupCarve\Carve\Node|null $node
      * @param string|null $field The field named by a loss on a supplied tree (C2-W-138).
+     * @param \MarkupCarve\Carve\Ast\Node|null $at The readonly node, when not the one being written.
      *
      * @return void
      */
@@ -73,6 +95,7 @@ final class RenderLog
         int $variant = 0,
         ?Node $node = null,
         ?string $field = null,
+        ?TypedNode $at = null,
     ): void {
         if ($this->held !== [] && !$this->holding) {
             $this->releaseBefore($node ?? $this->currentNode);
@@ -85,7 +108,32 @@ final class RenderLog
             $node ?? $this->currentNode,
             $slots,
             $field,
+            $this->standIns === null ? $at ?? $this->currentTyped : $this->typedOf($at ?? $this->currentTyped),
         );
+    }
+
+    private function typedOf(?TypedNode $node): ?TypedNode
+    {
+        return $node === null ? null : $this->standIns[$node] ?? $node;
+    }
+
+    /**
+     * Writes `$copy` in place of `$original`: a loss on the copy names the original.
+     */
+    public function standIn(TypedNode $copy, TypedNode $original): void
+    {
+        $this->standIns ??= new WeakMap();
+        $this->standIns[$copy] = $original;
+    }
+
+    /**
+     * The losses logged so far, in order, before `finish()`.
+     *
+     * @return list<\MarkupCarve\Carve\Html\RenderLoss>
+     */
+    public function losses(): array
+    {
+        return $this->losses;
     }
 
     public function count(): int
