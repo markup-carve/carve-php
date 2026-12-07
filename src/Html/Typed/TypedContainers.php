@@ -209,6 +209,9 @@ final class TypedContainers
         if (count($visible) === 1 && $this->r->leadParagraph($visible[0])) {
             return $this->r->pad($depth) . $open . $this->r->lead($visible[0], 0, $this->r->bareReadsBack($visible[0])) . '</dd>';
         }
+        if (count($visible) === 1 && $this->r->degrade?->degrades($visible[0]) === true) {
+            return $this->r->degrade->description($open, $visible[0], $depth);
+        }
 
         return $this->r->container($open, '</dd>', $this->r->blocks($node->children, $depth + 1), $depth);
     }

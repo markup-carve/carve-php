@@ -101,7 +101,7 @@ final class TypedHtmlRenderer
     /**
      * Set under a profile other than `full`.
      */
-    private ?TypedDegrade $degrade = null;
+    public ?TypedDegrade $degrade = null;
 
     public function __construct(public readonly Options $o)
     {

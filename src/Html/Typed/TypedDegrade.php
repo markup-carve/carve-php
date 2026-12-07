@@ -134,6 +134,20 @@ final class TypedDegrade
     }
 
     /**
+     * C2-H-039, C2-H-165: a description whose one block is degraded writes one paragraph's text bare on its line, or
+     * the paragraphs the block becomes.
+     */
+    public function description(string $open, BlockContent $only, int $depth): string
+    {
+        $texts = $this->paragraphs($only);
+        if (count($texts) === 1) {
+            return $this->r->pad($depth) . $open . $texts[0] . '</dd>';
+        }
+
+        return $this->r->container($open, '</dd>', $this->lines($texts, $depth + 1), $depth);
+    }
+
+    /**
      * HtmlRenderer::item() for an item with a degraded block: a degraded lead is laid out as the paragraphs it becomes,
      * the first on the `<li>` line, and one that leaves no text is dropped; a degraded block after it that leaves no
      * text takes no line.

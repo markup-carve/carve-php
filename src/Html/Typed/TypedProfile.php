@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Ast\Generated\Code;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\CriticComment;
+use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Generated\Delete;
 use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\Document;
@@ -158,7 +159,7 @@ final class TypedProfile
 
     /**
      * Whether the readonly renderer writes `$doc` under the profile as the engine does, and which blocks it degrades:
-     * those among the blocks of the document, a quote or a list item, and no numbered note. Under `$strict` any
+     * those among the blocks of the document and the containers places() names, and no numbered note. Under `$strict` any
      * degraded node is a loss the engine reports.
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
@@ -202,11 +203,14 @@ final class TypedProfile
     }
 
     /**
-     * Whether a block degraded in `$parent` is written here: in the document (null), a quote or a list item.
+     * Whether a block degraded in `$parent` is written here: in the document (null), a quote, a list item, a
+     * description, a div or an admonition.
      */
     private function places(?object $parent): bool
     {
-        return $parent === null || $parent instanceof ListItem || ($parent instanceof BlockQuote && $parent->caption === null);
+        return $parent === null || $parent instanceof ListItem || $parent instanceof DefinitionDescription
+            || $parent instanceof Div || $parent instanceof Admonition
+            || ($parent instanceof BlockQuote && $parent->caption === null);
     }
 
     /**
