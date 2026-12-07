@@ -369,13 +369,7 @@ final class CompareSession
      */
     public function tree(Document $read): array
     {
-        $tree = $this->trees[$read] ?? null;
-        if ($tree === null) {
-            HeapPages::release();
-            $tree = $this->trees[$read] = $this->arrays->tree($read);
-        }
-
-        return $tree;
+        return $this->trees[$read] ??= $this->arrays->tree($read);
     }
 
     /**

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use LogicException;
 use MarkupCarve\Carve\Writer\CompareSession;
+use MarkupCarve\Carve\Writer\HeapPages;
 use MarkupCarve\Carve\Writer\ReadbackScope;
 use MarkupCarve\Carve\Writer\TextWriteContext;
 
@@ -369,6 +370,8 @@ final class WriterState
         // A group is read with the link keys and abbreviations of its document in place of its own (carve-js `parsedTree`).
         $scope = $this->foldedScope ?? new ReadbackScope($this->linkKeys, $this->abbreviations, false);
         $read = $this->compare->tree($this->compare->read($source, $this->options, scope: $scope));
+        // The typed read-back is gone once its array form is made; its pages go back before the mirror is built.
+        HeapPages::release();
         $parsed = strlen($source) > 65536 ? Node::mirrorConsumed($read) : Node::mirror($read, '', false, true);
         $parsed->place($source);
         if ($short) {
