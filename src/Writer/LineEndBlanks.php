@@ -163,8 +163,8 @@ final class LineEndBlanks
         }
         $holder = self::holdsLines($type);
         $any = false;
-        foreach ($this->read->fieldValues($node) as $key => $value) {
-            if ($value === []) {
+        foreach (is_array($node) ? $node : $this->read->fieldValues($node) as $key => $value) {
+            if ($value === [] || (!is_array($value) && !$value instanceof Node)) {
                 continue;
             }
             $slot = $path . '/' . $key;
