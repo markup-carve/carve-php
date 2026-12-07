@@ -26,19 +26,36 @@ final class TypedNodePaths
     private static array $slotParts = [];
 
     /**
-     * @var int
-     */
-    private const DESCENTS = 8;
-
-    /**
      * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, string>
      */
     private WeakMap $paths;
 
     /**
+     * The targets still without a path; null while every node takes one.
+     *
      * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, true>|null
      */
-    private ?WeakMap $targets = null;
+    private ?WeakMap $pending = null;
+
+    /**
+     * The targets in input order, until the first range check sorts them into `$starts`.
+     *
+     * @var list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private array $targets = [];
+
+    /**
+     * Target start offsets in ascending order, with the target at the same index in `$byStart`;
+     * null when a target has no position or the range check is off.
+     *
+     * @var list<int>|null
+     */
+    private ?array $starts = null;
+
+    /**
+     * @var list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private array $byStart = [];
 
     /**
      * Every target is a block, so the walk passes over inline nodes; a target it misses sends it round once more.
@@ -46,7 +63,10 @@ final class TypedNodePaths
     private bool $blocksOnly = false;
 
     /**
-     * The path of every node, or with `$targets` only of those nodes; that walk stops once each target has a path.
+     * The path of every node, or with `$targets` only of those nodes.
+     *
+     * Level by level, so the walk stops at the level of the last target. With positioned targets only nodes
+     * whose range holds a pending target's start are expanded; the rest follow if a target is still missing.
      *
      * @param \MarkupCarve\Carve\Ast\Node $root
      * @param list<\MarkupCarve\Carve\Ast\Node>|null $targets
@@ -56,33 +76,28 @@ final class TypedNodePaths
     public function collect(Node $root, ?array $targets = null): WeakMap
     {
         $this->paths = new WeakMap();
-        $this->targets = null;
+        $this->pending = null;
+        $this->targets = [];
+        $this->starts = null;
+        $this->byStart = [];
+        $this->blocksOnly = false;
         if ($targets !== null) {
-            $unfound = [];
-            foreach ($targets as $target) {
-                // A descent per target is cheap for a few findings; many targets share one walk instead.
-                if (count($targets) > self::DESCENTS || (!isset($this->paths[$target]) && !$this->descend($root, $target))) {
-                    $unfound[] = $target;
-                }
-            }
-            if ($unfound === []) {
+            if ($targets === []) {
                 return $this->paths;
             }
-            $this->targets = new WeakMap();
-            foreach ($unfound as $target) {
-                $this->targets[$target] = true;
-            }
-            foreach ($targets as $target) {
-                $this->targets[$target] = true;
-            }
+            $this->pending = new WeakMap();
             $this->blocksOnly = true;
             foreach ($targets as $target) {
+                $this->pending[$target] = true;
                 $this->blocksOnly = $this->blocksOnly && $target instanceof BlockNode;
             }
+            $this->targets = $targets;
         }
         $this->walk($root);
-        if ($this->blocksOnly && count($this->paths) < count($this->targets ?? [])) {
+        if ($this->blocksOnly && $this->pending !== null && count($this->pending) > 0) {
             $this->blocksOnly = false;
+            $this->targets = [];
+            $this->starts = null;
             $this->walk($root);
         }
 
@@ -91,57 +106,121 @@ final class TypedNodePaths
 
     private function walk(Node $root): void
     {
-        $stack = [[$root, '']];
-        while ($stack !== []) {
-            [$node, $path] = array_pop($stack);
-            if ($this->targets === null) {
-                $this->paths[$node] = $path;
-            } elseif (isset($this->targets[$node]) && !isset($this->paths[$node])) {
-                $this->paths[$node] = $path;
-                if (count($this->paths) === count($this->targets)) {
-                    break;
+        $level = [[$root, '']];
+        $passed = [];
+        while ($level !== [] && !$this->record($level)) {
+            $next = [];
+            foreach ($level as $entry) {
+                if ($this->mayHold($entry[0])) {
+                    $this->expand($entry[0], $entry[1], $next);
+                } else {
+                    $passed[] = $entry;
                 }
             }
-            $kind = $node->type()->value;
-            foreach (self::$slotParts[$kind] ??= self::split(NodeSlotOrder::BY_KIND[$kind]) as $parts) {
-                $this->at($node, $parts, $path, $stack);
+            if ($next === []) {
+                $this->starts = null;
+                $this->targets = [];
+                foreach ($passed as $entry) {
+                    $this->expand($entry[0], $entry[1], $next);
+                }
+                $passed = [];
             }
+            $level = $next;
         }
     }
 
     /**
-     * The path of a positioned target, found by descending only into nodes whose range holds the target's range.
-     *
-     * @return bool False when the descent did not reach the target, which a full walk then finds.
+     * Sorts the targets by start offset for the range check, or turns the check off when one has no position.
      */
-    private function descend(Node $root, Node $target): bool
+    private function sortTargets(): void
     {
-        $range = property_exists($target, 'pos') ? $target->pos : null;
-        if (!$range instanceof Position) {
+        $starts = [];
+        foreach ($this->targets as $target) {
+            $pos = property_exists($target, 'pos') ? $target->pos : null;
+            if (!$pos instanceof Position) {
+                $this->targets = [];
+
+                return;
+            }
+            $starts[] = $pos->startOffset;
+        }
+        $byStart = $this->targets;
+        array_multisort($starts, SORT_ASC, SORT_NUMERIC, array_keys($byStart), $byStart);
+        $this->starts = $starts;
+        $this->byStart = $byStart;
+        $this->targets = [];
+    }
+
+    /**
+     * Gives the nodes of one level their paths.
+     *
+     * @param list<array{0: \MarkupCarve\Carve\Ast\Node, 1: string}> $level
+     *
+     * @return bool True once every target has a path.
+     */
+    private function record(array $level): bool
+    {
+        if ($this->pending === null) {
+            foreach ($level as [$node, $path]) {
+                $this->paths[$node] = $path;
+            }
+
             return false;
         }
-        $work = [[$root, '']];
-        while ($work !== []) {
-            [$node, $path] = array_pop($work);
-            $children = [];
-            $kind = $node->type()->value;
-            foreach (self::$slotParts[$kind] ??= self::split(NodeSlotOrder::BY_KIND[$kind]) as $parts) {
-                $this->at($node, $parts, $path, $children);
+        foreach ($level as [$node, $path]) {
+            if (isset($this->pending[$node])) {
+                $this->paths[$node] = $path;
+                unset($this->pending[$node]);
             }
-            foreach ($children as [$child, $childPath]) {
-                if ($child === $target) {
-                    $this->paths[$target] = $childPath;
+        }
 
-                    return true;
-                }
-                $pos = property_exists($child, 'pos') ? $child->pos : null;
-                if ($pos instanceof Position && $pos->startOffset <= $range->startOffset && $range->endOffset <= $pos->endOffset) {
-                    $work[] = [$child, $childPath];
-                }
+        return count($this->pending) === 0;
+    }
+
+    /**
+     * Whether a node's range holds a pending target's start; unpositioned nodes always may.
+     */
+    private function mayHold(Node $node): bool
+    {
+        if ($this->targets !== []) {
+            $this->sortTargets();
+        }
+        $starts = $this->starts;
+        $pos = property_exists($node, 'pos') ? $node->pos : null;
+        if ($starts === null || !$pos instanceof Position) {
+            return true;
+        }
+        $low = 0;
+        $count = count($starts);
+        $high = $count;
+        while ($low < $high) {
+            $mid = ($low + $high) >> 1;
+            if ($starts[$mid] < $pos->startOffset) {
+                $low = $mid + 1;
+            } else {
+                $high = $mid;
+            }
+        }
+        for ($at = $low; $at < $count && $starts[$at] <= $pos->endOffset; $at++) {
+            if (isset($this->pending[$this->byStart[$at]])) {
+                return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string $path
+     * @param list<array{0: \MarkupCarve\Carve\Ast\Node, 1: string}> $next
+     */
+    private function expand(Node $node, string $path, array &$next): void
+    {
+        $kind = $node->type()->value;
+        foreach (self::$slotParts[$kind] ??= self::split(NodeSlotOrder::BY_KIND[$kind]) as $parts) {
+            $this->at($node, $parts, $path, $next);
+        }
     }
 
     /**
@@ -213,7 +292,9 @@ final class TypedNodePaths
             if ($this->blocksOnly && $member instanceof InlineNode) {
                 continue;
             }
-            if (is_array($member) || is_object($member)) {
+            if ($member instanceof Node) {
+                $stack[] = [$member, $path . '/' . $this->escape($key)];
+            } elseif (is_array($member) || is_object($member)) {
                 $this->pushNodes($member, $path . '/' . $this->escape($key), $stack);
             }
         }
@@ -221,10 +302,6 @@ final class TypedNodePaths
 
     private function escape(string|int $part): string
     {
-        if (is_int($part)) {
-            return (string)$part;
-        }
-
-        return str_replace('/', '~1', str_replace('~', '~0', (string)$part));
+        return is_int($part) ? (string)$part : str_replace(['~', '/'], ['~0', '~1'], $part);
     }
 }
