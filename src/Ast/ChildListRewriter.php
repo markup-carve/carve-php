@@ -237,6 +237,8 @@ final readonly class ChildListRewriter
 
     /**
      * Returns the node with every child list below it rewritten; the node itself when nothing changed.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
     public function rewrite(Node $node): Node
     {
@@ -384,9 +386,8 @@ final readonly class ChildListRewriter
         return $node;
     }
 
-    private function rewriteSymbolShape(
-        Symbol|TableColumn|Tag|Text|ThematicBreak|Xref $node,
-    ): Node {
+    private function rewriteSymbolShape(Symbol|TableColumn|Tag|Text|ThematicBreak|Xref $node): Node
+    {
         $metadata = $node->metadata === null
             ? null
             : $this->records->rewriteMetadata($node->metadata);
@@ -398,9 +399,8 @@ final readonly class ChildListRewriter
         return $node;
     }
 
-    private function rewriteAdmonitionShape(
-        Admonition|Directive|Div $node,
-    ): Node {
+    private function rewriteAdmonitionShape(Admonition|Directive|Div $node): Node
+    {
         $children = $this->list($node->children, ChildSlot::Children, BlockContent::class);
         $title = $this->optionalList($node->title, ChildSlot::Title, InlineContent::class);
         $metadata = $node->metadata === null
@@ -445,9 +445,8 @@ final readonly class ChildListRewriter
         return $node;
     }
 
-    private function rewriteBlockQuoteShape(
-        BlockQuote|FigureGroup $node,
-    ): Node {
+    private function rewriteBlockQuoteShape(BlockQuote|FigureGroup $node): Node
+    {
         $children = $this->list($node->children, ChildSlot::Children, BlockContent::class);
         $caption = $this->one($node->caption, ChildSlot::Caption, Caption::class);
         $metadata = $node->metadata === null
@@ -506,9 +505,8 @@ final readonly class ChildListRewriter
         return $node;
     }
 
-    private function rewriteLineShape(
-        Line|Link|SmallCaps|SnippetDefinition|Span|Strike|Strong|Subscript|Superscript|Underline $node,
-    ): Node {
+    private function rewriteLineShape(Line|Link|SmallCaps|SnippetDefinition|Span|Strike|Strong|Subscript|Superscript|Underline $node): Node
+    {
         $children = $this->list($node->children, ChildSlot::Children, InlineContent::class);
         $metadata = $node->metadata === null
             ? null
@@ -590,9 +588,8 @@ final readonly class ChildListRewriter
         return $node;
     }
 
-    private function rewriteDefinitionDescriptionShape(
-        DefinitionDescription|Footnote|ListItem|Section $node,
-    ): Node {
+    private function rewriteDefinitionDescriptionShape(DefinitionDescription|Footnote|ListItem|Section $node): Node
+    {
         $children = $this->list($node->children, ChildSlot::Children, BlockContent::class);
         $metadata = $node->metadata === null
             ? null

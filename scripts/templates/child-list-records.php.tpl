@@ -13,6 +13,7 @@ final readonly class ChildListRecords
      * Visits map entries in code point order of their keys, as the walk does, and keeps their stored order.
      *
      * @param array<array-key, \MarkupCarve\Carve\Ast\Value\MetadataValue> $items
+     * @param \MarkupCarve\Carve\Ast\ChildSlot $slot
      *
      * @return array<array-key, \MarkupCarve\Carve\Ast\Value\MetadataValue>
      */
@@ -29,6 +30,5 @@ final readonly class ChildListRecords
 
         return $items;
     }
-
 @@METHODS@@
 }

@@ -55,6 +55,7 @@ final readonly class ChildListRewriter
      * @template T of \MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent|\MarkupCarve\Carve\Ast\Node
      *
      * @param list<T> $items
+     * @param \MarkupCarve\Carve\Ast\ChildSlot $slot
      * @param class-string<T> $type
      *
      * @return list<T>
@@ -77,6 +78,7 @@ final readonly class ChildListRewriter
      * @template T of \MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent|\MarkupCarve\Carve\Ast\Node
      *
      * @param list<T>|null $items
+     * @param \MarkupCarve\Carve\Ast\ChildSlot $slot
      * @param class-string<T> $type
      *
      * @return list<T>|null
@@ -90,6 +92,7 @@ final readonly class ChildListRewriter
      * @template T of \MarkupCarve\Carve\Ast\Node
      *
      * @param T|null $node
+     * @param \MarkupCarve\Carve\Ast\ChildSlot $slot
      * @param class-string<T> $type
      *
      * @return T|null
@@ -126,6 +129,7 @@ final readonly class ChildListRewriter
     /**
      * @template T of object
      *
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param class-string<T> $type
      *
      * @throws \InvalidArgumentException

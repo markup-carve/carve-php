@@ -9,6 +9,8 @@ final class ApiRewriterGenerator
 {
     private const AST = '\\MarkupCarve\\Carve\\Ast\\';
 
+    private const NAMESPACE = 'MarkupCarve\\Carve\\Ast';
+
     private const NODE_TYPES = [self::AST . 'Node', self::AST . 'BlockContent', self::AST . 'InlineContent'];
 
     /** Dispatch arms per method, so a dispatch method with its default arm stays at the complexity cap of 15. */
@@ -63,7 +65,13 @@ final class ApiRewriterGenerator
         foreach ($this->chunks($groups) as [$body, $classes]) {
             $name = 'rewrite' . $this->short($classes[0]) . (count($classes) > 1 ? 'Shape' : '');
             $return = count($classes) === 1 ? $classes[0] : self::AST . 'Node';
-            $methods .= "\n    private function $name(" . implode('|', $classes) . " \$node): $return\n    {\n$body    }\n";
+            $union = implode('|', $classes);
+            $width = strlen("    private function $name(" . implode('|', array_map($this->short(...), $classes)) . ' $node): ')
+                + strlen($this->short($return));
+            $signature = $width > 140
+                ? "(\n        $union \$node,\n    ): $return {\n"
+                : "($union \$node): $return\n    {\n";
+            $methods .= "\n    private function $name$signature$body    }\n";
             foreach ($classes as $class) {
                 $arms[] = "\$node instanceof $class => \$this->$name(\$node),";
             }
@@ -127,7 +135,42 @@ final class ApiRewriterGenerator
             throw new RuntimeException("Missing AST template $name");
         }
 
-        return $this->header . str_replace('@@METHODS@@', rtrim($methods), $template);
+        [$uses, $body] = $this->imports(str_replace('@@METHODS@@', rtrim($methods), $template));
+        $namespace = 'namespace ' . self::NAMESPACE . ";\n\n";
+
+        return str_replace($namespace, $namespace . $uses, $this->header) . $body;
+    }
+
+    /**
+     * Imports every fully qualified class name in code, as the formatter would. Done here so the formatter has no line to
+     * shorten: its fixers run in an order that differs between machines, and a signature it wraps before importing the
+     * names stays wrapped.
+     *
+     * @return array{string, string} The use statements and the code with short names.
+     */
+    private function imports(string $code): array
+    {
+        $uses = [];
+        $body = '';
+        foreach (array_slice(token_get_all('<?php ' . $code), 1) as $token) {
+            if (!is_array($token) || $token[0] !== T_NAME_FULLY_QUALIFIED) {
+                $body .= is_array($token) ? $token[1] : $token;
+
+                continue;
+            }
+            $name = ltrim($token[1], '\\');
+            $short = $this->short('\\' . $name);
+            if (isset($uses[$short]) && $uses[$short] !== $name) {
+                throw new RuntimeException("Generated rewriter imports two classes named $short");
+            }
+            $uses[$short] = $name;
+            $body .= $short;
+        }
+        $imports = array_filter($uses, static fn (string $name): bool => !str_starts_with($name, self::NAMESPACE . '\\')
+            || str_contains(substr($name, strlen(self::NAMESPACE) + 1), '\\'));
+        sort($imports, SORT_STRING);
+
+        return [$imports === [] ? '' : 'use ' . implode(";\nuse ", $imports) . ";\n\n", $body];
     }
 
     /**
@@ -144,7 +187,7 @@ final class ApiRewriterGenerator
                 : 'throw new \\InvalidArgumentException(\'Unknown node class \' . $node::class)';
             $doc = $index === 0
                 ? "    /**\n     * Returns the node with every child list below it rewritten; the node itself when nothing changed.\n"
-                    . "     *\n     * @throws \\InvalidArgumentException When an edited list holds a node its slot does not allow.\n     */\n"
+                    . "     *\n     * @param \\MarkupCarve\\Carve\\Ast\\Node \$node\n     */\n"
                 : '';
             $visibility = $index === 0 ? 'public' : 'private';
             $code .= "\n$doc    $visibility function $name(" . self::AST . 'Node $node): ' . self::AST . "Node\n    {\n"
@@ -202,7 +245,9 @@ final class ApiRewriterGenerator
             $apply .= "        if (\$$name !== $read) {\n            $var = $var" . '->with' . ucfirst($name) . "(\$$name);\n        }\n";
         }
 
-        return "$compute\n$apply\n        return $var;\n";
+        $parts = array_filter([$compute, $apply]);
+
+        return implode("\n", $parts) . ($parts === [] ? '' : "\n") . "        return $var;\n";
     }
 
     /**
