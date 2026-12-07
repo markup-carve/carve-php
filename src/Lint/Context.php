@@ -128,10 +128,10 @@ final class Context
      */
     public function __construct(public string $source, public array $options, private array $catalog)
     {
-        $this->dataRules = DataRules::enabled();
+        $this->dataRules = DataRulePlan::enabled();
         if ($this->dataRules) {
-            $this->dataIds = DataRules::ids();
-            $this->dataNodeTypes = DataRules::nodeTypes($this);
+            $this->dataIds = DataRulePlan::ids();
+            $this->dataNodeTypes = DataRulePlan::nodeTypes($this);
             $this->attributeRules = DataRules::attributesActive($this);
         }
         $start = 0;

@@ -116,7 +116,7 @@ trait LintTail
         if ($nodeTypes === []) {
             return $out;
         }
-        $lineIds = DataRules::lineIds();
+        $lineIds = DataRulePlan::lineIds();
         $visit = null;
         $count = count($out);
         for ($from = 0; $from < $count; $from = $to) {

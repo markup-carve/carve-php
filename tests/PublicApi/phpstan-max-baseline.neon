@@ -1531,12 +1531,6 @@ parameters:
 			path: ../../src/Lint/DataRules.php
 
 		-
-			message: '#^Method MarkupCarve\\Carve\\Lint\\DataRules\:\:data\(\) should return array\<string, mixed\> but returns array\<mixed\>\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Lint/DataRules.php
-
-		-
 			message: '#^Method MarkupCarve\\Carve\\Lint\\DataRules\:\:pattern\(\) should return string but returns mixed\.$#'
 			identifier: return.type
 			count: 1
@@ -1748,12 +1742,6 @@ parameters:
 
 		-
 			message: '#^Property MarkupCarve\\Carve\\Lint\\DataRules\:\:\$vars \(array\<string, mixed\>\) does not accept array\<mixed\>\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: ../../src/Lint/DataRules.php
-
-		-
-			message: '#^Static property MarkupCarve\\Carve\\Lint\\DataRules\:\:\$data \(array\<string, mixed\>\|null\) does not accept array\<mixed\>\.$#'
 			identifier: assign.propertyType
 			count: 1
 			path: ../../src/Lint/DataRules.php
