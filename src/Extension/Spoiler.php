@@ -73,7 +73,7 @@ final class Spoiler
             return '';
         }
 
-        return '<span' . AuthorAttrs::write(AuthorAttrs::withClasses($node->attrs, $classes), $host) . '>'
+        return '<span' . AuthorAttrs::write(NodeAttributes::with($node->attrs, $classes), $host) . '>'
             . ($host->inlines)($node->fallback ?? []) . '</span>';
     }
 

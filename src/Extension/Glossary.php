@@ -221,7 +221,7 @@ final class Glossary
             return '';
         }
         $text = ($host->inlines)($node->slots->items['text'] ?? []);
-        $href = Props::string($node->props, 'href');
+        $href = (new Props($node->props))->string('href');
         // The glossary target wins over an authored `href`, so the link has one.
         if ($href !== null) {
             $attrs = Apparatus::inlineAttributes(

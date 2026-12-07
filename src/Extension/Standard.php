@@ -356,8 +356,8 @@ final class Standard
     public static function renderer(string $name, RenderMode $mode, string $tabsMode = 'css'): ?NodeRenderer
     {
         if ($name === 'carve.tabs') {
-            return new ClosureRenderer($mode === RenderMode::Static ? Tabs::renderStatic(...)
-                : ($tabsMode === 'aria' ? Tabs::renderAria(...) : Tabs::render(...)));
+            return new TabsRenderer($mode === RenderMode::Static ? TabsView::Static
+                : ($tabsMode === 'aria' ? TabsView::Aria : TabsView::Css));
         }
         foreach (self::rendererBundle($name, $tabsMode)?->definitions() ?? [] as $definition) {
             if ($definition->name === $name) {

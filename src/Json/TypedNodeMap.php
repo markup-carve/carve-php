@@ -52,7 +52,7 @@ final class TypedNodeMap
 
     public function typed(Node $node): TypedNode
     {
-        $this->encoder ??= TreeEncoder::subtreeEncoder();
+        $this->encoder ??= new TreeEncoder();
         $typed = TypedTree::fromEncoded($this->encoder->subtree($node, $this->sources));
         $this->pair($typed, $node);
 

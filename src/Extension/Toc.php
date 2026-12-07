@@ -493,7 +493,7 @@ final class Toc
         $list = NavTree::indent(($host->blocks)($node->slots?->items['list'] ?? []), $host->blockDepth + 1);
         $close = str_repeat('  ', $host->blockDepth);
         if (self::flag($node, 'collapsible')) {
-            $summary = Props::string($node->props, 'summary') ?? 'Table of Contents';
+            $summary = (new Props($node->props))->string('summary') ?? 'Table of Contents';
             $head = NavTree::indent('<summary>' . RenderHost::escapeText($summary) . '</summary>', $host->blockDepth + 1);
 
             return '<details' . $host->attributes($node) . (self::flag($node, 'open') ? ' open' : '') . ">\n"
@@ -550,7 +550,7 @@ final class Toc
             $head .= '<p class="admonition-title"' . ($id === '' ? '' : ' id="' . $host->attribute('id', $id) . '"') . '>'
                 . ($host->inlines)($title) . "</p>\n";
         }
-        $label = Props::string($node->props, 'label');
+        $label = (new Props($node->props))->string('label');
         if ($label !== null && $label !== '') {
             $head .= '<p class="div-label">' . RenderHost::escapeText($label) . "</p>\n";
         }

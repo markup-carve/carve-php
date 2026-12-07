@@ -238,7 +238,7 @@ final class IndexTerms
      */
     public static function renderMarker(TypedNode $node, RenderHost $host): string
     {
-        $id = $node instanceof InlineExtension ? Props::string($node->props, 'id') : null;
+        $id = $node instanceof InlineExtension ? (new Props($node->props))->string('id') : null;
 
         // A marker the transform did not count, as in a note, has no id, so the index never points at it.
         return $id !== null

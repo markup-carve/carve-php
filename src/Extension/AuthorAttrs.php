@@ -155,25 +155,6 @@ final class AuthorAttrs
     }
 
     /**
-     * The attributes with classes written before the authored ones.
-     *
-     * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
-     * @param array<string> $before
-     * @param array<string> $after Classes written after the authored ones.
-     *
-     * @return \MarkupCarve\Carve\Ast\Value\Attributes|null
-     */
-    public static function withClasses(?Attributes $attrs, array $before, array $after = []): ?Attributes
-    {
-        $classes = [...$before, ...$attrs->classes ?? [], ...$after];
-        if ($classes === []) {
-            return $attrs;
-        }
-
-        return new Attributes($attrs?->id, array_values($classes), $attrs?->keyValues);
-    }
-
-    /**
      * The attributes with a key added unless one of that name is authored.
      */
     public static function withDefault(?Attributes $attrs, string $name, string $value): Attributes

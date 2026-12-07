@@ -5142,9 +5142,6 @@
         "constants": [],
         "methods": [
             "static extensions(bool $renderer = false, string $mode = 'css'): array",
-            "static render(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string",
-            "static renderAria(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string",
-            "static renderStatic(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string",
             "static transform(MarkupCarve\\Carve\\Extension\\Claim $claim): ?MarkupCarve\\Carve\\Node"
         ],
         "properties": []

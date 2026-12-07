@@ -195,22 +195,11 @@ final class TreeEncoder
      */
     public static function subtreeView(Node $node, array $sources): array
     {
-        return self::subtreeEncoder()->subtree($node, $sources);
+        return (new self())->subtree($node, $sources);
     }
 
     /**
-     * An encoder for `subtree()`, which reads the line starts of a text once for all the subtrees it encodes.
-     */
-    public static function subtreeEncoder(): self
-    {
-        $encoder = new self();
-        $encoder->renderView = true;
-
-        return $encoder;
-    }
-
-    /**
-     * `subtreeView()` on this encoder.
+     * `subtreeView()` on this encoder, which reads the line starts of a text once for all the subtrees it encodes.
      *
      * @param \MarkupCarve\Carve\Node $node
      * @param array<string, string> $sources
@@ -219,6 +208,8 @@ final class TreeEncoder
      */
     public function subtree(Node $node, array $sources): array
     {
+        $this->renderView = true;
+
         return $this->encode($node, $sources[''] ?? null, $sources);
     }
 

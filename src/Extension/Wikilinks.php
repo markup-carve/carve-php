@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Extension;
 use Closure;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 
 /**
  * Provisional. The standard `:wiki[Page#anchor|Display]` matcher (C2-X-057) with a link renderer.
@@ -30,7 +31,7 @@ final class Wikilinks
                 return '';
             }
             $fallback = $node->fallback ?? [];
-            $target = Props::string($node->props, 'target') ?? ($host->plainText)($fallback);
+            $target = (new Props($node->props))->string('target') ?? ($host->plainText)($fallback);
             [$page, $anchor] = self::target($target);
             $href = $generate($page) . $anchor;
             // C2-X-057: the target becomes a link only through the URL policy (C2-H-159).
@@ -45,9 +46,11 @@ final class Wikilinks
             }
             $authored = $node->attrs;
             $kept = array_filter($authored->keyValues ?? [], static fn (array $p): bool => !isset($names[strtolower($p[0])]));
-            $attrs = AuthorAttrs::withPairs(
-                AuthorAttrs::withClasses($authored, $classes),
-                [$generated[0], ...$kept, ...array_slice($generated, 1)],
+            $own = [...$classes, ...$authored->classes ?? []];
+            $attrs = new Attributes(
+                $authored?->id,
+                $own === [] ? null : $own,
+                [$generated[0], ...array_values($kept), ...array_slice($generated, 1)],
             );
 
             return '<a href="' . $host->attribute('href', $href) . '"' . AuthorAttrs::write($attrs, $host, element: 'a') . '>'

@@ -341,7 +341,7 @@ enum Name: string
                 return $node;
             }),
             renderer: new ClosureRenderer(static function (TypedNode $node, RenderHost $host) use ($class): string {
-                $body = $node instanceof BlockExtension ? Props::string($node->props, 'body') : null;
+                $body = $node instanceof BlockExtension ? (new Props($node->props))->string('body') : null;
 
                 return '<pre class="' . RenderHost::escapeAttribute($class) . '">'
                     . RenderHost::escapeText($body ?? '') . '</pre>';

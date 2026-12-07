@@ -247,7 +247,7 @@ final class CodeCallouts
             $body[] = RenderHost::escapeText($text) . substr($before, strlen($text))
                 . '<b class="callout" data-callout="' . $n . '">' . $n . '</b>';
         }
-        $language = $node instanceof BlockExtension ? Props::string($node->props, 'language') : null;
+        $language = $node instanceof BlockExtension ? (new Props($node->props))->string('language') : null;
         $code = $language !== null ? ' class="language-' . RenderHost::escapeAttribute($language) . '"' : '';
 
         return '<pre' . $host->attributes($node) . '><code' . $code . '>' . implode("\n", $body) . '</code></pre>';
@@ -291,7 +291,7 @@ final class CodeCallouts
             }
         }
 
-        return array_values(array_filter($lines, static fn (array $line): bool => $line !== []));
+        return array_values(array_filter($lines));
     }
 
     private static function payload(TypedNode $node): string

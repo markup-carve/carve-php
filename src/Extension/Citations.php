@@ -616,7 +616,7 @@ final class Citations
         if (!$node instanceof InlineExtension) {
             return ($host->inlines)(self::fallbackOf($node));
         }
-        $refs = CitationRef::listOf($node->props);
+        $refs = (new Props($node->props))->citationRefs();
         if ($refs === null) {
             return ($host->inlines)($node->fallback ?? []);
         }

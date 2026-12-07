@@ -196,7 +196,7 @@ final class ColorSwatch
             if (!$node instanceof InlineExtension) {
                 return '';
             }
-            $value = Props::string($node->props, 'value') ?? '';
+            $value = (new Props($node->props))->string('value') ?? '';
             $attrs = $node->attrs;
             if (self::safeColor($value) === null) {
                 // C2-X-035: the fallback of a node with attributes stands in a span that carries them.
@@ -338,11 +338,8 @@ final class ColorSwatch
         $style = $shape === 'ring' ? 'border-color:' . $value : 'background-color:' . $value;
         $chip = '<span class="' . $chipClass . '" style="' . RenderHost::escapeAttribute($style) . '"></span>';
         $escaped = RenderHost::escapeText($value);
-        $outer = AuthorAttrs::withClasses($attrs, ['swatch'], [
-            ...($tint ? ['swatch-tint'] : []),
-            ...($position === 'none' ? ['swatch-chip-only'] : []),
-            ...($reveal ? ['swatch-reveal'] : []),
-        ]);
+        $flags = array_filter(['swatch-tint' => $tint, 'swatch-chip-only' => $position === 'none', 'swatch-reveal' => $reveal]);
+        $outer = new Attributes($attrs?->id, ['swatch', ...$attrs->classes ?? [], ...array_keys($flags)], $attrs?->keyValues);
         if ($tint) {
             $outer = AuthorAttrs::withDefault($outer, 'style', 'background-color:color-mix(in srgb, ' . $value . ' 12%, transparent)');
         }

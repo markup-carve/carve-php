@@ -122,7 +122,7 @@ final class ListTable
 
     private static function label(?JsonValue $props): string
     {
-        $label = Props::string($props, 'label') ?? '';
+        $label = (new Props($props))->string('label') ?? '';
 
         return $label === '' ? '' : '<p class="div-label">' . RenderHost::escapeText($label) . "</p>\n";
     }
