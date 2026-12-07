@@ -529,7 +529,7 @@ final class TypedTree
     }
 
     /**
-     * @param array<int, string> $string A JSON string and the colon behind it, if any.
+     * @param array<string> $string A JSON string and the colon behind it, if any.
      */
     private function stringWithoutNul(array $string): string
     {
@@ -541,7 +541,7 @@ final class TypedTree
     }
 
     /**
-     * @param array<int, string> $escape
+     * @param array<string> $escape
      */
     private function escapeWithoutNul(array $escape): string
     {
