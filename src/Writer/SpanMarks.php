@@ -130,6 +130,7 @@ final class SpanMarks
         $out = [];
         $column = 0;
         $changed = false;
+        // The table writer takes its cells as arrays until the writer input is readonly nodes (#6658, stage W2f).
         $children = array_filter($read->childList($row), 'is_array');
         $cells = array_values($children);
         $keys = array_keys($children);
