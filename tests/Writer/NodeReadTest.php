@@ -53,11 +53,12 @@ final class NodeReadTest extends TestCase
 
     public function testAbsentNodeReadsAsNothing(): void
     {
-        $this->assertNull(NodeRead::kind(null));
-        $this->assertNull(NodeRead::children(null));
-        $this->assertSame([], NodeRead::childList(null));
-        $this->assertSame('', NodeRead::value(null));
-        $this->assertFalse(NodeRead::has(null, 'marker'));
+        $read = new NodeRead();
+        $this->assertNull($read->kind(null));
+        $this->assertNull($read->children(null));
+        $this->assertSame([], $read->childList(null));
+        $this->assertSame('', $read->value(null));
+        $this->assertFalse($read->has(null, 'marker'));
     }
 
     /**
@@ -66,15 +67,16 @@ final class NodeReadTest extends TestCase
      */
     private function compare(array $array, Node $node): int
     {
-        $this->assertSame(NodeRead::kind($node), NodeRead::kind($array));
+        $read = new NodeRead();
+        $this->assertSame($read->kind($node), $read->kind($array));
         foreach (['value', 'spacing', 'dir', 'lang', 'level', 'tight', 'marker', 'caption', 'title'] as $field) {
-            $this->assertSame(NodeRead::string($node, $field), NodeRead::string($array, $field), $field);
-            $this->assertSame(NodeRead::int($node, $field), NodeRead::int($array, $field), $field);
-            $this->assertSame(NodeRead::bool($node, $field), NodeRead::bool($array, $field), $field);
-            $this->assertSame(NodeRead::has($node, $field), NodeRead::has($array, $field), $field);
+            $this->assertSame($read->string($node, $field), $read->string($array, $field), $field);
+            $this->assertSame($read->int($node, $field), $read->int($array, $field), $field);
+            $this->assertSame($read->bool($node, $field), $read->bool($array, $field), $field);
+            $this->assertSame($read->has($node, $field), $read->has($array, $field), $field);
         }
-        $children = NodeRead::children($node);
-        $arrayChildren = NodeRead::children($array);
+        $children = $read->children($node);
+        $arrayChildren = $read->children($array);
         $this->assertSame($children === null, $arrayChildren === null);
         $count = 1;
         foreach ($children ?? [] as $at => $child) {
