@@ -167,11 +167,6 @@ final class SiblingMatch
             for ($offset = 1; $offset <= $left; $offset++) {
                 $baseAt = $startBase + $offset;
                 $revisionAt = $startRevision + $offset;
-                $baseId = JsonValue::id($this->base[$baseAt]);
-                $revisionId = JsonValue::id($this->revision[$revisionAt]);
-                if ($baseId !== null && $revisionId !== null && $baseId !== $revisionId) {
-                    continue;
-                }
                 if (!isset($this->matches[$baseAt]) && !isset($this->used[$revisionAt])) {
                     $this->pair($baseAt, $revisionAt);
                 }

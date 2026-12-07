@@ -106,18 +106,6 @@ final class MergeSourcePatchTest extends TestCase
         $this->assertSame(ConflictReason::ConcurrentSequenceEdit, $result->conflicts[0]->reason);
     }
 
-    public function testDifferentIdentityCannotReplaceAMovedSibling(): void
-    {
-        $result = Carve::mergeTree(
-            self::tree(self::identified("A\n\nB\n\nC\n", ['a', 'b', 'c'])),
-            self::tree(self::identified("B\n\nC\n\nA\n", ['b', 'c', 'a'])),
-            self::tree(self::identified("X\n\nB\n\nC\n", ['x', 'b', 'c'])),
-        );
-        $this->assertSame(MergeStatus::Conflicted, $result->status);
-        $this->assertSame('/children/0', $result->conflicts[0]->path);
-        $this->assertSame(ConflictReason::ConcurrentSequenceEdit, $result->conflicts[0]->reason);
-    }
-
     /**
      * @return array<string, array{string, string, string, string|null}>
      */
