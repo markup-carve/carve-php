@@ -7715,7 +7715,10 @@ final class Writer
         ));
         $tree = TreeEncoder::decodedForWriter($parsed->tree);
         $parseDiagnostics = EntryOrder::sort($tree, $parseDiagnostics);
-        $writeLayout = str_contains($source, '\\`') && str_contains($source, '](') ? null : ($layout ?? $parsed->layout);
+        $writeLayout = $layout ?? $parsed->layout;
+        if (str_contains($source, '\\`') && self::hasWrappedLinkTick($tree)) {
+            unset($writeLayout['source']);
+        }
         // The read-back parser may need the same memory as the initial parse.
         // Release its object tree before the writer begins that repair work.
         unset($parsed);
@@ -7734,6 +7737,40 @@ final class Writer
         } finally {
             self::$parsedSource = null;
         }
+    }
+
+    /**
+     * A literal mark on both sides of a link can make the link's escaped tick pair with a later bare tick.
+     * The authored source shortcut cannot see the code kind that the leaf's read-back round reports.
+     *
+     * @param array<mixed> $tree
+     */
+    private static function hasWrappedLinkTick(array $tree): bool
+    {
+        foreach (self::leafPaths($tree, '') as $leaf) {
+            $inlines = $leaf['children'] ?? [];
+            if (!is_array($inlines)) {
+                continue;
+            }
+            foreach ($inlines as $at => $inline) {
+                if (!is_array($inline) || ($inline['type'] ?? null) !== 'link') {
+                    continue;
+                }
+                $previous = $inlines[$at - 1] ?? null;
+                $following = $inlines[$at + 1] ?? null;
+                $before = is_array($previous) ? ($previous['value'] ?? null) : null;
+                $after = is_array($following) ? ($following['value'] ?? null) : null;
+                if (!is_string($before) || !is_string($after)) {
+                    continue;
+                }
+                $mark = substr($before, -1);
+                if ($mark !== '' && str_contains('_*', $mark) && str_starts_with($after, $mark) && str_contains($after, '`')) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

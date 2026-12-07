@@ -20,15 +20,16 @@ final class WriterUnheldLeaf6832Test extends TestCase
 
     public function testOtherLeafContainersEscapeTheSameCloser(): void
     {
-        foreach ([
+        $containers = [
             "== {}\n",
             "> = {}\n",
             "- = {}\n",
             ":: {}\n: d\n",
             "|= {} |= x |\n| y | z |\n",
-        ] as $container) {
-            $source = str_replace('{}', "_[\\`a]()_ a`", $container);
-            $expected = str_replace('{}', "_[\\`a]()_ a\\`", $container);
+        ];
+        foreach ($containers as $container) {
+            $source = str_replace('{}', '_[\\`a]()_ a`', $container);
+            $expected = str_replace('{}', '_[\\`a]()_ a\\`', $container);
             self::assertSame($expected, Carve::format($source), $container);
         }
     }
@@ -38,5 +39,14 @@ final class WriterUnheldLeaf6832Test extends TestCase
         $source = "1. `x` [a](u)\n";
 
         self::assertSame($source, Carve::format($source));
+        self::assertSame("1. x\n\nLiteral ` and [a](u).\n", Carve::format("1. x\n\nLiteral \\` and [a](u).\n"));
+    }
+
+    public function testUnrelatedOrderedMarkerKeepsItsLayout(): void
+    {
+        $source = "1. x\n\n[k\\[]: /u\n\nUse [k\\[] and [a](u).\n\n= _[\\`a]()_ a`\n";
+        $expected = "1. x\n\n[k\\[]: /u\n\nUse [k\\[] and [a](u).\n\n= _[\\`a]()_ a\\`\n";
+
+        self::assertSame($expected, Carve::format($source));
     }
 }
