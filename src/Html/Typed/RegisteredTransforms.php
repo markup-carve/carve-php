@@ -24,7 +24,10 @@ final class RegisteredTransforms
 {
     public function apply(?TypedOptions $options): bool
     {
-        foreach ($options?->extensions ?? [] as $extension) {
+        if ($options === null || $options->extensions === []) {
+            return false;
+        }
+        foreach ($options->toInternalFor(['parse', 'resolve', 'render'])->extensions as $extension) {
             if ($extension->documentTransform !== null) {
                 return true;
             }

@@ -186,7 +186,7 @@ final class HeadingTitles
         $links = [];
         ViewRewrite::visit($view, function (Node $node) use (&$definitions, &$included, $inIncludes, &$links): void {
             if ($node instanceof IncludeNode) {
-                foreach ($node->children as $child) {
+                foreach ($node->children ?? [] as $child) {
                     if ($child instanceof LinkReferenceDefinition) {
                         $inIncludes[$child] = true;
                         $included[$node->file ?? ''][$child->key] = true;

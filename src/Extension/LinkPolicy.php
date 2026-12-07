@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Resolve\PlainText;
 use Normalizer;
 
 /**
@@ -65,115 +63,6 @@ final class LinkPolicy
         $this->allowedDomains = $allowedDomains === null ? null : array_map(self::canonicalHost(...), $allowedDomains);
         $this->deniedDomains = array_map(self::canonicalHost(...), $deniedDomains);
         $this->baseHost = $baseHost === null ? null : self::canonicalHost($baseHost);
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Node $view
-     * @param array<string> $rel
-     *
-     * @return \MarkupCarve\Carve\Node
-     */
-    public function apply(Node $view, array $rel): Node
-    {
-        NavTree::rewrite($view, fn (Node $node): ?array => $this->rewrite($node, $rel), true);
-
-        return $view;
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Node $node
-     * @param array<string> $rel
-     *
-     * @return array<\MarkupCarve\Carve\Node>|null
-     */
-    private function rewrite(Node $node, array $rel): ?array
-    {
-        if ($node->type === 'image') {
-            return $this->image($node);
-        }
-        if ($node->type === 'autolink') {
-            return $this->autolink($node, $rel);
-        }
-        $href = $node->f['href'] ?? null;
-        if ($node->type !== 'link' || !is_string($href)) {
-            return null;
-        }
-        if (!$this->allows($href)) {
-            return $node->children ?? [];
-        }
-        if ($rel !== []) {
-            self::addRel($node, $rel);
-        }
-
-        return null;
-    }
-
-    /**
-     * @return array<\MarkupCarve\Carve\Node>|null
-     */
-    private function image(Node $node): ?array
-    {
-        $src = $node->f['src'] ?? null;
-        if (!is_string($src) || $this->allows($src)) {
-            return null;
-        }
-        $alt = PlainText::str($node->f['alt'] ?? '');
-
-        return $alt === '' ? [] : [NavTree::text($alt)];
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Node $node
-     * @param array<string> $rel
-     *
-     * @return array<\MarkupCarve\Carve\Node>|null
-     */
-    private function autolink(Node $node, array $rel): ?array
-    {
-        $href = PlainText::str($node->f['href'] ?? '');
-        if (!$this->allows($href)) {
-            return [NavTree::text(PlainText::str($node->f['text'] ?? $href))];
-        }
-        if ($rel === []) {
-            return null;
-        }
-        $link = self::asLink($node);
-        self::addRel($link, $rel);
-
-        return [$link];
-    }
-
-    /**
-     * The renderer writes no attributes on an autolink, so a transform that sets one turns it into the link it renders
-     * as.
-     */
-    public static function asLink(Node $node): Node
-    {
-        $href = PlainText::str($node->f['href'] ?? '');
-        $link = Node::at('link', $node->start, $node->end);
-        $link->children = [NavTree::text(PlainText::str($node->f['text'] ?? $href))];
-        $link->f['href'] = $href;
-        if (isset($node->f['attrs'])) {
-            $link->f['attrs'] = $node->f['attrs'];
-        }
-
-        return $link;
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Node $node
-     * @param array<string> $values
-     */
-    private static function addRel(Node $node, array $values): void
-    {
-        $split = preg_split('/\s+/u', NavTree::pairOf($node, 'rel') ?? '') ?: [];
-        $parts = array_values(array_filter($split, static fn (string $p): bool => $p !== ''));
-        foreach ($values as $value) {
-            if (!in_array($value, $parts, true)) {
-                $parts[] = $value;
-            }
-        }
-        NavTree::setPair($node, 'rel', implode(' ', $parts));
     }
 
     public function allows(string $input): bool
@@ -497,35 +386,5 @@ final class LinkPolicy
         }
 
         return $parts === [] ? null : '/' . implode('|', $parts) . '/iu';
-    }
-
-    /**
-     * @return array<\MarkupCarve\Carve\Node>|null
-     */
-    public static function linked(string $text, string $pattern): ?array
-    {
-        if (preg_match_all($pattern, $text, $matches, PREG_OFFSET_CAPTURE) < 1) {
-            return null;
-        }
-        $out = [];
-        $last = 0;
-        foreach ($matches[0] as [$found, $at]) {
-            if ($at > $last) {
-                $out[] = NavTree::text(substr($text, $last, $at - $last));
-            }
-            $node = new Node('autolink');
-            $bare = !str_contains($found, '://') && !str_starts_with($found, 'mailto:');
-            $node->f['href'] = $bare ? 'mailto:' . $found : $found;
-            if ($bare) {
-                $node->f['text'] = $found;
-            }
-            $out[] = $node;
-            $last = $at + strlen($found);
-        }
-        if ($last < strlen($text)) {
-            $out[] = NavTree::text(substr($text, $last));
-        }
-
-        return $out;
     }
 }
