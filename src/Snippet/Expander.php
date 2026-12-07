@@ -228,7 +228,7 @@ final class Expander
      */
     public static function carry(Node $from, Node $view): void
     {
-        foreach (['snippetLosses', 'snippetBudget'] as $key) {
+        foreach (['snippetLosses', 'snippetBudget', Placement::PLACED] as $key) {
             if (isset($from->layout[$key])) {
                 $view->layout[$key] = $from->layout[$key];
             }

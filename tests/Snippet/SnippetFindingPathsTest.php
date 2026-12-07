@@ -118,6 +118,22 @@ final class SnippetFindingPathsTest extends TestCase
         self::assertSame(['/children/0/children/0/href', '/children/1/children/3/href'], $paths);
     }
 
+    public function testFindingAfterACopyKeepsItsIndexWhenATransformReturnsANewRoot(): void
+    {
+        $rebuild = new DocumentTransform('rebuild', static function (Node $view): Node {
+            $root = new Node('document', $view->children);
+            $root->f = $view->f;
+
+            return $root;
+        });
+        $source = "{\$v}: *a* `b` c\n\nx {{ \$v }} [y](javascript:c)\n";
+        $paths = array_map(
+            static fn ($entry): ?string => $entry->path,
+            Carve::renderWithDocumentTransforms($source, [$rebuild])->diagnostics,
+        );
+        self::assertSame(['/children/1/children/3/href'], $paths);
+    }
+
     public function testEveryRenderFindingPathResolvesInTheParsedTree(): void
     {
         $sources = [
