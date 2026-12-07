@@ -122,21 +122,21 @@ trait TypedChildren
     }
 
     /**
-     * childrenOf() for the walks of the HTML renderer, which writes extension nodes no extension claims: a leaf
-     * extension's label, an inline extension's content and fallback. The text export reads those on the engine path.
+     * The child nodes of the extension nodes no extension claims, which the HTML renderer writes and childrenOf() leaves
+     * to the engine path (the text export reads them there): a leaf extension's label, an inline extension's content
+     * and fallback. A walk asks for them only where childrenOf() refuses a node, so the common kinds pay no check.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode Any other kind.
      *
      * @return array<object>
      */
-    private function nodesIn(object $node): array
+    private function extensionNodes(object $node, UnsupportedNode $refused): array
     {
-        if ($node instanceof LeafExtension) {
-            return $node->children;
-        }
-        if ($node instanceof InlineExtension && $node->slots === null) {
-            return [...$node->children, ...$node->fallback ?? []];
-        }
-
-        return $this->childrenOf($node)[1];
+        return match (true) {
+            $node instanceof LeafExtension => $node->children,
+            $node instanceof InlineExtension && $node->slots === null => [...$node->children, ...$node->fallback ?? []],
+            default => throw $refused,
+        };
     }
 
     /**

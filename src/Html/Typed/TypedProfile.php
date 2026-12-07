@@ -195,7 +195,12 @@ final class TypedProfile
                     $inDegraded = true;
                 }
             }
-            foreach ($this->nodesIn($node) as $kid) {
+            try {
+                $kids = $this->childrenOf($node)[1];
+            } catch (UnsupportedNode $refused) {
+                $kids = $this->extensionNodes($node, $refused);
+            }
+            foreach ($kids as $kid) {
                 $stack[] = [$kid, $level, $inDegraded, $node];
             }
         }

@@ -152,7 +152,11 @@ final class TypedSnippets
             } elseif ($node instanceof IncludeNode && $node->children !== null) {
                 throw new UnsupportedNode();
             } elseif (!$node instanceof InlineContent && !$node instanceof Paragraph) {
-                $this->register($this->nodesIn($node));
+                try {
+                    $this->register($this->childrenOf($node)[1]);
+                } catch (UnsupportedNode $refused) {
+                    $this->register($this->extensionNodes($node, $refused));
+                }
             }
         }
     }
