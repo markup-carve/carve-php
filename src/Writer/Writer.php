@@ -7731,10 +7731,16 @@ final class Writer
         try {
             $written = self::writeWithDiagnostics($tree, $writeLayout, $options);
             if ($tickPaths !== [] && $written->diagnostics === []) {
-                $canonicalLayout = $writeLayout;
-                unset($canonicalLayout['source']);
-                $canonical = self::writeWithDiagnostics($tree, $canonicalLayout, $options);
-                $written = self::recoverWrappedLinkTick($written, $canonical, $tree, $writeLayout, $options, $tickPaths);
+                $quick = rtrim($written->source, "\n") === rtrim($source, "\n")
+                    ? self::quickWrappedLinkTick($written, $tree, $writeLayout, $tickPaths) : null;
+                if ($quick !== null) {
+                    $written = $quick;
+                } else {
+                    $canonicalLayout = $writeLayout;
+                    unset($canonicalLayout['source']);
+                    $canonical = self::writeWithDiagnostics($tree, $canonicalLayout, $options);
+                    $written = self::recoverWrappedLinkTick($written, $canonical, $tree, $writeLayout, $options, $tickPaths);
+                }
             }
 
             return new WriteResult($written->source, [...$parseDiagnostics, ...$written->diagnostics]);
@@ -7805,6 +7811,51 @@ final class Writer
         }
 
         return null;
+    }
+
+    /**
+     * The common authored spelling has its unheld closer as the final text tick of the heading. Escaping that
+     * literal tick changes no other inline or block; unusual spellings still use the kind rounds below.
+     *
+     * @param array<mixed> $tree
+     * @param array<mixed> $layout
+     * @param array<string, string> $paths
+     */
+    private static function quickWrappedLinkTick(
+        WriteResult $authored,
+        array $tree,
+        array $layout,
+        array $paths,
+    ): ?WriteResult {
+        $spans = self::blockSpans($layout);
+        $taken = [];
+        foreach ($paths as $path => $_mark) {
+            if (!isset($spans[$path])) {
+                return null;
+            }
+            $heading = self::nodeAt($tree, $path);
+            $inlines = $heading['children'] ?? null;
+            $last = is_array($inlines) ? end($inlines) : null;
+            if (!is_array($last) || ($last['type'] ?? null) !== 'text'
+                || !is_string($last['value'] ?? null) || !str_ends_with($last['value'], '`')) {
+                return null;
+            }
+            [$start, $end] = $spans[$path];
+            $block = substr($authored->source, $start, $end - $start);
+            $at = strrpos($block, '`');
+            if ($at === false || $at !== strlen($block) - 1) {
+                return null;
+            }
+            $before = $at;
+            while ($before > 0 && $block[$before - 1] === '\\') {
+                $before--;
+            }
+            $taken[$path] = (($at - $before) & 1) === 0
+                ? substr_replace($block, '\\`', $at, 1) : $block;
+        }
+        $trial = self::withBlocks($authored->source, $spans, $taken);
+
+        return new WriteResult($trial, []);
     }
 
     /**
