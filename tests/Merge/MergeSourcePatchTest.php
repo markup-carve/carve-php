@@ -69,6 +69,40 @@ final class MergeSourcePatchTest extends TestCase
     }
 
     /**
+     * @return array<string, array{string, string, string}>
+     */
+    public static function deletedMoves(): array
+    {
+        return [
+            'moved then deleted' => ["A\n\nB\n\nC\n", "B\n\nC\n\nA\n", "B\n\nC\n"],
+            'deleted then moved' => ["A\n\nB\n\nC\n", "B\n\nC\n", "B\n\nC\n\nA\n"],
+            'two siblings' => ["A\n\nB\n", "B\n\nA\n", "B\n"],
+        ];
+    }
+
+    #[DataProvider('deletedMoves')]
+    public function testDeletingAMovedSiblingConflicts(string $base, string $ours, string $theirs): void
+    {
+        $result = Carve::mergeTree(Carve::parse($base), Carve::parse($ours), Carve::parse($theirs));
+        $this->assertSame(MergeStatus::Conflicted, $result->status);
+        $this->assertNull($result->tree);
+        $this->assertSame('/children/0', $result->conflicts[0]->path);
+        $this->assertSame(ConflictReason::DeleteEdit, $result->conflicts[0]->reason);
+    }
+
+    public function testReplacingAMovedSiblingHasAmbiguousPairing(): void
+    {
+        $result = Carve::mergeTree(
+            Carve::parse("A\n\nB\n\nC\n"),
+            Carve::parse("B\n\nC\n\nA\n"),
+            Carve::parse("A2\n\nX\n\nB\n\nC\n"),
+        );
+        $this->assertSame(MergeStatus::Conflicted, $result->status);
+        $this->assertSame('/children/0', $result->conflicts[0]->path);
+        $this->assertSame(ConflictReason::ConcurrentSequenceEdit, $result->conflicts[0]->reason);
+    }
+
+    /**
      * @return array<string, array{string, string, string, string|null}>
      */
     public static function sequences(): array

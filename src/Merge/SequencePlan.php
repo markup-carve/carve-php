@@ -61,6 +61,53 @@ final class SequencePlan
     }
 
     /**
+     * @return array<int> Base indexes deleted opposite a move.
+     */
+    public function deletedMoves(): array
+    {
+        return array_values(array_unique([
+            ...self::deletedMovesIn($this->oursMatches, $this->theirsMatches),
+            ...self::deletedMovesIn($this->theirsMatches, $this->oursMatches),
+        ]));
+    }
+
+    public function ambiguousDeletedMove(int $index): bool
+    {
+        $gaps = isset($this->oursMatches[$index]) ? $this->theirsGaps : $this->oursGaps;
+
+        return ($gaps[$index] ?? []) !== [] || ($gaps[$index + 1] ?? []) !== [];
+    }
+
+    /**
+     * A deleted sibling is the moved member when taking it out of the surviving
+     * revision restores the order of every other paired base sibling.
+     *
+     * @param array<int, int> $moving
+     * @param array<int, int> $deleting
+     *
+     * @return array<int>
+     */
+    private static function deletedMovesIn(array $moving, array $deleting): array
+    {
+        $order = self::orderOf($moving);
+        if (self::monotone($order)) {
+            return [];
+        }
+        $result = [];
+        foreach ($order as $index) {
+            if (isset($deleting[$index])) {
+                continue;
+            }
+            $without = array_values(array_filter($order, static fn (int $at): bool => $at !== $index));
+            if (self::monotone($without)) {
+                $result[] = $index;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
      * Base gaps of insertions whose anchors the other side separates by a move (C2-T-064), ascending.
      *
      * @return array<int>
