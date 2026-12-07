@@ -64,20 +64,24 @@ final readonly class CodeCalloutsTransform implements ViewTransform
      */
     private function bound(array $nodes): array
     {
+        $out = [];
         $count = count($nodes);
         for ($i = 0; $i < $count; $i++) {
             $node = $nodes[$i];
             if (!$node instanceof CodeBlock || !$this->hasMarker($node->value)) {
+                $out[] = $node;
+
                 continue;
             }
-            $nodes[$i] = $this->codeNode($node);
+            $out[] = $this->codeNode($node);
             $next = $nodes[$i + 1] ?? null;
             if ($next instanceof Paragraph && $this->isList($next)) {
-                $nodes[++$i] = $this->listNode($next);
+                $out[] = $this->listNode($next);
+                $i++;
             }
         }
 
-        return $nodes;
+        return $out;
     }
 
     private function hasMarker(string $value): bool
