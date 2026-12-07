@@ -39,6 +39,7 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
 use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
 use MarkupCarve\Carve\Ast\Value\InlineExtensionSource;
+use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Resolve\TypedPlainText;
 use MarkupCarve\Carve\Writer\ExtensionSource;
@@ -242,14 +243,23 @@ final class TypedClaims
                 $source['body'],
                 $source['title'] ?? null,
                 $source['groupLabel'] ?? null,
-            ))->withPos($claimed->pos ?? null)
+            ))->withPos($this->positionOf($claimed))
             : $node->withSource(new BlockExtensionSource(
                 $source['form'],
                 $source['name'],
                 $source['body'],
                 $source['title'] ?? null,
                 $source['groupLabel'] ?? null,
-            ))->withPos($claimed->pos ?? null);
+            ))->withPos($this->positionOf($claimed));
+    }
+
+    private function positionOf(Node $node): ?Position
+    {
+        return match (true) {
+            $node instanceof Div, $node instanceof CodeBlock => $node->pos,
+            $node instanceof InlineExtension, $node instanceof LeafExtension => $node->pos,
+            default => null,
+        };
     }
 
     private function attrsOf(Node $node): ?Attributes
@@ -372,7 +382,7 @@ final class TypedClaims
      */
     private function written(array $blocks): string
     {
-        $tree = json_decode(Carve::encodeTree(new Document($blocks, '2.0')), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::encodeTree(new Document(array_values($blocks), '2.0')), true, 512, JSON_THROW_ON_ERROR);
         $children = is_array($tree) ? $tree['children'] ?? [] : [];
 
         return Writer::writeBlocks(is_array($children) ? $children : [], ['linkKeys' => $this->linkKeys]);
@@ -397,13 +407,13 @@ final class TypedClaims
     }
 
     /**
-     * @return array<string>
+     * @return array<int, string>
      */
     private function slotsOf(string $name): array
     {
         foreach ($this->definitions as $definition) {
             if ($definition->name === $name) {
-                return $definition->slots;
+                return array_values($definition->slots);
             }
         }
 
