@@ -2,11 +2,11 @@
     "source": {
         "mixed": 3126,
         "undocumented_array": 566,
-        "static_methods": 3294
+        "static_methods": 3282
     },
     "public": {
         "mixed": 28,
         "undocumented_array": 0,
-        "static_methods": 131
+        "static_methods": 129
     }
 }

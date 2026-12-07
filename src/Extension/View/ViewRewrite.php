@@ -43,9 +43,9 @@ final class ViewRewrite
     private int $depth = 0;
 
     /**
-     * @param \Closure(\MarkupCarve\Carve\Ast\Node, int, self): (list<object>|false|null) $replace Given the node, its
-     *   depth and the walk (for `descend()`). Null keeps the
-     *   node and visits the nodes below it, false keeps it without visiting them; a list replaces it.
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node, int, self): (\MarkupCarve\Carve\Ast\Node|list<object>|false|null) $replace
+     *   Given the node, its depth and the walk (for `descend()`). Null keeps the node and visits the nodes below it,
+     *   false keeps it without visiting them; a node or a list replaces it.
      * @param bool $fallbacks Visits the fallbacks of extension nodes.
      * @param bool $visitReplacements Visits the nodes below a replacement.
      * @param (\Closure(\MarkupCarve\Carve\Ast\Node): bool)|null $enter Whether the nodes below a kept node are
@@ -65,7 +65,7 @@ final class ViewRewrite
 
     /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document $view
-     * @param \Closure(\MarkupCarve\Carve\Ast\Node, int, self): (list<object>|false|null) $replace
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node, int, self): (\MarkupCarve\Carve\Ast\Node|list<object>|false|null) $replace
      * @param bool $fallbacks
      * @param bool $visitReplacements
      * @param (\Closure(\MarkupCarve\Carve\Ast\Node): bool)|null $enter
@@ -154,6 +154,9 @@ final class ViewRewrite
                 $out[] = $item;
 
                 continue;
+            }
+            if ($replaced instanceof Node) {
+                $replaced = [$replaced];
             }
             if ($replaced === null) {
                 $out[] = $this->enter === null || ($this->enter)($item) ? $this->descend($item) : $item;

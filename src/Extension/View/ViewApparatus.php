@@ -43,11 +43,7 @@ final readonly class ViewApparatus
      */
     public function walk(Document $view, Closure $visit): Document
     {
-        return ViewRewrite::document($view, static function (Node $node) use ($visit): array|false|null {
-            $result = $visit($node);
-
-            return $result instanceof Node ? [$result] : $result;
-        }, false, false);
+        return ViewRewrite::document($view, $visit, false, false);
     }
 
     /**
@@ -130,7 +126,7 @@ final readonly class ViewApparatus
 
                 continue;
             }
-            $out[] = ViewRewrite::below($this->edit->copies([$node])[0], fn (Node $n): ?array => $this->core($n), false, false);
+            $out[] = ViewRewrite::below($this->edit->copies([$node])[0], $this->core(...), false, false);
         }
 
         return $this->edit->blocks($out);
@@ -157,7 +153,7 @@ final readonly class ViewApparatus
 
                 continue;
             }
-            $out[] = ViewRewrite::below($this->edit->copies([$node])[0], fn (Node $n): ?array => $this->core($n), false, false);
+            $out[] = ViewRewrite::below($this->edit->copies([$node])[0], $this->core(...), false, false);
         }
 
         return $this->edit->inlines($out);

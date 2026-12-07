@@ -5391,8 +5391,7 @@
         "methods": [
             "static bundle(): MarkupCarve\\Carve\\Extension\\Bundle",
             "static renderTerm(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string",
-            "static termDefinition(): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
-            "static transform(MarkupCarve\\Carve\\Node $view): MarkupCarve\\Carve\\Node"
+            "static termDefinition(): MarkupCarve\\Carve\\Extension\\ExtensionDefinition"
         ],
         "properties": []
     },
@@ -5430,8 +5429,7 @@
         "methods": [
             "static bundle(string $backrefLabel = 'Back to'): MarkupCarve\\Carve\\Extension\\Bundle",
             "static markerDefinition(): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
-            "static renderMarker(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string",
-            "static transform(MarkupCarve\\Carve\\Node $view, string $backrefLabel): MarkupCarve\\Carve\\Node"
+            "static renderMarker(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string"
         ],
         "properties": []
     },

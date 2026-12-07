@@ -27,6 +27,8 @@ use Normalizer;
  */
 final readonly class GlossaryTransform implements ViewTransform
 {
+    private const JSON = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
+
     private ViewApparatus $apparatus;
 
     private TypedPlainText $plain;
@@ -49,7 +51,9 @@ final readonly class GlossaryTransform implements ViewTransform
             }
             $target = $entries->target($this->key($this->plain->of($this->edit->inlines($node->slots->items['text'] ?? []))));
 
-            return $target === null ? null : $node->withProps(new JsonValue((string)json_encode(['href' => '#' . $target], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)));
+            $props = $target === null ? null : new JsonValue((string)json_encode(['href' => '#' . $target], self::JSON));
+
+            return $props === null ? null : $node->withProps($props);
         });
         $claimed = false;
         $view = $this->apparatus->walk($view, function (Node $node) use ($entries, &$claimed): ?Node {

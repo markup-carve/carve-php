@@ -9,9 +9,9 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Extension\View\CodeCalloutsTransform;
 use MarkupCarve\Carve\Extension\View\GlossaryTransform;
+use MarkupCarve\Carve\Extension\View\IndexTransform;
 use MarkupCarve\Carve\Generated\Option\RenderMode;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
-use MarkupCarve\Carve\Node;
 
 /**
  * The named standard matchers in the 0.2 extension catalog.
@@ -244,7 +244,7 @@ final class Standard
                 IndexTerms::INDEX,
                 '1',
                 ['body'],
-                documentTransform: new EngineViewTransform(static fn (Node $view): Node => IndexTerms::transform($view, 'Back to')),
+                documentTransform: new IndexTransform('Back to'),
             ),
         ];
     }
