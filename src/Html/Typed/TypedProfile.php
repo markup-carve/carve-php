@@ -53,6 +53,9 @@ use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Html\Escape;
+use MarkupCarve\Carve\Html\UrlPolicy;
+use MarkupCarve\Carve\Options;
 
 /**
  * A render profile over readonly nodes (C2-H-129, C2-H-163 to C2-H-167), the policy of Profile. A degraded inline node
@@ -109,7 +112,7 @@ final class TypedProfile
     /**
      * C2-H-160: the `comment` profile writes a link whose destination the URL policy denies as its text.
      */
-    public readonly bool $deniedLinksAsText;
+    private readonly bool $deniedLinksAsText;
 
     /**
      * True where the profile admits notes, false where it admits no part of them, so no note is numbered and each mark
@@ -155,8 +158,8 @@ final class TypedProfile
 
     /**
      * Whether the readonly renderer writes `$doc` under the profile as the engine does, and which blocks it degrades:
-     * only among the document's own blocks, and no numbered note. Under `$strict` any degraded node is a loss the engine
-     * reports.
+     * those among the blocks of the document, a quote or a list item, and no numbered note. Under `$strict` any
+     * degraded node is a loss the engine reports.
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
      * @param bool $strict
@@ -164,33 +167,25 @@ final class TypedProfile
     public function admits(Document $doc, bool $strict): bool
     {
         $this->degraded = [];
-        if ($this->maxLength !== null && ($doc->srcByteLength ?? 0) > $this->maxLength) {
+        // Notes are numbered over the whole tree, degraded blocks included: a profile that admits some parts of them
+        // is the engine's.
+        if ($this->notes === null || ($this->maxLength !== null && ($doc->srcByteLength ?? 0) > $this->maxLength)) {
             return false;
         }
         $stack = [];
         foreach ($doc->children as $child) {
-            $stack[] = [$child, 0, false, true];
+            $stack[] = [$child, 0, false, null];
         }
         while ($stack !== []) {
-            [$node, $level, $inDegraded, $atTop] = array_pop($stack);
-            // Notes are numbered over the whole tree, degraded blocks included.
-            $note = $this->notes !== true
-                && ($node instanceof Footnote || $node instanceof FootnoteRef || $node instanceof InlineFootnote);
-            if ($note && ($this->notes === null || ($strict && $node instanceof Footnote))) {
-                return false;
-            }
-            if ($note && $node instanceof Footnote) {
-                // C2-H-165: a definition writes nothing at its place, and its content nowhere.
-                continue;
-            }
+            [$node, $level, $inDegraded, $parent] = array_pop($stack);
             if (!$inDegraded) {
                 if ($node instanceof ListNode || $node instanceof BlockQuote || $node instanceof Div || $node instanceof Admonition) {
                     $level++;
                 }
                 $verdict = $this->verdict($node, $level, $strict);
-                // A container whose one block is degraded writes it inline; only the document's own blocks are
-                // degraded here.
-                if ($verdict === null || ($verdict === false && !$atTop)) {
+                // Only the blocks of the document, a quote and a list item are degraded here; the other containers lay
+                // a degraded block out beside its siblings on the engine path.
+                if ($verdict === null || ($verdict === false && !$this->places($parent))) {
                     return false;
                 }
                 if ($verdict === false) {
@@ -199,11 +194,27 @@ final class TypedProfile
                 }
             }
             foreach ($this->childrenOf($node)[1] as $kid) {
-                $stack[] = [$kid, $level, $inDegraded, false];
+                $stack[] = [$kid, $level, $inDegraded, $node];
             }
         }
 
         return true;
+    }
+
+    /**
+     * Whether a block degraded in `$parent` is written here: in the document (null), a quote or a list item.
+     */
+    private function places(?object $parent): bool
+    {
+        return $parent === null || $parent instanceof ListItem || ($parent instanceof BlockQuote && $parent->caption === null);
+    }
+
+    /**
+     * Whether any block is degraded.
+     */
+    public function degradesAny(): bool
+    {
+        return $this->degraded !== [];
     }
 
     /**
@@ -232,6 +243,10 @@ final class TypedProfile
         }
         if ($strict) {
             return null;
+        }
+        // C2-H-165: a note definition of a profile without notes is degraded to nothing, its content unread.
+        if ($node instanceof Footnote) {
+            return false;
         }
         // C2-H-178: a definition writes nothing and is not reported; the other silent kinds are reported.
         if (
@@ -275,6 +290,71 @@ final class TypedProfile
         }
 
         return $this->allowsInlineType($node->type()->value);
+    }
+
+    /**
+     * C2-H-160: whether a link to `$url` writes its text, as the `comment` profile does where the URL policy denies
+     * the destination; when losses count the engine path reports it.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    public function writesAsText(string $url, Options $o, bool $strict): bool
+    {
+        if (!$this->deniedLinksAsText || UrlPolicy::passes($url, $o)) {
+            return false;
+        }
+        if ($strict) {
+            throw new UnsupportedNode();
+        }
+
+        return true;
+    }
+
+    /**
+     * InlineRenderer::profileInlines(): each node the profile does not admit is written as its text (C2-H-165).
+     *
+     * @param \MarkupCarve\Carve\Html\Typed\TypedInlineRenderer $inline
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param bool $nested
+     */
+    public function inlines(TypedInlineRenderer $inline, array $nodes, bool $nested): string
+    {
+        $out = '';
+        try {
+            foreach ($nodes as $node) {
+                $out .= $this->inline($inline, $node);
+            }
+        } catch (CommentInList) {
+            return count($nodes) > 1 ? $inline->withoutCommentLines($nodes, $nested) : '';
+        }
+
+        return $out;
+    }
+
+    /**
+     * One inline node under the profile.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode A degraded node under `strictLosses`.
+     * @throws \MarkupCarve\Carve\Html\Typed\CommentInList
+     */
+    public function inline(TypedInlineRenderer $inline, InlineContent $node): string
+    {
+        if ($this->allowsInline($node)) {
+            return match (true) {
+                $node instanceof Text => Escape::text($node->value),
+                $node instanceof SoftBreak => $inline->softBreak,
+                default => $inline->other($node),
+            };
+        }
+        if ($inline->spans->strict) {
+            throw new UnsupportedNode();
+        }
+        // A comment writes nothing either way, and the breaks beside it go as C2-H-069 says.
+        if ($node instanceof Comment) {
+            throw new CommentInList();
+        }
+
+        return Escape::text($this->text($node, $inline->plain));
     }
 
     /**

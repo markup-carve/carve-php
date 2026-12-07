@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Ast\Generated\FigureGroup;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Highlight;
 use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\Insert;
 use MarkupCarve\Carve\Ast\Generated\Line;
@@ -81,6 +82,143 @@ final class TypedDegrade
         }
 
         return $out === [] ? null : implode("\n", $out);
+    }
+
+    /**
+     * Profile::degradedParagraphs(): the escaped contents of the paragraphs a degraded block becomes, empty ones left
+     * out.
+     *
+     * @return array<string>
+     */
+    public function paragraphs(BlockContent $node): array
+    {
+        return array_values(array_filter($this->texts($node), static fn (string $text): bool => $text !== ''));
+    }
+
+    /**
+     * Whether the profile degrades `$node`.
+     */
+    public function degrades(object $node): bool
+    {
+        return $this->profile->degrades($node);
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $blocks
+     */
+    public function degradesAny(array $blocks): bool
+    {
+        if (!$this->profile->degradesAny()) {
+            return false;
+        }
+        foreach ($blocks as $block) {
+            if ($this->profile->degrades($block)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * C2-H-165: a quote whose one block is degraded writes one paragraph on its line, or the paragraphs it becomes.
+     */
+    public function quote(string $open, BlockContent $only, int $depth): string
+    {
+        $texts = $this->paragraphs($only);
+        if (count($texts) === 1) {
+            return $this->r->pad($depth) . $open . '<p>' . $texts[0] . '</p></blockquote>';
+        }
+
+        return $this->r->container($open, '</blockquote>', $this->lines($texts, $depth + 1), $depth);
+    }
+
+    /**
+     * HtmlRenderer::item() for an item with a degraded block: a degraded lead is laid out as the paragraphs it becomes,
+     * the first on the `<li>` line, and one that leaves no text is dropped; a degraded block after it that leaves no
+     * text takes no line.
+     *
+     * @param string $open
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $rest
+     * @param int $depth
+     * @param bool $tight
+     * @param bool $plain No task box, so an empty item closes on its `<li>` line.
+     */
+    public function item(string $open, array $rest, int $depth, bool $tight, bool $plain): string
+    {
+        [$first, $tail, $rest] = $this->itemLead($rest, $tight);
+        if ($first !== '' && $rest === [] && $tail === []) {
+            return $open . $first . '</li>';
+        }
+        $kept = $tail !== [];
+        $lines = $this->lines($tail, $depth + 1);
+        foreach ($rest as $child) {
+            $degraded = $this->profile->degrades($child);
+            $kept = $kept || !$degraded;
+            $html = !$degraded && $child instanceof Paragraph && $child->caption === null
+                ? $this->r->paragraph($child, $depth + 1, false) : $this->r->block($child, $depth + 1);
+            if ($html !== null) {
+                $kept = true;
+                $lines[] = $html;
+            }
+        }
+        if ($lines !== []) {
+            return $open . $first . "\n" . implode("\n", $lines) . "\n" . $this->r->pad($depth) . '</li>';
+        }
+        if ($kept) {
+            return $open . $first . "\n" . $this->r->pad($depth) . '</li>';
+        }
+
+        return ($first === '' && $plain ? rtrim($open, ' ') : $open) . $first . '</li>';
+    }
+
+    /**
+     * The first line of an item with a degraded block, the degraded paragraphs after it and the blocks after them. An
+     * include as the lead takes the engine path.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $rest
+     * @param bool $tight
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     *
+     * @return array{0: string, 1: array<string>, 2: array<\MarkupCarve\Carve\Ast\BlockContent>}
+     */
+    private function itemLead(array $rest, bool $tight): array
+    {
+        while ($rest !== [] && $this->profile->degrades($rest[0])) {
+            $texts = $this->paragraphs(array_shift($rest));
+            if ($texts !== []) {
+                $text = (string)array_shift($texts);
+
+                return [$tight ? $text : '<p>' . $text . '</p>', $texts, $rest];
+            }
+        }
+        $lead = $rest[0] ?? null;
+        if ($lead instanceof IncludeNode) {
+            throw new UnsupportedNode();
+        }
+        if ($lead instanceof Paragraph && $lead->caption === null && $this->r->writesParagraph($lead)) {
+            $bare = $tight && $this->r->bareReadsBack($lead, $rest[1] ?? null);
+
+            return [(string)$this->r->paragraph($lead, 0, $bare), [], array_slice($rest, 1)];
+        }
+
+        return ['', [], $rest];
+    }
+
+    /**
+     * The paragraph lines of escaped contents at `$depth`.
+     *
+     * @param array<string> $texts
+     * @param int $depth
+     *
+     * @return array<string>
+     */
+    public function lines(array $texts, int $depth): array
+    {
+        $pad = $this->r->pad($depth);
+
+        return array_map(static fn (string $text): string => $pad . '<p>' . $text . '</p>', $texts);
     }
 
     /**
