@@ -27,4 +27,10 @@ final class DjotImageAltNote6600Test extends TestCase
         $source = Carve::importDocument("See $image\n\n[^1]: Source.\n", ['from' => 'djot'])->source;
         self::assertSame("See $expected\n\n[^1]: Source.\n", $source);
     }
+
+    public function testEscapedPunctuationInNoteLabelStaysVisible(): void
+    {
+        $source = Carve::importDocument('![T[^a\\[b]c]](/i)', ['from' => 'djot'])->source;
+        self::assertSame("![Ta\\\\[bc]](/i)\n", $source);
+    }
 }
