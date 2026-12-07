@@ -18,6 +18,8 @@ final class State
 
     public CompareSession $compare;
 
+    public readonly NodeRead $read;
+
     public ?RepairTrace $repairTrace = null;
 
     public ?Plan $plan = null;
@@ -253,6 +255,7 @@ final class State
     ) {
         $this->text = $text ?? new TextWriteContext();
         $this->compare = $compare ?? new CompareSession($this->text);
+        $this->read = new NodeRead();
     }
 
     /**
