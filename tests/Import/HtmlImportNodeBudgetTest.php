@@ -40,7 +40,7 @@ final class HtmlImportNodeBudgetTest extends TestCase
             } catch (ImportLimitError) {
             }
             $result = Carve::importHtml($html, Opts::of(['maxNodes' => 1_004]));
-            self::assertCount(1_000, $result->document['children'][0]['columns']);
+            self::assertCount(1_000, $result->treeArray()['children'][0]['columns']);
             self::assertSame(4_002, strlen($result->source));
             self::assertSame([], $result->codes());
         }
@@ -51,7 +51,7 @@ final class HtmlImportNodeBudgetTest extends TestCase
         $html = '<table><tr><td rowspan="1000000000">x</td><td>a</td></tr>'
             . str_repeat('<tr><td>b</td></tr>', 19) . '</table>';
         $result = Carve::importHtml($html);
-        self::assertSame(20, $result->document['children'][0]['children'][0]['children'][0]['children'][0]['rowspan']);
+        self::assertSame(20, $result->treeArray()['children'][0]['children'][0]['children'][0]['children'][0]['rowspan']);
         $this->expectException(ImportLimitError::class);
         Carve::importHtml($html, Opts::of(['maxNodes' => 82]));
     }

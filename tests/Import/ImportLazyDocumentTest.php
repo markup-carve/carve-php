@@ -43,12 +43,24 @@ final class ImportLazyDocumentTest extends TestCase
         $property = new ReflectionProperty(ImportResult::class, 'document');
 
         $this->assertFalse($property->isInitialized($result));
-        $this->assertTrue(isset($result->document));
-        $document = $result->document;
+        $this->assertFalse(isset($result->document));
+        $document = $result->treeArray();
         $this->assertTrue($property->isInitialized($result));
-        $this->assertSame($document, $result->document);
+        $this->assertSame($document, $result->treeArray());
         $this->assertSame('document', $document['type']);
         $this->assertSame(Corpus::sorted(json_decode(Carve::encodeTree($result->tree), true)), Corpus::sorted($document));
+    }
+
+    public function testImportAndLayoutResultsExposeTreeWithoutDocumentAlias(): void
+    {
+        $imported = Carve::importHtml('<p>hi</p>');
+        $layout = Carve::parseWithLayout("hi\n");
+
+        $this->assertArrayHasKey('tree', get_object_vars($imported));
+        $this->assertArrayNotHasKey('document', get_object_vars($imported));
+        $this->assertFalse(isset($imported->document));
+        $this->assertArrayHasKey('tree', get_object_vars($layout));
+        $this->assertArrayNotHasKey('document', get_object_vars($layout));
     }
 
     public function testTheDecodedDocumentIsTheImportedArray(): void
@@ -68,7 +80,7 @@ final class ImportLazyDocumentTest extends TestCase
                     'lang' => 'fr',
                 ],
             ],
-        ], $result->document);
+        ], $result->treeArray());
     }
 
     public function testTheConstructorStillTakesAnArray(): void
@@ -76,28 +88,28 @@ final class ImportLazyDocumentTest extends TestCase
         $document = ['type' => 'document', 'astVersion' => '2.0', 'children' => []];
         $result = new ImportResult(new Document([], '2.0'), $document, [], '', 0);
 
-        $this->assertSame($document, $result->document);
+        $this->assertSame($document, $result->treeArray());
         $this->assertTrue((new ReflectionProperty(ImportResult::class, 'document'))->isInitialized($result));
     }
 
     public function testASerializedResultKeepsItsDocument(): void
     {
         $html = '<p><em>a</em></p>';
-        $expected = HtmlImporter::import($html)->document;
+        $expected = HtmlImporter::import($html)->treeArray();
 
         $copy = unserialize(serialize(HtmlImporter::import($html)));
         $clone = clone HtmlImporter::import($html);
 
         $this->assertInstanceOf(ImportResult::class, $copy);
-        $this->assertSame($expected, $copy->document);
+        $this->assertSame($expected, $copy->treeArray());
         $this->assertSame('document', $copy->tree->type()->value);
-        $this->assertSame($expected, $clone->document);
+        $this->assertSame($expected, $clone->treeArray());
     }
 
     public function testAPayloadWithTheUndecodedDocumentIsRead(): void
     {
         $result = HtmlImporter::import('<p><em>a</em></p>');
-        $expected = $result->document;
+        $expected = $result->treeArray();
         $json = (string)json_encode($expected);
         // The payload a lazy result gave before it had `__serialize()`: the private JSON field, no document.
         $payload = 'O:' . strlen(ImportResult::class) . ':"' . ImportResult::class . '":3:{'
@@ -108,7 +120,7 @@ final class ImportLazyDocumentTest extends TestCase
         $copy = unserialize($payload);
 
         $this->assertInstanceOf(ImportResult::class, $copy);
-        $this->assertSame($expected, $copy->document);
+        $this->assertSame($expected, $copy->treeArray());
     }
 
     /**
@@ -129,7 +141,7 @@ final class ImportLazyDocumentTest extends TestCase
         $this->assertTrue($property->isInitialized($result));
         $this->assertSame($tree, $result->tree);
         $this->assertSame(Carve::encodeTree($checked->tree), Carve::encodeTree($tree));
-        $this->assertSame($checked->document, $result->document);
+        $this->assertSame($checked->treeArray(), $result->treeArray());
     }
 
     public function testAResultWithoutTheCheckSerializesItsTree(): void

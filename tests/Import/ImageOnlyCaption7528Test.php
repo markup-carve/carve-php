@@ -49,7 +49,7 @@ final class ImageOnlyCaption7528Test extends TestCase
         self::assertIsArray($readback);
         self::assertSame(
             Corpus::sorted(Corpus::withoutPositions($readback['children'])),
-            Corpus::sorted(Corpus::withoutPositions($result->document['children'])),
+            Corpus::sorted(Corpus::withoutPositions($result->treeArray()['children'])),
         );
     }
 
@@ -58,7 +58,7 @@ final class ImageOnlyCaption7528Test extends TestCase
         $html = '<figure><img src="outer" alt="o"><figcaption>'
             . '<figure><img src="inner" alt="i"><figcaption>inner cap</figcaption></figure>'
             . '</figcaption></figure>';
-        $tree = Carve::importHtml($html)->document;
+        $tree = Carve::importHtml($html)->treeArray();
         $outerChildren = $tree['children'];
         self::assertIsArray($outerChildren);
         $outer = $outerChildren[0];

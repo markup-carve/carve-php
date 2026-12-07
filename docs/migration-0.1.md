@@ -146,7 +146,7 @@ conversion. HTML `colspan` above 1,000 is clamped to 1,000 before table allocati
 |---|---|
 | `(new HtmlToCarve())->convert($html)` | `Carve::importDocument($html)->source` |
 | `convertWithReport($html)`, `convertWithFidelityReport($html)` | `Carve::importDocument($html)->diagnostics` |
-| `convertToAst($html)` | `Carve::importDocument($html)->document` |
+| `convertToAst($html)` | `Carve::importDocument($html)->treeArray()` |
 | `(new MarkdownToCarve())->convert($md)` | `Carve::importDocument($md, ['from' => 'markdown', 'abbreviations' => true])->source` preserves the 0.1 abbreviation default; fresh 0.2 Markdown imports default to false (`'gfm'` defaults to true) |
 | `MarkdownToCarve` options `fencedDivs`, `attributes`, `inlineFootnotes`, `abbreviations` | Pass the same boolean options to `Carve::importDocument()` with `from` set to `markdown` or `gfm`. The first three default to false; `abbreviations` defaults to false for Markdown and true for GFM. |
 | `MarkdownToCarve::preserveHeadingIds()` or `DjotToCarve::preserveHeadingIds()` with `MapIds` | `Carve::importDocument($source, ['from' => 'gfm', 'preserveHeadingIds' => $ids])` (also `markdown` or `djot`): one id per heading in document order; each id the renderer would not generate becomes the heading's authored id, and a list of another length throws `ImportInputError` |

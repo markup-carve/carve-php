@@ -100,7 +100,7 @@ final class BareParagraphImageRunTest extends TestCase
 
     private static function spacing(string $html): mixed
     {
-        $children = Carve::importHtml($html)->document['children'] ?? null;
+        $children = Carve::importHtml($html)->treeArray()['children'] ?? null;
         $list = is_array($children) ? $children[0] ?? null : null;
 
         return is_array($list) ? $list['spacing'] ?? null : null;

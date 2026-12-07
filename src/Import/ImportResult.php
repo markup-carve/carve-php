@@ -27,12 +27,11 @@ final class ImportResult
     public readonly Document $tree;
 
     /**
-     * The document in JSON form, without positions. An importer result decodes it on its first read, so the import
-     * never holds it next to `tree` unasked.
+     * Internal JSON form, decoded only when an array consumer asks for it.
      *
      * @var array<string, mixed>
      */
-    public readonly array $document;
+    private readonly array $document;
 
     /**
      * The JSON text `document` is decoded from, until it is.
@@ -99,9 +98,9 @@ final class ImportResult
      *
      * @throws \MarkupCarve\Carve\Json\TreeError ! A lazily read tree the reader refuses: an engine defect.
      *
-     * @return \MarkupCarve\Carve\Ast\Generated\Document|array<string, mixed>|null
+     * @return \MarkupCarve\Carve\Ast\Generated\Document|null
      */
-    public function __get(string $name): Document|array|null
+    public function __get(string $name): ?Document
     {
         if ($name === 'tree' && $this->treeJson !== null) {
             $this->tree = TreeReader::document($this->treeJson);
@@ -109,27 +108,39 @@ final class ImportResult
 
             return $this->tree;
         }
-        if ($name !== 'document' || $this->documentJson === null) {
+        if ($name !== 'tree') {
             // As PHP reports a read of an undeclared property.
             trigger_error('Undefined property: ' . self::class . '::$' . $name, E_USER_WARNING);
 
             return null;
         }
-        $document = json_decode($this->documentJson, true, self::JSON_DEPTH, JSON_THROW_ON_ERROR);
-        $this->document = is_array($document) ? $document : [];
-        $this->documentJson = null;
+
+        return null;
+    }
+
+    /**
+     * Decode the imported tree as a JSON-shaped array for legacy array consumers.
+     *
+     * @return array<string, mixed>
+     */
+    public function treeArray(): array
+    {
+        if ($this->documentJson !== null) {
+            $decoded = json_decode($this->documentJson, true, self::JSON_DEPTH, JSON_THROW_ON_ERROR);
+            $this->document = is_array($decoded) ? $decoded : [];
+            $this->documentJson = null;
+        }
 
         return $this->document;
     }
 
     public function __isset(string $name): bool
     {
-        return ($name === 'document' && $this->documentJson !== null)
-            || ($name === 'tree' && $this->treeJson !== null);
+        return $name === 'tree' && $this->treeJson !== null;
     }
 
     /**
-     * The fields as before the lazy `document`, decoded: `unserialize()` restores no unset property.
+     * The fields with the optional decoded tree array: `unserialize()` restores no unset property.
      *
      * @return array<string, mixed>
      */
@@ -137,7 +148,7 @@ final class ImportResult
     {
         return [
             'tree' => $this->tree,
-            'document' => $this->document,
+            'treeArray' => $this->treeArray(),
             'diagnostics' => $this->diagnostics,
             'source' => $this->source,
             'suppressedDiagnostics' => $this->suppressedDiagnostics,
@@ -155,8 +166,8 @@ final class ImportResult
         $this->tree = $tree instanceof Document ? $tree : new Document([], '2.0');
         // A payload of a result serialized before `__serialize()` holds the undecoded JSON as a private field.
         $json = $data["\0" . self::class . "\0documentJson"] ?? null;
-        $document = $data['document'] ?? (is_string($json) ? json_decode($json, true, self::JSON_DEPTH, JSON_THROW_ON_ERROR) : []);
-        $this->document = is_array($document) ? $document : [];
+        $treeArray = $data['treeArray'] ?? (is_string($json) ? json_decode($json, true, self::JSON_DEPTH, JSON_THROW_ON_ERROR) : []);
+        $this->document = is_array($treeArray) ? $treeArray : [];
         $diagnostics = $data['diagnostics'] ?? [];
         $this->diagnostics = is_array($diagnostics)
             ? array_filter($diagnostics, static fn (mixed $d): bool => $d instanceof Diagnostic)

@@ -17,7 +17,7 @@ final class EmptyLangPortTest extends TestCase
         $result = Carve::importHtml('<p><span lang="">text</span></p>');
 
         self::assertSame("[text]{:}\n", $result->source);
-        self::assertSame('', $result->document['children'][0]['children'][0]['lang']);
+        self::assertSame('', $result->treeArray()['children'][0]['children'][0]['lang']);
         self::assertSame('<p><span lang="">text</span></p>', Carve::render($result->source));
     }
 }

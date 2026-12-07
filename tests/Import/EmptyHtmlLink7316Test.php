@@ -56,6 +56,6 @@ final class EmptyHtmlLink7316Test extends TestCase
                     ['type' => 'text', 'value' => ' b'],
                 ],
             ],
-        ], $result->document['children']);
+        ], $result->treeArray()['children']);
     }
 }

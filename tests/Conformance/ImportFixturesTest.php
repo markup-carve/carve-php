@@ -154,7 +154,7 @@ final class ImportFixturesTest extends TestCase
         }
         $out = [];
         if (isset($expected['tree'])) {
-            $tree = Corpus::withoutPositions($result->document);
+            $tree = Corpus::withoutPositions($result->treeArray());
             foreach (['srcByteLength', 'extensions', 'data'] as $field) {
                 if (!array_key_exists($field, $expected['tree'])) {
                     unset($tree[$field]);

@@ -184,7 +184,7 @@ final class ImportClauseCasesTest extends TestCase
         }
         if (isset($expected['children'])) {
             $children = Corpus::hasPositions($expected['children'])
-                ? $result->document['children'] : Corpus::withoutPositions($result->document['children']);
+                ? $result->treeArray()['children'] : Corpus::withoutPositions($result->treeArray()['children']);
             if (Corpus::sorted($expected['children']) !== Corpus::sorted($children)) {
                 $out[] = 'children differ: got ' . json_encode($children);
             }

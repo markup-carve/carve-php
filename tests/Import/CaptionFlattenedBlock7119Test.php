@@ -105,7 +105,7 @@ final class CaptionFlattenedBlock7119Test extends TestCase
     public function testLeafAutolinkInSiblingHeadingKeepsParagraphLoss(): void
     {
         $html = '<figure><img src=i alt=x><figcaption><div><p>x</p><h1>y</h1></div></figcaption></figure>';
-        $tree = Carve::importHtml($html)->document;
+        $tree = Carve::importHtml($html)->treeArray();
         $tree['children'][0]['caption']['children'][0]['children'][1]['children'] = [
             ['type' => 'autolink', 'href' => 'https://a.test'],
         ];

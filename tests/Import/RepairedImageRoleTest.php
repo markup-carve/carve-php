@@ -14,8 +14,8 @@ final class RepairedImageRoleTest extends TestCase
         $html = '<p><img src="/o" alt="x' . "\n" . '%% y" data-carve-ref="r" data-carve-ref-shortcut></p>';
         $result = HtmlImporter::import($html);
 
-        self::assertArrayNotHasKey('role', $result->document['children'][0]);
-        self::assertSame('full', $result->document['children'][0]['children'][0]['refForm']);
+        self::assertArrayNotHasKey('role', $result->treeArray()['children'][0]);
+        self::assertSame('full', $result->treeArray()['children'][0]['children'][0]['refForm']);
         self::assertSame(
             ['import-carrier-ignored'],
             array_map(static fn ($entry): string => $entry->code, $result->diagnostics),
@@ -29,7 +29,7 @@ final class RepairedImageRoleTest extends TestCase
             . '</figcaption></figure>';
         $result = HtmlImporter::import($html);
 
-        $children = $result->document['children'][0]['caption']['children'];
+        $children = $result->treeArray()['children'][0]['caption']['children'];
         self::assertArrayNotHasKey('role', $children[0]);
         self::assertSame('image', $children[1]['role']);
     }

@@ -69,7 +69,7 @@ final class HtmlOrphanDescription7222Test extends TestCase
 
         self::assertSame($source, $result->source);
         self::assertSame($codes, array_map(static fn ($diagnostic): string => $diagnostic->code, $result->diagnostics));
-        self::assertSame(Carve::render(Opts::doc($result->document)), Carve::render($result->source));
+        self::assertSame(Carve::render(Opts::doc($result->treeArray())), Carve::render($result->source));
     }
 
     public function testRoundTripProjectionAfterAnEmptyTerm(): void

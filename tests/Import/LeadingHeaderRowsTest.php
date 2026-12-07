@@ -22,8 +22,8 @@ final class LeadingHeaderRowsTest extends TestCase
     public function testBodyWithRowsLeftKeepsItsAttributes(): void
     {
         $result = Carve::importHtml('<table><tbody id="foo"><tr><th>A</th></tr><tr><td>b</td></tr></tbody></table>');
-        $this->assertSame('table_head', $result->document['children'][0]['children'][0]['type']);
-        $this->assertSame(['id' => 'foo'], $result->document['children'][0]['children'][1]['attrs']);
+        $this->assertSame('table_head', $result->treeArray()['children'][0]['children'][0]['type']);
+        $this->assertSame(['id' => 'foo'], $result->treeArray()['children'][0]['children'][1]['attrs']);
     }
 
     public function testHeadRowSpanEndsAtTheHead(): void

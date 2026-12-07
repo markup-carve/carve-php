@@ -18,7 +18,7 @@ final class LooseGfmTaskPortTest extends TestCase
         $result = Carve::importDocument("* [ ] foo\n\n* [ ] bar\n", ...Opts::import(['from' => 'gfm']));
 
         self::assertSame("- [ ] foo\n\n- [ ] bar\n", $result->source);
-        self::assertSame(' ', $result->document['children'][0]['children'][0]['task']['mark']);
-        self::assertSame(' ', $result->document['children'][0]['children'][1]['task']['mark']);
+        self::assertSame(' ', $result->treeArray()['children'][0]['children'][0]['task']['mark']);
+        self::assertSame(' ', $result->treeArray()['children'][0]['children'][1]['task']['mark']);
     }
 }

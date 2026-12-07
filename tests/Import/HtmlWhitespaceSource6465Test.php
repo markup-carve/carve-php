@@ -82,7 +82,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
             $entries[0]->startOffset,
             $entries[0]->endOffset,
         ]);
-        self::assertStringNotContainsString('_htmlSource', json_encode($result->document));
+        self::assertStringNotContainsString('_htmlSource', json_encode($result->treeArray()));
     }
 
     public function testEarlierOrdinaryTextOwnsLossBeforeLaterMathText(): void
@@ -181,7 +181,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
             ] as $html
         ) {
             $result = Carve::importHtml($html);
-            self::assertStringNotContainsString('_htmlSource', json_encode($result->document), $html);
+            self::assertStringNotContainsString('_htmlSource', json_encode($result->treeArray()), $html);
         }
     }
 

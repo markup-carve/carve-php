@@ -44,7 +44,7 @@ final class DisplayMathLineBreak7183Test extends TestCase
         $this->assertSame("\$\$`a\nb`\n", $result->source);
         $losses = array_filter($result->diagnostics, static fn ($d): bool => $d->channel === Channel::RenderLoss);
         $this->assertSame([], array_values($losses));
-        $paragraph = $result->document['children'][0];
+        $paragraph = $result->treeArray()['children'][0];
         $this->assertSame('paragraph', $paragraph['type']);
         $this->assertArrayNotHasKey('role', $paragraph);
         $back = json_decode(Carve::encodeTree(Carve::parse($result->source)), true, 512, JSON_THROW_ON_ERROR)['children'][0];
@@ -65,7 +65,7 @@ final class DisplayMathLineBreak7183Test extends TestCase
     public function testSingleLineFormulaKeepsTheRole(string $from): void
     {
         $input = $from === 'html' ? '<p><span class="math display">\\[a+b\\]</span></p>' : "\$\$a+b\$\$\n";
-        $paragraph = Carve::importDocument($input, ...Opts::import(self::options($from)))->document['children'][0];
+        $paragraph = Carve::importDocument($input, ...Opts::import(self::options($from)))->treeArray()['children'][0];
 
         $this->assertSame('paragraph', $paragraph['type']);
         $this->assertSame('math', $paragraph['role'] ?? null);

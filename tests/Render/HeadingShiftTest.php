@@ -180,7 +180,7 @@ final class HeadingShiftTest extends TestCase
     {
         $result = Carve::importHtml($case['html'], Opts::of($case['options']));
         self::assertSame($expected['carve'], $result->source);
-        self::assertSame(Corpus::sorted($expected['children']), Corpus::sorted($result->document['children']));
+        self::assertSame(Corpus::sorted($expected['children']), Corpus::sorted($result->treeArray()['children']));
         $this->codes($expected, $result->codes());
     }
 
