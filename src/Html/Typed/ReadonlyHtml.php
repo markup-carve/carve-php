@@ -5,18 +5,25 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Generated\Abbreviation;
+use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\Caption;
 use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
+use MarkupCarve\Carve\Ast\Generated\Citation;
+use MarkupCarve\Carve\Ast\Generated\CitationDefinition;
 use MarkupCarve\Carve\Ast\Generated\CitationGroup;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\FigureGroup;
+use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Image;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\Xref;
@@ -268,7 +275,18 @@ final class ReadonlyHtml
         return $node instanceof Heading || $node instanceof Caption || $node instanceof CaptionNumber
             || $node instanceof FootnoteRef || $node instanceof InlineFootnote || $node instanceof CitationGroup
             || $node instanceof Xref || $node instanceof FigureGroup || $node instanceof Table || $node instanceof Comment
-            || $node instanceof Math && $node->numberPrefix !== null || $node instanceof Image && $node->longDescription !== null;
+            || $node instanceof Math && $node->numberPrefix !== null || $node instanceof Image && $node->longDescription !== null
+            || $this->keyed($node);
+    }
+
+    /**
+     * A node with a key, which the resolve looks up (a reference link resolves its href there).
+     */
+    private function keyed(object $node): bool
+    {
+        return ($node instanceof Link || $node instanceof Image) && $node->key !== null
+            || $node instanceof Abbreviation || $node instanceof AbbreviationDef || $node instanceof Citation
+            || $node instanceof CitationDefinition || $node instanceof Footnote || $node instanceof LinkReferenceDefinition;
     }
 
     private function options(?TypedOptions $options, ?PhpRender $host): Options
