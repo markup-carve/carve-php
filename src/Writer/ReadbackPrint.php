@@ -17,7 +17,8 @@ use WeakMap;
 
 /**
  * `TreeEquality::fingerprint()` and `fingerprintParts()` of a readonly read-back, hashed from its nodes with the bytes
- * the writer's array form of the same tree hashes to, and kept per tree.
+ * the writer's array form of the same tree hashes to, and kept per tree. A parse has already held its expansions to the
+ * budget `ReadonlyInput` spends, so the order of the spend here cannot drop one.
  *
  * @internal
  */
