@@ -4,12 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast;
 
-use MarkupCarve\Carve\Generated\Tables;
-
 /**
  * The syntax tokens of the editor session's mapped nodes, as carve-js `mappedNodes` finds them, in bytes.
- *
- * @phpstan-import-type MappedNode from \MarkupCarve\Carve\Ast\EditorSession
  *
  * @internal
  */
@@ -36,45 +32,36 @@ final class EditorTokens
     private array $starts = [];
 
     /**
-     * The node types with markers of their own.
-     *
-     * @var array<string, true>
-     */
-    private const MARKED = ['heading' => true, 'list_item' => true, 'link' => true, 'code_block' => true, 'table_row' => true];
-
-    /**
-     * @var array<string, true>|null
-     */
-    private static ?array $inline = null;
-
-    /**
      * @param string $source
-     * @param array<string, true> $attrs
+     * @param array<string, bool> $attrs
      */
     private function __construct(private string $source, private array $attrs)
     {
     }
 
     /**
-     * @param list<MappedNode> $nodes
-     * @param array<string, true> $attrs The paths of the nodes with attributes.
+     * @param list<\MarkupCarve\Carve\Ast\EditorNode> $nodes
+     * @param array<string, bool> $attrs The paths of the nodes with attributes, each with whether the node is inline.
      * @param string $source
      *
-     * @return list<MappedNode>
+     * @return list<\MarkupCarve\Carve\Ast\EditorNode>
      */
     public static function add(array $nodes, array $attrs, string $source): array
     {
         $tokens = new self($source, $attrs);
         $tokens->index($nodes);
         foreach ($nodes as $i => $node) {
-            $nodes[$i]['tokens'] = $tokens->of($node);
+            $found = $tokens->of($node);
+            if ($found !== []) {
+                $nodes[$i] = $node->withTokens($found);
+            }
         }
 
         return $nodes;
     }
 
     /**
-     * @param list<MappedNode> $nodes
+     * @param list<\MarkupCarve\Carve\Ast\EditorNode> $nodes
      *
      * @return void
      */
@@ -87,22 +74,22 @@ final class EditorTokens
         }
         $count = count($nodes);
         foreach ($nodes as $i => $node) {
-            $this->starts[$node['path']] = $node['startByte'];
-            if ($node['type'] === 'table_cell') {
-                $at = (int)strrpos($node['path'], '/children/');
-                $this->cells[substr($node['path'], 0, $at)][] = [$node['startByte'], $node['endByte']];
-            } elseif ($node['type'] === 'link') {
+            $this->starts[$node->path] = $node->startByte;
+            if ($node->type === NodeType::TableCell) {
+                $at = (int)strrpos($node->path, '/children/');
+                $this->cells[substr($node->path, 0, $at)][] = [$node->startByte, $node->endByte];
+            } elseif ($node->type === NodeType::Link) {
                 // Only direct children mark the label bounds; their types do not matter.
-                $prefix = $node['path'] . '/';
-                for ($j = $i + 1; $j < $count && str_starts_with($nodes[$j]['path'], $prefix); $j++) {
-                    $relative = substr($nodes[$j]['path'], strlen($prefix));
+                $prefix = $node->path . '/';
+                for ($j = $i + 1; $j < $count && str_starts_with($nodes[$j]->path, $prefix); $j++) {
+                    $relative = substr($nodes[$j]->path, strlen($prefix));
                     if (!preg_match('~^children/[0-9]+$~', $relative)) {
                         continue;
                     }
-                    $range = $this->labelRanges[$node['path']] ?? null;
-                    $this->labelRanges[$node['path']] = $range === null
-                        ? [$nodes[$j]['startByte'], $nodes[$j]['endByte']]
-                        : [min($range[0], $nodes[$j]['startByte']), max($range[1], $nodes[$j]['endByte'])];
+                    $range = $this->labelRanges[$node->path] ?? null;
+                    $this->labelRanges[$node->path] = $range === null
+                        ? [$nodes[$j]->startByte, $nodes[$j]->endByte]
+                        : [min($range[0], $nodes[$j]->startByte), max($range[1], $nodes[$j]->endByte)];
                 }
             }
         }
@@ -125,57 +112,61 @@ final class EditorTokens
     }
 
     /**
-     * @param array{path: string, startByte: int, endByte: int, type: string, tokens: array<mixed>} $node
-     *
-     * @return list<array{role: string, startByte: int, endByte: int}>
+     * @return list<\MarkupCarve\Carve\Ast\EditorToken>
      */
-    private function of(array $node): array
+    private function of(EditorNode $node): array
     {
-        $attributed = isset($this->attrs[$node['path']]);
-        if (!$attributed && !isset(self::MARKED[$node['type']])) {
+        $attributed = isset($this->attrs[$node->path]);
+        if (!$attributed && !self::marked($node->type)) {
             return [];
         }
         $tokens = [];
-        $start = $node['startByte'];
-        $end = $node['endByte'];
+        $start = $node->startByte;
+        $end = $node->endByte;
         // The attribute lines above a block lie inside its range; the block's own markers start behind them.
-        $content = $attributed && !isset(self::inline()[$node['type']]) ? $this->attributeLines($start, $end, $tokens) : $start;
-        match ($node['type']) {
-            'heading' => $this->heading(substr($this->source, $content, $end - $content), $content, $tokens),
-            'list_item' => $this->listItem($node['path'], $content, $tokens),
-            'link' => $this->link($node['path'], $start, $end, $tokens),
-            'code_block' => $this->fence(substr($this->source, $content, $end - $content), $content, $end, $tokens),
-            'table_row' => $this->tableRow($node['path'], $content, $end, $tokens),
+        $content = $attributed && !$this->attrs[$node->path] ? $this->attributeLines($start, $end, $tokens) : $start;
+        match ($node->type) {
+            NodeType::Heading => $this->heading(substr($this->source, $content, $end - $content), $content, $tokens),
+            NodeType::ListItem => $this->listItem($node->path, $content, $tokens),
+            NodeType::Link => $this->link($node->path, $start, $end, $tokens),
+            NodeType::CodeBlock => $this->fence(substr($this->source, $content, $end - $content), $content, $end, $tokens),
+            NodeType::TableRow => $this->tableRow($node->path, $content, $end, $tokens),
             default => null,
         };
         if ($attributed && $content === $start) {
             $this->attributeAbove($start, $tokens);
         }
         if (count($tokens) > 1) {
-            usort($tokens, static fn (array $a, array $b): int => [$a['startByte'], $a['endByte']] <=> [$b['startByte'], $b['endByte']]);
+            usort(
+                $tokens,
+                static fn (EditorToken $a, EditorToken $b): int => [$a->startByte, $a->endByte] <=> [$b->startByte, $b->endByte],
+            );
         }
 
         return $tokens;
     }
 
     /**
-     * @return array<string, true>
+     * Whether nodes of the type have markers of their own.
      */
-    private static function inline(): array
+    private static function marked(NodeType $type): bool
     {
-        return self::$inline ??= array_fill_keys(Tables::NODE_TYPES['inline'], true);
+        return match ($type) {
+            NodeType::Heading, NodeType::ListItem, NodeType::Link, NodeType::CodeBlock, NodeType::TableRow => true,
+            default => false,
+        };
     }
 
     /**
-     * @param list<array{role: string, startByte: int, endByte: int}> $tokens
+     * @param list<\MarkupCarve\Carve\Ast\EditorToken> $tokens
      * @param int $end
      * @param int $start
-     * @param string $role
+     * @param \MarkupCarve\Carve\Ast\EditorTokenRole $role
      */
-    private function token(array &$tokens, string $role, int $start, int $end): void
+    private function token(array &$tokens, EditorTokenRole $role, int $start, int $end): void
     {
         if ($end > $start) {
-            $tokens[] = ['role' => $role, 'startByte' => $start, 'endByte' => $end];
+            $tokens[] = new EditorToken($role, $start, $end);
         }
     }
 
@@ -185,7 +176,7 @@ final class EditorTokens
      *
      * @param int $start
      * @param int $end
-     * @param list<array{role: string, startByte: int, endByte: int}> $tokens
+     * @param list<\MarkupCarve\Carve\Ast\EditorToken> $tokens
      *
      * @return int Where the block's own content starts.
      */
@@ -194,7 +185,7 @@ final class EditorTokens
         $column = $start - $this->lineStart($start);
         $content = $start;
         for ($line = $this->attributeLine($content); $line !== null && $line[1] + $column < $end; $line = $this->attributeLine($content)) {
-            $this->token($tokens, 'attribute', $content, $line[0]);
+            $this->token($tokens, EditorTokenRole::Attribute, $content, $line[0]);
             $content = $line[1] + $column;
         }
 
@@ -224,7 +215,7 @@ final class EditorTokens
      * An attribute line directly above a block that starts at `$start`.
      *
      * @param int $start
-     * @param list<array{role: string, startByte: int, endByte: int}> $tokens
+     * @param list<\MarkupCarve\Carve\Ast\EditorToken> $tokens
      */
     private function attributeAbove(int $start, array &$tokens): void
     {
@@ -240,32 +231,32 @@ final class EditorTokens
         $lineStart = $this->lineStart($end);
         $line = substr($this->source, $lineStart, $end - $lineStart);
         if (preg_match('/\A\{[^\r\n]+\}\z/', $line) === 1) {
-            $this->token($tokens, 'attribute', $lineStart, $lineStart + strlen($line));
+            $this->token($tokens, EditorTokenRole::Attribute, $lineStart, $lineStart + strlen($line));
         }
     }
 
     /**
      * @param string $authored
      * @param int $content
-     * @param list<array{role: string, startByte: int, endByte: int}> $tokens
+     * @param list<\MarkupCarve\Carve\Ast\EditorToken> $tokens
      */
     private function heading(string $authored, int $content, array &$tokens): void
     {
         if (preg_match('/\A([ \t]*)(?:={1,6}|#{1,6})[ \t]+/', $authored, $m) === 1) {
-            $this->token($tokens, 'block-marker', $content + strlen($m[1]), $content + strlen($m[0]));
+            $this->token($tokens, EditorTokenRole::BlockMarker, $content + strlen($m[1]), $content + strlen($m[0]));
         }
     }
 
     /**
      * @param string $path
      * @param int $content
-     * @param list<array{role: string, startByte: int, endByte: int}> $tokens
+     * @param list<\MarkupCarve\Carve\Ast\EditorToken> $tokens
      */
     private function listItem(string $path, int $content, array &$tokens): void
     {
         $first = $this->starts[$path . '/children/0'] ?? null;
         if ($first !== null && $first > $content) {
-            $this->token($tokens, 'block-marker', $content, $first);
+            $this->token($tokens, EditorTokenRole::BlockMarker, $content, $first);
         }
     }
 
@@ -273,7 +264,7 @@ final class EditorTokens
      * @param string $path
      * @param int $start
      * @param int $end
-     * @param list<array{role: string, startByte: int, endByte: int}> $tokens
+     * @param list<\MarkupCarve\Carve\Ast\EditorToken> $tokens
      */
     private function link(string $path, int $start, int $end, array &$tokens): void
     {
@@ -281,7 +272,7 @@ final class EditorTokens
         if (($this->source[$start] ?? '') !== '[' || ($this->source[$to] ?? '') !== ']') {
             return;
         }
-        $this->token($tokens, 'open-marker', $start, $from);
+        $this->token($tokens, EditorTokenRole::OpenMarker, $start, $from);
         $tail = substr($this->source, $to, $end - $to);
         $close = match (true) {
             str_starts_with($tail, '](') => $this->closingParen($tail),
@@ -290,16 +281,16 @@ final class EditorTokens
         };
         $syntaxEnd = $close < 0 ? $end : $to + $close + 1;
         if ($close > 0 && ($tail[1] ?? '') === '(') {
-            $this->token($tokens, 'close-marker', $to, $to + 2);
+            $this->token($tokens, EditorTokenRole::CloseMarker, $to, $to + 2);
             $destinationEnd = $to + 2 + $this->destinationLength(substr($tail, 2, $close - 2));
-            $this->token($tokens, 'destination', $to + 2, $destinationEnd);
-            $this->token($tokens, 'close-marker', $syntaxEnd - 1, $syntaxEnd);
+            $this->token($tokens, EditorTokenRole::Destination, $to + 2, $destinationEnd);
+            $this->token($tokens, EditorTokenRole::CloseMarker, $syntaxEnd - 1, $syntaxEnd);
         } else {
-            $this->token($tokens, 'close-marker', $to, $syntaxEnd);
+            $this->token($tokens, EditorTokenRole::CloseMarker, $to, $syntaxEnd);
         }
         if ($syntaxEnd < $end) {
             $role = isset($this->attrs[$path]) && ($this->source[$syntaxEnd] ?? '') === '{'
-                ? 'attribute' : 'close-marker';
+                ? EditorTokenRole::Attribute : EditorTokenRole::CloseMarker;
             $this->token($tokens, $role, $syntaxEnd, $end);
         }
     }
@@ -403,7 +394,7 @@ final class EditorTokens
      * @param string $authored
      * @param int $content
      * @param int $end
-     * @param list<array{role: string, startByte: int, endByte: int}> $tokens
+     * @param list<\MarkupCarve\Carve\Ast\EditorToken> $tokens
      */
     private function fence(string $authored, int $content, int $end, array &$tokens): void
     {
@@ -412,14 +403,14 @@ final class EditorTokens
             return;
         }
         $last = (int)strrpos($authored, "\n");
-        $this->token($tokens, 'fence-open', $content, $content + $first + 1);
+        $this->token($tokens, EditorTokenRole::FenceOpen, $content, $content + $first + 1);
         $opener = preg_match('/`{3,}/', $authored, $run) === 1 ? strlen($run[0]) : 3;
         if (preg_match('/\A([ \t>]*)(`{3,})[ \t]*\z/', substr($authored, $last + 1), $closer) !== 1 || strlen($closer[2]) < $opener) {
             return;
         }
         $lineStart = $this->lineStart($content);
         if (substr_count($closer[1], '>') === substr_count(substr($this->source, $lineStart, $content - $lineStart), '>')) {
-            $this->token($tokens, 'fence-close', $content + $last + 1 + strlen($closer[1]), $end);
+            $this->token($tokens, EditorTokenRole::FenceClose, $content + $last + 1 + strlen($closer[1]), $end);
         }
     }
 
@@ -429,7 +420,7 @@ final class EditorTokens
      * @param string $path
      * @param int $content
      * @param int $end
-     * @param list<array{role: string, startByte: int, endByte: int}> $tokens
+     * @param list<\MarkupCarve\Carve\Ast\EditorToken> $tokens
      */
     private function tableRow(string $path, int $content, int $end, array &$tokens): void
     {
@@ -442,7 +433,7 @@ final class EditorTokens
                 $cell++;
             }
             if ($cell >= $count || $cells[$cell][0] > $at) {
-                $this->token($tokens, 'table-marker', $at, $at + 1);
+                $this->token($tokens, EditorTokenRole::TableMarker, $at, $at + 1);
             }
         }
     }

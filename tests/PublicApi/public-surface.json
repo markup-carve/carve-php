@@ -67,6 +67,79 @@
         "methods": [],
         "properties": []
     },
+    "MarkupCarve\\Carve\\Ast\\EditorIdentity": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [
+            "JsonSerializable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [
+            "const VERSION = 1"
+        ],
+        "methods": [
+            "__construct(string $session, array $nodes)",
+            "idsByPath(): array",
+            "jsonSerialize(): array"
+        ],
+        "properties": [
+            "readonly array $nodes",
+            "readonly string $session"
+        ]
+    },
+    "MarkupCarve\\Carve\\Ast\\EditorNode": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [
+            "JsonSerializable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $path, int $startByte, int $endByte, MarkupCarve\\Carve\\Ast\\NodeType $type, array $tokens = array (\n))",
+            "jsonSerialize(): array",
+            "withTokens(array $tokens): MarkupCarve\\Carve\\Ast\\EditorNode"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\Ast\\NodeType $type",
+            "readonly array $tokens",
+            "readonly int $endByte",
+            "readonly int $startByte",
+            "readonly string $path"
+        ]
+    },
+    "MarkupCarve\\Carve\\Ast\\EditorNodeId": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [
+            "JsonSerializable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $id, string $path)",
+            "jsonSerialize(): array"
+        ],
+        "properties": [
+            "readonly string $id",
+            "readonly string $path"
+        ]
+    },
     "MarkupCarve\\Carve\\Ast\\EditorSession": {
         "kind": "class",
         "modifiers": [
@@ -79,10 +152,95 @@
         "constants": [],
         "methods": [
             "__construct(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Ast\\Generated\\Document $priorTree = NULL)",
-            "snapshot(): array",
-            "update(array $changes): array"
+            "snapshot(): MarkupCarve\\Carve\\Ast\\EditorSnapshot",
+            "update(array $changes): MarkupCarve\\Carve\\Ast\\EditorSnapshot"
         ],
         "properties": []
+    },
+    "MarkupCarve\\Carve\\Ast\\EditorSnapshot": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [
+            "JsonSerializable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $source, int $revision, MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, MarkupCarve\\Carve\\Layout\\Layout $layout, array $nodes, MarkupCarve\\Carve\\Ast\\EditorIdentity $identity, int $parsedSourceBytes, bool $reusedPreviousTree, ?array $changedPaths = NULL)",
+            "jsonSerialize(): array",
+            "withChangedPaths(array $changedPaths): MarkupCarve\\Carve\\Ast\\EditorSnapshot"
+        ],
+        "properties": [
+            "readonly ?array $changedPaths",
+            "readonly MarkupCarve\\Carve\\Ast\\EditorIdentity $identity",
+            "readonly MarkupCarve\\Carve\\Ast\\Generated\\Document $tree",
+            "readonly MarkupCarve\\Carve\\Layout\\Layout $layout",
+            "readonly array $nodes",
+            "readonly bool $reusedPreviousTree",
+            "readonly int $parsedSourceBytes",
+            "readonly int $revision",
+            "readonly string $source"
+        ]
+    },
+    "MarkupCarve\\Carve\\Ast\\EditorToken": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [
+            "JsonSerializable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(MarkupCarve\\Carve\\Ast\\EditorTokenRole $role, int $startByte, int $endByte)",
+            "jsonSerialize(): array"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\Ast\\EditorTokenRole $role",
+            "readonly int $endByte",
+            "readonly int $startByte"
+        ]
+    },
+    "MarkupCarve\\Carve\\Ast\\EditorTokenRole": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Attribute = \"attribute\"",
+            "case BlockMarker = \"block-marker\"",
+            "case CloseMarker = \"close-marker\"",
+            "case Destination = \"destination\"",
+            "case FenceClose = \"fence-close\"",
+            "case FenceOpen = \"fence-open\"",
+            "case OpenMarker = \"open-marker\"",
+            "case TableMarker = \"table-marker\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
     },
     "MarkupCarve\\Carve\\Ast\\Generated\\Abbreviation": {
         "kind": "class",
@@ -6374,7 +6532,8 @@
         "constants": [],
         "methods": [
             "__construct(string $path, ?int $startByte = NULL, ?int $endByte = NULL, ?array $wraps = NULL, ?array $lazyComments = NULL, ?MarkupCarve\\Carve\\Layout\\OptionSpelling $optionSpelling = NULL, ?MarkupCarve\\Carve\\Layout\\Attachment $attachment = NULL, ?bool $bare = NULL, ?int $contentColumn = NULL, ?int $continuationLines = NULL, ?MarkupCarve\\Carve\\Layout\\ContinuationStyle $continuationStyle = NULL, ?bool $fenced = NULL, ?bool $hardBreakOpener = NULL, ?string $markerRaw = NULL, ?int $markerColumn = NULL, ?string $metadataSeparatorRaw = NULL, ?string $openerRaw = NULL, ?string $closerRaw = NULL, ?string $rawRef = NULL, ?MarkupCarve\\Carve\\Layout\\SourceFormat $sourceFormat = NULL, ?int $headerRows = NULL, ?int $blankLinesBefore = NULL, ?int $blankLinesAfter = NULL)",
-            "toArray(): array"
+            "toArray(): array",
+            "withByteRange(?int $startByte, ?int $endByte): MarkupCarve\\Carve\\Layout\\LayoutNode"
         ],
         "properties": [
             "readonly ?MarkupCarve\\Carve\\Layout\\Attachment $attachment",

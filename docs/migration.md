@@ -270,6 +270,7 @@ is now a readonly `Document`, or a readonly `Ast\Node` where 0.2.0 took any node
 | `selectIncludeRegion(string, string, string $mode)` | `selectIncludeRegion(string, string, Include\RegionMode $mode)`, an `Include\IncludeRegion` (`start`, `end`) or null for `include-region-invalid` |
 | `createEditorSession(string, array)`, `new EditorSession(string, array)` | `createEditorSession(string, ?Options, ?Document $priorTree)`, `new EditorSession(string, ?Options, ?Document)` |
 | `EditorSession::update(array $changes)` with `from`, `to`, `insert` arrays | `update(array $changes)` with `Ast\EditorChange` objects |
+| `snapshot()` and `update()` return arrays (`ast`, `layout`, `nodes`, `identity`, `changedPaths`) | an `Ast\EditorSnapshot` (`tree`, `layout`, `nodes` of `EditorNode`, `identity`, `changedPaths`); `json_encode()` gives the old JSON |
 | `importDocument($input, ['from' => 'bbcode'])` | `importDocument($input, ?Options, new PhpImport(ImportFormat::Bbcode))`; only the loss options apply |
 | `mergeTree(Node, Node, Node, array)` | `mergeTree(Document, Document, Document, ?Options): MergeResult`; `->tree` is a `Document` |
 | `createReversibleTreePatch(Node, Node, array)` | `createReversibleTreePatch(Document, Document, ?Options): ReversibleTreePatch` |

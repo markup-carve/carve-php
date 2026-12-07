@@ -1,0 +1,183 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Ast;
+
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\SnippetDefinitionAttrs;
+use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
+
+/**
+ * The nodes of a readonly tree by RFC 6901 path, in structural walk order. Map members are visited in canonical
+ * JSON key order, so the paths and their order are those of the tree's JSON.
+ *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
+ * @internal
+ */
+final readonly class EditorTreeMap
+{
+    /**
+     * @param array<string, \MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    private function __construct(public array $nodes)
+    {
+    }
+
+    public static function of(Node $root): self
+    {
+        $nodes = [];
+        self::visit($root, '', $nodes);
+
+        return new self($nodes);
+    }
+
+    public function at(string $path): ?Node
+    {
+        return $this->nodes[$path] ?? null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function pathsOf(NodeType $type): array
+    {
+        $paths = [];
+        foreach ($this->nodes as $path => $node) {
+            if ($node->type() === $type) {
+                $paths[] = (string)$path;
+            }
+        }
+
+        return $paths;
+    }
+
+    /**
+     * The node's canonical JSON without positions and host identities: equal for nodes that differ only in those.
+     */
+    public static function signature(Node $node): string
+    {
+        $fields = (new ReadonlyInput(positions: false))->subtree($node);
+
+        return TreeEncoder::canonical(self::withoutPlacement($fields));
+    }
+
+    public static function hasAttributes(Node $node): bool
+    {
+        $attrs = property_exists($node, 'attrs') ? $node->attrs : null;
+
+        return match (true) {
+            $attrs instanceof Attributes => $attrs->id !== null || ($attrs->classes ?? []) !== [] || ($attrs->keyValues ?? []) !== [],
+            $attrs instanceof SnippetDefinitionAttrs => ($attrs->classes ?? []) !== [] || ($attrs->keyValues ?? []) !== [],
+            default => false,
+        };
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string $path
+     * @param array<string, \MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    private static function visit(Node $node, string $path, array &$nodes): void
+    {
+        $nodes[$path] = $node;
+        foreach (NodeSlotOrder::BY_KIND[$node->type()->value] as $slot) {
+            self::follow($node, explode('.', $slot), $path, $nodes);
+        }
+    }
+
+    /**
+     * @param object|array<array-key, DecodedValue> $value
+     * @param list<string> $parts
+     * @param string $path
+     * @param array<string, \MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    private static function follow(object|array $value, array $parts, string $path, array &$nodes): void
+    {
+        if ($parts === []) {
+            self::nodes($value, $path, $nodes);
+
+            return;
+        }
+        $part = array_shift($parts);
+        if ($part === '*') {
+            foreach (self::members($value) as $key => $member) {
+                self::follow($member, $parts, $path . '/' . self::escape((string)$key), $nodes);
+            }
+
+            return;
+        }
+        $next = is_array($value) ? ($value[$part] ?? null) : (property_exists($value, $part) ? $value->{$part} : null);
+        if (is_object($next) || is_array($next)) {
+            self::follow($next, $parts, $path . '/' . self::escape($part), $nodes);
+        }
+    }
+
+    /**
+     * @param object|array<array-key, DecodedValue> $value
+     * @param string $path
+     * @param array<string, \MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    private static function nodes(object|array $value, string $path, array &$nodes): void
+    {
+        if ($value instanceof Node) {
+            self::visit($value, $path, $nodes);
+
+            return;
+        }
+        foreach (self::members($value) as $key => $member) {
+            self::nodes($member, $path . '/' . self::escape((string)$key), $nodes);
+        }
+    }
+
+    /**
+     * The object and array members of a list or map, maps in canonical key order.
+     *
+     * @param object|array<array-key, DecodedValue> $value
+     *
+     * @return array<array-key, object|array<array-key, DecodedValue>>
+     */
+    private static function members(object|array $value): array
+    {
+        if (is_object($value)) {
+            $value = property_exists($value, 'items') && is_array($value->items) ? $value->items : get_object_vars($value);
+        }
+        if (!array_is_list($value)) {
+            TreeEncoder::sortKeys($value);
+        }
+
+        return array_filter($value, static fn ($member): bool => is_object($member) || is_array($member));
+    }
+
+    private static function escape(string $part): string
+    {
+        return str_replace(['~', '/'], ['~0', '~1'], $part);
+    }
+
+    /**
+     * Drops `pos` and the `carve.identity` data entry at every depth, and a `data` the entry leaves empty.
+     *
+     * @param array<array-key, DecodedValue> $value
+     *
+     * @return array<array-key, DecodedValue>
+     */
+    private static function withoutPlacement(array $value): array
+    {
+        unset($value['pos']);
+        if (is_array($value['data'] ?? null)) {
+            unset($value['data']['carve.identity']);
+            if ($value['data'] === []) {
+                unset($value['data']);
+            }
+        }
+        foreach ($value as $key => $part) {
+            if (is_array($part)) {
+                $value[$key] = self::withoutPlacement($part);
+            }
+        }
+
+        return $value;
+    }
+}

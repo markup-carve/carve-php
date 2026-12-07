@@ -1,52 +1,12 @@
 parameters:
 	ignoreErrors:
-		-
-			message: '#^Method MarkupCarve\\Carve\\Ast\\EditorSession\:\:build\(\) should return array\{source\: string, revision\: int, ast\: array\<string, mixed\>, layout\: array\<string, mixed\>, identity\: array\{version\: 1, session\: string, nodes\: list\<array\{id\: string, path\: string\}\>\}, nodes\: list\<array\{path\: string, startByte\: int, endByte\: int, type\: string, tokens\: array\<mixed\>\}\>, parsedSourceBytes\: int, reusedPreviousTree\: bool, \.\.\.\} but returns array\{parsedSourceBytes\: int, reusedPreviousTree\: bool, revision\: int, encoding\: ''utf\-8'', source\: string, ast\: array\<mixed\>, layout\: array\<string, mixed\>, nodes\: list\<array\{path\: string, startByte\: int, endByte\: int, type\: string, tokens\: array\<mixed\>\}\>, \.\.\.\}\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Ast/EditorSession.php
 
-		-
-			message: '#^Method MarkupCarve\\Carve\\Ast\\EditorSession\:\:identityDeclaration\(\) should return array\<string, mixed\>\|null but returns array\<mixed\>\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Ast/EditorSession.php
 
-		-
-			message: '#^Method MarkupCarve\\Carve\\Ast\\EditorSession\:\:reparseParagraph\(\) should return array\{ast\: array\<string, mixed\>, layout\: array\<string, mixed\>, parsedBytes\: int\}\|null but returns array\{ast\: non\-empty\-array\<string, mixed\>, layout\: array\<mixed\>, parsedBytes\: int\<1, max\>\}\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Ast/EditorSession.php
 
-		-
-			message: '#^Method MarkupCarve\\Carve\\Ast\\EditorSession\:\:reusableBlock\(\) should return array\{node\: array\<string, mixed\>, start\: int, end\: int, line\: int\}\|null but returns array\{node\: non\-empty\-array\<mixed\>, start\: int, end\: int, line\: int\}\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Ast/EditorSession.php
 
-		-
-			message: '#^Method MarkupCarve\\Carve\\Ast\\EditorSession\:\:singleParagraph\(\) should return array\<string, mixed\>\|null but returns array\<mixed\>\|null\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Ast/EditorSession.php
 
-		-
-			message: '#^Parameter \#1 \$ast of static method MarkupCarve\\Carve\\Ast\\EditorSession\:\:carryHostIdentity\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Ast/EditorSession.php
 
-		-
-			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Ast\\EditorSession\:\:nodes\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 2
-			path: ../../src/Ast/EditorSession.php
 
-		-
-			message: '#^Parameter \#2 \$prior of static method MarkupCarve\\Carve\\Ast\\EditorSession\:\:carryHostIdentity\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Ast/EditorSession.php
 
 		-
 			message: '#^Parameter \#1 \$cells of static method MarkupCarve\\Carve\\Block\\TableBuilder\:\:join\(\) expects array\<int, MarkupCarve\\Carve\\Block\\TableCell\>, array\<MarkupCarve\\Carve\\Block\\TableCell\> given\.$#'

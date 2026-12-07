@@ -86,9 +86,9 @@ final class EditorTokensTest extends TestCase
     public function testTokens(string $source, array $expected): void
     {
         $found = [];
-        foreach ((new EditorSession($source))->snapshot()['nodes'] as $node) {
-            foreach ($node['tokens'] as $token) {
-                $found[] = $token['role'] . ' ' . $token['startByte'] . '-' . $token['endByte'];
+        foreach ((new EditorSession($source))->snapshot()->nodes as $node) {
+            foreach ($node->tokens as $token) {
+                $found[] = $token->role->value . ' ' . $token->startByte . '-' . $token->endByte;
             }
         }
 
