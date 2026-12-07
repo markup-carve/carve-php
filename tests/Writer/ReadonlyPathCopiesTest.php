@@ -106,6 +106,23 @@ final class ReadonlyPathCopiesTest extends TestCase
         }
     }
 
+    /**
+     * A caption whose first text is blank keeps the text merged after it.
+     */
+    public function testCaptionOfMergedTextIsKept(): void
+    {
+        $text = static fn (string $value): array => ['type' => 'text', 'value' => $value];
+        $tree = self::slotsTree();
+        $tree['children'][0]['caption']['children'] = [
+            ['type' => 'paragraph', 'children' => [$text('  '), $text('x')]],
+            ['type' => 'paragraph', 'children' => []],
+        ];
+
+        $written = Carve::writeWithDiagnostics(Carve::decodeTree((string)json_encode($tree)));
+
+        $this->assertStringContainsString("^ x\n", $written->source);
+    }
+
     public function testTheBuiltTreeIsFlattenedAndTrimmed(): void
     {
         $document = Carve::decodeTree((string)json_encode(self::slotsTree()));

@@ -363,7 +363,8 @@ final class FlatSlots
     private function captionContent(array $content): array
     {
         foreach ($content as $item) {
-            if (!$this->isBlank($item->node)) {
+            // A made text holds the merged value of the texts it stands for.
+            if (!$this->isBlank($item->isMadeText() ? $this->nodeRead->text($item->value) : $item->node)) {
                 return $content;
             }
         }
