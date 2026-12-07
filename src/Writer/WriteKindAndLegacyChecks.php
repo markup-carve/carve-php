@@ -8,6 +8,7 @@ use LogicException;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Layout\Layout;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -23,7 +24,7 @@ trait WriteKindAndLegacyChecks
      * @phpstan-param MarkedBare|null $markedBare
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
      * @param bool $noteSource
@@ -42,7 +43,7 @@ trait WriteKindAndLegacyChecks
      */
     private function checkedKindCandidate(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         WriteResult $result,
         ?string $parsed,
@@ -140,7 +141,7 @@ trait WriteKindAndLegacyChecks
 
     /**
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param bool $ownFirst
      * @param bool $bareRepaired
@@ -152,7 +153,7 @@ trait WriteKindAndLegacyChecks
      */
     private function parsedBareCandidate(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         string $bare,
         bool $bareRepaired,
@@ -210,7 +211,7 @@ trait WriteKindAndLegacyChecks
      * @param-out MarkedBare $markedBare
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string $bare
      * @param \MarkupCarve\Carve\Ast\Generated\Document $readBare
@@ -223,7 +224,7 @@ trait WriteKindAndLegacyChecks
      */
     private function reportedKindCandidate(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         string $bare,
         Document $readBare,
@@ -255,7 +256,7 @@ trait WriteKindAndLegacyChecks
 
     /**
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param array<int, array{int, int, int, int, bool}>|null $groups
@@ -267,7 +268,7 @@ trait WriteKindAndLegacyChecks
      */
     private function checkedEarlySettlement(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         WriteResult $result,
         ?array $groups,
@@ -310,7 +311,7 @@ trait WriteKindAndLegacyChecks
 
     /**
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $seed
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
@@ -323,7 +324,7 @@ trait WriteKindAndLegacyChecks
      */
     private function legacyPasses(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         array $seed,
         string $treePrint,
@@ -376,7 +377,7 @@ trait WriteKindAndLegacyChecks
     /**
      * @param array<int, \MarkupCarve\Carve\Writer\RepairPlanner> $passes
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param string $treePrint
@@ -387,7 +388,7 @@ trait WriteKindAndLegacyChecks
     private function legacyJoinedPasses(
         array $passes,
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         string $treePrint,
         WriteResult $result,
@@ -421,7 +422,7 @@ trait WriteKindAndLegacyChecks
      * @phpstan-param MarkedBare|null $markedBare
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
@@ -440,7 +441,7 @@ trait WriteKindAndLegacyChecks
      * @param bool $unchecked
      * @param array<mixed>|null $markedBare
      * @param array<string, mixed> $original
-     * @param array<mixed>|null $originalLayout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $originalLayout
      * @param array<int, array{int, int, int, int, bool}>|null $groups
      *
      * @return \MarkupCarve\Carve\Writer\WriteResult|array{
@@ -449,7 +450,7 @@ trait WriteKindAndLegacyChecks
      */
     private function legacyRepair(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         WriteResult $result,
         ?string $parsed,
@@ -468,7 +469,7 @@ trait WriteKindAndLegacyChecks
         bool $unchecked,
         ?array $markedBare,
         array $original,
-        ?array $originalLayout,
+        ?Layout $originalLayout,
         ?array $groups,
     ): WriteResult|array {
         [$glued, $bareSource, $bareRanges, $read, $readPrint, $readParts] = $this->legacyBareRead(
@@ -556,7 +557,7 @@ trait WriteKindAndLegacyChecks
      * @phpstan-param BareRead|null $firstBare
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int>> $removed
      * @param array<mixed>|null $firstBare
@@ -575,7 +576,7 @@ trait WriteKindAndLegacyChecks
      */
     private function legacyBareRead(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         array $removed,
         ?array $firstBare,

@@ -13,6 +13,9 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Layout\LayoutNode;
+use MarkupCarve\Carve\Layout\LayoutWrap;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -91,11 +94,11 @@ trait WriteGroupReadback
      *
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param array<string, mixed> $tree
-     * @param array<DecodedValue>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
      */
-    private function readBackResult(WriteResult $result, array $tree, ?array $layout, array $options, ?string $parsed): ?WriteResult
+    private function readBackResult(WriteResult $result, array $tree, ?Layout $layout, array $options, ?string $parsed): ?WriteResult
     {
         if ($this->notePrunable($result->source) || str_contains($result->source, '\\[^]')) {
             $print = $this->trimmedPrint($tree, $layout, $options);
@@ -118,10 +121,10 @@ trait WriteGroupReadback
      * The fingerprint a read-back is compared with (C2-W-151).
      *
      * @param array<string, mixed> $tree
-     * @param array<DecodedValue>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
-    private function trimmedPrint(array $tree, ?array $layout, array $options): string
+    private function trimmedPrint(array $tree, ?Layout $layout, array $options): string
     {
         if ($this->lossTarget !== null && $this->lossTarget[0] === $tree) {
             return $this->lossTarget[1];
@@ -203,16 +206,14 @@ trait WriteGroupReadback
     }
 
     /**
-     * The layout of a group of top-level blocks written as a document of its own (`Check\TreeGroupWriter`).
+     * The layout of a document of the top-level children of `$map`, renumbered to their new index.
      *
-     * @internal
-     *
-     * @param array<DecodedValue> $layout
+     * @param \MarkupCarve\Carve\Layout\Layout $layout
      * @param array<int, int> $map
      *
-     * @return array<DecodedValue>|null
+     * @return \MarkupCarve\Carve\Layout\Layout
      */
-    public function groupLayout(array $layout, array $map): ?array
+    public function groupLayout(Layout $layout, array $map): Layout
     {
         return $this->remapRoot($layout, $map);
     }
@@ -220,35 +221,32 @@ trait WriteGroupReadback
     /**
      * The layout of a document of the top-level children of `$map`, renumbered to their new index.
      *
-     * @param array<DecodedValue>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout $layout
      * @param array<int, int> $map
      *
-     * @return array<DecodedValue>|null
+     * @return \MarkupCarve\Carve\Layout\Layout
      */
-    private function remapRoot(?array $layout, array $map): ?array
+    private function remapRoot(Layout $layout, array $map): Layout
     {
-        if ($layout === null || !is_array($layout['nodes'] ?? null)) {
-            return $layout;
-        }
         $nodes = [];
-        foreach ($layout['nodes'] as $entry) {
-            if (!is_array($entry) || $this->remapPaths($entry, $map)) {
-                $nodes[] = $entry;
+        foreach ($layout->nodes as $entry) {
+            $moved = $this->remappedEntry($entry, $this->rootMap($map));
+            if ($moved !== null) {
+                $nodes[] = $moved;
             }
         }
-        $layout['nodes'] = $nodes;
 
-        return $layout;
+        return $layout->withNodes($nodes);
     }
 
     /**
      * `rootIndex()` for `isolatedBlock()`, built once per tree.
      *
-     * @param array<DecodedValue>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      *
-     * @return array{array<int, mixed>, array<int, array<array{int, int}>>, array<int>}
+     * @return array{array<int, \MarkupCarve\Carve\Layout\LayoutNode>, array<int, array<array{int, int}>>, array<int>}
      */
-    public function layoutIndex(?array $layout): array
+    public function layoutIndex(?Layout $layout): array
     {
         return $this->rootIndex($layout);
     }
@@ -258,13 +256,13 @@ trait WriteGroupReadback
      * it holds a reference: its tree and layout. The C2-W-125 retest reads it instead of the whole document.
      *
      * @param array<string, mixed> $tree
-     * @param array<DecodedValue>|null $layout
-     * @param array{array<int, mixed>, array<int, array<array{int, int}>>, array<int>} $index `layoutIndex()`
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array{array<int, \MarkupCarve\Carve\Layout\LayoutNode>, array<int, array<array{int, int}>>, array<int>} $index `layoutIndex()`
      * @param int $child
      *
-     * @return array{array<string, mixed>, array<DecodedValue>|null}
+     * @return array{array<string, mixed>, \MarkupCarve\Carve\Layout\Layout|null}
      */
-    public function isolatedBlock(array $tree, ?array $layout, array $index, int $child): array
+    public function isolatedBlock(array $tree, ?Layout $layout, array $index, int $child): array
     {
         $children = $this->nodeRead->childList($tree);
         $map = [$child => 0];
@@ -281,23 +279,20 @@ trait WriteGroupReadback
         }
         $sub = $this->nodeRead->withChildren($tree, $blocks);
 
-        return [$sub, $this->isolatedLayout($layout, $index, $map)];
+        return [$sub, $layout === null ? null : $this->isolatedLayout($layout, $index, $map)];
     }
 
     /**
      * The layout entries of the top-level children in `$map`, their paths renumbered by it.
      *
-     * @param array<DecodedValue>|null $layout
-     * @param array{array<int, mixed>, array<int, array<array{int, int}>>, array<int>} $index
+     * @param \MarkupCarve\Carve\Layout\Layout $layout
+     * @param array{array<int, \MarkupCarve\Carve\Layout\LayoutNode>, array<int, array<array{int, int}>>, array<int>} $index
      * @param array<int, int> $map
      *
-     * @return array<DecodedValue>|null
+     * @return \MarkupCarve\Carve\Layout\Layout
      */
-    private function isolatedLayout(?array $layout, array $index, array $map): ?array
+    private function isolatedLayout(Layout $layout, array $index, array $map): Layout
     {
-        if ($layout === null || !is_array($layout['nodes'] ?? null)) {
-            return $layout;
-        }
         [$entries, $byFirst, $picked] = $index;
         foreach ($map as $i => $_) {
             foreach ($byFirst[$i] ?? [] as [$e, $high]) {
@@ -307,16 +302,16 @@ trait WriteGroupReadback
             }
         }
         sort($picked);
+        $rootMap = $this->rootMap($map);
         $nodes = [];
         foreach ($picked as $e) {
-            $entry = $entries[$e];
-            if (!is_array($entry) || $this->remapPaths($entry, $map)) {
-                $nodes[] = $entry;
+            $moved = $this->remappedEntry($entries[$e], $rootMap);
+            if ($moved !== null) {
+                $nodes[] = $moved;
             }
         }
-        $layout['nodes'] = $nodes;
 
-        return $layout;
+        return $layout->withNodes($nodes);
     }
 
     /**
@@ -324,20 +319,23 @@ trait WriteGroupReadback
      * each with the last; entries that name none stay in every range. Built once, so the groups do not each walk the
      * whole layout.
      *
-     * @param array<DecodedValue>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      *
-     * @return array{array<int, mixed>, array<int, array<array{int, int}>>, array<int>}
+     * @return array{array<int, \MarkupCarve\Carve\Layout\LayoutNode>, array<int, array<array{int, int}>>, array<int>}
      */
-    private function rootIndex(?array $layout): array
+    private function rootIndex(?Layout $layout): array
     {
-        $entries = is_array($layout['nodes'] ?? null) ? array_values($layout['nodes']) : [];
+        $entries = $layout === null ? [] : array_values($layout->nodes);
         $byFirst = [];
         $always = [];
         foreach ($entries as $e => $entry) {
             $low = PHP_INT_MAX;
             $high = -1;
-            if (is_array($entry)) {
-                $this->rootSpan($entry, $low, $high);
+            foreach ([$entry->path, ...array_map(static fn (LayoutWrap $wrap): string => $wrap->path, $entry->wraps ?? [])] as $path) {
+                if (preg_match('~^/children/(\d+)(?=/|$)~', $path, $m) === 1) {
+                    $low = min($low, (int)$m[1]);
+                    $high = max($high, (int)$m[1]);
+                }
             }
             if ($high < 0) {
                 $always[] = $e;
@@ -350,38 +348,19 @@ trait WriteGroupReadback
     }
 
     /**
-     * The lowest and highest top-level child index the paths of a layout entry name.
-     *
-     * @param array<DecodedValue> $entry
-     * @param int $low
-     * @param int $high
-     */
-    private function rootSpan(array $entry, int &$low, int &$high): void
-    {
-        foreach ($entry as $key => $value) {
-            if (is_array($value)) {
-                $this->rootSpan($value, $low, $high);
-            } elseif ($key === 'path' && is_string($value) && preg_match('~^/children/(\d+)(?=/|$)~', $value, $m) === 1) {
-                $low = min($low, (int)$m[1]);
-                $high = max($high, (int)$m[1]);
-            }
-        }
-    }
-
-    /**
      * `remapRoot()` for the top-level children `$first` to `$last`, read from the index of `rootIndex()`.
      *
-     * @param array<DecodedValue>|null $layout
-     * @param array{array<int, mixed>, array<int, array<array{int, int}>>, array<int>} $index
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array{array<int, \MarkupCarve\Carve\Layout\LayoutNode>, array<int, array<array{int, int}>>, array<int>} $index
      * @param int $first
      * @param int $last
      *
-     * @return array<DecodedValue>|null
+     * @return \MarkupCarve\Carve\Layout\Layout|null
      */
-    private function remapRange(?array $layout, array $index, int $first, int $last): ?array
+    private function remapRange(?Layout $layout, array $index, int $first, int $last): ?Layout
     {
-        if ($layout === null || !is_array($layout['nodes'] ?? null)) {
-            return $layout;
+        if ($layout === null) {
+            return null;
         }
         [$entries, $byFirst, $picked] = $index;
         for ($i = $first; $i <= $last; $i++) {
@@ -392,43 +371,58 @@ trait WriteGroupReadback
             }
         }
         sort($picked);
-        $map = array_flip(range($first, $last));
+        $rootMap = $this->rootMap(array_flip(range($first, $last)));
         $nodes = [];
         foreach ($picked as $e) {
-            $entry = $entries[$e];
-            if (is_array($entry)) {
-                $this->remapPaths($entry, $map);
-            }
-            $nodes[] = $entry;
+            // Every path of a picked entry names a child in the range.
+            $nodes[] = $this->remappedEntry($entries[$e], $rootMap) ?? $entries[$e];
         }
-        $layout['nodes'] = $nodes;
 
-        return $layout;
+        return $layout->withNodes($nodes);
     }
 
     /**
-     * Renumbers every `path` in a layout entry, its wraps included; false where one names a child left out.
+     * The entry with its path and the paths of its wraps mapped by `$map`; null where `$map` drops one.
      *
-     * @param array<DecodedValue> $entry
-     * @param array<int, int> $map
+     * @param \MarkupCarve\Carve\Layout\LayoutNode $entry
+     * @param \Closure(string): ?string $map
+     *
+     * @return \MarkupCarve\Carve\Layout\LayoutNode|null
      */
-    private function remapPaths(array &$entry, array $map): bool
+    private function remappedEntry(LayoutNode $entry, Closure $map): ?LayoutNode
     {
-        foreach ($entry as $key => &$value) {
-            if (is_array($value)) {
-                if (!$this->remapPaths($value, $map)) {
-                    return false;
-                }
-            } elseif ($key === 'path' && is_string($value) && preg_match('~^/children/(\d+)(?=/|$)~', $value, $m) === 1) {
-                if (!isset($map[(int)$m[1]])) {
-                    return false;
-                }
-                $value = '/children/' . $map[(int)$m[1]] . substr($value, strlen($m[0]));
-            }
+        $path = $map($entry->path);
+        if ($path === null) {
+            return null;
         }
-        unset($value);
+        $wraps = $entry->wraps;
+        foreach ($wraps ?? [] as $i => $wrap) {
+            $moved = $map($wrap->path);
+            if ($moved === null) {
+                return null;
+            }
+            $wraps[$i] = new LayoutWrap($wrap->line, $moved, $wrap->offset, $wrap->row, $wrap->col);
+        }
 
-        return true;
+        return $entry->withPath($path)->withWraps($wraps);
+    }
+
+    /**
+     * A path renumbered by `$map` of top-level child indexes; null where it names a child left out.
+     *
+     * @param array<int, int> $map
+     *
+     * @return \Closure(string): ?string
+     */
+    private function rootMap(array $map): Closure
+    {
+        return static function (string $path) use ($map): ?string {
+            if (preg_match('~^/children/(\d+)(?=/|$)~', $path, $m) !== 1) {
+                return $path;
+            }
+
+            return isset($map[(int)$m[1]]) ? '/children/' . $map[(int)$m[1]] . substr($path, strlen($m[0])) : null;
+        };
     }
 
     /**
@@ -620,7 +614,7 @@ trait WriteGroupReadback
      * decide takes its backslash.
      *
      * @param array<string, mixed> $tree
-     * @param array<DecodedValue>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param bool $conservative
      * @param bool $bareSigils With `$conservative`, a sigil glued to a node stays bare.
@@ -634,7 +628,7 @@ trait WriteGroupReadback
      * } The result, its escapes, whether a bracket was left undecided, the escapes other than the glued braces of
      *     C2-W-125 case one, and the pair escapes of C2-W-146.
      */
-    private function localWrite(array $tree, ?array $layout, array $options, bool $conservative, bool $bareSigils = false): array
+    private function localWrite(array $tree, ?Layout $layout, array $options, bool $conservative, bool $bareSigils = false): array
     {
         $this->text->recorded = [];
         $this->text->recordedDecided = [];

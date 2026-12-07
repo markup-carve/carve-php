@@ -36,6 +36,45 @@ final readonly class Layout implements JsonSerializable
     }
 
     /**
+     * The same record with other node entries.
+     *
+     * @param array<\MarkupCarve\Carve\Layout\LayoutNode> $nodes
+     */
+    public function withNodes(array $nodes): self
+    {
+        return new self($nodes, $this->encoding, $this->source, $this->lineEndings, $this->bom);
+    }
+
+    /**
+     * The same record without the source, as a sidecar may leave it out (C2-L-015).
+     */
+    public function withoutSource(): self
+    {
+        return new self($this->nodes, $this->encoding, null, $this->lineEndings, $this->bom);
+    }
+
+    /**
+     * The input bytes the record holds; null without a source or where its base64 does not decode (C2-L-056).
+     */
+    public function bytes(): ?string
+    {
+        if ($this->source === null || $this->encoding !== LayoutEncoding::Base64) {
+            return $this->source;
+        }
+        $bytes = base64_decode($this->source, true);
+
+        return $bytes === false ? null : $bytes;
+    }
+
+    /**
+     * The source as text; null where the record holds the bytes of a base64 input.
+     */
+    public function text(): ?string
+    {
+        return $this->encoding === LayoutEncoding::Base64 ? null : $this->source;
+    }
+
+    /**
      * @return array<string, int|string|bool|array<array<string, string|int|bool|\stdClass|array<string, string>|array<array<string|int>>>>>
      */
     public function toArray(): array

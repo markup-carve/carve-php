@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Layout\Layout;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -25,7 +26,7 @@ trait WriteGroupPasses
      * @param array<int, \MarkupCarve\Carve\Writer\RepairPlanner> $passes
      * @param array{string, array<int, array{int, int, int, int, bool}>}|null $local The local write and its group ranges.
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string $treePrint
      *
@@ -35,7 +36,7 @@ trait WriteGroupPasses
         array $passes,
         ?array $local,
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         string $treePrint,
     ): ?array {
@@ -100,12 +101,12 @@ trait WriteGroupPasses
      * `bareSource()` with the byte range of each top-level block group, null where the write records none.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $escapes
      * @param array<int, array{int, int, int, int, bool}>|null $ranges
      */
-    private function recordedBare(array $tree, ?array $layout, array $options, array $escapes, ?array &$ranges): string
+    private function recordedBare(array $tree, ?Layout $layout, array $options, array $escapes, ?array &$ranges): string
     {
         [$source, $records] = $this->recording(
             fn (): string => $this->bareSource($tree, $layout, $options, $escapes),
@@ -131,7 +132,7 @@ trait WriteGroupPasses
      * the source around it in its own document and the fingerprint of its blocks.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $seed
      * @param array{string, array<string, string>|null} $prints The fingerprint of the tree, and its parts where known.
@@ -144,7 +145,7 @@ trait WriteGroupPasses
      */
     private function scopedRepair(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         array $seed,
         array $prints,
@@ -194,7 +195,7 @@ trait WriteGroupPasses
     /**
      * @param array<string, mixed> $tree
      * @param array<int, mixed> $children
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string $bare
      * @param array<int, array{int, int, int, int, bool}> $ranges
@@ -206,7 +207,7 @@ trait WriteGroupPasses
     private function scopedJoined(
         array $tree,
         array $children,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         string $bare,
         array $ranges,
@@ -308,14 +309,14 @@ trait WriteGroupPasses
      * and after it there, and the fingerprint of the group; null where it writes otherwise alone or the rounds stop.
      *
      * @param array<string, mixed> $sub
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $seed
      * @param string $text The group in the bare form of the whole.
      *
      * @return array{string, string, string, string}|null
      */
-    private function groupRepair(array $sub, ?array $layout, array $options, array $seed, string $text): ?array
+    private function groupRepair(array $sub, ?Layout $layout, array $options, array $seed, string $text): ?array
     {
         $bare = $this->recordedBare($sub, $layout, $options, $seed, $ranges);
         if ($ranges === null || count($ranges) !== 1 || substr($bare, $ranges[0][2], $ranges[0][3] - $ranges[0][2]) !== $text) {
@@ -357,7 +358,7 @@ trait WriteGroupPasses
      * Null where the bare form does not read back, which the rounds below take on.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $own
      * @param string $wanted
@@ -366,7 +367,7 @@ trait WriteGroupPasses
      */
     private function procedureForm(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         array $own,
         string $wanted,
@@ -394,7 +395,7 @@ trait WriteGroupPasses
      * The planner from a bare form that reads back, which adds only the pair escapes of C2-W-146.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $own
      * @param string $wanted
@@ -403,7 +404,7 @@ trait WriteGroupPasses
      */
     private function pairRounds(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         array $own,
         string $wanted,
@@ -427,7 +428,7 @@ trait WriteGroupPasses
      * not read back, so the local form stands.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param array<string, array<int, true>> $localEscapes
@@ -437,7 +438,7 @@ trait WriteGroupPasses
      */
     private function suppliedProcedure(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         WriteResult $result,
         array $localEscapes,

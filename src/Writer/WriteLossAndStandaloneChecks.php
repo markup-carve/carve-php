@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Layout\Layout;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -21,10 +22,10 @@ trait WriteLossAndStandaloneChecks
      * without a target the undecided escapes would all stay bare (C2-W-088, C2-W-090).
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
-    private function writeLossChecked(array $tree, ?array $layout, array $options): WriteResult
+    private function writeLossChecked(array $tree, ?Layout $layout, array $options): WriteResult
     {
         $parsed = $this->parsedSource;
         $outer = $this->firstUndecided;
@@ -53,12 +54,12 @@ trait WriteLossAndStandaloneChecks
 
     /**
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $lossy
      * @param string|null $parsed
      */
-    private function withLossTarget(array $tree, ?array $layout, array $options, ?string $parsed, WriteResult $lossy): ?WriteResult
+    private function withLossTarget(array $tree, ?Layout $layout, array $options, ?string $parsed, WriteResult $lossy): ?WriteResult
     {
         $escaped = $this->localWrite($tree, $layout, $options, true)[0]->source;
         $target = $this->compare->print($this->compare->unpositioned($escaped, $options));
@@ -82,7 +83,7 @@ trait WriteLossAndStandaloneChecks
      * The local write, and its group ranges where the check is the outer one and a group carries risk.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param bool $risk
      * @param bool $supplied Whether the tree is no parse of a source, so no round reads the local write back.
@@ -96,7 +97,7 @@ trait WriteLossAndStandaloneChecks
      *     array<int, array{int, int, int, int, bool}>|null
      * }
      */
-    private function firstWrite(array $tree, ?array $layout, array $options, bool $risk, bool $supplied = false): array
+    private function firstWrite(array $tree, ?Layout $layout, array $options, bool $risk, bool $supplied = false): array
     {
         // A nested write (an extension's read-back) must not reset the flag of the outer write.
         $outer = $this->text->suppliedTree;
@@ -126,7 +127,7 @@ trait WriteLossAndStandaloneChecks
      * The local write where it reports a loss, else the result of the group check.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param array<int, array{int, int, int, int, bool}>|null $groups
@@ -137,7 +138,7 @@ trait WriteLossAndStandaloneChecks
      */
     private function settled(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         WriteResult $result,
         ?array $groups,
@@ -160,7 +161,7 @@ trait WriteLossAndStandaloneChecks
      * document of its own, as carve-js repairs group by group, and the join is read back once.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param array<int, array{int, int, int, int, bool}>|null $groups The group ranges of the local write.
@@ -170,7 +171,7 @@ trait WriteLossAndStandaloneChecks
      */
     private function settledAlone(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         WriteResult $result,
         ?array $groups,
@@ -221,13 +222,13 @@ trait WriteLossAndStandaloneChecks
      * Each distinct group is checked by the same alone writer used after the local write, and the join reads back.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
      */
     private function canonicalRepeatedGroups(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         ?string $parsed,
     ): ?WriteResult {
@@ -278,13 +279,13 @@ trait WriteLossAndStandaloneChecks
      * Groups that the parsed source separates and repeats often enough to profit from an alone write.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
      *
      * @return array{array<int, mixed>, array<int, string>, array<int, string>}|null
      */
-    private function canonicalGroupInputs(array $tree, ?array $layout, array $options, ?string $parsed): ?array
+    private function canonicalGroupInputs(array $tree, ?Layout $layout, array $options, ?string $parsed): ?array
     {
         $children = array_values($this->nodeRead->childList($tree));
         if (
@@ -295,11 +296,7 @@ trait WriteLossAndStandaloneChecks
         ) {
             return null;
         }
-        $source = $layout['source'] ?? null;
-        if (is_string($source) && ($layout['encoding'] ?? null) === 'base64') {
-            $source = base64_decode($source, true);
-        }
-        if ($source !== $parsed) {
+        if ($layout->bytes() !== $parsed) {
             return null;
         }
         $spans = $this->separateSourceGroups($layout, count($children), $parsed);
@@ -320,19 +317,18 @@ trait WriteLossAndStandaloneChecks
      * The sidecar facts that can change a group's bytes, without positions in the whole source. A group's own source
      * bytes and tree are separate parts of the key.
      *
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      *
-     * @return array<string, array<mixed>>
+     * @return array<string, array<\MarkupCarve\Carve\Layout\OptionSpelling|\MarkupCarve\Carve\Layout\SourceFormat|array<\MarkupCarve\Carve\Layout\LayoutWrap>|string|int|bool|null>>
      */
-    private function groupFactsKey(?array $layout): array
+    private function groupFactsKey(?Layout $layout): array
     {
-        $used = array_fill_keys([
-            'bare', 'continuationLines', 'fenced', 'hardBreakOpener', 'headerRows', 'sourceFormat', 'wraps', 'rawRef',
-            'optionSpelling',
-        ], true);
         $facts = [];
         foreach ($this->facts($layout) as $path => $entry) {
-            $facts[$path] = array_intersect_key($entry, $used);
+            $facts[$path] = [
+                $entry->bare, $entry->continuationLines, $entry->fenced, $entry->hardBreakOpener, $entry->headerRows,
+                $entry->sourceFormat, $entry->wraps, $entry->rawRef, $entry->optionSpelling,
+            ];
         }
 
         return $facts;
@@ -342,30 +338,24 @@ trait WriteLossAndStandaloneChecks
      * The source spans of top-level blocks with one blank line between each pair. A block with a different boundary
      * needs the whole-document writer to decide its group.
      *
-     * @param array<mixed> $layout
+     * @param \MarkupCarve\Carve\Layout\Layout $layout
      * @param string $source
      * @param int $count
      *
      * @return array<int, array{int, int}>|null
      */
-    private function separateSourceGroups(array $layout, int $count, string $source): ?array
+    private function separateSourceGroups(Layout $layout, int $count, string $source): ?array
     {
         $spans = [];
-        foreach (is_array($layout['nodes'] ?? null) ? $layout['nodes'] : [] as $entry) {
-            if (
-                !is_array($entry) || !is_string($entry['path'] ?? null)
-                || preg_match('~^/children/(\d+)$~', $entry['path'], $match) !== 1
-            ) {
+        foreach ($layout->nodes as $entry) {
+            if (preg_match('~^/children/(\d+)$~', $entry->path, $match) !== 1) {
                 continue;
             }
             $at = (int)$match[1];
-            if (
-                $at >= $count || isset($spans[$at]) || !is_int($entry['startByte'] ?? null)
-                || !is_int($entry['endByte'] ?? null)
-            ) {
+            if ($at >= $count || isset($spans[$at]) || $entry->startByte === null || $entry->endByte === null) {
                 return null;
             }
-            $spans[$at] = [$entry['startByte'], $entry['endByte']];
+            $spans[$at] = [$entry->startByte, $entry->endByte];
         }
         if (count($spans) !== $count) {
             return null;
@@ -391,7 +381,7 @@ trait WriteLossAndStandaloneChecks
      * once; null where a risky group writes otherwise alone or the join does not read back.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string $source The local write.
      * @param array<int, array{int, int, int, int, bool}>|null $groups Its group ranges.
@@ -402,7 +392,7 @@ trait WriteLossAndStandaloneChecks
      */
     private function checkedGroups(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         string $source,
         ?array $groups,
@@ -416,7 +406,7 @@ trait WriteLossAndStandaloneChecks
         }
         [$keep, $risky, $map, $expected] = $kept;
         $sub = $this->nodeRead->withChildren($tree, array_values(array_intersect_key($children, $map)));
-        $subLayout = $this->remapRoot($layout, $map);
+        $subLayout = $layout === null ? null : $this->remapRoot($layout, $map);
         [$subResult, $captures] = $this->recording(fn (): WriteResult => $this->writeChecked($sub, $subLayout, $options), true);
         $finalRanges = null;
         foreach ($captures as [$written, $ranges]) {
@@ -466,7 +456,7 @@ trait WriteLossAndStandaloneChecks
      * joined source, unread, or null where a block may feed another group or a group writes otherwise alone.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string $source The local write.
      * @param array<int, array{int, int, int, int, bool}> $groups
@@ -476,7 +466,7 @@ trait WriteLossAndStandaloneChecks
      */
     private function checkedAlone(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         string $source,
         array $groups,
@@ -530,24 +520,20 @@ trait WriteLossAndStandaloneChecks
     /**
      * The sidecar bytes of the top-level blocks of a group's layout, which its authored-block fallback reads.
      *
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      */
-    private function authoredGroup(?array $layout): ?string
+    private function authoredGroup(?Layout $layout): ?string
     {
-        $source = $layout['source'] ?? null;
-        if (is_string($source) && ($layout['encoding'] ?? null) === 'base64') {
-            $source = base64_decode($source, true);
-        }
-        $source = is_string($source) ? $source : null;
+        $source = $layout?->bytes();
         $from = null;
         $to = null;
-        foreach (is_array($layout['nodes'] ?? null) ? $layout['nodes'] : [] as $entry) {
+        foreach ($layout === null ? [] : $layout->nodes as $entry) {
             if (
-                is_array($entry) && is_string($entry['path'] ?? null) && preg_match('~^/children/\d+$~', $entry['path']) === 1
-                && is_int($entry['startByte'] ?? null) && is_int($entry['endByte'] ?? null)
+                preg_match('~^/children/\d+$~', $entry->path) === 1 && $entry->startByte !== null
+                && $entry->endByte !== null
             ) {
-                $from = min($from ?? $entry['startByte'], $entry['startByte']);
-                $to = max($to ?? $entry['endByte'], $entry['endByte']);
+                $from = min($from ?? $entry->startByte, $entry->startByte);
+                $to = max($to ?? $entry->endByte, $entry->endByte);
             }
         }
 
@@ -594,18 +580,18 @@ trait WriteLossAndStandaloneChecks
      * group otherwise than the local write of the whole document did.
      *
      * @param array<string, mixed> $sub
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string $text The group in the local write of the whole document.
      * @param int $last The index of its last block.
      * @param bool $kept Whether the group must keep its local write, or take its authored source where it is one block
      *   the rounds stop on (`settledAlone()`).
-     * @param array{string|null, array<mixed>|null} $sources The source the group was parsed from, as
+     * @param array{string|null, \MarkupCarve\Carve\Layout\Layout|null} $sources The source the group was parsed from, as
      *   `formatWithDiagnostics()` gives it, and the group's part of the layout with the verbatim reference texts.
      */
     private function aloneForm(
         array $sub,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         string $text,
         int $last,

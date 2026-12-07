@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Layout\Layout;
 
 /**
  * @internal
@@ -25,7 +26,7 @@ trait RepairPlannerRules1
 
     /**
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $seed The escapes of the local write, which the rounds go on from.
      * @param string|null $treePrint `TreeEquality::fingerprint()` of `$tree`, when the caller has it.
@@ -33,7 +34,7 @@ trait RepairPlannerRules1
      */
     public function __construct(
         private array $tree,
-        private ?array $layout,
+        private ?Layout $layout,
         private array $options = [],
         array $seed = [],
         ?string $treePrint = null,
@@ -529,7 +530,7 @@ trait RepairPlannerRules1
      * write take the same retest.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, array<int, true>> $escapes
      * @param array<array{string, int}> $log
      * @param string $leaf
@@ -537,7 +538,7 @@ trait RepairPlannerRules1
      *
      * @return array<string, array<int, true>>|null
      */
-    private function rememberedRetest(array $tree, ?array $layout, array $escapes, array $log, string $leaf, string $want): ?array
+    private function rememberedRetest(array $tree, ?Layout $layout, array $escapes, array $log, string $leaf, string $want): ?array
     {
         $flag = $this->writer->repairFlag();
         if ($flag === null) {
@@ -564,36 +565,29 @@ trait RepairPlannerRules1
      * source and holds the offsets relative to the block.
      *
      * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      *
-     * @return array<mixed>|null
+     * @return \MarkupCarve\Carve\Layout\Layout|null
      */
-    private static function retestLayoutKey(Node|array $tree, ?array $layout): ?array
+    private static function retestLayoutKey(Node|array $tree, ?Layout $layout): ?Layout
     {
-        $nodes = $layout['nodes'] ?? null;
-        if (!is_array($nodes) || str_contains(serialize($tree), 'carve-lint-disable-next-line')) {
+        if ($layout === null || str_contains(serialize($tree), 'carve-lint-disable-next-line')) {
             return $layout;
         }
         $base = null;
-        foreach ($nodes as $entry) {
-            if (is_array($entry) && is_int($entry['startByte'] ?? null)) {
-                $base = min($base ?? $entry['startByte'], $entry['startByte']);
+        foreach ($layout->nodes as $entry) {
+            if ($entry->startByte !== null) {
+                $base = min($base ?? $entry->startByte, $entry->startByte);
             }
         }
-        foreach ($nodes as $i => $entry) {
-            if (!is_array($entry)) {
-                continue;
-            }
-            foreach (['startByte', 'endByte'] as $field) {
-                if (is_int($entry[$field] ?? null)) {
-                    $entry[$field] -= (int)$base;
-                }
-            }
-            $nodes[$i] = $entry;
+        $nodes = [];
+        foreach ($layout->nodes as $entry) {
+            $nodes[] = $entry->withByteRange(
+                $entry->startByte === null ? null : $entry->startByte - (int)$base,
+                $entry->endByte === null ? null : $entry->endByte - (int)$base,
+            );
         }
-        unset($layout['source']);
-        $layout['nodes'] = $nodes;
 
-        return $layout;
+        return $layout->withNodes($nodes)->withoutSource();
     }
 }

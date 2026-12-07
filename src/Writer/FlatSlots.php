@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Layout\LayoutNode;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -143,22 +145,16 @@ final class FlatSlots
     /**
      * The layout record without the entries below a slot whose blocks were replaced.
      *
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      *
-     * @return array<mixed>|null
+     * @return \MarkupCarve\Carve\Layout\Layout|null
      */
-    public function layout(?array $layout): ?array
+    public function layout(?Layout $layout): ?Layout
     {
-        if (!is_array($layout['nodes'] ?? null)) {
-            return $layout;
-        }
-        $layout['nodes'] = array_values(array_filter(
-            $layout['nodes'],
-            fn (mixed $entry): bool => !is_array($entry) || !is_string($entry['path'] ?? null)
-                || $this->origin($entry['path']) === $entry['path'],
-        ));
-
-        return $layout;
+        return $layout?->withNodes(array_values(array_filter(
+            $layout->nodes,
+            fn (LayoutNode $entry): bool => $this->origin($entry->path) === $entry->path,
+        )));
     }
 
     /**

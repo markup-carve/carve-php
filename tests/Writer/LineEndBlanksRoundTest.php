@@ -95,7 +95,7 @@ final class LineEndBlanksRoundTest extends TestCase
         $paragraph['children'] = $inlines;
         $tree['children'] = [$paragraph, ...array_slice((array)$tree['children'], 1)];
 
-        $result = Writer::writeWithDiagnostics($tree, $layout);
+        $result = Writer::writeWithDiagnostics($tree, WriterTree::layout($layout));
 
         $this->assertSame([], $result->diagnostics);
         $this->assertSame($source, $result->source);

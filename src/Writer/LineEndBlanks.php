@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Layout\Layout;
 
 /**
  * C2-W-151: spaces and tabs that would end a source line in text are insignificant. The tree without them is what a
@@ -49,7 +50,7 @@ final class LineEndBlanks
      * its cells as they are (C2-W-066), as does one that trimming would turn delimited.
      *
      * @param array<string, mixed> $tree
-     * @param array<string, mixed> $formats The recorded `sourceFormat` of a table by path.
+     * @param array<string, \MarkupCarve\Carve\Layout\SourceFormat> $formats The recorded `sourceFormat` of a table by path.
      * @param array<string, array<int>> $removed The indexes of the dropped texts, by the path of their list.
      *
      * @return array<string, mixed>
@@ -104,31 +105,26 @@ final class LineEndBlanks
     /**
      * The layout record with each node path moved past the dropped texts before it; an entry of a dropped text goes.
      *
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, array<int>> $removed
      *
-     * @return array<mixed>|null
+     * @return \MarkupCarve\Carve\Layout\Layout|null
      */
-    public static function remapLayout(?array $layout, array $removed): ?array
+    public static function remapLayout(?Layout $layout, array $removed): ?Layout
     {
-        if ($layout === null || $removed === [] || !is_array($layout['nodes'] ?? null)) {
+        if ($layout === null || $removed === []) {
             return $layout;
         }
         $self = new self();
         $nodes = [];
-        foreach ($layout['nodes'] as $entry) {
-            if (is_array($entry) && is_string($entry['path'] ?? null)) {
-                $path = $self->remapPath($entry['path'], $removed);
-                if ($path === null) {
-                    continue;
-                }
-                $entry['path'] = $path;
+        foreach ($layout->nodes as $entry) {
+            $path = $self->remapPath($entry->path, $removed);
+            if ($path !== null) {
+                $nodes[] = $entry->withPath($path);
             }
-            $nodes[] = $entry;
         }
-        $layout['nodes'] = $nodes;
 
-        return $layout;
+        return $layout->withNodes($nodes);
     }
 
     /**
@@ -160,7 +156,7 @@ final class LineEndBlanks
     /**
      * @param array<mixed> $node
      * @param string $path
-     * @param array<string, mixed> $formats
+     * @param array<string, \MarkupCarve\Carve\Layout\SourceFormat> $formats
      * @param array<string, array<int>> $removed
      *
      * @return array<mixed>|null Null when nothing changed, so an unchanged part is not copied.
@@ -207,7 +203,7 @@ final class LineEndBlanks
      * @param array<mixed> $groups
      * @param string $slot
      * @param string $path
-     * @param array<string, mixed> $formats
+     * @param array<string, \MarkupCarve\Carve\Layout\SourceFormat> $formats
      * @param array<string, array<int>> $removed
      *
      * @return array<mixed>|null Null when nothing changed, so an unchanged part is not copied.
@@ -261,7 +257,7 @@ final class LineEndBlanks
      * @param array<mixed> $nodes
      * @param string $slot
      * @param bool $atLineEnd
-     * @param array<string, mixed> $formats
+     * @param array<string, \MarkupCarve\Carve\Layout\SourceFormat> $formats
      * @param array<string, array<int>> $removed
      *
      * @return array<mixed>|null Null when nothing changed, so an unchanged part is not copied.

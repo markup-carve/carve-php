@@ -69,11 +69,49 @@ final readonly class LayoutNode
      */
     public function withByteRange(?int $startByte, ?int $endByte): self
     {
+        return $this->copy($this->path, $startByte, $endByte, $this->wraps, $this->rawRef);
+    }
+
+    /**
+     * The same facts at another path.
+     */
+    public function withPath(string $path): self
+    {
+        return $this->copy($path, $this->startByte, $this->endByte, $this->wraps, $this->rawRef);
+    }
+
+    /**
+     * The same facts without the authored reference spelling (C2-W-075).
+     */
+    public function withoutRawRef(): self
+    {
+        return $this->copy($this->path, $this->startByte, $this->endByte, $this->wraps, null);
+    }
+
+    /**
+     * The same facts with other wraps.
+     *
+     * @param array<\MarkupCarve\Carve\Layout\LayoutWrap>|null $wraps
+     */
+    public function withWraps(?array $wraps): self
+    {
+        return $this->copy($this->path, $this->startByte, $this->endByte, $wraps, $this->rawRef);
+    }
+
+    /**
+     * @param string $path
+     * @param int|null $startByte
+     * @param int|null $endByte
+     * @param array<\MarkupCarve\Carve\Layout\LayoutWrap>|null $wraps
+     * @param string|null $rawRef
+     */
+    private function copy(string $path, ?int $startByte, ?int $endByte, ?array $wraps, ?string $rawRef): self
+    {
         return new self(
-            $this->path,
+            $path,
             $startByte,
             $endByte,
-            $this->wraps,
+            $wraps,
             $this->lazyComments,
             $this->optionSpelling,
             $this->attachment,
@@ -88,7 +126,7 @@ final readonly class LayoutNode
             $this->metadataSeparatorRaw,
             $this->openerRaw,
             $this->closerRaw,
-            $this->rawRef,
+            $rawRef,
             $this->sourceFormat,
             $this->headerRows,
             $this->blankLinesBefore,

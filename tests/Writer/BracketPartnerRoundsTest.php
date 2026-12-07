@@ -36,7 +36,7 @@ final class BracketPartnerRoundsTest extends TestCase
         $input = self::shape($count);
         $parsed = Engine::parseWithLayout($input);
         $tree = WriterTree::of($parsed->tree);
-        $planner = new RepairPlanner($tree, $parsed->layout);
+        $planner = new RepairPlanner($tree, WriterTree::layout($parsed->layout));
 
         $source = $planner->repair();
 

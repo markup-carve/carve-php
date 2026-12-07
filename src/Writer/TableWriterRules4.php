@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Layout\SourceFormat;
 
 /**
  * @internal
@@ -67,38 +68,32 @@ trait TableWriterRules4
      */
     private function registerWraps(string $path, int $below, Node|array $cell, int $covers): array
     {
-        $wraps = $this->w->fact($path, 'wraps');
-        if (!is_array($wraps)) {
+        $wraps = $this->w->entry($path)?->wraps;
+        if ($wraps === null) {
             return [];
         }
         $lines = [];
         $points = [];
         $starts = [];
         foreach ($wraps as $wrap) {
+            $line = $wrap->line;
+            $col = $wrap->col ?? 0;
             if (
-                !is_array($wrap) || !is_int($wrap['line'] ?? null) || !is_string($wrap['path'] ?? null)
-                || !is_int($wrap['offset'] ?? null)
-            ) {
-                return [];
-            }
-            $line = $wrap['line'];
-            $col = $wrap['col'] ?? 0;
-            if (
-                ($wrap['row'] ?? 0) !== 0 || !is_int($col) || $col < 0 || $col >= $covers || $line < 1 || $line > $below
+                ($wrap->row ?? 0) !== 0 || $col < 0 || $col >= $covers || $line < 1 || $line > $below
                 || [$line, $col] <= (end($lines) ?: [0, 0])
             ) {
                 return [];
             }
-            $target = $this->nodeAt($cell, $path, $wrap['path']);
+            $target = $this->nodeAt($cell, $path, $wrap->path);
             if ($target !== null && !$this->w->read->is($target, NodeType::Text)) {
                 // C2-L-021: a wrap at the start of a node other than text, which stands first in the cell's content or
                 // behind text that ends in the joining space.
-                if ($wrap['offset'] !== 0 || isset($starts[$wrap['path']]) || !$this->startsFragment($cell, $path, $wrap['path'])) {
+                if ($wrap->offset !== 0 || isset($starts[$wrap->path]) || !$this->startsFragment($cell, $path, $wrap->path)) {
                     return [];
                 }
-                $starts[$wrap['path']] = true;
+                $starts[$wrap->path] = true;
             } else {
-                $points[] = [$wrap['path'], $wrap['offset']];
+                $points[] = [$wrap->path, $wrap->offset];
             }
             $lines[] = [$line, $col];
         }
@@ -191,12 +186,12 @@ trait TableWriterRules4
      * @param array<mixed> $node
      * @param string $path
      * @param string $prefix
-     * @param string $format
+     * @param \MarkupCarve\Carve\Layout\SourceFormat $format
      * @param bool $prewritten
      *
      * @return void
      */
-    private function delimited(array $node, string $path, string $prefix, string $format, bool $prewritten): void
+    private function delimited(array $node, string $path, string $prefix, SourceFormat $format, bool $prewritten): void
     {
         if (array_sum($this->shape->rowCounts($this->shape->groups($node))) === 0) {
             $this->loseEmptyGroups($node, $path);
@@ -204,7 +199,7 @@ trait TableWriterRules4
         if (!$prewritten) {
             $this->w->emit($prefix, $this->attributeLine($node, $path, true));
         }
-        $separator = $format === 'tsv' ? "\t" : ',';
+        $separator = $format === SourceFormat::Tsv ? "\t" : ',';
         $body = [];
         $all = array_merge(...array_column($this->shape->groups($node), 1));
         $last = count($all) - 1;
@@ -228,7 +223,7 @@ trait TableWriterRules4
             }
         }
         $fence = str_repeat('`', $run);
-        $this->w->emit($prefix, $fence . $format);
+        $this->w->emit($prefix, $fence . $format->value);
         if ($body !== []) {
             foreach ($lines as $line) {
                 $this->w->lines[] = $prefix . $line;

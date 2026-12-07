@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use Closure;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TreeDepth;
+use MarkupCarve\Carve\Layout\Layout;
 
 /**
  * The canonical writer (`writer.md`): a tree, and optionally the layout sidecar returned with it (C2-W-001), to Carve
@@ -162,10 +163,8 @@ final class WriteSession
 
     /**
      * The layout with its verbatim reference texts while the rounds write every reference from the tree (C2-W-075).
-     *
-     * @var array<mixed>|null
      */
-    private ?array $verbatimLayout = null;
+    private ?Layout $verbatimLayout = null;
 
     /**
      * Whether the fallbacks after the rounds settle a lossy write of the tree being written (carve-js `settleLosses`).

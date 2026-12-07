@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\Node;
 use MarkupCarve\Carve\Writer\Check\Passes;
 
@@ -27,7 +28,7 @@ trait WriteLocalAndUnspelledRepair
      * @phpstan-param MarkedBare|null $markedBare
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
      * @param bool $noteSource
@@ -60,7 +61,7 @@ trait WriteLocalAndUnspelledRepair
      */
     private function checkedLocalRound(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         WriteResult $result,
         ?string $parsed,
@@ -153,7 +154,7 @@ trait WriteLocalAndUnspelledRepair
      * @phpstan-param BareRead|null $firstBare
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int>> $removed
      * @param array<mixed>|null $firstBare
@@ -172,7 +173,7 @@ trait WriteLocalAndUnspelledRepair
      */
     private function checkedInitialBare(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         array $removed,
         ?array $firstBare,
@@ -213,7 +214,7 @@ trait WriteLocalAndUnspelledRepair
      * @param string|null $repaired
      * @param array<string, mixed> $tree
      * @param array<string, mixed> $original
-     * @param array<mixed>|null $originalLayout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $originalLayout
      * @param array<string, mixed> $options
      * @param string|null $unsettled
      * @param bool $cellTicks
@@ -227,7 +228,7 @@ trait WriteLocalAndUnspelledRepair
         ?string $repaired,
         array $tree,
         array $original,
-        ?array $originalLayout,
+        ?Layout $originalLayout,
         array $options,
         WriteResult $result,
         bool $risk,
@@ -260,7 +261,7 @@ trait WriteLocalAndUnspelledRepair
 
     /**
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param array<string, array<int, true>> $localEscapes
@@ -271,7 +272,7 @@ trait WriteLocalAndUnspelledRepair
      */
     private function checkedPairsOnly(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         WriteResult $result,
         array $localEscapes,
@@ -300,7 +301,7 @@ trait WriteLocalAndUnspelledRepair
      * @param-out string $treePrint
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int>> $removed
      * @param array<mixed>|null $firstBare
@@ -312,7 +313,7 @@ trait WriteLocalAndUnspelledRepair
      */
     private function checkedTrimmedTree(
         array &$tree,
-        ?array &$layout,
+        ?Layout &$layout,
         array $options,
         array &$removed,
         ?array $firstBare,
@@ -352,7 +353,7 @@ trait WriteLocalAndUnspelledRepair
      * between groups stay those of the block writer. With the form comes whether a group lost a node.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, string|null}> $losses Takes the losses of each group.
      * @param array{\MarkupCarve\Carve\Writer\WriteResult, array<string, mixed>}|null $local The local write of a tree
@@ -364,7 +365,7 @@ trait WriteLocalAndUnspelledRepair
      */
     private function passesRepair(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         array &$losses = [],
         ?array $local = null,
@@ -448,23 +449,18 @@ trait WriteLocalAndUnspelledRepair
     /**
      * The authored source the layout carries (C2-W-133), decoded from base64 where the layout says so.
      *
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      */
-    private function authoredSource(?array $layout): ?string
+    private function authoredSource(?Layout $layout): ?string
     {
-        $authored = $layout['source'] ?? null;
-        if (is_string($authored) && ($layout['encoding'] ?? null) === 'base64') {
-            $authored = base64_decode($authored, true);
-        }
-
-        return is_string($authored) ? $authored : null;
+        return $layout?->bytes();
     }
 
     /**
      * The source of the rounds, or their result where a group lost a node or field.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
      * @param array<string, array<int>> $removed The trailing blanks the compare trimmed from the tree.
@@ -472,7 +468,7 @@ trait WriteLocalAndUnspelledRepair
      */
     private function passesResult(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         ?string $parsed,
         array $removed = [],
@@ -491,7 +487,7 @@ trait WriteLocalAndUnspelledRepair
         }
         // C2-W-117: a node or field of a supplied tree that the compare of the rounds found unspellable is reported
         // where it is. With an authored source the refusal below keeps the authored fallback.
-        if (!$refused && $parsed === null && !isset($layout['source']) && $this->comparableShape($tree)) {
+        if (!$refused && $parsed === null && $layout?->source === null && $this->comparableShape($tree)) {
             return new WriteResult($repaired, $this->lossDiagnostics($losses));
         }
 
@@ -532,7 +528,7 @@ trait WriteLocalAndUnspelledRepair
      * both in the whole bare form and alone, as a pass reads its group.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $local
      * @param array<string, mixed> $marked
@@ -543,7 +539,7 @@ trait WriteLocalAndUnspelledRepair
      */
     private function unspelledSettled(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         WriteResult $local,
         array $marked,

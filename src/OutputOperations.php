@@ -24,6 +24,8 @@ use MarkupCarve\Carve\Import\SimpleGfm;
 use MarkupCarve\Carve\Inline\InlineTally;
 use MarkupCarve\Carve\Inline\LinkKeysByFile;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\Lint\Linter;
 use MarkupCarve\Carve\Merge\JsonValue;
 use MarkupCarve\Carve\Resolve\PlainText;
@@ -228,35 +230,36 @@ trait OutputOperations
      * A successful call returns the canonical Carve source string.
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree A tree, or the decoded AST JSON of `toJson()`.
-     * @param array<string, mixed>|null $layout Sidecar facts by path (C2-L-046); null writes the defaults (C2-L-015).
+     * @param \MarkupCarve\Carve\Layout\Layout|array<string, mixed>|null $layout Sidecar facts by path (C2-L-046); null writes
+     *   the defaults (C2-L-015).
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      *
      * @return string
      */
-    public static function write(Node|array $tree, ?array $layout = null, TypedOptions|array $options = []): string
+    public static function write(Node|array $tree, Layout|array|null $layout = null, TypedOptions|array $options = []): string
     {
         $input = $options instanceof TypedOptions ? $options->toFormatArray() : self::normalize($options);
 
-        return Writer::write(self::treeArray($tree), $layout, $input);
+        return Writer::write(self::treeArray($tree), (new LayoutDecoder())->record($layout), $input);
     }
 
     /**
      * `write()` with the writer losses as diagnostics instead of a `CarveWriteError` (C2-W-134).
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree
-     * @param array<string, mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|array<string, mixed>|null $layout
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      *
      * @return \MarkupCarve\Carve\Writer\WriteResult
      */
     public static function writeWithDiagnostics(
         Node|array $tree,
-        ?array $layout = null,
+        Layout|array|null $layout = null,
         TypedOptions|array $options = [],
     ): WriteResult {
         $input = $options instanceof TypedOptions ? $options->toFormatArray() : self::normalize($options);
 
-        return Writer::writeWithDiagnostics(self::treeArray($tree), $layout, $input);
+        return Writer::writeWithDiagnostics(self::treeArray($tree), (new LayoutDecoder())->record($layout), $input);
     }
 
     /**
@@ -264,15 +267,15 @@ trait OutputOperations
      *
      * @param string $source
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
-     * @param array<string, mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|array<string, mixed>|null $layout
      *
      * @return string
      */
-    public static function format(string $source, TypedOptions|array $options = [], ?array $layout = null): string
+    public static function format(string $source, TypedOptions|array $options = [], Layout|array|null $layout = null): string
     {
         $input = $options instanceof TypedOptions ? $options->toFormatArray() : self::normalize($options);
 
-        return Writer::format($source, $input, $layout);
+        return Writer::format($source, $input, (new LayoutDecoder())->record($layout));
     }
 
     /**
@@ -280,18 +283,18 @@ trait OutputOperations
      *
      * @param string $source
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
-     * @param array<string, mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|array<string, mixed>|null $layout
      *
      * @return \MarkupCarve\Carve\Writer\WriteResult
      */
     public static function formatWithDiagnostics(
         string $source,
         TypedOptions|array $options = [],
-        ?array $layout = null,
+        Layout|array|null $layout = null,
     ): WriteResult {
         $input = $options instanceof TypedOptions ? $options->toFormatArray() : self::normalize($options);
 
-        return Writer::formatWithDiagnostics($source, $input, $layout);
+        return Writer::formatWithDiagnostics($source, $input, (new LayoutDecoder())->record($layout));
     }
 
     /**

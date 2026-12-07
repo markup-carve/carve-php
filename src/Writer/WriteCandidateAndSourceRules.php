@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Layout\Layout;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -96,20 +97,20 @@ trait WriteCandidateAndSourceRules
     /**
      * The recorded `sourceFormat` of each table by path; none under `normalize` (C2-W-127).
      *
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      *
-     * @return array<string, mixed>
+     * @return array<string, \MarkupCarve\Carve\Layout\SourceFormat>
      */
-    private function tableFormats(?array $layout, array $options): array
+    private function tableFormats(?Layout $layout, array $options): array
     {
         if (($options['normalize'] ?? false) === true) {
             return [];
         }
         $formats = [];
         foreach ($this->facts($layout) as $path => $entry) {
-            if (isset($entry['sourceFormat'])) {
-                $formats[$path] = $entry['sourceFormat'];
+            if ($entry->sourceFormat !== null) {
+                $formats[$path] = $entry->sourceFormat;
             }
         }
 
@@ -171,7 +172,7 @@ trait WriteCandidateAndSourceRules
      * The first round's bare result when a nested link's surrounding brackets need no repair.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string $treePrint
      * @param string $localSource
@@ -179,7 +180,7 @@ trait WriteCandidateAndSourceRules
      */
     private function bareNestedLink(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         string $treePrint,
         string $localSource,
@@ -353,7 +354,7 @@ trait WriteCandidateAndSourceRules
      * The source of a bare candidate and its text and inline-node source positions for C2-W-088.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $escapes
      * @param bool $mark
@@ -368,7 +369,7 @@ trait WriteCandidateAndSourceRules
      */
     public function bareCandidate(
         array $tree,
-        ?array $layout = null,
+        ?Layout $layout = null,
         array $options = [],
         array $escapes = [],
         bool $mark = true,
@@ -393,7 +394,7 @@ trait WriteCandidateAndSourceRules
      * A marked group candidate used only for its text and node ranges.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $escapes
      * @param array{string, bool}|null $known The bare source of these inputs and the repair flag its write left.
@@ -408,7 +409,7 @@ trait WriteCandidateAndSourceRules
      *     nodeTypes?: list<string>
      * }
      */
-    public function rangeCandidate(array $tree, ?array $layout, array $options, array $escapes, ?array $known = null): array
+    public function rangeCandidate(array $tree, ?Layout $layout, array $options, array $escapes, ?array $known = null): array
     {
         if ($known !== null) {
             [$bare, $this->bareRepaired] = $known;
@@ -428,11 +429,11 @@ trait WriteCandidateAndSourceRules
      * The source of `bareCandidate()`, without the marked write that maps its positions.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $escapes
      */
-    public function bareSource(array $tree, ?array $layout, array $options, array $escapes): string
+    public function bareSource(array $tree, ?Layout $layout, array $options, array $escapes): string
     {
         $active = $this->text->group->active();
         $write = function () use ($tree, $layout, $options, $escapes, $active): array {
@@ -491,7 +492,7 @@ trait WriteCandidateAndSourceRules
      * `bareCandidate()` of a bare source already written with these escapes.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $escapes
      * @param string $bare
@@ -504,7 +505,7 @@ trait WriteCandidateAndSourceRules
      *     ranges: array<string, array{int, int}>
      * }
      */
-    public function markedCandidate(array $tree, ?array $layout, array $options, array $escapes, string $bare): array
+    public function markedCandidate(array $tree, ?Layout $layout, array $options, array $escapes, string $bare): array
     {
         $write = function () use ($tree, $layout, $options, $escapes, $bare): array {
             do {
@@ -523,10 +524,10 @@ trait WriteCandidateAndSourceRules
      * `ControlLines::keepAbove()`, loaded only for a written control comment.
      *
      * @param string $source
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param \MarkupCarve\Carve\Writer\State $w
      */
-    private function keptAbove(string $source, ?array $layout, State $w): string
+    private function keptAbove(string $source, ?Layout $layout, State $w): string
     {
         if (!str_contains($source, 'carve-lint-disable-next-line')) {
             return $source;
@@ -537,11 +538,11 @@ trait WriteCandidateAndSourceRules
 
     /**
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\RepairTrace|null $trace
      */
-    private function writeInternal(array $tree, ?array $layout, array $options, ?RepairTrace $trace): WriteResult
+    private function writeInternal(array $tree, ?Layout $layout, array $options, ?RepairTrace $trace): WriteResult
     {
         $w = new State(
             $this->facts($layout),
@@ -554,7 +555,7 @@ trait WriteCandidateAndSourceRules
         $w->planMode = $this->planModeFrom($options, $w->plan);
         $w->planEscapes = $this->plannedEscapesFrom($options);
         $w->repairTrace = $trace;
-        $w->authoredSource = isset($layout['source']);
+        $w->authoredSource = $layout?->source !== null;
         $keepRanges = $this->takeKeepRanges();
         $w->recordGroups = $this->recordsGroups($keepRanges);
         $w->extensions = is_array($options['extensions'] ?? null) ? $options['extensions'] : [];
@@ -642,10 +643,10 @@ trait WriteCandidateAndSourceRules
      * A plan without a decision leaves the caller's repair state unchanged.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
-    private function planCandidate(array $tree, ?array $layout, array $options): ?WriteResult
+    private function planCandidate(array $tree, ?Layout $layout, array $options): ?WriteResult
     {
         $nodes = $this->nodeRead->childList($tree);
         if (count($nodes) !== 1) {

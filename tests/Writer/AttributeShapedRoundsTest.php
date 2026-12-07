@@ -35,9 +35,9 @@ final class AttributeShapedRoundsTest extends TestCase
     {
         $parsed = Engine::parseWithLayout(str_repeat(self::UNIT, 40));
         $tree = WriterTree::of($parsed->tree);
-        $fresh = new RepairPlanner($tree, $parsed->layout);
-        $started = new RepairPlanner($tree, $parsed->layout);
-        $bare = Writer::bareCandidate($tree, $parsed->layout);
+        $fresh = new RepairPlanner($tree, WriterTree::layout($parsed->layout));
+        $started = new RepairPlanner($tree, WriterTree::layout($parsed->layout));
+        $bare = Writer::bareCandidate($tree, WriterTree::layout($parsed->layout));
         $started->startFrom($bare, ReadbackRound::inspect($bare, $tree));
 
         $source = $fresh->repair();

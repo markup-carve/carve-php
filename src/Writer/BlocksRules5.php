@@ -155,7 +155,7 @@ trait BlocksRules5
     {
         $type = $this->w->read->kind($node);
         if ($type === NodeType::BlockQuote) {
-            return $this->w->fact($path, 'fenced') === true;
+            return $this->w->entry($path)?->fenced === true;
         }
 
         return in_array($type, self::KINDS_DIV_ADMONITION_AND_3, true);
@@ -212,7 +212,7 @@ trait BlocksRules5
     {
         $this->attributeLine($node, $path, $prefix);
         $children = $this->w->read->childList($node);
-        if ($this->w->fact($path, 'fenced') === true) {
+        if ($this->w->entry($path)?->fenced === true) {
             $this->fenced($node, $path, $prefix, ' >', false, fn () => $this->blocks($children, $path . '/children', $prefix));
         } elseif ($children === []) {
             $this->w->emit($prefix, '>');
@@ -321,7 +321,7 @@ trait BlocksRules5
             return false;
         }
 
-        return $this->w->fact($path, 'hardBreakOpener') !== false && !$this->softBreakBelow($node);
+        return $this->w->entry($path)?->hardBreakOpener !== false && !$this->softBreakBelow($node);
     }
 
     /**

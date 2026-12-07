@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Layout\Layout;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -128,10 +129,10 @@ trait WriteCheckInitialization
 
     /**
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
-    private function writeChecked(array $tree, ?array $layout, array $options): WriteResult
+    private function writeChecked(array $tree, ?Layout $layout, array $options): WriteResult
     {
         $parsed = $this->parsedSource;
         $this->parsedSource = null;
@@ -146,11 +147,11 @@ trait WriteCheckInitialization
      * The joined form is kept only if the complete document reads back with its reference context.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
      */
-    private function separateNoteGroups(array $tree, ?array $layout, array $options, ?string $parsed): ?WriteResult
+    private function separateNoteGroups(array $tree, ?Layout $layout, array $options, ?string $parsed): ?WriteResult
     {
         $input = $this->separateNoteGroupSpans($tree, $layout, $options, $parsed);
         if ($input === null) {
@@ -185,13 +186,13 @@ trait WriteCheckInitialization
      * The blank-line-separated paragraphs and their source, where each group can be formatted alone.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
      *
      * @return array{string, array<int, array{int, int}>}|null
      */
-    private function separateNoteGroupSpans(array $tree, ?array $layout, array $options, ?string $parsed): ?array
+    private function separateNoteGroupSpans(array $tree, ?Layout $layout, array $options, ?string $parsed): ?array
     {
         $children = array_values($this->nodeRead->childList($tree));
         if (
@@ -205,11 +206,7 @@ trait WriteCheckInitialization
                 return null;
             }
         }
-        $source = $layout['source'] ?? null;
-        if (is_string($source) && ($layout['encoding'] ?? null) === 'base64') {
-            $source = base64_decode($source, true);
-        }
-        if ($source !== $parsed) {
+        if ($layout->bytes() !== $parsed) {
             return null;
         }
         $spans = $this->separateSourceGroups($layout, count($children), $parsed);
@@ -219,11 +216,11 @@ trait WriteCheckInitialization
 
     /**
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
      */
-    private function writeCheckedOrdinary(array $tree, ?array $layout, array $options, ?string $parsed): WriteResult
+    private function writeCheckedOrdinary(array $tree, ?Layout $layout, array $options, ?string $parsed): WriteResult
     {
         $risk = $this->hasRoundRisk($tree);
         $noteSource = $this->noteRoundSource($tree, $layout, $parsed);
@@ -454,7 +451,7 @@ trait WriteCheckInitialization
     /**
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param bool $undecided
      * @param string|null $parsed
@@ -465,7 +462,7 @@ trait WriteCheckInitialization
     private function earlyReadBack(
         WriteResult $result,
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         ?string $parsed,
         bool $undecided,
@@ -540,7 +537,7 @@ trait WriteCheckInitialization
 
     /**
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
@@ -553,7 +550,7 @@ trait WriteCheckInitialization
      */
     private function localBareCandidate(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         WriteResult $result,
         ?string $parsed,
@@ -595,7 +592,7 @@ trait WriteCheckInitialization
 
     /**
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
      * @param array{string, array<int, array{int, int, int, int, bool}>|null, bool}|null $plainBare
@@ -605,7 +602,7 @@ trait WriteCheckInitialization
      */
     private function cappedEarlyPasses(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         ?string $parsed,
         ?array $plainBare,
@@ -657,10 +654,10 @@ trait WriteCheckInitialization
      * A note in only one of several blocks does not change the rounds of its neighbors.
      *
      * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param string|null $parsed
      */
-    private function noteRoundSource(Node|array $tree, ?array $layout, ?string $parsed): bool
+    private function noteRoundSource(Node|array $tree, ?Layout $layout, ?string $parsed): bool
     {
         if ($parsed === null || !$this->hasNoteOpener($parsed)) {
             return false;

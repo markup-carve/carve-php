@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Options;
 
 /**
@@ -100,23 +101,20 @@ trait WriteLossAudit
     /**
      * The sidecar entries by path (C2-L-010).
      *
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      *
-     * @return array<string, array<mixed>>
+     * @return array<string, \MarkupCarve\Carve\Layout\LayoutNode>
      */
-    private function facts(?array $layout): array
+    private function facts(?Layout $layout): array
     {
         $facts = [];
-        $used = array_fill_keys([
-            'bare', 'continuationLines', 'fenced', 'hardBreakOpener', 'headerRows', 'sourceFormat', 'wraps', 'rawRef',
-            'optionSpelling',
-        ], true);
-        foreach (is_array($layout['nodes'] ?? null) ? $layout['nodes'] : [] as $entry) {
+        foreach ($layout === null ? [] : $layout->nodes as $entry) {
             if (
-                is_array($entry) && is_string($entry['path'] ?? null)
-                && array_intersect_key($entry, $used) !== []
+                $entry->bare !== null || $entry->continuationLines !== null || $entry->fenced !== null
+                || $entry->hardBreakOpener !== null || $entry->headerRows !== null || $entry->sourceFormat !== null
+                || $entry->wraps !== null || $entry->rawRef !== null || $entry->optionSpelling !== null
             ) {
-                $facts[$entry['path']] = $entry;
+                $facts[$entry->path] = $entry;
             }
         }
 
@@ -161,14 +159,14 @@ trait WriteLossAudit
      * C2-W-134: the source alone; a loss throws.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      *
      * @throws \MarkupCarve\Carve\Writer\CarveWriteError
      *
      * @return string
      */
-    public function write(array $tree, ?array $layout = null, array $options = []): string
+    public function write(array $tree, ?Layout $layout = null, array $options = []): string
     {
         $result = $this->writeWithDiagnostics($tree, $layout, $options);
         $refused = $this->refusing($result->diagnostics);
@@ -184,11 +182,11 @@ trait WriteLossAudit
      *
      * @param string $source
      * @param array<string, mixed> $options
-     * @param array<mixed>|null $layout A record to use in place of the one this parse gives.
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout A record to use in place of the one this parse gives.
      *
      * @return \MarkupCarve\Carve\Writer\WriteResult
      */
-    public function formatWithDiagnostics(string $source, array $options = [], ?array $layout = null): WriteResult
+    public function formatWithDiagnostics(string $source, array $options = [], ?Layout $layout = null): WriteResult
     {
         Options::from($options, ['format']);
         $parsed = $this->compare->readWithLayout($source, $options);
@@ -200,7 +198,7 @@ trait WriteLossAudit
         ));
         $tree = (new ReadonlyInput(kinds: true, positions: false))->tree($parsed->tree);
         $parseDiagnostics = EntryOrder::sort($tree, $parseDiagnostics);
-        $writeLayout = $layout ?? $parsed->layout->toArray();
+        $writeLayout = $layout ?? $parsed->layout;
         // The read-back parser may need the same memory as the initial parse.
         // Release its object tree before the writer begins that repair work.
         unset($parsed);
@@ -224,13 +222,13 @@ trait WriteLossAudit
     /**
      * @param string $source
      * @param array<string, mixed> $options
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      *
      * @throws \MarkupCarve\Carve\Writer\CarveWriteError
      *
      * @return string
      */
-    public function format(string $source, array $options = [], ?array $layout = null): string
+    public function format(string $source, array $options = [], ?Layout $layout = null): string
     {
         $result = $this->formatWithDiagnostics($source, $options, $layout);
         $refused = $this->refusing($result->diagnostics);
@@ -316,10 +314,10 @@ trait WriteLossAudit
      *
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
-    private function withUnreadLosses(WriteResult $written, array $tree, ?array $layout, array $options): WriteResult
+    private function withUnreadLosses(WriteResult $written, array $tree, ?Layout $layout, array $options): WriteResult
     {
         // The loss paths, true for a lost node, and every loss path with its ancestors.
         $lost = [];

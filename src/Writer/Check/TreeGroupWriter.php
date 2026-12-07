@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Inline;
 use MarkupCarve\Carve\Writer\LinkFallback;
 use MarkupCarve\Carve\Writer\NodeRead;
@@ -46,13 +47,13 @@ final class TreeGroupWriter implements GroupWriter
 
     /**
      * @param array<string, mixed> $options
-     * @param array<mixed>|null $layout The layout of the whole document; each group takes the entries of its blocks.
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout The layout of the whole document; each group takes the entries of its blocks.
      * @param bool $layoutIsGroup Whether the layout paths were already rebased to this group.
      * @param \MarkupCarve\Carve\Writer\WriteSession|null $writer
      */
     public function __construct(
         private array $options = [],
-        private ?array $layout = null,
+        private ?Layout $layout = null,
         private bool $layoutIsGroup = false,
         ?WriteSession $writer = null,
     ) {
@@ -126,9 +127,9 @@ final class TreeGroupWriter implements GroupWriter
      * @param array<string, mixed> $tree
      * @param array<string, array<int, true>> $escapes
      * @param array<int, int> $map
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      */
-    private function bare(WriterState $w, array $tree, array $escapes, array $map, ?array $layout): string
+    private function bare(WriterState $w, array $tree, array $escapes, array $map, ?Layout $layout): string
     {
         $state = $this->writer->text->writeState();
         $source = $this->writer->bareSource($tree, $layout, $this->options, $escapes);
@@ -168,9 +169,9 @@ final class TreeGroupWriter implements GroupWriter
     /**
      * @param array<int, int> $map
      *
-     * @return array<mixed>|null
+     * @return \MarkupCarve\Carve\Layout\Layout|null
      */
-    private function layoutFor(array $map): ?array
+    private function layoutFor(array $map): ?Layout
     {
         if ($this->layout === null || $this->layoutIsGroup) {
             return $this->layout;

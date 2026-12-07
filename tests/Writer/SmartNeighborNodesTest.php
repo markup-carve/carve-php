@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -203,9 +204,9 @@ final class SmartNeighborNodesTest extends TestCase
         $source = "| x |\n+ -----y |\n";
         $read = Engine::parseWithLayout($source);
         $tree = TreeEncoder::decoded($read->tree);
-        $this->assertSame([], Writer::writeWithDiagnostics($tree, $read->layout)->diagnostics);
+        $this->assertSame([], Writer::writeWithDiagnostics($tree, WriterTree::layout($read->layout))->diagnostics);
         self::swapDashes($tree);
-        $result = Writer::writeWithDiagnostics($tree, $read->layout);
+        $result = Writer::writeWithDiagnostics($tree, WriterTree::layout($read->layout));
         $this->assertSame($source, $result->source);
         $this->assertCount(2, $result->diagnostics);
     }
