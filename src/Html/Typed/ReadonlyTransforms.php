@@ -25,6 +25,7 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
+use MarkupCarve\Carve\Extension\ReplayedViewTransform;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\Profile;
@@ -54,6 +55,15 @@ final class ReadonlyTransforms
     private Options $opts;
 
     /**
+     * Every transform in the order the render runs them, the ones that ran here replaced by their replay.
+     *
+     * @var array<\MarkupCarve\Carve\Extension\DocumentTransform>
+     */
+    private array $replayed = [];
+
+    private bool $ran = false;
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document|string $input
      * @param array<object> $transforms
      * @param \MarkupCarve\Carve\Generated\Options|null $options
@@ -77,6 +87,7 @@ final class ReadonlyTransforms
         if ($view === null || $this->holdsRefusedKinds($view->children)) {
             return null;
         }
+        $this->replayed = $all;
         try {
             [$final, $entries] = $this->apply($view, $all);
         } catch (UnsupportedNode) {
@@ -181,9 +192,9 @@ final class ReadonlyTransforms
         $changedView = false;
         $entries = [];
         $beforeIds = null;
-        foreach ($transforms as $transform) {
+        foreach ($transforms as $i => $transform) {
             try {
-                $changed = $transform->transform->transform($view);
+                $changed = $this->run($i, $transform, $view);
                 if ($changed === $view) {
                     continue;
                 }
@@ -212,6 +223,35 @@ final class ReadonlyTransforms
         }
 
         return [$changedView ? $view : null, $entries];
+    }
+
+    /**
+     * The transforms for the engine path when it takes over after a transform ran here: each transform that ran gives
+     * what it gave here, so no host callback runs twice. Null when none ran.
+     *
+     * @return array<\MarkupCarve\Carve\Extension\DocumentTransform>|null
+     */
+    public function replayed(): ?array
+    {
+        return $this->ran ? $this->replayed : null;
+    }
+
+    /**
+     * @throws \Throwable What the transform threw.
+     */
+    private function run(int $at, DocumentTransform $transform, Document $view): Document
+    {
+        $this->ran = true;
+        try {
+            $result = $transform->transform->transform($view);
+        } catch (Throwable $thrown) {
+            $this->replayed[$at] = new DocumentTransform($transform->name, new ReplayedViewTransform($view, $thrown));
+
+            throw $thrown;
+        }
+        $this->replayed[$at] = new DocumentTransform($transform->name, new ReplayedViewTransform($view, $result));
+
+        return $result;
     }
 
     /**

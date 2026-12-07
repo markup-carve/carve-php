@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Extensions;
+use MarkupCarve\Carve\Extension\ReplayedViewTransform;
 use MarkupCarve\Carve\Extension\ViewTransform;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
@@ -222,14 +223,16 @@ trait ParseOperations
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
+     * @param bool $withRegistered
      */
     public static function renderWithDocumentTransforms(
         Node|array|string $input,
         array $transforms,
         TypedOptions|array $options = [],
         ?PhpRender $host = null,
+        bool $withRegistered = true,
     ): RenderResult {
-        return self::renderDetailed($input, $transforms, $options, $host);
+        return self::renderDetailed($input, $transforms, $options, $host, $withRegistered);
     }
 
     /**
@@ -237,17 +240,22 @@ trait ParseOperations
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
+     * @param bool $withRegistered False when `$transforms` already holds the transforms of the registered extensions.
      */
     private static function renderDetailed(
         Node|array|string $input,
         array $transforms,
         TypedOptions|array $options,
         ?PhpRender $host = null,
+        bool $withRegistered = true,
     ): RenderResult {
         $opts = $options instanceof TypedOptions
             ? $options->toInternalFor(['parse', 'resolve', 'render'])
             : Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
         $host?->apply($opts);
+        if ($withRegistered) {
+            $transforms = [...self::registeredTransforms($opts->extensions), ...$transforms];
+        }
 
         return PlainText::withTextTypography(
             $opts->smartTypography,
@@ -263,7 +271,6 @@ trait ParseOperations
      */
     private static function renderDetailedWith(Node|array|string $input, array $transforms, Options $opts): RenderResult
     {
-        $transforms = [...self::registeredTransforms($opts->extensions), ...$transforms];
         if (is_string($input)) {
             $source = $input;
             self::checkRenderInput($source, $opts);
@@ -474,7 +481,13 @@ trait ParseOperations
         return static function (Node $view) use ($transform): Node {
             $main = $view->layout['transformSource'] ?? null;
             $map = new TypedNodeMap(is_string($main) ? ['' => $main] + $view->includeSources : []);
-            $typed = $map->typed($view);
+            // A replay pairs the view the readonly path handed the host with this one, which has the same shape.
+            if ($transform instanceof ReplayedViewTransform) {
+                $map->adopt($transform->input, $view);
+                $typed = $transform->input;
+            } else {
+                $typed = $map->typed($view);
+            }
             if (!$typed instanceof Document) {
                 throw new UnexpectedValueException('document transform did not get a document');
             }

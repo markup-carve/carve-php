@@ -190,8 +190,20 @@ final class Carve
         ?TypedOptions $options = null,
         ?PhpRender $host = null,
     ): RenderResult {
-        return (new ReadonlyTransforms())->of($input, $transforms, $options, $host)
-            ?? Engine::renderWithDocumentTransforms(TypedSources::input($input), $transforms, $options ?? [], $host);
+        $readonly = new ReadonlyTransforms();
+        $result = $readonly->of($input, $transforms, $options, $host);
+        if ($result !== null) {
+            return $result;
+        }
+        $replayed = $readonly->replayed();
+
+        return Engine::renderWithDocumentTransforms(
+            TypedSources::input($input),
+            $replayed ?? $transforms,
+            $options ?? [],
+            $host,
+            $replayed === null,
+        );
     }
 
     /**
