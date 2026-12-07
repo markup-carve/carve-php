@@ -45,6 +45,26 @@ final class TreePatch
     }
 
     /**
+     * `diff()` as operation objects.
+     *
+     * @param string $a The encoded tree before.
+     * @param string $b The encoded tree after.
+     *
+     * @return array<\MarkupCarve\Carve\Json\PatchOperation>
+     */
+    public static function operations(string $a, string $b): array
+    {
+        $out = [];
+        foreach (self::diff($a, $b) as $entry) {
+            $op = is_string($entry['op'] ?? null) ? PatchOp::from($entry['op']) : PatchOp::Replace;
+            $path = is_string($entry['path'] ?? null) ? $entry['path'] : '';
+            $out[] = new PatchOperation($op, $path, $entry['value'] ?? null);
+        }
+
+        return $out;
+    }
+
+    /**
      * @template TTree of object
      *
      * @param string $json The encoded tree.
@@ -282,7 +302,9 @@ final class TreePatch
     private static function operation(mixed $root, mixed $operation, int $index): mixed
     {
         $at = '/' . $index;
-        if ($operation instanceof stdClass) {
+        if ($operation instanceof PatchOperation) {
+            $operation = $operation->toArray();
+        } elseif ($operation instanceof stdClass) {
             $operation = get_object_vars($operation);
         }
         if (!is_array($operation) || ($operation !== [] && array_is_list($operation))) {

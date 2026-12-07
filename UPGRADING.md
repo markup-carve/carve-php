@@ -34,6 +34,9 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
    `MarkupCarve\Carve\Diagnostics`. Compare with the case (`$d->channel === Channel::RenderLoss`) or read `->value`
    for the old string. `$includedBy` is a list of `IncludeSite` objects (`file`, `startOffset`, `endOffset`).
    `toArray()` and the JSON output keep their 0.2.0 shape.
+9. **Result records.** `positionOf()` returns a `SourcePosition`, `selectIncludeRegion()` takes a `RegionMode` and
+   returns an `IncludeRegion` or null, `tableGrid()` returns `TableGridRow` objects, `migrateTree()` returns a
+   `MigrationResult` and `diffTree()` returns `PatchOperation` objects. Read fields as properties instead of array keys.
 
 ## New
 

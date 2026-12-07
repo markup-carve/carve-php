@@ -961,14 +961,12 @@ HELP;
             throw new InputError($display . ': ' . $error->getMessage(), 'ast-json-invalid');
         }
         // C2-A-217: the bare tree is JCS bytes; carve-js writes the envelope in insertion order.
-        $written = isset($migrated['envelope'])
-            ? json_encode($migrated['envelope'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
-            : TreeEncoder::canonical($migrated['document']);
+        $written = $migrated->envelope !== null
+            ? json_encode($migrated->envelope, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
+            : TreeEncoder::canonical($migrated->document);
         fwrite($out, $written . "\n");
-        foreach (is_array($migrated['diagnostics'] ?? null) ? $migrated['diagnostics'] : [] as $diagnostic) {
-            if (is_array($diagnostic) && is_string($diagnostic['code'] ?? null) && is_string($diagnostic['message'] ?? null)) {
-                fwrite($err, 'carve[' . $diagnostic['code'] . ']: ' . $diagnostic['message'] . "\n");
-            }
+        foreach ($migrated->diagnostics as $diagnostic) {
+            fwrite($err, 'carve[' . $diagnostic->code . ']: ' . $diagnostic->message . "\n");
         }
 
         return [0, null, null];

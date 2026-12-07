@@ -20,9 +20,13 @@ use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Html\Typed\ReadonlyRenderView;
 use MarkupCarve\Carve\Html\Typed\ReadonlyTransforms;
 use MarkupCarve\Carve\Import\ImportResult;
+use MarkupCarve\Carve\Include\IncludeRegion;
+use MarkupCarve\Carve\Include\RegionMode;
+use MarkupCarve\Carve\Include\Selection;
 use MarkupCarve\Carve\Include\TypedDependencies;
 use MarkupCarve\Carve\Include\TypedIncludeFallback;
 use MarkupCarve\Carve\Json\Envelope;
+use MarkupCarve\Carve\Json\MigrationResult;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Json\TreeReader;
@@ -344,13 +348,13 @@ final class Carve
 
     /**
      * C2-N-037 to C2-N-041: where the region `$name` of an included file's source lies, as an include directive in
-     * `$mode` (`carve` or `code`) selects it.
-     *
-     * @return array{ok: true, start: int, end: int}|array{ok: false, rule: 'include-region-invalid'}
+     * `$mode` selects it; null where the region is invalid (`include-region-invalid`).
      */
-    public static function selectIncludeRegion(string $source, string $name, string $mode): array
+    public static function selectIncludeRegion(string $source, string $name, RegionMode $mode): ?IncludeRegion
     {
-        return Engine::selectIncludeRegion($source, $name, $mode);
+        $range = Selection::regionLines($source, $name, $mode === RegionMode::Code);
+
+        return $range === null ? null : new IncludeRegion($range[0], $range[1]);
     }
 
     /**
@@ -403,10 +407,8 @@ final class Carve
 
     /**
      * C2-T-041: the line and column of C2-T-019 for a range that starts at the UTF-8 byte offset `$offset` of `$source`.
-     *
-     * @return array{line: int, column: int}
      */
-    public static function positionOf(string $source, int $offset): array
+    public static function positionOf(string $source, int $offset): SourcePosition
     {
         return Engine::positionOf($source, $offset);
     }
@@ -448,18 +450,19 @@ final class Carve
      * The JSON Patch (RFC 6902) that turns the encoded tree `$a` into the encoded tree `$b`, with RFC 6901 paths.
      * Object values are `stdClass`, as `json_decode()` gives them.
      *
-     * @return array<array<string, mixed>>
+     * @return array<\MarkupCarve\Carve\Json\PatchOperation>
      */
     public static function diffTree(Document $a, Document $b): array
     {
-        return TreePatch::diff(self::encodeTree($a), self::encodeTree($b));
+        return TreePatch::operations(self::encodeTree($a), self::encodeTree($b));
     }
 
     /**
      * Applies a JSON Patch to the encoded tree and decodes the result; `$tree` is not changed.
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
-     * @param array<array<string, mixed>|\stdClass> $patch The operations, as arrays or `stdClass` objects.
+     * @param array<\MarkupCarve\Carve\Json\PatchOperation|array<string, mixed>|\stdClass> $patch The operations, as
+     *   `PatchOperation` objects, arrays or `stdClass` objects.
      * @param string|null $fingerprint The `treeFingerprint` of the tree the patch was made against.
      * @param \MarkupCarve\Carve\Generated\Options|null $options `extensions`, as for `decodeTree()`.
      */
@@ -612,15 +615,13 @@ final class Carve
     }
 
     /**
-     * C2-A-176 to C2-A-180: migrate a stored 1.x or retired draft tree, given as JSON. The result has `document`,
-     * `layout` and `diagnostics` keys; pass `json_encode($result['document'])` to `decodeTree()`.
+     * C2-A-176 to C2-A-180: migrate a stored 1.x or retired draft tree, given as JSON; pass
+     * `json_encode($result->document)` to `decodeTree()`.
      *
      * @param string $json
      * @param string|null $source The original source, for the source-layout record.
-     *
-     * @return array<string, mixed>
      */
-    public static function migrateTree(string $json, ?string $source = null): array
+    public static function migrateTree(string $json, ?string $source = null): MigrationResult
     {
         return Engine::migrateTree($json, $source === null ? [] : ['source' => $source]);
     }
@@ -663,11 +664,7 @@ final class Carve
      *
      * @throws \MarkupCarve\Carve\OptionError For a node that is not a table.
      *
-     * @return array<int, array{
-     *     row: \MarkupCarve\Carve\Ast\Generated\TableRow,
-     *     group: \MarkupCarve\Carve\Ast\Node,
-     *     cells: array<int, \MarkupCarve\Carve\Ast\Generated\TableCell|null>,
-     * }>
+     * @return array<int, \MarkupCarve\Carve\Ast\TableGridRow>
      */
     public static function tableGrid(TypedNode $table): array
     {

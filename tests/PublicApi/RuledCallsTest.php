@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\PatchError;
+use MarkupCarve\Carve\Json\PatchOp;
+use MarkupCarve\Carve\Json\PatchOperation;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Node;
@@ -39,8 +41,8 @@ final class RuledCallsTest extends TestCase
     public function testEqualTreesGiveTheEmptyPatchAndPointersOtherwise(): void
     {
         self::assertSame([], Carve::diffTree(Carve::parse('a'), Carve::parse('a')));
-        self::assertSame(
-            [['op' => 'replace', 'path' => '/children/0/children/0/value', 'value' => 'a c']],
+        self::assertEquals(
+            [new PatchOperation(PatchOp::Replace, '/children/0/children/0/value', 'a c')],
             Carve::diffTree(self::bare('a b'), self::bare('a c')),
         );
     }

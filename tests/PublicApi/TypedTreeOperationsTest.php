@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\NodeData;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Json\PatchOperation;
 use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TypedTree;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -55,7 +56,7 @@ final class TypedTreeOperationsTest extends TestCase
         // A patch holds decoded JSON objects, so it compares by value.
         $this->assertEquals(
             Engine::diffTree(Engine::parse("x\n", []), $engine),
-            Carve::diffTree(Carve::parse("x\n"), $typed),
+            array_map(static fn (PatchOperation $o): array => $o->toArray(), Carve::diffTree(Carve::parse("x\n"), $typed)),
         );
     }
 

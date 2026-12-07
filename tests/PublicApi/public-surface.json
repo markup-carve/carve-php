@@ -3210,6 +3210,26 @@
         ],
         "properties": []
     },
+    "MarkupCarve\\Carve\\Ast\\TableGridRow": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(MarkupCarve\\Carve\\Ast\\Generated\\TableRow $row, MarkupCarve\\Carve\\Ast\\Node $group, array $cells)"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\Ast\\Generated\\TableRow $row",
+            "readonly MarkupCarve\\Carve\\Ast\\Node $group",
+            "readonly array $cells"
+        ]
+    },
     "MarkupCarve\\Carve\\Ast\\Value\\Attributes": {
         "kind": "class",
         "modifiers": [
@@ -4318,12 +4338,12 @@
             "static includeDependencies(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): array",
             "static lint(MarkupCarve\\Carve\\PreparedLint|string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): array",
             "static mergeTree(MarkupCarve\\Carve\\Ast\\Generated\\Document $base, MarkupCarve\\Carve\\Ast\\Generated\\Document $ours, MarkupCarve\\Carve\\Ast\\Generated\\Document $theirs, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\Merge\\MergeResult",
-            "static migrateTree(string $json, ?string $source = NULL): array",
+            "static migrateTree(string $json, ?string $source = NULL): MarkupCarve\\Carve\\Json\\MigrationResult",
             "static parse(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, bool $positions = true): MarkupCarve\\Carve\\Ast\\Generated\\Document",
             "static parseWithDiagnostics(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, bool $positions = true): MarkupCarve\\Carve\\ParseResult",
             "static parseWithLayout(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, bool $positions = true): MarkupCarve\\Carve\\LayoutResult",
             "static plainText(MarkupCarve\\Carve\\Ast\\Node|array $nodes): string",
-            "static positionOf(string $source, int $offset): array",
+            "static positionOf(string $source, int $offset): MarkupCarve\\Carve\\SourcePosition",
             "static prepareLint(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\PreparedLint",
             "static render(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): string",
             "static renderDiff(MarkupCarve\\Carve\\Ast\\Generated\\Document $before, MarkupCarve\\Carve\\Ast\\Generated\\Document $after, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): string",
@@ -4332,7 +4352,7 @@
             "static renderWithDocumentTransforms(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, array $transforms, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\RenderResult",
             "static renderWithTablePreservation(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $sourceOrTree, MarkupCarve\\Carve\\Preservation\\TableTarget $target, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Preservation\\TablePreservationOptions $run = NULL): MarkupCarve\\Carve\\Preservation\\TablePreservationOutput",
             "static safeCodeFence(string $content, string $marker = '`'): string",
-            "static selectIncludeRegion(string $source, string $name, string $mode): array",
+            "static selectIncludeRegion(string $source, string $name, MarkupCarve\\Carve\\Include\\RegionMode $mode): ?MarkupCarve\\Carve\\Include\\IncludeRegion",
             "static sourceFingerprint(string $source): string",
             "static summarizeTreeChanges(MarkupCarve\\Carve\\Ast\\Generated\\Document $before, MarkupCarve\\Carve\\Ast\\Generated\\Document $after, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): array",
             "static supportsIncrementalParagraphReuse(): bool",
@@ -5905,6 +5925,25 @@
         ],
         "properties": []
     },
+    "MarkupCarve\\Carve\\Include\\IncludeRegion": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(int $start, int $end)"
+        ],
+        "properties": [
+            "readonly int $end",
+            "readonly int $start"
+        ]
+    },
     "MarkupCarve\\Carve\\Include\\IncludeResolver": {
         "kind": "interface",
         "modifiers": [
@@ -5919,6 +5958,32 @@
             "abstract resolve(array $request): array"
         ],
         "properties": []
+    },
+    "MarkupCarve\\Carve\\Include\\RegionMode": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Carve = \"carve\"",
+            "case Code = \"code\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
     },
     "MarkupCarve\\Carve\\InputError": {
         "kind": "class",
@@ -5936,6 +6001,27 @@
         "constants": [],
         "methods": [],
         "properties": []
+    },
+    "MarkupCarve\\Carve\\Json\\MigrationResult": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(array $document, array $layout, array $diagnostics, ?array $envelope = NULL)"
+        ],
+        "properties": [
+            "readonly ?array $envelope",
+            "readonly array $diagnostics",
+            "readonly array $document",
+            "readonly array $layout"
+        ]
     },
     "MarkupCarve\\Carve\\Json\\PatchError": {
         "kind": "class",
@@ -5957,6 +6043,61 @@
         "properties": [
             "readonly string $path",
             "readonly string $reason"
+        ]
+    },
+    "MarkupCarve\\Carve\\Json\\PatchOp": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Add = \"add\"",
+            "case Copy = \"copy\"",
+            "case Move = \"move\"",
+            "case Remove = \"remove\"",
+            "case Replace = \"replace\"",
+            "case Test = \"test\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\Json\\PatchOperation": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [
+            "JsonSerializable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(MarkupCarve\\Carve\\Json\\PatchOp $op, string $path, stdClass|array|string|int|float|bool|null $value = NULL, ?string $from = NULL)",
+            "jsonSerialize(): array",
+            "toArray(): array"
+        ],
+        "properties": [
+            "readonly ?string $from",
+            "readonly MarkupCarve\\Carve\\Json\\PatchOp $op",
+            "readonly stdClass|array|string|int|float|bool|null $value",
+            "readonly string $path"
         ]
     },
     "MarkupCarve\\Carve\\Json\\TreeError": {
@@ -6932,6 +7073,25 @@
             "readonly MarkupCarve\\Carve\\Ast\\Generated\\Document $tree",
             "readonly array $layout",
             "readonly string $source"
+        ]
+    },
+    "MarkupCarve\\Carve\\SourcePosition": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(int $line, int $column)"
+        ],
+        "properties": [
+            "readonly int $column",
+            "readonly int $line"
         ]
     },
     "MarkupCarve\\Carve\\Writer\\CarveWriteError": {

@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\TableCell;
+use MarkupCarve\Carve\Ast\TableGridRow;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
@@ -65,10 +66,10 @@ final class HostHelpersTest extends TestCase
         $this->assertSame([['a', 'b', 'c'], ['x', 'x', 'y'], ['d', 'e', 'y']], $this->texts($grid));
         $this->assertSame(
             ['table_head', 'table_body', 'table_body'],
-            array_map(static fn (array $r): string => $r['group']->type()->value, $grid),
+            array_map(static fn (TableGridRow $r): string => $r->group->type()->value, $grid),
         );
-        $this->assertSame($grid[1]['cells'][0], $grid[1]['cells'][1]);
-        $this->assertSame($grid[1]['cells'][2], $grid[2]['cells'][2]);
+        $this->assertSame($grid[1]->cells[0], $grid[1]->cells[1]);
+        $this->assertSame($grid[1]->cells[2], $grid[2]->cells[2]);
     }
 
     public function testTableGridFillsARowspan(): void
@@ -216,6 +217,6 @@ final class HostHelpersTest extends TestCase
     {
         $text = static fn (?TableCell $cell): ?string => $cell === null ? null : Carve::plainText($cell->children[0] ?? []);
 
-        return array_map(static fn (array $row): array => array_map($text, $row['cells']), $grid);
+        return array_map(static fn (TableGridRow $row): array => array_map($text, $row->cells), $grid);
     }
 }

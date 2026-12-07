@@ -55,7 +55,7 @@ final class MigratedCellTab6176Test extends TestCase
         }
         $old = ['type' => 'document', 'children' => [['type' => 'table', 'rows' => [['type' => 'table_row', 'cells' => $cells]]]]];
 
-        $document = Carve::migrateTree(Opts::json($old))['document'];
+        $document = Carve::migrateTree(Opts::json($old))->document;
         self::assertIsArray($document);
         $written = Carve::write(Opts::doc($document));
 

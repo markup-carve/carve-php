@@ -37,9 +37,10 @@ final class Candidate16Test extends TestCase
             $this->expectException(OptionError::class);
             $this->expectExceptionMessage('offset');
         }
+        $position = Carve::positionOf($source, $case['offset']);
         self::assertSame(
             ['line' => $case['expected']['line'] ?? null, 'column' => $case['expected']['column'] ?? null],
-            Carve::positionOf($source, $case['offset']),
+            ['line' => $position->line, 'column' => $position->column],
         );
     }
 

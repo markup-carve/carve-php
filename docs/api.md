@@ -30,12 +30,12 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static importHtml(string $html, ?Options $options = null, ?PhpImport $host = null): ImportResult`: The HTML importer (import-html.md): the tree, the canonical source and the diagnostics of an HTML string. Needs `ext-dom`. The companion carries the PHP-only HTML switch `maxDepth`.
 - `static importDocument(string $input, ?Options $options = null, ?PhpImport $host = null): ImportResult`: C2-T-005 `importDocument`: the importer for the format the host companion names (HTML by default).
 - `static includeDependencies(Document|string $input, ?Options $options = null): array`: C2-N-083: the includes of a tree in tree order. Source is parsed first with `$options`, which then needs `includes` for any include to be read.
-- `static selectIncludeRegion(string $source, string $name, string $mode): array`: C2-N-037 to C2-N-041: where the region `$name` of an included file's source lies, as an include directive in `$mode` (`carve` or `code`) selects it.
+- `static selectIncludeRegion(string $source, string $name, RegionMode $mode): ?IncludeRegion`: C2-N-037 to C2-N-041: where the region `$name` of an included file's source lies, as an include directive in `$mode` selects it; null where the region is invalid (`include-region-invalid`).
 - `static write(Document $tree, ?array $layout = null, ?Options $options = null): string`: C2-W-001: the canonical source of a tree; throws `CarveWriteError` when the tree holds what no source spells.
 - `static writeWithDiagnostics(Document $tree, ?array $layout = null, ?Options $options = null): WriteResult`: `write()` with the writer losses as diagnostics instead of a `CarveWriteError` (C2-W-134).
 - `static format(string $source, ?Options $options = null, ?array $layout = null): string`: C2-W-100: parse and write again.
 - `static formatWithDiagnostics(string $source, ?Options $options = null, ?array $layout = null): WriteResult`: `format()` with the writer losses as diagnostics (C2-W-134).
-- `static positionOf(string $source, int $offset): array`: C2-T-041: the line and column of C2-T-019 for a range that starts at the UTF-8 byte offset `$offset` of `$source`.
+- `static positionOf(string $source, int $offset): SourcePosition`: C2-T-041: the line and column of C2-T-019 for a range that starts at the UTF-8 byte offset `$offset` of `$source`.
 - `static version(): ?string`: The version of this package as Composer installed it, or null outside a Composer install.
 - `static headingId(string $text, HeadingIds $mode = \MarkupCarve\Carve\Generated\Option\HeadingIds::KeepCase): ?string`: The id `headingIds` generates for a heading with the plain text `$text` (C2-H-022, C2-H-143 to C2-H-148), or null under `off`. Each call stands alone: no `-2` suffix of a repeated id (C2-H-024).
 - `static sourceFingerprint(string $source): string`: The fingerprint of a source: `sha256:` and the SHA-256 of its bytes.
@@ -54,7 +54,7 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static encodeTree(Document $tree): string`: C2-A-012: the bare tree as JSON.
 - `static encodeEnvelope(Document $tree): string`: C2-A-012, C2-A-013: the tree in its envelope, for a storage or process boundary.
 - `static decodeTree(string $json, ?Options $options = null, ?array $annotations = null): Document`: C2-A-188: reads the JSON of a 2.0 tree or envelope.
-- `static migrateTree(string $json, ?string $source = null): array`: C2-A-176 to C2-A-180: migrate a stored 1.x or retired draft tree, given as JSON. The result has `document`, `layout` and `diagnostics` keys; pass `json_encode($result['document'])` to `decodeTree()`.
+- `static migrateTree(string $json, ?string $source = null): MigrationResult`: C2-A-176 to C2-A-180: migrate a stored 1.x or retired draft tree, given as JSON; pass `json_encode($result->document)` to `decodeTree()`.
 - `static validateTree(Document|string $tree, ?Options $options = null, ?array $annotations = null): void`: C2-A-188: returns when the tree passes the schema and the reader checks, and throws the refusal otherwise. A string is the tree's JSON.
 - `static plainText(Node|array $nodes): string`: C2-H-143: the plain text of a node or a node list, the text `RenderHost::$plainText` gives a renderer. A block node gives the plain text of its children.
 - `static tableGrid(Node $table): array`: The cell grid of a table with its spans filled in, for an output that cannot express rowspan and colspan: per row in order (head, body, foot), the row, its group and, per column, the cell that occupies the slot. A spanning cell fills every slot it covers and a slot no cell reaches is null.
@@ -1988,6 +1988,59 @@ Class. One include site of `Diagnostic::$includedBy` (C2-T-020): the file the in
 Fields: `?string $file`, `int $startOffset`, `int $endOffset`.
 
 - `toArray(): array`
+
+### `MarkupCarve\Carve\SourcePosition`
+
+Class. A line and a column of C2-T-019: both 1-based, the column counted in code points.
+
+Fields: `int $line`, `int $column`.
+
+### `MarkupCarve\Carve\Include\RegionMode`
+
+Enum. How an include directive selects a region (C2-N-037 to C2-N-041): as Carve content or as code.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Include\IncludeRegion`
+
+Class. The 1-based first and last line of a selected include region (C2-N-037 to C2-N-041).
+
+Fields: `int $start`, `int $end`.
+
+### `MarkupCarve\Carve\Ast\TableGridRow`
+
+Class. One row of `Carve::tableGrid()`: the row, its group and, per column, the cell that occupies the slot. A spanning cell fills every slot it covers and a slot no cell reaches is null.
+
+Fields: `TableRow $row`, `Node $group`, `array $cells`.
+
+### `MarkupCarve\Carve\Json\MigrationResult`
+
+Class. A stored tree migrated to the current shape (C2-A-176 to C2-A-180). `document` is the tree as decoded JSON; pass `json_encode($result->document)` to `Carve::decodeTree()`. `envelope` is set when the input was an envelope.
+
+Fields: `array $document`, `array $layout`, `array $diagnostics`, `?array $envelope`.
+
+### `MarkupCarve\Carve\Json\PatchOperation`
+
+Class. One JSON Patch operation (RFC 6902) over the encoded tree, addressed with an RFC 6901 pointer. `value` is a JSON value as `json_decode()` gives it without `$associative` (an object is a `stdClass`); it is set for `add`, `replace` and `test`. `from` is set for `move` and `copy`. `json_encode()` gives the RFC 6902 entry.
+
+Fields: `PatchOp $op`, `string $path`, `stdClass|array|string|int|float|bool|null $value`, `?string $from`.
+
+- `toArray(): array`
+- `jsonSerialize(): array`
+
+### `MarkupCarve\Carve\Json\PatchOp`
+
+Enum. The operation of a JSON Patch entry (RFC 6902).
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
 
 ### `MarkupCarve\Carve\Merge\MergeResult`
 
