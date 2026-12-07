@@ -302,12 +302,13 @@ final class EditorSession
         foreach (['pos', 'data', 'metadata', 'extensions', 'srcByteLength', 'stages'] as $field) {
             unset($node[$field]);
         }
-        if ($nodes && is_string($node['type'] ?? null)) {
+        $isNode = $nodes && is_string($node['type'] ?? null);
+        if ($isNode) {
             unset($node['id']);
         }
         foreach ($node as $key => $part) {
             if (is_array($part)) {
-                $node[$key] = self::sourceShape($part, $nodes && $key !== 'attrs');
+                $node[$key] = self::sourceShape($part, $nodes && !($isNode && $key === 'attrs'));
             }
         }
 

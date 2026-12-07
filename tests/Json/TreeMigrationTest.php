@@ -52,6 +52,25 @@ final class TreeMigrationTest extends TestCase
         }
     }
 
+    public function testIdentityMovesUnderAMetadataFieldNamedData(): void
+    {
+        $text = ['type' => 'text', 'value' => 'Field', 'data' => ['carve.identity' => ['id' => 't-1']]];
+        $tree = [
+            'type' => 'document',
+            'astVersion' => '2.0',
+            'extensions' => [['name' => 'carve.identity', 'version' => '1', 'required' => false, 'slots' => []]],
+            'metadata' => ['fields' => ['data' => ['kind' => 'inlines', 'value' => [$text]]]],
+            'children' => [],
+        ];
+        $result = Carve::migrateTree(Opts::json($tree));
+        self::assertSame([], $result->diagnostics);
+        self::assertSame(
+            ['type' => 'text', 'value' => 'Field', 'id' => 't-1'],
+            self::at($result->document, ['metadata', 'fields', 'data', 'value', 0]),
+        );
+        self::assertArrayNotHasKey('extensions', $result->document);
+    }
+
     public function testCurrentMinorEnvelopeKeepsItsVersion(): void
     {
         $document = ['type' => 'document', 'astVersion' => '3.1', 'children' => [], 'id' => 'root'];

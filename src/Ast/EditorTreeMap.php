@@ -157,7 +157,7 @@ final readonly class EditorTreeMap
     }
 
     /**
-     * Drops `pos` at every depth and the `id` of every node; the values of `attrs` and `data` are no nodes.
+     * Drops `pos` at every depth and the `id` of every node; the `attrs` and `data` of a node hold no nodes.
      *
      * @param array<array-key, DecodedValue> $value
      * @param bool $node Whether `$value` may be a node.
@@ -167,12 +167,13 @@ final readonly class EditorTreeMap
     private static function withoutPlacement(array $value, bool $node = true): array
     {
         unset($value['pos']);
-        if ($node && is_string($value['type'] ?? null)) {
+        $isNode = $node && is_string($value['type'] ?? null);
+        if ($isNode) {
             unset($value['id']);
         }
         foreach ($value as $key => $part) {
             if (is_array($part)) {
-                $value[$key] = self::withoutPlacement($part, $node && $key !== 'attrs' && $key !== 'data');
+                $value[$key] = self::withoutPlacement($part, $node && !($isNode && ($key === 'attrs' || $key === 'data')));
             }
         }
 

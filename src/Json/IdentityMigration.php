@@ -21,7 +21,8 @@ final class IdentityMigration
     private const NAME = 'carve.identity';
 
     /**
-     * Opaque values: a host record under these keys is no node, whatever its shape.
+     * The fields of a node that hold no nodes, whatever their shape. A record that is no node, such as a metadata field
+     * map, names its own keys, so they are not opaque there.
      *
      * @var array<string, true>
      */
@@ -130,7 +131,7 @@ final class IdentityMigration
     }
 
     /**
-     * The node, and every node below it, with its identity value moved.
+     * The node or record, and every node below it, with its identity value moved.
      *
      * @param array<array-key, Json> $node
      * @param string $path
@@ -139,11 +140,12 @@ final class IdentityMigration
      */
     private function node(array $node, string $path): array
     {
-        if (is_array($node['data'] ?? null) && array_key_exists(self::NAME, $node['data'])) {
+        $isNode = is_string($node['type'] ?? null);
+        if ($isNode && is_array($node['data'] ?? null) && array_key_exists(self::NAME, $node['data'])) {
             $node = $this->moveValue($node, $node['data'], $path);
         }
         foreach ($node as $key => $value) {
-            if (is_array($value) && !isset(self::OPAQUE[$key])) {
+            if (is_array($value) && !($isNode && isset(self::OPAQUE[$key]))) {
                 $node[$key] = $this->members($value, $path . '/' . $key);
             }
         }
