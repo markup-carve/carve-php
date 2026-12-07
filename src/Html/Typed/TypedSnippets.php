@@ -99,6 +99,13 @@ final class TypedSnippets
 
     private int $nodes = 0;
 
+    /**
+     * The nodes and the cost the plain text of uses has read so far, bounded like the copies (C2-N-094).
+     */
+    private int $textNodes = 0;
+
+    private int $textCost = 0;
+
     private bool $registered = false;
 
     public function __construct(
@@ -220,7 +227,10 @@ final class TypedSnippets
 
     /**
      * The plain text of a use, which a task's label reads (C2-H-034): that of the copy, or the spelling of a use that is
-     * not expanded. Nothing is charged; writing the use charges it.
+     * not expanded. Writing the use charges the budgets; the text read here is bounded by them on its own, so a label
+     * that would outgrow them takes the engine path, where the expansion pass refuses the uses.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     public function text(SnippetUse $use): string
     {
@@ -228,6 +238,12 @@ final class TypedSnippets
         $def = $this->registry[$use->name] ?? null;
         if ($def === null || isset($this->stack[spl_object_id($def)]) || count($this->stack) + 1 > Expander::DEPTH) {
             return Syntax::spelling($use->name);
+        }
+        [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost($def);
+        $this->textNodes += $count;
+        $this->textCost += Expander::NODE_COST * $count + $bytes;
+        if ($this->textNodes > Expander::NODES || $this->textCost > $this->inline->spans->derivedRemaining) {
+            throw new UnsupportedNode();
         }
         $this->enter($def);
         try {
