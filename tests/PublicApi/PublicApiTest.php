@@ -85,7 +85,7 @@ final class PublicApiTest extends TestCase
     {
         $result = Carve::renderWithDiagnostics('{{ a.crv }}');
         $this->assertSame(['include-no-resolver', 'include-unresolved'], $result->codes());
-        $this->assertSame(['parse', 'render-loss'], array_map(static fn ($d) => $d->channel, $result->diagnostics));
+        $this->assertSame(['parse', 'render-loss'], array_map(static fn ($d) => $d->channel->value, $result->diagnostics));
 
         $tree = Carve::parse('{{ a.crv }}');
         $this->assertSame(['include-unresolved'], Carve::renderWithDiagnostics(Opts::doc($tree))->codes());

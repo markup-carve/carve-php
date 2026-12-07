@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Bbcode;
 
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
  * Tags pair by name on a stack; unmatched delimiters stay literal text (C2-T-078).
@@ -146,8 +148,8 @@ final class BbcodeReader
         $this->unknown[$name] = $depth + 1;
         $this->diagnostics[] = new Diagnostic(
             'import-element-mapped',
-            'warning',
-            'render-loss',
+            Severity::Warning,
+            Channel::RenderLoss,
             'BBCode tag [' . $name . '] has no counterpart; its content is kept',
             foreignType: 'bbcode:' . $name,
         );
@@ -159,8 +161,8 @@ final class BbcodeReader
         $offsets = $this->offsets ??= new InputOffsets($this->input, $this->original);
         $this->diagnostics[] = new Diagnostic(
             'import-attribute-dropped',
-            'warning',
-            'render-loss',
+            Severity::Warning,
+            Channel::RenderLoss,
             $message,
             startOffset: $offsets->original($tag->start),
             endOffset: $offsets->original($end),

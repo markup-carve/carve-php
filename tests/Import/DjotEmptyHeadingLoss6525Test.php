@@ -36,7 +36,7 @@ final class DjotEmptyHeadingLoss6525Test extends TestCase
         self::assertSame($source, $result->source);
         self::assertSame(array_fill(0, $losses, 'structure-unspellable'), $result->codes());
         foreach ($result->diagnostics as $diagnostic) {
-            self::assertSame('render-loss', $diagnostic->channel);
+            self::assertSame('render-loss', $diagnostic->channel->value);
             self::assertSame('djot', $diagnostic->foreignType);
         }
     }

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Cli;
 use JsonException;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\ExportResult;
@@ -1068,7 +1069,7 @@ HELP;
     ): array {
         $entries = array_values(array_filter(
             Engine::parseWithDiagnostics($source, $options)->diagnostics,
-            static fn (Diagnostic $d): bool => $d->channel === Channel::Parse->value,
+            static fn (Diagnostic $d): bool => $d->channel === Channel::Parse,
         ));
 
         return [
@@ -1400,7 +1401,7 @@ HELP;
         $result = Engine::renderWithDocumentTransforms($input, $transforms, $options);
         $losses = array_values(array_filter(
             $result->diagnostics,
-            static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss->value,
+            static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss,
         ));
         $strictLoss = ($options['strictLosses'] ?? false)
             && ($losses !== [] || ($result->suppressedDiagnostics > 0 && $result->html === ''));
@@ -1479,7 +1480,7 @@ HELP;
         ));
         $failed = array_filter(
             $entries,
-            static fn (Diagnostic $d): bool => ($parsed['values']['strict'] ?? false) || $d->severity !== 'hint',
+            static fn (Diagnostic $d): bool => ($parsed['values']['strict'] ?? false) || $d->severity !== Severity::Hint,
         ) !== [];
         $report = self::report(
             [$display, $source, self::root($parsed, $file)],
@@ -1922,7 +1923,7 @@ HELP;
                 continue;
             }
             $where = $name . ($placed ? ':' . $line . ':' . $column : '') . ': ';
-            fwrite($out, $where . $finding->severity . ' ' . $finding->code . ' ' . $finding->message . "\n");
+            fwrite($out, $where . $finding->severity->value . ' ' . $finding->code . ' ' . $finding->message . "\n");
         }
 
         return $json ? ['file' => $display, 'diagnostics' => $rows, 'suppressed' => 0] : null;
@@ -1949,7 +1950,7 @@ HELP;
     }
 
     /**
-     * @param array<array{file?: string, range: array{startOffset: int, endOffset: int}}> $sites
+     * @param array<\MarkupCarve\Carve\Diagnostics\IncludeSite> $sites
      * @param string|null $root
      * @param string $display
      * @param array<string> $sources
@@ -1961,11 +1962,11 @@ HELP;
     {
         $rows = [];
         foreach ($sites as $site) {
-            $siteName = $site['file'] ?? $display;
+            $siteName = $site->file ?? $display;
             $sources[$siteName] ??= (string)@file_get_contents($root . '/' . $siteName);
             $positions[$siteName] ??= ['offset' => 0, 'line' => 1, 'column' => 1];
-            $at = self::location($sources[$siteName], $site['range']['startOffset'], $positions[$siteName]);
-            $rows[] = $site + ['line' => $at[0], 'column' => $at[1]];
+            $at = self::location($sources[$siteName], $site->startOffset, $positions[$siteName]);
+            $rows[] = $site->toArray() + ['line' => $at[0], 'column' => $at[1]];
         }
 
         return $rows;

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Generated\ImportTables;
 use SplObjectStorage;
 
@@ -161,14 +163,14 @@ final class ImportContext
      */
     public function report(HtmlNode $node, string $code, string $message): void
     {
-        $severity = ImportTables::CODES[$code] ?? 'warning';
+        $severity = Severity::from(ImportTables::CODES[$code] ?? Severity::Warning->value);
         $range = $this->reportRanges?->reportRange($node);
         $start = $range['start'] ?? $node->sourceStart;
         $end = $range['end'] ?? $node->sourceEnd;
         $this->diagnostics[] = new Diagnostic(
             $code,
             $severity,
-            'render-loss',
+            Channel::RenderLoss,
             $message,
             startOffset: $start,
             endOffset: $start < 0 ? -1 : max($start, $end),

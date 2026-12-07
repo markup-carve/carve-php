@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Resolve\Slug;
@@ -135,8 +137,8 @@ final class HeadingFragmentFixup
                     $node['href'] = '#' . $replacement;
                     $diagnostics[] = new Diagnostic(
                         'link-fragment-case-rewritten',
-                        'hint',
-                        'parse',
+                        Severity::Hint,
+                        Channel::Parse,
                         'Rewrote link fragment #' . $fragment . ' to #' . $replacement
                             . ', the one heading id it matches without regard to case.',
                         $nodePath,

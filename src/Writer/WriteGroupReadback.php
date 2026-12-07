@@ -6,7 +6,9 @@ namespace MarkupCarve\Carve\Writer;
 
 use Closure;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -460,7 +462,7 @@ trait WriteGroupReadback
         }
 
         return new WriteResult($result->source, [
-            new Diagnostic('writer-refused', 'warning', 'render-loss', 'Writer repair stopped for this block group', ''),
+            new Diagnostic('writer-refused', Severity::Warning, Channel::RenderLoss, 'Writer repair stopped for this block group', ''),
         ]);
     }
 

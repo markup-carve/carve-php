@@ -18,7 +18,7 @@ final class DjotCollapsedKey7336Test extends TestCase
             static fn ($d): bool => $d->code === 'field-unspellable',
         ));
         self::assertCount(1, $losses);
-        self::assertSame('render-loss', $losses[0]->channel);
+        self::assertSame('render-loss', $losses[0]->channel->value);
         self::assertSame('/children/0/children/0/children/0/key', $losses[0]->path);
         self::assertTrue($result->hasRefusingLoss);
     }

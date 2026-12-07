@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Conformance;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -190,8 +192,8 @@ final class TypedCoreClauseTest extends TestCase
         return array_map(
             static fn (array $entry, Diagnostic $path): Diagnostic => new Diagnostic(
                 $entry['code'],
-                $entry['severity'],
-                $entry['channel'],
+                Severity::from($entry['severity']),
+                Channel::from($entry['channel']),
                 $entry['message'],
                 $path->path . (isset($entry['field']) ? '/' . $entry['field'] : ''),
             ),
@@ -266,10 +268,10 @@ final class TypedCoreClauseTest extends TestCase
      */
     private function diagnosticMatches(?string $source, array $item, Diagnostic $entry): bool
     {
-        if (isset($item['severity']) && $item['severity'] !== $entry->severity) {
+        if (isset($item['severity']) && $item['severity'] !== $entry->severity->value) {
             return false;
         }
-        if (isset($item['channel']) && $item['channel'] !== $entry->channel) {
+        if (isset($item['channel']) && $item['channel'] !== $entry->channel->value) {
             return false;
         }
         if (isset($item['path']) && $item['path'] !== $entry->path) {

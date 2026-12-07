@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Diagnostics\Confidence;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Fidelity;
+use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
  * carve#7402 (carve-js `import/src/djot-block-attributes.ts`): a Djot block attribute group applies only to a block in
@@ -56,15 +60,15 @@ final class DjotBlockAttributes
             }
             $out[] = new Diagnostic(
                 'import-attribute-dropped',
-                'warning',
-                'render-loss',
+                Severity::Warning,
+                Channel::RenderLoss,
                 self::MESSAGE,
                 startOffset: $start,
                 endOffset: $lineStarts[$sourceLine - 1] + strlen($text),
                 foreignType: 'block_attributes',
                 sourceLine: $sourceLine,
-                fidelity: 'dropped',
-                confidence: 'exact',
+                fidelity: Fidelity::Dropped,
+                confidence: Confidence::Exact,
             );
         }
 

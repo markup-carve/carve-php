@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Lint;
 use Closure;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
+use MarkupCarve\Carve\Diagnostics\IncludeSite;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Include\Selection;
 use MarkupCarve\Carve\Json\TypedTree;
@@ -242,7 +243,7 @@ final class Includes
     /**
      * @param array<string, mixed> $node
      * @param string $path
-     * @param array<array{file?: string, range: array{startOffset: int, endOffset: int}}> $chain The include sites that
+     * @param array<\MarkupCarve\Carve\Diagnostics\IncludeSite> $chain The include sites that
      *   reached the node (C2-T-020).
      * @param string|null $in The file the node is in; null for the top-level document.
      *
@@ -280,10 +281,8 @@ final class Includes
      *
      * @param array<string, mixed> $node
      * @param string|null $in
-     *
-     * @return array{file?: string, range: array{startOffset: int, endOffset: int}}
      */
-    private static function site(array $node, ?string $in): array
+    private static function site(array $node, ?string $in): IncludeSite
     {
         $pos = is_array($node['pos'] ?? null) ? $node['pos'] : [];
 
@@ -299,7 +298,7 @@ final class Includes
      *
      * @param array<string, mixed> $node
      * @param string $path
-     * @param array<array{file?: string, range: array{startOffset: int, endOffset: int}}> $chain
+     * @param array<\MarkupCarve\Carve\Diagnostics\IncludeSite> $chain
      *
      * @return void
      */
@@ -503,7 +502,7 @@ final class Includes
      * @param array{0: string, 1: int, 2: array{0: int, 1: int}|null, 3: array<string, string>|null} $part
      * @param \MarkupCarve\Carve\Diagnostics\Diagnostic $entry
      * @param string $path
-     * @param array<array{file?: string, range: array{startOffset: int, endOffset: int}}> $chain
+     * @param array<\MarkupCarve\Carve\Diagnostics\IncludeSite> $chain
      *
      * @return void
      */
@@ -520,7 +519,7 @@ final class Includes
         $file = is_string($node['file'] ?? null) ? $node['file'] : '';
         $end = max(0, $entry->endOffset) + $part[1];
         // A file included twice repeats a finding with only another path; per-column findings share a range.
-        $key = implode("\0", [$file, $entry->code, $entry->severity, $entry->channel, $entry->message, $start, $end]);
+        $key = implode("\0", [$file, $entry->code, $entry->severity->value, $entry->channel->value, $entry->message, $start, $end]);
         if (isset($this->seen[$key])) {
             return;
         }

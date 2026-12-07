@@ -26,8 +26,8 @@ final class ImgFenceFailureTest extends TestCase
                 $result->html,
             );
             self::assertSame(['extension-renderer-failed'], $result->codes());
-            self::assertSame('render-loss', $result->diagnostics[0]->channel);
-            self::assertSame('warning', $result->diagnostics[0]->severity);
+            self::assertSame('render-loss', $result->diagnostics[0]->channel->value);
+            self::assertSame('warning', $result->diagnostics[0]->severity->value);
             self::assertStringContainsString($name, $result->diagnostics[0]->message);
         }
     }

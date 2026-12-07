@@ -44,7 +44,7 @@ final class Candidate15Test extends TestCase
     {
         $findings = Carve::lint('{{ "a" }}');
         self::assertSame(['include-no-resolver', 'parse', 0, 9], [
-            $findings[0]->code, $findings[0]->channel, $findings[0]->startOffset, $findings[0]->endOffset,
+            $findings[0]->code, $findings[0]->channel->value, $findings[0]->startOffset, $findings[0]->endOffset,
         ]);
     }
 

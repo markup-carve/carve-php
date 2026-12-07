@@ -11,7 +11,9 @@ use Djot\Node\Block\Table;
 use Djot\Node\Inline\SoftBreak;
 use Djot\Node\Inline\Text;
 use Djot\Node\Node;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
  * carve#7228: Djot soft-break whitespace that native Carve source cannot spell is dropped and reported.
@@ -76,8 +78,8 @@ final class DjotWhitespaceLoss
             if ($message !== null) {
                 $losses[] = new Diagnostic(
                     'import-whitespace-normalized',
-                    'hint',
-                    'render-loss',
+                    Severity::Hint,
+                    Channel::RenderLoss,
                     $message,
                     foreignType: 'djot',
                 );

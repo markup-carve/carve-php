@@ -20,10 +20,10 @@ final readonly class TypedDiagnostic
      * @param \MarkupCarve\Carve\Diagnostics\ByteRange|null $range
      * @param string|null $file
      * @param string|null $foreignType
-     * @param list<array{file?: string, range: array{startOffset: int, endOffset: int}}>|null $includedBy
-     * @param string|null $confidence
-     * @param string|null $fidelity
+     * @param list<\MarkupCarve\Carve\Diagnostics\IncludeSite>|null $includedBy
      * @param int|null $sourceLine
+     * @param \MarkupCarve\Carve\Diagnostics\Fidelity|null $fidelity
+     * @param \MarkupCarve\Carve\Diagnostics\Confidence|null $confidence
      */
     public function __construct(
         public DiagnosticCode $code,
@@ -36,17 +36,15 @@ final readonly class TypedDiagnostic
         public ?string $foreignType = null,
         public ?array $includedBy = null,
         public ?int $sourceLine = null,
-        public ?string $fidelity = null,
-        public ?string $confidence = null,
+        public ?Fidelity $fidelity = null,
+        public ?Confidence $confidence = null,
     ) {
     }
 
     public static function fromLegacy(Diagnostic $entry): ?self
     {
         $code = DiagnosticCode::tryFrom($entry->code);
-        $severity = Severity::tryFrom($entry->severity);
-        $channel = Channel::tryFrom($entry->channel);
-        if ($code === null || $severity === null || $channel === null) {
+        if ($code === null) {
             return null;
         }
         $range = $entry->startOffset >= 0 && $entry->endOffset >= $entry->startOffset
@@ -54,8 +52,8 @@ final readonly class TypedDiagnostic
 
         return new self(
             $code,
-            $severity,
-            $channel,
+            $entry->severity,
+            $entry->channel,
             $entry->message,
             $entry->path,
             $range,
@@ -75,8 +73,8 @@ final readonly class TypedDiagnostic
     {
         return new Diagnostic(
             $this->code->value,
-            $this->severity->value,
-            $this->channel->value,
+            $this->severity,
+            $this->channel,
             $this->message,
             $this->path,
             $this->range->startOffset ?? -1,
@@ -91,41 +89,10 @@ final readonly class TypedDiagnostic
     }
 
     /**
-     * @return array<string, string|int|array<string, int>|list<array{file?: string, range: array<string, int>}>>
+     * @return array<string, string|int|array<string, int>|array<array<string, string|array<string, int>>>>
      */
     public function toArray(): array
     {
-        $out = [
-            'code' => $this->code->value,
-            'severity' => $this->severity->value,
-            'channel' => $this->channel->value,
-            'message' => $this->message,
-        ];
-        if ($this->path !== null) {
-            $out['path'] = $this->path;
-        }
-        if ($this->range !== null) {
-            $out['range'] = $this->range->toArray();
-        }
-        if ($this->file !== null) {
-            $out['file'] = $this->file;
-        }
-        if ($this->foreignType !== null) {
-            $out['foreignType'] = $this->foreignType;
-        }
-        if ($this->includedBy !== null) {
-            $out['includedBy'] = $this->includedBy;
-        }
-        if ($this->sourceLine !== null) {
-            $out['sourceLine'] = $this->sourceLine;
-        }
-        if ($this->fidelity !== null) {
-            $out['fidelity'] = $this->fidelity;
-        }
-        if ($this->confidence !== null) {
-            $out['confidence'] = $this->confidence;
-        }
-
-        return $out;
+        return $this->toPublic()->toArray();
     }
 }

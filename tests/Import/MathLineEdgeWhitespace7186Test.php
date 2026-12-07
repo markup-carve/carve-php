@@ -49,7 +49,7 @@ final class MathLineEdgeWhitespace7186Test extends TestCase
         $this->assertSame($source, $result->source);
         $this->assertSame([], array_values(array_filter(
             $result->diagnostics,
-            static fn ($d): bool => $d->channel === 'render-loss' && $d->severity !== 'hint',
+            static fn ($d): bool => $d->channel->value === 'render-loss' && $d->severity->value !== 'hint',
         )));
         if ($from === 'html') {
             $this->assertSame(['import-whitespace-normalized'], $result->codes());

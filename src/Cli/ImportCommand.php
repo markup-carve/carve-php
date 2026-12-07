@@ -301,7 +301,7 @@ final class ImportCommand
         $entries = [];
         $position = ['offset' => 0, 'line' => 1, 'column' => 1];
         foreach ($result->diagnostics as $entry) {
-            if ($entry->channel === Channel::ImportAssessment->value) {
+            if ($entry->channel === Channel::ImportAssessment) {
                 continue;
             }
             $data = $entry->toArray();
@@ -343,7 +343,7 @@ final class ImportCommand
     {
         $position = ['offset' => 0, 'line' => 1, 'column' => 1];
         foreach ($result->diagnostics as $entry) {
-            if ($entry->channel === Channel::ImportAssessment->value) {
+            if ($entry->channel === Channel::ImportAssessment) {
                 continue;
             }
             $where = $display;
@@ -351,7 +351,7 @@ final class ImportCommand
                 [$line, $column] = Command::location($input[1], $entry->startOffset, $position);
                 $where .= ':' . $line . ':' . $column;
             }
-            fwrite($err, $where . ': ' . $entry->severity . ' ' . $entry->code . ' ' . $entry->message . "\n");
+            fwrite($err, $where . ': ' . $entry->severity->value . ' ' . $entry->code . ' ' . $entry->message . "\n");
         }
     }
 

@@ -123,7 +123,7 @@ final class LintControlLinesTest extends TestCase
     {
         $found = [];
         foreach (Carve::lint($source) as $entry) {
-            if ($entry->channel !== 'parse') {
+            if ($entry->channel->value !== 'parse') {
                 $found[$entry->code] = ($found[$entry->code] ?? 0) + 1;
             }
         }

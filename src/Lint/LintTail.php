@@ -131,7 +131,7 @@ trait LintTail
             $slots = [];
             $nodes = [];
             for ($i = $from; $i < $to; $i++) {
-                if ($out[$i]->channel === Channel::Lint->value && !isset($lineIds[$out[$i]->code])) {
+                if ($out[$i]->channel === Channel::Lint && !isset($lineIds[$out[$i]->code])) {
                     $visit ??= array_flip(array_map('strval', array_keys($nodeTypes)));
                     $slots[] = $i;
                     $nodes[] = [$visit[self::origin($out[$i])] ?? 0, $i, $out[$i]];

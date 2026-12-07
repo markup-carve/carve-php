@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Extension\CopyLedger;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
@@ -367,7 +368,7 @@ trait ParseOperations
         }
         foreach ($losses->finish($doc) as $i => $loss) {
             $entry = $log->entries[$i];
-            $severity = $opts->strictLosses ? 'error' : $entry['severity'];
+            $severity = $opts->strictLosses ? Severity::Error : Severity::from($entry['severity']);
             $path = $entry['code'] === HeadingShift::CODE ? $shiftPath : $loss->path;
             if ($source === null && $path !== null && $entry['field'] !== null) {
                 $path .= '/' . str_replace(['~', '/'], ['~0', '~1'], $entry['field']);
@@ -375,7 +376,7 @@ trait ParseOperations
             $entries[] = new Diagnostic(
                 $entry['code'],
                 $severity,
-                $entry['channel'],
+                Channel::from($entry['channel']),
                 $entry['message'],
                 $path,
                 $loss->startOffset,
@@ -407,7 +408,7 @@ trait ParseOperations
         $result = self::renderDetailed($input, [], $options, $host);
         $lost = array_values(array_filter(
             $result->diagnostics,
-            static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss->value,
+            static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss,
         ));
         if ($lost !== [] && $opts->strictLosses) {
             throw new RenderError($lost);
@@ -508,8 +509,8 @@ trait ParseOperations
             } catch (Throwable) {
                 $entries[] = new Diagnostic(
                     'extension-transform-failed',
-                    'warning',
-                    'render-loss',
+                    Severity::Warning,
+                    Channel::RenderLoss,
                     'Document transform failed: ' . $transform->name . '.',
                     '',
                 );

@@ -31,7 +31,7 @@ final class HtmlBreakAttributes7250Test extends TestCase
         ], self::children($result));
         self::assertSame("a\\\nb\n", $result->source);
         self::assertSame([['field-unspellable', 'warning', 'render-loss', '/children/0/children/1/attrs']], array_map(
-            static fn (Diagnostic $d): array => [$d->code, $d->severity, $d->channel, (string)$d->path],
+            static fn (Diagnostic $d): array => [$d->code, $d->severity->value, $d->channel->value, (string)$d->path],
             $result->diagnostics,
         ));
     }

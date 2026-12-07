@@ -26,7 +26,7 @@ final class WriterRepairBudgetTest extends TestCase
         }
 
         self::assertSame('writer-refused', $state->losses[0]->code);
-        self::assertSame('render-loss', $state->losses[0]->channel);
+        self::assertSame('render-loss', $state->losses[0]->channel->value);
         self::assertSame('/children/0', $state->losses[0]->path);
     }
 

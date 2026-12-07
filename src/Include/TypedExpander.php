@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Block\TypedPositions;
 use MarkupCarve\Carve\Block\TypedTreeSink;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
+use MarkupCarve\Carve\Diagnostics\IncludeSite;
 use MarkupCarve\Carve\Diagnostics\TypedFindingOrigin;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Diagnostics\TypedIdSpan;
@@ -589,14 +590,12 @@ final class TypedExpander
 
     /**
      * The site of an include node for `includedBy` (C2-T-020): the file it is in and its range there.
-     *
-     * @return array{file?: string, range: array{startOffset: int, endOffset: int}}
      */
-    private function siteOf(TypedFrameBuilder $builder, TypedIncludeSite $site): array
+    private function siteOf(TypedFrameBuilder $builder, TypedIncludeSite $site): IncludeSite
     {
-        $range = $this->rangeOf($builder, $site)->toArray();
+        $range = $this->rangeOf($builder, $site);
 
-        return $site->origin->file === null ? ['range' => $range] : ['file' => $site->origin->file, 'range' => $range];
+        return new IncludeSite($site->origin->file, $range->startOffset, $range->endOffset);
     }
 
     /**

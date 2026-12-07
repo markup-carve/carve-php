@@ -30,7 +30,7 @@ final class IncludeCoreTest extends TestCase
         $this->assertContains('include-unresolved', $unresolved->codes());
         foreach ($unresolved->diagnostics as $diagnostic) {
             if ($diagnostic->code === 'include-unresolved') {
-                $this->assertSame('error', $diagnostic->severity);
+                $this->assertSame('error', $diagnostic->severity->value);
             }
         }
         $resolver = static fn (array $request): array => [

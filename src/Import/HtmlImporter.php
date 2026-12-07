@@ -9,6 +9,7 @@ use JsonException;
 use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Generated\Option\Adapter;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Json\TreeDepth;
@@ -251,7 +252,7 @@ final class HtmlImporter
         }
         $unallowed = array_values(array_filter(
             $diagnostics,
-            static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss->value && !isset($opts->allowLosses[$d->code]),
+            static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss && !isset($opts->allowLosses[$d->code]),
         ));
         $hasRefusingLoss = Writer::refusing($unallowed) !== [];
         $hasUnallowedLoss = $unallowed !== [];
@@ -284,7 +285,7 @@ final class HtmlImporter
 
         throw new RenderError(array_values(array_filter(
             $result->diagnostics,
-            static fn (Diagnostic $d): bool => $d->channel === 'render-loss',
+            static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss,
         )));
     }
 
@@ -351,13 +352,13 @@ final class HtmlImporter
      */
     private static function strict(Diagnostic $d): Diagnostic
     {
-        if ($d->channel === Channel::ImportAssessment->value) {
+        if ($d->channel === Channel::ImportAssessment) {
             return $d;
         }
 
         return new Diagnostic(
             $d->code,
-            'error',
+            Severity::Error,
             $d->channel,
             $d->message,
             $d->path,

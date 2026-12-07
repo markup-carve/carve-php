@@ -121,7 +121,7 @@ final class DjotBlockAttributes7402Test extends TestCase
             $this->assertSame('Block attributes have no following block in their container; dropped.', $entry->message);
             $this->assertSame(
                 ['warning', 'render-loss', 'dropped', 'exact'],
-                [$entry->severity, $entry->channel, $entry->fidelity, $entry->confidence],
+                [$entry->severity->value, $entry->channel->value, $entry->fidelity?->value, $entry->confidence?->value],
             );
             $actual[] = [$entry->sourceLine, $entry->startOffset, $entry->endOffset];
         }

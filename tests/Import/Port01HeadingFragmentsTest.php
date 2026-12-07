@@ -33,7 +33,7 @@ final class Port01HeadingFragmentsTest extends TestCase
             ],
             array_map(
                 static fn ($diagnostic): array => $diagnostic->toArray(),
-                array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->channel !== 'import-assessment')),
+                array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->channel->value !== 'import-assessment')),
             ),
         );
     }

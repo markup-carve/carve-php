@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Conformance;
 
+use BackedEnum;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\OptionError;
@@ -136,7 +137,7 @@ final class LintClauseTest extends TestCase
     private function matchesExpected(Diagnostic $d, array $entry, array $case, string $source): bool
     {
         foreach (['severity', 'channel', 'file', 'path'] as $key) {
-            if (isset($entry[$key]) && $d->$key !== $entry[$key]) {
+            if (isset($entry[$key]) && ($d->$key instanceof BackedEnum ? $d->$key->value : $d->$key) !== $entry[$key]) {
                 return false;
             }
         }
@@ -174,9 +175,9 @@ final class LintClauseTest extends TestCase
         }
         $sites = [];
         foreach ($d->includedBy as $site) {
-            $text = isset($site['file']) ? ($case['files'][$site['file']]['text'] ?? '') : $source;
-            [$line, $column] = self::place($text, $site['range']['startOffset']);
-            $sites[] = (isset($site['file']) ? ['file' => $site['file']] : []) + ['line' => $line, 'column' => $column];
+            $text = $site->file !== null ? ($case['files'][$site->file]['text'] ?? '') : $source;
+            [$line, $column] = self::place($text, $site->startOffset);
+            $sites[] = ($site->file !== null ? ['file' => $site->file] : []) + ['line' => $line, 'column' => $column];
         }
 
         return $sites;

@@ -72,7 +72,7 @@ final class AuthoredDestinations7461Test extends TestCase
         $input = "| a |\n|---|\n| [a](/b) <https://a.b/&ouml;> <https://a.b/c> |\n";
         $fidelity = [];
         foreach (Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->diagnostics as $entry) {
-            $fidelity[$entry->code][] = $entry->fidelity;
+            $fidelity[$entry->code][] = $entry->fidelity?->value;
         }
         $this->assertSame(['normalized', 'normalized'], $fidelity['markdown-autolink']);
         $this->assertSame(['preserved'], $fidelity['markdown-link']);

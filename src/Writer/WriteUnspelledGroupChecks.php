@@ -6,7 +6,9 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Writer\Check\Counter;
 use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
@@ -75,15 +77,15 @@ trait WriteUnspelledGroupChecks
             $diagnostics[] = $field === null
                 ? new Diagnostic(
                     'structure-unspellable',
-                    'warning',
-                    'render-loss',
+                    Severity::Warning,
+                    Channel::RenderLoss,
                     "Carve source cannot spell a $type node here",
                     $node->path,
                 )
                 : new Diagnostic(
                     'field-unspellable',
-                    'warning',
-                    'render-loss',
+                    Severity::Warning,
+                    Channel::RenderLoss,
                     "Carve source cannot spell the $field field of a $type node here",
                     // The field is a step of the path only where the node holds it.
                     array_key_exists($field, $node->fieldMap()) ? $node->path . '/' . $field : $node->path,

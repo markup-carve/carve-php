@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Conformance;
 
+use BackedEnum;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HtmlParser;
@@ -267,7 +268,7 @@ final class ImportClauseCasesTest extends TestCase
         ];
         foreach ($entry as $field => $value) {
             $actual = $at[$field] ?? $diagnostic->{$field};
-            if ($actual !== $value) {
+            if (($actual instanceof BackedEnum ? $actual->value : $actual) !== $value) {
                 return false;
             }
         }

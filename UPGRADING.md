@@ -29,6 +29,11 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
    constructor switch, `new AnsiExporter(useColors: false)`. A host `OutputWriter` implements
    `write(Document $tree, ?Options $options = null): string`.
 7. **Errors.** `PatchError` names the failing tree path in `$path` instead of `$pointer`.
+8. **Diagnostics.** `Diagnostic::$severity` is a `Severity` enum (`Error`, `Warning`, `Hint`, `Info`),
+   `$channel` a `Channel` enum, and `$fidelity` and `$confidence` are `Fidelity` and `Confidence` enums, all from
+   `MarkupCarve\Carve\Diagnostics`. Compare with the case (`$d->channel === Channel::RenderLoss`) or read `->value`
+   for the old string. `$includedBy` is a list of `IncludeSite` objects (`file`, `startOffset`, `endOffset`).
+   `toArray()` and the JSON output keep their 0.2.0 shape.
 
 ## New
 

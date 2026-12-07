@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Writer\Kinds;
 
 /**
@@ -60,8 +62,8 @@ final class CaptionRoles
                         if (!$imageOnly) {
                             $this->losses[] = new Diagnostic(
                                 'field-unspellable',
-                                'warning',
-                                'render-loss',
+                                Severity::Warning,
+                                Channel::RenderLoss,
                                 'Carve source cannot spell the role field of a paragraph node here',
                                 $childPath . '/role',
                             );
