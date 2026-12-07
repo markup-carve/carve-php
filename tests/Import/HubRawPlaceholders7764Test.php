@@ -79,7 +79,8 @@ final class HubRawPlaceholders7764Test extends TestCase
         $neutral = str_replace('carve-', 'plain-', $mark);
         $control = Carve::importDocument(str_replace($mark, $neutral, $input), ...Opts::import(['from' => $from]))->source;
 
-        $this->assertSame(str_replace($neutral, $mark, $control), Carve::importDocument($input, ...Opts::import(['from' => $from]))->source);
+        $imported = Carve::importDocument($input, ...Opts::import(['from' => $from]))->source;
+        $this->assertSame(str_replace($neutral, $mark, $control), $imported);
     }
 
     public function testSpellsAMarkTheInputDoesNotHold(): void
