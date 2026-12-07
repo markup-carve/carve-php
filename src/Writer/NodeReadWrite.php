@@ -71,7 +71,12 @@ trait NodeReadWrite
     public function offsets(Node|array|null $node): ?array
     {
         if (is_array($node)) {
-            return TreeEncoder::offsets($node['pos'] ?? null);
+            $pos = $node['pos'] ?? null;
+            if (is_array($pos) && is_int($pos['startOffset'] ?? null) && is_int($pos['endOffset'] ?? null)) {
+                return [$pos['startOffset'], $pos['endOffset']];
+            }
+
+            return TreeEncoder::offsets($pos);
         }
         $pos = $node !== null && property_exists($node, 'pos') ? $node->pos : null;
 

@@ -632,9 +632,11 @@ trait WriteLossAudit
     /**
      * The tree without the root fields `rootLosses()` reports.
      *
-     * @param array<string, mixed> $tree
+     * @phpstan-return ($tree is array ? array<string, mixed> : \MarkupCarve\Carve\Ast\Generated\Document)
      *
-     * @phpstan-return ($tree is array ? array<string, mixed> : Document)
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|array<string, mixed> $tree
+     *
+     * @return \MarkupCarve\Carve\Ast\Generated\Document|array<string, mixed>
      */
     private function withoutRootFields(Document|array $tree): Document|array
     {
