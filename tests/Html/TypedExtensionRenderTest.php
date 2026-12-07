@@ -134,7 +134,8 @@ final class TypedExtensionRenderTest extends TestCase
     /**
      * The tree is refused before any host renderer runs, so the engine path calls each renderer once.
      */
-    public function testARefusedTreeRunsEachRendererOnce(): void
+    #[DataProvider('refusedTrees')]
+    public function testARefusedTreeRunsEachRendererOnce(string $source, bool $sourceLines): void
     {
         $calls = 0;
         $definition = self::definition(static function (TypedNode $node, RenderHost $host) use (&$calls): string {
@@ -143,12 +144,22 @@ final class TypedExtensionRenderTest extends TestCase
             return '<b>shop</b>';
         });
         $mermaid = 'carve.fencedRender.mermaid';
-        [$options, $host] = Opts::render(['extensions' => [$definition, $mermaid], 'sourceLines' => true]);
-        $source = "A :shop[x].\n\n{.k}\n```mermaid\ngraph TD\n```\n^ The cap\n";
+        [$options, $host] = Opts::render(['extensions' => [$definition, $mermaid], 'sourceLines' => $sourceLines]);
         $doc = Carve::parse($source, new Options(extensions: [$definition, $mermaid]));
         Carve::render($doc, $options, $host);
 
         self::assertSame(1, $calls);
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: bool}>
+     */
+    public static function refusedTrees(): array
+    {
+        return [
+            'fence line under sourceLines' => ["A :shop[x].\n\n{.k}\n```mermaid\ngraph TD\n```\n^ The cap\n", true],
+            'figure group panel' => ["A :shop[x].\n\n::: figure\n```mermaid\nx\n```\n^ one\n:::\n^ all\n", false],
+        ];
     }
 
     public function testAFailingRendererWritesTheFallback(): void
