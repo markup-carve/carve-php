@@ -441,7 +441,7 @@ trait PassesRules1
         $failed = self::save($w);
         self::restore($w, $bulk->bare);
         $added = [];
-        foreach ([...$bulk->reported, ...$verify->escapes] as $escape) {
+        foreach ([...$bulk->reported, ...($verify->beforeKinds ?? $verify->escapes)] as $escape) {
             $id = spl_object_id($escape->node);
             if (!in_array($escape->at, $w->escapes[$id] ?? [], true) && !isset($added[$id][$escape->at])) {
                 $added[$id][$escape->at] = $escape;
