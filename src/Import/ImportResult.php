@@ -123,7 +123,15 @@ final class ImportResult
     {
         if ($this->documentJson !== null) {
             $decoded = json_decode($this->documentJson, true, self::JSON_DEPTH, JSON_THROW_ON_ERROR);
-            $this->decodedTree = is_array($decoded) ? $decoded : [];
+            $tree = [];
+            if (is_array($decoded)) {
+                foreach ($decoded as $key => $value) {
+                    if (is_string($key)) {
+                        $tree[$key] = $value;
+                    }
+                }
+            }
+            $this->decodedTree = $tree;
             $this->documentJson = null;
         }
 
@@ -158,20 +166,36 @@ final class ImportResult
      */
     public function __unserialize(array $data): void
     {
-        $tree = $data['tree'] ?? null;
+        $data += [
+            'tree' => null,
+            'diagnostics' => [],
+            'source' => '',
+            'suppressedDiagnostics' => 0,
+            'hasRefusingLoss' => false,
+            'hasUnallowedLoss' => false,
+        ];
+        $tree = $data['tree'];
         $this->tree = $tree instanceof Document ? $tree : new Document([], '2.0');
         // A payload of a result serialized before `__serialize()` holds the undecoded JSON as a private field.
         $json = $data["\0" . self::class . "\0documentJson"] ?? null;
         $treeArray = $data['treeArray'] ?? $data['document']
             ?? (is_string($json) ? json_decode($json, true, self::JSON_DEPTH, JSON_THROW_ON_ERROR) : []);
-        $this->decodedTree = is_array($treeArray) ? $treeArray : [];
-        $diagnostics = $data['diagnostics'] ?? [];
+        $decoded = [];
+        if (is_array($treeArray)) {
+            foreach ($treeArray as $key => $value) {
+                if (is_string($key)) {
+                    $decoded[$key] = $value;
+                }
+            }
+        }
+        $this->decodedTree = $decoded;
+        $diagnostics = $data['diagnostics'];
         $this->diagnostics = array_filter((array)$diagnostics, static fn (mixed $d): bool => $d instanceof Diagnostic);
-        $source = $data['source'] ?? '';
+        $source = $data['source'];
         $this->source = is_string($source) ? $source : '';
-        $suppressed = $data['suppressedDiagnostics'] ?? 0;
+        $suppressed = $data['suppressedDiagnostics'];
         $this->suppressedDiagnostics = is_int($suppressed) ? $suppressed : 0;
-        $this->hasRefusingLoss = ($data['hasRefusingLoss'] ?? false) === true;
-        $this->hasUnallowedLoss = ($data['hasUnallowedLoss'] ?? false) === true;
+        $this->hasRefusingLoss = $data['hasRefusingLoss'] === true;
+        $this->hasUnallowedLoss = $data['hasUnallowedLoss'] === true;
     }
 }

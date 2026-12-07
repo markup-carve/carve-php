@@ -231,12 +231,6 @@ parameters:
 			path: ../../src/Import/BlockReader.php
 
 		-
-			message: '#^Property MarkupCarve\\Carve\\Import\\ImportResult\:\:\$decodedTree \(array\<string, mixed\>\) does not accept array\<mixed\>\.$#'
-			identifier: assign.propertyType
-			count: 2
-			path: ../../src/Import/ImportResult.php
-
-		-
 			message: '#^Parameter \#5 \$droppedNodes of static method MarkupCarve\\Carve\\Import\\Whitespace\:\:breaks\(\) expects array\<int, true\>\|null, array\<true\> given\.$#'
 			identifier: argument.type
 			count: 1
