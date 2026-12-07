@@ -311,7 +311,7 @@ final class TypedFindings
         $from = $note->from;
         if ($from < 0) {
             $node = $note->frame->handle;
-            $pos = $node instanceof Node ? (get_object_vars($node)['pos'] ?? null) : null;
+            $pos = $node instanceof Node && property_exists($node, 'pos') ? $node->pos : null;
 
             if ($pos instanceof Position) {
                 return new ByteRange($pos->startOffset, $pos->endOffset);
