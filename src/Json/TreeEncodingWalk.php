@@ -25,13 +25,12 @@ trait TreeEncodingWalk
     private function node(Node $node, bool $positions): array
     {
         $this->checkViewOrigin($node);
-        if ($this->compactEmptyCells && $this->emptyTableCell($node)) {
+        if ($positions && $this->compactEmptyCells && $this->emptyTableCell($node)) {
             if ($this->release) {
                 $node->children = [];
             }
 
-            return $positions ? self::EMPTY_TABLE_CELL_FOR_LINT
-                : ($this->kinds ? self::EMPTY_TABLE_CELL_WITH_KINDS : self::EMPTY_TABLE_CELL_FOR_WRITER);
+            return self::EMPTY_TABLE_CELL_FOR_LINT;
         }
         // Resolve nested nodes in document order while keeping the wire's field order.
         $title = isset($node->f['title']) ? $this->value($node->f['title'], $positions) : null;
@@ -174,7 +173,7 @@ trait TreeEncodingWalk
 
     private function packs(Node $node): bool
     {
-        return $this->offsetsOnly || $this->packedPos && ($node->file ?? '') === '';
+        return $this->packedPos && ($node->file ?? '') === '';
     }
 
     /**

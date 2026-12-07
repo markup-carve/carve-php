@@ -10,7 +10,6 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TreeError;
 
@@ -107,13 +106,9 @@ trait WriteGroupReadback
         // Nothing to prune needs no fingerprint: the read-back and the trimmed tree are compared in one walk (carve-php#5965).
         $removed = [];
         $trimmed = LineEndBlanks::trimmed($tree, $this->tableFormats($layout, $options), $removed);
-        if ($this->compare->memoActive() && !isset($options['extensions'])) {
-            $read = $this->compare->tree($this->compare->read($result->source, $options));
-        } elseif (!isset($options['extensions'])) {
-            $read = $this->compare->tree($this->compare->unpositioned($result->source));
-        } else {
-            $read = TreeEncoder::decodedForWriter(Engine::parse($result->source, ['extensions' => $options['extensions']]), kinds: true);
-        }
+        $read = $this->compare->tree($this->compare->memoActive() && !isset($options['extensions'])
+            ? $this->compare->read($result->source, $options)
+            : $this->compare->unpositioned($result->source, $options));
 
         return TreeEquality::same($read, $trimmed) ? $result : null;
     }
@@ -451,12 +446,10 @@ trait WriteGroupReadback
         if (!$this->nodeRead->is($tree, NodeType::Document) || ($tree['astVersion'] ?? null) !== '2.0') {
             return $result;
         }
-        if (isset($options['extensions'])) {
-            $read = TreeEncoder::decodedForWriter(Engine::parse($result->source, ['extensions' => $options['extensions']]), kinds: true);
-            $equal = TreeEquality::equal($tree, $read);
-        } else {
-            $equal = $this->compare->equal($this->compare->unpositioned($result->source), $tree);
-        }
+        $read = $this->compare->unpositioned($result->source, $options);
+        $equal = isset($options['extensions'])
+            ? TreeEquality::equal($tree, $this->compare->tree($read))
+            : $this->compare->equal($read, $tree);
         if ($equal) {
             return $result;
         }
@@ -543,9 +536,7 @@ trait WriteGroupReadback
             return true;
         }
         HeapPages::release();
-        $read = (isset($options['extensions'])
-            ? TreeEncoder::decodedForWriter(Engine::parse($source, ['extensions' => $options['extensions']]), kinds: true)
-            : $this->compare->tree($this->compare->unpositioned($source)))['children'] ?? [];
+        $read = $this->compare->tree($this->compare->unpositioned($source, $options))['children'] ?? [];
         HeapPages::release();
 
         return $read === $children || TreeEquality::same($read, $children);

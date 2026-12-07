@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\ReadbackRound;
 use MarkupCarve\Carve\Writer\RepairAlignment;
 use MarkupCarve\Carve\Writer\RepairPlanner;
@@ -34,7 +34,7 @@ final class ReadbackTraceTest extends TestCase
     {
         $input = "|= Name |= Qty |\n| A | \\^ |\n";
         $parsed = Engine::parseWithLayout($input);
-        $tree = TreeEncoder::decodedForWriter($parsed->tree);
+        $tree = WriterTree::of($parsed->tree);
         $marked = Writer::bareCandidate($tree, $parsed->layout);
         $plain = Writer::bareCandidate($tree, $parsed->layout, [], [], false);
         self::assertSame($plain['source'], $marked['source']);
@@ -45,7 +45,7 @@ final class ReadbackTraceTest extends TestCase
     {
         $input = "/a/ [x] /b/\n\n| a \\|\n";
         $parsed = Engine::parseWithLayout($input);
-        $tree = TreeEncoder::decodedForWriter($parsed->tree);
+        $tree = WriterTree::of($parsed->tree);
         $marked = Writer::bareCandidate($tree, $parsed->layout);
         $plain = Writer::bareCandidate($tree, $parsed->layout, [], [], false);
         self::assertSame($plain['source'], $marked['source']);
@@ -222,7 +222,7 @@ final class ReadbackTraceTest extends TestCase
                 continue;
             }
             $parsed = Engine::parseWithLayout($case['input']);
-            $tree = TreeEncoder::decodedForWriter($parsed->tree);
+            $tree = WriterTree::of($parsed->tree);
             $source = (new RepairPlanner($tree, $parsed->layout))->repair();
             self::assertNotSame($case['expected']['carve'], $source, 'CC-1568 now passes: remove the pin lag');
 
@@ -279,7 +279,7 @@ final class ReadbackTraceTest extends TestCase
     public function testOneReadbackReportsOuterUnexpectedOpener(string $input, int $remainingSpans): void
     {
         $parsed = Engine::parseWithLayout($input);
-        $tree = TreeEncoder::decodedForWriter($parsed->tree);
+        $tree = WriterTree::of($parsed->tree);
         $candidate = Writer::bareCandidate($tree, $parsed->layout);
         $unmarked = Writer::bareCandidate($tree, $parsed->layout, [], [], false);
         self::assertSame($unmarked['source'], $candidate['source']);

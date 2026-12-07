@@ -6,11 +6,11 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\Test\Support\Held;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Test\Support\WriterGate;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -177,7 +177,7 @@ final class WriterClausesTest extends TestCase
             ];
             $result = Writer::writeBlocksWithDiagnostics([$paragraph]);
             $this->assertSame([], $result->codes(), $after);
-            $read = TreeEncoder::decodedForWriter(Engine::parse($result->source));
+            $read = WriterTree::of(Engine::parse($result->source));
             $this->assertSame([$paragraph], $read['children'], $after);
         }
     }
@@ -209,7 +209,7 @@ final class WriterClausesTest extends TestCase
         ];
         $result = Writer::writeBlocksWithDiagnostics([$paragraph]);
         $this->assertSame([], $result->codes());
-        $read = TreeEncoder::decodedForWriter(Engine::parse($result->source));
+        $read = WriterTree::of(Engine::parse($result->source));
         $this->assertSame([$paragraph], $read['children']);
     }
 
@@ -226,7 +226,7 @@ final class WriterClausesTest extends TestCase
         ];
         $result = Writer::writeBlocksWithDiagnostics([$paragraph]);
         $this->assertSame([], $result->codes());
-        $read = TreeEncoder::decodedForWriter(Engine::parse($result->source));
+        $read = WriterTree::of(Engine::parse($result->source));
         $this->assertEquals([$paragraph], $read['children']);
     }
 
@@ -257,7 +257,7 @@ final class WriterClausesTest extends TestCase
         $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [$paragraph]];
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame([], $result->codes());
-        $read = TreeEncoder::decodedForWriter(Engine::parse($result->source));
+        $read = WriterTree::of(Engine::parse($result->source));
         $this->assertSame($tree['children'], $read['children']);
         $this->assertSame($result->source, Carve::format($result->source));
     }

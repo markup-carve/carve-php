@@ -883,18 +883,6 @@ parameters:
 			path: ../../src/Json/TreeEncoder.php
 
 		-
-			message: '#^Method MarkupCarve\\Carve\\Json\\TreeEncoder\:\:decodedForWriter\(\) should return array\<string, mixed\> but returns array\<mixed\>\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Json/TreeEncoder.php
-
-		-
-			message: '#^Method MarkupCarve\\Carve\\Json\\TreeEncoder\:\:decodedWithOffsets\(\) should return array\<string, mixed\> but returns array\<mixed\>\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Json/TreeEncoder.php
-
-		-
 			message: '#^Method MarkupCarve\\Carve\\Json\\TreeEncoder\:\:decodedWithPositions\(\) should return array\<string, mixed\> but returns array\<mixed\>\.$#'
 			identifier: return.type
 			count: 1

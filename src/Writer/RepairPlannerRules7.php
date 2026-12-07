@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
 
 /**
  * @internal
@@ -605,7 +603,8 @@ trait RepairPlannerRules7
         if (!$this->charge($source)) {
             return [];
         }
-        $read = TreeEncoder::decodedWithOffsets(Engine::parse($source, $this->parseOptions()), $source, kinds: true);
+        $compare = $this->writer->compare;
+        $read = $compare->tree($compare->positioned($source, $this->parseOptions()));
 
         return $this->probeOpeners($candidate, $read, $path, $end, $first, self::closer($this->nodeRead, $node));
     }

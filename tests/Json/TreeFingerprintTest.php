@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Test\Json;
 
 use HashContext;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -46,7 +46,7 @@ final class TreeFingerprintTest extends TestCase
      */
     private static function tree(string $source): array
     {
-        return TreeEncoder::decodedForWriter(Engine::parse($source));
+        return WriterTree::of(Engine::parse($source));
     }
 
     /**

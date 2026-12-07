@@ -8,8 +8,10 @@ use BackedEnum;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\TableCell;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\Position;
@@ -33,6 +35,21 @@ final class ReadonlyInput
      */
     private const MIN_EXPANSION_BUDGET = 1_000_000;
 
+    /**
+     * An empty, unadorned cell without a position: every one of a wide table shares this value.
+     *
+     * @var array{
+     *     type: \MarkupCarve\Carve\Ast\NodeType,
+     *     header: false,
+     *     children: array{array{type: \MarkupCarve\Carve\Ast\NodeType, children: array{}}}
+     * }
+     */
+    private const EMPTY_CELL = [
+        'type' => NodeType::TableCell,
+        'header' => false,
+        'children' => [['type' => NodeType::CellParagraph, 'children' => []]],
+    ];
+
     private int $expansionBudget = 0;
 
     /**
@@ -43,12 +60,14 @@ final class ReadonlyInput
      *   (`TreeEncoder::offsets()` reads it) and floats as the parse gives them.
      * @param \MarkupCarve\Carve\Html\Typed\TypedViewOverlay|null $overlay The nodes a render view writes in place of
      *   nodes of the tree.
+     * @param bool $positions Keep each `pos`; `format()` writes from a tree without them.
      */
     public function __construct(
         private bool $jsonObjects = false,
         private bool $kinds = false,
         private bool $readBack = false,
         private ?TypedViewOverlay $overlay = null,
+        private bool $positions = true,
     ) {
     }
 
@@ -123,6 +142,21 @@ final class ReadonlyInput
         if ($children !== null) {
             $out['children'] = $children;
         }
+        if ($this->positions) {
+            $out = $this->withPosition($out, $fields);
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<string, DecodedValue> $out
+     * @param array<DecodedValue> $fields
+     *
+     * @return array<string, DecodedValue>
+     */
+    private function withPosition(array $out, array $fields): array
+    {
         $pos = $fields['pos'] ?? null;
         if ($pos instanceof Position) {
             $out['pos'] = $this->readBack ? $pos->startOffset << 32 | $pos->endOffset : $this->position($pos);
@@ -208,10 +242,20 @@ final class ReadonlyInput
         }
         $out = [];
         foreach ($items as $key => $item) {
-            $out[$key] = $item instanceof Node ? $this->node($item) : $this->value($item);
+            $out[$key] = $item instanceof Node ? $this->child($item) : $this->value($item);
         }
 
         return $out;
+    }
+
+    /**
+     * @return array<string, DecodedValue>
+     */
+    private function child(Node $node): array
+    {
+        $out = $this->node($node);
+
+        return $out === self::EMPTY_CELL && $node instanceof TableCell ? self::EMPTY_CELL : $out;
     }
 
     /**

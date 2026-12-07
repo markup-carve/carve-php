@@ -5,10 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Options;
 
@@ -193,17 +190,16 @@ trait WriteLossAudit
     public function formatWithDiagnostics(string $source, array $options = [], ?array $layout = null): WriteResult
     {
         Options::from($options, ['format']);
-        $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
-        $parsed = TableBuilder::compactEmptyParagraphs(fn () => Engine::parseWithLayout($source, $parseOptions));
+        $parsed = $this->compare->readWithLayout($source, $options);
         HeapPages::release();
         // C2-W-103: formatting keeps parse findings even when the canonical source closes an open construct.
         $parseDiagnostics = array_values(array_filter(
             $parsed->diagnostics,
             fn (Diagnostic $entry): bool => $entry->code !== 'include-no-resolver',
         ));
-        $tree = TreeEncoder::decodedForWriter($parsed->tree, kinds: true);
+        $tree = (new ReadonlyInput(kinds: true, positions: false))->tree($parsed->tree);
         $parseDiagnostics = EntryOrder::sort($tree, $parseDiagnostics);
-        $writeLayout = $layout ?? $parsed->layout;
+        $writeLayout = $layout ?? $parsed->layout->toArray();
         // The read-back parser may need the same memory as the initial parse.
         // Release its object tree before the writer begins that repair work.
         unset($parsed);
@@ -350,8 +346,7 @@ trait WriteLossAudit
         if ((!$structure && !$multilineCode) || !$this->comparableShape($tree)) {
             return $written;
         }
-        $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
-        $read = TreeEncoder::decodedForWriter(Engine::parse($written->source, $parseOptions), kinds: true);
+        $read = $this->compare->tree($this->compare->unpositioned($written->source, $options));
         unset($read['srcByteLength'], $read['stages']);
         $w = new State($this->facts(null), false, false, $this->text, $this->compare);
         $expected = LineEndBlanks::trimmed($tree, $this->tableFormats($layout, $options));
@@ -464,8 +459,7 @@ trait WriteLossAudit
         if (!$this->hasCollapsedReference($tree)) {
             return $written;
         }
-        $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
-        $read = TreeEncoder::decodedForWriter(Engine::parse($written->source, $parseOptions), kinds: true);
+        $read = $this->compare->tree($this->compare->unpositioned($written->source, $options));
         $w = new State($this->facts(null), false, false, $this->text, $this->compare);
         $lost = [];
         foreach ($written->diagnostics as $entry) {

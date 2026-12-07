@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -59,8 +59,8 @@ final class AttributeKeyBracedOpenerTest extends TestCase
         $out = Carve::format($input . "\n");
         self::assertSame($expected . "\n", $out);
         self::assertSame(
-            TreeEquality::normalize(TreeEncoder::decodedForWriter(Engine::parse($input . "\n"))),
-            TreeEquality::normalize(TreeEncoder::decodedForWriter(Engine::parse($out))),
+            TreeEquality::normalize(WriterTree::of(Engine::parse($input . "\n"))),
+            TreeEquality::normalize(WriterTree::of(Engine::parse($out))),
         );
     }
 }

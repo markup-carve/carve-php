@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\Check\Counter;
 use MarkupCarve\Carve\Writer\Check\Node;
 use PHPUnit\Framework\TestCase;
@@ -41,13 +41,13 @@ final class CappedAuthoredCounterTest extends TestCase
         $line = "[[[a *[a][]*[x]: /u\n";
         foreach ([124, 125, 126] as $copies) {
             $source = str_repeat($line, $copies);
-            $tree = Node::mirror(TreeEncoder::decodedWithOffsets(Engine::parse($source), $source));
+            $tree = Node::mirror(WriterTree::withOffsets(Engine::parse($source), $source));
             $paragraph = $tree->children()[0];
             $expected = Counter::treePairs($paragraph);
             $actual = Counter::pairs(explode("\n", substr($source, 0, -1)));
             self::assertNotNull($expected);
             self::assertSame($expected, $actual, "{$copies} copies");
-            $unplaced = Node::mirror(TreeEncoder::decodedForWriter(Engine::parse($source)), '', true)->children()[0];
+            $unplaced = Node::mirror(WriterTree::of(Engine::parse($source)), '', true)->children()[0];
             self::assertSame(count($expected), Counter::treePairCount($unplaced), "{$copies} intended pairs");
         }
         self::assertNull(Counter::reportedKinds(

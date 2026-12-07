@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -154,7 +154,7 @@ final class TableGroupMarkLossTest extends TestCase
     public function testAHeadMarkWithHeaderFalseIsNoLoss(): void
     {
         $source = "|= a |= < |\n| b | c |\n";
-        $tree = TreeEncoder::decodedWithOffsets(Engine::parse($source), $source);
+        $tree = WriterTree::withOffsets(Engine::parse($source), $source);
 
         $result = Engine::writeWithDiagnostics($tree);
         self::assertSame($source, $result->source);
@@ -200,7 +200,7 @@ final class TableGroupMarkLossTest extends TestCase
     public function testAMarkInABodyHeaderRowReadsBackWithHeaderFalse(): void
     {
         $source = "{body-rows=1,1 body-header-rows=1,0}\n| a | < |\n| b | c |\n| d | e |\n";
-        $tree = TreeEncoder::decodedWithOffsets(Engine::parse($source), $source);
+        $tree = WriterTree::withOffsets(Engine::parse($source), $source);
         $row = $tree['children'][0]['children'][0]['children'][0]['children'];
 
         self::assertTrue($row[0]['header']);
