@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
+use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Cli\Fixer;
 use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\TestCase;
@@ -57,6 +58,24 @@ final class SemanticNameFormTest extends TestCase
         foreach ($cases as $source => $expected) {
             self::assertSame($expected, Fixer::fix($source, ['upgrade' => true]), $source);
         }
+    }
+
+    public function testCliUpgradeFixReportsAppliedForms(): void
+    {
+        $in = fopen('php://memory', 'r+');
+        $out = fopen('php://memory', 'r+');
+        $err = fopen('php://memory', 'r+');
+        self::assertNotFalse($in);
+        self::assertNotFalse($out);
+        self::assertNotFalse($err);
+        fwrite($in, "Press :kbd[Tab] and :abbr[HTML]{title=\"x\"}.\n");
+        rewind($in);
+        $status = Command::main(['fix', '--upgrade', '-'], $in, $out, $err);
+        rewind($out);
+        rewind($err);
+        self::assertSame(0, $status);
+        self::assertSame("Press [Tab]{kbd} and [HTML]{abbr}{title=\"x\"}.\n", stream_get_contents($out));
+        self::assertStringContainsString('fixed deprecated-semantic-name-form 2', (string)stream_get_contents($err));
     }
 
     public function testNameContentContainerAndSiblingVariants(): void
