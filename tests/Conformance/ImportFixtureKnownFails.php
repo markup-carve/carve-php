@@ -282,7 +282,6 @@ final class ImportFixtureKnownFails
             'ticket-carve-php-6529' => true,
             'ticket-carve-php-6585-raw-format' => true,
             'ticket-carve-php-6585-term-group' => true,
-            'ticket-carve-php-6589-twice' => true,
             'ticket-carve-php-6594-empty-id' => true,
             'ticket-carve-php-6594-image' => true,
             'ticket-carve-php-6600' => true,
