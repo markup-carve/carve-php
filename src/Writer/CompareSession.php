@@ -215,8 +215,18 @@ final class CompareSession
         if ($unscoped !== null) {
             return $unscoped;
         }
+        // A long typed parse spreads its tree over pages its garbage shares; the free ones go back on both sides, or
+        // the writer's next long tree takes new chunks (FormatPeakMemoryTest).
+        $long = strlen($source) > self::MEMO_BYTES;
+        if ($long) {
+            gc_mem_caches();
+        }
         $tree = $this->parse($source, isset($options['extensions']) ? ['extensions' => $options['extensions']] : [], $scope);
-        HeapPages::release();
+        if ($long) {
+            gc_mem_caches();
+        } else {
+            HeapPages::release();
+        }
         if ($memo && strlen($source) <= self::KEPT_SOURCE_BYTES) {
             $this->keepTree($source, $tree);
         }
