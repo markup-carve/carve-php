@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Json;
 use Closure;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Extension\Navigation;
@@ -145,11 +146,12 @@ final class ViewCheckTest extends TestCase
     private static function view(): array
     {
         $captured = null;
-        $spy = new ExtensionDefinition('x.spy', '1', documentTransform: static function (Node $view) use (&$captured): Node {
+        $transform = static function (Node $view) use (&$captured): Node {
             $captured = Extensions::copy($view);
 
             return $view;
-        });
+        };
+        $spy = new ExtensionDefinition('x.spy', '1', documentTransform: new EngineViewTransform($transform));
         $numbers = Navigation::headingNumbers();
         Carve::render(Opts::doc(self::DOC), ...Opts::render(['extensions' => [$numbers, $spy]]));
         self::assertInstanceOf(Node::class, $captured);

@@ -104,7 +104,7 @@ final class Toc
             ['list'],
             renderer: new EngineRenderer(self::renderToc(...)),
             buildTimeRenderer: new EngineRenderer(self::renderToc(...)),
-            documentTransform: $run,
+            documentTransform: new EngineViewTransform($run),
         );
     }
 
@@ -144,7 +144,7 @@ final class Toc
             ['title', 'body', 'list'],
             renderer: new EngineRenderer(self::renderPlacement(...)),
             buildTimeRenderer: new EngineRenderer(self::renderPlacement(...)),
-            documentTransform: $run,
+            documentTransform: new EngineViewTransform($run),
         );
     }
 

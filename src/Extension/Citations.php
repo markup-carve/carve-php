@@ -67,7 +67,12 @@ final class Citations
                 self::citeDefinition()->withRenderer($render)->withBuildTimeRenderer($render),
                 Apparatus::directiveDefinition(self::REFERENCES, Apparatus::body(...)),
             ],
-            [new DocumentTransform('citations', static fn (Node $view): Node => self::transform($view, $mode, $bibliography))],
+            [
+                new DocumentTransform(
+                    'citations',
+                    new EngineViewTransform(static fn (Node $view): Node => self::transform($view, $mode, $bibliography)),
+                ),
+            ],
         );
     }
 
@@ -90,7 +95,7 @@ final class Citations
                 transform: $cite->transform,
                 renderer: new EngineRenderer($render),
                 buildTimeRenderer: new EngineRenderer($render),
-                documentTransform: static fn (Node $view): Node => self::transform($view, $mode, null),
+                documentTransform: new EngineViewTransform(static fn (Node $view): Node => self::transform($view, $mode, null)),
             ),
             Apparatus::directiveDefinition(self::REFERENCES, Apparatus::body(...)),
         ];

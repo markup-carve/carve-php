@@ -31,7 +31,7 @@ final class Glossary
     {
         return new Bundle(
             [self::termDefinition(), Apparatus::directiveDefinition(self::GLOSSARY, Apparatus::body(...))],
-            [new DocumentTransform('glossary', self::transform(...))],
+            [new DocumentTransform('glossary', new EngineViewTransform(self::transform(...)))],
         );
     }
 

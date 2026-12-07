@@ -20,10 +20,7 @@ final class ExtensionDefinition
 
     public readonly ?NodeRenderer $buildTimeRenderer;
 
-    /**
-     * @var (\Closure(\MarkupCarve\Carve\Node): \MarkupCarve\Carve\Node)|null
-     */
-    public readonly ?Closure $documentTransform;
+    public readonly ?ViewTransform $documentTransform;
 
     /**
      * @var array<string, \MarkupCarve\Carve\Extension\NodeExporter>
@@ -46,8 +43,9 @@ final class ExtensionDefinition
      *   (C2-H-075).
      * @param array{0: string, 1: string, 2: string, 3: string}|null $quotes Provisional: the opening and closing double, then
      *   single, quote glyphs that smart typography writes.
-     * @param (\Closure(\MarkupCarve\Carve\Node): \MarkupCarve\Carve\Node)|null $documentTransform C2-X-053: a document
-     *   transform the extension registers; `render()` runs it, in registration order, on the render view.
+     * @param \MarkupCarve\Carve\Extension\ViewTransform|\Closure|null $documentTransform C2-X-053: a document transform the
+     *   extension registers; `render()` runs it, in registration order, on the render view. A closure has the shape of
+     *   `ViewTransform::transform()`.
      * @param array<string, \MarkupCarve\Carve\Extension\NodeExporter|\Closure> $exporters Target-specific output of this
      *   registered extension; a closure has the shape of `NodeExporter::export()`. Other targets write its core fallback.
      * @param string|null $apostrophe Provisional: the glyph of the apostrophe (C2-I-105) while `quotes` is set; `’` when
@@ -64,14 +62,16 @@ final class ExtensionDefinition
         NodeRenderer|Closure|null $buildTimeRenderer = null,
         public readonly ?array $semanticKeys = null,
         public readonly ?array $quotes = null,
-        ?Closure $documentTransform = null,
+        ViewTransform|Closure|null $documentTransform = null,
         array $exporters = [],
         public readonly ?string $apostrophe = null,
     ) {
         $this->transform = $transform instanceof Closure ? new ClosureTransform($transform) : $transform;
         $this->renderer = self::renderer($renderer);
         $this->buildTimeRenderer = self::renderer($buildTimeRenderer);
-        $this->documentTransform = TypedCallbacks::documentTransform($documentTransform);
+        $this->documentTransform = $documentTransform instanceof Closure
+            ? new ClosureViewTransform($documentTransform)
+            : $documentTransform;
         $this->exporters = array_map(
             static fn (NodeExporter|Closure $exporter): NodeExporter => $exporter instanceof Closure
                 ? new ClosureExporter($exporter) : $exporter,

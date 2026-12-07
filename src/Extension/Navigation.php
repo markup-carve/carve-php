@@ -80,7 +80,7 @@ final class Navigation
             return $view;
         };
 
-        return new ExtensionDefinition(self::PERMALINKS, '1', documentTransform: $run);
+        return new ExtensionDefinition(self::PERMALINKS, '1', documentTransform: new EngineViewTransform($run));
     }
 
     private static function anchor(string $symbol, string $cssClass, string $ariaLabel, bool $showOnHover, bool $copyToClipboard): Node
@@ -142,7 +142,7 @@ final class Navigation
             return $view;
         };
 
-        return new ExtensionDefinition(self::NUMBERS, '1', documentTransform: $run);
+        return new ExtensionDefinition(self::NUMBERS, '1', documentTransform: new EngineViewTransform($run));
     }
 
     /**
@@ -234,7 +234,7 @@ final class Navigation
             return $view;
         };
 
-        return new ExtensionDefinition('carve.headingReference', '1', documentTransform: $run);
+        return new ExtensionDefinition('carve.headingReference', '1', documentTransform: new EngineViewTransform($run));
     }
 
     /**
@@ -288,7 +288,7 @@ final class Navigation
             return $view;
         };
 
-        return new ExtensionDefinition('carve.externalLinks', '1', documentTransform: $run);
+        return new ExtensionDefinition('carve.externalLinks', '1', documentTransform: new EngineViewTransform($run));
     }
 
     /**
@@ -328,7 +328,7 @@ final class Navigation
         );
         $run = static fn (Node $view): Node => $policy->apply($view, $rel);
 
-        return new ExtensionDefinition('carve.linkPolicy', '1', documentTransform: $run);
+        return new ExtensionDefinition('carve.linkPolicy', '1', documentTransform: new EngineViewTransform($run));
     }
 
     /**
@@ -362,7 +362,7 @@ final class Navigation
             return $view;
         };
 
-        return new ExtensionDefinition('carve.autolink', '1', documentTransform: $run);
+        return new ExtensionDefinition('carve.autolink', '1', documentTransform: new EngineViewTransform($run));
     }
 
     /**

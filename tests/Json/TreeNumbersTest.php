@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Json;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TreeNumbers;
@@ -162,7 +163,7 @@ final class TreeNumbersTest extends TestCase
 
             return $view;
         };
-        $result = Carve::renderWithDocumentTransforms("Text.\n", [new DocumentTransform('number', $set)]);
+        $result = Carve::renderWithDocumentTransforms("Text.\n", [new DocumentTransform('number', new EngineViewTransform($set))]);
         $failed = array_filter($result->diagnostics, static fn ($d): bool => $d->code === 'extension-transform-failed');
         $this->assertSame($fails, $failed !== []);
     }

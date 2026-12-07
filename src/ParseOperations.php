@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
+use Closure;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TreeSink;
@@ -13,8 +15,11 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Extension\CopyLedger;
 use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Extensions;
+use MarkupCarve\Carve\Extension\ReplayedViewTransform;
+use MarkupCarve\Carve\Extension\ViewTransform;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\HeadingShift;
@@ -27,6 +32,7 @@ use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Inline\InlineTally;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeReader;
+use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Json\ViewCheck;
 use MarkupCarve\Carve\Layout\ArraySlots;
 use MarkupCarve\Carve\Layout\LayoutBuilder;
@@ -217,14 +223,16 @@ trait ParseOperations
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
+     * @param bool $withRegistered
      */
     public static function renderWithDocumentTransforms(
         Node|array|string $input,
         array $transforms,
         TypedOptions|array $options = [],
         ?PhpRender $host = null,
+        bool $withRegistered = true,
     ): RenderResult {
-        return self::renderDetailed($input, $transforms, $options, $host);
+        return self::renderDetailed($input, $transforms, $options, $host, $withRegistered);
     }
 
     /**
@@ -232,17 +240,22 @@ trait ParseOperations
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
+     * @param bool $withRegistered False when `$transforms` already holds the transforms of the registered extensions.
      */
     private static function renderDetailed(
         Node|array|string $input,
         array $transforms,
         TypedOptions|array $options,
         ?PhpRender $host = null,
+        bool $withRegistered = true,
     ): RenderResult {
         $opts = $options instanceof TypedOptions
             ? $options->toInternalFor(['parse', 'resolve', 'render'])
             : Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
         $host?->apply($opts);
+        if ($withRegistered) {
+            $transforms = [...self::registeredTransforms($opts->extensions), ...$transforms];
+        }
 
         return PlainText::withTextTypography(
             $opts->smartTypography,
@@ -258,7 +271,6 @@ trait ParseOperations
      */
     private static function renderDetailedWith(Node|array|string $input, array $transforms, Options $opts): RenderResult
     {
-        $transforms = [...self::registeredTransforms($opts->extensions), ...$transforms];
         if (is_string($input)) {
             $source = $input;
             self::checkRenderInput($source, $opts);
@@ -415,7 +427,7 @@ trait ParseOperations
             }
             $candidate = Extensions::copy($view);
             try {
-                [$changed, $copies] = CopyLedger::run($transform->run, $candidate);
+                [$changed, $copies] = CopyLedger::run(self::engineRun($transform->transform), $candidate);
                 // An engine-view transform may rewrite a node's `type`; read it, not the kind set before the run.
                 if ($changed->type !== NodeType::Document->value) {
                     throw new UnexpectedValueException('document transform did not return a document');
@@ -452,6 +464,42 @@ trait ParseOperations
         }
 
         return [$changedView ? $view : null, $entries];
+    }
+
+    /**
+     * The engine call of a view transform: a built-in edits the engine view itself, a host transform gets the view as
+     * readonly nodes, and its changed view is read back into engine nodes.
+     *
+     * @return \Closure(\MarkupCarve\Carve\Node): \MarkupCarve\Carve\Node
+     */
+    private static function engineRun(ViewTransform $transform): Closure
+    {
+        if ($transform instanceof EngineViewTransform) {
+            return $transform->engine;
+        }
+
+        return static function (Node $view) use ($transform): Node {
+            $main = $view->layout['transformSource'] ?? null;
+            $map = new TypedNodeMap(is_string($main) ? ['' => $main] + $view->includeSources : []);
+            // A replay pairs the view the readonly path handed the host with this one, which has the same shape.
+            if ($transform instanceof ReplayedViewTransform) {
+                $map->adopt($transform->input, $view);
+                $typed = $transform->input;
+            } else {
+                $typed = $map->typed($view);
+            }
+            if (!$typed instanceof Document) {
+                throw new UnexpectedValueException('document transform did not get a document');
+            }
+            $engine = $map->engineOf($transform->transform($typed));
+            if ($engine !== $view) {
+                // The root facts a host cannot build: the included sources and the source of the view.
+                $engine->includeSources = $view->includeSources;
+                $engine->layout += $view->layout;
+            }
+
+            return $engine;
+        };
     }
 
     /**

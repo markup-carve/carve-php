@@ -44,7 +44,12 @@ final class IndexTerms
     {
         return new Bundle(
             [self::markerDefinition(), Apparatus::directiveDefinition(self::INDEX, Apparatus::body(...))],
-            [new DocumentTransform('index', static fn (Node $view): Node => self::transform($view, $backrefLabel))],
+            [
+                new DocumentTransform(
+                    'index',
+                    new EngineViewTransform(static fn (Node $view): Node => self::transform($view, $backrefLabel)),
+                ),
+            ],
         );
     }
 
