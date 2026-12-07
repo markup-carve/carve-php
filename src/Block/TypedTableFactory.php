@@ -611,7 +611,10 @@ final class TypedTableFactory
         }
         $position = $prior->pos !== null && $node->pos !== null
             && $prior->pos->endOffset === $node->pos->startOffset
-                ? $this->positions?->typedPosition($prior->pos->startOffset, $node->pos->endOffset) : null;
+                ? $this->positions?->typedPosition(
+                    $this->positions->local($prior->pos->startOffset),
+                    $this->positions->local($node->pos->endOffset),
+                ) : null;
         $children[$last] = $prior->withValue($prior->value . $node->value)->withPos($position);
     }
 
@@ -639,8 +642,8 @@ final class TypedTableFactory
      */
     private function rowRange(TableRow|Comment $node): ?array
     {
-        if ($node->pos !== null) {
-            return [$node->pos->startOffset, $node->pos->endOffset];
+        if ($node->pos !== null && $this->positions !== null) {
+            return [$this->positions->local($node->pos->startOffset), $this->positions->local($node->pos->endOffset)];
         }
 
         return $this->joinedRowRanges[spl_object_id($node)] ?? null;

@@ -67,7 +67,8 @@ final class ReadonlyHtml
         }
         $renderer = new TypedHtmlRenderer($opts);
         $parse = new TypedParse($opts);
-        if (!$renderer->supports() || !$parse->takes($source)) {
+        // Expanded includes still render through the engine from source (stage R2).
+        if (!$renderer->supports() || !$parse->takes($source) || $opts->includeResolver !== null) {
             return null;
         }
         if (!$lossless && ($options === null || $options->isUnselected())) {

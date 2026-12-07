@@ -39,21 +39,32 @@ final class TypedResolver
     private array $suffix = [];
 
     /**
-     * Notes in number order: a footnote key, or the inline footnote itself (C2-H-087).
+     * Notes in number order: a footnote definition, or the inline footnote itself (C2-H-087).
      *
-     * @var list<\MarkupCarve\Carve\Node|string>
+     * @var list<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Block\TypedFrameBuilder>
      */
     private array $notes = [];
 
     /**
-     * @var array<string, int>
+     * The number of each footnote definition, by object id.
+     *
+     * @var array<int, int>
      */
     private array $footnoteNumber = [];
 
     /**
-     * @var array<string, list<\MarkupCarve\Carve\Resolve\TypedContent>>
+     * The contents of each footnote definition, by object id.
+     *
+     * @var array<int, list<\MarkupCarve\Carve\Resolve\TypedContent>>
      */
     private array $noteContents = [];
+
+    /**
+     * The scope of each inline footnote, for the references inside it.
+     *
+     * @var array<int, \MarkupCarve\Carve\Resolve\TypedDefinitions>
+     */
+    private array $scopes = [];
 
     /**
      * @var array<string, string>
@@ -81,11 +92,6 @@ final class TypedResolver
     private array $innerNotes = [];
 
     /**
-     * @var array<string, \MarkupCarve\Carve\Block\TypedFrameBuilder>
-     */
-    private array $noteBlocks = [];
-
-    /**
      * @param \MarkupCarve\Carve\Block\TypedLeafFactory $leaves
      * @param \MarkupCarve\Carve\Resolve\TypedDefinitions $definitions
      * @param \MarkupCarve\Carve\Generated\Option\HeadingIds $headingIds
@@ -103,20 +109,15 @@ final class TypedResolver
 
     public function resolve(TypedFrameBuilder $root): void
     {
-        $collector = new TypedContentCollector($this->leaves);
+        $collector = new TypedContentCollector($this->leaves, $this->definitions);
         $body = [];
         $all = [];
         $bodyBlocks = [];
         foreach ($root->children as $child) {
             $contents = $collector->collect($child);
             array_push($all, ...$contents);
+            // C2-H-087: a top-level definition is no body; one inside an expanded include is.
             if ($child instanceof TypedFrameBuilder && $child->frame->kind === Frame::FOOTNOTE) {
-                $key = Utf8::repairIfNeeded($child->frame->value);
-                if ($this->definitions->footnote($key) === $child) {
-                    $this->noteContents[$key] = $contents;
-                    $this->noteBlocks[$key] = $child;
-                }
-
                 continue;
             }
             array_push($body, ...$contents);
@@ -125,11 +126,12 @@ final class TypedResolver
         $this->taken = $collector->taken;
         $this->byOwner = $collector->byOwner;
         $this->innerNotes = $collector->innerNotes;
+        $this->noteContents = $collector->byFootnote;
         $this->numberFootnotes($body);
         $ranges = [$body];
         foreach ($this->notes as $note) {
-            if (is_string($note)) {
-                $ranges[] = $this->noteContents[$note];
+            if ($note instanceof TypedFrameBuilder) {
+                $ranges[] = $this->noteContents[spl_object_id($note)] ?? [];
             }
         }
         foreach ($ranges as $contents) {
@@ -142,7 +144,7 @@ final class TypedResolver
         $captions->number($bodyBlocks, $this->noteBlocksInOrder());
         $this->xrefIds += $captions->xrefIds;
         foreach ($all as $content) {
-            $this->references($content->refs);
+            $this->references($content->refs, $content->scope ?? $this->definitions);
         }
         if ($this->definitions->hasAbbreviations()) {
             $budget = max(self::MIN_EXPANSION_BUDGET, min($this->sourceLength, intdiv(PHP_INT_MAX, 8)) * 8);
@@ -179,8 +181,8 @@ final class TypedResolver
     {
         $blocks = [];
         foreach ($this->notes as $note) {
-            if (is_string($note)) {
-                $blocks[] = $this->noteBlocks[$note];
+            if ($note instanceof TypedFrameBuilder) {
+                $blocks[] = $note;
             }
         }
 
@@ -196,41 +198,45 @@ final class TypedResolver
     private function numberFootnotes(array $body): void
     {
         foreach ($body as $content) {
-            $this->noteRefs($content->notes);
+            $this->noteRefs($content->notes, $content->scope ?? $this->definitions);
         }
         // The queue grows while it is read: a note can reference a later note.
         for ($at = 0; isset($this->notes[$at]); $at++) {
             $note = $this->notes[$at];
             if ($note instanceof Node) {
-                $this->noteRefs($this->innerNotes[spl_object_id($note)] ?? []);
+                $this->noteRefs($this->innerNotes[spl_object_id($note)] ?? [], $this->scopes[spl_object_id($note)]);
 
                 continue;
             }
-            foreach ($this->noteContents[$note] as $content) {
-                $this->noteRefs($content->notes);
+            foreach ($this->noteContents[spl_object_id($note)] ?? [] as $content) {
+                $this->noteRefs($content->notes, $content->scope ?? $this->definitions);
             }
         }
     }
 
     /**
      * @param array<\MarkupCarve\Carve\Node> $nodes
+     * @param \MarkupCarve\Carve\Resolve\TypedDefinitions $scope The definitions the references resolve against.
      */
-    private function noteRefs(array $nodes): void
+    private function noteRefs(array $nodes, TypedDefinitions $scope): void
     {
         foreach ($nodes as $node) {
             if ($node->kind === NodeType::InlineFootnote) {
                 $this->notes[] = $node;
+                $this->scopes[spl_object_id($node)] = $scope;
                 $node->f['number'] = count($this->notes);
 
                 continue;
             }
             $key = $node->f['key'] ?? null;
-            if (is_string($key) && isset($this->noteContents[$key])) {
-                if (!isset($this->footnoteNumber[$key])) {
-                    $this->notes[] = $key;
-                    $this->footnoteNumber[$key] = count($this->notes);
+            $definition = is_string($key) ? $scope->footnote($key) : null;
+            if ($definition !== null) {
+                $id = spl_object_id($definition);
+                if (!isset($this->footnoteNumber[$id])) {
+                    $this->notes[] = $definition;
+                    $this->footnoteNumber[$id] = count($this->notes);
                 }
-                $node->f['number'] = $this->footnoteNumber[$key];
+                $node->f['number'] = $this->footnoteNumber[$id];
             }
         }
     }
@@ -282,8 +288,9 @@ final class TypedResolver
 
     /**
      * @param array<\MarkupCarve\Carve\Node> $nodes
+     * @param \MarkupCarve\Carve\Resolve\TypedDefinitions $scope
      */
-    private function references(array $nodes): void
+    private function references(array $nodes, TypedDefinitions $scope): void
     {
         foreach ($nodes as $node) {
             $key = $node->f['key'] ?? null;
@@ -291,9 +298,9 @@ final class TypedResolver
                 continue;
             }
             match ($node->kind) {
-                NodeType::Link, NodeType::Image => $this->linkReference($node, $key),
+                NodeType::Link, NodeType::Image => $this->linkReference($node, $key, $scope),
                 NodeType::Xref => $this->xref($node, $key),
-                default => $this->abbreviation($node, $key),
+                default => $this->abbreviation($node, $key, $scope),
             };
         }
     }
@@ -301,7 +308,7 @@ final class TypedResolver
     /**
      * C2-I-081 to C2-I-084: link definitions first, then the headings for a link.
      */
-    private function linkReference(Node $node, string $key): void
+    private function linkReference(Node $node, string $key, TypedDefinitions $scope): void
     {
         if (($node->f['namespace'] ?? null) !== 'link') {
             return;
@@ -309,7 +316,7 @@ final class TypedResolver
         $field = $node->kind === NodeType::Image ? 'src' : 'href';
         // C2-A-115, C2-A-135: the tooltip of a reference use is a result field, copied from its definition.
         unset($node->f[$field], $node->f['tooltip']);
-        $definition = $this->definitions->link($key);
+        $definition = $scope->link($key);
         if ($definition !== null) {
             $node->f[$field] = $definition->href;
             if ($definition->tooltip !== null) {
@@ -338,10 +345,10 @@ final class TypedResolver
         }
     }
 
-    private function abbreviation(Node $node, string $key): void
+    private function abbreviation(Node $node, string $key, TypedDefinitions $scope): void
     {
         unset($node->f['expansion']);
-        $definition = $this->definitions->abbreviation($key);
+        $definition = $scope->abbreviation($key);
         if ($definition !== null) {
             $node->f['expansion'] = $definition->expansion;
         }

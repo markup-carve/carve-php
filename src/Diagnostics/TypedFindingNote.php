@@ -19,6 +19,7 @@ final readonly class TypedFindingNote
         public int $from = -1,
         public ?string $message = null,
         public ?ByteRange $range = null,
+        public ?TypedFindingOrigin $origin = null,
     ) {
     }
 }

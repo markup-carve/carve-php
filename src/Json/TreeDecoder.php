@@ -190,6 +190,10 @@ final class TreeDecoder
         }
         $node->start = $pos['startOffset'];
         $node->end = $pos['endOffset'];
+        // C2-N-069: the range of a node from an included file counts in that file.
+        if (is_string($pos['file'] ?? null)) {
+            $node->file = $pos['file'];
+        }
         if (array_keys($pos) === self::POS_KEYS && array_filter($pos, 'is_int') === $pos) {
             // A hash array per node costs about 1 KB; the packed form is a tenth of that.
             $node->treePos = pack('q6', ...array_values($pos));

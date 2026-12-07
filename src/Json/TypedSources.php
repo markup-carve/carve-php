@@ -31,15 +31,24 @@ final class TypedSources
      */
     private static ?WeakMap $engineTrees = null;
 
+    /**
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param string|null $source
+     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds|null $headingIds
+     * @param bool $includes
+     * @param bool $snippets False only when the parse saw no snippet definition or use.
+     * @param array<string, string> $includeSources The text of each expanded include file, by id.
+     */
     public static function remember(
         Document $doc,
         ?string $source,
         ?HeadingIds $headingIds = null,
         bool $includes = false,
         bool $snippets = true,
+        array $includeSources = [],
     ): void {
         self::$sources ??= new WeakMap();
-        self::$sources[$doc] = new ParseOrigin($source, $headingIds, $includes, $snippets);
+        self::$sources[$doc] = new ParseOrigin($source, $headingIds, $includes, $snippets, $includeSources);
     }
 
     /**
@@ -60,7 +69,10 @@ final class TypedSources
             return self::$engineTrees[$doc];
         }
         $node = TypedTree::toInternal($doc);
-        $source = self::origin($doc)?->source;
+        $origin = self::origin($doc);
+        // The engine reads each expanded include as a definition scope of its own only with the files' texts.
+        $node->includeSources = $origin->includeSources ?? [];
+        $source = $origin?->source;
         if ($source === null) {
             return $node;
         }

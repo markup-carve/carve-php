@@ -81,6 +81,9 @@ final class TypedCaptions
             }
             $this->block($child, $owned, $isPanel);
         }
+        foreach ($item->expansion->children ?? [] as $child) {
+            $this->block($child, $owned, false);
+        }
         foreach ($contents as $content) {
             if ($content->caption) {
                 $this->math($content->maths, $owned);

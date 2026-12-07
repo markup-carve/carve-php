@@ -15,6 +15,8 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
+use MarkupCarve\Carve\Include\TypedExpander;
+use MarkupCarve\Carve\Include\TypedIncludedSource;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Layout\LayoutFacts;
@@ -22,6 +24,7 @@ use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\TypedDefinitions;
 use MarkupCarve\Carve\Resolve\TypedResolver;
 use MarkupCarve\Carve\Utf8;
+use SplObjectStorage;
 
 /**
  * Direct readonly construction from block callbacks. Unsupported frame kinds are deliberately
@@ -59,6 +62,40 @@ final class TypedTreeSink implements Sink
      */
     private array $includes = [];
 
+    /**
+     * The open root of an included file, which resolves with the document that includes it.
+     */
+    public ?TypedFrameBuilder $open = null;
+
+    /**
+     * @var \SplObjectStorage<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Block\Frame>
+     */
+    private SplObjectStorage $definitionFrames;
+
+    /**
+     * Folded keys of the top-level link definitions (C2-N-019).
+     *
+     * @var array<string, true>
+     */
+    public array $ownLinkKeys = [];
+
+    /**
+     * Folded terms of the top-level abbreviation definitions, the first of each (C2-N-019).
+     *
+     * @var array<string, string>
+     */
+    public array $ownAbbreviations = [];
+
+    /**
+     * @param string $source
+     * @param bool $positions
+     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds $headingIds
+     * @param bool $includeResolverConfigured
+     * @param \MarkupCarve\Carve\Layout\LayoutFacts|null $layout
+     * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines
+     * @param \MarkupCarve\Carve\Include\TypedExpander|null $expander Expands the includes before resolution.
+     * @param \MarkupCarve\Carve\Include\TypedIncludedSource|null $included Set for the parse of an included file.
+     */
     public function __construct(
         private string $source,
         bool $positions = true,
@@ -66,11 +103,40 @@ final class TypedTreeSink implements Sink
         private bool $includeResolverConfigured = false,
         ?LayoutFacts $layout = null,
         ?OwnLines $ownLines = null,
+        private ?TypedExpander $expander = null,
+        private ?TypedIncludedSource $included = null,
     ) {
-        $this->findings = new TypedFindings($source);
+        $this->findings = new TypedFindings($source, $included?->origin);
+        $this->definitionFrames = new SplObjectStorage();
         $this->context = new InlineContext();
-        $this->definitions = new TypedDefinitions();
-        $this->leaves = new TypedLeafFactory($source, $positions, $this->findings, $layout, $ownLines);
+        $this->definitions = $included->scope ?? new TypedDefinitions();
+        $this->leaves = new TypedLeafFactory($source, $positions, $this->findings, $layout, $ownLines, $included?->positions);
+    }
+
+    /**
+     * The frame of a top-level link or abbreviation definition.
+     */
+    public function frameOf(Node $definition): ?Frame
+    {
+        return $this->definitionFrames[$definition] ?? null;
+    }
+
+    public function leaves(): TypedLeafFactory
+    {
+        return $this->leaves;
+    }
+
+    public function definitions(): TypedDefinitions
+    {
+        return $this->definitions;
+    }
+
+    /**
+     * @return list<\MarkupCarve\Carve\Block\Frame>
+     */
+    public function includeFrames(): array
+    {
+        return $this->includes;
     }
 
     public function enter(Frame $frame, Frame $parent): void
@@ -161,10 +227,18 @@ final class TypedTreeSink implements Sink
             throw new LogicException('Typed container closure is not implemented');
         }
         if ($frame->kind === Frame::DOCUMENT) {
+            if ($this->included !== null) {
+                $this->defer($builder, $this->included);
+
+                return;
+            }
             $this->leaves->useContext($this->context);
+            if ($this->hasInclude) {
+                $this->expander?->expand($builder, $this);
+            }
             (new TypedResolver($this->leaves, $this->definitions, $this->headingIds, strlen($this->source)))
                 ->resolve($builder);
-            $children = $this->closedChildren($builder);
+            $children = $this->closedChildren($builder, $this->leaves);
             $root = new Document(
                 $this->leaves->blockChildren($children),
                 '2.0',
@@ -205,21 +279,40 @@ final class TypedTreeSink implements Sink
     }
 
     /**
+     * An included file's inline pass also sees the definitions of the files that include it (C2-N-019).
+     */
+    private function defer(TypedFrameBuilder $builder, TypedIncludedSource $included): void
+    {
+        $this->context->linkKeys += $included->linkKeys;
+        foreach ($included->abbreviations as $key => $expansion) {
+            $this->context->abbreviations[$key] ??= $expansion;
+        }
+        $this->leaves->useContext($this->context);
+        $this->open = $builder;
+    }
+
+    /**
      * The inline pass sees every definition (C2-I-125); references resolve against top-level ones only. The keys are
      * read as the engine sink spells them, before C2-B-218 repairs the rest of the bytes.
      */
     private function define(Node $definition, Frame $frame, bool $topLevel): void
     {
         if ($definition instanceof LinkReferenceDefinition) {
-            $this->context->linkKeys[Chars::fold(NodeFactory::v($frame->value))] = true;
+            $key = Chars::fold(NodeFactory::v($frame->value));
+            $this->context->linkKeys[$key] = true;
             if ($topLevel) {
                 $this->definitions->addLink($definition);
+                $this->ownLinkKeys[$key] = true;
+                $this->definitionFrames[$definition] = $frame;
             }
         } elseif ($definition instanceof AbbreviationDef) {
             // C2-B-084: the first definition of a term counts.
-            $this->context->abbreviations[Chars::fold($frame->value)] ??= NodeFactory::v($frame->href);
+            $key = Chars::fold($frame->value);
+            $this->context->abbreviations[$key] ??= NodeFactory::v($frame->href);
             if ($topLevel) {
                 $this->definitions->addAbbreviation($definition);
+                $this->ownAbbreviations[$key] ??= NodeFactory::v($frame->href);
+                $this->definitionFrames[$definition] = $frame;
             }
         }
     }
@@ -238,37 +331,54 @@ final class TypedTreeSink implements Sink
     }
 
     /**
+     * @param \MarkupCarve\Carve\Block\TypedFrameBuilder $builder
+     * @param \MarkupCarve\Carve\Block\TypedLeafFactory $leaves The factory of the file the builder was parsed from.
+     *
      * @return list<\MarkupCarve\Carve\Ast\Node>
      */
-    private function closedChildren(TypedFrameBuilder $builder): array
+    private function closedChildren(TypedFrameBuilder $builder, TypedLeafFactory $leaves): array
+    {
+        return $this->closedList($builder->children, $leaves);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Block\TypedFrameBuilder> $items
+     * @param \MarkupCarve\Carve\Block\TypedLeafFactory $leaves
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function closedList(array $items, TypedLeafFactory $leaves): array
     {
         $children = [];
-        foreach ($builder->children as $child) {
-            $children[] = $child instanceof TypedFrameBuilder ? $this->closePending($child) : $child;
+        foreach ($items as $child) {
+            $children[] = $child instanceof TypedFrameBuilder ? $this->closePending($child, $child->leaves ?? $leaves) : $child;
         }
 
         return $children;
     }
 
-    private function closePending(TypedFrameBuilder $builder): Node
+    private function closePending(TypedFrameBuilder $builder, TypedLeafFactory $leaves): Node
     {
         $frame = $builder->frame;
         if ($builder->inline) {
             $children = $builder->paired === null
-                ? $this->leaves->plainInline($frame, $builder->hardBreaks)
-                : $this->leaves->freezeInline($builder->paired);
-            $node = $this->leaves->inlineParent($frame, $children, $builder->generatedId);
+                ? $leaves->plainInline($frame, $builder->hardBreaks)
+                : $leaves->freezeInline($builder->paired);
+            $node = $leaves->inlineParent($frame, $children, $builder->generatedId);
         } elseif ($builder->leaf) {
-            $node = $this->leaves->withFollowers(
-                $builder->closed ?? $this->leaves->create($frame),
-                $this->closedChildren($builder),
+            $node = $leaves->withFollowers(
+                $builder->closed ?? $leaves->create($frame),
+                $this->closedChildren($builder, $leaves),
             );
+            if ($builder->expansion !== null && $node instanceof IncludeNode) {
+                $node = $node->withChildren($leaves->blockChildren($this->closedList($builder->expansion->children, $leaves)));
+            }
         } else {
-            $node = $this->leaves->container($frame, $this->closedChildren($builder));
+            $node = $leaves->container($frame, $this->closedChildren($builder, $leaves));
         }
 
         $frame->handle = $builder->caption === null
-            ? $node : $this->leaves->withCaption($node, $builder->caption, $frame, $builder->hardBreaks);
+            ? $node : $leaves->withCaption($node, $builder->caption, $frame, $builder->hardBreaks);
 
         return $frame->handle;
     }

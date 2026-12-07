@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Diagnostics;
 
+use Closure;
 use LogicException;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
@@ -14,6 +15,7 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Utf8;
+use WeakMap;
 
 /**
  * Holds block findings against open frames and resolves their paths after readonly closure.
@@ -52,8 +54,61 @@ final class TypedFindings
      */
     private array $snippetDefinitions = [];
 
-    public function __construct(private string $source)
+    /**
+     * Duplicate definitions inside expanded includes, each include a scope of its own (C2-N-053, C2-N-055).
+     *
+     * @var list<\MarkupCarve\Carve\Diagnostics\TypedFindingNote>
+     */
+    private array $includeDefinitions = [];
+
+    /**
+     * The findings of expanded includes; their inline ids are known only once their content closes.
+     *
+     * @var list<self>
+     */
+    private array $adopted = [];
+
+    /**
+     * @var list<\MarkupCarve\Carve\Diagnostics\TypedIdSpan>
+     */
+    private array $idSpans = [];
+
+    public readonly TypedFindingOrigin $origin;
+
+    public function __construct(private string $source, ?TypedFindingOrigin $origin = null)
     {
+        $this->origin = $origin ?? new TypedFindingOrigin($source);
+    }
+
+    /**
+     * Takes over the findings of an expanded include, after those recorded so far (C2-T-020).
+     */
+    public function adopt(self $inner): void
+    {
+        array_push($this->notes, ...$inner->notes);
+        array_push($this->includeDefinitions, ...$inner->deferredDefinitions, ...$inner->includeDefinitions);
+        $this->adopted[] = $inner;
+    }
+
+    /**
+     * Counts the authored ids another parse holds in a source range with this document's.
+     */
+    public function adoptIds(TypedIdSpan $span): void
+    {
+        $this->idSpans[] = $span;
+    }
+
+    /**
+     * A finding on an include directive, counted in the file that holds the directive.
+     */
+    public function includeNote(
+        Frame $frame,
+        DiagnosticCode $code,
+        string $message,
+        TypedFindingOrigin $origin,
+        ?ByteRange $range = null,
+    ): void {
+        $this->notes[] = new TypedFindingNote($frame, $code, message: $message, range: $range, origin: $origin);
     }
 
     public function note(
@@ -63,7 +118,7 @@ final class TypedFindings
         ?string $message = null,
         ?ByteRange $range = null,
     ): void {
-        $this->notes[] = new TypedFindingNote($frame, $code, $from, $message, $range);
+        $this->notes[] = new TypedFindingNote($frame, $code, $from, $message, $range, $this->origin);
     }
 
     public function noteFrame(Frame $frame): void
@@ -116,24 +171,12 @@ final class TypedFindings
         }
     }
 
+    /**
+     * C2-A-039: the first node in document order holds an id; each later one is reported.
+     */
     public function duplicateAuthoredIds(Document $root): void
     {
-        $ids = [];
-        foreach ($this->authored as $frame) {
-            $attrs = $frame->attrs;
-            if ($frame->kind === Frame::INCLUDE || $attrs?->id === null) {
-                continue;
-            }
-            $range = $attrs->idRange;
-            if ($frame->kind === Frame::FRONTMATTER && $range !== null) {
-                $range[0] = $frame->start;
-            }
-            $ids[] = new TypedAuthoredId(
-                $frame,
-                Utf8::repairIfNeeded($attrs->id),
-                $range === null ? null : new ByteRange($range[0], $range[1]),
-            );
-        }
+        $ids = $this->authoredIds();
         if (!$this->repeatsAnId($ids)) {
             return;
         }
@@ -144,7 +187,68 @@ final class TypedFindings
             }
         }
         $paths = (new TypedNodePaths())->collect($root, $targets);
-        usort($ids, function (TypedAuthoredId $left, TypedAuthoredId $right) use ($paths): int {
+        usort($ids, $this->adopted === [] && $this->idSpans === [] ? $this->bySource($paths) : $this->byTree($paths));
+        $seen = [];
+        foreach ($ids as $entry) {
+            if (isset($seen[$entry->id])) {
+                $code = DiagnosticCode::DuplicateId;
+                $this->notes[] = new TypedFindingNote(
+                    $entry->frame,
+                    $code,
+                    message: Message::fill($code->value, ['explicit' => $entry->id]),
+                    range: $entry->range,
+                    origin: $entry->origin,
+                );
+            }
+            $seen[$entry->id] = true;
+        }
+    }
+
+    /**
+     * The authored ids of this parse and of the includes it took over.
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\TypedAuthoredId>
+     */
+    private function authoredIds(): array
+    {
+        $ids = [];
+        $sources = [$this, ...$this->adopted, ...array_map(static fn (TypedIdSpan $span): self => $span->findings, $this->idSpans)];
+        $spans = [...array_fill(0, 1 + count($this->adopted), null), ...$this->idSpans];
+        foreach ($sources as $at => $findings) {
+            foreach ($findings->authored as $frame) {
+                $attrs = $frame->attrs;
+                if ($frame->kind === Frame::INCLUDE || $attrs?->id === null || $spans[$at]?->holds($frame->start) === false) {
+                    continue;
+                }
+                $range = $attrs->idRange;
+                if ($frame->kind === Frame::FRONTMATTER && $range !== null) {
+                    // CC-1603: a metadata key is reported from the start of its block.
+                    $range[0] = $frame->start;
+                }
+                // C2-N-069: in an included file the range counts from the file's start.
+                $delta = $findings->origin->delta;
+                $ids[] = new TypedAuthoredId(
+                    $frame,
+                    Utf8::repairIfNeeded($attrs->id),
+                    $range === null ? null : new ByteRange($range[0] + $delta, $range[1] + $delta),
+                    $findings->origin,
+                );
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
+     * A node before the nodes inside it, then source order.
+     *
+     * @param \WeakMap<\MarkupCarve\Carve\Ast\Node, string> $paths
+     *
+     * @return \Closure(\MarkupCarve\Carve\Diagnostics\TypedAuthoredId, \MarkupCarve\Carve\Diagnostics\TypedAuthoredId): int
+     */
+    private function bySource(WeakMap $paths): Closure
+    {
+        return static function (TypedAuthoredId $left, TypedAuthoredId $right) use ($paths): int {
             $leftNode = $left->frame->handle;
             $rightNode = $right->frame->handle;
             if ($leftNode instanceof Node && $rightNode instanceof Node && isset($paths[$leftNode], $paths[$rightNode])) {
@@ -159,20 +263,24 @@ final class TypedFindings
             }
 
             return $left->order() <=> $right->order();
-        });
-        $seen = [];
-        foreach ($ids as $entry) {
-            if (isset($seen[$entry->id])) {
-                $code = DiagnosticCode::DuplicateId;
-                $this->note(
-                    $entry->frame,
-                    $code,
-                    message: Message::fill($code->value, ['explicit' => $entry->id]),
-                    range: $entry->range,
-                );
-            }
-            $seen[$entry->id] = true;
-        }
+        };
+    }
+
+    /**
+     * Offsets of different files do not compare: with expanded includes, ids order by their place in the tree.
+     *
+     * @param \WeakMap<\MarkupCarve\Carve\Ast\Node, string> $paths
+     *
+     * @return \Closure(\MarkupCarve\Carve\Diagnostics\TypedAuthoredId, \MarkupCarve\Carve\Diagnostics\TypedAuthoredId): int
+     */
+    private function byTree(WeakMap $paths): Closure
+    {
+        $order = new TypedNodePaths();
+
+        return static fn (TypedAuthoredId $left, TypedAuthoredId $right): int => $order->compare(
+            $left->frame->handle instanceof Node ? $paths[$left->frame->handle] ?? '' : '',
+            $right->frame->handle instanceof Node ? $paths[$right->frame->handle] ?? '' : '',
+        );
     }
 
     /**
@@ -203,6 +311,7 @@ final class TypedFindings
                 $code,
                 message: Message::fill($code->value, ['name' => $name]),
                 range: $frame->start < 0 ? null : new ByteRange($frame->start + 1, $frame->start + 2 + strlen($name)),
+                origin: $this->origin,
             );
         }
         $this->snippetDefinitions[$name] = true;
@@ -229,6 +338,7 @@ final class TypedFindings
                 $code,
                 message: Message::fill($code->value, ['label' => $key]),
                 range: $frame->kind === Frame::FOOTNOTE ? $this->footnoteMarker($frame) : null,
+                origin: $this->origin,
             );
 
             return;
@@ -238,8 +348,9 @@ final class TypedFindings
 
     public function finishDefinitions(): void
     {
-        array_push($this->notes, ...$this->deferredDefinitions, ...$this->deferredSnippets);
+        array_push($this->notes, ...$this->deferredDefinitions, ...$this->includeDefinitions, ...$this->deferredSnippets);
         $this->deferredDefinitions = [];
+        $this->includeDefinitions = [];
         $this->deferredSnippets = [];
     }
 
@@ -258,7 +369,8 @@ final class TypedFindings
                 continue;
             }
             if ($this->source[$at] === ']' && $this->source[$at + 1] === ':') {
-                return new ByteRange($start, $at + 2);
+                // The duplicate range of an included file counts from the file's start, not the selection's.
+                return new ByteRange($start + $this->origin->delta, $at + 2 + $this->origin->delta);
             }
         }
 
@@ -293,21 +405,25 @@ final class TypedFindings
                 throw new LogicException('Typed finding code is absent from the diagnostic catalog');
             }
             [$severity, $channel] = $catalog;
+            $origin = $note->origin ?? $this->origin;
             $out[] = new TypedDiagnostic(
                 $note->code,
                 Severity::from($severity),
                 Channel::from($channel),
-                $note->message ?? ParseMessages::ofFrame($note->code->value, $this->source, $note->frame, $node->type(), $note->from),
+                $note->message ?? ParseMessages::ofFrame($note->code->value, $origin->source, $note->frame, $node->type(), $note->from),
                 $paths[$node],
-                $note->range ?? $this->range($note),
+                $note->range ?? $this->range($note, $origin),
+                $origin->file,
+                includedBy: $origin->file === null ? null : $origin->includedBy,
             );
         }
 
         return $out;
     }
 
-    private function range(TypedFindingNote $note): ?ByteRange
+    private function range(TypedFindingNote $note, TypedFindingOrigin $origin): ?ByteRange
     {
+        $source = $origin->source;
         $from = $note->from;
         if ($from < 0) {
             $node = $note->frame->handle;
@@ -319,25 +435,25 @@ final class TypedFindings
             $frame = $note->frame;
 
             return $frame->start >= 0 && $frame->end >= $frame->start
-                ? new ByteRange($frame->start, $frame->end) : null;
+                ? new ByteRange($frame->start + $origin->delta, $frame->end + $origin->delta) : null;
         }
         $end = $from + 1;
         if ($note->code === DiagnosticCode::FenceTitleSyntax) {
-            $end = strpos($this->source, "\n", $from);
-            $end = $end === false ? strlen($this->source) : $end;
-            if ($end > $from && $this->source[$end - 1] === "\r") {
+            $end = strpos($source, "\n", $from);
+            $end = $end === false ? strlen($source) : $end;
+            if ($end > $from && $source[$end - 1] === "\r") {
                 $end--;
             }
             if (
                 !($note->frame->handle instanceof Node && $note->frame->handle->type() === NodeType::CodeBlock)
-                || $this->source[$from] !== "\t"
-                || ($this->source[$from - 1] ?? '') !== '`'
+                || $source[$from] !== "\t"
+                || ($source[$from - 1] ?? '') !== '`'
             ) {
-                $from += strspn($this->source, " \t", $from, $end - $from);
+                $from += strspn($source, " \t", $from, $end - $from);
             }
         }
-        if ($note->code === DiagnosticCode::FenceOpenerFallback && $this->source[$from] === '{') {
-            $close = strpos($this->source, '}', $from);
+        if ($note->code === DiagnosticCode::FenceOpenerFallback && $source[$from] === '{') {
+            $close = strpos($source, '}', $from);
             if ($close !== false) {
                 $end = $close + 1;
             }

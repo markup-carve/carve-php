@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Html\Typed\ReadonlyRenderView;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Include\TypedDependencies;
+use MarkupCarve\Carve\Include\TypedIncludeFallback;
 use MarkupCarve\Carve\Json\Envelope;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreePatch;
@@ -91,7 +92,7 @@ final class Carve
         $parse = new TypedParse($options === null
             ? self::$defaultParseOptions ??= TypedOptions::defaults()->toInternalFor(['parse', 'resolve'])
             : $options->toInternalFor(['parse', 'resolve']));
-        if ($positions && $parse->takes($source)) {
+        if ($positions && $parse->takesLayout($source)) {
             return $parse->withLayout($source);
         }
         $parsed = Engine::parseWithLayout($source, $options ?? []);
@@ -307,14 +308,11 @@ final class Carve
      */
     public static function includeDependencies(Document|string $input, ?TypedOptions $options = null): array
     {
-        if (is_string($input)) {
-            return Engine::includeDependencies($input, $options ?? []);
-        }
         $opts = $options === null
             ? self::$defaultParseOptions ??= TypedOptions::defaults()->toInternalFor(['parse', 'resolve'])
             : $options->toInternalFor(['parse', 'resolve']);
 
-        return (new TypedDependencies())->of($input, $opts->includeFile);
+        return (new TypedDependencies())->of(is_string($input) ? self::parse($input, $options, false) : $input, $opts->includeFile);
     }
 
     /**
@@ -581,7 +579,11 @@ final class Carve
             : $options->toInternalFor(['parse', 'resolve']);
         $parse = new TypedParse($opts);
         if ($parse->takes($source)) {
-            return $parse->parse($source, $positions);
+            try {
+                return $parse->parse($source, $positions);
+            } catch (TypedIncludeFallback) {
+                // An include shape the typed expander does not read yet: the engine parse below reads it.
+            }
         }
         $parsed = Engine::parseWithDiagnostics($source, $options ?? []);
         // Expanded includes are all the readonly renderer needs the engine parse for; it writes them itself.

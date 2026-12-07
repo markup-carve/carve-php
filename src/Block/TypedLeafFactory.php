@@ -62,14 +62,23 @@ final class TypedLeafFactory
 
     private TypedTableFactory $tables;
 
+    /**
+     * @param string $source
+     * @param bool $withPositions
+     * @param \MarkupCarve\Carve\Diagnostics\TypedFindings|null $findings
+     * @param \MarkupCarve\Carve\Layout\LayoutFacts|null $layout
+     * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines
+     * @param \MarkupCarve\Carve\Block\TypedPositions|null $positions Positions of an included file, in place of the source's own.
+     */
     public function __construct(
         private string $source,
         bool $withPositions = true,
         ?TypedFindings $findings = null,
         private ?LayoutFacts $layout = null,
         ?OwnLines $ownLines = null,
+        ?TypedPositions $positions = null,
     ) {
-        $this->positions = $withPositions ? new TypedPositions($source) : null;
+        $this->positions = $withPositions ? $positions ?? new TypedPositions($source) : null;
         $this->inlines = new TypedInlineFactory($source, $this->positions, $findings, $layout, $ownLines);
         $this->tables = new TypedTableFactory($this->positions, $this->inlines, $findings, $layout);
     }
