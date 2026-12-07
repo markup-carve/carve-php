@@ -19,7 +19,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 final class SpanMarks
 {
     /**
-     * @param array<string, array<array{0: array<DecodedValue>, 1: string}>> $rows The cells
+     * @param array<string, array<array{0: \MarkupCarve\Carve\Ast\Node|array<DecodedValue>, 1: string}>> $rows The cells
      *   of each changed row, by row path.
      * @param array<string> $unspelled The paths of the cells whose row span has no spelling.
      */
@@ -88,7 +88,7 @@ final class SpanMarks
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
      * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $group
      * @param string $path
-     * @param array<string, array<array{0: array<DecodedValue>, 1: string}>> $rows
+     * @param array<string, array<array{0: \MarkupCarve\Carve\Ast\Node|array<DecodedValue>, 1: string}>> $rows
      * @param array<string> $unspelled
      *
      * @return void
@@ -122,7 +122,7 @@ final class SpanMarks
      * @param array<int, array{0: string, 1: int, 2: int}> $pending
      * @param array<string> $unspelled
      *
-     * @return array<array{0: array<DecodedValue>, 1: string}>|null The cells with the
+     * @return array<array{0: \MarkupCarve\Carve\Ast\Node|array<DecodedValue>, 1: string}>|null The cells with the
      *   marks, or null where it needs none.
      */
     private static function row(NodeRead $read, Node|array $row, string $path, array &$pending, array &$unspelled): ?array
@@ -130,8 +130,7 @@ final class SpanMarks
         $out = [];
         $column = 0;
         $changed = false;
-        // The table writer takes its cells as arrays until the writer input is readonly nodes (#6658, stage W2f).
-        $children = array_filter($read->childList($row), 'is_array');
+        $children = $read->childList($row);
         $cells = array_values($children);
         $keys = array_keys($children);
         foreach ($cells as $n => $cell) {
@@ -168,11 +167,11 @@ final class SpanMarks
      * Adds the `<` marks of the cell `$cells[$n]` that the tree does not hold behind it. Returns how many it added.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
-     * @param array<int, array<DecodedValue>> $cells
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $cells
      * @param int $n
      * @param int $colspan
      * @param string $at The path of the cell.
-     * @param array<array{0: array<DecodedValue>, 1: string}> $out
+     * @param array<array{0: \MarkupCarve\Carve\Ast\Node|array<DecodedValue>, 1: string}> $out
      *
      * @return int
      */
@@ -193,7 +192,7 @@ final class SpanMarks
      * How many of the `$colspan - 1` cells behind `$cells[$at]` are its marks.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
-     * @param array<int, array<DecodedValue>> $cells
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $cells
      * @param int $at
      * @param int $colspan
      *
@@ -215,8 +214,8 @@ final class SpanMarks
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
      * @param array<int, array{0: string, 1: int, 2: int}> $pending
      * @param int $column
-     * @param array<array{0: array<DecodedValue>, 1: string}> $out
-     * @param array<DecodedValue>|null $next
+     * @param array<array{0: \MarkupCarve\Carve\Ast\Node|array<DecodedValue>, 1: string}> $out
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $next
      * @param array<string> $unspelled
      *
      * @return bool Whether a mark was added.
@@ -226,7 +225,7 @@ final class SpanMarks
         array &$pending,
         int &$column,
         array &$out,
-        ?array $next,
+        Node|array|null $next,
         array &$unspelled,
     ): bool {
         $added = false;

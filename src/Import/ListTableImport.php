@@ -196,7 +196,7 @@ final class ListTableImport
      * holds no mark of its own.
      *
      * @param array<array{type: string, rows: array<array<array<string, mixed>>>}> $grid
-     * @param array{0: array<mixed>, 1: string} $entry
+     * @param array{0: \MarkupCarve\Carve\Ast\Node|array<mixed>, 1: string} $entry
      *
      * @return array{0: array<string, mixed>, 1: string|null}
      */
@@ -205,7 +205,7 @@ final class ListTableImport
         [$cell, $path] = $entry;
         preg_match('#\A/children/(\d+)/children/(\d+)/children/(\d+)\z#', $path, $m);
         $own = $grid[(int)($m[1] ?? 0)]['rows'][(int)($m[2] ?? 0)][(int)($m[3] ?? 0)] ?? [];
-        $span = $cell['span'] ?? null;
+        $span = (new NodeRead())->span($cell);
 
         return [$own, $span === null ? null : ($span === 'colspan' ? '<' : '^')];
     }
