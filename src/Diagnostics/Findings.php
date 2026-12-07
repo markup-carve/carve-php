@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Diagnostics;
 
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Snippet\Placement;
 use SplObjectStorage;
 
 /**
@@ -62,6 +63,7 @@ final class Findings
         $out = [];
         foreach ($this->notes as [$code, $node, $file, $start, $end, $message]) {
             [$severity, $channel] = Tables::DIAGNOSTICS[$code];
+            $node = $node === null ? null : Placement::standIn($node);
             if ($start < 0 && $node !== null && $node->start >= 0) {
                 $start = $node->start;
                 $end = $node->end;
@@ -155,8 +157,8 @@ final class Findings
         while ($stack !== []) {
             [$node, $path] = array_pop($stack);
             $paths[$node] = $path;
-            foreach ($node->children ?? [] as $i => $child) {
-                $stack[] = [$child, $path . '/children/' . $i];
+            if ($node->children !== null) {
+                self::pushPathList($node->children, $path . '/children', $stack);
             }
             foreach ($node->f as $key => $value) {
                 self::pushPathValues($value, $path . '/' . $key, $stack);
@@ -181,10 +183,40 @@ final class Findings
         if (!is_array($value)) {
             return;
         }
+        if ($value !== [] && array_is_list($value) && $value[0] instanceof Node) {
+            self::pushPathList($value, $path, $stack);
+
+            return;
+        }
         foreach ($value as $key => $item) {
             if ($item instanceof Node || is_array($item)) {
                 self::pushPathValues($item, $path . '/' . $key, $stack);
             }
+        }
+    }
+
+    /**
+     * C2-A-173: a list counted as authored, where the nodes placed in place of one snippet use take one index.
+     *
+     * @param array<\MarkupCarve\Carve\Node> $list
+     * @param string $path
+     * @param array<array{0: \MarkupCarve\Carve\Node, 1: string}> $stack
+     */
+    private static function pushPathList(array $list, string $path, array &$stack): void
+    {
+        $at = -1;
+        $last = null;
+        foreach ($list as $node) {
+            $replaced = Placement::replaced($node);
+            if ($replaced === null || $replaced !== $last) {
+                $at++;
+                if ($replaced !== null) {
+                    // The use itself left the tree; a finding on a node that stands for it is placed at its index.
+                    $stack[] = [$replaced, $path . '/' . $at];
+                }
+            }
+            $last = $replaced;
+            $stack[] = [$node, $path . '/' . $at];
         }
     }
 }

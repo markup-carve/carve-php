@@ -511,8 +511,33 @@ final class Expander
     private function refuse(array &$list, int $at, Node $use, Node $authored, string $code, array $slots, ?string $message = null): void
     {
         $out = self::spelled($use);
-        $list[$at] = $out;
+        $this->place($list, $at, $use, $authored, [$out]);
         $this->losses[] = [$code, $authored->start >= 0 ? $authored : $out, $message ?? Message::fill($code, $slots)];
+    }
+
+    /**
+     * Puts `$nodes` in place of the use at `$list[$at]`. A wrapper or spelled use stands for the authored use (C2-A-173).
+     *
+     * @param array<\MarkupCarve\Carve\Node> $list
+     * @param int $at
+     * @param \MarkupCarve\Carve\Node $use
+     * @param \MarkupCarve\Carve\Node $authored
+     * @param array<\MarkupCarve\Carve\Node> $nodes
+     * @param bool $copied Whether `$nodes` are the copy itself, whose nodes already stand for the definition's.
+     *
+     * @return void
+     */
+    private function place(array &$list, int $at, Node $use, Node $authored, array $nodes, bool $copied = false): void
+    {
+        if (!$this->origins) {
+            if (!$copied) {
+                foreach ($nodes as $node) {
+                    Placement::standFor($node, $authored);
+                }
+            }
+            Placement::replace($nodes, $use);
+        }
+        array_splice($list, $at, 1, $nodes);
     }
 
     /**
@@ -597,7 +622,7 @@ final class Expander
         if ($this->roundtrip && $holder !== null) {
             $holder->layout['snippetCarrier'] = [$n, $inline ? 'inline' : 'block', $name, $include !== null];
         }
-        array_splice($list, $at, 1, $wrapper === null ? $copy : [$wrapper]);
+        $this->place($list, $at, $use, $authored, $wrapper === null ? $copy : [$wrapper], $wrapper === null);
 
         $length = $this->walkCopy($list, $at, $copy, $wrapper, $definition, $n);
         $this->origin = $outerOrigin;
@@ -761,7 +786,7 @@ final class Expander
             return true;
         }
         if ($this->reported) {
-            $list[$at] = self::spelled($use);
+            $this->place($list, $at, $use, $authored, [self::spelled($use)]);
         } else {
             $this->reported = true;
             $this->refuse($list, $at, $use, $authored, 'derived-text-budget', [], 'Wrote a snippet use as its source text: '
@@ -889,6 +914,9 @@ final class Expander
         $out->slotView = $node->slotView;
         if ($node->type === 'snippet_use') {
             $out->layout['snippetAuthoredUse'] = $node->layout['snippetAuthoredUse'] ?? $node;
+        }
+        if (!$this->origins) {
+            Placement::standFor($out, $node);
         }
         if ($node->children !== null) {
             $out->children = [];

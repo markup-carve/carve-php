@@ -72,6 +72,7 @@ use MarkupCarve\Carve\ReversiblePatch\ReversiblePatcher;
 use MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatch;
 use MarkupCarve\Carve\ReversiblePatch\TreeChangeSummary;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
+use MarkupCarve\Carve\Snippet\Placement;
 use MarkupCarve\Carve\SourcePatch\PatchApplier;
 use MarkupCarve\Carve\SourcePatch\SourcePatch;
 use MarkupCarve\Carve\SourcePatch\SourcePatcher;
@@ -331,7 +332,7 @@ final class Carve
             $entry = $log->entries[$i];
             $severity = $opts->strictLosses ? 'error' : $entry['severity'];
             $path = $entry['code'] === HeadingShift::CODE ? $shiftPath : $loss->path;
-            if ($source === null && $path !== null && $entry['field'] !== null) {
+            if ($path !== null && $entry['field'] !== null) {
                 $path .= '/' . str_replace(['~', '/'], ['~0', '~1'], $entry['field']);
             }
             $entries[] = new Diagnostic(
@@ -504,8 +505,9 @@ final class Carve
      */
     private static function renderLossRange(?string $source, array $entry): array
     {
-        $node = $entry['node'];
-        if ($source === null || $node === null || $node->start < 0) {
+        $node = $entry['node'] === null ? null : Placement::standIn($entry['node']);
+        // C2-N-063: a node of an included file is ranged in that file, by its own position, not by a search of the source.
+        if ($source === null || $node === null || $node->start < 0 || $node->file !== null) {
             return [-1, -1];
         }
         $start = $node->start;
