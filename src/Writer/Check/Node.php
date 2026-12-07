@@ -35,7 +35,7 @@ final class Node
      *
      * @var array<string, mixed>|null
      */
-    private ?array $written = null;
+    private ?array $writtenTree = null;
 
     /**
      * The readonly node a read-back view shows.
@@ -98,9 +98,19 @@ final class Node
         if (is_string($fields['type'] ?? null) && $this->kind !== null) {
             $fields['type'] = $this->kind;
         }
-        $this->written = $fields;
-        $this->value = is_string($fields['value'] ?? null) ? $fields['value'] : null;
-        $pos = TreeEncoder::offsets($fields['pos'] ?? null);
+        $this->hold($fields);
+    }
+
+    /**
+     * Holds the written array node `$node`: its value and offsets are read once.
+     *
+     * @param array<mixed> $node
+     */
+    private function hold(array $node): void
+    {
+        $this->writtenTree = $node;
+        $this->value = is_string($node['value'] ?? null) ? $node['value'] : null;
+        $pos = TreeEncoder::offsets($node['pos'] ?? null);
         if ($pos !== null) {
             [$this->start, $this->end] = $pos;
         }
@@ -139,7 +149,8 @@ final class Node
                 $slots[$name] = $list;
             }
         }
-        $mirror = new self(Kinds::name($node), $path, $node);
+        $mirror = new self(Kinds::name($node), $path);
+        $mirror->hold($node);
         $mirror->slots = self::packedSlots($slots);
 
         return $mirror;
@@ -195,6 +206,7 @@ final class Node
         $children = null;
         // Generated nodes hold public properties only, so the cast keys them by name, without access checks.
         foreach ((array)$node as $name => $field) {
+            $name = (string)$name;
             if ($field instanceof ReadonlyNode) {
                 $slots[$name] = [self::view($field, $this->prints, $name === 'caption' ? "{$this->path}/caption" : '')];
             } elseif (is_array($field) && $field !== [] && array_is_list($field) && $field[0] instanceof ReadonlyNode) {
@@ -355,13 +367,13 @@ final class Node
             return true;
         }
 
-        return $this->written !== null && array_key_exists('children', $this->written);
+        return $this->writtenTree !== null && array_key_exists('children', $this->writtenTree);
     }
 
     public function field(string $name): mixed
     {
-        if ($this->written !== null) {
-            return $this->written[$name] ?? null;
+        if ($this->writtenTree !== null) {
+            return $this->writtenTree[$name] ?? null;
         }
         if ($name !== self::ARRAY_LAST[0] && in_array($name, self::ARRAY_LAST, true)) {
             return $this->ownField($name);
@@ -405,8 +417,8 @@ final class Node
      */
     public function fieldMap(): array
     {
-        if ($this->written !== null) {
-            $fields = $this->written;
+        if ($this->writtenTree !== null) {
+            $fields = $this->writtenTree;
             foreach ($this->slotLists() as $name => $_) {
                 unset($fields[$name]);
             }
@@ -420,6 +432,7 @@ final class Node
         // A read-back gives its fields in the order of its array form, then its type, value and offsets.
         $fields = [];
         foreach ((array)$this->read as $name => $_) {
+            $name = (string)$name;
             $value = in_array($name, self::ARRAY_LAST, true) ? null : $this->field($name);
             if ($value !== null) {
                 $fields[$name] = $value;
@@ -457,8 +470,8 @@ final class Node
      */
     public function toArray(): array
     {
-        if ($this->written !== null) {
-            return $this->written;
+        if ($this->writtenTree !== null) {
+            return $this->writtenTree;
         }
         $node = $this->fieldMap();
         foreach ($this->slotLists() as $name => $list) {
