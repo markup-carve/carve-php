@@ -125,10 +125,9 @@ final class DiffNodeKeys
         if (!is_array($value)) {
             return is_scalar($value) ? $this->scalar($value) : 'n';
         }
-        $text = !$deep && ($value['type'] ?? null) === 'text';
         $out = '[';
         foreach ($value as $key => $item) {
-            if (is_string($key) && $this->skipped($key, $deep, $text)) {
+            if (is_string($key) && $this->skipped($key, $deep, false)) {
                 continue;
             }
             $out .= (is_int($key) ? 'I' . $key . ';' : $this->label($key)) . $this->value($item, $deep);
