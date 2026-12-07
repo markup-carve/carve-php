@@ -13,10 +13,18 @@ use MarkupCarve\Carve\Layout\Layout;
  * @phpstan-import-type BareRead from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type MarkedCandidate from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type MarkedBare from \MarkupCarve\Carve\Writer\WriteSession
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 trait WriteCheckInitialization
 {
+    /**
+     * The fields whose values a write does not spell as nodes.
+     *
+     * @var array<string>
+     */
+    private const NON_NODE_FIELDS = ['attrs', 'metadata', 'data', 'pos', 'segments'];
+
     /**
      * @param array<mixed> $value
      * @param string $path
@@ -59,72 +67,49 @@ trait WriteCheckInitialization
     }
 
     /**
-     * C2-W-011: a decorative image is written as `![](x)`, so the read-back to compare with holds its empty alt.
+     * C2-W-011: a decorative image is written as `![](x)`, so the read-back to compare with holds its empty alt. Null
+     * where nothing at or below `$node` changes.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     *
+     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null
      */
-    private function spellDecorative(array &$node): void
+    private function spelledDecorative(Node|array $node): Node|array|null
     {
-        if ($this->nodeRead->is($node, NodeType::Image) && ($node['decorative'] ?? null) === true && !array_key_exists('alt', $node)) {
-            unset($node['decorative']);
-            $node['alt'] = '';
+        $spelled = $this->nodeRead->is($node, NodeType::Image) && $this->nodeRead->bool($node, 'decorative') === true
+            && !$this->nodeRead->has($node, 'alt');
+        if ($spelled) {
+            $node = $this->nodeRead->with($this->nodeRead->without($node, 'decorative'), ['alt' => '']);
         }
-        foreach ($node as $slot => &$value) {
-            if (is_array($value) && !in_array($slot, ['attrs', 'metadata', 'data', 'pos', 'segments'], true)) {
-                $this->spellDecorative($value);
-            }
-        }
-        unset($value);
+
+        return $this->nodeRead->withEachNode($node, $this->spelledDecorative(...), self::NON_NODE_FIELDS)
+            ?? ($spelled ? $node : null);
     }
 
     /**
-     * Change only a tree with a reported value. The writer's other attribute paths then share the same spelling.
+     * A space for the line feed of each attribute value at or below `$node`; null where there is none. Only a tree with
+     * a reported value changes, so the writer's other attribute paths share the same spelling.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     *
+     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null
      */
-    private function spellAttributeValues(array &$node): void
+    private function spelledAttributeValues(Node|array $node): Node|array|null
     {
-        $attrs = $node['attrs'] ?? null;
-        if (is_array($attrs) && is_array($attrs['keyValues'] ?? null)) {
-            foreach ($attrs['keyValues'] as &$pair) {
-                if (
-                    is_array($pair) && is_string($pair[0] ?? null) && BraceBlock::isKey($pair[0])
-                    && is_string($pair[1] ?? null) && str_contains($pair[1], "\n")
-                ) {
-                    $pair[1] = str_replace("\n", ' ', $pair[1]);
-                }
+        $pairs = $this->nodeRead->keyValues($node);
+        $spelled = false;
+        foreach ($pairs as $at => [$key, $value]) {
+            if (BraceBlock::isKey($key) && str_contains($value, "\n")) {
+                $pairs[$at][1] = str_replace("\n", ' ', $value);
+                $spelled = true;
             }
-            unset($pair);
-            $node['attrs'] = $attrs;
         }
-        foreach ($node as $slot => &$value) {
-            if (
-                in_array($slot, ['attrs', 'metadata', 'data', 'pos', 'segments'], true)
-                || ($this->nodeRead->is($node, NodeType::IncludeNode) && $slot === 'children') || !is_array($value)
-            ) {
-                continue;
-            }
-            $this->spellAttributeSlotValues($value);
+        if ($spelled) {
+            $node = $this->nodeRead->withKeyValues($node, $pairs);
         }
-        unset($value);
-    }
+        $skip = $this->nodeRead->is($node, NodeType::IncludeNode) ? [...self::NON_NODE_FIELDS, 'children'] : self::NON_NODE_FIELDS;
 
-    /**
-     * @param array<mixed> $value
-     */
-    private function spellAttributeSlotValues(array &$value): void
-    {
-        if ($this->nodeRead->kind($value) instanceof NodeType) {
-            $this->spellAttributeValues($value);
-
-            return;
-        }
-        foreach ($value as &$part) {
-            if (is_array($part)) {
-                $this->spellAttributeSlotValues($part);
-            }
-        }
-        unset($part);
+        return $this->nodeRead->withEachNode($node, $this->spelledAttributeValues(...), $skip) ?? ($spelled ? $node : null);
     }
 
     /**

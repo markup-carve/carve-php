@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -19,11 +20,18 @@ use PHPUnit\Framework\TestCase;
 use Throwable;
 
 /**
- * The writer's tree edits copy a readonly tree as they copy the array form (#6658, stage W4): the flattened slots and
- * the trimmed line ends of every tree the clause cases write.
+ * The writer's tree edits copy a readonly tree as they copy the array form (#6658, stage W4): the flattened slots, the
+ * trimmed line ends and an edit of every node, for every tree the clause cases write.
  */
 final class ReadonlyPathCopiesTest extends TestCase
 {
+    /**
+     * The fields that hold value objects on a readonly node.
+     *
+     * @var array<string>
+     */
+    private const VALUE_FIELDS = ['attrs', 'metadata', 'data', 'pos', 'segments'];
+
     /**
      * @return array<string, array{string}>
      */
@@ -72,6 +80,30 @@ final class ReadonlyPathCopiesTest extends TestCase
         $this->assertInstanceOf(Document::class, $readonly);
         $this->assertSame($array, self::arrays($readonly));
         $this->assertSame($arrayRemoved, $readonlyRemoved);
+    }
+
+    #[DataProvider('trees')]
+    public function testEachNodeEditCopiesBothForms(string $json): void
+    {
+        $document = Carve::decodeTree($json);
+        $read = new NodeRead();
+        $edit = function (Node|array $node) use ($read, &$edit): Node|array|null {
+            $node = $read->is($node, NodeType::Text) ? $read->withValue($node, $read->value($node) . '!') : $node;
+            $pairs = $read->keyValues($node);
+            if ($pairs !== []) {
+                $node = $read->withKeyValues($node, array_map(static fn (array $pair): array => [$pair[0], $pair[1] . '!'], $pairs));
+            }
+
+            return $read->withEachNode($node, $edit, self::VALUE_FIELDS) ?? $node;
+        };
+        $array = $read->withEachNode(self::arrays($document), $edit, self::VALUE_FIELDS);
+        $readonly = $read->withEachNode($document, $edit, self::VALUE_FIELDS);
+
+        $this->assertSame($array === null, $readonly === null);
+        if ($array !== null && $readonly !== null) {
+            $this->assertInstanceOf(Document::class, $readonly);
+            $this->assertSame($array, self::arrays($readonly));
+        }
     }
 
     public function testTheBuiltTreeIsFlattenedAndTrimmed(): void
