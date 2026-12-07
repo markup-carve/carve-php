@@ -205,7 +205,7 @@ final class GfmReferences
      * Nested dialect content shares the document's definitions, but has no definition lines of its own. Preserve the
      * reference carriers in that content without replacing the outer document's definition list.
      */
-    public static function markNested(DocumentParsedEvent $event): void
+    public static function markNested(DocumentParsedEvent $event, ?self $outer = null): void
     {
         $policy = Options::from([]);
         $inCell = false;
@@ -219,6 +219,9 @@ final class GfmReferences
             $reference = $node->data->get('reference', null);
             if (!$reference instanceof ReferenceInterface || !UrlPolicy::passes($reference->getDestination(), $policy)) {
                 continue;
+            }
+            if ($outer !== null && isset($outer->emptyTitles[spl_object_id($reference)])) {
+                $node->data->set('attributes/title', '');
             }
             $key = self::spellableKey(Chars::fold(self::decoded($reference->getLabel())));
             if (!self::spellable($key, $reference->getDestination(), $reference->getTitle()) || ($inCell && str_contains($key, '|'))) {

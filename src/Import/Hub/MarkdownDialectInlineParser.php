@@ -252,6 +252,7 @@ final class MarkdownDialectInlineParser implements InlineParserInterface
             abbreviations: $this->gfm,
             references: $context->getReferenceMap(),
             footnoteLabels: $this->gfm ? $this->footnotes->labelsFor($context->getContainer()) : [],
+            outerReferences: $this->references,
         );
         if (preg_match('/\A<p>(.*)<\/p>\s*\z/s', $html, $match) === 1) {
             return $this->inlineCache[$body] = [$match[1], $sink->assessments];
