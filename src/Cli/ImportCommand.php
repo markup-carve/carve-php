@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HubImporter;
 use MarkupCarve\Carve\Import\ImportInputError;
@@ -105,12 +107,13 @@ final class ImportCommand
         if ($from === null || count($files) > 1) {
             return self::fail($err, 'usage', 'import requires --from=markdown|gfm|djot|html and at most one file', 2);
         }
-        if ($from !== 'html' && !in_array($from, HubImporter::FORMATS, true)) {
+        $format = ImportFormat::tryFrom($from);
+        if ($format === null) {
             return self::fail($err, 'usage', 'import requires --from=markdown|gfm|djot|html and at most one file', 2);
         }
         if ($directory !== null) {
             if (
-                $from !== 'gfm' || $output === null || $files !== []
+                $format !== ImportFormat::Gfm || $output === null || $files !== []
                 || $options !== ['rawHtml' => false]
             ) {
                 return self::fail($err, 'usage', 'directory import requires --from gfm --directory SOURCE --output TARGET', 2);
@@ -137,7 +140,7 @@ final class ImportCommand
         }
         try {
             // carve-php#5965: the command line writes only the source, so it skips the tree check the library keeps.
-            $result = self::importInput($html, $from, $options);
+            $result = self::importInput($html, $format, $options);
         } catch (OptionError $e) {
             return self::fail($err, 'usage', $e->getMessage(), 2);
         } catch (ImportInputError $e) {
@@ -150,9 +153,14 @@ final class ImportCommand
         return self::finish($result, $options, $display, [$from, $html], $output, $report, $out, $err);
     }
 
+    private static function markdownFamily(ImportFormat $format): bool
+    {
+        return $format === ImportFormat::Markdown || $format === ImportFormat::Gfm;
+    }
+
     /**
      * @param string $input
-     * @param string $from
+     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $from
      * @param array<string, mixed> $options
      *
      * @throws \MarkupCarve\Carve\OptionError
@@ -161,13 +169,13 @@ final class ImportCommand
      *
      * @return \MarkupCarve\Carve\Import\ImportResult
      */
-    private static function importInput(string $input, string $from, array &$options): ImportResult
+    private static function importInput(string $input, ImportFormat $from, array &$options): ImportResult
     {
         $math = array_key_exists('math', $options) ? $options['math'] : false;
         if (!is_bool($math)) {
             throw new OptionError('option math: not a boolean');
         }
-        if (array_key_exists('math', $options) && !in_array($from, ['markdown', 'gfm'], true)) {
+        if (array_key_exists('math', $options) && !self::markdownFamily($from)) {
             throw new OptionError('option math: Markdown or GFM only');
         }
         unset($options['math']);
@@ -175,20 +183,20 @@ final class ImportCommand
         if (!is_bool($highlight)) {
             throw new OptionError('option highlight: not a boolean');
         }
-        if (array_key_exists('highlight', $options) && !in_array($from, ['markdown', 'gfm'], true)) {
+        if (array_key_exists('highlight', $options) && !self::markdownFamily($from)) {
             throw new OptionError('option highlight: Markdown or GFM only');
         }
         unset($options['highlight']);
-        $abbreviations = $options['abbreviations'] ?? $from === 'gfm';
+        $abbreviations = $options['abbreviations'] ?? $from === ImportFormat::Gfm;
         if (!is_bool($abbreviations)) {
             throw new OptionError('option abbreviations: not a boolean');
         }
-        if ($abbreviations && !in_array($from, ['markdown', 'gfm'], true)) {
+        if ($abbreviations && !self::markdownFamily($from)) {
             throw new OptionError('option abbreviations: Markdown or GFM only');
         }
         unset($options['abbreviations']);
 
-        return $from === 'html'
+        return $from === ImportFormat::Html
             ? HtmlImporter::import($input, $options, checksTree: false)
             : HubImporter::import(
                 $input,
@@ -275,7 +283,7 @@ final class ImportCommand
         $entries = [];
         $position = ['offset' => 0, 'line' => 1, 'column' => 1];
         foreach ($result->diagnostics as $entry) {
-            if ($entry->channel === 'import-assessment') {
+            if ($entry->channel === Channel::ImportAssessment->value) {
                 continue;
             }
             $data = $entry->toArray();
@@ -317,7 +325,7 @@ final class ImportCommand
     {
         $position = ['offset' => 0, 'line' => 1, 'column' => 1];
         foreach ($result->diagnostics as $entry) {
-            if ($entry->channel === 'import-assessment') {
+            if ($entry->channel === Channel::ImportAssessment->value) {
                 continue;
             }
             $where = $display;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Slug;
@@ -126,7 +127,7 @@ final class IndexTerms
             }
             $slots = is_array($node->f['slots'] ?? null) ? $node->f['slots'] : [];
             $term = PlainText::nodes($slots['term'] ?? []);
-            $slug = Slug::of(PlainText::of($term), 'lower');
+            $slug = Slug::of(PlainText::of($term), HeadingIds::Lower);
             $entries[$slug] ??= ['display' => Apparatus::coreInlines($term), 'ids' => []];
             $id = Apparatus::freshId('idx-' . $slug . '-' . (count($entries[$slug]['ids']) + 1), $taken);
             $entries[$slug]['ids'][] = $id;

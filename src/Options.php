@@ -5,10 +5,18 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve;
 
 use Closure;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Extension\TypedCallbacks;
+use MarkupCarve\Carve\Generated\Option\Adapter;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
+use MarkupCarve\Carve\Generated\Option\RenderMode;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Generated\Option\RuleState;
+use MarkupCarve\Carve\Generated\Option\SoftBreak;
+use MarkupCarve\Carve\Generated\Option\StandardRenderer;
 use MarkupCarve\Carve\Generated\Tables;
 
 /**
@@ -27,16 +35,16 @@ final class Options
         'idPrefix' => ['type' => 'string', 'readBy' => ['render']],
     ];
 
+    public HeadingIds $headingIds = HeadingIds::KeepCase;
+
     /**
-     * @var array<string, mixed>
+     * Keep the heading ids a resolved tree holds instead of generating them under `headingIds`, as an export does.
      */
-    public array $values = [];
+    public bool $parseIds = false;
 
-    public string $headingIds = 'keep-case';
+    public RenderMode $mode = RenderMode::Interactive;
 
-    public string $mode = 'interactive';
-
-    public string $profile = 'full';
+    public RenderProfile $profile = RenderProfile::Full;
 
     public bool $rawHtml = false;
 
@@ -47,7 +55,7 @@ final class Options
     /**
      * C2-M-102: the editor that wrote the imported HTML.
      */
-    public string $adapter = 'generic';
+    public Adapter $adapter = Adapter::Generic;
 
     /**
      * C2-M-112: a table with a cell of blocks is imported as a list table.
@@ -66,7 +74,7 @@ final class Options
     public array $rendered = [];
 
     /**
-     * @var array<string, \Closure|string|array{standard: array<string, string>}>
+     * @var array<string, \Closure|\MarkupCarve\Carve\Generated\Option\StandardRenderer>
      */
     private array $rendererOptions = [];
 
@@ -163,7 +171,7 @@ final class Options
 
     public int $includeDiagnostics = Tables::INCLUDE_DIAGNOSTICS;
 
-    public string $softBreak = 'newline';
+    public SoftBreak $softBreak = SoftBreak::Newline;
 
     /**
      * C2-H-204: the allowed render-loss codes.
@@ -202,9 +210,6 @@ final class Options
     public static function from(array $options, ?array $stages = null): self
     {
         $o = new self();
-        foreach (Tables::OPTIONS as $name => $spec) {
-            $o->values[$name] = $spec['default'];
-        }
         foreach (Tables::OPTIONS['labels']['default'] as $k => $v) {
             $o->labels[$k] = $v;
         }
@@ -235,16 +240,18 @@ final class Options
     {
         $row = $this->rendererOptions === [] ? null : Standard::row($extension->name);
         $renderer = $this->rendererOptions[$extension->name] ?? ($row === null ? null : $this->rendererOptions[$row] ?? null);
-        if ($extension->quotes !== null && is_array($renderer)) {
-            $this->quotes = self::quotesOf(SmartQuotes::bundle($renderer['standard']['locale'] ?? 'en')->definitions()[0]);
+        if ($renderer instanceof StandardRenderer) {
+            if ($extension->quotes !== null && !self::plain($renderer)) {
+                $bundle = $renderer->locale === null ? SmartQuotes::bundle() : SmartQuotes::bundle($renderer->locale);
+                $this->quotes = self::quotesOf($bundle->definitions()[0]);
 
-            return;
+                return;
+            }
+            $renderer = $renderer->mode === null
+                ? Standard::renderer($extension->name, $this->mode)
+                : Standard::renderer($extension->name, $this->mode, $renderer->mode);
         }
-        if ($renderer === 'standard' || is_array($renderer)) {
-            $standardMode = is_array($renderer) ? $renderer['standard']['mode'] ?? 'css' : 'css';
-            $renderer = Standard::renderer($extension->name, $this->mode, $standardMode);
-        }
-        $renderer ??= $this->mode === 'static' ? $extension->buildTimeRenderer : $extension->renderer;
+        $renderer ??= $this->mode === RenderMode::Static ? $extension->buildTimeRenderer : $extension->renderer;
         if ($renderer instanceof Closure) {
             $this->rendered[$extension->name . "\0" . $extension->version] = $renderer;
         }
@@ -302,7 +309,6 @@ final class Options
             if (!is_bool($value)) {
                 throw new OptionError('option ' . $name . ': not a boolean');
             }
-            $this->values[$name] = $value;
             $this->setBoolean($name, $value);
 
             return;
@@ -311,12 +317,10 @@ final class Options
             if (!is_string($value) || !in_array($value, (array)$spec['values'], true)) {
                 throw new OptionError('option ' . $name . ': bad value');
             }
-            $this->values[$name] = $value;
             $this->setEnum($name, $value);
 
             return;
         }
-        $this->values[$name] = $value;
         match ($name) {
             'labels' => $this->labels = array_merge($this->labels, self::stringMap($name, $value)),
             'symbols' => $this->symbols = self::stringMap($name, $value),
@@ -409,11 +413,11 @@ final class Options
     private function setEnum(string $name, string $value): void
     {
         match ($name) {
-            'adapter' => $this->adapter = $value,
-            'headingIds' => $this->headingIds = $value,
-            'mode' => $this->mode = $value,
-            'softBreak' => $this->softBreak = $value,
-            default => $this->profile = $value,
+            'adapter' => $this->adapter = Adapter::from($value),
+            'headingIds' => $this->headingIds = HeadingIds::from($value),
+            'mode' => $this->mode = RenderMode::from($value),
+            'softBreak' => $this->softBreak = SoftBreak::from($value),
+            default => $this->profile = RenderProfile::from($value),
         };
     }
 
@@ -454,7 +458,7 @@ final class Options
             throw new OptionError('option rules: not a map');
         }
         foreach ($value as $v) {
-            if (!is_bool($v) && $v !== 'on' && $v !== 'off') {
+            if (!is_bool($v) && (!is_string($v) || RuleState::tryFrom($v) === null)) {
                 throw new OptionError('option rules: a rule is on or off');
             }
         }
@@ -476,7 +480,7 @@ final class Options
         }
         $this->allowLosses = [];
         foreach ($value as $code) {
-            if (!is_string($code) || (Tables::DIAGNOSTICS[$code][1] ?? null) !== 'render-loss') {
+            if (!is_string($code) || (Tables::DIAGNOSTICS[$code][1] ?? null) !== Channel::RenderLoss->value) {
                 throw new OptionError('option allowLosses: ' . json_encode($code) . ' is no render-loss code');
             }
             $this->allowLosses[$code] = true;
@@ -560,7 +564,7 @@ final class Options
                 continue;
             }
             if ($renderer === 'standard' && (Standard::rendered($name) || Standard::definitions($name) !== null)) {
-                $validated[$name] = $renderer;
+                $validated[$name] = new StandardRenderer();
 
                 continue;
             }
@@ -574,7 +578,8 @@ final class Options
             ) {
                 throw new OptionError('option renderers: invalid renderer ' . (string)$name);
             }
-            $validated[$name] = ['standard' => [$option[0] => $renderer['standard'][$option[0]]]];
+            $setting = $renderer['standard'][$option[0]];
+            $validated[$name] = $option[0] === 'mode' ? new StandardRenderer(mode: $setting) : new StandardRenderer(locale: $setting);
         }
         $this->rendererOptions = $validated + self::registeredRenderers($validated);
     }
@@ -582,25 +587,33 @@ final class Options
     /**
      * C2-X-072: a row that registers others, as `carve.glossary` does `carve.term`, gives each its standard renderer.
      *
-     * @param array<string, mixed> $renderers
+     * @param array<string, \Closure|\MarkupCarve\Carve\Generated\Option\StandardRenderer> $renderers
      *
-     * @return array<string, string>
+     * @return array<string, \MarkupCarve\Carve\Generated\Option\StandardRenderer>
      */
     private static function registeredRenderers(array $renderers): array
     {
         $registered = [];
         foreach ($renderers as $name => $renderer) {
-            if ($renderer !== 'standard') {
+            if (!$renderer instanceof StandardRenderer || !self::plain($renderer)) {
                 continue;
             }
             foreach (Standard::definitions($name) ?? [] as $definition) {
-                if (Standard::renderer($definition->name, 'interactive') !== null) {
-                    $registered[$definition->name] = 'standard';
+                if (Standard::renderer($definition->name, RenderMode::Interactive) !== null) {
+                    $registered[$definition->name] = $renderer;
                 }
             }
         }
 
         return $registered;
+    }
+
+    /**
+     * Whether `$renderer` is the bare `'standard'`, without a mode or locale.
+     */
+    private static function plain(StandardRenderer $renderer): bool
+    {
+        return $renderer->mode === null && $renderer->locale === null;
     }
 
     /**

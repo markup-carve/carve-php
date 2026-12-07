@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use JsonException;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
@@ -157,7 +158,7 @@ final class TreeMigration
         $this->losses[] = [
             'code' => 'migration-loss',
             'severity' => 'warning',
-            'channel' => 'render-loss',
+            'channel' => Channel::RenderLoss->value,
             'path' => $path,
             'message' => $message,
         ];
@@ -241,7 +242,7 @@ final class TreeMigration
             $diagnostics[] = [
                 'code' => 'migration-loss',
                 'severity' => 'warning',
-                'channel' => 'render-loss',
+                'channel' => Channel::RenderLoss->value,
                 'path' => $path . '/pos',
                 'message' => $offsets === null
                     ? 'positions dropped: 0.1 offsets count code points and no source was given to count bytes'

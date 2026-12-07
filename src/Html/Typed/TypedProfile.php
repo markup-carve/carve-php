@@ -130,9 +130,9 @@ final class TypedProfile
      */
     private array $degraded = [];
 
-    public function __construct(public readonly string $name)
+    public function __construct(public readonly RenderProfile $name)
     {
-        $spec = Tables::PROFILES[$name] ?? [];
+        $spec = Tables::PROFILES[$name->value];
         if (isset($spec['allowed_block'])) {
             $this->allowedBlock = array_fill_keys($spec['allowed_block'], true);
         }
@@ -146,7 +146,7 @@ final class TypedProfile
         $this->rel = $spec['link_rel'] ?? [];
         $this->links = $this->allowsInlineType(NodeType::Link->value);
         $this->headings = $this->allowsBlockType(NodeType::Heading->value);
-        $this->deniedLinksAsText = $name === RenderProfile::Comment->value;
+        $this->deniedLinksAsText = $name === RenderProfile::Comment;
         $parts = [
             $this->allowsInlineType(NodeType::FootnoteRef->value),
             $this->allowsInlineType(NodeType::InlineFootnote->value),

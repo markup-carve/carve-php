@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Import;
 use Error;
 use Exception;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Generated\Option\Adapter;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\Hub\AlertQuotes;
 use MarkupCarve\Carve\Import\Hub\DjotCommentSpaces;
 use MarkupCarve\Carve\Import\Hub\DjotHtml;
@@ -33,20 +35,16 @@ use MarkupCarve\Carve\OptionError;
 final class HubImporter
 {
     /**
-     * @var array<string>
+     * The optional Composer package and class each format renders HTML with.
+     *
+     * @var array{0: string, 1: string}
      */
-    public const FORMATS = ['markdown', 'gfm', 'djot'];
+    private const COMMONMARK = ['league/commonmark', 'League\\CommonMark\\Environment\\Environment'];
 
     /**
-     * The optional Composer package each format renders HTML with.
-     *
-     * @var array<string, array{0: string, 1: string}>
+     * @var array{0: string, 1: string}
      */
-    private const LIBRARIES = [
-        'markdown' => ['league/commonmark', 'League\\CommonMark\\Environment\\Environment'],
-        'gfm' => ['league/commonmark', 'League\\CommonMark\\Environment\\Environment'],
-        'djot' => ['php-collective/djot', 'Djot\\DjotConverter'],
-    ];
+    private const DJOT = ['php-collective/djot', 'Djot\\DjotConverter'];
 
     /**
      * @var array<string, string>
@@ -67,7 +65,7 @@ final class HubImporter
 
     /**
      * @param string $input
-     * @param string $format `markdown`, `gfm` or `djot`.
+     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $format Markdown, GFM or Djot.
      * @param array<string, mixed> $options `strictLosses` (C2-M-082), `allowLosses` and `maxLosses` (C2-H-204, C2-H-205).
      * @param bool $checksTree Internal: as `HtmlImporter::import()`.
      * @param bool $math Enable dollar math for Markdown/GFM.
@@ -85,7 +83,7 @@ final class HubImporter
      */
     public static function import(
         string $input,
-        string $format,
+        ImportFormat $format,
         array $options = [],
         bool $checksTree = true,
         bool $math = false,
@@ -97,7 +95,7 @@ final class HubImporter
         ?bool $abbreviations = null,
     ): ImportResult {
         // C2-M-102: an editor adapter reads HTML only.
-        if (($options['adapter'] ?? 'generic') !== 'generic') {
+        if (($options['adapter'] ?? Adapter::Generic->value) !== Adapter::Generic->value) {
             throw new OptionError('option adapter: HTML only');
         }
         if (($options['listTable'] ?? false) === true) {
@@ -105,7 +103,7 @@ final class HubImporter
         }
         self::requireLibrary($format);
         // The Djot library breaks lines at LF and CRLF only; a lone CR becomes LF as in 0.1, keeping every offset.
-        if ($format === 'djot' && str_contains($input, "\r")) {
+        if ($format === ImportFormat::Djot && str_contains($input, "\r")) {
             $input = (string)preg_replace('/\r(?!\n)/', "\n", $input);
         }
         $sink = new Sink();
@@ -113,26 +111,26 @@ final class HubImporter
         $assessments = [];
         $carrierState = ['fields' => [], 'hasRaw' => true, 'lists' => []];
         try {
-            $html = $format === 'djot'
+            $html = $format === ImportFormat::Djot
                 ? DjotHtml::html($input, $sink)
                 : MarkdownHtml::html(
                     $input,
-                    $format === 'gfm',
+                    $format === ImportFormat::Gfm,
                     $sink,
                     $math,
                     $highlight,
                     $fencedDivs,
                     $attributes,
                     $inlineFootnotes,
-                    $abbreviations ?? $format === 'gfm',
+                    $abbreviations ?? $format === ImportFormat::Gfm,
                 );
         } catch (Exception|Error $e) {
-            throw new ImportInputError($format . ': ' . $e->getMessage(), 0, $e);
+            throw new ImportInputError($format->value . ': ' . $e->getMessage(), 0, $e);
         }
-        if ($format === 'gfm' && ($abbreviations ?? true)) {
+        if ($format === ImportFormat::Gfm && ($abbreviations ?? true)) {
             $html = GfmAbbreviations::tags($html);
         }
-        $hasAbbreviations = ($abbreviations ?? $format === 'gfm') && str_contains($html, 'data-carve-abbreviations');
+        $hasAbbreviations = ($abbreviations ?? $format === ImportFormat::Gfm) && str_contains($html, 'data-carve-abbreviations');
         // The library trees are cyclic; left to the collector they tax whatever the host runs next.
         gc_collect_cycles();
         $options = ['rawHtml' => true] + array_intersect_key($options, array_flip(['strictLosses', 'allowLosses', 'maxLosses']));
@@ -176,8 +174,8 @@ final class HubImporter
             },
             checksTree: $checksTree,
             gfmAbbreviationWords: $hasAbbreviations,
-            markdownEdges: $format !== 'djot',
-            djotTerminalBreak: $format === 'djot',
+            markdownEdges: $format !== ImportFormat::Djot,
+            djotTerminalBreak: $format === ImportFormat::Djot,
             commentEmptyTerms: true,
             djotImageAlt: $sink->djotAltCarrier,
             sourceForms: true,
@@ -204,7 +202,7 @@ final class HubImporter
      * The hub's own steps on the parsed HTML, before the HTML importer reads it.
      *
      * @param \MarkupCarve\Carve\Import\HtmlNode $root
-     * @param string $format
+     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $format
      * @param bool $fencedDivs
      * @param bool $attributes
      * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
@@ -214,7 +212,7 @@ final class HubImporter
      */
     private static function prepareRoot(
         HtmlNode $root,
-        string $format,
+        ImportFormat $format,
         bool $fencedDivs,
         bool $attributes,
         Sink $sink,
@@ -230,7 +228,7 @@ final class HubImporter
         if ($fencedDivs || $attributes) {
             MarkdownDialect::prepare($root, $sink->markdownBody, $fencedDivs, $attributes);
         }
-        if ($format === 'gfm') {
+        if ($format === ImportFormat::Gfm) {
             self::looseTaskBoxes($root);
             self::githubAlerts($root);
         }
@@ -243,7 +241,7 @@ final class HubImporter
      *
      * @param array<mixed> $children
      * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
-     * @param string $format
+     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $format
      * @param bool $math
      * @param bool $hasAbbreviations
      * @param array<string>|null $headingIds
@@ -256,7 +254,7 @@ final class HubImporter
     private static function finishChildren(
         array $children,
         Sink $sink,
-        string $format,
+        ImportFormat $format,
         bool $math,
         bool $hasAbbreviations,
         ?array $headingIds,
@@ -267,26 +265,26 @@ final class HubImporter
         $lead = $sink->frontmatterFormat === null ? []
             : [['type' => 'frontmatter', 'format' => $sink->frontmatterFormat, 'value' => $sink->frontmatter]];
         $children = self::fillBodies($children, $format, $sink, $math);
-        if ($format === 'djot' && $sink->djotNotePositions !== []) {
+        if ($format === ImportFormat::Djot && $sink->djotNotePositions !== []) {
             $children = self::placeDjotNotes($children, $sink->djotNotePositions);
         }
-        $comments = $format === 'gfm' && !$carriersOnly && str_contains($input, '<!--');
+        $comments = $format === ImportFormat::Gfm && !$carriersOnly && str_contains($input, '<!--');
         $children = array_merge(
             $lead,
             $carriersOnly || ($sink->raw === [] && !$comments)
-                ? $children : self::restoreRaw($children, $sink->raw, $format === 'gfm'),
+                ? $children : self::restoreRaw($children, $sink->raw, $format === ImportFormat::Gfm),
         );
         if ($comments) {
             $children = GfmComments::attachToLists(GfmComments::splitLines($children));
         }
-        if ($format === 'gfm') {
+        if ($format === ImportFormat::Gfm) {
             if ($sink->noteLabels !== []) {
                 // carve#7172: each note and reference takes its definition's label as written, not the lower-cased id.
                 NoteKeys::rename($children, $sink->noteLabels);
             }
             $children = GfmReferences::restore($children, $sink);
             $children = HeadingFragmentFixup::apply($children, $fixups);
-        } elseif ($format === 'markdown') {
+        } elseif ($format === ImportFormat::Markdown) {
             $children = GfmReferences::restore($children, $sink);
         }
         if ($headingIds !== null) {
@@ -396,17 +394,21 @@ final class HubImporter
     }
 
     /**
-     * @param string $format `markdown`, `gfm` or `djot`.
+     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $format
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError When the library of the format is not installed.
      *
      * @return void
      */
-    public static function requireLibrary(string $format): void
+    public static function requireLibrary(ImportFormat $format): void
     {
-        [$package, $class] = self::LIBRARIES[$format] ?? ['', ''];
+        [$package, $class] = match ($format) {
+            ImportFormat::Markdown, ImportFormat::Gfm => self::COMMONMARK,
+            ImportFormat::Djot => self::DJOT,
+            ImportFormat::Html => ['', ''],
+        };
         if ($class !== '' && !class_exists($class)) {
-            throw new ImportInputError($format . ' import requires the ' . $package . ' package: composer require ' . $package);
+            throw new ImportInputError($format->value . ' import requires the ' . $package . ' package: composer require ' . $package);
         }
     }
 
@@ -575,15 +577,15 @@ final class HubImporter
 
     /**
      * @param array<mixed> $children
-     * @param string $format
+     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $format
      * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
      * @param bool $math
      *
      * @return array<mixed>
      */
-    private static function fillBodies(array $children, string $format, Sink $sink, bool $math): array
+    private static function fillBodies(array $children, ImportFormat $format, Sink $sink, bool $math): array
     {
-        $children = self::commentEmptyBodies($children, $format === 'djot' ? self::DJOT_EMPTY_BODIES : self::EMPTY_BODIES);
+        $children = self::commentEmptyBodies($children, $format === ImportFormat::Djot ? self::DJOT_EMPTY_BODIES : self::EMPTY_BODIES);
         if ($math) {
             $children = self::separateMathFromCode($children);
         }
@@ -789,14 +791,14 @@ final class HubImporter
      * intermediate HTML.
      *
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
-     * @param string $format
+     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $format
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private static function withoutHtmlRanges(array $diagnostics, string $format): array
+    private static function withoutHtmlRanges(array $diagnostics, ImportFormat $format): array
     {
         // Djot itself reads a line break in an attribute value as a space.
-        $authored = $format !== 'djot';
+        $authored = $format !== ImportFormat::Djot;
         $out = [];
         foreach ($diagnostics as $d) {
             if ($d->code === 'import-whitespace-normalized' && !($authored && str_starts_with($d->message, Attrs::VALUE_REPORT))) {

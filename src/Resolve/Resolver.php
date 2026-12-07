@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Extension\ClaimedFence;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
@@ -40,16 +41,9 @@ final class Resolver
     public const STAGES = ['referenceResolution', 'tableAlignment'];
 
     /**
-     * The `headingIds` value an export resolves with: keep the heading ids a resolved tree holds.
-     *
-     * @var string
-     */
-    public const PARSE_IDS = 'parse';
-
-    /**
      * The `headingIds` value each tree was last resolved with, which its `generatedId` fields carry.
      *
-     * @var \WeakMap<\MarkupCarve\Carve\Node, string>|null
+     * @var \WeakMap<\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Generated\Option\HeadingIds>|null
      */
     private static ?WeakMap $resolvedHeadingIds = null;
 
@@ -246,9 +240,9 @@ final class Resolver
     /**
      * @param \MarkupCarve\Carve\Node $doc
      *
-     * @return string|null The `headingIds` value `$doc` was last resolved with.
+     * @return \MarkupCarve\Carve\Generated\Option\HeadingIds|null The `headingIds` value `$doc` was last resolved with.
      */
-    public static function resolvedHeadingIds(Node $doc): ?string
+    public static function resolvedHeadingIds(Node $doc): ?HeadingIds
     {
         return self::$resolvedHeadingIds[$doc] ?? null;
     }
@@ -313,7 +307,7 @@ final class Resolver
         gc_disable();
         try {
             Walk::$rendered = $opts->rendered;
-            if ($opts->headingIds !== self::PARSE_IDS) {
+            if (!$opts->parseIds) {
                 self::$resolvedHeadingIds ??= new WeakMap();
                 self::$resolvedHeadingIds[$doc] = $opts->headingIds;
             }
@@ -800,7 +794,7 @@ final class Resolver
 
     private function listHeading(Node $node, int $i): void
     {
-        if ($this->o->headingIds !== self::PARSE_IDS) {
+        if (!$this->o->parseIds) {
             unset($node->f['generatedId']);
         }
         $this->headings[] = $i;
@@ -838,10 +832,10 @@ final class Resolver
      */
     private function headingIdsIn(int $at, int $to): void
     {
-        if ($this->o->headingIds === 'off') {
+        $parse = $this->o->parseIds;
+        if (!$parse && $this->o->headingIds === HeadingIds::Off) {
             return;
         }
-        $parse = $this->o->headingIds === self::PARSE_IDS;
         $published = $this->published;
         $list = $this->headings;
         $count = count($list);

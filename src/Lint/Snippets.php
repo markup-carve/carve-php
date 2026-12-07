@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Lint;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Snippet\Expander;
 use MarkupCarve\Carve\Snippet\Syntax;
@@ -68,7 +69,7 @@ final class Snippets
                 }
             }
         }
-        if (($options['headingIds'] ?? 'keep-case') !== 'off' && str_contains($source, '{{')) {
+        if (($options['headingIds'] ?? HeadingIds::KeepCase->value) !== HeadingIds::Off->value && str_contains($source, '{{')) {
             self::headingIds($document, '', $out);
         }
 

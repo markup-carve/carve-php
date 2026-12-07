@@ -172,7 +172,7 @@ final class TypedMarkdownExport
      */
     private function profile(Document $doc): void
     {
-        if ($this->o->profile === RenderProfile::Full->value) {
+        if ($this->o->profile === RenderProfile::Full) {
             return;
         }
         $this->profile = new TypedMarkdownProfile($this->o->profile, $this->o, $doc, $this->leaves, $this->run->nodes, $this->run->losses);

@@ -14,7 +14,7 @@ final class TypedOptionSelectionTest extends TestCase
 {
     public function testAnOmittedOptionIsNotValidatedAsAnExplicitOption(): void
     {
-        self::assertSame('full', (new Options())->toInternalFor(['parse'])->profile);
+        self::assertSame('full', (new Options())->toInternalFor(['parse'])->profile->value);
     }
 
     public function testAnExplicitDefaultValueStillRequiresItsOperation(): void

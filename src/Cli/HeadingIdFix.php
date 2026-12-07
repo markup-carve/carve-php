@@ -8,6 +8,7 @@ use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Extensions;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Lint\Snippets;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options;
@@ -32,11 +33,11 @@ final class HeadingIdFix
     public static function plans(string $source, ?array $settings): array
     {
         $requestedMode = $settings['headingIds'] ?? null;
-        $mode = is_string($requestedMode) ? $requestedMode : 'keep-case';
-        if ($mode === 'off') {
+        $mode = Options::from(['headingIds' => is_string($requestedMode) ? $requestedMode : HeadingIds::KeepCase->value])->headingIds;
+        if ($mode === HeadingIds::Off) {
             return [];
         }
-        $parseOptions = ['headingIds' => $mode] + array_intersect_key($settings ?? [], ['extensions' => true]);
+        $parseOptions = ['headingIds' => $mode->value] + array_intersect_key($settings ?? [], ['extensions' => true]);
         $authored = Engine::parseWithLayout($source, $parseOptions)->tree;
         $all = self::nodes($authored);
         // The headings of an included file take ids too, and this pass does not read them.
@@ -47,7 +48,7 @@ final class HeadingIdFix
         }
         $rendered = Extensions::copy($authored);
         Expander::expand($rendered, false);
-        Resolver::resolve($rendered, $source, Options::from(['headingIds' => $mode]));
+        Resolver::resolve($rendered, $source, Options::from(['headingIds' => $mode->value]));
         [$generated, $taken, $stems] = self::idFacts(self::nodes($rendered));
         [$refs, $raw] = self::referenceFacts($all);
         if ($settings === null && array_diff(array_keys($refs), array_keys($taken)) !== []) {
@@ -137,7 +138,7 @@ final class HeadingIdFix
     /**
      * @param string $source
      * @param \MarkupCarve\Carve\Node $node
-     * @param string $mode
+     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds $mode
      * @param array<int, string> $generated
      * @param array<string, true> $taken
      * @param array<string, true> $stems
@@ -149,7 +150,7 @@ final class HeadingIdFix
     private static function headingPlan(
         string $source,
         Node $node,
-        string $mode,
+        HeadingIds $mode,
         array $generated,
         array &$taken,
         array $stems,

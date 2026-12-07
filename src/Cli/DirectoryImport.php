@@ -8,7 +8,9 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use FilesystemIterator;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\HeadingTargets;
 use MarkupCarve\Carve\Import\HubImporter;
 use RecursiveDirectoryIterator;
@@ -33,7 +35,7 @@ final class DirectoryImport
         if ($root === false || !is_dir($root)) {
             throw new RuntimeException("source is not a directory: $source");
         }
-        HubImporter::requireLibrary('gfm');
+        HubImporter::requireLibrary(ImportFormat::Gfm);
         $final = self::futurePath($output);
         if (file_exists($final) || is_link($final)) {
             throw new RuntimeException("output already exists: $final");
@@ -282,7 +284,7 @@ final class DirectoryImport
             // An assessment of a kept construct (carve#7059) needs no review.
             $losses = array_filter(
                 $file['diagnostics'],
-                static fn (mixed $d): bool => is_array($d) && $d['channel'] !== 'import-assessment',
+                static fn (mixed $d): bool => is_array($d) && $d['channel'] !== Channel::ImportAssessment->value,
             );
             if ($losses !== []) {
                 $review[] = $file['source'];

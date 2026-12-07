@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
@@ -107,7 +108,7 @@ final class RenderLog
                 'code' => $loss->code,
                 'severity' => $loss->severity,
                 'message' => $loss->message,
-                'channel' => 'render-loss',
+                'channel' => Channel::RenderLoss->value,
                 'file' => $loss->file,
                 'node' => $loss->node,
                 'slots' => $loss->slots,

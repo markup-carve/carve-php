@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export;
 
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Html\InlineRenderer;
 use MarkupCarve\Carve\Html\Profile;
@@ -290,7 +291,7 @@ final class Text
 
     public static function export(Exporter $x, bool $ansi): string
     {
-        $profile = $x->profile === 'full' ? null : new Profile($x->profile, new RenderLog());
+        $profile = $x->profile === RenderProfile::Full ? null : new Profile($x->profile, new RenderLog());
         $profile?->measure($x->document);
         if ($profile !== null) {
             $profile->renderState = $x->renderState();

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Import;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Resolve\Slug;
 
 /**
@@ -61,7 +62,7 @@ final class HeadingTargets
                     }
                 }
             }
-            if (preg_match('/-(?:[2-9]|[1-9]\d+)$/D', $id) === 1 && $id !== Slug::of($plain, 'keep-case')) {
+            if (preg_match('/-(?:[2-9]|[1-9]\d+)$/D', $id) === 1 && $id !== Slug::of($plain, HeadingIds::KeepCase)) {
                 continue;
             }
             $key = function_exists('mb_strtolower') ? mb_strtolower($id, 'UTF-8') : strtolower($id);

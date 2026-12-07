@@ -33,6 +33,7 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TypedTreeSink;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use PHPUnit\Framework\TestCase;
 
 final class TypedTreeSinkTest extends TestCase
@@ -196,7 +197,7 @@ final class TypedTreeSinkTest extends TestCase
     {
         foreach (['keep-case' => ['Alpha', 'Alpha-2'], 'lower' => ['alpha', 'alpha-2'], 'off' => [null, null]] as $policy => $expected) {
             $source = "# Alpha\n# Alpha\n";
-            $sink = new TypedTreeSink($source, true, $policy);
+            $sink = new TypedTreeSink($source, true, HeadingIds::from($policy));
             (new BlockParser($sink))->parse($source);
 
             self::assertNotNull($sink->root);

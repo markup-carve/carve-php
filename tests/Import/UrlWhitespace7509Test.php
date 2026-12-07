@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HubImporter;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -100,7 +101,7 @@ final class UrlWhitespace7509Test extends TestCase
 
     public function testAMarkdownTitleReportsItsLineBreak(): void
     {
-        $codes = HubImporter::import("[t](/o \"a\nb\")\n", 'markdown')->codes();
+        $codes = HubImporter::import("[t](/o \"a\nb\")\n", ImportFormat::Markdown)->codes();
         $this->assertContains(self::HINT, $codes);
     }
 

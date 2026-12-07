@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Resolve\Slug;
 
 /**
@@ -311,7 +312,7 @@ final class CoreLayout
         }
         $this->closeSections($level);
         $pad = str_repeat('  ', count($this->levels));
-        $id = $this->unique(Slug::of($text, 'keep-case'));
+        $id = $this->unique(Slug::of($text, HeadingIds::KeepCase));
         $this->out[] = $pad . '<section id="' . $id . '">';
         $this->out[] = $pad . '  <h' . $level . '>' . $text . '</h' . $level . '>';
         $this->levels[] = $level;

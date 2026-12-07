@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HubImporter;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -29,7 +30,7 @@ final class ImageAltWrapped7516Test extends TestCase
     #[DataProvider('formats')]
     public function testSourceFormatKeepsTheLineBreak(string $format): void
     {
-        $result = HubImporter::import("![a\nb](/o)\n", $format);
+        $result = HubImporter::import("![a\nb](/o)\n", ImportFormat::from($format));
 
         $this->assertSame("![a\nb](/o)\n", $result->source);
         $this->assertSame("<p><img src=\"/o\" alt=\"a\nb\"></p>", Carve::render($result->source));

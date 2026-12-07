@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\HtmlNode;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use Throwable;
@@ -38,14 +39,14 @@ final class GfmDefinitionCarriers
      *
      * @param \MarkupCarve\Carve\Import\HtmlNode $root
      * @param array<array{format: string, value: string}> $raw
-     * @param string $format
+     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $format
      * @param string $input
      *
      * @return array<string, array<string, mixed>> The carried attributes per list slot.
      */
-    public static function prepare(HtmlNode $root, array $raw, string $format, string $input): array
+    public static function prepare(HtmlNode $root, array $raw, ImportFormat $format, string $input): array
     {
-        if ($format !== 'gfm' || !str_contains($input, '<!-- carve:')) {
+        if ($format !== ImportFormat::Gfm || !str_contains($input, '<!-- carve:')) {
             return [];
         }
         $token = 'CARVELIST';

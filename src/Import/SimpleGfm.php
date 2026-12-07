@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\Hub\InlineBudgetParser;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeReader;
@@ -58,7 +59,7 @@ final class SimpleGfm
         if (!$eligible) {
             return null;
         }
-        HubImporter::requireLibrary('gfm');
+        HubImporter::requireLibrary(ImportFormat::Gfm);
 
         return self::import($input);
     }

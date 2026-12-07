@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Cli;
 
 use JsonException;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\AnsiExporter;
@@ -15,6 +16,7 @@ use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\Standard;
+use MarkupCarve\Carve\Generated\Option\RenderMode;
 use MarkupCarve\Carve\Include\FileResolver;
 use MarkupCarve\Carve\InputError as CoreInputError;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -739,7 +741,7 @@ HELP;
     {
         $renderers = [];
         foreach (Standard::definitions($name) ?? [] as $definition) {
-            if (Standard::renderer($definition->name, 'interactive') !== null) {
+            if (Standard::renderer($definition->name, RenderMode::Interactive) !== null) {
                 $renderers[$definition->name] = 'standard';
             }
         }
@@ -1062,7 +1064,7 @@ HELP;
     ): array {
         $entries = array_values(array_filter(
             Engine::parseWithDiagnostics($source, $options)->diagnostics,
-            static fn (Diagnostic $d): bool => $d->channel === 'parse',
+            static fn (Diagnostic $d): bool => $d->channel === Channel::Parse->value,
         ));
 
         return [
@@ -1394,7 +1396,7 @@ HELP;
         $result = Engine::renderWithDocumentTransforms($input, $transforms, $options);
         $losses = array_values(array_filter(
             $result->diagnostics,
-            static fn (Diagnostic $d): bool => $d->channel === 'render-loss',
+            static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss->value,
         ));
         $strictLoss = ($options['strictLosses'] ?? false)
             && ($losses !== [] || ($result->suppressedDiagnostics > 0 && $result->html === ''));

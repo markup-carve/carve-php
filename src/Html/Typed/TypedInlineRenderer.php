@@ -37,6 +37,7 @@ use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Generated\Option\SoftBreak as SoftBreakOption;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\InlineRenderer;
@@ -153,9 +154,9 @@ final class TypedInlineRenderer
         $this->plain = new TypedPlainText(!$o->smartTypography, $o->smartTypography ? $o->quotes : null);
         $this->hardBreak = $o->xhtml ? "<br />\n" : "<br>\n";
         $this->softBreak = match ($o->softBreak) {
-            'br' => $this->hardBreak,
-            'space' => ' ',
-            default => "\n",
+            SoftBreakOption::Br => $this->hardBreak,
+            SoftBreakOption::Space => ' ',
+            SoftBreakOption::Newline => "\n",
         };
     }
 

@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Html;
 
 use Closure;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Generated\Option\SoftBreak;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options;
@@ -39,8 +41,6 @@ final class InlineRenderer
      *
      * @var array<string, string>
      */
-    private const SOFT_BREAKS = ['newline' => "\n", 'space' => ' ', 'br' => "<br>\n"];
-
     /**
      * The writer of each inline type, called with the node, its attributes, its language and the depth.
      *
@@ -271,7 +271,7 @@ final class InlineRenderer
         if (!$profile->allowsInline($node)) {
             return $node->type !== 'comment' && $profile->plainInline($node) === '';
         }
-        if ($node->type !== 'link' || $this->o->profile !== 'comment') {
+        if ($node->type !== 'link' || $this->o->profile !== RenderProfile::Comment) {
             return false;
         }
         $key = $node->f['key'] ?? null;
@@ -416,6 +416,15 @@ final class InlineRenderer
         return $type === 'hard_break' && $this->o->xhtml ? "<br />\n" : self::FIXED[$type];
     }
 
+    private function softBreak(): string
+    {
+        return match ($this->o->softBreak) {
+            SoftBreak::Newline => "\n",
+            SoftBreak::Space => ' ',
+            SoftBreak::Br => $this->o->xhtml ? "<br />\n" : "<br>\n",
+        };
+    }
+
     private function nodeContent(Node $node, int $depth): string
     {
         $type = $node->type;
@@ -426,7 +435,7 @@ final class InlineRenderer
             return $this->fixed($type);
         }
         if ($type === 'soft_break') {
-            return $this->o->softBreak === 'br' && $this->o->xhtml ? "<br />\n" : self::SOFT_BREAKS[$this->o->softBreak];
+            return $this->softBreak();
         }
         $attrs = $node->attrs();
         $attrs = $attrs instanceof Attrs ? $attrs : null;
@@ -727,7 +736,7 @@ final class InlineRenderer
         }
         $def = is_string($key) ? $this->state->linkDefs[$key] ?? null : null;
         $lang = self::definitionLanguage($lang, $def, $attrs);
-        if ($this->o->profile === 'comment' && !UrlPolicy::passes(PlainText::str($href), $this->o)) {
+        if ($this->o->profile === RenderProfile::Comment && !UrlPolicy::passes(PlainText::str($href), $this->o)) {
             $this->destination(PlainText::str($href));
 
             return $this->profile?->plainInline($node) ?? Escape::text(PlainText::of($node->children ?? []));
@@ -1007,7 +1016,7 @@ final class InlineRenderer
         if ($this->linkDepth > 0) {
             return $text;
         }
-        if ($this->o->profile === 'comment' && !UrlPolicy::passes($href, $this->o)) {
+        if ($this->o->profile === RenderProfile::Comment && !UrlPolicy::passes($href, $this->o)) {
             $this->destination($href);
 
             return $text;

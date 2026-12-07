@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Block\IncludeShape;
 use MarkupCarve\Carve\Extension\ClaimedFence;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Extension\RenderHost;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -110,7 +111,7 @@ final class HtmlRenderer
             $this->log->loss($code, 'warning', [], $node->file, node: $node);
             $this->log->lastMessage($message);
         }
-        if ($o->profile !== 'full') {
+        if ($o->profile !== RenderProfile::Full) {
             $this->profile = new Profile($o->profile, $this->log, $o);
             $this->profile->measure($doc);
         }
@@ -169,7 +170,7 @@ final class HtmlRenderer
         $max = Profile::maxLength($opts->profile);
         if ($source !== null && $max !== null && strlen($source) > $max) {
             $log = new RenderLog();
-            $log->error = 'the input is longer than the ' . $max . ' bytes the profile ' . $opts->profile . ' accepts';
+            $log->error = 'the input is longer than the ' . $max . ' bytes the profile ' . $opts->profile->value . ' accepts';
 
             return ['', $log];
         }
@@ -2218,7 +2219,7 @@ final class HtmlRenderer
             fn (array $nodes): string => $this->inline->inlines($nodes, 0),
             static fn (array $nodes): string => PlainText::of($nodes),
             $this->state->nextExtensionId(...),
-            $this->o->profile,
+            $this->o->profile->value,
             $this->o->label('tabsGroup'),
             $this->state->isIdTaken(...),
             function (Node $node, bool $block = true, bool $bare = false, ?string $element = null): string {
@@ -2229,7 +2230,7 @@ final class HtmlRenderer
 
                 return $line === null ? '' : ' data-source-line="' . $line . '"';
             },
-            $this->o->mode,
+            $this->o->mode->value,
             $this->o->labels,
             $this->o->sourceLines,
             $depth,
