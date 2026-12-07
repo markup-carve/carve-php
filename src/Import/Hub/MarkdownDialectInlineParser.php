@@ -240,7 +240,7 @@ final class MarkdownDialectInlineParser implements InlineParserInterface
             $this->inlineCache = [];
         }
         $this->references?->author($context);
-        $sink = new Sink();
+        $sink = new Sink($body);
         $html = MarkdownHtml::html(
             $body,
             $this->gfm,

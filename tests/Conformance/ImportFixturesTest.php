@@ -51,6 +51,32 @@ final class ImportFixturesTest extends TestCase
     public const CRASHES = [];
 
     /**
+     * Expected results a ruling corrected after the pinned spec commit (markup-carve/carve#7764), until the pin moves.
+     *
+     * @var array<string, array<string, mixed>>
+     */
+    public const CORRECTED = [
+        'test-commonmark-b60e13ef95' => [
+            'tree' => [
+                'astVersion' => '2.0',
+                'type' => 'document',
+                'children' => [
+                    [
+                        'type' => 'paragraph',
+                        'children' => [
+                            ['type' => 'text', 'value' => 'x '],
+                            ['type' => 'raw_inline', 'format' => 'html', 'value' => '<!--carve-hub-raw-0-->'],
+                        ],
+                    ],
+                    ['type' => 'raw_block', 'format' => 'html', 'value' => "<div>y</div>\n"],
+                ],
+            ],
+            'carve' => "x `<!--carve-hub-raw-0-->`{=html}\n\n```=html\n<div>y</div>\n```\n",
+            'losses' => [],
+        ],
+    ];
+
+    /**
      * @return array<string, array{0: array<string, JsonValue>, 1: string}>
      */
     public static function cases(): array
@@ -113,7 +139,7 @@ final class ImportFixturesTest extends TestCase
      */
     private function mismatches(array $case, string $from): array
     {
-        $expected = $case['expected'];
+        $expected = self::CORRECTED[$case['id']] ?? $case['expected'];
         $input = self::input($case);
         try {
             $result = $from === 'html'
