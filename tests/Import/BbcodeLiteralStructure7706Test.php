@@ -38,4 +38,16 @@ final class BbcodeLiteralStructure7706Test extends TestCase
         $this->assertSame("\\[b]\\[color=red]x\\[/color]\n", $result->source);
         $this->assertSame([], $result->diagnostics);
     }
+
+    public function testUnknownCloserAfterRestoredTagRemainsVisible(): void
+    {
+        $result = Carve::importDocument(
+            '[tr][foo]x[/tr][/foo]',
+            null,
+            new PhpImport(ImportFormat::Bbcode),
+        );
+
+        $this->assertSame('<p>[tr][foo]x[/tr][/foo]</p>', Carve::render($result->source));
+        $this->assertSame([], $result->diagnostics);
+    }
 }
