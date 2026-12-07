@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\Span;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
 
@@ -49,6 +53,19 @@ final class Claim
     }
 
     /**
+     * The claimed inline content as a fallback can hold it: each core inline extension in it becomes the span the
+     * renderer writes for it (C2-X-022, C2-A-124). Empty for a claim of another form.
+     *
+     * @return array<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    public function fallbackInlines(): array
+    {
+        $core = $this->typedNode();
+
+        return $core instanceof InlineExtension ? array_map($this->lowered(...), $core->children) : [];
+    }
+
+    /**
      * A deep copy of the claimed node, for the fallback of the extension node the transform returns (C2-X-016).
      *
      * @internal Called by the extension bundle; hosts use the bundle.
@@ -75,5 +92,18 @@ final class Claim
         $this->map ??= new TypedNodeMap($this->texts, true);
 
         return $this->map->engineOf($node);
+    }
+
+    private function lowered(InlineContent $node): InlineContent
+    {
+        if (!$node instanceof InlineExtension || str_contains($node->name, '.')) {
+            return $node;
+        }
+
+        return new Span(
+            children: array_map($this->lowered(...), $node->children),
+            attrs: new Attributes($node->attrs?->id, ['ext-' . $node->name, ...$node->attrs->classes ?? []], $node->attrs?->keyValues),
+            pos: $node->pos,
+        );
     }
 }

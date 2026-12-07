@@ -11,10 +11,8 @@ use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\TableCell;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\EngineTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\RenderHost;
-use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -48,14 +46,12 @@ final class HostHelpersTest extends TestCase
             'shop.product',
             '1',
             matcher: ['form' => 'inline', 'name' => 'product'],
-            // An engine transform: the claimed content holds `:color[]`, which a readonly fallback refuses (C2-X-022).
-            transform: new EngineTransform(static function (Claim $claim): Node {
-                $node = new Node('inline_extension', []);
-                $fallback = $claim->engineNode->children ?? [];
-                $node->f = ['name' => 'shop.product', 'version' => '1', 'props' => [], 'slots' => [], 'fallback' => $fallback];
-
-                return $node;
-            }),
+            transform: static fn (Claim $claim): InlineExtension => new InlineExtension(
+                children: [],
+                name: 'shop.product',
+                version: '1',
+                fallback: $claim->fallbackInlines(),
+            ),
             renderer: Closure::fromCallable($renderer),
         );
         Carve::render(":product[SKU-#1 @x *b* :color[#ff8800]]\n", ...Opts::render(['extensions' => [$definition]]));
