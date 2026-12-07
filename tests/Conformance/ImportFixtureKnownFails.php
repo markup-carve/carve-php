@@ -53,9 +53,6 @@ final class ImportFixtureKnownFails
             'ticket-carve-php-6396' => true,
         ],
         'bbcode' => [
-            'ticket-carve-7705-image-size' => true,
-            'ticket-carve-7705-list-start' => true,
-            'ticket-carve-7705-spoiler-title' => true,
         ],
         'djot' => [
             'shared-cc-2760' => true,

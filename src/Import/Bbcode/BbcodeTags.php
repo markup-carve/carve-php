@@ -85,20 +85,29 @@ final class BbcodeTags
     }
 
     /**
-     * A size parameter (`100x50`) is not an image description; the 0.1 importer wrote an empty alt for it.
+     * A size parameter is not an image description.
      */
     public function imageAlt(?string $value): ?string
     {
         if ($value === null) {
             return null;
         }
+
+        return $this->isImageSize($value) ? null : $value;
+    }
+
+    public function isImageSize(?string $value): bool
+    {
+        if ($value === null) {
+            return false;
+        }
         $width = strspn($value, '0123456789');
         if ($width === 0 || ($value[$width] ?? '') !== 'x' && ($value[$width] ?? '') !== 'X') {
-            return $value;
+            return false;
         }
         $height = strspn($value, '0123456789', $width + 1);
 
-        return $height > 0 && $width + 1 + $height === strlen($value) ? '' : $value;
+        return $height > 0 && $width + 1 + $height === strlen($value);
     }
 
     /**

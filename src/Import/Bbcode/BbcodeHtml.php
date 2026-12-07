@@ -195,7 +195,9 @@ final class BbcodeHtml
         }
         $value = $tag->value ?? '';
         $type = in_array($value, ['a', 'A', 'i', 'I'], true) ? ' type="' . $value . '"' : '';
-        $list = $body === '' ? '' : ($value !== '' ? '<ol' . $type . '>' . $body . '</ol>' : '<ul>' . $body . '</ul>');
+        $start = ctype_digit($value) ? ' start="' . $value . '"' : '';
+        $ordered = $start !== '' || $type !== '';
+        $list = $body === '' ? '' : ($ordered ? '<ol' . $type . $start . '>' . $body . '</ol>' : '<ul>' . $body . '</ul>');
 
         return $this->outside($tag->children, ['*']) . $list;
     }

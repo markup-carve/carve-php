@@ -213,6 +213,12 @@ final class BbcodeReader
                 $this->loss($closed, 'bbcode:quote', 'Dropped unsupported quote field ' . $field->field);
             }
         }
+        if ($closed->name === 'img' && $this->tags->isImageSize($closed->value)) {
+            $this->loss($closed, 'bbcode:img', 'Dropped BBCode image dimensions');
+        }
+        if ($closed->name === 'spoiler' && $closed->value !== null) {
+            $this->loss($closed, 'bbcode:spoiler', 'Dropped BBCode spoiler title');
+        }
     }
 
     private function open(string $name, ?string $raw, int $start, string $whole): void
