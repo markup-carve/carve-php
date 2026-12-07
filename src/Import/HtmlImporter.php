@@ -786,7 +786,7 @@ final class HtmlImporter
             $context->referenceAttrs->strip($probe);
         }
         $probe = self::read(['type' => 'document', 'astVersion' => '2.0', 'children' => $probe]);
-        $resolution = (new TypedViewResolver(Options::from([])))->resolve($probe);
+        $resolution = (new TypedViewResolver(Options::from([]), wholeTree: true))->resolve($probe);
         $found = [];
         foreach ((new NodeWalker($probe))->walk() as $node) {
             $key = $node instanceof Link ? $node->key : null;

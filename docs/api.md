@@ -294,6 +294,7 @@ Class. Visits a readonly tree in the pinned schema's structural slot order.
 
 - `walk(): Generator`
 - `filter(NodeType|string $filter): Generator`
+- `children(Node $node): array`: The direct child nodes of a node, in slot order.
 
 ### `MarkupCarve\Carve\Ast\Generated\Abbreviation`
 
