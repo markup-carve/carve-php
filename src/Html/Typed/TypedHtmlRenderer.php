@@ -344,6 +344,7 @@ final class TypedHtmlRenderer
         $this->inline->spans->derivedRemaining = Expander::budgetFor(max(0, $doc->srcByteLength ?? 0));
         $this->inline->spans->strict = $this->strict;
         $this->useProfile($doc);
+        $this->inline->extensionRenderer?->admit($doc);
         $this->inline->snippets = new TypedSnippets($doc, $this, $this->inline, $this->strict);
         $this->inline->plain->useText = $this->inline->snippets->text(...);
         if ($this->resolution->changed()) {

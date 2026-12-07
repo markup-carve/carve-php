@@ -131,6 +131,26 @@ final class TypedExtensionRenderTest extends TestCase
         self::assertStringContainsString('<pre data-source-line="2">', $html);
     }
 
+    /**
+     * The tree is refused before any host renderer runs, so the engine path calls each renderer once.
+     */
+    public function testARefusedTreeRunsEachRendererOnce(): void
+    {
+        $calls = 0;
+        $definition = self::definition(static function (TypedNode $node, RenderHost $host) use (&$calls): string {
+            $calls++;
+
+            return '<b>shop</b>';
+        });
+        $mermaid = 'carve.fencedRender.mermaid';
+        [$options, $host] = Opts::render(['extensions' => [$definition, $mermaid], 'sourceLines' => true]);
+        $source = "A :shop[x].\n\n{.k}\n```mermaid\ngraph TD\n```\n^ The cap\n";
+        $doc = Carve::parse($source, new Options(extensions: [$definition, $mermaid]));
+        Carve::render($doc, $options, $host);
+
+        self::assertSame(1, $calls);
+    }
+
     public function testAFailingRendererWritesTheFallback(): void
     {
         $definition = self::definition(static function (): string {

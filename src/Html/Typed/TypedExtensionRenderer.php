@@ -7,9 +7,11 @@ namespace MarkupCarve\Carve\Html\Typed;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Extension\RenderHost;
@@ -42,6 +44,24 @@ final class TypedExtensionRenderer
         $this->view = new TypedExtensionView($r->o->rendered);
     }
 
+    /**
+     * Refuses a document this renderer would refuse midway, before any host renderer runs: under `sourceLines` without
+     * recorded own lines, the own line of a captioned claimed fence is a fact of the engine parse.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    public function admit(Document $doc): void
+    {
+        if ($this->r->knowsOwnLines()) {
+            return;
+        }
+        foreach ((new NodeWalker($doc))->filter(BlockExtension::class) as $node) {
+            if ($node instanceof BlockExtension && $this->view->captionedFence($node) !== null) {
+                throw new UnsupportedNode();
+            }
+        }
+    }
+
     public function block(BlockExtension $node, int $depth): ?string
     {
         $fence = $this->view->captionedFence($node);
@@ -68,15 +88,9 @@ final class TypedExtensionRenderer
     /**
      * `HtmlRenderer::captionedExtension()`: the claimed fence of a caption renders inside the figure with the line options
      * of the extension node, the figure keeps the rest; without a renderer the fence is a captioned code block.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function captioned(BlockExtension $node, CodeBlock $fence, int $depth): string
     {
-        if (!$this->r->knowsOwnLines()) {
-            // The fence's own line, below its attribute lines, is a fact of the engine parse here.
-            throw new UnsupportedNode();
-        }
         $attrs = $this->inline->attrsOf($node->attrs);
         [$outer, $kept] = $attrs === null ? [null, null] : HtmlRenderer::splitLineOptions($attrs, HtmlRenderer::RENDERER_KEYS);
         $inner = $node->withAttrs($this->inline->attributesOf($kept))->withFallback([$fence->withCaption(null)])
