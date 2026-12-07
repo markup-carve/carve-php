@@ -126,8 +126,8 @@ trait WriteCandidateAndSourceRules
     {
         $pending = [$tree];
         while (($node = array_pop($pending)) !== null) {
-            foreach ($node instanceof Node ? (array)$node : $node as $key => $value) {
-                if ($value instanceof Node || is_array($value)) {
+            foreach (is_array($node) ? $node : (array)$node as $key => $value) {
+                if (is_object($value) || is_array($value)) {
                     $pending[] = $value;
                 } elseif (!isset(self::NO_SPELLING[$key]) && is_string($value) && strpbrk($value, self::PUNCTUATION) !== false) {
                     return true;
