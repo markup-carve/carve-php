@@ -7738,7 +7738,7 @@ final class Writer
             if ($authoredLayout !== null && self::onlyRefused($written)) {
                 $written = self::withAuthoredBlock($written, $tree, $authoredLayout, $options);
             }
-            if ($authoredLayout !== null && $written->diagnostics !== []) {
+            if ($authoredLayout !== null && ($written->diagnostics !== [] || in_array('/', $tickPaths, true))) {
                 $written = self::recoverWrappedLinkTick($written, $tree, $authoredLayout, $options, $tickPaths);
             }
 
@@ -7754,7 +7754,7 @@ final class Writer
      *
      * @param array<mixed> $tree
      *
-     * @return list<string>
+     * @return array<string, string> The mark wrapping a link, by heading path.
      */
     private static function wrappedHeadingLinkTickPaths(array $tree): array
     {
@@ -7771,8 +7771,9 @@ final class Writer
                 if (!is_array($inline) || ($inline['type'] ?? null) !== 'link') {
                     continue;
                 }
-                if (self::wrappedLinkTickAt($inlines, $at, $inline)) {
-                    $paths[] = $path;
+                $mark = self::wrappedLinkTickAt($inlines, $at, $inline);
+                if ($mark !== null) {
+                    $paths[$path] = $mark;
                 }
             }
         }
@@ -7785,27 +7786,30 @@ final class Writer
      * @param int $at
      * @param array<mixed> $link
      */
-    private static function wrappedLinkTickAt(array $inlines, int $at, array $link): bool
+    private static function wrappedLinkTickAt(array $inlines, int $at, array $link): ?string
     {
         $previous = $inlines[$at - 1] ?? null;
         $following = $inlines[$at + 1] ?? null;
         $before = is_array($previous) ? ($previous['value'] ?? null) : null;
         $after = is_array($following) ? ($following['value'] ?? null) : null;
         if (!is_string($before) || !is_string($after)) {
-            return false;
+            return null;
         }
         $mark = substr($before, -1);
-        if ($mark === '' || !str_contains('_*', $mark) || !str_starts_with($after, $mark) || !str_contains($after, '`')) {
-            return false;
+        if (
+            $mark === '' || !ctype_punct($mark) || $mark === '\\' || $mark === '`'
+            || !str_starts_with($after, $mark) || !str_contains($after, '`')
+        ) {
+            return null;
         }
         foreach (is_array($link['children'] ?? null) ? $link['children'] : [] as $child) {
             $value = is_array($child) ? ($child['value'] ?? null) : null;
             if (is_string($value) && str_contains($value, '`')) {
-                return true;
+                return $mark;
             }
         }
 
-        return false;
+        return null;
     }
 
     /**
@@ -7815,7 +7819,7 @@ final class Writer
      * @param array<mixed> $tree
      * @param array<mixed> $layout
      * @param array<string, mixed> $options
-     * @param list<string> $paths
+     * @param array<string, string> $paths
      */
     private static function recoverWrappedLinkTick(
         WriteResult $candidate,
@@ -7832,11 +7836,12 @@ final class Writer
         $from = self::blockSpans(Carve::parseWithLayout($candidate->source, $parseOptions)->layout);
         $to = self::blockSpans(Carve::parseWithLayout($authored->source, $parseOptions)->layout);
         $taken = [];
-        foreach ($paths as $path) {
+        foreach ($paths as $path => $mark) {
             if (!isset($from[$path], $to[$path])) {
                 return $candidate;
             }
-            $taken[$path] = substr($candidate->source, $from[$path][0], $from[$path][1] - $from[$path][0]);
+            $block = substr($candidate->source, $from[$path][0], $from[$path][1] - $from[$path][0]);
+            $taken[$path] = $mark === '/' ? str_replace('\\/', '/', $block) : $block;
         }
         $trial = self::withBlocks($authored->source, $to, $taken);
         $wanted = self::trimmedPrint($tree, $layout, $options);

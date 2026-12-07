@@ -34,6 +34,15 @@ final class WriterUnheldLeaf6832Test extends TestCase
         }
     }
 
+    public function testOtherLiteralMarksAroundTheLink(): void
+    {
+        foreach (['~', '=', '/', ',', '?', '@'] as $mark) {
+            $source = '= ' . $mark . '[\\`a]()' . $mark . " a`\n";
+            $expected = '= ' . $mark . '[\\`a]()' . $mark . " a\\`\n";
+            self::assertSame($expected, Carve::format($source), $mark);
+        }
+    }
+
     public function testOrdinaryCodeSpanBesideLinkKeepsOrderedMarker(): void
     {
         $source = "1. `x` [a](u)\n";
