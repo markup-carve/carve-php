@@ -436,14 +436,14 @@ trait RepairPlannerRules7
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $mark
      * @param string $path
      * @param array<string, array<int, true>> $escapes
      *
      * @return array{string, int}|null
      */
-    private static function firstMark(NodeRead $nodeRead, array $node, string $path, string $mark, array $escapes): ?array
+    private static function firstMark(NodeRead $nodeRead, Node|array $node, string $path, string $mark, array $escapes): ?array
     {
         if ($mark === '') {
             return null;
@@ -459,11 +459,9 @@ trait RepairPlannerRules7
             return null;
         }
         foreach ($nodeRead->childList($node) as $index => $child) {
-            if (is_array($child)) {
-                $found = self::firstMark($nodeRead, $child, $path . '/children/' . $index, $mark, $escapes);
-                if ($found !== null) {
-                    return $found;
-                }
+            $found = self::firstMark($nodeRead, $child, $path . '/children/' . $index, $mark, $escapes);
+            if ($found !== null) {
+                return $found;
             }
         }
 

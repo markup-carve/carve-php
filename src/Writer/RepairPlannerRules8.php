@@ -254,7 +254,7 @@ trait RepairPlannerRules8
      * depth squared.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      * @param string $leaf The leaf block `$node` stands in, or its own path where it is no inline container.
      * @param array<string, int> $order
@@ -262,7 +262,7 @@ trait RepairPlannerRules8
      */
     private static function textLeaves(
         NodeRead $nodeRead,
-        array $node,
+        Node|array $node,
         string $path,
         string $leaf,
         array &$order,
@@ -275,40 +275,36 @@ trait RepairPlannerRules8
         }
         $inner = $type instanceof NodeType && in_array($type->value, self::INLINE_CONTAINERS, true) ? $leaf : $path;
         foreach ($nodeRead->childList($node) as $index => $child) {
-            if (is_array($child)) {
-                self::textLeaves($nodeRead, $child, $path . '/children/' . $index, $inner, $order, $leaves);
-            }
+            self::textLeaves($nodeRead, $child, $path . '/children/' . $index, $inner, $order, $leaves);
         }
     }
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      * @param array<string, int> $order
      */
-    private static function textOrder(NodeRead $nodeRead, array $node, string $path, array &$order): void
+    private static function textOrder(NodeRead $nodeRead, Node|array $node, string $path, array &$order): void
     {
         if ($nodeRead->is($node, NodeType::Text)) {
             $order[$path] = count($order);
         }
         foreach ($nodeRead->childList($node) as $index => $child) {
-            if (is_array($child)) {
-                self::textOrder($nodeRead, $child, $path . '/children/' . $index, $order);
-            }
+            self::textOrder($nodeRead, $child, $path . '/children/' . $index, $order);
         }
     }
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $expected
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $expected
      * @param array<mixed>|null $actual
      * @param string $path
      * @param array<string, array<int, true>> $differences
      */
     private static function textDifferences(
         NodeRead $nodeRead,
-        array $expected,
+        Node|array $expected,
         ?array $actual,
         string $path,
         array &$differences,
@@ -326,10 +322,8 @@ trait RepairPlannerRules8
         }
         $actualChildren = $nodeRead->childList($actual);
         foreach ($nodeRead->childList($expected) as $index => $child) {
-            if (is_array($child)) {
-                $other = $actualChildren[$index] ?? null;
-                self::textDifferences($nodeRead, $child, is_array($other) ? $other : null, $path . '/children/' . $index, $differences);
-            }
+            $other = $actualChildren[$index] ?? null;
+            self::textDifferences($nodeRead, $child, is_array($other) ? $other : null, $path . '/children/' . $index, $differences);
         }
     }
 

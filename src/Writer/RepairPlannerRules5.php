@@ -229,7 +229,7 @@ trait RepairPlannerRules5
      * The value and leaf block of each text, by path, and the leaf blocks that hold another node than text and breaks.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      * @param string $leaf
      * @param array<string, string> $values
@@ -238,7 +238,7 @@ trait RepairPlannerRules5
      */
     private static function kindTexts(
         NodeRead $nodeRead,
-        array $node,
+        Node|array $node,
         string $path,
         string $leaf,
         array &$values,
@@ -254,9 +254,7 @@ trait RepairPlannerRules5
         }
         $inner = $type instanceof NodeType && in_array($type->value, self::INLINE_CONTAINERS, true) ? $leaf : $path;
         foreach ($nodeRead->childList($node) as $index => $child) {
-            if (is_array($child)) {
-                self::kindTexts($nodeRead, $child, $path . '/children/' . $index, $inner, $values, $leaves, $mixed);
-            }
+            self::kindTexts($nodeRead, $child, $path . '/children/' . $index, $inner, $values, $leaves, $mixed);
         }
     }
 
