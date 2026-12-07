@@ -415,12 +415,12 @@ trait RepairPlannerRules6
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string|null $parent The `type:start` key of the nearest positioned ancestor.
      * @param array<string, int> $ends The end of each positioned node, by its `type:start` key.
      * @param array<string, string|null> $parents
      */
-    private static function actualSpans(NodeRead $nodeRead, array $node, ?string $parent, array &$ends, array &$parents): void
+    private static function actualSpans(NodeRead $nodeRead, Node|array $node, ?string $parent, array &$ends, array &$parents): void
     {
         $pos = $nodeRead->offsets($node);
         $type = Kinds::name($node);
@@ -431,9 +431,7 @@ trait RepairPlannerRules6
             $parent = $key;
         }
         foreach ($nodeRead->childList($node) as $child) {
-            if (is_array($child)) {
-                self::actualSpans($nodeRead, $child, $parent, $ends, $parents);
-            }
+            self::actualSpans($nodeRead, $child, $parent, $ends, $parents);
         }
     }
 

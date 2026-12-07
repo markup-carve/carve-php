@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Lint\PairRanges;
@@ -172,13 +173,13 @@ trait TextFormatRules2
      * Appends the backtick runs of the spelling of `$node`: those of its text, and the fence and value of a verbatim
      * node, which takes no escape. A verbatim node without a string value counts as a tick of its own.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param int $offset
      * @param array<array{int, int, bool}> $runs
      *
      * @return void
      */
-    protected function nodeTickRuns(array $node, int $offset, array &$runs): void
+    protected function nodeTickRuns(Node|array $node, int $offset, array &$runs): void
     {
         $type = $this->read->kind($node);
         $value = $this->read->string($node, 'value');
@@ -194,9 +195,7 @@ trait TextFormatRules2
             return;
         }
         foreach ($this->read->childList($node) as $child) {
-            if (is_array($child)) {
-                $this->nodeTickRuns($child, $offset, $runs);
-            }
+            $this->nodeTickRuns($child, $offset, $runs);
         }
     }
 
