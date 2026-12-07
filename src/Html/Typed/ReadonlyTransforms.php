@@ -71,6 +71,8 @@ final class ReadonlyTransforms
             ? Options::from([], ['parse', 'resolve', 'render'])
             : $options->toInternalFor(['parse', 'resolve', 'render']);
         $host?->apply($this->opts);
+        // C2-X-032: an extension node a renderer claims is walked through its view, as the renderer walks it.
+        $this->extensionView = $this->opts->rendered === [] ? null : new TypedExtensionView($this->opts->rendered);
         $all = $this->transforms($transforms);
         $renderer = new TypedHtmlRenderer($this->opts, true);
         if (
@@ -95,13 +97,34 @@ final class ReadonlyTransforms
         } catch (UnsupportedNode) {
             return null;
         }
-        $html = $renderer->render($final ?? $view, false, true, $ownLines, false, $resolution);
-        if ($html === null) {
-            return null;
+        $out = $renderer->renderLogged($final ?? $view, false, true, $ownLines, false, $resolution);
+
+        $source = is_string($input) ? $input : TypedSources::origin($input)?->source;
+
+        return $out === null ? null : $this->result($final ?? $view, $out, $entries, $source);
+    }
+
+    /**
+     * The transform failures, then the render losses, capped once (C2-H-205); under `strictLosses` a counted loss
+     * empties the HTML.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Html\Typed\TypedRendered $out
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     * @param string|null $source
+     *
+     * @return \MarkupCarve\Carve\RenderResult
+     */
+    private function result(Document $doc, TypedRendered $out, array $entries, ?string $source): RenderResult
+    {
+        $losses = new TypedRenderLosses($this->opts);
+        $counted = $losses->counted($out->losses);
+        if ($counted !== []) {
+            $entries = [...$entries, ...$losses->diagnostics($doc, $counted, $source)];
         }
         [$entries, $suppressed] = Cap::apply($entries, $this->opts, true);
 
-        return new RenderResult($html, $entries, $suppressed);
+        return new RenderResult($this->opts->strictLosses && $counted !== [] ? '' : $out->html, $entries, $suppressed);
     }
 
     /**

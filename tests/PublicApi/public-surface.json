@@ -5225,8 +5225,7 @@
         "methods": [
             "static bundle(): MarkupCarve\\Carve\\Extension\\Bundle",
             "static renderCode(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string",
-            "static renderList(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string",
-            "static transform(MarkupCarve\\Carve\\Node $view): MarkupCarve\\Carve\\Node"
+            "static renderList(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): string"
         ],
         "properties": []
     },

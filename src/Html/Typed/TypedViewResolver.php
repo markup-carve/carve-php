@@ -151,6 +151,8 @@ final class TypedViewResolver
 
     public function __construct(private readonly Options $o)
     {
+        // C2-X-032: an extension node a renderer claims is walked through its view, as the renderer walks it.
+        $this->extensionView = $o->rendered === [] ? null : new TypedExtensionView($o->rendered);
     }
 
     /**
