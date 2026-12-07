@@ -122,8 +122,28 @@ trait TypedChildren
     }
 
     /**
+     * childrenOf() for the walks of the HTML renderer, which writes extension nodes no extension claims: a leaf
+     * extension's label, an inline extension's content and fallback. The text export reads those on the engine path.
+     *
+     * @return array<object>
+     */
+    private function nodesIn(object $node): array
+    {
+        if ($node instanceof LeafExtension) {
+            return $node->children;
+        }
+        if ($node instanceof InlineExtension && $node->slots === null) {
+            return [...$node->children, ...$node->fallback ?? []];
+        }
+
+        return $this->childrenOf($node)[1];
+    }
+
+    /**
      * The kinds with a caption, a title or long descriptions besides their children; any other kind takes the engine
      * path.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      *
      * @return array{0: \MarkupCarve\Carve\Ast\Value\Attributes|null, 1: array<object>}
      */
@@ -143,25 +163,6 @@ trait TypedChildren
         }
         if ($node instanceof IncludeNode) {
             return [$node->attrs, $node->children ?? ($node->caption === null ? [] : [$node->caption])];
-        }
-
-        return $this->extensionChildren($node);
-    }
-
-    /**
-     * An extension node with no slots; any other kind takes the engine path.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
-     *
-     * @return array{0: \MarkupCarve\Carve\Ast\Value\Attributes|null, 1: array<object>}
-     */
-    private function extensionChildren(object $node): array
-    {
-        if ($node instanceof LeafExtension) {
-            return [$node->attrs, $node->children];
-        }
-        if ($node instanceof InlineExtension && $node->slots === null) {
-            return [$node->attrs, [...$node->children, ...$node->fallback ?? []]];
         }
 
         throw new UnsupportedNode();

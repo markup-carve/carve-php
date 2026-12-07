@@ -195,7 +195,7 @@ final class TypedProfile
                     $inDegraded = true;
                 }
             }
-            foreach ($this->childrenOf($node)[1] as $kid) {
+            foreach ($this->nodesIn($node) as $kid) {
                 $stack[] = [$kid, $level, $inDegraded, $node];
             }
         }
