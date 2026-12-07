@@ -2141,33 +2141,6 @@ final class Writer
     }
 
     /**
-     * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
-     * @param array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Writer\WriteResult $result
-     * @param string|null $parsed
-     * @param array<int, array{int, int, int, int, bool}>|null $groups
-     */
-    private static function earlyTickGroupCandidate(
-        array $tree,
-        ?array $layout,
-        array $options,
-        WriteResult $result,
-        ?string $parsed,
-        ?array $groups,
-    ): ?WriteResult {
-        if (
-            $parsed === null || $result->diagnostics !== [] || $groups === null || count($groups) < 2
-            || !str_contains($result->source, '\\`') || !str_contains($result->source, '](')
-        ) {
-            return null;
-        }
-
-        return self::readsBack($result->source, self::trimmedPrint($tree, $layout, $options), $options)
-            ? $result : null;
-    }
-
-    /**
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param array<string, mixed> $tree
      * @param array<mixed>|null $layout
@@ -2189,9 +2162,12 @@ final class Writer
         ?array $groups,
         array $marked,
     ): ?WriteResult {
-        $tickGroup = self::earlyTickGroupCandidate($tree, $layout, $options, $result, $parsed, $groups);
-        if ($tickGroup !== null) {
-            return $tickGroup;
+        if (
+            $parsed !== null && $result->diagnostics === [] && $groups !== null && count($groups) > 1
+            && str_contains($result->source, '\\`') && str_contains($result->source, '](')
+            && self::readsBack($result->source, self::trimmedPrint($tree, $layout, $options), $options)
+        ) {
+            return $result;
         }
         // C2-A-175: as in carve-js, a tree that loses only nodes with no spelling is repaired around them.
         if (self::onlyUnspelledLosses($tree, $result)) {
