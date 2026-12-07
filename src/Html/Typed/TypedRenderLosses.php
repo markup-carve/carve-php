@@ -147,6 +147,8 @@ final class TypedRenderLosses
 
     private function position(?Node $node): ?Position
     {
-        return $node !== null && property_exists($node, 'pos') ? $node->pos : null;
+        $pos = $node !== null && property_exists($node, 'pos') ? $node->pos : null;
+
+        return $pos instanceof Position ? $pos : null;
     }
 }
