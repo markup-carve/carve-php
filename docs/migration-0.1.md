@@ -154,10 +154,10 @@ conversion. HTML `colspan` above 1,000 is clamped to 1,000 before table allocati
 | `DjotToCarve::convert($djot)` | `Carve::importDocument($djot, ['from' => 'djot'])->source` |
 | `HtmlToCarve` option `maxDiagnostics` (default 1000) | `maxLosses` (default 100) on `Carve::importDocument()` or `Carve::importHtml()`; inspect `suppressedDiagnostics` for losses past the cap. The old name is refused. |
 | `HtmlToCarve` option `alignmentClasses` | No 0.2 option yet; transform the imported alignment attributes to classes in the host until an opt-in option is specified. The old name is refused. |
-| `HtmlToCarve::convertToAstWithReport($html)` | `Carve::importDocument($html)`: read `document` and `diagnostics` from the same `ImportResult` |
+| `HtmlToCarve::convertToAstWithReport($html)` | `Carve::importDocument($html)`: read `tree` and `diagnostics` from the same `ImportResult` |
 | `HtmlToCarve::convertFile($path)` | `Carve::importDocument(file_get_contents($path))->source`; read the file in the host |
 | `MarkdownToCarve::convertFile($path)`, `convertFileAndSave($path, $target)` | Read with `file_get_contents()`, import with `['from' => 'markdown', 'abbreviations' => true]`, and write `->source` with `file_put_contents()` in the host |
-| `MarkdownToCarve::hadDamagedCarrierMarkers()`, `authoredDestinations()`, `fragmentFixup()` | No direct 0.2 method; inspect `ImportResult->diagnostics` and the imported `document`, then apply any host-specific fixup to the source |
+| `MarkdownToCarve::hadDamagedCarrierMarkers()`, `authoredDestinations()`, `fragmentFixup()` | No direct 0.2 method; inspect `ImportResult->diagnostics` and the imported `tree`, then apply any host-specific fixup to the source |
 | `BbcodeToCarve::convert($bbcode)` | `Carve::importDocument($bbcode, ['from' => 'bbcode'])->source`; the tree and the findings are on the same `ImportResult`. An unclosed tag stays literal text, and a dropped style or quote field is reported with its byte range in the input. |
 | `MigrationResult`, `MigrationDiagnostic` | `ImportResult` and its diagnostics |
 
