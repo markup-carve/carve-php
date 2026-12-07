@@ -59,20 +59,8 @@ final class TreeMigration
     public function migrate(array|string $input, array $options = []): MigrationResult
     {
         [$old, $envelope, $original] = $this->input($input);
-        $given = $old['astVersion'] ?? null;
         $identityLosses = [];
-        if ($given === '2.0') {
-            $identity = new IdentityMigration();
-            [$old, $outer] = $identity->move($old, $envelope ? $original : null, $envelope ? '/document' : '');
-            $original = $outer ?? $original;
-            $identityLosses = $identity->losses();
-            $old['astVersion'] = AstVersion::CURRENT;
-        }
-        if (AstVersion::isCurrent($given)) {
-            // C2-A-230: a tree of this contract comes back as it is, with an empty record.
-            Engine::validateTree($old);
-        }
-        $current = AstVersion::isCurrent($given) || ($given === '2.0' && $this->validCurrent($old));
+        $current = $this->current($old, $original, $identityLosses, $envelope);
         [$document, $diagnostics] = $current ? [$old, []] : $this->migrated($old, $envelope, $original, $options);
         $diagnostics = [...$identityLosses, ...$diagnostics];
         $source = is_string($options['source'] ?? null) ? $options['source'] : '';
@@ -132,6 +120,35 @@ final class TreeMigration
         }
 
         throw new LogicException('A migrated tree holds a value that is not JSON');
+    }
+
+    /**
+     * Whether `$old` is a tree of this contract, after a 2.x tree went through C2-A-229 in `$old` and `$original`. A
+     * 3.0 tree comes back as it is, with an empty record (C2-A-230).
+     *
+     * @param array<string, mixed> $old
+     * @param array<string, mixed> $original
+     * @param array<int, array<string, string>> $losses
+     * @param bool $envelope
+     */
+    private function current(array &$old, array &$original, array &$losses, bool $envelope): bool
+    {
+        $given = $old['astVersion'] ?? null;
+        if (AstVersion::isCurrent($given)) {
+            Engine::validateTree($old);
+
+            return true;
+        }
+        if ($given !== '2.0') {
+            return false;
+        }
+        $identity = new IdentityMigration($old, $envelope ? $original : null, $envelope ? '/document' : '');
+        $old = $identity->document;
+        $old['astVersion'] = AstVersion::CURRENT;
+        $original = $identity->envelope ?? $original;
+        $losses = $identity->losses;
+
+        return $this->validCurrent($old);
     }
 
     /**

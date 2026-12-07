@@ -45,8 +45,7 @@ final class SequencePlan
         private readonly array $base,
         private readonly array $ours,
         private readonly array $theirs,
-    )
-    {
+    ) {
         $this->oursMatches = (new SiblingMatch($json, $base, $ours))->matches();
         $this->theirsMatches = (new SiblingMatch($json, $base, $theirs))->matches();
         $this->oursGaps = $this->additions($ours, $this->oursMatches, count($base));

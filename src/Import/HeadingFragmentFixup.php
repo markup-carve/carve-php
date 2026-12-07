@@ -37,7 +37,8 @@ final class HeadingFragmentFixup
             $ids = [$simple => true];
             $aliases = [self::lower($simple) => $simple];
         } else {
-            $html = Engine::render(['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $children], ['rawHtml' => true]);
+            $document = ['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $children];
+            $html = Engine::render($document, ['rawHtml' => true]);
             [$ids, $aliases] = HeadingTargets::fromHtml($html);
         }
         self::rewrite($children, '/children', $ids, $aliases, $diagnostics);

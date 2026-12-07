@@ -391,7 +391,11 @@ final class Carve
      */
     public static function writeWithDiagnostics(Document $tree, ?Layout $layout = null, ?TypedOptions $options = null): WriteResult
     {
-        return Engine::writeWithDiagnostics((new ReadonlyInput(kinds: true, nodeIds: false))->tree($tree), $layout?->toArray(), $options ?? []);
+        return Engine::writeWithDiagnostics(
+            (new ReadonlyInput(kinds: true, nodeIds: false))->tree($tree),
+            $layout?->toArray(),
+            $options ?? [],
+        );
     }
 
     /**
@@ -630,7 +634,7 @@ final class Carve
     }
 
     /**
-     * C2-A-176 to C2-A-180: migrate a stored 1.x or retired draft tree, given as JSON; pass
+     * C2-A-176 to C2-A-180, C2-A-229, C2-A-230: migrate a stored 1.x, draft or 2.x tree, given as JSON; pass
      * `json_encode($result->document)` to `decodeTree()`.
      *
      * @param string $json

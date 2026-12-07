@@ -127,6 +127,23 @@ $tree = Carve::decodeTree($json);
 assert(Carve::render($tree) === '<p>a</p>');
 ```
 
+Trees are AST contract 3.0 (`"astVersion": "3.0"`). Any node may carry a host `id`, a nonempty string unique in
+its tree (C2-A-224, C2-A-225); no parse creates one, an editor session carries it to the matched node (C2-A-227),
+and the HTML renderer and the Carve writer ignore it (C2-A-228). It is not the authored `attrs.id`. The reader
+refuses a tree of another major version and any `carve.identity` declaration. `migrateTree()` upgrades a 2.x tree:
+a version 1 `data["carve.identity"].id` moves to `id`, the declarations go, and a value under another version is
+dropped with a `migration-loss` entry (C2-A-229). A 3.0 tree comes back unchanged (C2-A-230).
+
+```php
+use MarkupCarve\Carve\Carve;
+
+$stored = '{"type":"document","astVersion":"2.0","extensions":[{"name":"carve.identity","version":"1",'
+    . '"required":false,"slots":[]}],"children":[{"type":"paragraph","data":{"carve.identity":{"id":"p-17"}},'
+    . '"children":[{"type":"text","value":"First."}]}]}';
+$tree = Carve::decodeTree(json_encode(Carve::migrateTree($stored)->document));
+assert($tree->children[0]->id === 'p-17');
+```
+
 Both calls take an `annotations` option, the annotation-range sidecar `{ranges}` of C2-A-214. Each range has `id`,
 `start` and `end`, and may carry a `data` object whose keys are qualified names declared on the tree's root or
 envelope (C2-A-029). The reader checks the sidecar and leaves it unchanged.
@@ -267,7 +284,7 @@ dropped the old tree. `json_encode()` serializes it and `ReversibleTreePatchRead
 
 `summarizeTreeChanges($before, $after)` lists `TreeChange` records of kind `added`, `removed`, `moved` or `changed`
 with paths into the encoded trees, in later-tree document order (C2-T-073). Positions alone give no record. A move
-needs a shared `carve.identity` id or an unambiguous match; swapped duplicate siblings are not guessed.
+needs a shared node `id` or an unambiguous match; swapped duplicate siblings are not guessed.
 
 ```php
 use MarkupCarve\Carve\Carve;

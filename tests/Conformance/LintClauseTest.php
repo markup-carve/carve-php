@@ -25,6 +25,13 @@ final class LintClauseTest extends TestCase
         'CC-3307' => 'markup-carve/carve#7756 (carve-php): the empty-block filter in DataRules still drops every empty block',
         'CC-3308' => 'markup-carve/carve#7756 (carve-php): the empty-block filter in DataRules still drops every empty block',
         'CC-3310' => 'markup-carve/carve#7756 (carve-php): the empty-block filter in DataRules still drops every empty block',
+        'CC-3324' => 'markup-carve/carve#7781 (carve-php): deprecated-semantic-name-form of carve#7783 is not implemented',
+        'CC-3326' => 'markup-carve/carve#7781 (carve-php): deprecated-semantic-name-form of carve#7783 is not implemented',
+        'CC-3327' => 'markup-carve/carve#7781 (carve-php): deprecated-semantic-name-form of carve#7783 is not implemented',
+        'CC-3329' => 'markup-carve/carve#7781 (carve-php): deprecated-semantic-name-form of carve#7783 is not implemented',
+        'CC-3330' => 'markup-carve/carve#7781 (carve-php): deprecated-semantic-name-form of carve#7783 is not implemented',
+        'CC-3331' => 'markup-carve/carve#7781 (carve-php): deprecated-semantic-name-form of carve#7783 is not implemented',
+        'CC-3332' => 'markup-carve/carve#7781 (carve-php): deprecated-semantic-name-form of carve#7783 is not implemented',
     ];
 
     /**

@@ -13,6 +13,9 @@ use MarkupCarve\Carve\Diagnostics\Channel;
  */
 final class IdentityMigration
 {
+    /**
+     * @var string
+     */
     private const NAME = 'carve.identity';
 
     /**
@@ -21,45 +24,56 @@ final class IdentityMigration
      * @var array<string, true>
      */
     private const OPAQUE = [
-        'data' => true, 'props' => true, 'attrs' => true, 'pos' => true, 'segments' => true,
-        'payload' => true, 'resources' => true, 'extensions' => true,
+        'data' => true,
+        'props' => true,
+        'attrs' => true,
+        'pos' => true,
+        'segments' => true,
+        'payload' => true,
+        'resources' => true,
+        'extensions' => true,
     ];
+
+    /**
+     * The document with every version 1 identity value moved to its node's `id` and no declaration.
+     *
+     * @var array<string, mixed>
+     */
+    public readonly array $document;
+
+    /**
+     * The envelope without the declaration, or null for a bare tree.
+     *
+     * @var array<string, mixed>|null
+     */
+    public readonly ?array $envelope;
+
+    /**
+     * The `migration-loss` entries, by input path.
+     *
+     * @var array<int, array<string, string>>
+     */
+    public readonly array $losses;
 
     /**
      * @var array<int, array<string, string>>
      */
-    private array $losses = [];
+    private array $found = [];
 
-    private ?string $version = null;
+    private readonly ?string $version;
 
     /**
-     * Moves every version 1 identity value of `$document` to its node's `id` and drops the declarations of the
-     * document and of `$envelope`.
-     *
      * @param array<string, mixed> $document
      * @param array<string, mixed>|null $envelope
      * @param string $base The input path of the document.
-     *
-     * @return array{0: array<string, mixed>, 1: array<string, mixed>|null}
      */
-    public function move(array $document, ?array $envelope, string $base): array
+    public function __construct(array $document, ?array $envelope, string $base)
     {
-        $this->losses = [];
         $this->version = $this->declaredVersion($document, $envelope);
         $this->node($document, $base);
-        $document = $this->withoutDeclaration($document);
-
-        return [$document, $envelope === null ? null : $this->withoutDeclaration($envelope)];
-    }
-
-    /**
-     * The `migration-loss` entries of the last `move()`, by input path.
-     *
-     * @return array<int, array<string, string>>
-     */
-    public function losses(): array
-    {
-        return $this->losses;
+        $this->document = $this->withoutDeclaration($document);
+        $this->envelope = $envelope === null ? null : $this->withoutDeclaration($envelope);
+        $this->losses = $this->found;
     }
 
     /**
@@ -147,7 +161,7 @@ final class IdentityMigration
         if (is_string($id) && $id !== '' && !array_key_exists('id', $node)) {
             $node['id'] = $id;
         } else {
-            $this->losses[] = [
+            $this->found[] = [
                 'code' => 'migration-loss',
                 'severity' => 'warning',
                 'channel' => Channel::RenderLoss->value,

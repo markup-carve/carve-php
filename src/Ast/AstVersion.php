@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Ast;
 
 /**
  * The AST contract version this engine reads and writes (C2-A-008).
+ *
+ * @internal
  */
 final class AstVersion
 {
