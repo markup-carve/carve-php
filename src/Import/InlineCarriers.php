@@ -761,9 +761,9 @@ final class InlineCarriers
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
      * @param array<array<string, mixed>>|string|null $label
      *
-     * @return array{key: string, refForm: string}|null
+     * @return \MarkupCarve\Carve\Import\ReferenceCarrier|null
      */
-    private function reference(HtmlNode $node, array|string|null $label): ?array
+    private function reference(HtmlNode $node, array|string|null $label): ?ReferenceCarrier
     {
         $key = $node->attr('data-carve-ref');
         $collapsed = $node->has('data-carve-ref-collapsed');
@@ -783,9 +783,13 @@ final class InlineCarriers
             $this->context->ignoredCarrier($node, 'data-carve-ref-collapsed', 'a reference has one form');
             $this->context->ignoredCarrier($node, 'data-carve-ref-shortcut', 'a reference has one form');
         }
-        $form = $collapsed && !$shortcut ? 'collapsed' : ($shortcut && !$collapsed ? 'shortcut' : 'full');
+        $form = match (true) {
+            $collapsed && !$shortcut => ReferenceForm::Collapsed,
+            $shortcut && !$collapsed => ReferenceForm::Shortcut,
+            default => ReferenceForm::Full,
+        };
 
-        return ['key' => $key, 'refForm' => $this->spelledForm($node, $form, $label)];
+        return new ReferenceCarrier($key, $this->spelledForm($node, $form, $label));
     }
 
     /**
@@ -819,17 +823,17 @@ final class InlineCarriers
      * C2-H-186: the form carrier of a reference whose text has no spelling as its label is ignored.
      *
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
-     * @param string $form
+     * @param \MarkupCarve\Carve\Import\ReferenceForm $form
      * @param array<array<string, mixed>>|string|null $label
      */
-    private function spelledForm(HtmlNode $node, string $form, array|string|null $label): string
+    private function spelledForm(HtmlNode $node, ReferenceForm $form, array|string|null $label): ReferenceForm
     {
-        if ($form === 'full' || !self::blankLabel($label)) {
+        if ($form === ReferenceForm::Full || !self::blankLabel($label)) {
             return $form;
         }
-        $this->context->ignoredCarrier($node, 'data-carve-ref-' . $form, 'an empty text spells no ' . $form . ' reference');
+        $this->context->ignoredCarrier($node, 'data-carve-ref-' . $form->value, 'an empty text spells no ' . $form->value . ' reference');
 
-        return 'full';
+        return ReferenceForm::Full;
     }
 
     /**
@@ -911,7 +915,7 @@ final class InlineCarriers
         $ref = $this->reference($node, $children);
         // C2-M-051: a link that falls back to a span keeps its `title` as an attribute of the span.
         $span = $href === null && $ref === null;
-        [$own, $given] = $this->context->referenceAttrs->split($node, $ref['key'] ?? null, $span ? ['href'] : ['href', 'title']);
+        [$own, $given] = $this->context->referenceAttrs->split($node, $ref->key ?? null, $span ? ['href'] : ['href', 'title']);
         if ($span) {
             return self::spanOf($own, $children);
         }
@@ -921,8 +925,8 @@ final class InlineCarriers
             $out['href'] = $ref !== null && str_starts_with((string)$node->attr('href'), '#') ? (string)$node->attr('href') : $href;
         }
         if ($ref !== null) {
-            $this->define($ref['key'], $out['href'] ?? null, $node);
-            $out = $this->resolved($out, $ref['key'], 'href') + ['key' => $ref['key'], 'namespace' => 'link', 'refForm' => $ref['refForm']];
+            $this->define($ref->key, $out['href'] ?? null, $node);
+            $out = $this->resolved($out, $ref->key, 'href') + ['key' => $ref->key, 'namespace' => 'link', 'refForm' => $ref->form->value];
         } elseif ($node->attr('title') !== null) {
             $out['tooltip'] = Destinations::title($node, $this->context);
         }
@@ -940,7 +944,7 @@ final class InlineCarriers
         $src = $this->safe($node, $node->attr('src'));
         $long = $this->safe($node, $node->attr('longdesc'));
         $ref = $this->reference($node, $node->attr('alt'));
-        [$own, $given] = $this->context->referenceAttrs->split($node, $ref['key'] ?? null, ['src', 'alt', 'title', 'longdesc']);
+        [$own, $given] = $this->context->referenceAttrs->split($node, $ref->key ?? null, ['src', 'alt', 'title', 'longdesc']);
         // C2-M-050: an absent `src` keeps the image; only a denied one falls back to its alt text (C2-M-051).
         if ($node->attr('src') !== null && $src === null && $ref === null) {
             return self::deniedImage($node, $long !== null, $this->reader->context);
@@ -957,8 +961,8 @@ final class InlineCarriers
             $out['alt'] = Whitespace::altLines($alt, $node, $this->context);
         }
         if ($ref !== null) {
-            $this->define($ref['key'], $src, $node);
-            $out = $this->resolved($out, $ref['key'], 'src') + ['key' => $ref['key'], 'namespace' => 'link', 'refForm' => $ref['refForm']];
+            $this->define($ref->key, $src, $node);
+            $out = $this->resolved($out, $ref->key, 'src') + ['key' => $ref->key, 'namespace' => 'link', 'refForm' => $ref->form->value];
         } elseif ($node->attr('title') !== null) {
             $out['tooltip'] = Destinations::title($node, $this->context);
         }
