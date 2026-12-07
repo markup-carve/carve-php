@@ -142,6 +142,8 @@ final class TypedInlineRenderer
 
     public ?TypedHeadingIds $headingIds = null;
 
+    public ?TypedExtensionRenderer $extensionRenderer = null;
+
     /**
      * The parse saw a snippet definition or use.
      */
@@ -568,8 +570,9 @@ final class TypedInlineRenderer
     public function notes(): TypedNotes
     {
         $doc = $this->document ?? throw new UnsupportedNode();
+        $view = $this->extensionRenderer?->view;
 
-        return $this->notes ??= new TypedNotes($doc, $this->headingIds, $this->snippetNodes, $this->resolution);
+        return $this->notes ??= new TypedNotes($doc, $this->headingIds, $this->snippetNodes, $this->resolution, $view);
     }
 
     /**
@@ -809,7 +812,8 @@ final class TypedInlineRenderer
         if ($href === null) {
             return Escape::text('</#' . $node->key . '>');
         }
-        $this->xrefs ??= new TypedXrefs($this->document ?? throw new UnsupportedNode(), $this->o, $this->plain, $this->resolution);
+        $doc = $this->document ?? throw new UnsupportedNode();
+        $this->xrefs ??= new TypedXrefs($doc, $this->o, $this->plain, $this->resolution, $this->extensionRenderer?->view);
         $text = $this->xrefs->html($node->key, $this->o->xrefDisplay ? $node->display ?? '' : '') ?? Escape::text($node->key);
         $this->spans->spend(strlen($text));
         if ($this->linkDepth > 0) {

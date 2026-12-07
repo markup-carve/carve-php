@@ -59,6 +59,17 @@ final class TypedNotes
 
     private int $admonitions = 0;
 
+    private int $extensionIds = 0;
+
+    /**
+     * The starts of the taken ids before each `-`, for the extension ids (C2-X-044).
+     *
+     * @var array<string, true>
+     */
+    private array $prefixes = [];
+
+    private int $prefixCount = -1;
+
     /**
      * Authored ids and heading ids.
      *
@@ -85,13 +96,16 @@ final class TypedNotes
      * @param \MarkupCarve\Carve\Html\Typed\TypedHeadingIds|null $headingIds
      * @param bool $snippets The parse saw a snippet definition or use.
      * @param \MarkupCarve\Carve\Html\Typed\TypedResolution|null $resolution The note numbers of a changed view.
+     * @param \MarkupCarve\Carve\Html\Typed\TypedExtensionView|null $extensionView Set where extensions are registered.
      */
     public function __construct(
         Document $doc,
         private readonly ?TypedHeadingIds $headingIds = null,
         bool $snippets = true,
         ?TypedResolution $resolution = null,
+        ?TypedExtensionView $extensionView = null,
     ) {
+        $this->extensionView = $extensionView;
         $this->resolution = $resolution ?? new TypedResolution();
         foreach ($doc->children as $child) {
             if ($child instanceof Footnote) {
@@ -121,6 +135,54 @@ final class TypedNotes
         }
         foreach ($this->notes as $note) {
             $this->assign($note->children);
+        }
+    }
+
+    public function isIdTaken(string $id): bool
+    {
+        return isset($this->taken[$id]);
+    }
+
+    /**
+     * C2-X-044: `RenderState::nextExtensionId()`, the next generated id of an extension renderer.
+     */
+    public function nextExtensionId(string $prefix, bool $reserve = true): string
+    {
+        do {
+            $id = $prefix . '-' . ++$this->extensionIds;
+        } while ($reserve && !$this->reserveExtensionId($id));
+
+        return $id;
+    }
+
+    /**
+     * C2-X-044: an id that is neither in use nor the start of one followed by `-`.
+     */
+    private function reserveExtensionId(string $id): bool
+    {
+        if (isset($this->taken[$id])) {
+            return false;
+        }
+        if ($this->prefixCount !== count($this->taken)) {
+            $this->prefixes = [];
+            foreach ($this->taken as $taken => $_) {
+                $this->addPrefixes((string)$taken);
+            }
+        }
+        if (isset($this->prefixes[$id])) {
+            return false;
+        }
+        $this->taken[$id] = true;
+        $this->addPrefixes($id);
+        $this->prefixCount = count($this->taken);
+
+        return true;
+    }
+
+    private function addPrefixes(string $id): void
+    {
+        for ($at = strpos($id, '-'); $at !== false; $at = strpos($id, '-', $at + 1)) {
+            $this->prefixes[substr($id, 0, $at)] = true;
         }
     }
 

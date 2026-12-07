@@ -39,31 +39,36 @@ final class UnclaimedExtensionsTest extends TestCase
     }
 
     /**
-     * @return array<string, array{0: string, 1: array<string>}>
+     * The fourth value: the readonly renderer writes the tree (carve-php#6658, stage X1c); a document transform still
+     * takes the engine path.
+     *
+     * @return array<string, array{0: string, 1: array<string>, 2: bool}>
      */
     public static function enginePathDocuments(): array
     {
         return [
-            'a tabs div' => ["::: tabs\n::: tab \"One\"\nfirst\n:::\n:::\n\n" . self::SOURCE, ['carve.tabs']],
-            'a math fence' => ["``` math\nx^2\n```\n\n" . self::SOURCE, ['carve.mathBlock']],
-            'a matcher name in prose' => ['The details follow.' . "\n\n" . self::SOURCE, ['carve.details']],
-            'a document transform' => [self::SOURCE, ['carve.toc']],
-            'a leaf extension under a registration' => ["::note[A label]\n\n" . self::SOURCE, ['carve.tabs']],
+            'a tabs div' => ["::: tabs\n::: tab \"One\"\nfirst\n:::\n:::\n\n" . self::SOURCE, ['carve.tabs'], true],
+            'a math fence' => ["``` math\nx^2\n```\n\n" . self::SOURCE, ['carve.mathBlock'], true],
+            'a matcher name in prose' => ['The details follow.' . "\n\n" . self::SOURCE, ['carve.details'], true],
+            'a document transform' => [self::SOURCE, ['carve.toc'], false],
+            'a leaf extension under a registration' => ["::note[A label]\n\n" . self::SOURCE, ['carve.tabs'], true],
         ];
     }
 
     /**
      * @param string $source
      * @param array<string> $extensions
+     * @param bool $readonly
      */
     #[DataProvider('enginePathDocuments')]
-    public function testWhatAnExtensionCanReachTakesTheEnginePath(string $source, array $extensions): void
+    public function testWhatAnExtensionCanReachTakesTheEnginePath(string $source, array $extensions, bool $readonly): void
     {
         $options = new Options(extensions: $extensions);
         $doc = Carve::parse($source, $options);
+        $engine = Engine::render(TypedSources::input($doc), $options);
 
-        self::assertNull((new ReadonlyHtml())->of($doc, $options, false));
+        self::assertSame($readonly ? $engine : null, (new ReadonlyHtml())->of($doc, $options, false));
         self::assertSame(Engine::render($source, $options), Carve::render($source, $options));
-        self::assertSame(Engine::render(TypedSources::input($doc), $options), Carve::render($doc, $options));
+        self::assertSame($engine, Carve::render($doc, $options));
     }
 }

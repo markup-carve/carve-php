@@ -81,6 +81,11 @@ use MarkupCarve\Carve\Ast\Generated\Xref;
 trait TypedChildren
 {
     /**
+     * Set where extensions are registered: extension nodes are walked through their view (C2-X-032).
+     */
+    private ?TypedExtensionView $extensionView = null;
+
+    /**
      * The attributes and the child nodes of a kind the readonly renderer writes; any other kind takes the engine path.
      *
      * @return array{0: \MarkupCarve\Carve\Ast\Value\Attributes|null, 1: array<object>}
@@ -135,6 +140,9 @@ trait TypedChildren
      */
     private function viewChildrenOf(object $node, bool $claimed): array
     {
+        if (($node instanceof BlockExtension || $node instanceof InlineExtension) && $this->extensionView !== null) {
+            return $this->extensionChildren($node);
+        }
         if ($node instanceof BlockExtension || $node instanceof InlineExtension) {
             if ($claimed || $node->fallback === null) {
                 throw new UnsupportedNode();
@@ -189,7 +197,37 @@ trait TypedChildren
         if ($node instanceof IncludeNode) {
             return [$node->attrs, $node->children ?? ($node->caption === null ? [] : [$node->caption])];
         }
+        if (
+            $this->extensionView !== null
+            && ($node instanceof BlockExtension || $node instanceof InlineExtension || $node instanceof LeafExtension)
+        ) {
+            return $this->extensionChildren($node);
+        }
 
         throw new UnsupportedNode();
+    }
+
+    /**
+     * `Walk::kids()` of an extension node: the view of one with a fallback, the label of a leaf, and the content and
+     * slots of a core inline extension.
+     *
+     * @return array{0: \MarkupCarve\Carve\Ast\Value\Attributes|null, 1: array<object>}
+     */
+    private function extensionChildren(BlockExtension|InlineExtension|LeafExtension $node): array
+    {
+        if ($node instanceof LeafExtension) {
+            return [$node->attrs, $node->children];
+        }
+        if ($node instanceof InlineExtension && $node->fallback === null) {
+            $kids = $node->children;
+            foreach ($node->slots->items ?? [] as $list) {
+                array_push($kids, ...$list);
+            }
+
+            return [$node->attrs, $kids];
+        }
+        assert($this->extensionView !== null);
+
+        return [$node->attrs, $this->extensionView->kids($node)];
     }
 }

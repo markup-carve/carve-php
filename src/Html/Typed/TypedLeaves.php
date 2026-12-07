@@ -69,7 +69,10 @@ final class TypedLeaves
      */
     private function extension(InlineExtension $node): string
     {
-        if ($node->slots !== null || str_contains($node->name, '.') || $this->o->extensions !== []) {
+        if (str_contains($node->name, '.')) {
+            return ($this->inline->extensionRenderer ?? throw new UnsupportedNode())->inline($node);
+        }
+        if ($node->slots !== null || $this->o->extensions !== [] && $this->inline->extensionRenderer === null) {
             throw new UnsupportedNode();
         }
 

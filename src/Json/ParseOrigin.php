@@ -21,6 +21,8 @@ final readonly class ParseOrigin
      * @param bool $includes
      * @param bool $snippets False only when the parse saw no snippet definition or use.
      * @param array<string, string> $includeSources The text of each expanded include file, by id.
+     * @param array<string>|null $rendered The extensions with a renderer that an engine parse with extensions resolved
+     *   the tree with, by name and version; a render resolves it alike only with the same set (C2-X-032).
      */
     public function __construct(
         public ?string $source,
@@ -28,6 +30,7 @@ final readonly class ParseOrigin
         public bool $includes = false,
         public bool $snippets = true,
         public array $includeSources = [],
+        public ?array $rendered = null,
     ) {
     }
 }

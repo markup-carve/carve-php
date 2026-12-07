@@ -1,0 +1,207 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Html\Typed;
+
+use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Extension\RenderHost;
+use MarkupCarve\Carve\Html\AttrWriter;
+use MarkupCarve\Carve\Html\RenderLog;
+use MarkupCarve\Carve\Html\UrlPolicy;
+use Throwable;
+
+/**
+ * C2-H-076, C2-X-033 to C2-X-035: extension nodes through their registered renderer or their fallback, as
+ * `HtmlRenderer::blockExtension()` and `InlineRenderer::extension()` write them. A reported loss and the figure of a
+ * captioned claimed fence take the engine path.
+ *
+ * @internal
+ */
+final class TypedExtensionRenderer
+{
+    public readonly TypedExtensionView $view;
+
+    private ?TypedPlainText $plain = null;
+
+    public function __construct(
+        private readonly TypedHtmlRenderer $r,
+        private readonly TypedInlineRenderer $inline,
+        private readonly AttrWriter $aw,
+        private readonly RenderLog $log,
+    ) {
+        $this->view = new TypedExtensionView($r->o->rendered);
+    }
+
+    /**
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    public function block(BlockExtension $node, int $depth): ?string
+    {
+        if ($this->view->captionedFence($node) !== null) {
+            throw new UnsupportedNode();
+        }
+        $html = $this->rendered($node, $depth);
+        if ($html !== null) {
+            return $this->r->pad($depth) . $html;
+        }
+        $fallback = $node->fallback;
+        $attrs = $this->inline->attrsOf($node->attrs);
+        // An attribute that the writer drops (an event handler) leaves no carrier behind.
+        if ($this->aw->build([], null, $attrs, $node->lang, dir: $node->dir) !== '') {
+            $open = '<div' . $this->aw->build([], null, $attrs, $node->lang, sourceLine: $this->r->line($node->pos), dir: $node->dir) . '>';
+
+            return $this->r->container($open, '</div>', $this->r->blocks($fallback, $depth + 1), $depth);
+        }
+        $blocks = $this->r->blocks($fallback, $depth);
+
+        return $blocks === [] ? null : implode("\n", $blocks);
+    }
+
+    /**
+     * A qualified inline extension.
+     */
+    public function inline(InlineExtension $node): string
+    {
+        $html = $this->rendered($node, 0);
+        if ($html !== null) {
+            return $html;
+        }
+        $attrs = $this->inline->attrsOf($node->attrs);
+        $content = $this->inline->inlines($node->fallback ?? $node->children, true);
+        if ($attrs === null || $attrs->isEmpty() && $node->lang === null && $node->dir === null) {
+            return $content;
+        }
+
+        return '<span' . $this->aw->build([], null, $attrs, $node->lang, dir: $node->dir) . '>' . $content . '</span>';
+    }
+
+    /**
+     * The HTML of the registered renderer, or null for the fallback. A loss the render would report takes the engine
+     * path, which places it.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function rendered(BlockExtension|InlineExtension $node, int $depth): ?string
+    {
+        $renderer = $this->view->renderer($node);
+        if ($renderer === null) {
+            return $this->log->tracking ? throw new UnsupportedNode() : null;
+        }
+        try {
+            // C2-X-034: trusted host code; its HTML is written unchanged.
+            return $renderer->render($node, $this->host($depth));
+        } catch (UnsupportedNode $refused) {
+            throw $refused;
+        } catch (Throwable) {
+            return $this->log->tracking ? throw new UnsupportedNode() : null;
+        }
+    }
+
+    private function host(int $depth): RenderHost
+    {
+        $o = $this->r->o;
+
+        return new RenderHost(
+            $this->blocks(...),
+            $this->inlines(...),
+            $this->plainText(...),
+            fn (string $prefix, bool $reserve = true): string => $this->inline->notes()->nextExtensionId($prefix, $reserve),
+            $o->profile->value,
+            $o->label('tabsGroup'),
+            fn (string $id): bool => $this->inline->notes()->isIdTaken($id),
+            $this->attributes(...),
+            $o->mode->value,
+            $o->labels,
+            $o->sourceLines,
+            $depth,
+            static fn (string $url): bool => UrlPolicy::passes($url, $o),
+            $o->stripAuthoredStyle,
+            false,
+            $o->idPrefix,
+        );
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent|\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $depth
+     */
+    private function blocks(array $nodes, int $depth = 0): string
+    {
+        $blocks = $this->r->blocks(array_values(array_filter($nodes, static fn (object $n): bool => $n instanceof BlockContent)), $depth);
+
+        return implode("\n", $depth === 0 ? $blocks : array_filter($blocks, static fn (string $block): bool => $block !== ''));
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent|\MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    private function inlines(array $nodes): string
+    {
+        return $this->inline->inlines(array_values(array_filter($nodes, static fn (object $n): bool => $n instanceof InlineContent)));
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent|\MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    private function plainText(array $nodes): string
+    {
+        $o = $this->r->o;
+        $plain = $this->plain ??= new TypedPlainText(false, $o->smartTypography ? $o->quotes : null);
+        $out = '';
+        foreach ($nodes as $node) {
+            // `PlainText::of()`: a block gives the text of its children.
+            $out .= $node instanceof InlineContent ? $plain->of([$node]) : $this->plainText($this->blockChildren($node));
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return array<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function blockChildren(object $node): array
+    {
+        $out = [];
+        $children = get_object_vars($node)['children'] ?? [];
+        foreach (is_array($children) ? $children : [] as $child) {
+            if ($child instanceof TypedNode) {
+                $out[] = $child;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * `HtmlRenderer::attrs()` of any node a renderer hands back; `$bare` writes only the source line of a block.
+     */
+    private function attributes(TypedNode $node, bool $block = true, bool $bare = false, ?string $element = null): string
+    {
+        $vars = get_object_vars($node);
+        $pos = $vars['pos'] ?? null;
+        $line = $block && $pos instanceof Position ? $this->r->line($pos) : null;
+        if ($bare) {
+            return $line === null ? '' : ' data-source-line="' . $line . '"';
+        }
+        $attributes = $vars['attrs'] ?? null;
+        $lang = $vars['lang'] ?? null;
+        $dir = $vars['dir'] ?? null;
+
+        return $this->aw->build(
+            [],
+            null,
+            $this->inline->attrsOf($attributes instanceof Attributes ? $attributes : null),
+            is_string($lang) ? $lang : null,
+            sourceLine: $line,
+            dir: is_string($dir) ? $dir : null,
+            element: $element,
+        );
+    }
+}

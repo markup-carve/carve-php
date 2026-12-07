@@ -128,7 +128,7 @@ final class TypedContainers
      */
     public function leafExtension(LeafExtension $node, int $depth): string
     {
-        if ($this->r->o->extensions !== []) {
+        if ($this->r->o->extensions !== [] && $this->inline->extensionRenderer === null) {
             throw new UnsupportedNode();
         }
         $attrs = $this->aw->build(

@@ -54,10 +54,17 @@ final class TypedXrefs
      * @param \MarkupCarve\Carve\Options $o
      * @param \MarkupCarve\Carve\Html\Typed\TypedPlainText $written
      * @param \MarkupCarve\Carve\Html\Typed\TypedResolution|null $resolution The heading ids and caption numbers of a
+     * @param \MarkupCarve\Carve\Html\Typed\TypedExtensionView|null $extensionView
      *   changed view.
      */
-    public function __construct(Document $doc, private Options $o, private TypedPlainText $written, ?TypedResolution $resolution = null)
-    {
+    public function __construct(
+        Document $doc,
+        private Options $o,
+        private TypedPlainText $written,
+        ?TypedResolution $resolution = null,
+        ?TypedExtensionView $extensionView = null,
+    ) {
+        $this->extensionView = $extensionView;
         $this->resolution = $resolution ?? new TypedResolution();
         $this->labels = new TypedPlainText(false, $o->smartTypography ? $o->quotes : null, $o->symbols, $this->resolution);
         $this->scan($doc->children);
