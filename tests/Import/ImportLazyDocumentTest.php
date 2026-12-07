@@ -126,6 +126,21 @@ final class ImportLazyDocumentTest extends TestCase
     /**
      * carve-php#5965: without the tree check the tree is read from the JSON on its first read.
      */
+    public function testLegacySerializedResultKeepsItsArray(): void
+    {
+        $result = HtmlImporter::import('<p><em>a</em></p>');
+        $expected = $result->treeArray();
+        $payload = 'O:' . strlen(ImportResult::class) . ':"' . ImportResult::class . '":2:{'
+            . 's:4:"tree";' . serialize($result->tree)
+            . 's:8:"document";' . serialize($expected) . '}';
+
+        $copy = unserialize($payload);
+
+        $this->assertInstanceOf(ImportResult::class, $copy);
+        $this->assertSame($expected, $copy->treeArray());
+        $this->assertFalse(property_exists($copy, 'document'));
+    }
+
     public function testTheTreeIsReadOnFirstReadWithoutTheCheck(): void
     {
         $html = '<p><em>a</em> <a href="u">[b] c</a></p>';

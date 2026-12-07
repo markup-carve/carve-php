@@ -162,12 +162,11 @@ final class ImportResult
         $this->tree = $tree instanceof Document ? $tree : new Document([], '2.0');
         // A payload of a result serialized before `__serialize()` holds the undecoded JSON as a private field.
         $json = $data["\0" . self::class . "\0documentJson"] ?? null;
-        $treeArray = $data['treeArray'] ?? (is_string($json) ? json_decode($json, true, self::JSON_DEPTH, JSON_THROW_ON_ERROR) : []);
+        $treeArray = $data['treeArray'] ?? $data['document']
+            ?? (is_string($json) ? json_decode($json, true, self::JSON_DEPTH, JSON_THROW_ON_ERROR) : []);
         $this->decodedTree = is_array($treeArray) ? $treeArray : [];
         $diagnostics = $data['diagnostics'] ?? [];
-        $this->diagnostics = is_array($diagnostics)
-            ? array_filter($diagnostics, static fn (mixed $d): bool => $d instanceof Diagnostic)
-            : [];
+        $this->diagnostics = array_filter((array)$diagnostics, static fn (mixed $d): bool => $d instanceof Diagnostic);
         $source = $data['source'] ?? '';
         $this->source = is_string($source) ? $source : '';
         $suppressed = $data['suppressedDiagnostics'] ?? 0;
