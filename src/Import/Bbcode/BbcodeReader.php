@@ -28,6 +28,13 @@ final class BbcodeReader
      */
     private const VOID = ['hr' => true, '*' => true];
 
+    /**
+     * Structural tags have meaning only immediately inside their container.
+     *
+     * @var array<string, string>
+     */
+    private const PARENT = ['tr' => 'table', 'td' => 'tr', 'th' => 'tr'];
+
     private readonly BbcodeTag $root;
 
     /**
@@ -197,6 +204,11 @@ final class BbcodeReader
 
     private function open(string $name, ?string $raw, int $start, string $whole): void
     {
+        if (isset(self::PARENT[$name]) && $this->top()->name !== self::PARENT[$name]) {
+            $this->text($whole);
+
+            return;
+        }
         if ($name === '*') {
             if ($this->top()->name === '*') {
                 array_pop($this->stack);
@@ -207,7 +219,7 @@ final class BbcodeReader
                 return;
             }
         }
-        $tag = new BbcodeTag($name, $name === 'quote' ? $raw : $this->unquote($raw), $start);
+        $tag = new BbcodeTag($name, $name === 'quote' ? $raw : $this->unquote($raw), $start, count($this->diagnostics));
         $this->top()->children[] = $tag;
         if (!isset(self::VOID[$name]) || $name === '*') {
             $this->stack[] = $tag;
@@ -228,6 +240,7 @@ final class BbcodeReader
         if ($at === false) {
             return;
         }
+        array_splice($this->diagnostics, $open->diagnosticStart);
         array_splice($parent->children, $at, 1, [substr($this->input, $open->start, $end - $open->start)]);
     }
 
