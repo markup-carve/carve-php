@@ -173,6 +173,9 @@ final class TypedTreeSink implements Sink
                     ? ['includeExpansion', ...Resolver::STAGES] : Resolver::STAGES,
             );
             $this->root = $root;
+            // The document frame and its builder point at each other; left in place, the cycle holds every closed
+            // child until the collector runs.
+            $builder->frame->handle = null;
             $this->recordIncludeFindings();
             $this->findings->finishDefinitions();
             $this->findings->duplicateAuthoredIds($root);
