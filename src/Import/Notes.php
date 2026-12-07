@@ -190,9 +190,9 @@ final class Notes
      * @param array<string|null>|null $references
      * @param \MarkupCarve\Carve\Import\ImportContext $context
      *
-     * @return array{item: \MarkupCarve\Carve\Import\HtmlNode, label: string|null, inline: bool}
+     * @return \MarkupCarve\Carve\Import\NoteEntry
      */
-    private static function entry(HtmlNode $item, ?array $references, ImportContext $context): array
+    private static function entry(HtmlNode $item, ?array $references, ImportContext $context): NoteEntry
     {
         $label = $item->attr('data-carve-footnote-label');
         $inline = $item->has('data-carve-inline-footnote');
@@ -204,18 +204,18 @@ final class Notes
             $reason = $inline ? 'the note is also an inline footnote' : 'the key is not folded';
             $context->ignoredCarrier($item, 'data-carve-footnote-label', $reason);
 
-            return ['item' => $item, 'label' => null, 'inline' => false];
+            return new NoteEntry($item, null, false);
         }
         // C2-H-186: a reference that carries another key makes the carriers of both disagree, and neither is read.
         foreach ($references ?? [] as $key) {
             if ($label !== null && $key !== null && $key !== $label) {
                 $context->ignoredCarrier($item, 'data-carve-footnote-label', 'a reference to the note carries another key');
 
-                return ['item' => $item, 'label' => null, 'inline' => false];
+                return new NoteEntry($item, null, false);
             }
         }
 
-        return ['item' => $item, 'label' => $label, 'inline' => $inline && $fault === null];
+        return new NoteEntry($item, $label, $inline && $fault === null);
     }
 
     private static function inlineFault(HtmlNode $item, bool $referenced): ?string

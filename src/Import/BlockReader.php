@@ -611,10 +611,10 @@ final class BlockReader
                 continue;
             }
             $note = $this->context->notes[$id] ?? null;
-            if ($note !== null && $note['inline']) {
+            if ($note !== null && $note->inline) {
                 continue;
             }
-            $key = $note['label'] ?? InlineCarriers::footnoteKey($id);
+            $key = $note->label ?? InlineCarriers::footnoteKey($id);
             $note = ['type' => 'footnote', 'key' => $key, 'namespace' => 'footnote'];
             $this->context->footnotes[] = $note + ['children' => $this->blocks($item)];
         }

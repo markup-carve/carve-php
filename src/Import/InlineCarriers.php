@@ -75,12 +75,12 @@ final class InlineCarriers
     private SplObjectStorage $commentEnds;
 
     /**
-     * @var \SplObjectStorage<\MarkupCarve\Carve\Import\HtmlNode, array{0: int, 1: int}>|null
+     * @var \SplObjectStorage<\MarkupCarve\Carve\Import\HtmlNode, \MarkupCarve\Carve\Import\InlineRange>|null
      */
     private ?SplObjectStorage $order = null;
 
     /**
-     * @var array<string, array<array{0: int, 1: \MarkupCarve\Carve\Import\HtmlNode}>>
+     * @var array<string, array<\MarkupCarve\Carve\Import\InlineRangeEnd>>
      */
     private array $ends = [];
 
@@ -204,8 +204,8 @@ final class InlineCarriers
             $omit[] = 'id';
         }
         $mapped = Attrs::of($node, $this->context, $omit);
-        if ($note !== null && $note['inline'] && $label === null) {
-            return [['type' => 'inline_footnote', 'children' => $this->noteInline($note['item'])] + $mapped];
+        if ($note !== null && $note->inline && $label === null) {
+            return [['type' => 'inline_footnote', 'children' => $this->noteInline($note->item)] + $mapped];
         }
 
         return [['type' => 'footnote_ref', 'key' => $this->noteKey($node, $label, $note, $href), 'namespace' => 'footnote'] + $mapped];
@@ -266,12 +266,12 @@ final class InlineCarriers
      *
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
      * @param string|null $label
-     * @param array{item: \MarkupCarve\Carve\Import\HtmlNode, label: string|null, inline: bool}|null $note
+     * @param \MarkupCarve\Carve\Import\NoteEntry|null $note
      * @param string $href
      *
      * @return string
      */
-    private function noteKey(HtmlNode $node, ?string $label, ?array $note, string $href): string
+    private function noteKey(HtmlNode $node, ?string $label, ?NoteEntry $note, string $href): string
     {
         if ($node->has('data-carve-xref')) {
             $this->context->ignoredCarrier($node, 'data-carve-xref', 'the element is a footnote reference');
@@ -281,7 +281,7 @@ final class InlineCarriers
             $fault = match (true) {
                 $label === '' || Chars::fold($label) !== $label => 'the key is not folded',
                 $node->has('data-carve-xref') => 'the reference is also a cross-reference',
-                $note !== null && $note['label'] !== $label => 'it does not name the note it links to',
+                $note !== null && $note->label !== $label => 'it does not name the note it links to',
                 default => null,
             };
             if ($fault === null) {
@@ -290,7 +290,7 @@ final class InlineCarriers
             $this->context->ignoredCarrier($node, 'data-carve-footnote-label', $fault);
         }
 
-        return $note['label'] ?? self::footnoteKey($href);
+        return $note->label ?? self::footnoteKey($href);
     }
 
     /**
@@ -472,18 +472,18 @@ final class InlineCarriers
     private function claimRange(HtmlNode $node): bool
     {
         $order = $this->indexDocument($node);
-        $last = $order[$node][1];
+        $last = $order[$node]->last;
         $ends = $this->ends[$node->attr('data-comment-id') ?? "\0"] ?? [];
         [$low, $high] = [0, count($ends)];
         while ($low < $high) {
             $mid = ($low + $high) >> 1;
-            if ($ends[$mid][0] > $last) {
+            if ($ends[$mid]->place > $last) {
                 $high = $mid;
             } else {
                 $low = $mid + 1;
             }
         }
-        $end = $ends[$low][1] ?? null;
+        $end = $ends[$low]->node ?? null;
         if ($end !== null) {
             $this->commentEnds[$end] = true;
         }
@@ -493,7 +493,7 @@ final class InlineCarriers
 
             return false;
         }
-        if ($end !== null && $this->rangeHolds($last + 1, $order[$end][0])) {
+        if ($end !== null && $this->rangeHolds($last + 1, $order[$end]->first)) {
             $this->context->report($node, 'import-structure-repaired', 'Ranged comment read as a point: its range is lost');
         }
 
@@ -607,7 +607,7 @@ final class InlineCarriers
     {
         $id = $node->attr('data-comment-id') ?? "\0";
         if ($node->isElement('span') && ($node->classes()[0] ?? '') === 'comment-end') {
-            $this->ends[$id][] = [$place, $node];
+            $this->ends[$id][] = new InlineRangeEnd($place, $node);
             if (isset($pending[$id])) {
                 unset($pending[$id]);
                 $this->commentEnds[$node] = true;
@@ -647,7 +647,7 @@ final class InlineCarriers
      * of its descendants, and the `comment-end` spans by `data-comment-id` in that order. Only what the import keeps
      * counts as an inline: the walk skips the content of opaque elements, and an end a start before it claims is dropped.
      *
-     * @return \SplObjectStorage<\MarkupCarve\Carve\Import\HtmlNode, array{0: int, 1: int}>
+     * @return \SplObjectStorage<\MarkupCarve\Carve\Import\HtmlNode, \MarkupCarve\Carve\Import\InlineRange>
      */
     private function indexDocument(HtmlNode $node): SplObjectStorage
     {
@@ -671,15 +671,15 @@ final class InlineCarriers
         while ($stack !== []) {
             [$at, $closing, $before] = array_pop($stack);
             if ($closing) {
-                $first = $this->order[$at][0];
-                $this->order[$at] = [$first, $count - 1];
+                $first = $this->order[$at]->first;
+                $this->order[$at] = new InlineRange($first, $count - 1);
                 if ($own[$first] === null) {
                     $own[$first] = $this->settle($at, $held, $before, $empty);
                 }
 
                 continue;
             }
-            $this->order[$at] = [$count, $count];
+            $this->order[$at] = new InlineRange($count, $count);
             $own[$count] = $this->enter($at, $count, $pending);
             if ($own[$count] === true) {
                 $held++;
