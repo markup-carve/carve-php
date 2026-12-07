@@ -275,7 +275,7 @@ trait WriteCandidateAndSourceRules
     {
         $type = (($node['type'] ?? null) instanceof NodeType ? $node['type'] : null);
         if ($closers !== '' && $type === NodeType::Text) {
-            return self::bracedCloserInText(is_string($node['value'] ?? null) ? $node['value'] : '', $closers);
+            return $this->bracedCloserInText(is_string($node['value'] ?? null) ? $node['value'] : '', $closers);
         }
         if ($this->opensAttributeKey($node)) {
             return true;
@@ -298,7 +298,7 @@ trait WriteCandidateAndSourceRules
     /**
      * Whether a brace in the text is followed by one of the closers of the spans around it.
      */
-    private static function bracedCloserInText(string $value, string $closers): bool
+    private function bracedCloserInText(string $value, string $closers): bool
     {
         for ($at = strpos($value, '{'); $at !== false; $at = strpos($value, '{', $at + 1)) {
             if ($at + 1 < strlen($value) && str_contains($closers, $value[$at + 1])) {

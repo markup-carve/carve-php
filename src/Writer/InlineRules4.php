@@ -157,7 +157,7 @@ trait InlineRules4
      */
     public static function first(array $node, Context $c): int
     {
-        $type = (($node['type'] ?? null) instanceof NodeType ? $node['type'] : null);
+        $type = Kinds::of($node);
         if ($type === NodeType::Ruby) {
             return self::firstRuby($node, $c);
         }
@@ -168,21 +168,11 @@ trait InlineRules4
             // C2-W-080: below a hard-break opener the break behind written text is the bare line ending; the line
             // start belongs to the node before it.
             NodeType::HardBreak => $c->bareBreaks ? "\n" : '\\',
-            NodeType::Comment => self::commentOpener($node),
+            NodeType::Comment => ($node['form'] ?? '') === 'braced' ? '{' : ' ',
             default => self::FIRST[$type->value ?? ''] ?? '{',
         };
 
         return $text === '' ? -1 : Chars::at($text, 0);
-    }
-
-    /**
-     * The first character a comment writes: its brace, or the space before `//`.
-     *
-     * @param array<mixed> $node
-     */
-    private static function commentOpener(array $node): string
-    {
-        return ($node['form'] ?? '') === 'braced' ? '{' : ' ';
     }
 
     /**
@@ -310,22 +300,7 @@ trait InlineRules4
             return $out;
         }
 
-        return $this->ownNode($node, $type, $path, $c, $next, $before);
-    }
-
-    /**
-     * A node other than text: its own spelling with its attribute block, or its children when it has none.
-     *
-     * @param array<mixed> $node
-     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
-     * @param string $path
-     * @param \MarkupCarve\Carve\Writer\Context $c
-     * @param int $next
-     * @param mixed $before
-     */
-    private function ownNode(array $node, ?NodeType $type, string $path, Context $c, int $next, mixed $before): string
-    {
-        $name = $type->value ?? self::str($node, 'type');
+        $name = Kinds::name($node);
         $out = $this->own($node, $type, $path, $c, $next, $before);
         // A traced write reports no losses, and a kind or pair round reported these in the first write of the leaf.
         if (!$this->rewrite && $this->w->repairTrace === null) {
