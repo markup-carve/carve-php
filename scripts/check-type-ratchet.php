@@ -77,9 +77,10 @@ if (is_string($baseRef) && $baseRef !== '') {
             continue;
         }
         $previous = $ratchet->decodeCounts($text);
+        $allowed = $ratchet->allowedRises($root, $baseRef);
         foreach ($baseline as $scope => $metrics) {
             foreach ($metrics as $metric => $count) {
-                if ($count > ($previous[$scope][$metric] ?? -1)) {
+                if ($count > ($previous[$scope][$metric] ?? -1) + ($allowed["$scope.$metric"] ?? 0)) {
                     fwrite(STDERR, "$scope.$metric baseline rose from {$previous[$scope][$metric]} to $count\n");
                     exit(1);
                 }

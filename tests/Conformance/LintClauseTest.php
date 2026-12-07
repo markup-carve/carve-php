@@ -20,7 +20,9 @@ final class LintClauseTest extends TestCase
      *
      * @var array<string, string>
      */
-    private const KNOWN_FAIL = [];
+    private const KNOWN_FAIL = [
+        'CC-3306' => 'carve#7696 (carve-php line; main fails it too)',
+    ];
 
     /**
      * @return array<string, array{0: array<string, mixed>}>
