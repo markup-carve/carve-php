@@ -29,11 +29,6 @@ final class TreeEquality
     private static array $layouts = [];
 
     /**
-     * The buffer length at which `feed()` hands the bytes to the hash.
-     */
-    private static int $chunk = self::FEED_CHUNK;
-
-    /**
      * @param mixed $a
      * @param mixed $b
      *
@@ -69,7 +64,7 @@ final class TreeEquality
     {
         $context = hash_init('xxh128');
         $buffer = '';
-        self::feed($context, $buffer, $value, false);
+        self::feed($context, $buffer, $value, false, self::FEED_CHUNK);
         hash_update($context, $buffer);
 
         return hash_final($context);
@@ -95,13 +90,7 @@ final class TreeEquality
         $context = hash_init('xxh128');
         $stream = '';
         $ranges = [];
-        // The parts are hashed from the stream, so it is not handed on in pieces.
-        self::$chunk = PHP_INT_MAX;
-        try {
-            self::feedParts($context, $stream, $tree, $type, false, '', $stop, $ranges);
-        } finally {
-            self::$chunk = self::FEED_CHUNK;
-        }
+        self::feedParts($context, $stream, $tree, $type, false, '', $stop, $ranges);
         $parts = [];
         foreach ($ranges as $path => [$start, $end]) {
             $parts[$path] = hash('xxh128', substr($stream, $start, $end - $start));
@@ -221,6 +210,20 @@ final class TreeEquality
     }
 
     /**
+     * `feed()` for a caller that hashes the rest of a tree itself (`Writer\ReadbackPrint`).
+     *
+     * @param \HashContext $context
+     * @param string $buffer
+     * @param mixed $value
+     * @param bool $spanMarks
+     * @param bool $whole Keep every byte in `$buffer`, for a caller that hashes parts of it.
+     */
+    public static function feedValue(HashContext $context, string &$buffer, mixed $value, bool $spanMarks, bool $whole): void
+    {
+        self::feed($context, $buffer, $value, $spanMarks, $whole ? PHP_INT_MAX : self::FEED_CHUNK);
+    }
+
+    /**
      * Hashes what `normalize()` returns for the value without building it. The bytes are those of `serialize()` for
      * scalars, gathered in `$buffer` and handed to the hash in large pieces.
      *
@@ -228,12 +231,11 @@ final class TreeEquality
      * @param string $buffer
      * @param mixed $value
      * @param bool $spanMarks
-     *
-     * @return void
+     * @param int $chunk The buffer length at which the bytes go to the hash; the parts keep the whole stream.
      */
-    private static function feed(HashContext $context, string &$buffer, mixed $value, bool $spanMarks): void
+    private static function feed(HashContext $context, string &$buffer, mixed $value, bool $spanMarks, int $chunk): void
     {
-        if (strlen($buffer) > self::$chunk) {
+        if (strlen($buffer) > $chunk) {
             hash_update($context, $buffer);
             $buffer = '';
         }
@@ -249,7 +251,7 @@ final class TreeEquality
                 if (is_string($item)) {
                     $buffer .= 's:' . strlen($item) . ':"' . $item . '";';
                 } else {
-                    self::feed($context, $buffer, $item, $spanMarks);
+                    self::feed($context, $buffer, $item, $spanMarks, $chunk);
                 }
             }
 
@@ -270,7 +272,7 @@ final class TreeEquality
             } elseif ($item instanceof NodeType) {
                 $buffer .= 's:' . strlen($item->value) . ':"' . $item->value . '";';
             } else {
-                self::feed($context, $buffer, $item, $spanMarks);
+                self::feed($context, $buffer, $item, $spanMarks, $chunk);
             }
         }
     }
@@ -317,7 +319,7 @@ final class TreeEquality
                 } elseif ($item instanceof NodeType) {
                     $stream .= 's:' . strlen($item->value) . ':"' . $item->value . '";';
                 } else {
-                    self::feed($context, $stream, $item, $spanMarks);
+                    self::feed($context, $stream, $item, $spanMarks, PHP_INT_MAX);
                 }
 
                 continue;
@@ -333,7 +335,7 @@ final class TreeEquality
                     $stream .= 's:' . strlen($child) . ':"' . $child . '";';
                 } else {
                     $own = true;
-                    self::feed($context, $stream, $child, $spanMarks);
+                    self::feed($context, $stream, $child, $spanMarks, PHP_INT_MAX);
                 }
             }
         }
@@ -452,6 +454,14 @@ final class TreeEquality
      */
     private static function skipped(array $node, string $type, string $name, bool $spanMarks): bool
     {
+        return self::skips($type, $name, isset($node['key']), $spanMarks);
+    }
+
+    /**
+     * Whether equality skips the field `$name` of a node of `$type`, which holds a `key` or not.
+     */
+    public static function skips(string $type, string $name, bool $hasKey, bool $spanMarks): bool
+    {
         if ($name === 'pos' || $name === 'segments' || $name === 'srcByteLength') {
             return true;
         }
@@ -459,7 +469,7 @@ final class TreeEquality
 
         return match ($when) {
             null => false,
-            'reference use' => isset($node['key']),
+            'reference use' => $hasKey,
             'derived from authored span mark' => $spanMarks,
             default => true,
         };

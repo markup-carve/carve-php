@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Layout\TypedLayoutBuilder;
 use MarkupCarve\Carve\LayoutResult;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\ParseResult;
+use MarkupCarve\Carve\Writer\ReadbackScope;
 
 /**
  * One parse that builds readonly nodes as the block parser closes its frames, with no engine tree.
@@ -52,10 +53,12 @@ final readonly class TypedParse
      * @param string $source
      * @param bool $positions
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines Filled with the own lines of captioned blocks.
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope The link keys and abbreviations of an outer document,
+     *   in place of the source's own (`Engine::parseInScope()`).
      */
-    public function parse(string $source, bool $positions, ?OwnLines $ownLines = null): ParseResult
+    public function parse(string $source, bool $positions, ?OwnLines $ownLines = null, ?ReadbackScope $scope = null): ParseResult
     {
-        return $this->run($source, $positions, null, $ownLines);
+        return $this->run($source, $positions, null, $ownLines, $scope);
     }
 
     /**
@@ -79,8 +82,13 @@ final readonly class TypedParse
         return new LayoutResult($parsed->tree, $layout, $parsed->diagnostics, $parsed->suppressedDiagnostics);
     }
 
-    private function run(string $source, bool $positions, ?LayoutFacts $layout, ?OwnLines $ownLines = null): ParseResult
-    {
+    private function run(
+        string $source,
+        bool $positions,
+        ?LayoutFacts $layout,
+        ?OwnLines $ownLines = null,
+        ?ReadbackScope $scope = null,
+    ): ParseResult {
         $gc = gc_enabled();
         gc_disable();
         try {
@@ -94,6 +102,7 @@ final readonly class TypedParse
                 $layout,
                 $ownLines,
                 $expander,
+                $scope,
             );
             (new BlockParser($sink))->parse($source);
             $doc = $sink->root;
