@@ -144,25 +144,41 @@ final class TypedContentCollector
         if ($item->expansion !== null) {
             $scope = $this->scope;
             $this->scope = $item->expansion->scope;
-            foreach ($item->expansion->children as $child) {
-                $this->visit($child, $out);
-            }
+            $open = $item->expansion->children;
+            $item->expansion->children = [];
+            $item->expansion->children = $this->visitAll($open, $out);
             $this->scope = $scope;
         }
-        // Taken out and put back one by one, so a block that closes here leaves no builder behind.
-        $children = $item->children;
+        $open = $item->children;
         $item->children = [];
-        foreach (array_keys($children) as $at) {
-            $child = $children[$at];
-            unset($children[$at]);
-            $item->children[] = $this->visit($child, $out) ?? $child;
-        }
+        $item->children = $this->visitAll($open, $out);
         // C2-N-074: the caption of an expanded include is not walked.
         if ($item->caption !== null && $item->expansion === null) {
             $this->add($out, $item, $item->caption->spans, $hard | Scanner::CAPTION, true);
         }
 
         return null;
+    }
+
+    /**
+     * Visits blocks taken out of their parent and empties the list as it goes, so a block that closes here leaves no
+     * builder behind.
+     *
+     * @param array<\MarkupCarve\Carve\Block\TypedFrameBuilder|\MarkupCarve\Carve\Ast\Node> $open
+     * @param list<\MarkupCarve\Carve\Resolve\TypedContent> $out
+     *
+     * @return list<\MarkupCarve\Carve\Block\TypedFrameBuilder|\MarkupCarve\Carve\Ast\Node>
+     */
+    private function visitAll(array &$open, array &$out): array
+    {
+        $blocks = [];
+        foreach (array_keys($open) as $at) {
+            $block = $open[$at];
+            unset($open[$at]);
+            $blocks[] = $this->visit($block, $out) ?? $block;
+        }
+
+        return $blocks;
     }
 
     /**
