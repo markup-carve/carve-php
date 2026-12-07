@@ -28,6 +28,7 @@ use MarkupCarve\Carve\Include\TypedIncludeFallback;
 use MarkupCarve\Carve\Json\Envelope;
 use MarkupCarve\Carve\Json\MigrationResult;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Json\TreeMigration;
 use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -410,7 +411,9 @@ final class Carve
      */
     public static function positionOf(string $source, int $offset): SourcePosition
     {
-        return Engine::positionOf($source, $offset);
+        $position = Engine::positionOf($source, $offset);
+
+        return new SourcePosition($position['line'], $position['column']);
     }
 
     /**
@@ -623,7 +626,7 @@ final class Carve
      */
     public static function migrateTree(string $json, ?string $source = null): MigrationResult
     {
-        return Engine::migrateTree($json, $source === null ? [] : ['source' => $source]);
+        return (new TreeMigration())->migrate($json, $source === null ? [] : ['source' => $source]);
     }
 
     /**

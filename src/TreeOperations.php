@@ -19,7 +19,6 @@ use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Include\IncludeResolver;
 use MarkupCarve\Carve\Json\Envelope;
-use MarkupCarve\Carve\Json\MigrationResult;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeMigration;
 use MarkupCarve\Carve\Json\TreePatch;
@@ -95,8 +94,10 @@ trait TreeOperations
      *
      * @throws \MarkupCarve\Carve\OptionError An offset outside the source, or inside one code point or one ill-formed
      *   sequence that a U+FFFD replaces (C2-B-218).
+     *
+     * @return array{line: int, column: int}
      */
-    public static function positionOf(string $source, mixed $offset): SourcePosition
+    public static function positionOf(string $source, mixed $offset): array
     {
         $length = strlen($source);
         if (!is_int($offset) || $offset < 0 || $offset > $length) {
@@ -118,7 +119,7 @@ trait TreeOperations
             throw new OptionError('option offset: ' . $offset . ' is inside the bytes of one code point');
         }
 
-        return new SourcePosition($line, $column);
+        return ['line' => $line, 'column' => $column];
     }
 
     /**
@@ -263,14 +264,33 @@ trait TreeOperations
     }
 
     /**
-     * C2-A-176 to C2-A-180: migrate a stored 1.x or retired draft tree.
+     * C2-A-176 to C2-A-180: migrate a stored 1.x or retired draft tree. The result has `document`, `layout` and
+     * `diagnostics` keys, and `envelope` for an envelope; `Carve::migrateTree()` gives it as a `MigrationResult`.
      *
      * @param array<string, mixed>|string $tree A bare document or envelope, or its JSON spelling.
      * @param array<string, mixed> $options Optional original source for the source-layout record.
+     *
+     * @return array<string, mixed>
      */
-    public static function migrateTree(array|string $tree, array $options = []): MigrationResult
+    public static function migrateTree(array|string $tree, array $options = []): array
     {
-        return (new TreeMigration())->migrate($tree, $options);
+        $result = (new TreeMigration())->migrate($tree, $options);
+        $diagnostics = [];
+        foreach ($result->diagnostics as $d) {
+            $diagnostics[] = [
+                'code' => $d->code,
+                'severity' => $d->severity->value,
+                'channel' => $d->channel->value,
+                'path' => $d->path,
+                'message' => $d->message,
+            ];
+        }
+        $out = ['document' => $result->document, 'layout' => $result->layout, 'diagnostics' => $diagnostics];
+        if ($result->envelope !== null) {
+            $out['envelope'] = $result->envelope;
+        }
+
+        return $out;
     }
 
     /**

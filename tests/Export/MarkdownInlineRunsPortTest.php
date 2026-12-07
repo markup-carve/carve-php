@@ -62,7 +62,7 @@ final class MarkdownInlineRunsPortTest extends TestCase
         $rows = json_decode((string)file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
         self::assertCount(68, $rows);
         foreach ($rows as $row) {
-            $document = Engine::migrateTree($row['document'])->document;
+            $document = Engine::migrateTree($row['document'])['document'];
             $tree = $document instanceof Node ? $document : Engine::decodeTree((string)json_encode($document));
             self::assertSame($row['markdown'], Engine::writeTo('markdown', $tree), $row['template'] . '/' . $row['name']);
         }

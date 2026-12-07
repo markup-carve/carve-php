@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Cli;
 
 use JsonException;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
@@ -956,7 +957,7 @@ HELP;
         $err,
     ): array {
         try {
-            $migrated = Engine::migrateTree($source);
+            $migrated = Carve::migrateTree($source);
         } catch (JsonException|TreeError $error) {
             throw new InputError($display . ': ' . $error->getMessage(), 'ast-json-invalid');
         }
