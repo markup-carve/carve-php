@@ -52,8 +52,7 @@ final class ImportFixtureKnownFails
             'ticket-carve-7683' => true,
             'ticket-carve-php-6396' => true,
         ],
-        'bbcode' => [
-        ],
+        'bbcode' => [],
         'djot' => [
             'shared-cc-2760' => true,
             'shared-cc-3117' => true,
