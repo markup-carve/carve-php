@@ -69,6 +69,7 @@ final class MarkdownHtml
         bool $abbreviations = false,
         ?ReferenceMapInterface $references = null,
         array $footnoteLabels = [],
+        ?GfmReferences $outerReferences = null,
     ): string {
         $original = $input;
         $input = self::frontmatter($input, $sink);
@@ -96,6 +97,7 @@ final class MarkdownHtml
             $abbreviations,
             $references,
             $footnoteLabels,
+            $outerReferences,
         );
         if ($titles !== null) {
             $input = $titles;
@@ -162,6 +164,7 @@ final class MarkdownHtml
         bool $abbreviations = false,
         ?ReferenceMapInterface $references = null,
         array $footnoteLabels = [],
+        ?GfmReferences $outerReferences = null,
     ): Environment {
         $maxNesting = Tables::BLOCK_DEPTH + self::UNCOUNTED_LEVELS;
         $environment = new Environment([
@@ -174,7 +177,7 @@ final class MarkdownHtml
             ...($gfm ? ['footnote' => ['container_add_hr' => false, 'enable_inline_footnotes' => false]] : []),
         ]);
         $environment->addExtension(new CommonMarkCoreExtension());
-        self::addSharedReferences($environment, $references);
+        self::addSharedReferences($environment, $references, $outerReferences);
         $footnotes = new FootnoteRefParser($footnoteLabels);
         $gfmReferences = str_contains($input, ']:') ? new GfmReferences($sink, $input) : null;
         self::addDialect(
@@ -271,6 +274,7 @@ final class MarkdownHtml
     private static function addSharedReferences(
         Environment $environment,
         ?ReferenceMapInterface $references,
+        ?GfmReferences $outerReferences,
     ): void {
         if ($references === null) {
             return;
@@ -289,7 +293,9 @@ final class MarkdownHtml
         );
         $environment->addEventListener(
             DocumentParsedEvent::class,
-            GfmReferences::markNested(...),
+            static function (DocumentParsedEvent $event) use ($outerReferences): void {
+                GfmReferences::markNested($event, $outerReferences);
+            },
             -11,
         );
     }

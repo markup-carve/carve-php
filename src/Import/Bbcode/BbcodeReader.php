@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Bbcode;
 
+use LogicException;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
@@ -28,6 +29,13 @@ final class BbcodeReader
      */
     private const VOID = ['hr' => true, '*' => true];
 
+    /**
+     * Structural tags have meaning only immediately inside their container.
+     *
+     * @var array<string, string>
+     */
+    private const PARENT = ['tr' => 'table', 'td' => 'tr', 'th' => 'tr'];
+
     private readonly BbcodeTag $root;
 
     /**
@@ -45,6 +53,11 @@ final class BbcodeReader
      * @var array<string, int>
      */
     private array $unknown = [];
+
+    /**
+     * @var list<\MarkupCarve\Carve\Import\Bbcode\UnknownTagChange>
+     */
+    private array $unknownChanges = [];
 
     private ?InputOffsets $offsets = null;
 
@@ -81,7 +94,7 @@ final class BbcodeReader
         }
         $this->text(substr($this->input, $this->at));
         for ($open = count($this->stack); $open > 1; $open--) {
-            $this->unwindOne();
+            $this->unwindOne(strlen($this->input));
         }
 
         return $this->root->children;
@@ -127,7 +140,7 @@ final class BbcodeReader
             return;
         }
         if ($slash) {
-            $this->close($name, $whole);
+            $this->close($name, $whole, $start);
         } else {
             $this->open($name, $match[3][0] ?? $match[4][0], $start, $whole);
         }
@@ -140,11 +153,13 @@ final class BbcodeReader
             if ($depth === 0) {
                 $this->text($whole);
             } else {
+                $this->unknownChanges[] = new UnknownTagChange($name, $depth);
                 $this->unknown[$name] = $depth - 1;
             }
 
             return;
         }
+        $this->unknownChanges[] = new UnknownTagChange($name, $depth);
         $this->unknown[$name] = $depth + 1;
         $this->diagnostics[] = new Diagnostic(
             'import-element-mapped',
@@ -170,7 +185,7 @@ final class BbcodeReader
         );
     }
 
-    private function close(string $name, string $whole): void
+    private function close(string $name, string $whole, int $start): void
     {
         $open = $this->lastOpen($name);
         if ($open <= 0) {
@@ -179,10 +194,15 @@ final class BbcodeReader
             return;
         }
         for ($depth = count($this->stack) - 1; $depth > $open; $depth--) {
-            $this->unwindOne();
+            $this->unwindOne($start);
         }
         $closed = array_pop($this->stack);
         if ($closed === null) {
+            return;
+        }
+        if ($closed->literal) {
+            $this->restoreLiteral($closed, $this->top(), $this->at);
+
             return;
         }
         if (isset(BbcodeTags::PLAIN[$closed->name])) {
@@ -197,6 +217,13 @@ final class BbcodeReader
 
     private function open(string $name, ?string $raw, int $start, string $whole): void
     {
+        if (isset(self::PARENT[$name]) && $this->top()->name !== self::PARENT[$name]) {
+            $tag = new BbcodeTag($name, $raw, $start, count($this->diagnostics), true, count($this->unknownChanges));
+            $this->top()->children[] = $tag;
+            $this->stack[] = $tag;
+
+            return;
+        }
         if ($name === '*') {
             if ($this->top()->name === '*') {
                 array_pop($this->stack);
@@ -207,7 +234,14 @@ final class BbcodeReader
                 return;
             }
         }
-        $tag = new BbcodeTag($name, $name === 'quote' ? $raw : $this->unquote($raw), $start);
+        $tag = new BbcodeTag(
+            $name,
+            $name === 'quote' ? $raw : $this->unquote($raw),
+            $start,
+            count($this->diagnostics),
+            false,
+            count($this->unknownChanges),
+        );
         $this->top()->children[] = $tag;
         if (!isset(self::VOID[$name]) || $name === '*') {
             $this->stack[] = $tag;
@@ -217,20 +251,39 @@ final class BbcodeReader
     /**
      * An unclosed tag is literal text again, and its content stays in place.
      */
-    private function unwindOne(): void
+    private function unwindOne(int $end): void
     {
         $open = array_pop($this->stack);
         if ($open === null || $open->name === '*') {
             return;
         }
-        $parent = $this->top();
+        $this->restoreLiteral($open, $this->top(), $end);
+    }
+
+    /**
+     * Restore a refused or unclosed tag's complete source and discard findings from its speculative children.
+     *
+     * @throws \LogicException
+     */
+    private function restoreLiteral(BbcodeTag $open, BbcodeTag $parent, int $end): void
+    {
         $at = array_search($open, $parent->children, true);
         if ($at === false) {
             return;
         }
-        $close = (int)strpos($this->input, ']', $open->start);
-        $literal = substr($this->input, $open->start, $close + 1 - $open->start);
-        array_splice($parent->children, $at, 1, [$literal, ...$open->children]);
+        array_splice($this->diagnostics, $open->diagnosticStart);
+        for ($count = count($this->unknownChanges); $count > $open->unknownStart; $count--) {
+            $change = array_pop($this->unknownChanges);
+            if ($change === null) {
+                throw new LogicException('Unknown tag change log is empty');
+            }
+            if ($change->previousDepth === 0) {
+                unset($this->unknown[$change->name]);
+            } else {
+                $this->unknown[$change->name] = $change->previousDepth;
+            }
+        }
+        array_splice($parent->children, $at, 1, [substr($this->input, $open->start, $end - $open->start)]);
     }
 
     private function lastOpen(string $name): int
