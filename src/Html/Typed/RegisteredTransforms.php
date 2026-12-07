@@ -58,6 +58,8 @@ final class RegisteredTransforms
         }
         $replayed = $readonly->replayed();
 
-        return Engine::renderWithDocumentTransforms(TypedSources::input($input), $replayed ?? [], $options ?? [], $host, $replayed === null);
+        $engineInput = TypedSources::input($input);
+
+        return Engine::renderWithDocumentTransforms($engineInput, $replayed ?? [], $options ?? [], $host, $replayed === null);
     }
 }

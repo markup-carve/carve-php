@@ -44,7 +44,9 @@ final readonly class ExternalLinks implements ViewTransform
                 return null;
             }
             $link = $node instanceof Autolink ? $this->edit->asLink($node) : $node;
-            $link = $this->target === '' ? $this->edit->withoutPair($link, 'target') : $this->edit->withPair($link, 'target', $this->target);
+            $link = $this->target === ''
+                ? $this->edit->withoutPair($link, 'target')
+                : $this->edit->withPair($link, 'target', $this->target);
 
             return [$this->edit->withPair($link, 'rel', implode(' ', $this->rels))];
         }, true);

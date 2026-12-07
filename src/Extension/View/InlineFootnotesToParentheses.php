@@ -22,22 +22,32 @@ final readonly class InlineFootnotesToParentheses implements ViewTransform
 {
     public function transform(Document $view): Document
     {
-        return (new ChildListRewriter(static function (array $nodes): array {
-            $out = [];
-            foreach ($nodes as $node) {
-                if (!$node instanceof InlineFootnote) {
-                    $out[] = $node;
+        return (new ChildListRewriter($this->edited(...), [ChildSlot::Fallback]))->document($view);
+    }
 
-                    continue;
-                }
-                $out[] = new Text(' (');
-                foreach ($node->children as $child) {
-                    $out[] = $child instanceof Node ? $child : throw new LogicException('An inline footnote holds a value that is not a node');
-                }
-                $out[] = new Text(')');
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
+     *
+     * @throws \LogicException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function edited(array $nodes): array
+    {
+        $out = [];
+        foreach ($nodes as $node) {
+            if (!$node instanceof InlineFootnote) {
+                $out[] = $node;
+
+                continue;
             }
+            $out[] = new Text(' (');
+            foreach ($node->children as $child) {
+                $out[] = $child instanceof Node ? $child : throw new LogicException('A footnote holds a value that is no node');
+            }
+            $out[] = new Text(')');
+        }
 
-            return $out;
-        }, [ChildSlot::Fallback]))->document($view);
+        return $out;
     }
 }

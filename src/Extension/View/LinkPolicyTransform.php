@@ -78,7 +78,9 @@ final readonly class LinkPolicyTransform implements ViewTransform
             if ($child instanceof Image && $child->src !== null && !$this->policy->allows($child->src)) {
                 $alt = $child->alt ?? '';
 
-                return $alt === '' ? [] : [new Paragraph([$this->edit->text($alt)], attrs: $node->attrs, data: $node->data, pos: $node->pos)];
+                $text = new Paragraph([$this->edit->text($alt)], attrs: $node->attrs, data: $node->data, pos: $node->pos);
+
+                return $alt === '' ? [] : [$text];
             }
         }
 

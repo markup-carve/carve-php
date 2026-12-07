@@ -1,4 +1,22 @@
 {
+    "MarkupCarve\\Carve\\Ast\\Attributed": {
+        "kind": "interface",
+        "modifiers": [
+            "abstract"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "abstract attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "abstract nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
+            "abstract withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): static",
+            "abstract withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): static"
+        ],
+        "properties": []
+    },
     "MarkupCarve\\Carve\\Ast\\BlockContent": {
         "kind": "interface",
         "modifiers": [
@@ -250,6 +268,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -257,6 +276,8 @@
         "constants": [],
         "methods": [
             "__construct(string $key, string $namespace, ?string $expansion = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Abbreviation",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\Abbreviation",
@@ -290,6 +311,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\BlockNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent"
         ],
         "traits": [],
@@ -297,6 +319,8 @@
         "constants": [],
         "methods": [
             "__construct(string $expansion, string $key, string $namespace, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\AbbreviationDef",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\AbbreviationDef",
@@ -330,6 +354,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\BlockNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent"
         ],
         "traits": [],
@@ -337,6 +362,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, string $kind, ?array $title = NULL, ?string $groupLabel = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Admonition",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\BlockContent $child): MarkupCarve\\Carve\\Ast\\Generated\\Admonition",
@@ -373,6 +400,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -380,6 +408,8 @@
         "constants": [],
         "methods": [
             "__construct(string $href, ?string $text = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Autolink",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\Autolink",
@@ -411,6 +441,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\BlockNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent"
         ],
         "traits": [],
@@ -418,6 +449,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, string $name, array $fallback, string $version, ?MarkupCarve\\Carve\\Ast\\Value\\JsonValue $props = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeSlots $slots = NULL, ?array $payload = NULL, ?array $resourceIds = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\BlockExtensionSource $source = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\BlockExtension",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\BlockContent $child): MarkupCarve\\Carve\\Ast\\Generated\\BlockExtension",
@@ -464,6 +497,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\BlockNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent"
         ],
         "traits": [],
@@ -471,6 +505,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Generated\\Caption $caption = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\BlockQuote",
             "withCaption(?MarkupCarve\\Carve\\Ast\\Generated\\Caption $caption): MarkupCarve\\Carve\\Ast\\Generated\\BlockQuote",
@@ -502,12 +538,16 @@
             "readonly"
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\Node",
-        "interfaces": [],
+        "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed"
+        ],
         "traits": [],
         "backing": null,
         "constants": [],
         "methods": [
             "__construct(array $children, ?array $short = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Caption",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\BlockContent $child): MarkupCarve\\Carve\\Ast\\Generated\\Caption",
@@ -540,6 +580,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -547,6 +588,8 @@
         "constants": [],
         "methods": [
             "__construct(?int $n = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\CaptionNumber",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\CaptionNumber",
@@ -575,12 +618,16 @@
             "readonly"
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\Node",
-        "interfaces": [],
+        "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed"
+        ],
         "traits": [],
         "backing": null,
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\CellParagraph",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\InlineContent $child): MarkupCarve\\Carve\\Ast\\Generated\\CellParagraph",
@@ -610,12 +657,16 @@
             "readonly"
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\Node",
-        "interfaces": [],
+        "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed"
+        ],
         "traits": [],
         "backing": null,
         "constants": [],
         "methods": [
             "__construct(string $key, string $namespace, ?array $prefix = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\CitationLocator $locator = NULL, ?array $suffix = NULL, ?string $mode = NULL, ?int $number = NULL, ?bool $useIndex = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Citation",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\Citation",
@@ -659,6 +710,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\BlockNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent"
         ],
         "traits": [],
@@ -666,6 +718,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, string $key, string $namespace, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\CitationDefinition",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\InlineContent $child): MarkupCarve\\Carve\\Ast\\Generated\\CitationDefinition",
@@ -700,6 +754,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -707,6 +762,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, string $raw, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\CitationGroup",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\Node $child): MarkupCarve\\Carve\\Ast\\Generated\\CitationGroup",
@@ -739,6 +796,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -746,6 +804,8 @@
         "constants": [],
         "methods": [
             "__construct(string $value, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Code",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\Code",
@@ -775,6 +835,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\BlockNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent"
         ],
         "traits": [],
@@ -782,6 +843,8 @@
         "constants": [],
         "methods": [
             "__construct(string $value, ?MarkupCarve\\Carve\\Ast\\Generated\\Caption $caption = NULL, ?string $syntax = NULL, ?array $title = NULL, ?string $groupLabel = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\CodeBlock",
             "withCaption(?MarkupCarve\\Carve\\Ast\\Generated\\Caption $caption): MarkupCarve\\Carve\\Ast\\Generated\\CodeBlock",
@@ -819,6 +882,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\Node",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
@@ -827,6 +891,8 @@
         "constants": [],
         "methods": [
             "__construct(string $form, string $value, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Comment",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\Comment",
@@ -858,6 +924,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -865,6 +932,8 @@
         "constants": [],
         "methods": [
             "__construct(string $value, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\CriticComment",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\CriticComment",
@@ -893,12 +962,16 @@
             "readonly"
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\Node",
-        "interfaces": [],
+        "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed"
+        ],
         "traits": [],
         "backing": null,
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\DefinitionDescription",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\BlockContent $child): MarkupCarve\\Carve\\Ast\\Generated\\DefinitionDescription",
@@ -929,6 +1002,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\BlockNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent"
         ],
         "traits": [],
@@ -936,6 +1010,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\DefinitionList",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\Node $child): MarkupCarve\\Carve\\Ast\\Generated\\DefinitionList",
@@ -965,12 +1041,16 @@
             "readonly"
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\Node",
-        "interfaces": [],
+        "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed"
+        ],
         "traits": [],
         "backing": null,
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\DefinitionTerm",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\InlineContent $child): MarkupCarve\\Carve\\Ast\\Generated\\DefinitionTerm",
@@ -1001,6 +1081,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -1008,6 +1089,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Delete",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\InlineContent $child): MarkupCarve\\Carve\\Ast\\Generated\\Delete",
@@ -1038,6 +1121,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\BlockNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent"
         ],
         "traits": [],
@@ -1045,6 +1129,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, string $kind, ?array $title = NULL, ?string $groupLabel = NULL, ?string $tocTarget = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Directive",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\BlockContent $child): MarkupCarve\\Carve\\Ast\\Generated\\Directive",
@@ -1083,6 +1169,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\BlockNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent"
         ],
         "traits": [],
@@ -1090,6 +1177,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, ?array $title = NULL, ?string $groupLabel = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Div",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\BlockContent $child): MarkupCarve\\Carve\\Ast\\Generated\\Div",
@@ -1169,6 +1258,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -1176,6 +1266,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Emphasis",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\InlineContent $child): MarkupCarve\\Carve\\Ast\\Generated\\Emphasis",
@@ -1206,6 +1298,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\BlockNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent"
         ],
         "traits": [],
@@ -1213,6 +1306,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Generated\\Caption $caption = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\FigureGroup",
             "withCaption(?MarkupCarve\\Carve\\Ast\\Generated\\Caption $caption): MarkupCarve\\Carve\\Ast\\Generated\\FigureGroup",
@@ -1245,6 +1340,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\BlockNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent"
         ],
         "traits": [],
@@ -1252,6 +1348,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, string $key, string $namespace, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Footnote",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\BlockContent $child): MarkupCarve\\Carve\\Ast\\Generated\\Footnote",
@@ -1286,6 +1384,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -1293,6 +1392,8 @@
         "constants": [],
         "methods": [
             "__construct(string $key, string $namespace, ?int $number = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\FootnoteRef",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\FootnoteRef",
@@ -1326,6 +1427,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\BlockNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent"
         ],
         "traits": [],
@@ -1333,6 +1435,8 @@
         "constants": [],
         "methods": [
             "__construct(string $format, string $value, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Frontmatter",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\Frontmatter",
@@ -1364,6 +1468,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -1371,6 +1476,8 @@
         "constants": [],
         "methods": [
             "__construct(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\HardBreak",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\HardBreak",
@@ -1398,6 +1505,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\BlockNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent"
         ],
         "traits": [],
@@ -1405,6 +1513,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, int $level, ?string $generatedId = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Heading",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\InlineContent $child): MarkupCarve\\Carve\\Ast\\Generated\\Heading",
@@ -1439,6 +1549,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -1446,6 +1557,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Highlight",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\InlineContent $child): MarkupCarve\\Carve\\Ast\\Generated\\Highlight",
@@ -1476,6 +1589,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -1483,6 +1597,8 @@
         "constants": [],
         "methods": [
             "__construct(?string $src = NULL, ?string $alt = NULL, ?bool $decorative = NULL, ?string $tooltip = NULL, ?string $targetKind = NULL, ?string $key = NULL, ?string $namespace = NULL, ?string $resourceId = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL, ?string $refForm = NULL, ?array $longDescription = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAlt(?string $alt): MarkupCarve\\Carve\\Ast\\Generated\\Image",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Image",
@@ -1530,6 +1646,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\BlockNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent"
         ],
         "traits": [],
@@ -1537,6 +1654,8 @@
         "constants": [],
         "methods": [
             "__construct(string $path, ?string $section = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\IncludeNodeOptions $options = NULL, ?array $invalid = NULL, ?string $file = NULL, ?array $children = NULL, ?MarkupCarve\\Carve\\Ast\\Generated\\Caption $caption = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\IncludeNode",
             "withCaption(?MarkupCarve\\Carve\\Ast\\Generated\\Caption $caption): MarkupCarve\\Carve\\Ast\\Generated\\IncludeNode",
@@ -1579,6 +1698,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -1586,6 +1706,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, string $name, ?string $version = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\JsonValue $props = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeSlots $slots = NULL, ?array $fallback = NULL, ?array $payload = NULL, ?array $resourceIds = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\InlineExtensionSource $source = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\InlineExtension",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\InlineContent $child): MarkupCarve\\Carve\\Ast\\Generated\\InlineExtension",
@@ -1632,6 +1754,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -1639,6 +1762,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, ?int $number = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\InlineFootnote",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\InlineContent $child): MarkupCarve\\Carve\\Ast\\Generated\\InlineFootnote",
@@ -1671,6 +1796,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -1678,6 +1804,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Insert",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\InlineContent $child): MarkupCarve\\Carve\\Ast\\Generated\\Insert",
@@ -1708,6 +1836,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\BlockNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent"
         ],
         "traits": [],
@@ -1715,6 +1844,8 @@
         "constants": [],
         "methods": [
             "__construct(string $name, array $children, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\LeafExtension",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\InlineContent $child): MarkupCarve\\Carve\\Ast\\Generated\\LeafExtension",
@@ -1746,12 +1877,16 @@
             "readonly"
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\Node",
-        "interfaces": [],
+        "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed"
+        ],
         "traits": [],
         "backing": null,
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Line",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\InlineContent $child): MarkupCarve\\Carve\\Ast\\Generated\\Line",
@@ -1782,6 +1917,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\BlockNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent"
         ],
         "traits": [],
@@ -1789,6 +1925,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\LineBlock",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\Node $child): MarkupCarve\\Carve\\Ast\\Generated\\LineBlock",
@@ -1819,6 +1957,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -1826,6 +1965,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, ?string $href = NULL, ?string $tooltip = NULL, ?string $targetKind = NULL, ?string $key = NULL, ?string $namespace = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL, ?string $refForm = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Link",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\InlineContent $child): MarkupCarve\\Carve\\Ast\\Generated\\Link",
@@ -1868,6 +2009,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\BlockNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent"
         ],
         "traits": [],
@@ -1875,6 +2017,8 @@
         "constants": [],
         "methods": [
             "__construct(string $href, string $key, string $namespace, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL, ?string $tooltip = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\LinkReferenceDefinition",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\LinkReferenceDefinition",
@@ -1909,12 +2053,16 @@
             "readonly"
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\Node",
-        "interfaces": [],
+        "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed"
+        ],
         "traits": [],
         "backing": null,
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Value\\ListItemTask $task = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\ListItem",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\BlockContent $child): MarkupCarve\\Carve\\Ast\\Generated\\ListItem",
@@ -1947,6 +2095,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\BlockNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent"
         ],
         "traits": [],
@@ -1954,6 +2103,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, MarkupCarve\\Carve\\Ast\\Value\\ListNodeMarker $marker, string $spacing, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\ListNode",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\Node $child): MarkupCarve\\Carve\\Ast\\Generated\\ListNode",
@@ -1988,6 +2139,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -1995,6 +2147,8 @@
         "constants": [],
         "methods": [
             "__construct(string $value, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\LiteralInline",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\LiteralInline",
@@ -2024,6 +2178,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -2031,6 +2186,8 @@
         "constants": [],
         "methods": [
             "__construct(bool $display, string $value, ?int $number = NULL, ?string $numberPrefix = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Math",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\Math",
@@ -2066,6 +2223,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -2073,6 +2231,8 @@
         "constants": [],
         "methods": [
             "__construct(string $target, string $kind, ?string $label = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Mention",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\Mention",
@@ -2106,6 +2266,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -2113,6 +2274,8 @@
         "constants": [],
         "methods": [
             "__construct(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\NonBreakingSpace",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\NonBreakingSpace",
@@ -2140,6 +2303,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\BlockNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent"
         ],
         "traits": [],
@@ -2147,6 +2311,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Generated\\Caption $caption = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL, ?string $role = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Paragraph",
             "withCaption(?MarkupCarve\\Carve\\Ast\\Generated\\Caption $caption): MarkupCarve\\Carve\\Ast\\Generated\\Paragraph",
@@ -2181,6 +2347,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\BlockNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent"
         ],
         "traits": [],
@@ -2188,6 +2355,8 @@
         "constants": [],
         "methods": [
             "__construct(string $format, string $value, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\RawBlock",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\RawBlock",
@@ -2219,6 +2388,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -2226,6 +2396,8 @@
         "constants": [],
         "methods": [
             "__construct(string $format, string $value, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\RawInline",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\RawInline",
@@ -2257,6 +2429,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -2264,6 +2437,8 @@
         "constants": [],
         "methods": [
             "__construct(array $pairs, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Ruby",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\Ruby",
@@ -2292,12 +2467,16 @@
             "readonly"
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\Node",
-        "interfaces": [],
+        "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed"
+        ],
         "traits": [],
         "backing": null,
         "constants": [],
         "methods": [
             "__construct(array $base, array $annotation, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAnnotation(array $annotation): MarkupCarve\\Carve\\Ast\\Generated\\RubyPair",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\RubyPair",
@@ -2329,6 +2508,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\BlockNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent"
         ],
         "traits": [],
@@ -2336,6 +2516,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, ?int $level = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Section",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\BlockContent $child): MarkupCarve\\Carve\\Ast\\Generated\\Section",
@@ -2368,6 +2550,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -2375,6 +2558,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\SmallCaps",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\InlineContent $child): MarkupCarve\\Carve\\Ast\\Generated\\SmallCaps",
@@ -2405,6 +2590,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -2412,6 +2598,8 @@
         "constants": [],
         "methods": [
             "__construct(string $kind, string $source, string $glyph, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\SmartPunctuation",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\SmartPunctuation",
@@ -2515,6 +2703,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -2522,6 +2711,8 @@
         "constants": [],
         "methods": [
             "__construct(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\SoftBreak",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\SoftBreak",
@@ -2549,6 +2740,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -2556,6 +2748,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Span",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\InlineContent $child): MarkupCarve\\Carve\\Ast\\Generated\\Span",
@@ -2586,6 +2780,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -2593,6 +2788,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Strike",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\InlineContent $child): MarkupCarve\\Carve\\Ast\\Generated\\Strike",
@@ -2623,6 +2820,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -2630,6 +2828,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Strong",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\InlineContent $child): MarkupCarve\\Carve\\Ast\\Generated\\Strong",
@@ -2660,6 +2860,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -2667,6 +2868,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Subscript",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\InlineContent $child): MarkupCarve\\Carve\\Ast\\Generated\\Subscript",
@@ -2697,6 +2900,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -2704,6 +2908,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Superscript",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\InlineContent $child): MarkupCarve\\Carve\\Ast\\Generated\\Superscript",
@@ -2734,6 +2940,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -2741,6 +2948,8 @@
         "constants": [],
         "methods": [
             "__construct(string $name, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Symbol",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\Symbol",
@@ -2770,6 +2979,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\BlockNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent"
         ],
         "traits": [],
@@ -2777,6 +2987,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, array $columns, ?MarkupCarve\\Carve\\Ast\\Generated\\Caption $caption = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Table",
             "withCaption(?MarkupCarve\\Carve\\Ast\\Generated\\Caption $caption): MarkupCarve\\Carve\\Ast\\Generated\\Table",
@@ -2810,12 +3022,16 @@
             "readonly"
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\Node",
-        "interfaces": [],
+        "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed"
+        ],
         "traits": [],
         "backing": null,
         "constants": [],
         "methods": [
             "__construct(array $children, ?int $rowHeadColumns = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\TableBody",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\Node $child): MarkupCarve\\Carve\\Ast\\Generated\\TableBody",
@@ -2847,12 +3063,16 @@
             "readonly"
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\Node",
-        "interfaces": [],
+        "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed"
+        ],
         "traits": [],
         "backing": null,
         "constants": [],
         "methods": [
             "__construct(array $children, bool $header, ?string $span = NULL, ?int $colspan = NULL, ?int $rowspan = NULL, ?string $align = NULL, ?string $valign = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL, ?string $scope = NULL, ?array $headerIds = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAlign(?string $align): MarkupCarve\\Carve\\Ast\\Generated\\TableCell",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\TableCell",
@@ -2898,12 +3118,16 @@
             "readonly"
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\Node",
-        "interfaces": [],
+        "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed"
+        ],
         "traits": [],
         "backing": null,
         "constants": [],
         "methods": [
             "__construct(?string $align = NULL, ?string $valign = NULL, ?float $width = NULL, ?string $resolvedAlign = NULL, ?string $resolvedValign = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAlign(?string $align): MarkupCarve\\Carve\\Ast\\Generated\\TableColumn",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\TableColumn",
@@ -2940,12 +3164,16 @@
             "readonly"
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\Node",
-        "interfaces": [],
+        "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed"
+        ],
         "traits": [],
         "backing": null,
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\TableFoot",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\Node $child): MarkupCarve\\Carve\\Ast\\Generated\\TableFoot",
@@ -2975,12 +3203,16 @@
             "readonly"
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\Node",
-        "interfaces": [],
+        "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed"
+        ],
         "traits": [],
         "backing": null,
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\TableHead",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\Node $child): MarkupCarve\\Carve\\Ast\\Generated\\TableHead",
@@ -3010,12 +3242,16 @@
             "readonly"
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\Node",
-        "interfaces": [],
+        "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed"
+        ],
         "traits": [],
         "backing": null,
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\TableRow",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\Node $child): MarkupCarve\\Carve\\Ast\\Generated\\TableRow",
@@ -3046,6 +3282,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -3053,6 +3290,8 @@
         "constants": [],
         "methods": [
             "__construct(string $name, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Tag",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\Tag",
@@ -3082,6 +3321,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -3089,6 +3329,8 @@
         "constants": [],
         "methods": [
             "__construct(string $value, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Text",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\Text",
@@ -3118,6 +3360,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\BlockNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\BlockContent"
         ],
         "traits": [],
@@ -3125,6 +3368,8 @@
         "constants": [],
         "methods": [
             "__construct(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\ThematicBreak",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\ThematicBreak",
@@ -3152,6 +3397,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -3159,6 +3405,8 @@
         "constants": [],
         "methods": [
             "__construct(array $children, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Underline",
             "withChild(int $index, MarkupCarve\\Carve\\Ast\\InlineContent $child): MarkupCarve\\Carve\\Ast\\Generated\\Underline",
@@ -3189,6 +3437,7 @@
         ],
         "parent": "MarkupCarve\\Carve\\Ast\\InlineNode",
         "interfaces": [
+            "MarkupCarve\\Carve\\Ast\\Attributed",
             "MarkupCarve\\Carve\\Ast\\InlineContent"
         ],
         "traits": [],
@@ -3196,6 +3445,8 @@
         "constants": [],
         "methods": [
             "__construct(string $key, string $namespace, ?string $href = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?string $dir = NULL, ?string $lang = NULL, ?string $display = NULL)",
+            "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
+            "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Generated\\Xref",
             "withData(?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data): MarkupCarve\\Carve\\Ast\\Generated\\Xref",

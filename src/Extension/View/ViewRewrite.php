@@ -9,6 +9,7 @@ use LogicException;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Span;
 use MarkupCarve\Carve\Ast\Node;
 
 /**
@@ -93,6 +94,24 @@ final class ViewRewrite
     public static function below(Node $node, Closure $replace, bool $fallbacks, bool $visitReplacements = true): Node
     {
         return (new self($replace, $fallbacks, $visitReplacements, null, []))->rewriter->rewrite($node);
+    }
+
+    /**
+     * Inlines with the lists below them rewritten, fallbacks included.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\InlineContent> $inlines
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node): (list<object>|null) $replace
+     * @param bool $visitReplacements
+     *
+     * @throws \LogicException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    public static function inlines(array $inlines, Closure $replace, bool $visitReplacements = true): array
+    {
+        $holder = self::below(new Span($inlines), $replace, true, $visitReplacements);
+
+        return $holder instanceof Span ? $holder->children : throw new LogicException('An inline holder changed its kind');
     }
 
     /**

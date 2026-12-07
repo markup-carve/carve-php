@@ -93,7 +93,9 @@ final class Navigation
     {
         $classes = array_values(array_filter(explode(' ', $cssClass), static fn (string $c): bool => $c !== ''));
 
-        return new ExtensionDefinition('carve.headingReference', '1', documentTransform: new HeadingReference('carve.headingReference', $classes));
+        $transform = new HeadingReference('carve.headingReference', $classes);
+
+        return new ExtensionDefinition('carve.headingReference', '1', documentTransform: $transform);
     }
 
     /**
@@ -175,7 +177,9 @@ final class Navigation
      */
     public static function autolink(array $allowedSchemes = ['https', 'http', 'mailto']): ExtensionDefinition
     {
-        return new ExtensionDefinition('carve.autolink', '1', documentTransform: new Autolinks(LinkPolicy::autolinkPattern($allowedSchemes)));
+        $transform = new Autolinks(LinkPolicy::autolinkPattern($allowedSchemes));
+
+        return new ExtensionDefinition('carve.autolink', '1', documentTransform: $transform);
     }
 
     /**

@@ -41,7 +41,11 @@ final readonly class HeadingNumbers implements ScopedViewTransform
         $view = $titles->freezeReferences($this->edit->declared($view, $this->owner));
         $titles->read($view);
         $numbering = new SectionNumbering($this->minLevel, $titles, $this->titled);
-        $view = $view->withChildren(array_map(fn (object $block): object => $block instanceof Heading ? $this->numbered($block, $numbering) : $block, $view->children));
+        $blocks = [];
+        foreach ($view->children as $block) {
+            $blocks[] = $block instanceof Heading ? $this->numbered($block, $numbering) : $block;
+        }
+        $view = $view->withChildren($blocks);
         $byId = $numbering->targets();
         if ($this->crossref === CrossReferenceForm::Title || $byId === []) {
             return $titles->freezeCrossReferences($view);
@@ -66,7 +70,8 @@ final readonly class HeadingNumbers implements ScopedViewTransform
         if ($number === null) {
             return $heading;
         }
-        $span = $this->edit->chrome(new Span([$this->edit->text($number)], $this->edit->attributes(null, ['section-number'])), $this->owner);
+        $span = new Span([$this->edit->text($number)], $this->edit->attributes(null, ['section-number']));
+        $span = $this->edit->chrome($span, $this->owner);
         $space = $this->edit->chrome($this->edit->text(' '), $this->owner);
         $pinned = $this->edit->pinned($heading);
 

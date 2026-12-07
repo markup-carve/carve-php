@@ -25,7 +25,17 @@ final readonly class TabNormalize implements ViewTransform
 
     public function transform(Document $view): Document
     {
-        return (new ChildListRewriter(fn (array $nodes): array => array_map($this->normalized(...), $nodes), [ChildSlot::Fallback]))->document($view);
+        return (new ChildListRewriter($this->edited(...), [ChildSlot::Fallback]))->document($view);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function edited(array $nodes): array
+    {
+        return array_map($this->normalized(...), $nodes);
     }
 
     private function normalized(Node $node): Node

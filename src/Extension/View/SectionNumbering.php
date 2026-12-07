@@ -50,11 +50,11 @@ final class SectionNumbering
             return null;
         }
         $closed = null;
-        while ($this->levels !== [] && $this->levels[count($this->levels) - 1] > $level) {
+        while ($this->levels !== [] && end($this->levels) > $level) {
             array_pop($this->levels);
             $closed = array_pop($this->numbers);
         }
-        if ($this->levels !== [] && $this->levels[count($this->levels) - 1] === $level) {
+        if ($this->levels !== [] && end($this->levels) === $level) {
             $this->numbers[count($this->numbers) - 1]++;
         } else {
             $this->levels[] = $level;

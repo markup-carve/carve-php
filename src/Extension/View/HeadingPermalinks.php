@@ -82,6 +82,8 @@ final readonly class HeadingPermalinks implements ScopedViewTransform
             return $this->edit->chrome($anchor, $this->owner);
         }
 
-        return $this->edit->chrome(new Span([$anchor], $this->edit->attributes(null, ['permalink-wrapper', 'permalink-hover'])), $this->owner);
+        $wrapper = new Span([$anchor], $this->edit->attributes(null, ['permalink-wrapper', 'permalink-hover']));
+
+        return $this->edit->chrome($wrapper, $this->owner);
     }
 }

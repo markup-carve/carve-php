@@ -13,7 +13,6 @@ use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
-use MarkupCarve\Carve\Ast\Generated\Span;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\Node;
@@ -108,7 +107,7 @@ final class HeadingTitles
     public function derivedInlines(array $children): array
     {
         $kept = array_values(array_filter($children, fn (object $n): bool => !$n instanceof Node || !$this->edit->isChrome($n)));
-        $holder = ViewRewrite::below(new Span($this->edit->copies($kept)), function (Node $node): ?array {
+        $copy = ViewRewrite::inlines($this->edit->copies($kept), function (Node $node): ?array {
             if ($this->edit->isChrome($node) || $node instanceof FootnoteRef || $node instanceof InlineFootnote) {
                 return [];
             }
@@ -121,9 +120,7 @@ final class HeadingTitles
             }
 
             return [$node->withAttrs($this->edit->attributes(null, $attrs->classes ?? [], $attrs->keyValues ?? []))];
-        }, true);
-        /** @var \MarkupCarve\Carve\Ast\Generated\Span $holder */
-        $copy = $holder->children;
+        });
         $last = count($copy) - 1;
         if ($copy !== [] && $copy[0] instanceof Text) {
             $copy[0] = $copy[0]->withValue(ltrim($copy[0]->value));
@@ -198,12 +195,14 @@ final class HeadingTitles
             } elseif ($node instanceof LinkReferenceDefinition && !$inIncludes->offsetExists($node)) {
                 $definitions[$node->key] = true;
             }
-            if ($node instanceof Link && $node->href !== null && str_starts_with($node->href, '#') && ($node->key !== null || $this->hasFrozenReference($node))) {
+            if ($node instanceof Link && $this->isHeadingUse($node)) {
                 $links[] = $node;
             }
         }, true);
 
-        return array_values(array_filter($links, fn (Link $link): bool => $link->key === null || !$this->isDefined($link, $link->key, $definitions, $included)));
+        $decided = fn (Link $link): bool => $link->key === null || !$this->isDefined($link, $link->key, $definitions, $included);
+
+        return array_values(array_filter($links, $decided));
     }
 
     /**
@@ -225,6 +224,11 @@ final class HeadingTitles
         }
 
         return isset($definitions[$key]);
+    }
+
+    private function isHeadingUse(Link $link): bool
+    {
+        return $link->href !== null && str_starts_with($link->href, '#') && ($link->key !== null || $this->hasFrozenReference($link));
     }
 
     private function hasFrozenReference(Link $link): bool
@@ -294,16 +298,14 @@ final class HeadingTitles
     private function copiedTitle(array $title): array
     {
         $plain = new TypedPlainText(false, null);
-        $holder = ViewRewrite::below(new Span($this->edit->copies($title)), function (Node $node) use ($plain): ?array {
+
+        return ViewRewrite::inlines($this->edit->copies($title), function (Node $node) use ($plain): ?array {
             if (!$node instanceof Xref || !$this->isTitleXref($node) || !isset($this->texts[$node->key])) {
                 return null;
             }
 
             return [$this->crossReferenceLink($node, [$this->edit->text($plain->of($this->texts[$node->key]))])];
-        }, true, false);
-        /** @var \MarkupCarve\Carve\Ast\Generated\Span $holder */
-
-        return $holder->children;
+        }, false);
     }
 
     /**

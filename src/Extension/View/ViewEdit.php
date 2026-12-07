@@ -160,7 +160,9 @@ final readonly class ViewEdit
             return $heading;
         }
 
-        return $heading->withAttrs($heading->attrs === null ? new Attributes($heading->generatedId) : $heading->attrs->withId($heading->generatedId));
+        $attrs = $heading->attrs === null ? new Attributes($heading->generatedId) : $heading->attrs->withId($heading->generatedId);
+
+        return $heading->withAttrs($attrs);
     }
 
     /**
@@ -240,6 +242,21 @@ final readonly class ViewEdit
     }
 
     /**
+     * @param list<\MarkupCarve\Carve\Ast\Node> $items
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function cloned(array $items): array
+    {
+        $out = [];
+        foreach ($items as $item) {
+            $out[] = $item instanceof Text ? $item : clone $item;
+        }
+
+        return $out;
+    }
+
+    /**
      * Copies in which every node but plain text is a new object: the render resolves uses by node identity, so a view
      * holds each such node once.
      *
@@ -253,14 +270,7 @@ final readonly class ViewEdit
      */
     public function copies(array $nodes): array
     {
-        $fresh = new ChildListRewriter(static function (array $items): array {
-            $out = [];
-            foreach ($items as $item) {
-                $out[] = $item instanceof Text ? $item : clone $item;
-            }
-
-            return $out;
-        });
+        $fresh = new ChildListRewriter($this->cloned(...));
         $out = [];
         foreach ($nodes as $node) {
             if (!$node instanceof Node) {
