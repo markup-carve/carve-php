@@ -153,9 +153,30 @@ final class TypedExtensionRenderer
     private function plainText(array $nodes): string
     {
         $o = $this->r->o;
-        $this->plain ??= new TypedPlainText(false, $o->smartTypography ? $o->quotes : null);
+        $plain = $this->plain ??= new TypedPlainText(false, $o->smartTypography ? $o->quotes : null);
+        $out = '';
+        foreach ($nodes as $node) {
+            // `PlainText::of()`: a block gives the text of its children.
+            $out .= $node instanceof InlineContent ? $plain->of([$node]) : $this->plainText($this->blockChildren($node));
+        }
 
-        return $this->plain->of(array_values(array_filter($nodes, static fn (object $n): bool => $n instanceof InlineContent)));
+        return $out;
+    }
+
+    /**
+     * @return array<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function blockChildren(object $node): array
+    {
+        $out = [];
+        $children = get_object_vars($node)['children'] ?? [];
+        foreach (is_array($children) ? $children : [] as $child) {
+            if ($child instanceof TypedNode) {
+                $out[] = $child;
+            }
+        }
+
+        return $out;
     }
 
     /**

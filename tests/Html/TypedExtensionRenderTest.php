@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Carve;
@@ -98,6 +100,28 @@ final class TypedExtensionRenderTest extends TestCase
 
         self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
         self::assertSame('<p id="shop-1">A <b class="c" data-id="shop-2">x <strong>y</strong>|x y</b> b.</p>', $html);
+    }
+
+    public function testTheHostPlainTextReadsBlocks(): void
+    {
+        $definition = new ExtensionDefinition(
+            'shop.card',
+            '1',
+            matcher: ['form' => 'div', 'name' => 'card'],
+            transform: static function (Claim $claim): ?BlockExtension {
+                $core = $claim->typedNode();
+
+                return $core instanceof Div ? new BlockExtension([], 'shop.card', $core->children, '1') : null;
+            },
+            renderer: static fn (TypedNode $node, RenderHost $host): string => $node instanceof BlockExtension
+                ? '<p>' . ($host->plainText)($node->fallback) . '</p>' : '',
+        );
+        $options = new Options(extensions: [$definition]);
+        $doc = Carve::parse("::: card\nHello *world*\n\n- a\n- b\n:::\n", $options);
+        $html = (new ReadonlyHtml())->of($doc, $options, false);
+
+        self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
+        self::assertSame('<p>Hello worldab</p>', $html);
     }
 
     private static function definition(Closure $render): ExtensionDefinition
