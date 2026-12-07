@@ -12,6 +12,8 @@ namespace MarkupCarve\Carve\Merge;
  */
 final class SequencePlan
 {
+    private const LIST_EDGE = -1;
+
     /**
      * @var array<int, int>
      */
@@ -38,7 +40,12 @@ final class SequencePlan
      * @param array<int, Json> $ours
      * @param array<int, Json> $theirs
      */
-    public function __construct(JsonValue $json, private readonly array $base, array $ours, array $theirs)
+    public function __construct(
+        JsonValue $json,
+        private readonly array $base,
+        private readonly array $ours,
+        private readonly array $theirs,
+    )
     {
         $this->oursMatches = (new SiblingMatch($json, $base, $ours))->matches();
         $this->theirsMatches = (new SiblingMatch($json, $base, $theirs))->matches();
@@ -58,6 +65,158 @@ final class SequencePlan
         $theirsOrder = array_values(array_filter($this->orderOf($this->theirsMatches), static fn (int $i): bool => isset($shared[$i])));
 
         return $oursOrder !== $common && $theirsOrder !== $common && $oursOrder !== $theirsOrder;
+    }
+
+    /**
+     * @return array<int> Base indexes deleted opposite a move.
+     */
+    public function deletedMoves(): array
+    {
+        return array_values(array_unique([
+            ...$this->deletedMovesIn($this->oursMatches, $this->theirsMatches),
+            ...$this->deletedMovesIn($this->theirsMatches, $this->oursMatches),
+        ]));
+    }
+
+    public function ambiguousDeletedMove(int $index): bool
+    {
+        $gaps = isset($this->oursMatches[$index]) ? $this->theirsGaps : $this->oursGaps;
+
+        return ($gaps[$index] ?? []) !== [] || ($gaps[$index + 1] ?? []) !== [];
+    }
+
+    /**
+     * A deleted sibling participates in a move when it crosses another paired
+     * base sibling. Both sides of a swap count as moved candidates.
+     *
+     * @param array<int, int> $moving
+     * @param array<int, int> $deleting
+     *
+     * @return array<int>
+     */
+    private function deletedMovesIn(array $moving, array $deleting): array
+    {
+        $order = $this->orderOf($moving);
+        if (self::monotone($order)) {
+            return [];
+        }
+        $forward = $this->increasingLengths($order);
+        $backward = $this->increasingLengths(array_map(static fn (int $value): int => -$value, array_reverse($order)));
+        $longest = max(0, ...$forward);
+        $count = count($order);
+        $inLongest = [];
+        $rankCounts = [];
+        foreach ($order as $at => $index) {
+            $inLongest[$at] = $forward[$at] + $backward[$count - $at - 1] - 1 === $longest;
+            if ($inLongest[$at]) {
+                $rankCounts[$forward[$at]] = ($rankCounts[$forward[$at]] ?? 0) + 1;
+            }
+        }
+        $result = [];
+        foreach ($order as $at => $index) {
+            $ambiguousRank = ($rankCounts[$forward[$at]] ?? 0) > 1;
+            if (!isset($deleting[$index]) && (!$inLongest[$at] || $ambiguousRank)) {
+                $result[] = $index;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Longest increasing subsequence ending at each position.
+     *
+     * @param array<int> $order
+     *
+     * @return array<int>
+     */
+    private function increasingLengths(array $order): array
+    {
+        $tails = [];
+        $lengths = [];
+        foreach ($order as $value) {
+            $low = 0;
+            $high = count($tails);
+            while ($low < $high) {
+                $mid = intdiv($low + $high, 2);
+                if ($tails[$mid] < $value) {
+                    $low = $mid + 1;
+                } else {
+                    $high = $mid;
+                }
+            }
+            $tails[$low] = $value;
+            $lengths[] = $low + 1;
+        }
+
+        return $lengths;
+    }
+
+    /**
+     * Base gaps of insertions whose anchors the other side separates by a move (C2-T-064), ascending.
+     *
+     * @return array<int>
+     */
+    public function displacedGaps(): array
+    {
+        $gaps = array_unique([
+            ...$this->displaced($this->ours, $this->oursMatches, $this->theirsMatches),
+            ...$this->displaced($this->theirs, $this->theirsMatches, $this->oursMatches),
+        ]);
+        sort($gaps);
+
+        return $gaps;
+    }
+
+    /**
+     * Anchors are the nearest base siblings both revisions keep, or the list edge; a moving other side must keep
+     * them adjacent.
+     *
+     * @param array<int, null|bool|int|float|string|array<mixed>|\stdClass> $revision
+     * @param array<int, int> $matches
+     * @param array<int, int> $other
+     *
+     * @return array<int>
+     */
+    private function displaced(array $revision, array $matches, array $other): array
+    {
+        $otherOrder = $this->orderOf($other);
+        if (self::monotone($otherOrder)) {
+            return [];
+        }
+        $common = array_values(array_filter($otherOrder, static fn (int $index): bool => isset($matches[$index])));
+        $follower = [self::LIST_EDGE => $common[0] ?? self::LIST_EDGE];
+        foreach ($common as $at => $index) {
+            $follower[$index] = $common[$at + 1] ?? self::LIST_EDGE;
+        }
+        $reverse = array_flip($matches);
+        $baseLength = count($this->base);
+        $displaced = [];
+        $pending = [];
+        $anchor = self::LIST_EDGE;
+        $gap = 0;
+        foreach (array_keys($revision) as $at) {
+            $matched = $reverse[$at] ?? null;
+            if ($matched === null) {
+                $pending[] = $gap;
+
+                continue;
+            }
+            $gap = min($matched + 1, $baseLength);
+            if (!isset($other[$matched])) {
+                continue;
+            }
+            if ($follower[$anchor] !== $matched) {
+                array_push($displaced, ...$pending);
+            }
+            $pending = [];
+            $anchor = $matched;
+        }
+        if ($follower[$anchor] !== self::LIST_EDGE) {
+            array_push($displaced, ...$pending);
+        }
+
+        return $displaced;
     }
 
     /**
