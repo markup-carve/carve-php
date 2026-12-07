@@ -92,6 +92,11 @@ final readonly class SnippetUse extends Node implements BlockContent, InlineCont
         return NodeType::SnippetUse;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function withName(string $name): self
     {
         return new self(

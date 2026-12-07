@@ -379,7 +379,7 @@ final class Carve
      */
     public static function write(Document $tree, ?Layout $layout = null, ?TypedOptions $options = null): string
     {
-        return Engine::write((new ReadonlyInput(kinds: true))->tree($tree), $layout?->toArray(), $options ?? []);
+        return Engine::write((new ReadonlyInput(kinds: true, nodeIds: false))->tree($tree), $layout?->toArray(), $options ?? []);
     }
 
     /**
@@ -391,7 +391,7 @@ final class Carve
      */
     public static function writeWithDiagnostics(Document $tree, ?Layout $layout = null, ?TypedOptions $options = null): WriteResult
     {
-        return Engine::writeWithDiagnostics((new ReadonlyInput(kinds: true))->tree($tree), $layout?->toArray(), $options ?? []);
+        return Engine::writeWithDiagnostics((new ReadonlyInput(kinds: true, nodeIds: false))->tree($tree), $layout?->toArray(), $options ?? []);
     }
 
     /**
@@ -534,7 +534,7 @@ final class Carve
 
     /**
      * C2-T-073: the semantic changes from `$before` to `$after` in later-tree document order. Positions alone give no
-     * record; a move needs a shared `carve.identity` id or an unambiguous structural match. `$options`: `extensions`.
+     * record; a move needs a shared node `id` or an unambiguous structural match. `$options`: `extensions`.
      *
      * @return array<\MarkupCarve\Carve\ReversiblePatch\TreeChange>
      */
@@ -618,7 +618,7 @@ final class Carve
     }
 
     /**
-     * C2-A-188: reads the JSON of a 2.0 tree or envelope.
+     * C2-A-188: reads the JSON of a 3.0 tree or envelope.
      *
      * @param string $json
      * @param \MarkupCarve\Carve\Generated\Options|null $options `extensions`.

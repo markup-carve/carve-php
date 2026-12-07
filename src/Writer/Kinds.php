@@ -9,7 +9,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 
 /**
  * The writer reads node kinds as `NodeType` cases. A decoded JSON tree from outside the writer spells them as strings;
- * this turns them into cases once, at the entry.
+ * this turns them into cases once, at the entry, and drops each node `id`, which the writer ignores (C2-A-228).
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
@@ -63,6 +63,7 @@ final class Kinds
             return $tree;
         }
         $tree['type'] = NodeType::tryFrom($tree['type']) ?? $tree['type'];
+        unset($tree['id']);
         foreach ($tree as $key => $item) {
             if (is_array($item) && !isset(self::OPAQUE[$key])) {
                 $tree[$key] = $this->value($item);
@@ -95,6 +96,7 @@ final class Kinds
             return;
         }
         $tree['type'] = NodeType::tryFrom($tree['type']) ?? $tree['type'];
+        unset($tree['id']);
         foreach ($tree as $key => &$item) {
             if (is_array($item) && !isset(self::OPAQUE[$key])) {
                 $this->convertValue($item);
@@ -111,6 +113,7 @@ final class Kinds
         $node = isset($value['type']) && is_string($value['type']);
         if ($node) {
             $value['type'] = NodeType::tryFrom($value['type']) ?? $value['type'];
+            unset($value['id']);
         }
         foreach ($value as $key => &$item) {
             if (is_array($item) && !($node && isset(self::OPAQUE[$key]))) {
@@ -147,6 +150,7 @@ final class Kinds
         if (is_string($type)) {
             $node['type'] = NodeType::tryFrom($type) ?? $type;
         }
+        unset($node['id']);
         foreach ($node as $key => $item) {
             if (is_array($item) && !isset(self::OPAQUE[$key])) {
                 $node[$key] = $this->value($item);

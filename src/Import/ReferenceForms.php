@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Node;
@@ -375,7 +376,7 @@ final class ReferenceForms
                 $blocks[] = ['type' => 'link_reference_definition', 'key' => $key, 'namespace' => 'link', 'href' => '/'];
             }
             self::strip($blocks);
-            $written = Writer::writeWithDiagnostics(['type' => 'document', 'astVersion' => '2.0', 'children' => $blocks]);
+            $written = Writer::writeWithDiagnostics(['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $blocks]);
             $lost = self::losses($written->diagnostics);
             $read = Engine::parse($written->source)->children ?? [];
             if (count($read) !== count($blocks)) {

@@ -32,7 +32,7 @@ final class UnreadTableGroupTest extends TestCase
         ];
         $result = Carve::writeWithDiagnostics(Opts::doc([
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'table',
@@ -61,7 +61,7 @@ final class UnreadTableGroupTest extends TestCase
         $result = Carve::writeWithDiagnostics(Opts::doc([
 
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'table',

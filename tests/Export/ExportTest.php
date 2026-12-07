@@ -53,7 +53,7 @@ final class ExportTest extends TestCase
     {
         return Carve::decodeTree((string)json_encode([
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [['type' => 'paragraph', 'children' => $inlines]],
         ]));
     }

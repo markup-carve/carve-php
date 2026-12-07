@@ -177,14 +177,14 @@ final class ReversibleTreePatchTest extends TestCase
         $this->assertTrue(TreeFixture::same(Carve::applyReversibleTreePatch($after, $patch, PatchDirection::Inverse), $before));
     }
 
-    public function testCc3204AnIdentityEditIsADataChange(): void
+    public function testCc3204AnIdentityEditIsAFieldChange(): void
     {
         $before = TreeFixture::identified("a\n");
         $after = TreeFixture::edited($before, static function (stdClass $tree): void {
-            $tree->children[0]->data = (object)['carve.identity' => (object)['id' => 'other']];
+            $tree->children[0]->id = 'other';
         });
         $this->assertSame(
-            [['kind' => 'changed', 'path' => '/children/0', 'nodeType' => 'paragraph', 'field' => 'data']],
+            [['kind' => 'changed', 'path' => '/children/0', 'nodeType' => 'paragraph', 'field' => 'id']],
             TreeFixture::summary($before, $after),
         );
         $patch = Carve::createReversibleTreePatch($before, $after);
@@ -368,7 +368,7 @@ final class ReversibleTreePatchTest extends TestCase
     public function testInvalidTreesAreRefusedAsTrees(): void
     {
         try {
-            Carve::decodeTree('{"type":"document","astVersion":"2.0","children":[{"type":"text","value":""}]}');
+            Carve::decodeTree('{"type":"document","astVersion":"3.0","children":[{"type":"text","value":""}]}');
             $this->fail('an invalid tree was accepted');
         } catch (TreeError $error) {
             $this->assertNotSame('', $error->reason);
@@ -390,7 +390,7 @@ final class ReversibleTreePatchTest extends TestCase
     {
         return (string)json_encode([
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'extensions' => [['name' => 'org.example.case', 'version' => '1', 'required' => true, 'slots' => []]],
             'children' => [
                 [

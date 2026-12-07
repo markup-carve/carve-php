@@ -158,7 +158,7 @@ final class TablePreservationTest extends TestCase
     public static function refusedTrees(): array
     {
         $cell = '{"type":"table_cell","header":false,"children":[{"type":"cell_paragraph","children":[{"type":"text","value":"a"}]}]%s}';
-        $table = '{"type":"document","astVersion":"2.0","children":[{"type":"table","columns":[{"type":"table_column"}],'
+        $table = '{"type":"document","astVersion":"3.0","children":[{"type":"table","columns":[{"type":"table_column"}],'
             . '"children":[{"type":"table_body","children":[%s]}]}]}';
         $row = static fn (string $extra): string => '{"type":"table_row","children":[' . sprintf($cell, $extra) . ']}';
 

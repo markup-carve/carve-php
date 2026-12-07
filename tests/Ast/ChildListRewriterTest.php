@@ -113,7 +113,7 @@ final class ChildListRewriterTest extends TestCase
     {
         $kept = new Paragraph([new Text('kept')]);
         $changed = new Paragraph([new Text('old')]);
-        $document = new Document([$kept, $changed], '2.0');
+        $document = new Document([$kept, $changed], '3.0');
         $rewriter = new ChildListRewriter(static fn (array $nodes): array => array_map(
             static fn (Node $node): Node => $node instanceof Text && $node->value === 'old' ? new Text('new') : $node,
             $nodes,
@@ -141,7 +141,7 @@ final class ChildListRewriterTest extends TestCase
             return $nodes;
         });
 
-        $rewriter->rewrite(new Document([$admonition], '2.0'));
+        $rewriter->rewrite(new Document([$admonition], '3.0'));
 
         self::assertSame([
             'children:admonition',
@@ -159,7 +159,7 @@ final class ChildListRewriterTest extends TestCase
             [...$nodes, ...array_filter($nodes, static fn (Node $node): bool => $node instanceof Paragraph)],
         ));
 
-        $rewritten = $rewriter->document(new Document([new Paragraph([new Text('a')])], '2.0'));
+        $rewritten = $rewriter->document(new Document([new Paragraph([new Text('a')])], '3.0'));
 
         self::assertCount(2, $rewritten->children);
         foreach ($rewritten->children as $paragraph) {
@@ -197,7 +197,7 @@ final class ChildListRewriterTest extends TestCase
             'first' => [new Paragraph([new Text('first')])],
         ]));
         $declared = new DocumentExtensionsItem('x.panel', false, '1', ['first', 'second']);
-        $document = new Document([$extension], '2.0', extensions: [$declared]);
+        $document = new Document([$extension], '3.0', extensions: [$declared]);
         $seen = [];
         $rewriter = new ChildListRewriter(static function (array $nodes, ChildSlot $slot) use (&$seen): array {
             if ($slot === ChildSlot::Slots) {
@@ -229,7 +229,7 @@ final class ChildListRewriterTest extends TestCase
             return array_map(static fn (Node $node): Node => $node instanceof Text ? new Text(strtoupper($node->value)) : $node, $nodes);
         });
 
-        $rewritten = $rewriter->document(new Document([], '2.0', metadata: new MetadataRoot(fields: $fields)));
+        $rewritten = $rewriter->document(new Document([], '3.0', metadata: new MetadataRoot(fields: $fields)));
 
         self::assertSame(['metadata.fields.*:paragraph', 'children:text', 'metadata.fields.*:text'], $seen);
         $list = self::cast($rewritten->metadata?->fields?->items['z'], MetadataValueList::class);
@@ -237,7 +237,7 @@ final class ChildListRewriterTest extends TestCase
         self::assertSame(['b', 'a'], array_keys($items));
         self::assertSame('B', self::cast(self::cast($items['b'], MetadataValueInlines::class)->value[0], Text::class)->value);
         self::assertSame($fields, (new ChildListRewriter(static fn (array $nodes): array => $nodes))->document(
-            new Document([], '2.0', metadata: new MetadataRoot(fields: $fields)),
+            new Document([], '3.0', metadata: new MetadataRoot(fields: $fields)),
         )->metadata?->fields);
     }
 
@@ -408,7 +408,7 @@ final class ChildListRewriterTest extends TestCase
     private static function rootMetadataShapes(): array
     {
         $block = self::blockPair(...);
-        $host = static fn (MetadataRoot $metadata): Document => new Document([], '2.0', metadata: $metadata);
+        $host = static fn (MetadataRoot $metadata): Document => new Document([], '3.0', metadata: $metadata);
         $read = static fn (Node $node): MetadataRoot => self::cast(self::cast($node, Document::class)->metadata, MetadataRoot::class);
 
         return [

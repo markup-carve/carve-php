@@ -213,6 +213,11 @@ final readonly class SnippetDefinition extends BlockNode
         return NodeType::SnippetDefinition;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     public function withName(string $name): self
     {
         return new self(

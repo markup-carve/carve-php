@@ -71,7 +71,7 @@ final class WriterRefusalParity6944Test extends TestCase
     {
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'paragraph',

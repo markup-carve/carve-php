@@ -6,38 +6,23 @@ namespace MarkupCarve\Carve\Ast;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Value\DocumentData;
-use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
-use MarkupCarve\Carve\Ast\Value\JsonValue;
-use MarkupCarve\Carve\Ast\Value\NodeData;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Json\PatchOp;
 use MarkupCarve\Carve\Json\PatchOperation;
-use stdClass;
 
 /**
- * Carries declared `carve.identity` host IDs from the previous tree to the nodes the session matched in the next one.
+ * Carries host node ids (C2-A-227) from the previous tree to the nodes the session matched in the next one.
  *
  * @internal
  */
 final class EditorHostIds
 {
     /**
-     * @var string
-     */
-    private const EXTENSION = 'carve.identity';
-
-    /**
-     * @var string
-     */
-    private const VERSION = '1';
-
-    /**
      * The host ID each path of the next tree takes.
      *
-     * @var array<string, \MarkupCarve\Carve\Ast\Value\JsonValue>
+     * @var array<string, string>
      */
     private array $hosts = [];
 
@@ -78,7 +63,21 @@ final class EditorHostIds
     }
 
     /**
-     * The next tree with the declaration and the carried host IDs; the tree itself when the previous one declares none.
+     * Whether a node of the mapped tree carries a host id.
+     */
+    public static function holds(EditorTreeMap $map): bool
+    {
+        foreach ($map->nodes as $node) {
+            if ($node->nodeId() !== null) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The next tree with the carried host IDs.
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param \MarkupCarve\Carve\Ast\EditorTreeMap $next The map of `$tree`.
@@ -99,10 +98,6 @@ final class EditorHostIds
         array $changes,
         ?Options $options,
     ): Document {
-        $declaration = self::declaration($priorTree);
-        if ($declaration === null) {
-            return $tree;
-        }
         $carrier = new self($prior, $next, $oldIdentity, $identity, $changes);
         $paths = [];
         foreach ($oldIdentity as $entry) {
@@ -115,33 +110,11 @@ final class EditorHostIds
         }
         $carrier->carryColumnIds();
 
-        return $carrier->apply(self::declared($tree, $declaration), $options);
-    }
-
-    private static function declaration(Document $tree): ?DocumentExtensionsItem
-    {
-        foreach ($tree->extensions ?? [] as $entry) {
-            if ($entry->name === self::EXTENSION && $entry->version === self::VERSION) {
-                return $entry;
-            }
-        }
-
-        return null;
-    }
-
-    private static function declared(Document $tree, DocumentExtensionsItem $declaration): Document
-    {
-        foreach ($tree->extensions ?? [] as $entry) {
-            if ($entry->name === self::EXTENSION) {
-                return $tree;
-            }
-        }
-
-        return $tree->withExtensions([...$tree->extensions ?? [], $declaration]);
+        return $carrier->apply($tree, $options);
     }
 
     /**
-     * Writes the host IDs into the tree as tree patch operations, keeping any other data of their nodes.
+     * Writes the host IDs into the tree as tree patch operations.
      */
     private function apply(Document $tree, ?Options $options): Document
     {
@@ -150,14 +123,7 @@ final class EditorHostIds
         }
         $operations = [];
         foreach ($this->hosts as $path => $host) {
-            // A declared version 1 host ID is an `{"id": ...}` object; the tree reader refuses any other.
-            $value = json_decode($host->json, false, 4096, JSON_THROW_ON_ERROR);
-            if (!$value instanceof stdClass) {
-                continue;
-            }
-            $operations[] = self::data($this->next->at($path)) === null
-                ? new PatchOperation(PatchOp::Add, $path . '/data', (object)[self::EXTENSION => $value])
-                : new PatchOperation(PatchOp::Add, $path . '/data/' . self::EXTENSION, $value);
+            $operations[] = new PatchOperation(PatchOp::Add, $path . '/id', $host);
         }
 
         return Carve::applyPatch(
@@ -166,23 +132,6 @@ final class EditorHostIds
             null,
             $options === null || $options->extensions === [] ? null : new Options(extensions: $options->extensions),
         );
-    }
-
-    /**
-     * @return array<string, \MarkupCarve\Carve\Ast\Value\DataValue>|null
-     */
-    private static function data(?Node $node): ?array
-    {
-        $data = $node !== null && property_exists($node, 'data') ? $node->data : null;
-
-        return $data instanceof NodeData || $data instanceof DocumentData ? $data->items : null;
-    }
-
-    private static function hostOf(?Node $node): ?JsonValue
-    {
-        $host = self::data($node)[self::EXTENSION] ?? null;
-
-        return $host instanceof JsonValue ? $host : null;
     }
 
     private function carryHostId(?string $oldPath, string $path): void
@@ -195,7 +144,7 @@ final class EditorHostIds
         if ($old === null || $next === null || $old->type() !== $next->type()) {
             return;
         }
-        $host = self::hostOf($old);
+        $host = $old->nodeId();
         if ($host !== null) {
             $this->hosts[$path] = $host;
         }
@@ -220,7 +169,7 @@ final class EditorHostIds
             }
             $matched = $this->matchedColumnDestinations($oldTable, $oldPath, $newPath);
             foreach ($oldTable->columns as $column => $value) {
-                $host = self::hostOf($value);
+                $host = $value->nodeId();
                 if ($host === null) {
                     continue;
                 }

@@ -49,10 +49,10 @@ final class FastTreeValidatorParityTest extends TestCase
     {
         self::assertSame(
             ['reject', 'schema', ''],
-            self::compare('{"astVersion":"2.0","document":{"type":"text","value":"x"}}'),
+            self::compare('{"astVersion":"3.0","document":{"type":"text","value":"x"}}'),
         );
         self::assertSame('accept', self::compare(
-            '{"astVersion":"2.0","document":{"type":"document","astVersion":"2.0","children":[]}}',
+            '{"astVersion":"3.0","document":{"type":"document","astVersion":"3.0","children":[]}}',
         )[0]);
     }
 
@@ -71,7 +71,7 @@ final class FastTreeValidatorParityTest extends TestCase
         }
         $document = $iteration % 12 === 0 && is_array($tree['children'][0] ?? null) ? $tree['children'][0] : $tree;
 
-        return ['astVersion' => is_string($tree['astVersion'] ?? null) ? $tree['astVersion'] : '2.0', 'document' => $document];
+        return ['astVersion' => is_string($tree['astVersion'] ?? null) ? $tree['astVersion'] : '3.0', 'document' => $document];
     }
 
     /**
@@ -158,7 +158,7 @@ final class FastTreeValidatorParityTest extends TestCase
             for ($depth = 0; $depth < 201; $depth++) {
                 $child = ['type' => 'block_quote', 'children' => [$child]];
             }
-            $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [$child]];
+            $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [$child]];
 
             return;
         }

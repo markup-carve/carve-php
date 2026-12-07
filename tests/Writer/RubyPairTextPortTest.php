@@ -27,7 +27,7 @@ final class RubyPairTextPortTest extends TestCase
         return [
 
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 ['type' => 'paragraph', 'children' => [...($around[0] ?? []), $ruby, ...($around[1] ?? [])]],
             ],

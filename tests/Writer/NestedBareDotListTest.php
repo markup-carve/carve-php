@@ -49,7 +49,7 @@ final class NestedBareDotListTest extends TestCase
     #[DataProvider('cases')]
     public function testTheInnerListReadsBack(array $block, string $source): void
     {
-        $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [$block]];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [$block]];
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame($source, $result->source);
         $this->assertSame([], $result->diagnostics);

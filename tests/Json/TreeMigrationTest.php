@@ -69,7 +69,7 @@ final class TreeMigrationTest extends TestCase
             ],
         ];
         $result = Carve::migrateTree(Opts::json($input));
-        self::assertSame('2.0', self::at($result->envelope ?? [], ['astVersion']));
+        self::assertSame('3.0', self::at($result->envelope ?? [], ['astVersion']));
         self::assertSame($result->document, self::at($result->envelope ?? [], ['document']));
         self::assertSame($input['vocabulary'], self::at($result->envelope ?? [], ['vocabulary']));
         self::assertSame([

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import;
 
 use Closure;
 use JsonException;
+use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -213,7 +214,7 @@ final class HtmlImporter
         $context->joinedValues = [];
         gc_collect_cycles();
         HeapPages::release(self::FREED);
-        $document = ['type' => 'document', 'astVersion' => '2.0', 'children' => $children];
+        $document = ['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $children];
         if ($context->rootLang !== null) {
             $document['lang'] = $context->rootLang;
         }
@@ -785,7 +786,7 @@ final class HtmlImporter
         if ($context->referenceAttrs->recorded()) {
             $context->referenceAttrs->strip($probe);
         }
-        $probe = self::read(['type' => 'document', 'astVersion' => '2.0', 'children' => $probe]);
+        $probe = self::read(['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $probe]);
         Resolver::resolve($probe, null, Options::from([]));
         $found = [];
         $pending = [$probe];

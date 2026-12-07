@@ -47,7 +47,7 @@ final class MultilineCommentLineTest extends TestCase
     public function testACriticCommentWithADivFenceIsReported(): void
     {
         $comment = ['type' => 'critic_comment', 'value' => "a\n::: b"];
-        $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [['type' => 'paragraph', 'children' => [$comment]]]];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'paragraph', 'children' => [$comment]]]];
         $result = Carve::writeWithDiagnostics(Opts::doc($tree));
         $this->assertSame(
             ['field-unspellable /children/0/children/0/value'],

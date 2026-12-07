@@ -36,7 +36,7 @@ final class NestedSlotDecodeRefusalTest extends TestCase
         }
         $json = (string)json_encode([
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'extensions' => [['name' => 'ex.box', 'version' => '1', 'required' => false, 'slots' => ['s']]],
             'children' => [$node],
         ]);
@@ -72,7 +72,7 @@ final class NestedSlotDecodeRefusalTest extends TestCase
     {
         $json = (string)json_encode([
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'extensions' => [['name' => 'ex.box', 'version' => '1', 'required' => false, 'slots' => ['s']]],
             'children' => [
                 [

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -90,7 +91,7 @@ trait WriteLossAudit
      */
     public function writeBlocksWithDiagnostics(array $blocks, array $options = []): WriteResult
     {
-        $document = ['type' => NodeType::Document, 'astVersion' => '2.0', 'children' => (new Kinds())->blocks(array_values($blocks))];
+        $document = ['type' => NodeType::Document, 'astVersion' => AstVersion::CURRENT, 'children' => (new Kinds())->blocks(array_values($blocks))];
 
         $result = $this->writeWithDiagnostics($document, null, $options);
 
@@ -633,7 +634,7 @@ trait WriteLossAudit
     {
         unset($tree['metadata'], $tree['attrs'], $tree['lang'], $tree['dir']);
         if (is_array($tree['data'] ?? null)) {
-            $standard = ['carve.source', 'carve.style', 'carve.annotation', 'carve.identity'];
+            $standard = ['carve.source', 'carve.style', 'carve.annotation'];
             $tree['data'] = array_intersect_key($tree['data'], array_flip($standard));
             if ($tree['data'] === []) {
                 unset($tree['data']);
@@ -664,7 +665,7 @@ trait WriteLossAudit
             }
         }
         foreach (is_array($tree['data'] ?? null) ? array_keys($tree['data']) : [] as $name) {
-            if (!in_array($name, ['carve.source', 'carve.style', 'carve.annotation', 'carve.identity'], true)) {
+            if (!in_array($name, ['carve.source', 'carve.style', 'carve.annotation'], true)) {
                 $w->lose('', 'document', 'data/' . $name);
             }
         }

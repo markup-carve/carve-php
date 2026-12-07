@@ -215,9 +215,8 @@ final class TreeReader
         self::checkIdentityDeclarations($root, $envelope);
         $declared = self::declarations($root, $envelope, $options);
         $standardTabs = self::hasStandardTabs($declared, $options);
-        self::checkTree($root, $declared, $envelope ? '/document' : '', $standardTabs);
-        if (($declared['carve.identity']->version ?? null) === '1') {
-            self::checkIdentity($root, $declared, $envelope ? '/document' : '');
+        if (self::checkTree($root, $declared, $envelope ? '/document' : '', $standardTabs)) {
+            self::checkNodeIds($root, $declared, $envelope ? '/document' : '');
         }
         if (array_key_exists('annotations', $options)) {
             AnnotationRanges::check($root, $options['annotations'], $declared);
@@ -323,9 +322,10 @@ final class TreeReader
     {
         foreach (['/document' => $root, '' => $envelope] as $prefix => $holder) {
             foreach ($holder->extensions ?? [] as $entry) {
+                // C2-A-224: `carve.identity` is reserved in contract 3, whatever its version.
                 if (
-                    in_array($entry->name, ['carve.identity', 'carve.range'], true)
-                    && $entry->version === '1' && ($entry->required || $entry->slots !== [])
+                    $entry->name === 'carve.identity'
+                    || ($entry->name === 'carve.range' && $entry->version === '1' && ($entry->required || $entry->slots !== []))
                 ) {
                     throw new TreeError('extension-declaration', ($envelope === null ? '' : $prefix) . '/extensions');
                 }
@@ -402,8 +402,10 @@ final class TreeReader
      * @param bool $standardTabs
      *
      * @throws \MarkupCarve\Carve\Json\TreeError
+     *
+     * @return bool Whether a node carries an `id`.
      */
-    private static function checkTree(stdClass $root, array $declared, string $prefix, bool $standardTabs): void
+    private static function checkTree(stdClass $root, array $declared, string $prefix, bool $standardTabs): bool
     {
         // The stack as parallel lists, with four counters per node: one small array per pending node held about
         // 300 bytes for each child of a long paragraph (carve-php#5722).
@@ -414,9 +416,11 @@ final class TreeReader
         $acceptedTabs = [];
         $resourceReferences = 0;
         $headers = new HeaderReferences();
+        $ids = false;
         while ($nodes !== []) {
             [$node, $path, $blocks, $inlines, $qualified, $unqualified] = self::popFrame($nodes, $paths, $counters);
             self::checkNode($node, $path, $declared);
+            $ids = $ids || isset($node->id);
             self::checkBounds($node, $path, $resourceReferences);
             $headers->add($node, $path);
             self::checkAnnotationIds($node, $path, $annotationIds);
@@ -453,6 +457,8 @@ final class TreeReader
             self::pushNodes($node, $path, [$blocks, $inlines, $qualified, $unqualified], $nodes, $paths, $counters);
         }
         $headers->check();
+
+        return $ids;
     }
 
     /**
@@ -588,7 +594,7 @@ final class TreeReader
     }
 
     /**
-     * C2-A-224 through C2-A-225: validate host ids in structural slot order.
+     * C2-A-225: refuses the second node of one `id`, in structural slot order.
      *
      * @param \stdClass $root
      * @param array<string, \stdClass> $declared
@@ -596,7 +602,7 @@ final class TreeReader
      *
      * @throws \MarkupCarve\Carve\Json\TreeError
      */
-    private static function checkIdentity(stdClass $root, array $declared, string $prefix): void
+    private static function checkNodeIds(stdClass $root, array $declared, string $prefix): void
     {
         $slots = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/data/node-slots.json'), true, 512, JSON_THROW_ON_ERROR);
         if (!is_array($slots) || !is_array($slots['nodes'] ?? null)) {
@@ -606,20 +612,12 @@ final class TreeReader
         $pending = [[$root, $prefix]];
         while ($pending !== []) {
             [$node, $path] = array_pop($pending);
-            $data = $node->data ?? null;
-            if ($data instanceof stdClass && property_exists($data, 'carve.identity')) {
-                $identity = $data->{'carve.identity'};
-                $idPath = $path . '/data/carve.identity/id';
-                if (
-                    !$identity instanceof stdClass || array_keys(get_object_vars($identity)) !== ['id']
-                    || !is_string($identity->id) || $identity->id === ''
-                ) {
-                    throw new TreeError('identity-value', $idPath);
+            $id = $node->id ?? null;
+            if (is_string($id)) {
+                if (isset($seen[$id])) {
+                    throw new TreeError('identity-duplicate', $path . '/id');
                 }
-                if (isset($seen[$identity->id])) {
-                    throw new TreeError('identity-duplicate', $idPath);
-                }
-                $seen[$identity->id] = true;
+                $seen[$id] = true;
             }
             $paths = $slots['nodes'][$node->type] ?? [];
             $names = is_array($paths) ? array_values(array_filter($paths, 'is_string')) : [];

@@ -20,7 +20,7 @@ final class AnnotationRangeDataTest extends TestCase
      */
     private const TREE = [
         'type' => 'document',
-        'astVersion' => '2.0',
+        'astVersion' => '3.0',
         'extensions' => [['name' => 'x.note', 'version' => '1', 'required' => false, 'slots' => []]],
         'children' => [['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'hello']]]],
     ];
@@ -57,7 +57,7 @@ final class AnnotationRangeDataTest extends TestCase
     {
         $bare = self::TREE;
         unset($bare['extensions']);
-        $envelope = ['astVersion' => '2.0', 'extensions' => self::TREE['extensions'], 'document' => $bare];
+        $envelope = ['astVersion' => '3.0', 'extensions' => self::TREE['extensions'], 'document' => $bare];
         $tree = Carve::decodeTree(
             json_encode($envelope, JSON_THROW_ON_ERROR),
             ...Opts::tree(['annotations' => ['ranges' => [self::RANGE]]]),

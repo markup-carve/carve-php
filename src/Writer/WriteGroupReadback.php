@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -442,9 +443,9 @@ trait WriteGroupReadback
      */
     private function unrepaired(array $tree, WriteResult $result, array $options): WriteResult
     {
-        // The legacy `doc` input has no 2.0 read-back tree to compare. Its nearest source keeps the reports that
+        // The legacy `doc` input has no current read-back tree to compare. Its nearest source keeps the reports that
         // the local write already made, without an extra refusal from a comparison across AST versions.
-        if (!$this->nodeRead->is($tree, NodeType::Document) || ($tree['astVersion'] ?? null) !== '2.0') {
+        if (!$this->nodeRead->is($tree, NodeType::Document) || ($tree['astVersion'] ?? null) !== AstVersion::CURRENT) {
             return $result;
         }
         $read = $this->compare->unpositioned($result->source, $options);
@@ -478,7 +479,7 @@ trait WriteGroupReadback
      */
     private function comparableShape(array $tree): bool
     {
-        if (!$this->nodeRead->is($tree, NodeType::Document) || ($tree['astVersion'] ?? null) !== '2.0') {
+        if (!$this->nodeRead->is($tree, NodeType::Document) || ($tree['astVersion'] ?? null) !== AstVersion::CURRENT) {
             return false;
         }
         $pending = [$tree];

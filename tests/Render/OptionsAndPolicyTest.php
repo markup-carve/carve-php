@@ -156,7 +156,7 @@ final class OptionsAndPolicyTest extends RenderTestCase
     public function testC2A165JsonRoundTrip(): void
     {
         $source = "# H\n";
-        $json = '{"type":"document","astVersion":"2.0","children":[{"type":"heading","level"'
+        $json = '{"type":"document","astVersion":"3.0","children":[{"type":"heading","level"'
             . ':1,"children":[{"type":"text","value":"H","pos":{"startLine":1,"endLine":1,'
             . '"startColumn":3,"endColumn":4,"startOffset":2,"endOffset":3}}],"generatedId'
             . '":"H","attrs":{"classes":["c"]},"pos":{"startLine":1,"endLine":1,"startColu'

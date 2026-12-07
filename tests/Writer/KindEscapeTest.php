@@ -46,7 +46,7 @@ final class KindEscapeTest extends TestCase
         $tree = static fn (array ...$texts): array => [
 
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 ['type' => 'paragraph', 'children' => $texts],
             ],

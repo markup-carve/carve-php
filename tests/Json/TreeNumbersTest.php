@@ -66,7 +66,7 @@ final class TreeNumbersTest extends TestCase
      */
     public static function refused(): array
     {
-        $doc = static fn (string $body): string => '{"type":"document","astVersion":"2.0","children":[' . $body . ']}';
+        $doc = static fn (string $body): string => '{"type":"document","astVersion":"3.0","children":[' . $body . ']}';
         $data = static fn (string $value): string => $doc(
             '{"type":"paragraph","data":{"carve.x":{"a/b":[1,"9007199254740993",' . $value . ']}},'
             . '"children":[{"type":"text","value":"t"}]}',
@@ -76,7 +76,7 @@ final class TreeNumbersTest extends TestCase
             'data list item' => [$data('1e400'), '/children/0/data/carve.x/a~1b/2'],
             'after a string with a quote and digits' => [$data('0.10000000000000000001'), '/children/0/data/carve.x/a~1b/2'],
             'a key that occurs twice' => [
-                '{"type":"document","astVersion":"2.0","children":[],'
+                '{"type":"document","astVersion":"3.0","children":[],'
                 . '"metadata":{"fields":{"n":{"kind":"number","value":9007199254740993,"value":1}}}}',
                 '/metadata/fields/n/value',
             ],
@@ -85,7 +85,7 @@ final class TreeNumbersTest extends TestCase
                 '/children/0/data/carve.x/"[{//2/z',
             ],
             'envelope' => [
-                '{"astVersion":"2.0","document":{"type":"document","astVersion":"2.0","children":[],'
+                '{"astVersion":"3.0","document":{"type":"document","astVersion":"3.0","children":[],'
                 . '"metadata":{"fields":{"n":{"kind":"number","value":2e-324}}}}}',
                 '/document/metadata/fields/n/value',
             ],
@@ -110,13 +110,13 @@ final class TreeNumbersTest extends TestCase
     {
         $this->expectException(TreeError::class);
         TreeReader::check(
-            '{"type":"document","astVersion":"2.0","children":[],"metadata":{"fields":{"n":{"kind":"number","value":9007199254740993}}}}',
+            '{"type":"document","astVersion":"3.0","children":[],"metadata":{"fields":{"n":{"kind":"number","value":9007199254740993}}}}',
         );
     }
 
     public function testAcceptedSpellingsAreWrittenCanonically(): void
     {
-        $json = '{"type":"document","astVersion":"2.0","children":[],"metadata":{"fields":{"n":{"kind":"list","value":['
+        $json = '{"type":"document","astVersion":"3.0","children":[],"metadata":{"fields":{"n":{"kind":"list","value":['
             . '{"kind":"number","value":1.0},{"kind":"number","value":1E2},{"kind":"number","value":-0},'
             . '{"kind":"number","value":1e21},{"kind":"number","value":5e-324},{"kind":"number","value":-1.5E-7}]}}}}';
         $out = TreeEncoder::json(TreeReader::read($json), null);
@@ -132,7 +132,7 @@ final class TreeNumbersTest extends TestCase
     {
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [],
             'metadata' => ['fields' => ['n' => ['kind' => 'number', 'value' => 9007199254740993]]],
         ];

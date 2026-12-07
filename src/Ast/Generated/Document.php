@@ -220,6 +220,11 @@ final readonly class Document extends Node
         return NodeType::Document;
     }
 
+    public function nodeId(): ?string
+    {
+        return $this->id;
+    }
+
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\BlockContent> $children
      */

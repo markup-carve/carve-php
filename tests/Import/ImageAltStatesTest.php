@@ -85,7 +85,7 @@ final class ImageAltStatesTest extends TestCase
             $image = ['type' => 'image', 'src' => 'x'] + $fields;
             $tree = Carve::decodeTree((string)json_encode([
                 'type' => 'document',
-                'astVersion' => '2.0',
+                'astVersion' => '3.0',
                 'children' => [['type' => 'paragraph', 'role' => 'image', 'children' => [$image]]],
             ]));
             $rendered = Carve::render(Opts::doc($tree));

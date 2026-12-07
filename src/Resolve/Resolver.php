@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Resolve;
 
+use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\Findings;
@@ -313,7 +314,7 @@ final class Resolver
             }
             $r = new self($doc, $opts, $findings, $published);
             $r->source = $s;
-            $doc->f['astVersion'] = '2.0';
+            $doc->f['astVersion'] = AstVersion::CURRENT;
             if ($s !== null) {
                 $doc->f['srcByteLength'] = strlen($s);
             }

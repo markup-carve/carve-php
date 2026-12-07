@@ -17,8 +17,8 @@ final class EnvelopeDeclarationLiftTest extends TestCase
     /**
      * @var string
      */
-    private const ENVELOPE = '{"astVersion":"2.0","extensions":[{"name":"x.note","version":"1","required":false,"slots":[]}],'
-        . '"document":{"type":"document","astVersion":"2.0","children":[{"type":"paragraph","data":{"x.note":{"by":"a"}},'
+    private const ENVELOPE = '{"astVersion":"3.0","extensions":[{"name":"x.note","version":"1","required":false,"slots":[]}],'
+        . '"document":{"type":"document","astVersion":"3.0","children":[{"type":"paragraph","data":{"x.note":{"by":"a"}},'
         . '"children":[{"type":"text","value":"Hello"}]}]}}';
 
     /**
@@ -30,7 +30,7 @@ final class EnvelopeDeclarationLiftTest extends TestCase
     /**
      * @var string
      */
-    private const LIFTED = '{"astVersion":"2.0","children":[{"children":[{"type":"text","value":"Hello"}],'
+    private const LIFTED = '{"astVersion":"3.0","children":[{"children":[{"type":"text","value":"Hello"}],'
         . '"data":{"x.note":{"by":"a"}},"type":"paragraph"}],"extensions":[{"name":"x.note","required":false,"slots":[],'
         . '"version":"1"}],"type":"document"}';
 
@@ -51,9 +51,9 @@ final class EnvelopeDeclarationLiftTest extends TestCase
         Carve::validateTree(Opts::treeInput($tree), ...Opts::tree(['annotations' => $sidecar]));
         self::assertSame(self::LIFTED, Carve::encodeTree(Carve::decodeTree(Carve::encodeEnvelope($tree))));
         self::assertSame(self::LIFTED, Carve::encodeTree(Carve::decodeTree(Carve::encodeTree($tree))));
-        $patched = Carve::applyPatch($tree, [['op' => 'test', 'path' => '/astVersion', 'value' => '2.0']]);
+        $patched = Carve::applyPatch($tree, [['op' => 'test', 'path' => '/astVersion', 'value' => '3.0']]);
         self::assertSame(self::LIFTED, Carve::encodeTree($patched));
-        $document = '"document":{"type":"document","astVersion":"2.0","extensions":[{"name":"x.note"';
+        $document = '"document":{"type":"document","astVersion":"3.0","extensions":[{"name":"x.note"';
         self::assertStringContainsString($document, Carve::encodeEnvelope($tree));
     }
 
@@ -61,11 +61,11 @@ final class EnvelopeDeclarationLiftTest extends TestCase
     {
         $declaration = static fn (string $name): array => ['name' => $name, 'version' => '1', 'required' => false, 'slots' => []];
         $envelope = [
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'extensions' => [$declaration('x.c'), $declaration('x.a'), $declaration('x.b')],
             'document' => [
                 'type' => 'document',
-                'astVersion' => '2.0',
+                'astVersion' => '3.0',
                 'extensions' => [$declaration('x.a')],
                 'children' => [],
             ],
@@ -78,24 +78,24 @@ final class EnvelopeDeclarationLiftTest extends TestCase
     public function testRootDeclaringEverythingIsUnchanged(): void
     {
         $declarations = '[{"name":"x.note","required":false,"slots":[],"version":"1"}]';
-        $bare = '{"astVersion":"2.0","children":[],"extensions":' . $declarations . ',"type":"document"}';
-        $envelope = '{"astVersion":"2.0","extensions":' . $declarations . ',"document":' . $bare . '}';
+        $bare = '{"astVersion":"3.0","children":[],"extensions":' . $declarations . ',"type":"document"}';
+        $envelope = '{"astVersion":"3.0","extensions":' . $declarations . ',"document":' . $bare . '}';
         self::assertSame($bare, Carve::encodeTree(Carve::decodeTree($envelope)));
-        $empty = '{"astVersion":"2.0","children":[],"type":"document"}';
-        self::assertSame($empty, Carve::encodeTree(Carve::decodeTree('{"astVersion":"2.0","document":' . $empty . '}')));
+        $empty = '{"astVersion":"3.0","children":[],"type":"document"}';
+        self::assertSame($empty, Carve::encodeTree(Carve::decodeTree('{"astVersion":"3.0","document":' . $empty . '}')));
     }
 
     public function testRootAndEnvelopeDeclarationsAgreeByValue(): void
     {
-        $bare = '{"astVersion":"2.0","children":[],"extensions":[{"name":"x.note","required":false,"slots":["a"],"version":"1"}],'
+        $bare = '{"astVersion":"3.0","children":[],"extensions":[{"name":"x.note","required":false,"slots":["a"],"version":"1"}],'
             . '"type":"document"}';
         $reordered = '{"version":"1","slots":["a"],"required":false,"name":"x.note"}';
-        $envelope = '{"astVersion":"2.0","extensions":[' . $reordered . '],"document":' . $bare . '}';
+        $envelope = '{"astVersion":"3.0","extensions":[' . $reordered . '],"document":' . $bare . '}';
         self::assertSame($bare, Carve::encodeTree(Carve::decodeTree($envelope)));
 
         $this->expectException(TreeError::class);
         $this->expectExceptionMessage('extension-declaration');
         $other = '{"version":"1","slots":["b"],"required":false,"name":"x.note"}';
-        Carve::decodeTree('{"astVersion":"2.0","extensions":[' . $other . '],"document":' . $bare . '}');
+        Carve::decodeTree('{"astVersion":"3.0","extensions":[' . $other . '],"document":' . $bare . '}');
     }
 }

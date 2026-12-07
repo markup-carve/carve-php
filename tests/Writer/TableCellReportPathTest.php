@@ -37,7 +37,7 @@ final class TableCellReportPathTest extends TestCase
         ];
 
         return [
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'type' => 'document',
             'children' => [
                 [
@@ -134,7 +134,7 @@ final class TableCellReportPathTest extends TestCase
             ['type' => 'table_row', 'children' => [$text('B'), $mark('rowspan', $header)]],
         ];
         $tree = [
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'type' => 'document',
             'children' => [
                 [

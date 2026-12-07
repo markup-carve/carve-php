@@ -6,22 +6,16 @@ namespace MarkupCarve\Carve\SourcePatch;
 
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Json\TreeEquality;
-use stdClass;
 
 /**
- * Host identities (`carve.identity`, C2-A-227) on encoded trees: dropped for comparison, and carried from a snapshot to
- * a reparse through a matched parent and one-to-one child slots.
+ * Host node ids (C2-A-224, C2-A-227) on encoded trees: dropped for comparison, and carried from a snapshot to a reparse
+ * through a matched parent and one-to-one child slots.
  *
  * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  * @internal
  */
 final class TreeIdentity
 {
-    /**
-     * @var string
-     */
-    private const KEY = 'carve.identity';
-
     public function __construct(private readonly NodeSlots $slots = new NodeSlots())
     {
     }
@@ -35,21 +29,6 @@ final class TreeIdentity
      */
     public function free(array $document): array
     {
-        $extensions = $document['extensions'] ?? null;
-        if (is_array($extensions)) {
-            $kept = [];
-            foreach ($extensions as $entry) {
-                if (!$this->isDeclaration($entry)) {
-                    $kept[] = $entry;
-                }
-            }
-            if ($kept === []) {
-                unset($document['extensions']);
-            } else {
-                $document['extensions'] = $kept;
-            }
-        }
-
         return $this->drop($document);
     }
 
@@ -60,12 +39,7 @@ final class TreeIdentity
      */
     public function drop(array $node): array
     {
-        if (is_array($node['data'] ?? null)) {
-            unset($node['data'][self::KEY]);
-            if ($node['data'] === []) {
-                unset($node['data']);
-            }
-        }
+        unset($node['id']);
         foreach ($this->slots->of($node) as $step => [$children, $single]) {
             $node = $this->slots->with($node, $step, array_map($this->drop(...), $children), $single);
         }
@@ -104,46 +78,28 @@ final class TreeIdentity
      */
     public function carried(array $snapshot, array $actual): array
     {
-        $declaration = null;
-        foreach (is_array($snapshot['extensions'] ?? null) ? $snapshot['extensions'] : [] as $entry) {
-            if ($this->isDeclaration($entry)) {
-                $declaration = $entry;
-
-                break;
-            }
-        }
-        if ($declaration === null) {
-            return $actual;
-        }
-        $extensions = is_array($actual['extensions'] ?? null) ? $actual['extensions'] : [];
-        if (!$this->declares($extensions)) {
-            $extensions[] = $declaration;
-            $actual['extensions'] = $extensions;
-        }
-
-        return $this->carryNode($snapshot, $actual);
+        return $this->holds($snapshot) ? $this->carryNode($snapshot, $actual) : $actual;
     }
 
     /**
-     * @param array<array-key, Json> $extensions
+     * Whether the node or a node of its slots carries an `id`.
+     *
+     * @param array<array-key, Json> $node
      */
-    private function declares(array $extensions): bool
+    private function holds(array $node): bool
     {
-        foreach ($extensions as $entry) {
-            if (is_array($entry) && ($entry['name'] ?? null) === self::KEY) {
-                return true;
+        if (is_string($node['id'] ?? null)) {
+            return true;
+        }
+        foreach ($this->slots->of($node) as [$children]) {
+            foreach ($children as $child) {
+                if ($this->holds($child)) {
+                    return true;
+                }
             }
         }
 
         return false;
-    }
-
-    /**
-     * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $entry
-     */
-    private function isDeclaration(stdClass|array|string|float|int|bool|null $entry): bool
-    {
-        return is_array($entry) && ($entry['name'] ?? null) === self::KEY && ($entry['version'] ?? null) === '1';
     }
 
     /**
@@ -178,11 +134,8 @@ final class TreeIdentity
         if (($base['type'] ?? null) !== ($actual['type'] ?? null)) {
             return $actual;
         }
-        $identity = is_array($base['data'] ?? null) ? ($base['data'][self::KEY] ?? null) : null;
-        if ($identity !== null) {
-            $data = is_array($actual['data'] ?? null) ? $actual['data'] : [];
-            $data[self::KEY] = $identity;
-            $actual['data'] = $data;
+        if (is_string($base['id'] ?? null)) {
+            $actual['id'] = $base['id'];
         }
         $slots = $this->slots->of($actual);
         foreach ($this->slots->of($base) as $step => [$children]) {

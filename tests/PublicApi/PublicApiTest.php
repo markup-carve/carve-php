@@ -134,13 +134,13 @@ final class PublicApiTest extends TestCase
         $tree = Carve::parse("a\n");
         $envelope = json_decode(Carve::encodeEnvelope($tree), true);
         $this->assertIsArray($envelope);
-        $this->assertSame('2.0', $envelope['astVersion']);
+        $this->assertSame('3.0', $envelope['astVersion']);
         $this->assertEquals(json_decode(Carve::encodeTree($tree), true), $envelope['document']);
         $this->assertSame(Carve::encodeTree($tree), Carve::encodeTree(Carve::decodeTree(Carve::encodeEnvelope($tree))));
         Carve::validateTree(Opts::treeInput($tree));
-        Carve::validateTree(Opts::treeInput(['type' => 'document', 'astVersion' => '2.0', 'children' => []]));
+        Carve::validateTree(Opts::treeInput(['type' => 'document', 'astVersion' => '3.0', 'children' => []]));
         $this->expectException(TreeError::class);
-        Carve::validateTree(Opts::treeInput(['type' => 'document', 'astVersion' => '2.0', 'children' => [['type' => 'nope']]]));
+        Carve::validateTree(Opts::treeInput(['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'nope']]]));
     }
 
     public function testIncludeResolverAndDependencies(): void
@@ -292,7 +292,7 @@ final class PublicApiTest extends TestCase
             'unspellable' => [
                 static fn () => Engine::write([
                     'type' => 'document',
-                    'astVersion' => '2.0',
+                    'astVersion' => '3.0',
                     'children' => [['type' => 'raw_inline', 'format' => 'html', 'value' => 'x']],
                 ]),
                 CarveWriteError::class,

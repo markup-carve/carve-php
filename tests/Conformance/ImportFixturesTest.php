@@ -59,7 +59,7 @@ final class ImportFixturesTest extends TestCase
     public const CORRECTED = [
         'test-commonmark-b60e13ef95' => [
             'tree' => [
-                'astVersion' => '2.0',
+                'astVersion' => '3.0',
                 'type' => 'document',
                 'children' => [
                     [

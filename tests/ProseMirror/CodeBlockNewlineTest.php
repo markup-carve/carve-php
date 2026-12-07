@@ -56,7 +56,7 @@ final class CodeBlockNewlineTest extends TestCase
         $tree = [
 
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 ['type' => 'code_block', 'value' => 'x'],
             ],
@@ -75,7 +75,7 @@ final class CodeBlockNewlineTest extends TestCase
                 $tree = [
 
                     'type' => 'document',
-                    'astVersion' => '2.0',
+                    'astVersion' => '3.0',
                     'children' => [
                         ['type' => 'code_block', 'value' => $value],
                     ],

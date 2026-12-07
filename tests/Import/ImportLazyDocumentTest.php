@@ -57,7 +57,7 @@ final class ImportLazyDocumentTest extends TestCase
 
         $this->assertSame([
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'paragraph',
@@ -73,7 +73,7 @@ final class ImportLazyDocumentTest extends TestCase
 
     public function testTheConstructorStillTakesAnArray(): void
     {
-        $document = ['type' => 'document', 'astVersion' => '2.0', 'children' => []];
+        $document = ['type' => 'document', 'astVersion' => '3.0', 'children' => []];
         $result = new ImportResult(new Node('document', []), $document, [], '', 0);
 
         $this->assertSame($document, $result->document);
@@ -173,7 +173,7 @@ final class ImportLazyDocumentTest extends TestCase
         for ($i = 0; $i < Tables::INLINE_DEPTH; $i++) {
             $inline = ['type' => 'emphasis', 'children' => [$inline]];
         }
-        $deepest = ['type' => 'document', 'astVersion' => '2.0', 'children' => [['type' => 'paragraph', 'children' => [$inline]]]];
+        $deepest = ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'paragraph', 'children' => [$inline]]]];
         $over = $deepest;
         $over['children'][0]['children'][0] = ['type' => 'strong', 'children' => [$inline]];
 

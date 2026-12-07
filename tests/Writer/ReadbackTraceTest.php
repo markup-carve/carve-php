@@ -72,7 +72,7 @@ final class ReadbackTraceTest extends TestCase
     {
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'paragraph',
@@ -98,7 +98,7 @@ final class ReadbackTraceTest extends TestCase
         }
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'paragraph',
@@ -148,7 +148,7 @@ final class ReadbackTraceTest extends TestCase
     {
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'paragraph',
@@ -175,7 +175,7 @@ final class ReadbackTraceTest extends TestCase
     {
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => $value]]],
             ],
@@ -198,7 +198,7 @@ final class ReadbackTraceTest extends TestCase
         $value = "a\x010\x02\x030\x04\x050\x06b";
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => $value]]],
             ],
@@ -257,7 +257,7 @@ final class ReadbackTraceTest extends TestCase
     {
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'paragraph',

@@ -48,7 +48,7 @@ final class AttributeValueLineFeedTest extends TestCase
         ];
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'paragraph',
@@ -80,7 +80,7 @@ final class AttributeValueLineFeedTest extends TestCase
     {
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'table',
@@ -106,7 +106,7 @@ final class AttributeValueLineFeedTest extends TestCase
     {
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'paragraph',
@@ -134,7 +134,7 @@ final class AttributeValueLineFeedTest extends TestCase
     {
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'include',
@@ -174,7 +174,7 @@ final class AttributeValueLineFeedTest extends TestCase
             'children' => [['type' => 'paragraph', 'children' => [$span]]],
             'fallback' => [['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'safe']]]],
         ];
-        $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [$extension]];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [$extension]];
 
         $result = Writer::writeWithDiagnostics($tree);
         self::assertSame("safe\n", $result->source);
@@ -191,7 +191,7 @@ final class AttributeValueLineFeedTest extends TestCase
         $cell = static fn (array $children): array => ['type' => 'table_cell', 'header' => false, 'children' => $children];
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 ['type' => 'paragraph', 'attrs' => ['keyValues' => [['title', "a\nb"]]], 'children' => [$text('p')]],
                 [
@@ -239,7 +239,7 @@ final class AttributeValueLineFeedTest extends TestCase
         ];
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'lang' => 'de',
             'children' => [
                 [

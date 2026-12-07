@@ -14,7 +14,7 @@ final class EmptySmallCapsCaption6556Test extends TestCase
     {
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'block_quote',

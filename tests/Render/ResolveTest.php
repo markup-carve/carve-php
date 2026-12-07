@@ -49,7 +49,7 @@ final class ResolveTest extends RenderTestCase
     {
         $doc = self::node(['type' => 'document', 'children' => []]);
         Resolver::resolve($doc, 'abc', Options::from([]));
-        $this->assertSame(['astVersion' => '2.0', 'srcByteLength' => 3, 'stages' => Resolver::STAGES], $doc->f);
+        $this->assertSame(['astVersion' => '3.0', 'srcByteLength' => 3, 'stages' => Resolver::STAGES], $doc->f);
     }
 
     /**

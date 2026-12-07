@@ -40,7 +40,7 @@ final class AbbreviationExpansionBudgetTest extends TestCase
         $extension = new Node('inline_extension', [$abbreviation(), $abbreviation()]);
         $extension->f['fallback'] = [];
         $document = new Node('document', [$extension]);
-        $document->f['astVersion'] = '2.0';
+        $document->f['astVersion'] = '3.0';
         $encoded = TreeEncoder::decoded($document);
         self::assertIsArray($encoded['children'] ?? null);
         $encodedExtension = $encoded['children'][0] ?? null;
@@ -58,7 +58,7 @@ final class AbbreviationExpansionBudgetTest extends TestCase
         $abbreviation = new Node('abbreviation');
         $abbreviation->f = ['key' => 'A', 'namespace' => 'abbr', 'expansion' => str_repeat('x', 600000)];
         $document = new Node('document', [$abbreviation, $abbreviation]);
-        $document->f['astVersion'] = '2.0';
+        $document->f['astVersion'] = '3.0';
         $encoded = TreeEncoder::decoded($document);
         self::assertIsArray($encoded['children'] ?? null);
         self::assertIsArray($encoded['children'][0] ?? null);
@@ -74,7 +74,7 @@ final class AbbreviationExpansionBudgetTest extends TestCase
         $paragraph = new Node('paragraph', [$abbreviation]);
         $paragraph->f['caption'] = $abbreviation;
         $document = new Node('document', [$paragraph]);
-        $document->f['astVersion'] = '2.0';
+        $document->f['astVersion'] = '3.0';
         $encoded = TreeEncoder::decoded($document);
         self::assertIsArray($encoded['children'] ?? null);
         $encodedParagraph = $encoded['children'][0] ?? null;

@@ -48,7 +48,7 @@ final class MarkAcrossTextBracketTest extends TestCase
     #[DataProvider('trees')]
     public function testWritesCarveJsFormThatReadsBack(array $nodes, string $expected): void
     {
-        $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [['type' => 'paragraph', 'children' => $nodes]]];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'paragraph', 'children' => $nodes]]];
 
         $source = Carve::write(Opts::doc($tree));
 
