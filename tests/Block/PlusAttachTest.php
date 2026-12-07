@@ -55,7 +55,7 @@ final class PlusAttachTest extends TestCase
 
     public function testLayoutReadsRegionLinesAsIndented(): void
     {
-        $nodes = Carve::parseWithLayout("- a\n+\nText\n")->layout['nodes'];
+        $nodes = Carve::parseWithLayout("- a\n+\nText\n")->layout->toArray()['nodes'];
         $item = array_values(array_filter($nodes, static fn (array $n): bool => $n['path'] === '/children/0/children/0'));
         $this->assertSame('indent', $item[0]['continuationStyle']);
     }

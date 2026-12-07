@@ -239,7 +239,7 @@ is now a readonly `Document`, or a readonly `Ast\Node` where 0.2.0 took any node
 |---|---|
 | `parse(string, array): Node` | `parse(string, ?Options, bool $positions = true): Document` |
 | `parseWithDiagnostics(string, array): ParseResult` | `parseWithDiagnostics(string, ?Options, bool $positions = true): ParseResult`, `->tree` is a `Document` |
-| `parseWithLayout(string, array): LayoutResult` | `parseWithLayout(string, ?Options, bool $positions = true): LayoutResult`, `->tree` is a `Document` |
+| `parseWithLayout(string, array): LayoutResult` | `parseWithLayout(string, ?Options, bool $positions = true): LayoutResult`, `->tree` is a `Document`, `->layout` a `Layout\Layout` |
 | `render(Node\|array\|string, array): string` | `render(Document\|string, ?Options, ?PhpRender): string` |
 | `renderWithDiagnostics(Node\|array\|string, array)` | `renderWithDiagnostics(Document\|string, ?Options, ?PhpRender)` |
 | `renderWithDocumentTransforms(Node\|array\|string, array $transforms, array)` | `renderWithDocumentTransforms(Document\|string, array $transforms, ?Options, ?PhpRender)` |
@@ -250,16 +250,16 @@ is now a readonly `Document`, or a readonly `Ast\Node` where 0.2.0 took any node
 | none | `renderDiff(Document $before, Document $after, ?Options): string` |
 | `lint(string, array): array` | `lint(PreparedLint\|string, ?Options): array` |
 | none | `prepareLint(string, ?Options): PreparedLint` |
-| `write(Node\|array, ?array $layout, array)` | `write(Document, ?array $layout, ?Options)` |
-| `writeWithDiagnostics(Node\|array, ?array, array)` | `writeWithDiagnostics(Document, ?array, ?Options)` |
-| `format(string, array, ?array)`, `formatWithDiagnostics(...)` | `format(string, ?Options, ?array)`, `formatWithDiagnostics(...)` |
+| `write(Node\|array, ?array $layout, array)` | `write(Document, ?Layout\Layout $layout, ?Options)` |
+| `writeWithDiagnostics(Node\|array, ?array, array)` | `writeWithDiagnostics(Document, ?Layout\Layout, ?Options)` |
+| `format(string, array, ?array)`, `formatWithDiagnostics(...)` | `format(string, ?Options, ?Layout\Layout)`, `formatWithDiagnostics(...)` |
 | `writeTo(string, Node, array, ?WriterRegistry)` | `writeTo(string, Document, ?Options, ?WriterRegistry)` |
 | `importHtml(string, array)`, `importDocument(string, array)` | `importHtml(string, ?Options, ?PhpImport)`, `importDocument(string, ?Options, ?PhpImport)` |
 | `includeDependencies(Node\|string, array)` | `includeDependencies(Document\|string, ?Options)` |
 | `encodeTree(Node)`, `encodeEnvelope(Node)` | `encodeTree(Document)`, `encodeEnvelope(Document)`; same JSON |
 | `decodeTree(string, array): Node` | `decodeTree(string, ?Options, ?array $annotations): Document`; only `extensions` is read, the annotation-range sidecar is its own argument |
 | `validateTree(Node\|array, array): void` | `validateTree(Document\|string, ?Options, ?array $annotations): void`; a string is the tree's JSON |
-| `validateLayout(string, ?array $tree)` | `validateLayout(string, ?Document $tree)` |
+| `validateLayout(string, ?array $tree)` | `validateLayout(string, ?Document $tree): Layout\Layout` |
 | `applyPatch(Node, array $patch, array $options)` with `fingerprint` in the options | `applyPatch(Document, array $patch, ?string $fingerprint, ?Options): Document` |
 | `diffTree(Node, Node)`, `treeFingerprint(Node)` | `diffTree(Document, Document)`, a list of `Json\PatchOperation` (`json_encode()` gives the RFC 6902 entry; `applyPatch()` takes them), `treeFingerprint(Document)` |
 | `migrateTree(array\|string $tree, array $options)` | `migrateTree(string $json, ?string $source)`, a `Json\MigrationResult` with `document`, `layout`, `diagnostics` (`Diagnostic` objects) and `envelope` |

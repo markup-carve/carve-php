@@ -35,7 +35,7 @@ final class TableParsePathTest extends TestCase
      */
     public function testJoinedCellRecordsItsWraps(): void
     {
-        $layout = Carve::parseWithLayout("| a | b |\n+ c | d |\n| e | f |\n")->layout;
+        $layout = Carve::parseWithLayout("| a | b |\n+ c | d |\n| e | f |\n")->layout->toArray();
         $wraps = array_values(array_filter(array_map(static fn (array $n): ?array => $n['wraps'] ?? null, $layout['nodes'])));
         self::assertCount(2, $wraps);
         self::assertSame([['line' => 1, 'offset' => 2]], array_map(
@@ -72,7 +72,7 @@ final class TableParsePathTest extends TestCase
     public function testSpannedCellRangeEndsAtItsLastSourceFragment(): void
     {
         $source = "| a | < |\n+ b | c |\n+ d | |\n";
-        $layout = Carve::parseWithLayout($source)->layout;
+        $layout = Carve::parseWithLayout($source)->layout->toArray();
         $cells = array_values(array_filter($layout['nodes'], static fn (array $n): bool => isset($n['wraps'])));
         self::assertCount(1, $cells);
         self::assertSame(strpos($source, 'd') + 2, $cells[0]['endByte']);

@@ -16,7 +16,7 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static parseWithLayout(string $source, ?Options $options = null, bool $positions = true): LayoutResult`: Parse and resolve, with the source-layout record of the input (C2-L-001, C2-L-003: the tree is the same).
 - `static supportsIncrementalParagraphReuse(): bool`
 - `static createEditorSession(string $source, ?Options $options = null, ?Document $priorTree = null): EditorSession`: Start a source-authoritative editor session with byte-range edits and optional host identities from a prior tree.
-- `static validateLayout(string $json, ?Document $tree = null): array`: Reads a source-layout record as JSON, refusing what C2-L-008 and C2-L-058 refuse.
+- `static validateLayout(string $json, ?Document $tree = null): Layout`: Reads a source-layout record as JSON, refusing what C2-L-008 and C2-L-058 refuse.
 - `static toHtml(string $source, ?Options $options = null, ?PhpRender $host = null): string`: Carve source to HTML; `render()` takes a tree as well.
 - `static render(Document|string $input, ?Options $options = null, ?PhpRender $host = null): string`: C2-T-005 `render`: the HTML of Carve source or of a tree of `parse()` or `decodeTree()`. A tree is validated (C2-A-188) and resolved again with the render options on a copy.
 - `static renderWithDiagnostics(Document|string $input, ?Options $options = null, ?PhpRender $host = null): RenderResult`: Render, with the entries of the parse and the render-loss channels (C2-A-173). A tree has no parse entries.
@@ -31,10 +31,10 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static importDocument(string $input, ?Options $options = null, ?PhpImport $host = null): ImportResult`: C2-T-005 `importDocument`: the importer for the format the host companion names (HTML by default).
 - `static includeDependencies(Document|string $input, ?Options $options = null): array`: C2-N-083: the includes of a tree in tree order. Source is parsed first with `$options`, which then needs `includes` for any include to be read.
 - `static selectIncludeRegion(string $source, string $name, RegionMode $mode): ?IncludeRegion`: C2-N-037 to C2-N-041: where the region `$name` of an included file's source lies, as an include directive in `$mode` selects it; null where the region is invalid (`include-region-invalid`).
-- `static write(Document $tree, ?array $layout = null, ?Options $options = null): string`: C2-W-001: the canonical source of a tree; throws `CarveWriteError` when the tree holds what no source spells.
-- `static writeWithDiagnostics(Document $tree, ?array $layout = null, ?Options $options = null): WriteResult`: `write()` with the writer losses as diagnostics instead of a `CarveWriteError` (C2-W-134).
-- `static format(string $source, ?Options $options = null, ?array $layout = null): string`: C2-W-100: parse and write again.
-- `static formatWithDiagnostics(string $source, ?Options $options = null, ?array $layout = null): WriteResult`: `format()` with the writer losses as diagnostics (C2-W-134).
+- `static write(Document $tree, ?Layout $layout = null, ?Options $options = null): string`: C2-W-001: the canonical source of a tree; throws `CarveWriteError` when the tree holds what no source spells.
+- `static writeWithDiagnostics(Document $tree, ?Layout $layout = null, ?Options $options = null): WriteResult`: `write()` with the writer losses as diagnostics instead of a `CarveWriteError` (C2-W-134).
+- `static format(string $source, ?Options $options = null, ?Layout $layout = null): string`: C2-W-100: parse and write again.
+- `static formatWithDiagnostics(string $source, ?Options $options = null, ?Layout $layout = null): WriteResult`: `format()` with the writer losses as diagnostics (C2-W-134).
 - `static positionOf(string $source, int $offset): SourcePosition`: C2-T-041: the line and column of C2-T-019 for a range that starts at the UTF-8 byte offset `$offset` of `$source`.
 - `static version(): ?string`: The version of this package as Composer installed it, or null outside a Composer install.
 - `static headingId(string $text, HeadingIds $mode = \MarkupCarve\Carve\Generated\Option\HeadingIds::KeepCase): ?string`: The id `headingIds` generates for a heading with the plain text `$text` (C2-H-022, C2-H-143 to C2-H-148), or null under `off`. Each call stands alone: no `-2` suffix of a repeated id (C2-H-024).
@@ -70,8 +70,8 @@ Class. An engine with reusable, validated options: the calls of `Carve` (C2-T-00
 - `parseWithDiagnostics(string $source, bool $positions = true): ParseResult`
 - `render(Document|string $input, ?PhpRender $host = null): string`
 - `renderWithDiagnostics(Document|string $input, ?PhpRender $host = null): RenderResult`
-- `write(Document $tree, ?array $layout = null): string`
-- `writeWithDiagnostics(Document $tree, ?array $layout = null): WriteResult`
+- `write(Document $tree, ?Layout $layout = null): string`
+- `writeWithDiagnostics(Document $tree, ?Layout $layout = null): WriteResult`
 - `format(string $source): string`
 - `formatWithDiagnostics(string $source): WriteResult`
 - `lint(PreparedLint|string $source): array`: The lint diagnostics in source order.
@@ -1909,7 +1909,7 @@ Fields: `string $html`, `array $diagnostics`, `int $suppressedDiagnostics`.
 
 Class. The tree of a parse and its source-layout record (source-layout.md), which the caller asked for (C2-L-001).
 
-Fields: `Document $tree`, `array $layout`, `array $diagnostics`, `int $suppressedDiagnostics`.
+Fields: `Document $tree`, `Layout $layout`, `array $diagnostics`, `int $suppressedDiagnostics`.
 
 ### `MarkupCarve\Carve\RenderView`
 
@@ -2035,6 +2035,96 @@ Fields: `PatchOp $op`, `string $path`, `stdClass|array|string|int|float|bool|nul
 ### `MarkupCarve\Carve\Json\PatchOp`
 
 Enum. The operation of a JSON Patch entry (RFC 6902).
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Layout\Layout`
+
+Class. A source-layout record, version 2 (C2-L-007 to C2-L-015): the source as UTF-8 or base64, its line endings and byte order mark, and the layout facts of the nodes. `json_encode()` gives the record's JSON. A record the parse or `validateLayout()` gives sets every field; a sidecar passed to `write()` or `format()` may leave out the source fields (null), which the JSON then omits.
+
+Fields: `array $nodes`, `?LayoutEncoding $encoding`, `?string $source`, `?LineEndings $lineEndings`, `?bool $bom`.
+
+- `toArray(): array`
+- `jsonSerialize(): array`
+
+### `MarkupCarve\Carve\Layout\LayoutNode`
+
+Class. The layout facts of one node of the tree (C2-L-047): its RFC 6901 path, its byte range in the source and the facts the source spells. A fact the source does not set is null.
+
+Fields: `string $path`, `?int $startByte`, `?int $endByte`, `?array $wraps`, `?array $lazyComments`, `?OptionSpelling $optionSpelling`, `?Attachment $attachment`, `?bool $bare`, `?int $contentColumn`, `?int $continuationLines`, `?ContinuationStyle $continuationStyle`, `?bool $fenced`, `?bool $hardBreakOpener`, `?string $markerRaw`, `?int $markerColumn`, `?string $metadataSeparatorRaw`, `?string $openerRaw`, `?string $closerRaw`, `?string $rawRef`, `?SourceFormat $sourceFormat`, `?int $headerRows`, `?int $blankLinesBefore`, `?int $blankLinesAfter`.
+
+- `toArray(): array`: The JSON shape (C2-L-047), facts in the order the builders write them.
+
+### `MarkupCarve\Carve\Layout\LayoutWrap`
+
+Class. Where an authored line break wraps a node's text (C2-L-047): the 1-based line, the child path and the byte offset in the child, and for a table cell its row and column.
+
+Fields: `int $line`, `string $path`, `int $offset`, `?int $row`, `?int $col`.
+
+- `toArray(): array`
+
+### `MarkupCarve\Carve\Layout\OptionSpelling`
+
+Class. The authored spelling of each include option a directive wrote (C2-L-047), by option name (`lines`, `region`, `rows`, `cols`, `shift`, `code`) in the order the directive wrote them.
+
+Fields: `array $spellings`.
+
+- `of(string $option): ?string`
+- `toArray(): array`
+
+### `MarkupCarve\Carve\Layout\LazyComment`
+
+Class. A comment a lazy line carries, by its byte range and text.
+
+Fields: `int $start`, `int $end`, `string $value`.
+
+### `MarkupCarve\Carve\Layout\LayoutEncoding`
+
+Enum. The encoding of the `source` of a layout record (C2-L-007).
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Layout\LineEndings`
+
+Enum. The line endings of the source a layout record keeps (C2-L-009).
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Layout\SourceFormat`
+
+Enum. How a table's source spells its rows (C2-L-047).
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Layout\ContinuationStyle`
+
+Enum. How a list item or quote continues its lines (C2-L-047).
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Layout\Attachment`
+
+Enum. Whether a block attaches to the one before it (C2-L-047).
 
 Fields: `string $name`, `string $value`.
 

@@ -32,6 +32,8 @@ use MarkupCarve\Carve\Json\TreeMigration;
 use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\Layout\LayoutReader;
 use MarkupCarve\Carve\Layout\TreeSlots;
 use MarkupCarve\Carve\Merge\MergeResult;
@@ -118,7 +120,7 @@ final class Carve
 
         return new LayoutResult(
             TypedSources::typed($parsed->tree, $positions ? $source : null),
-            $parsed->layout,
+            (new LayoutDecoder())->layout($parsed->layout),
             $parsed->diagnostics,
             $parsed->suppressedDiagnostics,
         );
@@ -146,12 +148,10 @@ final class Carve
      * @param string $json
      * @param \MarkupCarve\Carve\Ast\Generated\Document|null $tree The tree the record belongs to, for the order of
      *   extension slots.
-     *
-     * @return array<mixed>
      */
-    public static function validateLayout(string $json, ?Document $tree = null): array
+    public static function validateLayout(string $json, ?Document $tree = null): Layout
     {
-        return LayoutReader::read($json, $tree === null ? null : new TreeSlots($tree));
+        return (new LayoutDecoder())->layout(LayoutReader::read($json, $tree === null ? null : new TreeSlots($tree)));
     }
 
     /**
@@ -362,24 +362,24 @@ final class Carve
      * C2-W-001: the canonical source of a tree; throws `CarveWriteError` when the tree holds what no source spells.
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
-     * @param array<string, mixed>|null $layout Sidecar facts by path (C2-L-046); null writes the defaults (C2-L-015).
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout The source-layout record; null writes the defaults (C2-L-015).
      * @param \MarkupCarve\Carve\Generated\Options|null $options
      */
-    public static function write(Document $tree, ?array $layout = null, ?TypedOptions $options = null): string
+    public static function write(Document $tree, ?Layout $layout = null, ?TypedOptions $options = null): string
     {
-        return Engine::write((new ReadonlyInput(kinds: true))->tree($tree), $layout, $options ?? []);
+        return Engine::write((new ReadonlyInput(kinds: true))->tree($tree), $layout?->toArray(), $options ?? []);
     }
 
     /**
      * `write()` with the writer losses as diagnostics instead of a `CarveWriteError` (C2-W-134).
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
-     * @param array<string, mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param \MarkupCarve\Carve\Generated\Options|null $options
      */
-    public static function writeWithDiagnostics(Document $tree, ?array $layout = null, ?TypedOptions $options = null): WriteResult
+    public static function writeWithDiagnostics(Document $tree, ?Layout $layout = null, ?TypedOptions $options = null): WriteResult
     {
-        return Engine::writeWithDiagnostics((new ReadonlyInput(kinds: true))->tree($tree), $layout, $options ?? []);
+        return Engine::writeWithDiagnostics((new ReadonlyInput(kinds: true))->tree($tree), $layout?->toArray(), $options ?? []);
     }
 
     /**
@@ -387,11 +387,11 @@ final class Carve
      *
      * @param string $source
      * @param \MarkupCarve\Carve\Generated\Options|null $options
-     * @param array<string, mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      */
-    public static function format(string $source, ?TypedOptions $options = null, ?array $layout = null): string
+    public static function format(string $source, ?TypedOptions $options = null, ?Layout $layout = null): string
     {
-        return Engine::format($source, $options ?? [], $layout);
+        return Engine::format($source, $options ?? [], $layout?->toArray());
     }
 
     /**
@@ -399,11 +399,11 @@ final class Carve
      *
      * @param string $source
      * @param \MarkupCarve\Carve\Generated\Options|null $options
-     * @param array<string, mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      */
-    public static function formatWithDiagnostics(string $source, ?TypedOptions $options = null, ?array $layout = null): WriteResult
+    public static function formatWithDiagnostics(string $source, ?TypedOptions $options = null, ?Layout $layout = null): WriteResult
     {
-        return Engine::formatWithDiagnostics($source, $options ?? [], $layout);
+        return Engine::formatWithDiagnostics($source, $options ?? [], $layout?->toArray());
     }
 
     /**

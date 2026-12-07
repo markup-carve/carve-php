@@ -51,7 +51,7 @@ final class LayoutTest extends TestCase
         $record = Engine::validateLayout($json);
         $this->assertSame($entry['layout']['nodes'], $record['nodes']);
         $input = isset($entry['input']) ? (string)hex2bin(str_replace(' ', '', $entry['input'])) : $entry['layout']['source'];
-        $produced = Carve::parseWithLayout($input)->layout;
+        $produced = Carve::parseWithLayout($input)->layout->toArray();
         // A fixture may show only the entries under discussion (C2-L-047, layout-wrap-columns): each must be produced.
         $byPath = array_column($produced['nodes'], null, 'path');
         $nodes = array_map(static fn (array $node): mixed => $byPath[$node['path']] ?? null, $entry['layout']['nodes']);
@@ -140,12 +140,12 @@ final class LayoutTest extends TestCase
 
     public function testC2L056ByteInputIsBase64(): void
     {
-        $layout = Carve::parseWithLayout("a\xFFb")->layout;
+        $layout = Carve::parseWithLayout("a\xFFb")->layout->toArray();
         $this->assertSame(['base64', 'Yf9i'], [$layout['encoding'], $layout['source']]);
-        $this->assertSame('crlf', Carve::parseWithLayout("a\r\nb")->layout['lineEndings']);
-        $this->assertSame('mixed', Carve::parseWithLayout("a\r\nb\nc")->layout['lineEndings']);
-        $this->assertSame('cr', Carve::parseWithLayout("a\rb")->layout['lineEndings']);
-        $this->assertTrue(Carve::parseWithLayout("\u{FEFF}a")->layout['bom']);
+        $this->assertSame('crlf', Carve::parseWithLayout("a\r\nb")->layout->toArray()['lineEndings']);
+        $this->assertSame('mixed', Carve::parseWithLayout("a\r\nb\nc")->layout->toArray()['lineEndings']);
+        $this->assertSame('cr', Carve::parseWithLayout("a\rb")->layout->toArray()['lineEndings']);
+        $this->assertTrue(Carve::parseWithLayout("\u{FEFF}a")->layout->toArray()['bom']);
     }
 
     /**
@@ -231,7 +231,7 @@ final class LayoutTest extends TestCase
     private static function facts(string $source): array
     {
         $out = [];
-        foreach (Carve::parseWithLayout($source)->layout['nodes'] as $entry) {
+        foreach (Carve::parseWithLayout($source)->layout->toArray()['nodes'] as $entry) {
             $path = $entry['path'];
             unset($entry['path']);
             $out[$path] = $entry;
@@ -258,7 +258,7 @@ final class LayoutTest extends TestCase
 
     public function testC2L020WrapsOfACellJoinedFromContinuationRows(): void
     {
-        $layout = Carve::parseWithLayout("|= A |= B |\n| 1 | 2 |\n+ a | b |\n")->layout;
+        $layout = Carve::parseWithLayout("|= A |= B |\n| 1 | 2 |\n+ a | b |\n")->layout->toArray();
         $cells = array_values(array_filter($layout['nodes'], static fn (array $n): bool => isset($n['wraps'])));
         $this->assertSame([
             [
@@ -279,7 +279,7 @@ final class LayoutTest extends TestCase
 
     public function testC2L048AWrapOfContentThatStartsInAContinuationRow(): void
     {
-        $layout = Carve::parseWithLayout("| 1 | |\n+ a | b |\n")->layout;
+        $layout = Carve::parseWithLayout("| 1 | |\n+ a | b |\n")->layout->toArray();
         $cells = array_values(array_filter($layout['nodes'], static fn (array $n): bool => isset($n['wraps'])));
         $wraps = array_column($cells, 'wraps');
         $text = '/children/0/children/0/children/0/children/1/children/0/children/0';
@@ -289,7 +289,7 @@ final class LayoutTest extends TestCase
     public function testC2L048ACellThatOnlyAContinuationRowHolds(): void
     {
         $source = "| 1 | 2 |\n+ a | b | c |\n";
-        $nodes = Carve::parseWithLayout($source)->layout['nodes'];
+        $nodes = Carve::parseWithLayout($source)->layout->toArray()['nodes'];
         $entries = array_values(array_filter($nodes, static fn (array $n): bool => isset($n['wraps'])));
         $this->assertSame([19, 22], [$entries[2]['startByte'], $entries[2]['endByte']]);
         $this->assertSame(0, $entries[2]['wraps'][0]['offset']);

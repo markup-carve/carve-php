@@ -163,7 +163,7 @@ final class EditorSession
             if (!is_array($ast)) {
                 throw new InvalidArgumentException('Parsed tree must be an object.');
             }
-            $layout = $parsed->layout;
+            $layout = $parsed->layout->toArray();
         } else {
             $ast = $fast['ast'];
             $layout = $fast['layout'];

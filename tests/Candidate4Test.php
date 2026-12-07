@@ -303,7 +303,7 @@ final class Candidate4Test extends TestCase
     {
         $source = ":::: tabs\n::: tab \"A\"\n# Head\n\nBody [x].\n:::\n::::\n\n[x]: /u\n";
         $result = Carve::parseWithLayout($source, Opts::of(['extensions' => Tabs::extensions()]));
-        $paths = array_column($result->layout['nodes'], 'path');
+        $paths = array_column($result->layout->toArray()['nodes'], 'path');
         $this->assertContains('/children/0/slots/tabs/0', $paths);
         $this->assertContains('/children/0/slots/tabs/0/slots/body/0', $paths);
         $this->assertContains('/children/0/slots/tabs/0/slots/body/1/children/1', $paths);
@@ -311,7 +311,7 @@ final class Candidate4Test extends TestCase
             $this->assertStringNotContainsString('/fallback', $path);
         }
         $tree = json_decode(Carve::toJson($source, Opts::of(['extensions' => Tabs::extensions()])), true);
-        $this->assertCount(count($paths), Carve::validateLayout((string)json_encode($result->layout), $result->tree)['nodes']);
+        $this->assertCount(count($paths), Carve::validateLayout((string)json_encode($result->layout), $result->tree)->nodes);
     }
 
     public function testC2X045TabsSourceBodyKeepsTheNestedTabDivs(): void

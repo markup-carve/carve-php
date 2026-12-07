@@ -24,6 +24,7 @@ use MarkupCarve\Carve\Include\FileResolver;
 use MarkupCarve\Carve\Include\IncludeResolver;
 use MarkupCarve\Carve\InputError;
 use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutError;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Output\OutputWriter;
@@ -103,10 +104,10 @@ final class PublicApiTest extends TestCase
         $this->assertSame(['duplicate-id'], $parsed->codes());
         $layout = Carve::parseWithLayout("- a\n");
         $this->assertSame('document', $layout->tree->type()->value);
-        $this->assertIsArray($layout->layout);
+        $this->assertInstanceOf(Layout::class, $layout->layout);
         $json = json_encode($layout->layout);
         $this->assertIsString($json);
-        $this->assertIsArray(Carve::validateLayout($json));
+        $this->assertInstanceOf(Layout::class, Carve::validateLayout($json));
     }
 
     public function testLintFormatAndWrite(): void

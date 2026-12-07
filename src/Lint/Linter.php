@@ -27,6 +27,7 @@ use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\LayoutResult;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
@@ -153,7 +154,7 @@ final class Linter
 
         return new LayoutResult(
             $typed,
-            $parsed->layout,
+            (new LayoutDecoder())->layout($parsed->layout),
             $parsed->diagnostics,
             $parsed->suppressedDiagnostics,
         );
@@ -247,13 +248,17 @@ final class Linter
         ));
         $document = $parsed->tree;
         $options['upgrade'] = ($options['upgrade'] ?? false) === true || self::declaresBelow02($document);
+        $layoutNodes = [];
+        foreach ($parsed->layout->nodes as $node) {
+            $layoutNodes[] = $node->toArray();
+        }
         $rawRefs = [];
-        foreach ((array)($parsed->layout['nodes'] ?? []) as $entry) {
-            if (is_array($entry) && isset($entry['rawRef'])) {
+        foreach ($layoutNodes as $entry) {
+            if (isset($entry['rawRef'])) {
                 $rawRefs[] = $entry;
             }
         }
-        $entries = DataRuleSet::shared()->enabled() ? self::layoutEntries((array)($parsed->layout['nodes'] ?? [])) : [];
+        $entries = DataRuleSet::shared()->enabled() ? self::layoutEntries($layoutNodes) : [];
         $plus = (new PlusEventStore())->of($document);
         unset($parsed);
         $snippets = Snippets::findings($document, $source, $options);

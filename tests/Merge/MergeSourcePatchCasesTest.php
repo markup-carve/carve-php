@@ -45,7 +45,7 @@ final class MergeSourcePatchCasesTest extends TestCase
     {
         $parsed = Carve::parseWithLayout($source);
 
-        return new SourceSnapshot($source, $parsed->tree, $parsed->layout);
+        return new SourceSnapshot($source, $parsed->tree, $parsed->layout->toArray());
     }
 
     private static function same(Document $a, Document $b): bool
@@ -135,7 +135,7 @@ final class MergeSourcePatchCasesTest extends TestCase
             return $value;
         };
         $targetTree = Carve::decodeTree((string)json_encode($removePositions($target)));
-        $result = Carve::createSourcePatch(new SourceSnapshot($source, $tree, $parsed->layout), $targetTree);
+        $result = Carve::createSourcePatch(new SourceSnapshot($source, $tree, $parsed->layout->toArray()), $targetTree);
         $this->assertSame(SourcePatchStatus::Ready, $result->status);
         $this->assertNotNull($result->patch);
         $this->assertSame(Carve::treeFingerprint($targetTree), $result->patch->targetTreeFingerprint);

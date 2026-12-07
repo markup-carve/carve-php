@@ -119,7 +119,7 @@ final class ReadonlyTreeReadTest extends TestCase
             ],
         ];
 
-        $this->assertCount(2, Carve::validateLayout((string)json_encode($record), $tree)['nodes']);
+        $this->assertCount(2, Carve::validateLayout((string)json_encode($record), $tree)->nodes);
 
         $record['nodes'] = array_reverse($record['nodes']);
         $this->expectException(LayoutError::class);
