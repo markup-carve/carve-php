@@ -61,41 +61,20 @@ final readonly class TableOfContents implements ViewTransform
         return $view->withChildren($this->bottom ? [...$view->children, $toc] : [$toc, ...$view->children]);
     }
 
-    /**
-     * A deeper entry nests under the entry before it; a shallower one closes the lists deeper than it.
-     */
     private function entryList(Document $view): ?ListNode
     {
         $titles = new HeadingTitles(Toc::TOC);
-        $root = new TocBranch();
-        $levels = [];
-        $branches = [$root];
+        $entries = [];
         foreach ($view->children as $node) {
             if (!$node instanceof Heading || $node->level < $this->minLevel || $node->level > $this->maxLevel) {
                 continue;
             }
             $id = $this->edit->headingId($node);
-            if ($id === null) {
-                continue;
+            if ($id !== null) {
+                $entries[] = new TocEntry($node->level, $id, $titles->derivedInlines($node->children));
             }
-            $level = $node->level;
-            $levels = $levels === [] ? [$level] : $levels;
-            $top = count($branches) - 1;
-            if (!$branches[$top]->isEmpty() && $level > $levels[$top]) {
-                $branches[] = $branches[$top]->open();
-                $levels[] = $level;
-                $top++;
-            } elseif (!$branches[$top]->isEmpty()) {
-                while ($top > 0 && $level <= $levels[$top - 1]) {
-                    array_pop($levels);
-                    array_pop($branches);
-                    $top--;
-                }
-                $levels[$top] = $level;
-            }
-            $branches[$top]->add($this->edit->link('#' . $id, $titles->derivedInlines($node->children)));
         }
 
-        return $root->isEmpty() ? null : $root->node($this->ordered);
+        return (new TocList())->of($entries, $this->ordered);
     }
 }

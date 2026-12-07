@@ -257,6 +257,23 @@ final readonly class ViewEdit
     }
 
     /**
+     * The values of a child list as nodes.
+     *
+     * @param array<object> $items
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    public function nodes(array $items): array
+    {
+        $out = [];
+        foreach ($items as $item) {
+            $out[] = $item instanceof Node ? $item : throw new LogicException('A child list holds a value that is not a node');
+        }
+
+        return $out;
+    }
+
+    /**
      * Copies in which every node but plain text is a new object: the render resolves uses by node identity, so a view
      * holds each such node once.
      *
