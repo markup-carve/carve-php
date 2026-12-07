@@ -51,25 +51,38 @@ final class TypedHeadingIds
      */
     private bool $refused = false;
 
+    private ?TypedResolution $resolution = null;
+
     public function generated(Heading $heading): ?string
     {
+        if ($this->resolution !== null) {
+            return $this->resolution->headingId($heading);
+        }
+
         return $this->ids === null ? $heading->generatedId : $this->ids[$heading] ?? $heading->generatedId;
     }
 
     /**
-     * Derives the ids again in document order when a heading holds a use or a document transform changed the view.
+     * The ids of a view a document transform changed, which TypedViewResolver derived again.
+     */
+    public function resolvedBy(TypedResolution $resolution): void
+    {
+        $this->resolution = $resolution;
+    }
+
+    /**
+     * Derives the ids again in document order when a heading holds a use.
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
      * @param \MarkupCarve\Carve\Generated\Option\HeadingIds $mode The `headingIds` option.
      * @param \MarkupCarve\Carve\Html\Typed\TypedSnippets $snippets
      * @param \MarkupCarve\Carve\Html\Typed\TypedPlainText $plain Reads a use as the text of its copy.
-     * @param bool $transformed
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    public function derive(Document $doc, HeadingIds $mode, TypedSnippets $snippets, TypedPlainText $plain, bool $transformed = false): void
+    public function derive(Document $doc, HeadingIds $mode, TypedSnippets $snippets, TypedPlainText $plain): void
     {
-        if ($mode === HeadingIds::Off || (!$transformed && !$snippets->retitles())) {
+        if ($mode === HeadingIds::Off || !$snippets->retitles()) {
             return;
         }
         $this->scan($doc->children);

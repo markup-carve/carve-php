@@ -124,17 +124,19 @@ final class TypedSpans
     public function abbreviation(Abbreviation $node): string
     {
         $term = Escape::text($node->key);
-        if ($node->expansion === null && $this->strict) {
+        $resolution = $this->inline->resolution;
+        $expansion = $resolution->expansion($node);
+        if ($expansion === null && $this->strict && !$resolution->changed()) {
             // The parse ran out of derived text before this one; the engine path resolves again and reports it.
             throw new UnsupportedNode();
         }
-        if ($this->abbrSpan > 0 || $node->expansion === null) {
+        if ($this->abbrSpan > 0 || $expansion === null) {
             return $term;
         }
-        $this->spend(strlen($node->expansion));
+        $this->spend(strlen($expansion));
         $attrs = $this->inline->attrsOf($node->attrs);
 
-        $built = $this->aw->build([['title', $node->expansion]], null, $attrs, $node->lang, dir: $node->dir);
+        $built = $this->aw->build([['title', $expansion]], null, $attrs, $node->lang, dir: $node->dir);
 
         return '<abbr' . $built . '>' . $term . '</abbr>';
     }

@@ -156,11 +156,21 @@ final class TypedInlineRenderer
 
     private string $hardBreak;
 
-    public function __construct(private Options $o, private AttrWriter $aw, public readonly RenderLog $log)
-    {
+    /**
+     * @param \MarkupCarve\Carve\Options $o
+     * @param \MarkupCarve\Carve\Html\AttrWriter $aw
+     * @param \MarkupCarve\Carve\Html\RenderLog $log
+     * @param \MarkupCarve\Carve\Html\Typed\TypedResolution $resolution The resolve results the render reads.
+     */
+    public function __construct(
+        private Options $o,
+        private AttrWriter $aw,
+        public readonly RenderLog $log,
+        public readonly TypedResolution $resolution,
+    ) {
         $this->spans = new TypedSpans($o, $aw, $this);
         $this->leaves = new TypedLeaves($o, $aw, $this);
-        $this->plain = new TypedPlainText(!$o->smartTypography, $o->smartTypography ? $o->quotes : null);
+        $this->plain = new TypedPlainText(!$o->smartTypography, $o->smartTypography ? $o->quotes : null, resolution: $resolution);
         $this->hardBreak = $o->xhtml ? "<br />\n" : "<br>\n";
         $this->softBreak = match ($o->softBreak) {
             SoftBreakOption::Br => $this->hardBreak,
@@ -472,7 +482,7 @@ final class TypedInlineRenderer
         if ($node->longDescription !== null) {
             $this->longImages[] = $node;
         }
-        $src = $node->src;
+        $src = $this->resolution->destination($node);
         if ($src === null) {
             return $this->unresolvedImage($node);
         }
@@ -492,7 +502,7 @@ final class TypedInlineRenderer
         if ($node->alt !== null || $node->decorative === true) {
             $structural[] = ['alt', $node->alt ?? ''];
         }
-        $tooltip = $def === null ? $node->tooltip : $def->tooltip;
+        $tooltip = $def === null ? $this->resolution->tooltip($node) : $def->tooltip;
         if ($tooltip !== null) {
             $structural[] = ['title', $tooltip];
         }
@@ -557,7 +567,7 @@ final class TypedInlineRenderer
      */
     public function notes(): TypedNotes
     {
-        return $this->notes ??= new TypedNotes($this->document ?? throw new UnsupportedNode(), $this->headingIds, $this->snippetNodes);
+        return $this->notes ??= new TypedNotes($this->document ?? throw new UnsupportedNode(), $this->headingIds, $this->snippetNodes, $this->resolution);
     }
 
     /**
@@ -567,7 +577,7 @@ final class TypedInlineRenderer
     {
         $notes = $this->notes();
         $id = $notes->refId($node);
-        $number = $node->number;
+        $number = $this->resolution->noteNumber($node);
         if ($number === null || $id === null) {
             return $node instanceof InlineFootnote
                 ? $this->inlines($node->children, true)
@@ -636,7 +646,7 @@ final class TypedInlineRenderer
      */
     private function link(Link $node): string
     {
-        $href = $node->href;
+        $href = $this->resolution->destination($node);
         if ($href === null) {
             return $this->unresolved($node);
         }
@@ -679,7 +689,7 @@ final class TypedInlineRenderer
         $attrs = $node->attrs === null ? null : $this->attrsOf($node->attrs);
         $merged = $def?->attrs === null ? $attrs : $this->mergeDefinition($attrs, $def);
         $structural = [['href', $href]];
-        $tooltip = $def === null ? $node->tooltip : $def->tooltip;
+        $tooltip = $def === null ? $this->resolution->tooltip($node) : $def->tooltip;
         if ($tooltip !== null) {
             $structural[] = ['title', $tooltip];
         }
@@ -793,11 +803,11 @@ final class TypedInlineRenderer
      */
     private function xref(Xref $node): string
     {
-        $href = $node->href;
+        $href = $this->resolution->xrefHref($node);
         if ($href === null) {
             return Escape::text('</#' . $node->key . '>');
         }
-        $this->xrefs ??= new TypedXrefs($this->document ?? throw new UnsupportedNode(), $this->o, $this->plain);
+        $this->xrefs ??= new TypedXrefs($this->document ?? throw new UnsupportedNode(), $this->o, $this->plain, $this->resolution);
         $text = $this->xrefs->html($node->key, $this->o->xrefDisplay ? $node->display ?? '' : '') ?? Escape::text($node->key);
         $this->spans->spend(strlen($text));
         if ($this->linkDepth > 0) {

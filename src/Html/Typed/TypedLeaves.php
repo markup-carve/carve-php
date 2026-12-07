@@ -117,8 +117,9 @@ final class TypedLeaves
             [['role', 'math']],
             dir: $node->dir,
         ) . '>' . ($node->display ? '\\[' : '\\(') . Escape::text($node->value) . ($node->display ? '\\]' : '\\)') . '</span>';
-        if ($node->display && $node->number !== null && $node->numberPrefix !== null) {
-            $out .= ' <span class="equation-number">' . Escape::text($node->numberPrefix . ' ' . $node->number) . '</span>';
+        $number = $this->inline->resolution->equationNumber($node);
+        if ($node->display && $number !== null && $node->numberPrefix !== null) {
+            $out .= ' <span class="equation-number">' . Escape::text($node->numberPrefix . ' ' . $number) . '</span>';
         }
 
         return $out;
@@ -129,12 +130,13 @@ final class TypedLeaves
      */
     private function captionNumber(CaptionNumber $node): string
     {
-        if ($node->n === null) {
+        $number = $this->inline->resolution->captionNumber($node);
+        if ($number === null) {
             return '#';
         }
 
         return $this->o->roundtrip
-            ? '<span data-carve-caption-number' . ($this->o->xhtml ? '=""' : '') . '>' . $node->n . '</span>'
-            : (string)$node->n;
+            ? '<span data-carve-caption-number' . ($this->o->xhtml ? '=""' : '') . '>' . $number . '</span>'
+            : (string)$number;
     }
 }
