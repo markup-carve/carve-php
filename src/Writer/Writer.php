@@ -7716,7 +7716,7 @@ final class Writer
         $tree = TreeEncoder::decodedForWriter($parsed->tree);
         $parseDiagnostics = EntryOrder::sort($tree, $parseDiagnostics);
         $writeLayout = $layout ?? $parsed->layout;
-        $tickPaths = str_contains($source, '\\`') ? self::wrappedLinkTickPaths($tree) : [];
+        $tickPaths = str_contains($source, '\\`') ? self::wrappedHeadingLinkTickPaths($tree) : [];
         $authoredLayout = null;
         if ($tickPaths !== []) {
             $authoredLayout = $writeLayout;
@@ -7749,17 +7749,20 @@ final class Writer
     }
 
     /**
-     * A literal mark on both sides of a link can make the link's escaped tick pair with a later bare tick.
-     * The authored source shortcut cannot see the code kind that the leaf's read-back round reports.
+     * A literal mark on both sides of a heading link can make its escaped tick pair with a later bare tick.
+     * The authored source shortcut cannot see the code kind that the heading's read-back round reports.
      *
      * @param array<mixed> $tree
      *
      * @return list<string>
      */
-    private static function wrappedLinkTickPaths(array $tree): array
+    private static function wrappedHeadingLinkTickPaths(array $tree): array
     {
         $paths = [];
         foreach (self::leafPaths($tree, '') as $path => $leaf) {
+            if (($leaf['type'] ?? null) !== 'heading') {
+                continue;
+            }
             $inlines = $leaf['children'] ?? [];
             if (!is_array($inlines)) {
                 continue;
@@ -7768,21 +7771,41 @@ final class Writer
                 if (!is_array($inline) || ($inline['type'] ?? null) !== 'link') {
                     continue;
                 }
-                $previous = $inlines[$at - 1] ?? null;
-                $following = $inlines[$at + 1] ?? null;
-                $before = is_array($previous) ? ($previous['value'] ?? null) : null;
-                $after = is_array($following) ? ($following['value'] ?? null) : null;
-                if (!is_string($before) || !is_string($after)) {
-                    continue;
-                }
-                $mark = substr($before, -1);
-                if ($mark !== '' && str_contains('_*', $mark) && str_starts_with($after, $mark) && str_contains($after, '`')) {
+                if (self::wrappedLinkTickAt($inlines, $at, $inline)) {
                     $paths[] = $path;
                 }
             }
         }
 
         return $paths;
+    }
+
+    /**
+     * @param array<mixed> $inlines
+     * @param int $at
+     * @param array<mixed> $link
+     */
+    private static function wrappedLinkTickAt(array $inlines, int $at, array $link): bool
+    {
+        $previous = $inlines[$at - 1] ?? null;
+        $following = $inlines[$at + 1] ?? null;
+        $before = is_array($previous) ? ($previous['value'] ?? null) : null;
+        $after = is_array($following) ? ($following['value'] ?? null) : null;
+        if (!is_string($before) || !is_string($after)) {
+            return false;
+        }
+        $mark = substr($before, -1);
+        if ($mark === '' || !str_contains('_*', $mark) || !str_starts_with($after, $mark) || !str_contains($after, '`')) {
+            return false;
+        }
+        foreach (is_array($link['children'] ?? null) ? $link['children'] : [] as $child) {
+            $value = is_array($child) ? ($child['value'] ?? null) : null;
+            if (is_string($value) && str_contains($value, '`')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

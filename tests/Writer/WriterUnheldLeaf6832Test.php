@@ -60,6 +60,16 @@ final class WriterUnheldLeaf6832Test extends TestCase
         self::assertSame($expected, $written->source);
     }
 
+    public function testHeaderCellDoesNotDiscardOtherBlocksLayout(): void
+    {
+        $source = "``a[\\`a]()a`\n\n|= _[\\`a]()_ a` |= x |\n| y | z |\n";
+        $expected = "``a[\\`a]()a`\n\n|= _[\\`a]()_ a\\` |= x |\n| y | z |\n";
+        $written = Carve::formatWithDiagnostics($source);
+
+        self::assertSame([], $written->diagnostics);
+        self::assertSame($expected, $written->source);
+    }
+
     public function testLongAuthoredFallbackKeepsTheCorrectedHeading(): void
     {
         $source = str_repeat("[a *[a][]*[x]: /u\n", 122) . "\n= _[\\`a]()_ a`\n";
