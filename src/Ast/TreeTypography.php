@@ -136,6 +136,7 @@ final class TreeTypography
             $finish = $at === $last ? strlen($value) : $run->outputs[$at];
             $node->f['value'] = substr($value, $start, $finish - $start);
             $start = $finish;
+            $this->fieldSlots($node->f);
         }
     }
 
