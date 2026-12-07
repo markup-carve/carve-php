@@ -96,7 +96,7 @@ final class ParseFindingsTest extends TestCase
         );
         $this->assertSame($expected, $got);
         foreach (Carve::parseWithDiagnostics($source)->diagnostics as $d) {
-            $this->assertSame('parse', $d->channel);
+            $this->assertSame('parse', $d->channel->value);
         }
     }
 

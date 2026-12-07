@@ -28,7 +28,7 @@ final class CaptionFlattenedBlock7119Test extends TestCase
                 ],
             ],
             array_map(
-                static fn ($d): array => [$d->code, $d->severity, $d->channel, $d->message, $d->path],
+                static fn ($d): array => [$d->code, $d->severity->value, $d->channel->value, $d->message, $d->path],
                 $result->diagnostics,
             ),
         );

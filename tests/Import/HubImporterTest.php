@@ -507,7 +507,7 @@ final class HubImporterTest extends TestCase
         $result = Carve::importDocument("[a](javascript:x)\n", ...Opts::import(['from' => 'markdown', 'strictLosses' => true]));
         $this->assertNotSame([], $result->diagnostics);
         foreach ($result->diagnostics as $entry) {
-            $this->assertSame('error', $entry->severity);
+            $this->assertSame('error', $entry->severity->value);
             $this->assertSame(-1, $entry->startOffset);
         }
     }
@@ -582,7 +582,7 @@ final class HubImporterTest extends TestCase
     {
         $result = Carve::importDocument($input, ...Opts::import(['from' => $from]));
         $this->assertSame($expected, $result->source);
-        $losses = array_filter($result->diagnostics, static fn ($d): bool => $d->channel !== 'import-assessment');
+        $losses = array_filter($result->diagnostics, static fn ($d): bool => $d->channel->value !== 'import-assessment');
         $this->assertSame($codes, array_values(array_unique(array_map(static fn ($d): string => $d->code, $losses))));
     }
 

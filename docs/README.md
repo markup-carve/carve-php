@@ -30,7 +30,8 @@ assert(Carve::render($tree, $options) === '<h1 id="Title">Title</h1>');
 ## Diagnostics
 
 The `...WithDiagnostics` calls return the result and a list of `Diagnostic` entries (`code`, `severity`, `channel`,
-`message`, `path`, byte offsets, `file`; optional `includedBy` is a chain of include-site ranges).
+`message`, `path`, byte offsets, `file`; optional `includedBy` is a list of `IncludeSite` objects from the outermost
+include inward). `severity` is a `Severity` enum and `channel` a `Channel` enum; `toArray()` gives the JSON shape.
 
 ```php
 use MarkupCarve\Carve\Carve;
@@ -99,8 +100,8 @@ HTML and Markdown options are refused. The command line is `carve import --from 
 
 A GFM import also returns one `import-assessment` entry for each source construct, as the 0.1 Markdown importer's
 fidelity report did: its `foreignType` (the micromark name, such as `paragraph`, `atxHeading` or `link`),
-`sourceLine`, `fidelity` (`preserved`, `normalized`, `degraded` or `dropped`), `severity` and `confidence` (`exact`
-or `inferred`). These entries come before the losses. They are no losses: `maxLosses`, `allowLosses` and
+`sourceLine`, `fidelity` (a `Fidelity` case: `Preserved`, `Normalized`, `Degraded` or `Dropped`), `severity`
+(`Severity::Info`) and `confidence` (`Confidence::Exact` or `Confidence::Inferred`). These entries come before the losses. They are no losses: `maxLosses`, `allowLosses` and
 `strictLosses` leave them alone, the command line does not print them or write them to `--report-losses`, and a
 directory import lists them in `migration-report.json` without putting the file under review.
 

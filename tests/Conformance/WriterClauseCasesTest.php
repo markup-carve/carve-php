@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Conformance;
 
+use BackedEnum;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\OptionError;
@@ -239,7 +240,8 @@ final class WriterClauseCasesTest extends TestCase
     private static function entryMatches(array $entry, Diagnostic $diagnostic): bool
     {
         foreach ($entry as $field => $value) {
-            if ($diagnostic->{$field} !== $value) {
+            $actual = $diagnostic->{$field};
+            if (($actual instanceof BackedEnum ? $actual->value : $actual) !== $value) {
                 return false;
             }
         }
@@ -256,8 +258,8 @@ final class WriterClauseCasesTest extends TestCase
     {
         return [
             'code' => $diagnostic->code,
-            'severity' => $diagnostic->severity,
-            'channel' => $diagnostic->channel,
+            'severity' => $diagnostic->severity->value,
+            'channel' => $diagnostic->channel->value,
             'path' => $diagnostic->path,
         ];
     }

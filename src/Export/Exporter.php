@@ -6,9 +6,11 @@ namespace MarkupCarve\Carve\Export;
 
 use Closure;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\Message;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\NodeExporter;
@@ -217,7 +219,8 @@ final class Exporter
                     $start = $node->start;
                     $end = $node->end;
                 }
-                $diagnostics[] = new Diagnostic($code, $severity, 'render-loss', $message, $path, $start, $end, $node?->file);
+                $severity = Severity::from($severity);
+                $diagnostics[] = new Diagnostic($code, $severity, Channel::RenderLoss, $message, $path, $start, $end, $node?->file);
             }
         }
         // C2-H-205: the cap keeps the first losses and changes no output; strictLosses counts the suppressed ones too.

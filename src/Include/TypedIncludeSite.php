@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Include;
 
+use MarkupCarve\Carve\Diagnostics\IncludeSite;
 use MarkupCarve\Carve\Diagnostics\TypedFindingOrigin;
 use MarkupCarve\Carve\Resolve\TypedDefinitions;
 
@@ -34,11 +35,11 @@ final readonly class TypedIncludeSite
      * The site of a file this one includes.
      *
      * @param string $file
-     * @param array{file?: string, range: array{startOffset: int, endOffset: int}} $include The include directive's site.
+     * @param \MarkupCarve\Carve\Diagnostics\IncludeSite $include The include directive's site.
      * @param string $source The selected text of the file.
      * @param int $delta Where that text starts in the file.
      */
-    public function inner(string $file, array $include, string $source, int $delta): self
+    public function inner(string $file, IncludeSite $include, string $source, int $delta): self
     {
         return new self(
             $file,

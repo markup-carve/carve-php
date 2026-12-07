@@ -127,7 +127,7 @@ final class GfmAssessmentsTest extends TestCase
     {
         $result = Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
         $rows = array_map(
-            static fn ($d): array => [$d->code, $d->sourceLine, $d->fidelity, $d->severity],
+            static fn ($d): array => [$d->code, $d->sourceLine, $d->fidelity?->value, $d->severity->value],
             $result->diagnostics,
         );
 
@@ -141,9 +141,9 @@ final class GfmAssessmentsTest extends TestCase
             ...Opts::import(['from' => 'gfm', 'strictLosses' => true, 'maxLosses' => 0]),
         );
 
-        $this->assertSame(['info', 'info'], array_map(static fn ($d): string => $d->severity, $result->diagnostics));
-        $this->assertSame('import-assessment', $result->diagnostics[0]->channel);
-        $this->assertSame('exact', $result->diagnostics[0]->confidence);
+        $this->assertSame(['info', 'info'], array_map(static fn ($d): string => $d->severity->value, $result->diagnostics));
+        $this->assertSame('import-assessment', $result->diagnostics[0]->channel->value);
+        $this->assertSame('exact', $result->diagnostics[0]->confidence?->value);
     }
 
     public function testHtmlImportHasNoAssessments(): void

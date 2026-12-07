@@ -1937,7 +1937,55 @@ Fields: `Document $tree`, `array $document`, `array $diagnostics`, `string $sour
 
 Class. One entry of the parse, render-loss or import-assessment channel (C2-A-173). The range is in UTF-8 bytes of the file `file` names, or of the top-level document when `file` is null (C2-N-063).
 
-Fields: `string $code`, `string $severity`, `string $channel`, `string $message`, `?string $path`, `int $startOffset`, `int $endOffset`, `?string $file`, `?string $foreignType`, `?array $includedBy`, `?int $sourceLine`, `?string $fidelity`, `?string $confidence`.
+Fields: `string $code`, `Severity $severity`, `Channel $channel`, `string $message`, `?string $path`, `int $startOffset`, `int $endOffset`, `?string $file`, `?string $foreignType`, `?array $includedBy`, `?int $sourceLine`, `?Fidelity $fidelity`, `?Confidence $confidence`.
+
+- `toArray(): array`: The JSON shape of the entry (C2-A-173).
+
+### `MarkupCarve\Carve\Diagnostics\Severity`
+
+Enum. The severity of a diagnostic (C2-A-173). `Info` marks import assessments, which report no problem.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Diagnostics\Channel`
+
+Enum. The channel a diagnostic belongs to (C2-A-173).
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Diagnostics\Fidelity`
+
+Enum. How an import kept the construct an assessment is about.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Diagnostics\Confidence`
+
+Enum. Whether an import assessment was read off the input or inferred.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Diagnostics\IncludeSite`
+
+Class. One include site of `Diagnostic::$includedBy` (C2-T-020): the file the include node is in, null for the top-level document, and the node's byte range there (-1 when the node has none).
+
+Fields: `?string $file`, `int $startOffset`, `int $endOffset`.
 
 - `toArray(): array`
 

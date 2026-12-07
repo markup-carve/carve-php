@@ -190,7 +190,7 @@ final class ImportClausesTest extends TestCase
             ],
         ], $result->document['children']);
         $this->assertContains('import-whitespace-normalized', $result->codes());
-        $this->assertSame('hint', $result->diagnostics[0]->severity);
+        $this->assertSame('hint', $result->diagnostics[0]->severity->value);
     }
 
     public function testC2M024DivWithHeadingRoleAboveSix(): void
@@ -388,6 +388,6 @@ final class ImportClausesTest extends TestCase
     public function testC2M082StrictLossesMakesEveryEntryAnError(): void
     {
         $result = HtmlImporter::import('<p onclick="x">a</p>', ['strictLosses' => true]);
-        $this->assertSame('error', $result->diagnostics[0]->severity);
+        $this->assertSame('error', $result->diagnostics[0]->severity->value);
     }
 }

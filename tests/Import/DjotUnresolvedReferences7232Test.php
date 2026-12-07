@@ -68,7 +68,7 @@ final class DjotUnresolvedReferences7232Test extends TestCase
         self::assertSame($expected, $result->source);
         self::assertSame($messages, array_map(static fn ($d): string => $d->message, $result->diagnostics));
         foreach ($result->diagnostics as $diagnostic) {
-            self::assertSame(['structure-unspellable', 'render-loss'], [$diagnostic->code, $diagnostic->channel]);
+            self::assertSame(['structure-unspellable', 'render-loss'], [$diagnostic->code, $diagnostic->channel->value]);
         }
     }
 

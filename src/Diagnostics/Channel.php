@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Diagnostics;
 
 /**
- * Internal engine type.
- *
- * @internal
+ * The channel a diagnostic belongs to (C2-A-173).
  */
 enum Channel: string
 {

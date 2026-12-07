@@ -169,7 +169,7 @@ final class TypedOptionsStageBTest extends TestCase
 
     public function testDiagnosticTypedViewKeepsJsonIdentical(): void
     {
-        $legacy = new Diagnostic('writer-refused', 'warning', 'render-loss', 'Stopped', '/children/0', 2, 5);
+        $legacy = new Diagnostic('writer-refused', Severity::Warning, Channel::RenderLoss, 'Stopped', '/children/0', 2, 5);
         $typed = TypedDiagnostic::fromLegacy($legacy);
 
         self::assertInstanceOf(TypedDiagnostic::class, $typed);
@@ -177,7 +177,7 @@ final class TypedOptionsStageBTest extends TestCase
         self::assertSame(Severity::Warning, $typed->severity);
         self::assertSame(Channel::RenderLoss, $typed->channel);
         self::assertSame($legacy->toArray(), $typed->toArray());
-        self::assertNull(TypedDiagnostic::fromLegacy(new Diagnostic('custom', 'warning', 'parse', 'x')));
+        self::assertNull(TypedDiagnostic::fromLegacy(new Diagnostic('custom', Severity::Warning, Channel::Parse, 'x')));
         self::assertSame(['writer-refused'], (new LintResult([$legacy]))->codes());
     }
 }

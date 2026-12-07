@@ -6,7 +6,9 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\RenderHost;
@@ -27,7 +29,7 @@ final class PhpFix16Test extends TestCase
             'suppressedDiagnostics' => 0,
         ], Carve::renderWithDiagnostics('Hello')->toArray());
 
-        $result = new RenderResult('x', [new Diagnostic('sample', 'warning', 'parse', 'sample message')], 2);
+        $result = new RenderResult('x', [new Diagnostic('sample', Severity::Warning, Channel::Parse, 'sample message')], 2);
         $this->assertSame([
             'html' => 'x',
             'diagnostics' => [['code' => 'sample', 'severity' => 'warning', 'channel' => 'parse', 'message' => 'sample message']],

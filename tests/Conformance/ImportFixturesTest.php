@@ -217,7 +217,7 @@ final class ImportFixturesTest extends TestCase
      */
     private function lossMismatches(array $expected, array $actual): array
     {
-        $actual = array_values(array_filter($actual, static fn (Diagnostic $d): bool => $d->channel !== 'import-assessment'));
+        $actual = array_values(array_filter($actual, static fn (Diagnostic $d): bool => $d->channel->value !== 'import-assessment'));
         $used = [];
         $out = [];
         foreach ($expected['losses'] as $loss) {

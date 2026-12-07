@@ -10,7 +10,9 @@ use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeSlotOrder;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Export\CarveExportError;
 use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Options;
@@ -76,8 +78,8 @@ final class TypedExportLosses
                 $pos = $pos instanceof Position ? $pos : null;
                 $diagnostics[] = new Diagnostic(
                     $code,
-                    $severity,
-                    'render-loss',
+                    Severity::from($severity),
+                    Channel::RenderLoss,
                     $message,
                     $node === null ? '' : $paths[$node] ?? null,
                     $pos->startOffset ?? -1,

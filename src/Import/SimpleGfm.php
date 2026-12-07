@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Diagnostics\Confidence;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Fidelity;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\Hub\InlineBudgetParser;
@@ -73,13 +77,13 @@ final class SimpleGfm
 
         return new Diagnostic(
             $code,
-            'info',
-            'import-assessment',
+            Severity::Info,
+            Channel::ImportAssessment,
             $type . ' assessed during GFM import',
             foreignType: $type,
             sourceLine: $line,
-            fidelity: 'preserved',
-            confidence: 'exact',
+            fidelity: Fidelity::Preserved,
+            confidence: Confidence::Exact,
         );
     }
 

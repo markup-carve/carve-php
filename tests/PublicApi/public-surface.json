@@ -4394,6 +4394,61 @@
         "methods": [],
         "properties": []
     },
+    "MarkupCarve\\Carve\\Diagnostics\\Channel": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case ImportAssessment = \"import-assessment\"",
+            "case ImportLoss = \"import-loss\"",
+            "case Lint = \"lint\"",
+            "case Parse = \"parse\"",
+            "case RenderLoss = \"render-loss\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\Diagnostics\\Confidence": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Exact = \"exact\"",
+            "case Inferred = \"inferred\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
     "MarkupCarve\\Carve\\Diagnostics\\Diagnostic": {
         "kind": "class",
         "modifiers": [
@@ -4405,23 +4460,100 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $code, string $severity, string $channel, string $message, ?string $path = NULL, int $startOffset = -1, int $endOffset = -1, ?string $file = NULL, ?string $foreignType = NULL, ?array $includedBy = NULL, ?int $sourceLine = NULL, ?string $fidelity = NULL, ?string $confidence = NULL)",
+            "__construct(string $code, MarkupCarve\\Carve\\Diagnostics\\Severity $severity, MarkupCarve\\Carve\\Diagnostics\\Channel $channel, string $message, ?string $path = NULL, int $startOffset = -1, int $endOffset = -1, ?string $file = NULL, ?string $foreignType = NULL, ?array $includedBy = NULL, ?int $sourceLine = NULL, ?MarkupCarve\\Carve\\Diagnostics\\Fidelity $fidelity = NULL, ?MarkupCarve\\Carve\\Diagnostics\\Confidence $confidence = NULL)",
             "toArray(): array"
         ],
         "properties": [
+            "readonly ?MarkupCarve\\Carve\\Diagnostics\\Confidence $confidence",
+            "readonly ?MarkupCarve\\Carve\\Diagnostics\\Fidelity $fidelity",
             "readonly ?array $includedBy",
             "readonly ?int $sourceLine",
-            "readonly ?string $confidence",
-            "readonly ?string $fidelity",
             "readonly ?string $file",
             "readonly ?string $foreignType",
             "readonly ?string $path",
+            "readonly MarkupCarve\\Carve\\Diagnostics\\Channel $channel",
+            "readonly MarkupCarve\\Carve\\Diagnostics\\Severity $severity",
             "readonly int $endOffset",
             "readonly int $startOffset",
-            "readonly string $channel",
             "readonly string $code",
-            "readonly string $message",
-            "readonly string $severity"
+            "readonly string $message"
+        ]
+    },
+    "MarkupCarve\\Carve\\Diagnostics\\Fidelity": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Degraded = \"degraded\"",
+            "case Dropped = \"dropped\"",
+            "case Normalized = \"normalized\"",
+            "case Preserved = \"preserved\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\Diagnostics\\IncludeSite": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(?string $file, int $startOffset, int $endOffset)",
+            "toArray(): array"
+        ],
+        "properties": [
+            "readonly ?string $file",
+            "readonly int $endOffset",
+            "readonly int $startOffset"
+        ]
+    },
+    "MarkupCarve\\Carve\\Diagnostics\\Severity": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Error = \"error\"",
+            "case Hint = \"hint\"",
+            "case Info = \"info\"",
+            "case Warning = \"warning\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
         ]
     },
     "MarkupCarve\\Carve\\Export\\AnsiExporter": {

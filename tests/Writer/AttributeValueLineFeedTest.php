@@ -24,8 +24,8 @@ final class AttributeValueLineFeedTest extends TestCase
                 static fn ($d): array => [
                     'code' => $d->code,
                     'path' => $d->path,
-                    'channel' => $d->channel,
-                    'severity' => $d->severity,
+                    'channel' => $d->channel->value,
+                    'severity' => $d->severity->value,
                 ],
                 $result->diagnostics,
             ),

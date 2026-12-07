@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Diagnostics\Confidence;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Fidelity;
+use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
  * carve-js `finishGfmAssessments` (carve#7059): an assessment stays `preserved` only when the imported tree holds as
@@ -133,10 +137,10 @@ final class GfmAssessmentFinish
                 ? $this->template($type, $degraded[$index] ?? null, $entry['denied'] ?? false)
                 : $templates[$type] ??= $this->template($type, null, false);
             $out[] = new Diagnostic(
-                $template[0],
-                $template[1],
-                'import-assessment',
-                $template[2],
+                $template->code,
+                $template->severity,
+                Channel::ImportAssessment,
+                $template->message,
                 null,
                 -1,
                 -1,
@@ -144,8 +148,8 @@ final class GfmAssessmentFinish
                 $type,
                 null,
                 $entry['line'],
-                $template[3],
-                $template[4],
+                $template->fidelity,
+                $template->confidence,
             );
         }
 
@@ -156,21 +160,22 @@ final class GfmAssessmentFinish
      * @param string $type
      * @param string|null $degraded Why the tree leaves the construct unconfirmed.
      * @param bool $denied A definition whose destination is denied.
-     *
-     * @return array{string, string, string, string, string} Code, severity, message, fidelity and confidence.
      */
-    private function template(string $type, ?string $degraded, bool $denied): array
+    private function template(string $type, ?string $degraded, bool $denied): AssessmentTemplate
     {
         $code = $this->codes[$type] ??= 'markdown-' . strtolower((string)preg_replace('/[A-Z]/', '-$0', $type));
         if ($degraded !== null) {
-            return [$code, 'warning', $degraded, 'degraded', 'inferred'];
+            return new AssessmentTemplate($code, Severity::Warning, $degraded, Fidelity::Degraded, Confidence::Inferred);
         }
         if ($type === 'definition' && $denied) {
-            return [$code, 'warning', 'Denied URL scheme in reference definition', 'dropped', 'exact'];
-        }
-        $fidelity = $type === 'autolink' || $type === 'literalAutolink' || $type === 'definition' ? 'normalized' : 'preserved';
+            $message = 'Denied URL scheme in reference definition';
 
-        return [$code, 'info', $type . ' assessed during GFM import', $fidelity, 'exact'];
+            return new AssessmentTemplate($code, Severity::Warning, $message, Fidelity::Dropped, Confidence::Exact);
+        }
+        $normalized = $type === 'autolink' || $type === 'literalAutolink' || $type === 'definition';
+        $fidelity = $normalized ? Fidelity::Normalized : Fidelity::Preserved;
+
+        return new AssessmentTemplate($code, Severity::Info, $type . ' assessed during GFM import', $fidelity, Confidence::Exact);
     }
 
     /**

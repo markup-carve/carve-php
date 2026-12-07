@@ -52,7 +52,7 @@ final class DjotWhitespaceLoss7228Test extends TestCase
         $this->assertCount(1, $found);
         $this->assertSame(
             [$message, 'hint', 'render-loss', 'djot'],
-            [$found[0]->message, $found[0]->severity, $found[0]->channel, $found[0]->foreignType],
+            [$found[0]->message, $found[0]->severity->value, $found[0]->channel->value, $found[0]->foreignType],
         );
     }
 

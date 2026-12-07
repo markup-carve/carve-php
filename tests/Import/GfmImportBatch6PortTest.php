@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -185,10 +187,13 @@ final class GfmImportBatch6PortTest extends TestCase
         $this->assertSame("`<a href=\"foo\nbar\">`{=html}\n", $result->source);
         $trimmed = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code === 'raw-span-whitespace-trimmed'));
         $this->assertCount(1, $trimmed);
-        $this->assertSame(['warning', 'render-loss', 'htmlText'], [$trimmed[0]->severity, $trimmed[0]->channel, $trimmed[0]->foreignType]);
+        $this->assertSame(
+            [Severity::Warning, Channel::RenderLoss, 'htmlText'],
+            [$trimmed[0]->severity, $trimmed[0]->channel, $trimmed[0]->foreignType],
+        );
         $strict = Carve::importDocument("<a href=\"foo  \nbar\">\n", ...Opts::import(['from' => 'gfm', 'strictLosses' => true]));
         $strictTrimmed = array_filter($strict->diagnostics, static fn ($d): bool => $d->code === 'raw-span-whitespace-trimmed');
-        $this->assertSame(['error'], array_values(array_map(static fn ($d): string => $d->severity, $strictTrimmed)));
+        $this->assertSame(['error'], array_values(array_map(static fn ($d): string => $d->severity->value, $strictTrimmed)));
         $this->assertSame("x `<a href=\"foo  bar\">`{=html} y\n", $this->gfm("x <a href=\"foo  bar\"> y\n"));
         for ($i = 0; $i < 500; $i++) {
             $pad = str_repeat(' ', 1 + $i % 3) . ($i % 2 === 0 ? '' : "\t");

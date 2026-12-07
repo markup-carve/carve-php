@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
  * What one run of the writer holds: the lines written so far, the pending marker lead of the next line (C2-W-027), the
@@ -318,7 +320,8 @@ final class State
 
     public function refuseRepair(string $path): void
     {
-        $this->losses[] = new Diagnostic('writer-refused', 'warning', 'render-loss', 'Writer repair stopped for this block group', $path);
+        $message = 'Writer repair stopped for this block group';
+        $this->losses[] = new Diagnostic('writer-refused', Severity::Warning, Channel::RenderLoss, $message, $path);
     }
 
     /**
@@ -358,7 +361,7 @@ final class State
             ? "Carve source cannot spell a $type node here"
             : "Carve source cannot spell the $field field of a $type node here";
         $code = $field === null ? 'structure-unspellable' : 'field-unspellable';
-        $this->losses[] = new Diagnostic($code, 'warning', 'render-loss', $message, $where);
+        $this->losses[] = new Diagnostic($code, Severity::Warning, Channel::RenderLoss, $message, $where);
     }
 
     /**
@@ -372,8 +375,8 @@ final class State
     {
         $this->losses[] = new Diagnostic(
             'image-alt-unknown',
-            'warning',
-            'render-loss',
+            Severity::Warning,
+            Channel::RenderLoss,
             'Carve source cannot spell an unknown alt text; the image is written with an empty one',
             $path,
         );
@@ -390,8 +393,8 @@ final class State
     {
         $this->losses[] = new Diagnostic(
             'image-src-unknown',
-            'warning',
-            'render-loss',
+            Severity::Warning,
+            Channel::RenderLoss,
             'Carve source cannot spell an image without a destination; the image is written with an empty one',
             $path,
         );

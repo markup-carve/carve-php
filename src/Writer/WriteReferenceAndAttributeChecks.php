@@ -6,7 +6,9 @@ namespace MarkupCarve\Carve\Writer;
 
 use Closure;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -666,8 +668,8 @@ trait WriteReferenceAndAttributeChecks
                 ) {
                     $losses[] = new Diagnostic(
                         'field-unspellable',
-                        'warning',
-                        'render-loss',
+                        Severity::Warning,
+                        Channel::RenderLoss,
                         'Carve source cannot spell an attribute value with a line feed',
                         $path . '/attrs/keyValues/' . $at . '/1',
                     );

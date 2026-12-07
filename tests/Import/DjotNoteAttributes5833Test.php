@@ -25,7 +25,7 @@ final class DjotNoteAttributes5833Test extends TestCase
         self::assertSame([['import-attribute-dropped', 10, 14]], $losses);
         $dropped = static fn (Diagnostic $d): bool => $d->code === 'import-attribute-dropped';
         $entry = array_values(array_filter($result->diagnostics, $dropped))[0];
-        self::assertSame('render-loss', $entry->channel);
+        self::assertSame('render-loss', $entry->channel->value);
         self::assertSame('footnote', $entry->foreignType);
         self::assertSame('Carve cannot represent attributes on a footnote definition; they were dropped.', $entry->message);
     }

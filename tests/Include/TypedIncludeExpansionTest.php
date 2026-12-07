@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\IncludeSite;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\Includes;
 use MarkupCarve\Carve\Generated\Options;
@@ -84,7 +85,7 @@ final class TypedIncludeExpansionTest extends TestCase
         self::assertCount(1, $result->diagnostics);
         self::assertSame('include-heading-clamp', $result->diagnostics[0]->code);
         self::assertSame('a.crv', $result->diagnostics[0]->file);
-        self::assertSame([['range' => ['startOffset' => 0, 'endOffset' => 20]]], $result->diagnostics[0]->includedBy);
+        self::assertEquals([new IncludeSite(null, 0, 20)], $result->diagnostics[0]->includedBy);
     }
 
     public function testADuplicateIdAfterAByteOrderMarkRangesInTheFile(): void

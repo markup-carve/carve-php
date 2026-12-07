@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ReplayedViewTransform;
@@ -210,8 +211,8 @@ final class ReadonlyTransforms
             } catch (Throwable) {
                 $entries[] = new Diagnostic(
                     'extension-transform-failed',
-                    'warning',
-                    Channel::RenderLoss->value,
+                    Severity::Warning,
+                    Channel::RenderLoss,
                     'Document transform failed: ' . $transform->name . '.',
                     '',
                 );

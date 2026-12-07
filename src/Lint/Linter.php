@@ -243,7 +243,7 @@ final class Linter
         // A refused extension transform is a render loss, not a lint finding (carve-js lints the same way).
         $parseDiagnostics = array_values(array_filter(
             $parsed->diagnostics,
-            static fn (Diagnostic $d): bool => $d->channel !== Channel::RenderLoss->value,
+            static fn (Diagnostic $d): bool => $d->channel !== Channel::RenderLoss,
         ));
         $document = $parsed->tree;
         $options['upgrade'] = ($options['upgrade'] ?? false) === true || self::declaresBelow02($document);

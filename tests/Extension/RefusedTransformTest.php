@@ -55,7 +55,7 @@ final class RefusedTransformTest extends TestCase
         $source = "A :product[x y] b.\n";
         $options = ['extensions' => self::productWithQualifiedFallback()];
         $parsed = Carve::parseWithDiagnostics($source, Opts::of($options));
-        $codes = array_map(static fn (Diagnostic $d): string => $d->code . ' ' . $d->channel . ' ' . $d->path, $parsed->diagnostics);
+        $codes = array_map(static fn (Diagnostic $d): string => $d->code . ' ' . $d->channel->value . ' ' . $d->path, $parsed->diagnostics);
 
         self::assertSame(['extension-fallback-rendered render-loss /children/0/children/1'], $codes);
         $read = Carve::decodeTree(Carve::toJson($source, Opts::of($options)), ...Opts::tree($options));

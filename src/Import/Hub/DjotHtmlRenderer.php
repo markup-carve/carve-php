@@ -16,7 +16,9 @@ use Djot\Node\Inline\RawInline;
 use Djot\Node\Inline\Superscript;
 use Djot\Node\Node;
 use Djot\Renderer\HtmlRenderer;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\ReferenceKeys;
 
@@ -315,7 +317,13 @@ final class DjotHtmlRenderer extends HtmlRenderer
     private function reportLoss(string $message): void
     {
         if ($this->sink !== null) {
-            $this->sink->losses[] = new Diagnostic('structure-unspellable', 'warning', 'render-loss', $message, foreignType: 'djot');
+            $this->sink->losses[] = new Diagnostic(
+                'structure-unspellable',
+                Severity::Warning,
+                Channel::RenderLoss,
+                $message,
+                foreignType: 'djot',
+            );
         }
     }
 

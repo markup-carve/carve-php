@@ -30,7 +30,7 @@ final class DjotEmptyHeadingReferences7304Test extends TestCase
         self::assertCount(1, $result->diagnostics);
         self::assertSame(
             ['structure-unspellable', 'render-loss', $message],
-            [$result->diagnostics[0]->code, $result->diagnostics[0]->channel, $result->diagnostics[0]->message],
+            [$result->diagnostics[0]->code, $result->diagnostics[0]->channel->value, $result->diagnostics[0]->message],
         );
         self::assertStringContainsString('<h1>', Carve::render($result->source));
     }

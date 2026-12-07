@@ -75,8 +75,8 @@ final class Findings
             }
             $out[] = new Diagnostic(
                 $code,
-                $severity,
-                $channel,
+                Severity::from($severity),
+                Channel::from($channel),
                 $message ?? Message::fill($code),
                 $path,
                 $start,
@@ -94,11 +94,11 @@ final class Findings
      *
      * @param \MarkupCarve\Carve\Node $doc
      *
-     * @return \SplObjectStorage<\MarkupCarve\Carve\Node, array<array{file?: string, range: array{startOffset: int, endOffset: int}}>>
+     * @return \SplObjectStorage<\MarkupCarve\Carve\Node, array<\MarkupCarve\Carve\Diagnostics\IncludeSite>>
      */
     public static function chains(Node $doc): SplObjectStorage
     {
-        /** @var \SplObjectStorage<\MarkupCarve\Carve\Node, array<array{file?: string, range: array{startOffset: int, endOffset: int}}>> $chains */
+        /** @var \SplObjectStorage<\MarkupCarve\Carve\Node, array<\MarkupCarve\Carve\Diagnostics\IncludeSite>> $chains */
         $chains = new SplObjectStorage();
         $stack = [[$doc, []]];
         while ($stack !== []) {
@@ -131,14 +131,10 @@ final class Findings
 
     /**
      * One include site of `includedBy`: the file the include node is in, absent for the top-level document, and its range.
-     *
-     * @return array{file?: string, range: array{startOffset: int, endOffset: int}}
      */
-    public static function site(?string $file, int $start, int $end): array
+    public static function site(?string $file, int $start, int $end): IncludeSite
     {
-        $range = ['startOffset' => $start, 'endOffset' => $end];
-
-        return $file === null ? ['range' => $range] : ['file' => $file, 'range' => $range];
+        return new IncludeSite($file, $start, $end);
     }
 
     /**

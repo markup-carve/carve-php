@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -41,7 +42,8 @@ final class DisplayMathLineBreak7183Test extends TestCase
         $result = Carve::importDocument($input, ...Opts::import(self::options($from)));
 
         $this->assertSame("\$\$`a\nb`\n", $result->source);
-        $this->assertSame([], array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->channel === 'render-loss')));
+        $losses = array_filter($result->diagnostics, static fn ($d): bool => $d->channel === Channel::RenderLoss);
+        $this->assertSame([], array_values($losses));
         $paragraph = $result->document['children'][0];
         $this->assertSame('paragraph', $paragraph['type']);
         $this->assertArrayNotHasKey('role', $paragraph);

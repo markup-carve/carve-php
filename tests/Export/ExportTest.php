@@ -63,8 +63,8 @@ final class ExportTest extends TestCase
         $result = (new MarkdownExporter())->export(Carve::parse("::: x\nz\n:::\n"));
         $this->assertSame("z\n", $result->output);
         $this->assertSame(['markdown-container-flattened'], $result->codes());
-        $this->assertSame('render-loss', $result->diagnostics[0]->channel);
-        $this->assertSame('warning', $result->diagnostics[0]->severity);
+        $this->assertSame('render-loss', $result->diagnostics[0]->channel->value);
+        $this->assertSame('warning', $result->diagnostics[0]->severity->value);
         $this->assertSame('/children/0', $result->diagnostics[0]->path);
     }
 

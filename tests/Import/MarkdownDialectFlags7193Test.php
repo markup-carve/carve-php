@@ -135,8 +135,8 @@ final class MarkdownDialectFlags7193Test extends TestCase
                 ['markdown-paragraph', 'markdown-link', 'import-destination-denied'],
                 $result->codes(),
             );
-            self::assertSame('degraded', $result->diagnostics[0]->fidelity);
-            self::assertSame('degraded', $result->diagnostics[1]->fidelity);
+            self::assertSame('degraded', $result->diagnostics[0]->fidelity?->value);
+            self::assertSame('degraded', $result->diagnostics[1]->fidelity?->value);
             self::assertSame(1, $result->diagnostics[1]->sourceLine);
         }
     }

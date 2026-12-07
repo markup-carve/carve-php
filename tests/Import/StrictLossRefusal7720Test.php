@@ -48,7 +48,7 @@ final class StrictLossRefusal7720Test extends TestCase
         } catch (RenderError $error) {
             $this->assertSame($codes, array_map(static fn ($d): string => $d->code, $error->diagnostics));
             foreach ($error->diagnostics as $diagnostic) {
-                $this->assertSame('error', $diagnostic->severity);
+                $this->assertSame('error', $diagnostic->severity->value);
             }
         }
     }
@@ -79,6 +79,6 @@ final class StrictLossRefusal7720Test extends TestCase
     public function testAHubFormatKeepsTheErrorSeverityResult(): void
     {
         $result = Carve::importDocument("[a](javascript:x)\n", ...Opts::import(['from' => 'markdown', 'strictLosses' => true]));
-        $this->assertSame('error', $result->diagnostics[0]->severity);
+        $this->assertSame('error', $result->diagnostics[0]->severity->value);
     }
 }
