@@ -32,8 +32,11 @@ final class SemanticNameFix
      */
     private array $brackets = [];
 
+    private SemanticNameForm $names;
+
     public function __construct(private string $source)
     {
+        $this->names = new SemanticNameForm();
         foreach ((new NodeWalker(Carve::parse($source)))->walk() as $node) {
             if ($node instanceof Link && $node->refForm !== null && $node->href === null) {
                 $this->mark($node);
@@ -72,7 +75,7 @@ final class SemanticNameFix
         foreach ($parent->children as $index => $child) {
             $next = $parent->children[$index + 1] ?? null;
             if (
-                !$child instanceof Text || !$next instanceof InlineExtension || !SemanticNameForm::isName($next->name)
+                !$child instanceof Text || !$next instanceof InlineExtension || !$this->names->isName($next->name)
                 || $child->pos === null || $next->pos === null
                 || $child->pos->endOffset !== $next->pos->startOffset
                 || ($this->source[$child->pos->endOffset - 1] ?? '') !== ']'
@@ -150,14 +153,14 @@ final class SemanticNameFix
             if ($block === '{}') {
                 $detached = true;
             }
-            $output .= ($detached ? '\\' : '') . ($detached ? $block : self::renameKeys($block));
+            $output .= ($detached ? '\\' : '') . ($detached ? $block : $this->renameKeys($block));
             $at = $next;
         }
 
         return [$at, $output];
     }
 
-    private static function renameKeys(string $block): string
+    private function renameKeys(string $block): string
     {
         $out = '';
         $quote = '';

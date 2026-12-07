@@ -21,14 +21,14 @@ final class SemanticNameForm
      */
     private const NAMES = ['abbr' => true, 'time' => true, 'kbd' => true, 'samp' => true, 'var' => true, 'dfn' => true];
 
-    public static function isName(string $name): bool
+    public function isName(string $name): bool
     {
         return isset(self::NAMES[$name]);
     }
 
-    public static function check(Node $node, string $path, Context $context): void
+    public function check(Node $node, string $path, Context $context): void
     {
-        if (!$node instanceof InlineExtension || !self::isName($node->name)) {
+        if (!$node instanceof InlineExtension || !$this->isName($node->name)) {
             return;
         }
         $range = Support::bounds($node);

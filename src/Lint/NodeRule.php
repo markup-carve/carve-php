@@ -64,7 +64,7 @@ enum NodeRule: string
             self::CommentInLabel => NodeRulesB::commentInLabel($node, $path, $c),
             self::BracedSpanAsText => NodeRulesB::bracedSpanAsText($node, $path, $c),
             self::NonDescriptiveLink => NodeRulesB::nonDescriptiveLink($node, $path, $c),
-            self::DeprecatedSemanticName => SemanticNameForm::check($node, $path, $c),
+            self::DeprecatedSemanticName => (new SemanticNameForm())->check($node, $path, $c),
         };
     }
 }
