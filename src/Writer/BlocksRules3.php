@@ -396,7 +396,7 @@ trait BlocksRules3
             $node = $read->childList($node)[0] ?? null;
         }
 
-        $isParagraph = is_array($node) && $read->is($node, NodeType::Paragraph);
+        $isParagraph = $read->is($node, NodeType::Paragraph);
 
         return $isParagraph && TreeEquality::equal($read->children($node) ?? [], $children);
     }

@@ -259,7 +259,7 @@ trait InlineRules8
     {
         $tail = $this->textTail($node);
 
-        return $tail !== null && $this->holdsMark([['type' => NodeType::Text, 'value' => $tail]], $mark, $words);
+        return $tail !== null && $this->holdsMark([$this->read->text($tail)], $mark, $words);
     }
 
     /**

@@ -20,6 +20,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 final class NodeRead
 {
     use NodeReadBlocks;
+    use NodeReadEdit;
     use NodeReadInline;
     use NodeReadPlan;
     use NodeReadTables;

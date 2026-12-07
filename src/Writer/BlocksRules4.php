@@ -426,25 +426,24 @@ trait BlocksRules4
         $marker = '{$' . ($read->name($node) ?? '') . ($block === '' ? '' : ' ' . substr($block, 1, -1)) . '}: ';
         $children = $read->childList($node);
         $broken = false;
-        $node['children'] = $this->spacedBreaks($children, $broken);
+        $node = $read->withChildren($node, $this->spacedBreaks($children, $broken));
         if ($broken) {
             $this->w->lose($path, 'snippet_definition', null);
         }
-        unset($node['attrs'], $node['lang'], $node['dir']);
+        $node = $read->without($node, 'attrs', 'lang', 'dir');
         // C2-B-236: the value keeps the spaces behind the one space of the marker, which go on the marker line as written.
         $spaced = $read->childList($node);
         $first = $spaced[0] ?? null;
-        $value = is_array($first) && $read->is($first, NodeType::Text) ? $read->value($first) : '';
+        $value = $read->is($first, NodeType::Text) ? $read->value($first) : '';
         $lead = strspn($value, " \t");
-        if ($lead > 0 && ($lead < strlen($value) || count($spaced) > 1)) {
+        if ($first !== null && $lead > 0 && ($lead < strlen($value) || count($spaced) > 1)) {
             $marker .= substr($value, 0, $lead);
             if ($lead < strlen($value)) {
-                $first['value'] = substr($value, $lead);
-                $spaced[0] = $first;
+                $spaced[0] = $read->withValue($first, substr($value, $lead));
             } else {
                 array_shift($spaced);
             }
-            $node['children'] = $spaced;
+            $node = $read->withChildren($node, $spaced);
         }
         $this->textLeaf($node, $path, $prefix, $marker, '');
     }
@@ -452,26 +451,24 @@ trait BlocksRules4
     /**
      * The inline nodes with every line break, in any slot, as one space.
      *
-     * @param array<mixed> $nodes
+     * @param array<\MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param bool $broken Set when a break was replaced.
      *
-     * @return array<mixed>
+     * @return array<\MarkupCarve\Carve\Ast\Node|array<mixed>>
      */
     private function spacedBreaks(array $nodes, bool &$broken): array
     {
+        $read = $this->w->read;
         foreach ($nodes as $at => $node) {
-            if (!is_array($node)) {
-                continue;
-            }
-            if ($this->w->read->isAny($node, [NodeType::SoftBreak, NodeType::HardBreak])) {
-                $nodes[$at] = ['type' => NodeType::Text, 'value' => ' '];
+            if ($read->isAny($node, [NodeType::SoftBreak, NodeType::HardBreak])) {
+                $nodes[$at] = $read->text(' ');
                 $broken = true;
 
                 continue;
             }
-            foreach ($node as $key => $value) {
-                if ($key !== 'attrs' && $key !== 'data' && is_array($value) && array_is_list($value) && is_array($value[0] ?? null)) {
-                    $node[$key] = $this->spacedBreaks($value, $broken);
+            foreach ($read->nodeLists($node) as $key => $value) {
+                if ($value !== []) {
+                    $node = $read->with($node, [$key => $this->spacedBreaks($value, $broken)]);
                 }
             }
             $nodes[$at] = $node;
@@ -501,7 +498,7 @@ trait BlocksRules4
         $children = $read->childList($node);
         $first = $children[0] ?? null;
         // A footnote still takes its first description list behind its full marker-line lead.
-        if (!$read->is($node, NodeType::ListItem) && is_array($first) && $read->is($first, NodeType::DefinitionList)) {
+        if (!$read->is($node, NodeType::ListItem) && $read->is($first, NodeType::DefinitionList)) {
             $width = mb_strlen($mark, 'UTF-8');
         }
         $priorOwner = $this->bodyOwner;

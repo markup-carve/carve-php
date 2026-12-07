@@ -294,7 +294,7 @@ trait RepairPlannerRules4
             return $value[$at - 1] === '^' && !isset($this->escapes[$parent . $i][$at - 1]);
         }
         $before = $siblings[$i - 1] ?? null;
-        $prior = is_array($before) && $this->nodeRead->is($before, NodeType::Text) && $this->nodeRead->string($before, 'value') !== null
+        $prior = $this->nodeRead->is($before, NodeType::Text) && $this->nodeRead->string($before, 'value') !== null
             ? $this->nodeRead->string($before, 'value') : '';
 
         return str_ends_with($prior, '^') && !isset($this->escapes[$parent . ($i - 1)][strlen($prior) - 1]);
@@ -471,7 +471,7 @@ trait RepairPlannerRules4
         $type = $nodeRead->kind($node);
         $first = self::childrenOf($nodeRead, $node)[0] ?? null;
         if (
-            ($type === NodeType::Link || $type === NodeType::Span) && is_array($first) && $nodeRead->is($first, NodeType::Text)
+            ($type === NodeType::Link || $type === NodeType::Span) && $nodeRead->is($first, NodeType::Text)
             && str_starts_with($nodeRead->value($first), '^')
         ) {
             return true;
@@ -573,7 +573,7 @@ trait RepairPlannerRules4
             $closer = is_array($prior) ? self::closer($this->nodeRead, $prior) : '';
             $value = is_array($text) ? $this->nodeRead->value($text) : '';
             if (
-                $closer !== '' && is_array($text) && $this->nodeRead->is($text, NodeType::Text)
+                $closer !== '' && $this->nodeRead->is($text, NodeType::Text)
                 && str_starts_with($value, $closer)
             ) {
                 $behind[$path][0] = true;

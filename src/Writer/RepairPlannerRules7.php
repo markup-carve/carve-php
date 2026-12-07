@@ -29,18 +29,18 @@ trait RepairPlannerRules7
         if ($children === [] || $type === null || !in_array($type->value, self::INLINE_CONTAINERS, true)) {
             return [];
         }
-        $word = ['type' => NodeType::Text, 'value' => 'x'];
+        $word = $this->nodeRead->text('x');
         $flat = [];
         $kept = [];
         foreach ($children as $index => $child) {
-            $break = is_array($child) && $this->nodeRead->is($child, NodeType::SoftBreak);
-            $flat[] = $break ? ['type' => NodeType::Text, 'value' => ' '] : $child;
+            $break = $this->nodeRead->is($child, NodeType::SoftBreak);
+            $flat[] = $break ? $this->nodeRead->text(' ') : $child;
             if (!$break) {
                 $kept[$index] = true;
             }
         }
         $all = array_fill_keys(array_keys($children), true);
-        $first = is_array($children[0]) ? $this->nodeRead->kind($children[0]) : null;
+        $first = $this->nodeRead->kind($children[0]);
         $variants = [[[$word, ...$children], 1, $all], [[$word, ...$flat], 1, $kept]];
         if ($first !== NodeType::SoftBreak && $first !== NodeType::HardBreak) {
             array_unshift($variants, [$children, 0, $all]);
@@ -70,7 +70,7 @@ trait RepairPlannerRules7
         $prefix = $path . '/children/';
         $inside = '/children/0/children/';
         $probe = new self(
-            ['type' => NodeType::Document, 'children' => [['type' => NodeType::Paragraph, 'children' => $inlines]]],
+            $this->nodeRead->document([$this->nodeRead->paragraph($inlines)]),
             null,
             $this->options,
         );

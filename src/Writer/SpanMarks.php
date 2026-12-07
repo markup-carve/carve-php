@@ -73,16 +73,6 @@ final class SpanMarks
     }
 
     /**
-     * @param string $span
-     *
-     * @return array<mixed>
-     */
-    private static function mark(string $span): array
-    {
-        return ['type' => NodeType::TableCell, 'header' => false, 'span' => $span, 'children' => []];
-    }
-
-    /**
      * The cells of each row of one group with the marks of its counts, by the column counting of C2-B-172.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
@@ -182,7 +172,7 @@ final class SpanMarks
         }
         $missing = $colspan - 1 - self::markedColumns($read, $cells, $n, $colspan);
         for ($k = 0; $k < $missing; $k++) {
-            $out[] = [self::mark('colspan'), $at];
+            $out[] = [$read->spanMark('colspan'), $at];
         }
 
         return $missing;
@@ -234,7 +224,7 @@ final class SpanMarks
             [$at, , $width] = $pending[$column];
             // A `^` below a cell of more than one column joins nothing, so that row span stays unspelled.
             if ($width === 1) {
-                $out[] = [self::mark('rowspan'), $at];
+                $out[] = [$read->spanMark('rowspan'), $at];
                 $added = true;
             } elseif (!in_array($at, $unspelled, true)) {
                 $unspelled[] = $at;

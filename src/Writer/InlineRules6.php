@@ -91,8 +91,8 @@ trait InlineRules6
         }
         $first = $children[0];
         $last = $children[count($children) - 1];
-        $head = is_array($first) && $this->read->is($first, NodeType::Text) ? $this->read->value($first) : '';
-        $tail = is_array($last) && $this->read->is($last, NodeType::Text) ? $this->read->value($last) : '';
+        $head = $this->read->is($first, NodeType::Text) ? $this->read->value($first) : '';
+        $tail = $this->read->is($last, NodeType::Text) ? $this->read->value($last) : '';
         if ($head !== '') {
             $code = Chars::at($head, 0);
             if ($head[0] === $mark || Chars::isSpace($code) || Chars::isGlue($code)) {

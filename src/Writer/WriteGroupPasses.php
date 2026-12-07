@@ -222,8 +222,7 @@ trait WriteGroupPasses
                 continue;
             }
             $text = substr($bare, $start, $end - $start);
-            $sub = $tree;
-            $sub['children'] = array_slice($children, $first, $last - $first + 1);
+            $sub = $this->nodeRead->withChildren($tree, array_slice($children, $first, $last - $first + 1));
             $subLayout = $this->remapRange($layout, $index, $first, $last);
             $subSeed = [];
             for ($i = $first; $i <= $last; $i++) {

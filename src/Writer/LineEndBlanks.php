@@ -223,7 +223,7 @@ final class LineEndBlanks
         if ($trimmed === null) {
             return null;
         }
-        $table['children'] = $trimmed;
+        $table = $this->read->withChildren($table, $trimmed);
         if (TableWriter::writesDelimited($table, $format, $spans)) {
             return null;
         }

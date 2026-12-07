@@ -106,7 +106,7 @@ trait BlocksRules1
                 $next = $nodes[$at + 1] ?? null;
                 $this->markFenceBeforeComment($node, $path . '/' . $at, is_array($next) ? $next : null);
                 $written = count($this->w->lines);
-                $this->w->afterDescriptions = is_array($before) && $read->is($before, NodeType::DefinitionList);
+                $this->w->afterDescriptions = $read->is($before, NodeType::DefinitionList);
                 if ($read->isAny($node, self::KINDS_CODE_BLOCK_BLOCK_EXTENSION) && $this->hasCaption($node)) {
                     $at = $this->captionedCode($nodes, $at, $path, $prefix);
                 } else {

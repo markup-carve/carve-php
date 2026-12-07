@@ -135,7 +135,7 @@ final class FlatSlots
         if ($children === null) {
             return null;
         }
-        $flat->tree['children'] = $children;
+        $flat->tree = $nodeRead->withChildren($tree, $children);
 
         return $flat;
     }
@@ -388,7 +388,7 @@ final class FlatSlots
         $blocks = self::nodes($this->nodeRead->children($slot));
         $inCell = $this->nodeRead->is($slot, NodeType::TableCell);
         $content = self::trimmed($this->asParsed($this->flattened($slot, $blocks, $path, $inCell), $inCell));
-        $slot['children'] = [];
+        $slot = $this->nodeRead->withChildren($slot, []);
         if (!$inCell) {
             $content = $this->captionContent($content);
         }
@@ -397,8 +397,8 @@ final class FlatSlots
         }
         $at = $path . '/children/0';
         $this->origins[$at] = $inCell ? $path : $at;
-        $paragraph = ['type' => $inCell ? NodeType::CellParagraph : NodeType::Paragraph, 'children' => $this->placed($content, $at)];
-        $slot['children'][] = $paragraph;
+        $paragraph = $this->nodeRead->paragraph($this->placed($content, $at), $inCell);
+        $slot = $this->nodeRead->withChildren($slot, [$paragraph]);
         if (!$inCell && count($blocks) === 1 && !$this->nodeRead->is($blocks[0], NodeType::Paragraph)) {
             $sole = self::soleParagraph($this->nodeRead, $blocks[0], $at);
             if ($sole !== null) {
@@ -419,7 +419,7 @@ final class FlatSlots
     private function captionContent(array $content): array
     {
         foreach ($content as $item) {
-            if (!self::isBlank($this->nodeRead, $item->isMadeText() ? ['type' => NodeType::Text, 'value' => $item->value] : $item->node)) {
+            if (!self::isBlank($this->nodeRead, $item->isMadeText() ? $this->nodeRead->text($item->value) : $item->node)) {
                 return $content;
             }
         }
@@ -561,7 +561,7 @@ final class FlatSlots
         $value = (string)preg_replace('/^ | $/D', '', $value);
 
         return $nodeRead->is($node, NodeType::CodeBlock) ? [SlotInline::text($value)]
-            : [new SlotInline(['type' => NodeType::RawInline, 'format' => $node['format'] ?? '', 'value' => $value], $path)];
+            : [new SlotInline(['type' => NodeType::RawInline, 'format' => $nodeRead->str($node, 'format'), 'value' => $value], $path)];
     }
 
     /**
@@ -689,9 +689,9 @@ final class FlatSlots
         foreach ($items as $at => $item) {
             $here = $path . '/children/' . $at;
             $this->origins[$here] = $item->path;
-            $node = $item->isMadeText() ? ['type' => NodeType::Text, 'value' => $item->value] : $item->node;
+            $node = $item->isMadeText() ? $this->nodeRead->text($item->value) : $item->node;
             if ($item->children !== null) {
-                $node['children'] = $this->placed($item->children, $here);
+                $node = $this->nodeRead->withChildren($node, $this->placed($item->children, $here));
             }
             $nodes[] = $node;
         }

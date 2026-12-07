@@ -513,10 +513,8 @@ trait WriteLossAudit
         $type = Kinds::of($expected);
         $name = $type->value ?? '';
         $kept = $this->keptChildren($expected, $path, $lost);
-        $pruned = $expected;
-        if (isset($pruned['children'])) {
-            $pruned['children'] = array_values($kept);
-        }
+        $pruned = $this->nodeRead->children($expected) === null ? $expected
+            : $this->nodeRead->withChildren($expected, array_values($kept));
         if ($read !== null && TreeEquality::equal($pruned, $read)) {
             return;
         }

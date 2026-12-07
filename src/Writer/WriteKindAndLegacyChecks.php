@@ -296,7 +296,7 @@ trait WriteKindAndLegacyChecks
         if (
             $parsed !== null && $this->simpleBracedSource($parsed) && $result->diagnostics === []
             && is_array($children) && count($children) === 1
-            && is_array($children[0]) && $this->nodeRead->is($children[0], NodeType::Paragraph)
+            && $this->nodeRead->is($children[0], NodeType::Paragraph)
             && $this->onlyAddedBraceEscapes($parsed, $result->source)
         ) {
             // The local planner added only backslashes to text braces before braced-only marks. Bare ^ and ,

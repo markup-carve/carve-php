@@ -188,15 +188,14 @@ trait WriteUnspelledGroupChecks
         $kept = [];
         foreach ($checked as [$first, $last]) {
             $blocks = array_slice($children, $first, $last - $first + 1);
-            if (Text::treePairOpeners(['type' => NodeType::Document, 'children' => $blocks], []) !== []) {
+            if (Text::treePairOpeners($this->nodeRead->document($blocks), []) !== []) {
                 continue;
             }
             for ($i = $first; $i <= $last; $i++) {
                 $block = is_array($children[$i]) ? $children[$i] : [];
-                $print = RepairPlanner::readPrints([
-                    'type' => NodeType::Document,
-                    'children' => [isset($lost[$i]) ? $this->lostContentRead($block) : $block],
-                ])[1]['/children/0'] ?? null;
+                $print = RepairPlanner::readPrints(
+                    $this->nodeRead->document([isset($lost[$i]) ? $this->lostContentRead($block) : $block]),
+                )[1]['/children/0'] ?? null;
                 if ($print === null || $print !== ($readParts['/children/' . $i] ?? null)) {
                     continue 2;
                 }
@@ -452,7 +451,7 @@ trait WriteUnspelledGroupChecks
             if ($value !== null) {
                 if ($text !== null) {
                     $value = $textValue . $value;
-                    $inline['value'] = $value;
+                    $inline = $this->nodeRead->withValue($inline, $value);
                 }
                 $text = $inline;
                 $textValue = $value;
@@ -468,9 +467,8 @@ trait WriteUnspelledGroupChecks
         if ($text !== null) {
             $joined[] = $text;
         }
-        $node['children'] = $joined;
 
-        return $node;
+        return $this->nodeRead->withChildren($node, $joined);
     }
 
     /**
@@ -498,8 +496,8 @@ trait WriteUnspelledGroupChecks
             $parts = $this->contentParts($child);
             $count = count($parts);
             for ($at = 0; $at + 1 < $count; $at += 2) {
-                array_push($inlines, ...$parts[$at], ...[['type' => NodeType::Text, 'value' => '(']], ...$parts[$at + 1]);
-                $inlines[] = ['type' => NodeType::Text, 'value' => ')'];
+                array_push($inlines, ...$parts[$at], ...[$this->nodeRead->text('(')], ...$parts[$at + 1]);
+                $inlines[] = $this->nodeRead->text(')');
             }
         }
 

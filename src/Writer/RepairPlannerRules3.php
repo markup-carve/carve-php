@@ -212,7 +212,7 @@ trait RepairPlannerRules3
         $children = self::childrenOf($this->nodeRead, $this->tree);
         $first = $children[0] ?? null;
 
-        return count($children) === 1 && ((is_array($first) && $this->nodeRead->is($first, NodeType::Paragraph)) || count($links) === 1);
+        return count($children) === 1 && (($this->nodeRead->is($first, NodeType::Paragraph)) || count($links) === 1);
     }
 
     /**
