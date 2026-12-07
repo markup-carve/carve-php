@@ -93,7 +93,8 @@ final class TreeReader
      */
     public static function read(string $json, array $options = []): Node
     {
-        $node = TreeDecoder::consume(self::check($json, $options));
+        $root = self::check($json, $options);
+        $node = TreeDecoder::consume($root);
         $node->layout['jsonByteLength'] = strlen($json);
 
         return $node;

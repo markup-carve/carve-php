@@ -40,24 +40,11 @@ final class TypedTree
     private const INT_MIN = -9.2233720368547758E18;
 
     /**
-     * @var string
-     */
-    private const NUL_ESCAPE = '\u0000';
-
-    /**
-     * @var string
-     */
-    /**
      * The values whose strings the engine reader kept as they are, NUL included.
      *
      * @var array<class-string, true>
      */
     private const RAW_STRING_OWNERS = [Attributes::class => true, Position::class => true];
-
-    /**
-     * @var string
-     */
-    private const MEMBER_COLON = ':';
 
     private const JSON_FLAGS = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION
         | JSON_THROW_ON_ERROR;
@@ -513,39 +500,11 @@ final class TypedTree
     private function jsonValue(mixed $value): string
     {
         $canonical = TreeEncoder::canonical($value);
-        if ($this->readsJson && str_contains($canonical, self::NUL_ESCAPE)) {
-            $canonical = $this->withoutNul($canonical);
+        if ($this->readsJson && str_contains($canonical, CanonicalNul::ESCAPE)) {
+            $canonical = (new CanonicalNul())->replaced($canonical);
         }
 
         return json_encode(json_decode($canonical, false, 4096, JSON_THROW_ON_ERROR), self::JSON_FLAGS);
-    }
-
-    /**
-     * Canonical JSON with each NUL in its string values as U+FFFD; member names, which a colon follows, keep theirs.
-     */
-    private function withoutNul(string $canonical): string
-    {
-        return (string)preg_replace_callback('/"(?:[^"\\\\]|\\\\.)*+"(:?)/s', $this->stringWithoutNul(...), $canonical);
-    }
-
-    /**
-     * @param array<string> $string A JSON string and the colon behind it, if any.
-     */
-    private function stringWithoutNul(array $string): string
-    {
-        if ($string[1] === self::MEMBER_COLON) {
-            return $string[0];
-        }
-
-        return (string)preg_replace_callback('/\\\\(?:u0000|.)/s', $this->escapeWithoutNul(...), $string[0]);
-    }
-
-    /**
-     * @param array<string> $escape
-     */
-    private function escapeWithoutNul(array $escape): string
-    {
-        return $escape[0] === self::NUL_ESCAPE ? "\u{FFFD}" : $escape[0];
     }
 
     /**
