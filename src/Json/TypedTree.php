@@ -381,7 +381,15 @@ final class TypedTree
             return array_map(static fn (mixed $entry): mixed => is_string($entry) ? self::utf8($entry) : $entry, $value);
         }
         // The children of an engine node arrive as readonly nodes; a copy of a long list would hold it twice.
-        if ($this->holdsOnlyNodes($value)) {
+        $nodes = $value !== [];
+        foreach ($value as $entry) {
+            if (!$entry instanceof TypedNode) {
+                $nodes = false;
+
+                break;
+            }
+        }
+        if ($nodes) {
             return $value;
         }
         $out = [];
@@ -392,20 +400,6 @@ final class TypedTree
         }
 
         return $out;
-    }
-
-    /**
-     * @param array<array-key, mixed> $value
-     */
-    private function holdsOnlyNodes(array $value): bool
-    {
-        foreach ($value as $entry) {
-            if (!$entry instanceof TypedNode) {
-                return false;
-            }
-        }
-
-        return $value !== [];
     }
 
     /**
