@@ -28,7 +28,11 @@ final class TypedRenderViewTest extends TestCase
     {
         $taken = 0;
         foreach (Corpus::clauseCases() + Corpus::examples() as $id => $case) {
-            if (!is_string($case['input'] ?? null) || isset($case['options']['extensions'])) {
+            // The rest is the tree as it is, which ReadonlyRenderViewTest compares.
+            if (
+                !is_string($case['input'] ?? null) || isset($case['options']['extensions'])
+                || (!str_contains($case['input'], '{{') && !isset($case['options']['headingShift']))
+            ) {
                 continue;
             }
             try {
@@ -57,7 +61,7 @@ final class TypedRenderViewTest extends TestCase
                 Expander::$testLimits = null;
             }
         }
-        self::assertGreaterThan(2400, $taken);
+        self::assertGreaterThan(180, $taken);
     }
 
     /**
