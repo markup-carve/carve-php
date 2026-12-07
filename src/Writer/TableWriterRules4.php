@@ -31,8 +31,8 @@ trait TableWriterRules4
             if (!is_array($node)) {
                 continue;
             }
-            $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
-            if ($type === NodeType::Text && str_contains(Inline::str($node, 'value'), "\n")) {
+            $type = $this->w->read->kind($node);
+            if ($type === NodeType::Text && str_contains($this->w->read->value($node), "\n")) {
                 $this->w->lose($at, 'text', 'value');
 
                 return;
@@ -42,7 +42,7 @@ trait TableWriterRules4
 
                 return;
             }
-            $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+            $children = $this->w->read->childList($node);
             for ($k = count($children) - 1; $k >= 0; $k--) {
                 $stack[] = [$children[$k] ?? null, $at . '/children/' . $k];
             }
@@ -88,11 +88,11 @@ trait TableWriterRules4
             ) {
                 return [];
             }
-            $target = self::nodeAt($cell, $path, $wrap['path']);
-            if ($target !== null && ($target['type'] ?? null) !== NodeType::Text) {
+            $target = $this->nodeAt($cell, $path, $wrap['path']);
+            if ($target !== null && !$this->w->read->is($target, NodeType::Text)) {
                 // C2-L-021: a wrap at the start of a node other than text, which stands first in the cell's content or
                 // behind text that ends in the joining space.
-                if ($wrap['offset'] !== 0 || isset($starts[$wrap['path']]) || !self::startsFragment($cell, $path, $wrap['path'])) {
+                if ($wrap['offset'] !== 0 || isset($starts[$wrap['path']]) || !$this->startsFragment($cell, $path, $wrap['path'])) {
                     return [];
                 }
                 $starts[$wrap['path']] = true;
@@ -110,7 +110,7 @@ trait TableWriterRules4
     }
 
     /**
-     * The node of `$cell` at the absolute `$at`, or null where it names none.
+     * The node of `$cell` at the absolute `$at`, a chain of `children` steps, or null where it names none.
      *
      * @param array<mixed> $cell
      * @param string $path The path of the cell.
@@ -118,14 +118,17 @@ trait TableWriterRules4
      *
      * @return array<mixed>|null
      */
-    private static function nodeAt(array $cell, string $path, string $at): ?array
+    private function nodeAt(array $cell, string $path, string $at): ?array
     {
         if (!str_starts_with($at, $path . '/')) {
             return null;
         }
+        $steps = explode('/', substr($at, strlen($path) + 1));
         $node = $cell;
-        foreach (explode('/', substr($at, strlen($path) + 1)) as $step) {
-            $node = $node[$step] ?? null;
+        $count = count($steps);
+        for ($k = 0; $k < $count; $k += 2) {
+            $index = $steps[$k + 1] ?? '';
+            $node = $steps[$k] === 'children' && ctype_digit($index) ? $this->w->read->childList($node)[(int)$index] ?? null : null;
             if (!is_array($node)) {
                 return null;
             }
@@ -141,7 +144,7 @@ trait TableWriterRules4
      *
      * @return bool
      */
-    private static function startsFragment(array $cell, string $path, string $at): bool
+    private function startsFragment(array $cell, string $path, string $at): bool
     {
         $lead = $path . '/children/0/children/';
         if (!str_starts_with($at, $lead) || !ctype_digit(substr($at, strlen($lead)))) {
@@ -151,141 +154,34 @@ trait TableWriterRules4
         if ($index === 0) {
             return true;
         }
-        $block = is_array($cell['children'] ?? null) ? $cell['children'][0] ?? null : null;
-        $before = is_array($block) && is_array($block['children'] ?? null) ? $block['children'][$index - 1] ?? null : null;
+        $before = $this->w->read->childList($this->w->read->childList($cell)[0] ?? null)[$index - 1] ?? null;
 
-        return is_array($before) && ($before['type'] ?? null) === NodeType::Text && str_ends_with(Inline::str($before, 'value'), ' ');
-    }
-
-    /**
-     * @param array{lead: string, segments: array<string>, tail: string} $line
-     *
-     * @return string
-     */
-    private static function joined(array $line): string
-    {
-        return $line['lead'] . implode('|', $line['segments']) . '|' . $line['tail'];
+        return $this->w->read->is($before, NodeType::Text) && str_ends_with($this->w->read->value($before), ' ');
     }
 
     /**
      * C2-W-118: with `alignTables` each segment is padded to the width of its column.
      *
-     * @param array<array{lead: string, segments: array<string>, tail: string}|string> $lines
+     * @param array<\MarkupCarve\Carve\Writer\TableLine|string> $lines
      *
-     * @return array<array{lead: string, segments: array<string>, tail: string}|string>
+     * @return array<\MarkupCarve\Carve\Writer\TableLine|string>
      */
     private static function aligned(array $lines): array
     {
         $widths = [];
         foreach ($lines as $line) {
-            if (!is_array($line)) {
-                continue;
-            }
-            foreach ($line['segments'] as $at => $segment) {
+            foreach ($line instanceof TableLine ? $line->segments : [] as $at => $segment) {
                 $widths[$at] = max($widths[$at] ?? 0, Width::of($segment));
             }
         }
+
         foreach ($lines as $l => $line) {
-            if (!is_array($line)) {
-                continue;
+            if ($line instanceof TableLine) {
+                $lines[$l] = $line->padded($widths);
             }
-            $segments = [];
-            foreach ($line['segments'] as $at => $segment) {
-                $segments[] = $segment . str_repeat(' ', $widths[$at] - Width::of($segment));
-            }
-            $line['segments'] = $segments;
-            $lines[$l] = $line;
         }
 
         return $lines;
-    }
-
-    /**
-     * C2-W-005: a cell text with a line break or with whitespace at an end needs the delimited form.
-     *
-     * @param array<mixed> $node
-     *
-     * @return bool
-     */
-    private static function pipeCannotSpell(array $node): bool
-    {
-        foreach (self::groups($node) as [, $rows]) {
-            foreach ($rows as $row) {
-                foreach (is_array($row['children'] ?? null) ? $row['children'] : [] as $cell) {
-                    $text = is_array($cell) ? self::plainCell($cell) : null;
-                    if ($text !== null && $text !== '' && (str_contains($text, "\n") || trim($text, " \t") !== $text)) {
-                        return true;
-                    }
-                }
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * C2-W-066: a delimited table needs cells of plain text, its head as its first rows and no spans.
-     *
-     * @param array<mixed> $node
-     *
-     * @return bool
-     */
-    private static function allowsDelimited(array $node): bool
-    {
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $group) {
-            if (is_array($group) && isset($group['attrs'])) {
-                return false;
-            }
-        }
-        foreach (self::groups($node) as [$type, $rows]) {
-            // C2-B-230: `body-header-rows` spells the leading header rows of a body.
-            $bodyHeaders = $type === 'table_body' ? self::leadingHeaderRows($rows) : 0;
-            foreach ($rows as $r => $row) {
-                if (isset($row['attrs'])) {
-                    return false;
-                }
-                $wanted = $type === 'table_head' || $r < $bodyHeaders;
-                foreach (is_array($row['children'] ?? null) ? $row['children'] : [] as $cell) {
-                    $header = is_array($cell) && ($cell['header'] ?? false) === true;
-                    if (!is_array($cell) || self::plainCell($cell) === null || $header !== $wanted) {
-                        return false;
-                    }
-                }
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * @param array<mixed> $cell
-     *
-     * @return string|null
-     */
-    private static function plainCell(array $cell): ?string
-    {
-        if (isset($cell['span']) || isset($cell['attrs']) || isset($cell['align']) || isset($cell['valign'])) {
-            return null;
-        }
-        $blocks = is_array($cell['children'] ?? null) ? $cell['children'] : [];
-        if ($blocks === []) {
-            return '';
-        }
-        if (count($blocks) !== 1 || !is_array($blocks[0]) || ($blocks[0]['type'] ?? null) !== NodeType::CellParagraph) {
-            return null;
-        }
-        $inlines = is_array($blocks[0]['children'] ?? null) ? $blocks[0]['children'] : [];
-        if ($inlines === []) {
-            return '';
-        }
-        if (
-            count($inlines) !== 1 || !is_array($inlines[0]) || ($inlines[0]['type'] ?? null) !== NodeType::Text
-            || isset($inlines[0]['attrs'])
-        ) {
-            return null;
-        }
-
-        return Inline::str($inlines[0], 'value');
     }
 
     /**
@@ -301,7 +197,7 @@ trait TableWriterRules4
      */
     private function delimited(array $node, string $path, string $prefix, string $format, bool $prewritten): void
     {
-        if (array_sum(self::rowCounts(self::groups($node))) === 0) {
+        if (array_sum($this->shape->rowCounts($this->shape->groups($node))) === 0) {
             $this->loseEmptyGroups($node, $path);
         }
         if (!$prewritten) {
@@ -309,13 +205,13 @@ trait TableWriterRules4
         }
         $separator = $format === 'tsv' ? "\t" : ',';
         $body = [];
-        $all = array_merge(...array_column(self::groups($node), 1));
+        $all = array_merge(...array_column($this->shape->groups($node), 1));
         $last = count($all) - 1;
         foreach ($all as $r => $row) {
-            $cells = is_array($row['children'] ?? null) ? $row['children'] : [];
+            $cells = $this->w->read->childList($row);
             $out = [];
             foreach ($cells as $cell) {
-                $value = is_array($cell) ? (self::plainCell($cell) ?? '') : '';
+                $value = is_array($cell) ? ($this->shape->plainCell($cell) ?? '') : '';
                 $quote = strpbrk($value, $separator . "\"\n\r") !== false || ($value === '' && count($cells) === 1 && $r === $last);
                 $out[] = $quote ? '"' . str_replace('"', '""', $value) . '"' : $value;
             }
