@@ -78,13 +78,21 @@ final class TypedNotes
      */
     private array $definitions = [];
 
+    private TypedResolution $resolution;
+
     /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
      * @param \MarkupCarve\Carve\Html\Typed\TypedHeadingIds|null $headingIds
      * @param bool $snippets The parse saw a snippet definition or use.
+     * @param \MarkupCarve\Carve\Html\Typed\TypedResolution|null $resolution The note numbers of a changed view.
      */
-    public function __construct(Document $doc, private readonly ?TypedHeadingIds $headingIds = null, bool $snippets = true)
-    {
+    public function __construct(
+        Document $doc,
+        private readonly ?TypedHeadingIds $headingIds = null,
+        bool $snippets = true,
+        ?TypedResolution $resolution = null,
+    ) {
+        $this->resolution = $resolution ?? new TypedResolution();
         foreach ($doc->children as $child) {
             if ($child instanceof Footnote) {
                 $this->definitions[$child->key] ??= $child;
@@ -200,12 +208,13 @@ final class TypedNotes
 
     private function noteOf(FootnoteRef|InlineFootnote $mark): void
     {
-        if ($mark->number === null) {
+        $number = $this->resolution->noteNumber($mark);
+        if ($number === null) {
             return;
         }
         $note = $mark instanceof InlineFootnote ? $mark : $this->definitions[$mark->key] ?? null;
         if ($note !== null) {
-            $this->notes[$mark->number] ??= $note;
+            $this->notes[$number] ??= $note;
         }
     }
 
@@ -236,7 +245,7 @@ final class TypedNotes
      */
     private function mark(FootnoteRef|InlineFootnote $mark): void
     {
-        $number = $mark->number;
+        $number = $this->resolution->noteNumber($mark);
         if ($number === null || !isset($this->notes[$number])) {
             return;
         }

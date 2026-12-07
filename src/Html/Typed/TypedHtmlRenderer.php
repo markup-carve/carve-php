@@ -104,7 +104,7 @@ final class TypedHtmlRenderer
      */
     private bool $strict = false;
 
-    private bool $transformed = false;
+    private TypedResolution $resolution;
 
     private TypedCodeBlocks $codeBlocks;
 
@@ -121,6 +121,7 @@ final class TypedHtmlRenderer
      */
     public function __construct(public readonly Options $o, private readonly bool $transformsRun = false)
     {
+        $this->resolution = new TypedResolution();
         $this->start();
     }
 
@@ -132,7 +133,7 @@ final class TypedHtmlRenderer
         $this->log = new RenderLog();
         $this->degrade = null;
         $this->aw = new AttrWriter($this->o, $this->log);
-        $this->inline = new TypedInlineRenderer($this->o, $this->aw, $this->log);
+        $this->inline = new TypedInlineRenderer($this->o, $this->aw, $this->log, $this->resolution);
         $this->figures = new TypedFigures($this, $this->inline, $this->aw);
         $this->tables = new TypedTableRenderer($this, $this->figures, $this->inline, $this->aw);
         $this->tasks = new TypedTaskItems($this, $this->inline, $this->aw);
@@ -153,7 +154,8 @@ final class TypedHtmlRenderer
      * @param bool $lossless Give up on any loss, as under `strictLosses`, so the caller can report none.
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines The own lines of the captioned blocks of a source render.
      * @param bool $snippets False when the parse saw no snippet definition or use.
-     * @param bool $transformed A document transform changed the view: the heading ids are derived again.
+     * @param \MarkupCarve\Carve\Html\Typed\TypedResolution|null $resolution The results of a view a document
+     *   transform changed, in place of those the parse wrote into the nodes.
      */
     public function render(
         Document $doc,
@@ -161,9 +163,9 @@ final class TypedHtmlRenderer
         bool $lossless = false,
         ?OwnLines $ownLines = null,
         bool $snippets = true,
-        bool $transformed = false,
+        ?TypedResolution $resolution = null,
     ): ?string {
-        $out = $this->renderLogged($doc, $includes, $lossless, $ownLines, $snippets, $transformed);
+        $out = $this->renderLogged($doc, $includes, $lossless, $ownLines, $snippets, $resolution);
 
         return $out === null || ($this->strict && $out->losses !== []) ? null : $out->html;
     }
@@ -177,7 +179,7 @@ final class TypedHtmlRenderer
      * @param bool $lossless Losses are reported, so each one must name its node.
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines The own lines of the captioned blocks of a source render.
      * @param bool $snippets False when the parse saw no snippet definition or use.
-     * @param bool $transformed A document transform changed the view: the heading ids are derived again.
+     * @param \MarkupCarve\Carve\Html\Typed\TypedResolution|null $resolution The results of a changed view.
      */
     public function renderLogged(
         Document $doc,
@@ -185,12 +187,14 @@ final class TypedHtmlRenderer
         bool $lossless = false,
         ?OwnLines $ownLines = null,
         bool $snippets = true,
-        bool $transformed = false,
+        ?TypedResolution $resolution = null,
     ): ?TypedRendered {
         if (!$this->supports()) {
             return null;
         }
-        if ($this->used) {
+        $resolution ??= new TypedResolution();
+        if ($this->used || $resolution->changed()) {
+            $this->resolution = $resolution;
             $this->start();
         }
         $this->used = true;
@@ -201,7 +205,6 @@ final class TypedHtmlRenderer
         $this->ownLines = $ownLines;
         $this->strict = $lossless || $this->o->strictLosses;
         $this->log->tracking = $this->strict;
-        $this->transformed = $transformed;
         $gc = gc_enabled();
         gc_disable();
         try {
@@ -332,8 +335,10 @@ final class TypedHtmlRenderer
         $this->useProfile($doc);
         $this->inline->snippets = new TypedSnippets($doc, $this, $this->inline, $this->strict);
         $this->inline->plain->useText = $this->inline->snippets->text(...);
-        if (($this->snippetDefinitions || $this->transformed) && !$this->o->parseIds) {
-            $this->headingIds->derive($doc, $this->o->headingIds, $this->inline->snippets, $this->inline->plain, $this->transformed);
+        if ($this->resolution->changed()) {
+            $this->headingIds->resolvedBy($this->resolution);
+        } elseif ($this->snippetDefinitions && !$this->o->parseIds) {
+            $this->headingIds->derive($doc, $this->o->headingIds, $this->inline->snippets, $this->inline->plain);
         }
 
         return (new TypedDocumentWriter($this, $this->inline, $this->aw, $this->carriers, $this->log))->write($doc);

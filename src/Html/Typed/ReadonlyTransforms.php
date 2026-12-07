@@ -4,19 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
-use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
 use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Footnote;
-use MarkupCarve\Carve\Ast\Generated\Image;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
-use MarkupCarve\Carve\Ast\Generated\Link;
-use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
-use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\Block\TypedParse;
@@ -42,9 +33,9 @@ use UnexpectedValueException;
  * C2-X-053 to C2-X-055 on readonly nodes: the typed parse (or an unchanged `parse()` result) is the render view, each
  * transform gets the view and returns it, and the final view renders through the readonly renderer.
  *
+ * A changed view is resolved again on readonly nodes (TypedViewResolver), as the engine resolves the transformed view.
  * Null sends the call to the engine path. Everything that decides it is checked before a transform runs, except a
- * render loss and a changed view whose heading ids the readonly renderer cannot derive again; only those run the
- * transforms a second time on the engine path.
+ * render loss and a changed view the resolver refuses; the engine path then replays what each transform gave.
  *
  * @internal
  */
@@ -93,7 +84,12 @@ final class ReadonlyTransforms
         } catch (UnsupportedNode) {
             return null;
         }
-        $html = $renderer->render($final ?? $view, false, true, $ownLines, false, $final !== null);
+        try {
+            $resolution = $final === null ? null : (new TypedViewResolver($this->opts))->resolve($final);
+        } catch (UnsupportedNode) {
+            return null;
+        }
+        $html = $renderer->render($final ?? $view, false, true, $ownLines, false, $resolution);
         if ($html === null) {
             return null;
         }
@@ -288,7 +284,7 @@ final class ReadonlyTransforms
             if ($this->resolvedAgain($node)) {
                 throw new UnsupportedNode();
             }
-            [$attrs, $children] = $this->kidsOf($node);
+            [$attrs, $children] = $this->viewChildrenOf($node, $this->opts->rendered !== []);
             if ($attrs instanceof Attributes && $attrs->id !== null) {
                 $counts[$attrs->id] = ($counts[$attrs->id] ?? 0) + 1;
             }
@@ -299,37 +295,12 @@ final class ReadonlyTransforms
     }
 
     /**
-     * C2-X-032: an extension node no renderer claims is walked through its fallback.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
-     *
-     * @return array{0: \MarkupCarve\Carve\Ast\Value\Attributes|null, 1: array<object>}
-     */
-    private function kidsOf(object $node): array
-    {
-        if ($node instanceof BlockExtension || $node instanceof InlineExtension) {
-            if ($this->opts->rendered !== [] || $node->fallback === null) {
-                throw new UnsupportedNode();
-            }
-
-            return [$node->attrs, $node->fallback];
-        }
-
-        return $this->childrenOf($node);
-    }
-
-    /**
-     * The kinds the engine resolves again on a changed view, which the readonly renderer reads as the parse resolved
-     * them: notes, caption numbers and cross-references (order and targets), references and definitions (the targets
-     * and abbreviations they decide), snippets and includes.
+     * The kinds the engine expands again on a changed view, which the readonly renderer reads as the parse expanded
+     * them: snippets and includes. TypedViewResolver derives every other result again.
      */
     private function resolvedAgain(object $node): bool
     {
-        return ($node instanceof Link || $node instanceof Image) && $node->key !== null
-            || $node instanceof Footnote || $node instanceof Xref || $node instanceof CaptionNumber
-            || $node instanceof LinkReferenceDefinition
-            || $node instanceof AbbreviationDef || $node instanceof SnippetUse || $node instanceof SnippetDefinition
-            || $node instanceof IncludeNode;
+        return $node instanceof SnippetUse || $node instanceof SnippetDefinition || $node instanceof IncludeNode;
     }
 
     /**
@@ -346,7 +317,7 @@ final class ReadonlyTransforms
                 if ($this->resolvedAgain($node)) {
                     return true;
                 }
-                array_push($pending, ...$this->kidsOf($node)[1]);
+                array_push($pending, ...$this->viewChildrenOf($node, $this->opts->rendered !== [])[1]);
             }
         } catch (UnsupportedNode) {
             return true;

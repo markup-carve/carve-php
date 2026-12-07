@@ -47,9 +47,19 @@ final class TypedXrefs
 
     private TypedPlainText $labels;
 
-    public function __construct(Document $doc, private Options $o, private TypedPlainText $written)
+    private TypedResolution $resolution;
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Options $o
+     * @param \MarkupCarve\Carve\Html\Typed\TypedPlainText $written
+     * @param \MarkupCarve\Carve\Html\Typed\TypedResolution|null $resolution The heading ids and caption numbers of a
+     *   changed view.
+     */
+    public function __construct(Document $doc, private Options $o, private TypedPlainText $written, ?TypedResolution $resolution = null)
     {
-        $this->labels = new TypedPlainText(false, $o->smartTypography ? $o->quotes : null, $o->symbols);
+        $this->resolution = $resolution ?? new TypedResolution();
+        $this->labels = new TypedPlainText(false, $o->smartTypography ? $o->quotes : null, $o->symbols, $this->resolution);
         $this->scan($doc->children);
     }
 
@@ -102,7 +112,7 @@ final class TypedXrefs
         foreach ($nodes as $node) {
             [$attrs, $children] = $this->childrenOf($node);
             if ($node instanceof Heading) {
-                $id = $attrs->id ?? $node->generatedId;
+                $id = $attrs->id ?? $this->resolution->headingId($node);
                 if ($id !== null) {
                     $this->text[Resolver::nfc($id)] ??= $node;
                 }
@@ -176,9 +186,11 @@ final class TypedXrefs
     {
         foreach ($caption->children as $block) {
             $before = [];
-            foreach ($block instanceof Paragraph ? $block->children : [] as $inline) {
+            foreach ($block instanceof Paragraph || $block instanceof Heading ? $block->children : [] as $inline) {
                 if ($inline instanceof CaptionNumber) {
-                    return $inline->n === null ? null : [$inline->n, $before];
+                    $number = $this->resolution->captionNumber($inline);
+
+                    return $number === null ? null : [$number, $before];
                 }
                 $before[] = $inline;
             }

@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\Autolink;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\Caption;
 use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
@@ -119,6 +120,30 @@ trait TypedChildren
         }
 
         return $this->captionedChildren($node);
+    }
+
+    /**
+     * C2-X-032: the attributes and child nodes of a view node; an extension node no renderer claims is walked through
+     * its fallback.
+     *
+     * @param object $node
+     * @param bool $claimed An extension is registered, so an extension node may be claimed.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     *
+     * @return array{0: \MarkupCarve\Carve\Ast\Value\Attributes|null, 1: array<object>}
+     */
+    private function viewChildrenOf(object $node, bool $claimed): array
+    {
+        if ($node instanceof BlockExtension || $node instanceof InlineExtension) {
+            if ($claimed || $node->fallback === null) {
+                throw new UnsupportedNode();
+            }
+
+            return [$node->attrs, $node->fallback];
+        }
+
+        return $this->childrenOf($node);
     }
 
     /**

@@ -70,9 +70,14 @@ final class TypedPlainText
      * @param bool $source A smart punctuation node writes its source (`written()` while smart typography is off).
      * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes
      * @param array<string, string>|null $symbols Set for a caption label: a symbol writes its text (C2-B-208).
+     * @param \MarkupCarve\Carve\Html\Typed\TypedResolution|null $resolution The caption numbers of a changed view.
      */
-    public function __construct(private readonly bool $source, private readonly ?array $quotes, private readonly ?array $symbols = null)
-    {
+    public function __construct(
+        private readonly bool $source,
+        private readonly ?array $quotes,
+        private readonly ?array $symbols = null,
+        private readonly ?TypedResolution $resolution = null,
+    ) {
     }
 
     /**
@@ -112,7 +117,7 @@ final class TypedPlainText
         return match (true) {
             $node instanceof SmartPunctuation => $this->source ? $node->source : $this->glyph($node),
             $node instanceof Autolink => $node->text ?? $node->href,
-            $node instanceof CaptionNumber => $node->n === null ? '' : (string)$node->n,
+            $node instanceof CaptionNumber => (string)($this->resolution === null ? $node->n : $this->resolution->captionNumber($node)),
             $node instanceof Ruby => $this->ruby($node),
             $node instanceof Symbol && $this->symbols !== null => $this->symbols[$node->name] ?? ':' . $node->name . ':',
             $node instanceof SnippetUse && $this->useText !== null => ($this->useText)($node),

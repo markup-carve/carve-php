@@ -67,7 +67,7 @@ final class TypedFigures
     public function blockImage(Paragraph $node): ?Image
     {
         foreach ($node->children as $kid) {
-            if ($kid instanceof Image && !($kid->key !== null && $kid->src === null)) {
+            if ($kid instanceof Image && !($kid->key !== null && $this->inline->resolution->destination($kid) === null)) {
                 return $kid;
             }
         }
@@ -92,6 +92,7 @@ final class TypedFigures
         }
         $placed = $image->withAttrs($attrs)->withLang($image->lang ?? $node->lang)->withDir($image->dir ?? $node->dir);
         $this->inline->log->standIn($placed, $image);
+        $this->inline->resolution->standIn($placed, $image);
         $kids = $node->children;
         foreach ($kids as $i => $kid) {
             if ($kid === $image) {

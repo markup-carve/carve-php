@@ -1,0 +1,568 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Html\Typed;
+
+use MarkupCarve\Carve\Ast\Generated\Abbreviation;
+use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\Caption;
+use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\FigureGroup;
+use MarkupCarve\Carve\Ast\Generated\Footnote;
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
+use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Generated\Math;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Generated\Xref;
+use MarkupCarve\Carve\Block\TypedTableAlignment;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
+use MarkupCarve\Carve\Inline\Chars;
+use MarkupCarve\Carve\Inline\InlineContext;
+use MarkupCarve\Carve\Inline\InlineRunner;
+use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Resolve\Resolver;
+use MarkupCarve\Carve\Resolve\Slug;
+use WeakMap;
+
+/**
+ * The resolve stage (C2-A-133) on a readonly view a document transform changed, as the engine runs it on the
+ * transformed view: definitions, footnote numbers, heading ids, caption and equation numbers, then the results of
+ * references. Nothing is copied; the results go to a TypedResolution.
+ *
+ * @internal
+ */
+final class TypedViewResolver
+{
+    use TypedChildren;
+
+    /**
+     * @var string
+     */
+    private const SHORTCUT = 'shortcut';
+
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, int|string|\MarkupCarve\Carve\Html\Typed\TypedReference>
+     */
+    private WeakMap $results;
+
+    private TypedResolution $resolution;
+
+    /**
+     * C2-B-085: the first definition of each key among the document's blocks.
+     *
+     * @var array<string, \MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition>
+     */
+    private array $links = [];
+
+    /**
+     * @var array<string, \MarkupCarve\Carve\Ast\Generated\Footnote>
+     */
+    private array $footnotes = [];
+
+    /**
+     * @var array<string, \MarkupCarve\Carve\Ast\Generated\AbbreviationDef>
+     */
+    private array $abbreviations = [];
+
+    /**
+     * Notes in number order: a footnote definition or an inline footnote.
+     *
+     * @var list<\MarkupCarve\Carve\Ast\Generated\Footnote|\MarkupCarve\Carve\Ast\Generated\InlineFootnote>
+     */
+    private array $notes = [];
+
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Footnote, int>
+     */
+    private WeakMap $noteNumbers;
+
+    /**
+     * Every node but plain text, to refuse a view that holds one object twice.
+     *
+     * @var \WeakMap<object, true>
+     */
+    private WeakMap $seen;
+
+    /**
+     * The headings of each block of the document, in document order.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\BlockContent, list<\MarkupCarve\Carve\Ast\Generated\Heading>>
+     */
+    private WeakMap $headings;
+
+    /**
+     * Link, image, cross-reference and abbreviation uses in document order.
+     *
+     * @var list<\MarkupCarve\Carve\Ast\Generated\Link|\MarkupCarve\Carve\Ast\Generated\Image|\MarkupCarve\Carve\Ast\Generated\Xref|\MarkupCarve\Carve\Ast\Generated\Abbreviation>
+     */
+    private array $uses = [];
+
+    /**
+     * Authored ids, then generated heading ids.
+     *
+     * @var array<string, true>
+     */
+    private array $taken = [];
+
+    /**
+     * @var array<string, int>
+     */
+    private array $suffix = [];
+
+    /**
+     * C2-I-084: the id of the first heading whose folded plain text is the key.
+     *
+     * @var array<string, string>
+     */
+    private array $headingKeys = [];
+
+    /**
+     * @var array<string, string>
+     */
+    private array $plainKeys = [];
+
+    /**
+     * C2-H-095: the ids a cross-reference resolves against.
+     *
+     * @var array<string, string>
+     */
+    private array $xrefIds = [];
+
+    /**
+     * @var array<string, int>
+     */
+    private array $sequence = [];
+
+    private TypedPlainText $plain;
+
+    private TypedPlainText $labels;
+
+    public function __construct(private readonly Options $o)
+    {
+    }
+
+    /**
+     *   object twice, a kind the readonly renderer does not write, a claimed fence's caption, or a table whose column
+     *   alignment no longer follows its head.
+     */
+    public function resolve(Document $view): TypedResolution
+    {
+        $this->results = new WeakMap();
+        $this->noteNumbers = new WeakMap();
+        $this->seen = new WeakMap();
+        $this->headings = new WeakMap();
+        $this->resolution = new TypedResolution($this->results, $this->o->parseIds);
+        $quotes = $this->o->smartTypography ? $this->o->quotes : null;
+        // Results not derived yet read as unresolved, as the engine clears them before it resolves again.
+        $this->plain = new TypedPlainText(false, $quotes, resolution: $this->resolution);
+        $this->labels = new TypedPlainText(false, $quotes, $this->o->symbols, $this->resolution);
+        $this->definitions($view);
+        foreach ($view->children as $block) {
+            $found = [];
+            $this->collect([$block], $found);
+            $this->headings[$block] = $found;
+        }
+        $this->numberNotes($view);
+        $ranges = $this->ranges($view);
+        $this->headingIds($ranges);
+        $this->captions($ranges);
+        $this->references();
+
+        return $this->resolution;
+    }
+
+    private function definitions(Document $view): void
+    {
+        foreach ($view->children as $block) {
+            if ($block instanceof LinkReferenceDefinition) {
+                $this->links[$block->key] ??= $block;
+            } elseif ($block instanceof Footnote) {
+                $this->footnotes[$block->key] ??= $block;
+            } elseif ($block instanceof AbbreviationDef) {
+                $this->abbreviations[$block->key] ??= $block;
+            }
+        }
+    }
+
+    /**
+     * One walk of a block: the authored ids it takes, its headings and the uses the references pass resolves.
+     *
+     * @param array<object> $nodes
+     * @param list<\MarkupCarve\Carve\Ast\Generated\Heading> $headings
+     */
+    private function collect(array $nodes, array &$headings): void
+    {
+        foreach ($nodes as $node) {
+            [$attrs, $children] = $this->viewChildrenOf($node, $this->o->rendered !== []);
+            if ($attrs?->id !== null) {
+                $this->taken[$attrs->id] = true;
+            }
+            if (!$node instanceof Text) {
+                $this->once($node);
+            }
+            if ($node instanceof Heading) {
+                $headings[] = $node;
+            } elseif ($node instanceof Link || $node instanceof Image || $node instanceof Xref || $node instanceof Abbreviation) {
+                $this->uses[] = $node;
+            } elseif ($node instanceof Table) {
+                $this->checkAlignment($node);
+                $this->collect($node->columns, $headings);
+            } elseif ($node instanceof BlockExtension) {
+                $this->refuseClaimedFence($node);
+            }
+            $this->collect($children, $headings);
+        }
+    }
+
+    /**
+     * Results and the render's own ids (notes, admonition titles) go by node identity, so a view holding one object
+     * twice takes the engine path, which copies it. Plain text holds neither.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function once(object $node): void
+    {
+        if (isset($this->seen[$node])) {
+            throw new UnsupportedNode();
+        }
+        $this->seen[$node] = true;
+    }
+
+    /**
+     * C2-A-089: a table a transform built or changed may need column results the parse did not give it.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function checkAlignment(Table $table): void
+    {
+        $alignment = new TypedTableAlignment($table->children);
+        foreach ($table->columns as $at => $column) {
+            $resolved = $alignment->column($at, $column->align, $column->valign, $column->width);
+            if ($resolved->resolvedAlign !== $column->resolvedAlign || $resolved->resolvedValign !== $column->resolvedValign) {
+                throw new UnsupportedNode();
+            }
+        }
+    }
+
+    /**
+     * The engine numbers a claimed fence's caption through the extension node; this renderer writes none.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function refuseClaimedFence(BlockExtension $node): void
+    {
+        foreach ($node->fallback ?? [] as $block) {
+            if ($block instanceof CodeBlock && $block->caption !== null) {
+                throw new UnsupportedNode();
+            }
+        }
+    }
+
+    /**
+     * C2-H-087: references of the body first, in document order, then those inside the notes, note by note in
+     * number order. The queue grows while it is read: a note can reference a later note.
+     */
+    private function numberNotes(Document $view): void
+    {
+        foreach ($view->children as $block) {
+            if (!$block instanceof Footnote) {
+                $this->noteRefs([$block]);
+            }
+        }
+        for ($at = 0; isset($this->notes[$at]); $at++) {
+            $this->noteRefs($this->notes[$at]->children);
+        }
+    }
+
+    /**
+     * The marks in `$nodes`; an inline footnote's content waits for its turn as a note.
+     *
+     * @param array<object> $nodes
+     */
+    private function noteRefs(array $nodes): void
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof InlineFootnote) {
+                $this->notes[] = $node;
+                $this->results[$node] = count($this->notes);
+
+                continue;
+            }
+            if ($node instanceof FootnoteRef) {
+                $this->noteRef($node);
+            }
+            $this->noteRefs($this->viewChildrenOf($node, false)[1]);
+        }
+    }
+
+    private function noteRef(FootnoteRef $mark): void
+    {
+        $definition = $this->footnotes[$mark->key] ?? null;
+        if ($definition === null) {
+            return;
+        }
+        if (!isset($this->noteNumbers[$definition])) {
+            $this->notes[] = $definition;
+            $this->noteNumbers[$definition] = count($this->notes);
+        }
+        $this->results[$mark] = $this->noteNumbers[$definition];
+    }
+
+    /**
+     * The body's blocks, then the footnote definitions in note order: an unused definition is never visited.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\BlockContent>
+     */
+    private function ranges(Document $view): array
+    {
+        $ranges = [];
+        foreach ($view->children as $block) {
+            if (!$block instanceof Footnote) {
+                $ranges[] = $block;
+            }
+        }
+        foreach ($this->notes as $note) {
+            if ($note instanceof Footnote) {
+                $ranges[] = $note;
+            }
+        }
+
+        return $ranges;
+    }
+
+    /**
+     * C2-H-022 to C2-H-025: generated ids in that order, then the targets of heading text and ids.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\BlockContent> $ranges
+     */
+    private function headingIds(array $ranges): void
+    {
+        $mode = $this->o->headingIds;
+        foreach ($ranges as $block) {
+            foreach ($this->headings[$block] ?? [] as $heading) {
+                if ($heading->attrs?->id !== null) {
+                    continue;
+                }
+                if ($this->o->parseIds) {
+                    if ($heading->generatedId !== null) {
+                        $this->taken[$heading->generatedId] = true;
+                    }
+                } elseif ($mode !== HeadingIds::Off) {
+                    $this->generateId($heading, $mode);
+                }
+            }
+        }
+        $this->headingTargets($ranges);
+    }
+
+    /**
+     * C2-I-084, C2-H-095: the first heading in that order is the target of its text and of its id.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\BlockContent> $ranges
+     */
+    private function headingTargets(array $ranges): void
+    {
+        foreach ($ranges as $block) {
+            foreach ($this->headings[$block] ?? [] as $heading) {
+                $id = $heading->attrs->id ?? $this->resolution->headingId($heading);
+                if ($id === null) {
+                    continue;
+                }
+                $plain = Resolver::nfc(Chars::fold($this->plain->of($heading->children)));
+                if ($plain !== '') {
+                    $this->headingKeys[$plain] ??= $id;
+                }
+                $this->xrefIds[Resolver::nfc($id)] ??= $id;
+            }
+        }
+    }
+
+    private function generateId(Heading $heading, HeadingIds $mode): void
+    {
+        $slug = Slug::of($this->plain->of($heading->children), $mode);
+        $next = $this->suffix[$slug] ?? 2;
+        $id = $slug;
+        while (isset($this->taken[$id])) {
+            $id = $slug . '-' . $next++;
+        }
+        $this->suffix[$slug] = $next;
+        $this->taken[$id] = true;
+        $this->results[$heading] = $id;
+    }
+
+    /**
+     * C2-H-149, C2-H-150, C2-H-170: caption numbers per sequence key in document order, a block before the blocks
+     * inside it.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\BlockContent> $ranges
+     */
+    private function captions(array $ranges): void
+    {
+        foreach ($ranges as $block) {
+            $this->captionsIn([$block], false, false);
+        }
+    }
+
+    /**
+     * @param array<object> $nodes
+     * @param bool $owned Inside a block whose caption has a number mark: an equation takes no number (C2-H-151).
+     * @param bool $panels The nodes are the blocks of a figure group, whose panels take no number (C2-H-066).
+     */
+    private function captionsIn(array $nodes, bool $owned, bool $panels): void
+    {
+        foreach ($nodes as $node) {
+            [$attrs, $children] = $this->viewChildrenOf($node, false);
+            $panel = $panels && $this->isPanel($node);
+            $mark = $this->mark($node);
+            $inner = $owned;
+            if ($mark !== null) {
+                if (!$panel) {
+                    $this->results[$mark[0]] = $this->next(rtrim($this->labels->of($mark[1]), " \t\n\r\u{00A0}"));
+                    $this->target($attrs?->id);
+                }
+                $inner = true;
+            }
+            if ($node instanceof Math && !$owned && $node->display && $node->numberPrefix !== null) {
+                $this->results[$node] = $this->next($node->numberPrefix);
+            }
+            if ($node instanceof FigureGroup) {
+                if ($mark !== null) {
+                    $this->panelTargets($node);
+                }
+                $this->captionsIn($children, $inner, true);
+
+                continue;
+            }
+            $this->captionsIn($children, $inner, false);
+        }
+    }
+
+    /**
+     * Resolver::captionMark(): the first caption number in the top-level inlines of a block's caption, and the label
+     * before it (C2-B-207).
+     *
+     * @return array{0: \MarkupCarve\Carve\Ast\Generated\CaptionNumber, 1: list<\MarkupCarve\Carve\Ast\InlineContent>}|null
+     */
+    private function mark(object $node): ?array
+    {
+        $caption = $this->captionOf($node);
+        foreach ($caption === null ? [] : $caption->children as $block) {
+            $before = [];
+            foreach ($block instanceof Paragraph || $block instanceof Heading ? $block->children : [] as $inline) {
+                if ($inline instanceof CaptionNumber) {
+                    return [$inline, $before];
+                }
+                $before[] = $inline;
+            }
+        }
+
+        return null;
+    }
+
+    private function captionOf(object $node): ?Caption
+    {
+        return $node instanceof Paragraph || $node instanceof CodeBlock || $node instanceof BlockQuote || $node instanceof Table
+            || $node instanceof FigureGroup ? $node->caption : null;
+    }
+
+    /**
+     * Resolver::isPanel(): a table, or a captioned paragraph, code block or quote, inside a figure group.
+     */
+    private function isPanel(object $node): bool
+    {
+        return $node instanceof Table
+            || ($node instanceof Paragraph || $node instanceof CodeBlock || $node instanceof BlockQuote) && $node->caption !== null;
+    }
+
+    /**
+     * C2-H-066: the panels of a numbered group are targets by their own ids.
+     */
+    private function panelTargets(FigureGroup $group): void
+    {
+        foreach ($group->children as $child) {
+            if ($this->isPanel($child)) {
+                $this->target($this->panelId($child));
+            }
+        }
+    }
+
+    private function panelId(object $panel): ?string
+    {
+        return $panel instanceof Table || $panel instanceof Paragraph || $panel instanceof CodeBlock || $panel instanceof BlockQuote
+            ? $panel->attrs?->id : null;
+    }
+
+    private function target(?string $id): void
+    {
+        if ($id !== null) {
+            $this->xrefIds[Resolver::nfc($id)] ??= $id;
+        }
+    }
+
+    private function next(string $key): int
+    {
+        $this->sequence[$key] = ($this->sequence[$key] ?? 0) + 1;
+
+        return $this->sequence[$key];
+    }
+
+    /**
+     * Link, image and cross-reference destinations and abbreviation expansions.
+     */
+    private function references(): void
+    {
+        foreach ($this->uses as $node) {
+            if ($node instanceof Xref) {
+                $target = $this->xrefIds[Resolver::nfc($node->key)] ?? null;
+                if ($target !== null) {
+                    $this->results[$node] = '#' . $target;
+                }
+            } elseif ($node instanceof Abbreviation) {
+                $definition = $this->abbreviations[$node->key] ?? null;
+                if ($definition !== null) {
+                    $this->results[$node] = $definition->expansion;
+                }
+            } elseif ($this->resolution->isReferenceUse($node)) {
+                $this->linkReference($node, (string)$node->key);
+            }
+        }
+    }
+
+    /**
+     * C2-I-081 to C2-I-084: link definitions first, then the headings for a link.
+     */
+    private function linkReference(Link|Image $node, string $key): void
+    {
+        $definition = $this->links[$key] ?? null;
+        if ($definition !== null) {
+            $this->results[$node] = new TypedReference($definition->href, $definition->tooltip);
+
+            return;
+        }
+        if ($node instanceof Image || $node->refForm === self::SHORTCUT || $this->headingKeys === []) {
+            return;
+        }
+        $plain = $this->plainKeys[$key] ??= PlainText::withTextTypography(
+            $this->o->smartTypography,
+            $this->o->quotes,
+            static fn (): string => Resolver::nfc(Chars::fold(PlainText::of(
+                InlineRunner::parse($key, [0, strlen($key)], new InlineContext()),
+            ))),
+        );
+        if ($plain !== '' && isset($this->headingKeys[$plain])) {
+            $this->results[$node] = new TypedReference('#' . $this->headingKeys[$plain]);
+        }
+    }
+}
