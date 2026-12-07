@@ -93,7 +93,7 @@ final class ViewCheck
      * @param \MarkupCarve\Carve\Node $tree
      * @param array<string, mixed> $options The options of `TreeReader::check()`.
      * @param array<int, array{\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Node}> $copies Children of `$tree` that hold
-     *   the same values as another node, with that template, by object id of the copy (`CopyLedger::run()`): the check
+     *   the same values as another node, with that template, by object id of the copy: the check
      *   reads the template in place of each copy, once per place.
      *
      * @return bool

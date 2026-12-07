@@ -9,14 +9,13 @@ use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\Span;
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Extension\ViewTransform;
 
 /**
  * `Navigation::headingPermalinks()`: a link to its own id on each heading that has one.
  *
  * @internal
  */
-final readonly class HeadingPermalinks implements ViewTransform
+final readonly class HeadingPermalinks implements ScopedViewTransform
 {
     private ViewEdit $edit;
 
@@ -45,7 +44,12 @@ final readonly class HeadingPermalinks implements ViewTransform
 
     public function transform(Document $view): Document
     {
-        $titles = new HeadingTitles($this->owner);
+        return $this->transformIn($view, null);
+    }
+
+    public function transformIn(Document $view, ?IncludeScope $scope): Document
+    {
+        $titles = new HeadingTitles($this->owner, $scope);
         $view = $titles->freezeReferences($this->edit->declared($view, $this->owner));
         $titles->read($view);
         $view = ViewRewrite::document($view, function (Node $node): ?array {

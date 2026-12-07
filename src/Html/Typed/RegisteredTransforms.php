@@ -42,7 +42,7 @@ final class RegisteredTransforms
     {
         $result = $this->result($input, $options, $host);
         $lost = array_values(array_filter($result->diagnostics, static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss));
-        if ($lost !== [] && $options?->toInternalFor(['render'])->strictLosses === true) {
+        if ($lost !== [] && $options?->toInternalFor(['parse', 'resolve', 'render'])->strictLosses === true) {
             throw new RenderError($lost);
         }
 

@@ -9,7 +9,6 @@ use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\Span;
 use MarkupCarve\Carve\Ast\Generated\Xref;
-use MarkupCarve\Carve\Extension\ViewTransform;
 
 /**
  * `Navigation::headingNumbers()`: section numbers before the headings a section wraps, and cross-references written
@@ -17,7 +16,7 @@ use MarkupCarve\Carve\Extension\ViewTransform;
  *
  * @internal
  */
-final readonly class HeadingNumbers implements ViewTransform
+final readonly class HeadingNumbers implements ScopedViewTransform
 {
     private ViewEdit $edit;
 
@@ -33,7 +32,12 @@ final readonly class HeadingNumbers implements ViewTransform
 
     public function transform(Document $view): Document
     {
-        $titles = new HeadingTitles($this->owner);
+        return $this->transformIn($view, null);
+    }
+
+    public function transformIn(Document $view, ?IncludeScope $scope): Document
+    {
+        $titles = new HeadingTitles($this->owner, $scope);
         $view = $titles->freezeReferences($this->edit->declared($view, $this->owner));
         $titles->read($view);
         $numbering = new SectionNumbering($this->minLevel, $titles, $this->titled);

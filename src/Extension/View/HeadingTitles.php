@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
@@ -55,7 +56,7 @@ final class HeadingTitles
 
     private ViewEdit $edit;
 
-    public function __construct(private readonly string $owner)
+    public function __construct(private readonly string $owner, private readonly ?IncludeScope $scope = null)
     {
         $this->edit = new ViewEdit();
     }
@@ -151,7 +152,7 @@ final class HeadingTitles
         }
 
         return ViewRewrite::document($view, function (Node $node) use ($frozen): ?array {
-            if (!$node instanceof Link || !$frozen->contains($node) || $node->key === null) {
+            if (!$node instanceof Link || !$frozen->offsetExists($node) || $node->key === null) {
                 return null;
             }
             $form = match ($node->refForm) {
@@ -171,7 +172,7 @@ final class HeadingTitles
                 lang: $node->lang,
             );
 
-            return [$this->edit->withDataString($link, $this->owner, self::HEADING_REFERENCE . "\0" . $form . $node->key)];
+            return [$this->edit->withDataString($link, $this->owner, self::HEADING_REFERENCE . ':' . $form . $node->key)];
         }, true);
     }
 
@@ -183,9 +184,18 @@ final class HeadingTitles
     public function headingReferences(Document $view): array
     {
         $definitions = [];
+        $included = [];
+        $inIncludes = new SplObjectStorage();
         $links = [];
-        ViewRewrite::visit($view, function (Node $node) use (&$definitions, &$links): void {
-            if ($node instanceof LinkReferenceDefinition) {
+        ViewRewrite::visit($view, function (Node $node) use (&$definitions, &$included, $inIncludes, &$links): void {
+            if ($node instanceof IncludeNode) {
+                foreach ($node->children as $child) {
+                    if ($child instanceof LinkReferenceDefinition) {
+                        $inIncludes[$child] = true;
+                        $included[$node->file ?? ''][$child->key] = true;
+                    }
+                }
+            } elseif ($node instanceof LinkReferenceDefinition && !$inIncludes->offsetExists($node)) {
                 $definitions[$node->key] = true;
             }
             if ($node instanceof Link && $node->href !== null && str_starts_with($node->href, '#') && ($node->key !== null || $this->hasFrozenReference($node))) {
@@ -193,13 +203,34 @@ final class HeadingTitles
             }
         }, true);
 
-        return array_values(array_filter($links, static fn (Link $link): bool => $link->key === null || !isset($definitions[$link->key])));
+        return array_values(array_filter($links, fn (Link $link): bool => $link->key === null || !$this->isDefined($link, $link->key, $definitions, $included)));
+    }
+
+    /**
+     * Whether a link definition decides the reference: one of its own file, else of a file further out (C2-N-054).
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Link $link
+     * @param string $key
+     * @param array<string, true> $definitions The keys of the document.
+     * @param array<string, array<string, true>> $included The keys of each included file.
+     *
+     * @return bool
+     */
+    private function isDefined(Link $link, string $key, array $definitions, array $included): bool
+    {
+        foreach ($this->scope?->chain($link) ?? [] as $file) {
+            if (isset($included[$file][$key])) {
+                return true;
+            }
+        }
+
+        return isset($definitions[$key]);
     }
 
     private function hasFrozenReference(Link $link): bool
     {
         foreach ($this->edit->dataStrings($link) as $value) {
-            if (str_starts_with($value, self::HEADING_REFERENCE . "\0")) {
+            if (str_starts_with($value, self::HEADING_REFERENCE . ':')) {
                 return true;
             }
         }
@@ -285,7 +316,7 @@ final class HeadingTitles
     {
         $link = new Link($children, '#' . $xref->key, attrs: $xref->attrs, data: $xref->data);
 
-        return $this->edit->withDataString($link, $this->owner, 'heading-xref' . "\0" . $xref->key);
+        return $this->edit->withDataString($link, $this->owner, 'heading-xref:' . $xref->key);
     }
 
     /**

@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
-use Closure;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Extension\CopyLedger;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Extensions;
-use MarkupCarve\Carve\Extension\Navigation;
 use MarkupCarve\Carve\Extension\NavTree;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Json\TreeReader;
@@ -25,88 +22,6 @@ use Throwable;
  */
 final class TitleCopyCheckTest extends TestCase
 {
-    /**
-     * @var string
-     */
-    private const DOC = "{#a}\n= A </#b>\n\nSee </#a> and </#b>.\n\n{#b}\n== B </#a>\n\nAgain </#b>.\n";
-
-    public function testHeadingNumbersRecordsItsTitleCopies(): void
-    {
-        $run = Navigation::headingNumbers()->documentTransform;
-        self::assertInstanceOf(EngineViewTransform::class, $run);
-        $run = $run->engine;
-        [$view, $copies] = CopyLedger::run($run, self::resolved(self::DOC));
-
-        self::assertNotSame([], $copies);
-        foreach ($copies as [$copy, $template]) {
-            self::assertNotSame($copy, $template);
-            self::assertTrue(Extensions::same($copy, $template));
-        }
-        $options = ['extensions' => [Navigation::NUMBERS => '1']];
-        self::assertTrue(ViewCheck::passes($view, $options, $copies));
-        self::assertTrue(ViewCheck::passes($view, $options));
-        TreeReader::checkTreeOf($view, $options);
-    }
-
-    public function testATransformThatCallsACertifiedOneRecordsNoCopies(): void
-    {
-        $run = Navigation::headingNumbers()->documentTransform;
-        self::assertInstanceOf(EngineViewTransform::class, $run);
-        $run = $run->engine;
-        $wrapper = static fn (Node $view): Node => $run($view);
-        [, $copies] = CopyLedger::run($wrapper, self::resolved(self::DOC));
-
-        self::assertSame([], $copies);
-    }
-
-    public function testACopyEditedByAWrappingTransformFailsTheCheck(): void
-    {
-        $run = Navigation::headingNumbers()->documentTransform;
-        self::assertInstanceOf(EngineViewTransform::class, $run);
-        $run = $run->engine;
-        $transform = static function (Node $view) use ($run): Node {
-            $view = $run($view);
-            $last = null;
-            NavTree::visit($view, static function (Node $node) use (&$last): void {
-                if ($node->type === 'text') {
-                    $last = $node;
-                }
-            }, true);
-            self::assertNotNull($last);
-            $last->f['value'] = 5;
-
-            return $view;
-        };
-        $wrapper = new ExtensionDefinition('x.wrap', '1', documentTransform: new EngineViewTransform($transform));
-        $result = Carve::renderWithDocumentTransforms(Opts::doc(self::DOC), [], ...Opts::render(['extensions' => [$wrapper]]));
-
-        self::assertContains('extension-transform-failed', $result->codes());
-    }
-
-    public function testAnUncertifiedTransformCannotRecordCopies(): void
-    {
-        $forged = new ExtensionDefinition('x.forged', '1', documentTransform: new EngineViewTransform(static function (Node $view): Node {
-            $good = NavTree::text('good');
-            $bad = NavTree::text('bad');
-            $bad->f['value'] = 5;
-            $view->children[] = new Node('paragraph', [$bad]);
-            CopyLedger::record($bad, $good);
-
-            return $view;
-        }));
-        $result = Carve::renderWithDocumentTransforms("x\n", [], ...Opts::render(['extensions' => [$forged]]));
-        self::assertContains('extension-transform-failed', $result->codes());
-
-        $run = $forged->documentTransform;
-        self::assertInstanceOf(EngineViewTransform::class, $run);
-        $run = $run->engine;
-        $bound = Closure::bind($run, null, Navigation::class);
-        self::assertInstanceOf(Closure::class, $bound);
-        $rebound = new ExtensionDefinition('x.bound', '1', documentTransform: new EngineViewTransform($bound));
-        $result = Carve::renderWithDocumentTransforms("x\n", [], ...Opts::render(['extensions' => [$rebound]]));
-        self::assertContains('extension-transform-failed', $result->codes(), 'a closure bound to Navigation is not trusted');
-    }
-
     public function testATemplateIsWalkedAgainInADeeperPlace(): void
     {
         $template = self::emphasis(NavTree::text('t'));

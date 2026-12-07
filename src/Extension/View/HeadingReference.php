@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Extension\View;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Extension\ViewTransform;
 use SplObjectStorage;
 
 /**
@@ -15,7 +14,7 @@ use SplObjectStorage;
  *
  * @internal
  */
-final readonly class HeadingReference implements ViewTransform
+final readonly class HeadingReference implements ScopedViewTransform
 {
     private ViewEdit $edit;
 
@@ -30,8 +29,13 @@ final readonly class HeadingReference implements ViewTransform
 
     public function transform(Document $view): Document
     {
+        return $this->transformIn($view, null);
+    }
+
+    public function transformIn(Document $view, ?IncludeScope $scope): Document
+    {
         $links = new SplObjectStorage();
-        foreach ((new HeadingTitles($this->owner))->headingReferences($view) as $link) {
+        foreach ((new HeadingTitles($this->owner, $scope))->headingReferences($view) as $link) {
             $links[$link] = true;
         }
         if ($links->count() === 0) {
@@ -39,7 +43,7 @@ final readonly class HeadingReference implements ViewTransform
         }
 
         return ViewRewrite::document($view, function (Node $node) use ($links): ?array {
-            if (!$node instanceof Link || !$links->contains($node)) {
+            if (!$node instanceof Link || !$links->offsetExists($node)) {
                 return null;
             }
             $own = $node->attrs->classes ?? [];

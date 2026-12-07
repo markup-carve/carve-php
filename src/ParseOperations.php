@@ -15,12 +15,12 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\Severity;
-use MarkupCarve\Carve\Extension\CopyLedger;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Extension\ReplayedViewTransform;
+use MarkupCarve\Carve\Extension\View\ScopedViewTransform;
 use MarkupCarve\Carve\Extension\ViewTransform;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
@@ -33,6 +33,7 @@ use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Inline\InlineTally;
 use MarkupCarve\Carve\Inline\LinkKeysByFile;
+use MarkupCarve\Carve\Json\EngineIncludeScope;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedNodeMap;
@@ -481,7 +482,7 @@ trait ParseOperations
             }
             $candidate = Extensions::copy($view);
             try {
-                [$changed, $copies] = CopyLedger::run(self::engineRun($transform->transform), $candidate);
+                $changed = self::engineRun($transform->transform)($candidate);
                 // An engine-view transform may rewrite a node's `type`; read it, not the kind set before the run.
                 if ($changed->type !== NodeType::Document->value) {
                     throw new UnexpectedValueException('document transform did not return a document');
@@ -500,7 +501,7 @@ trait ParseOperations
                     }
                 }
                 $reader = self::readerExtensions($opts->extensions);
-                if (!ViewCheck::passes($changed, $reader, $copies)) {
+                if (!ViewCheck::passes($changed, $reader)) {
                     TreeReader::checkTreeOf($changed, $reader);
                 }
                 $view = $changed;
@@ -545,7 +546,10 @@ trait ParseOperations
             if (!$typed instanceof Document) {
                 throw new UnexpectedValueException('document transform did not get a document');
             }
-            $engine = $map->engineOf($transform->transform($typed));
+            $result = $transform instanceof ScopedViewTransform
+                ? $transform->transformIn($typed, new EngineIncludeScope($map))
+                : $transform->transform($typed);
+            $engine = $map->engineOf($result);
             if ($engine !== $view) {
                 // The root facts a host cannot build: the included sources and the source of the view.
                 $engine->includeSources = $view->includeSources;

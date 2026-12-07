@@ -792,10 +792,10 @@ final class InlineRenderer
             if (!is_string($value)) {
                 continue;
             }
-            if (str_starts_with($value, 'heading-xref' . "\0")) {
+            if (str_starts_with($value, 'heading-xref:')) {
                 return Escape::text('</#' . substr($value, 13) . '>');
             }
-            if (str_starts_with($value, 'heading-reference' . "\0")) {
+            if (str_starts_with($value, 'heading-reference:')) {
                 $source = clone $node;
                 $source->f['key'] = substr($value, 19);
                 $source->f['refForm'] = match ($value[18] ?? '') {
