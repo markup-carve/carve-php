@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Snippet\Syntax;
@@ -637,7 +638,7 @@ trait InlineRules4
     {
         $read = new NodeRead();
 
-        return ($value[0] ?? '') === '`' && is_array($before) && !$read->has($before, 'attrs')
+        return ($value[0] ?? '') === '`' && ($before instanceof Node || is_array($before)) && !$read->has($before, 'attrs')
             && $read->isAny($before, self::KINDS_CODE_LITERAL_INLINE_MATH);
     }
 }
