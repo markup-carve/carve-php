@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Extension;
 use Closure;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Extension\Navigation;
@@ -33,8 +34,8 @@ final class TransformCheckCostTest extends TestCase
 
     public function testUnchangedViewRendersAsWithoutTransform(): void
     {
-        $noop = new ExtensionDefinition('x.noop', '1', documentTransform: static fn (Node $view): Node => $view);
-        $again = new ExtensionDefinition('x.again', '1', documentTransform: static fn (Node $view): Node => $view);
+        $noop = new ExtensionDefinition('x.noop', '1', documentTransform: new EngineViewTransform(static fn (Node $view): Node => $view));
+        $again = new ExtensionDefinition('x.again', '1', documentTransform: new EngineViewTransform(static fn (Node $view): Node => $view));
         $plain = Carve::renderWithDocumentTransforms(Opts::doc(self::DOC), []);
         $result = Carve::renderWithDocumentTransforms(Opts::doc(self::DOC), [], ...Opts::render(['extensions' => [$noop, $again]]));
 
@@ -47,7 +48,7 @@ final class TransformCheckCostTest extends TestCase
 
     public function testUnchangedTransformAfterAChangeKeepsTheChange(): void
     {
-        $noop = new ExtensionDefinition('x.noop', '1', documentTransform: static fn (Node $view): Node => $view);
+        $noop = new ExtensionDefinition('x.noop', '1', documentTransform: new EngineViewTransform(static fn (Node $view): Node => $view));
         $numbered = Carve::render(Opts::doc(self::DOC), ...Opts::render(['extensions' => [Navigation::headingNumbers()]]));
 
         self::assertSame(

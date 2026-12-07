@@ -242,6 +242,7 @@ final class PublicSurface
         'MarkupCarve\Carve\Extension\RenderHost' => 'provisional',
         'MarkupCarve\Carve\Extension\Tabs' => 'provisional',
         'MarkupCarve\Carve\Extension\DocumentTransform' => 'provisional',
+        'MarkupCarve\Carve\Extension\ViewTransform' => 'provisional',
         'MarkupCarve\Carve\Extension\Bundle' => 'provisional',
         'MarkupCarve\Carve\Extension\FencedRender' => 'provisional',
         'MarkupCarve\Carve\Extension\MathBlock' => 'provisional',

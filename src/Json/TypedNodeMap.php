@@ -40,6 +40,14 @@ final class TypedNodeMap
         $this->placed = new SplObjectStorage();
     }
 
+    /**
+     * Pairs a readonly tree of the same shape as `$node` with it, as `typed()` pairs the tree it builds.
+     */
+    public function adopt(TypedNode $typed, Node $node): void
+    {
+        $this->pair($typed, $node);
+    }
+
     public function typed(Node $node): TypedNode
     {
         $typed = TypedTree::fromEncoded(TreeEncoder::subtreeView($node, $this->sources));

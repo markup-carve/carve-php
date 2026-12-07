@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Include;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -98,7 +99,7 @@ HTML;
                 'id' => $request['path'],
             ],
         ];
-        $transform = new DocumentTransform('copy include', static function (Node $view): Node {
+        $transform = new DocumentTransform('copy include', new EngineViewTransform(static function (Node $view): Node {
             foreach ($view->children ?? [] as $child) {
                 if ($child->type === 'include') {
                     $view->children[] = Extensions::copy($child);
@@ -108,7 +109,7 @@ HTML;
             }
 
             return $view;
-        });
+        }));
         $result = Carve::renderWithDocumentTransforms("{{ n.crv }}\n\n{{ \$s }}\n", [$transform], ...Opts::render($options));
 
         self::assertSame([], $result->codes());

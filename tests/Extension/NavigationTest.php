@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Extension;
 use Closure;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Navigation;
 use MarkupCarve\Carve\Node;
@@ -148,7 +149,7 @@ final class NavigationTest extends TestCase
 
     private static function suffix(string $name, string $text): ExtensionDefinition
     {
-        return new ExtensionDefinition($name, '1', documentTransform: static function (Node $view) use ($text): Node {
+        $transform = static function (Node $view) use ($text): Node {
             $paragraph = $view->children[0] ?? null;
             if ($paragraph !== null && $paragraph->type === 'paragraph') {
                 $node = new Node('text');
@@ -157,7 +158,9 @@ final class NavigationTest extends TestCase
             }
 
             return $view;
-        });
+        };
+
+        return new ExtensionDefinition($name, '1', documentTransform: new EngineViewTransform($transform));
     }
 
     public function testRegisteredTransformsRunInRegistrationOrder(): void
@@ -167,11 +170,11 @@ final class NavigationTest extends TestCase
         $this->assertSame('<p>a12</p>', Carve::toHtml('a', ...Opts::render($options)));
         $this->assertSame('<p>a12</p>', Carve::render(Carve::parse('a'), ...Opts::render($options)));
         $this->assertSame('<p>a12</p>', Carve::renderWithDiagnostics('a', ...Opts::render($options))->html);
-        $noop = new DocumentTransform('third', static fn (Node $view): Node => $view);
+        $noop = new DocumentTransform('third', new EngineViewTransform(static fn (Node $view): Node => $view));
         $this->assertSame('<p>a12</p>', Carve::renderWithDocumentTransforms('a', [$noop], ...Opts::render($options))->html);
-        $failing = new ExtensionDefinition('host.broken', '1', documentTransform: static function (): Node {
+        $failing = new ExtensionDefinition('host.broken', '1', documentTransform: new EngineViewTransform(static function (): Node {
             throw new RuntimeException('boom');
-        });
+        }));
         $result = Carve::renderWithDiagnostics('a', ...Opts::render(['extensions' => [$failing]]));
         $this->assertSame('<p>a</p>', $result->html);
         $this->assertSame(['extension-transform-failed'], $result->codes());
@@ -506,13 +509,13 @@ final class NavigationTest extends TestCase
 
     public function testDefinitionAnEarlierTransformAddsDecidesTheReference(): void
     {
-        $add = new ExtensionDefinition('test.define', '1', documentTransform: static function (Node $view): Node {
+        $add = new ExtensionDefinition('test.define', '1', documentTransform: new EngineViewTransform(static function (Node $view): Node {
             $definition = new Node('link_reference_definition');
             $definition->f = ['key' => 'Foo', 'namespace' => 'link', 'href' => '#other'];
             $view->children[] = $definition;
 
             return $view;
-        });
+        }));
         $this->assertStringContainsString(
             '<p>See <a href="#other">Foo</a>.</p>',
             self::html("= Foo\n\nSee [Foo][].\n", $add, Navigation::headingNumbers()),

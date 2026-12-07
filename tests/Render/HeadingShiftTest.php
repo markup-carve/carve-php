@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\Navigation;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Node;
@@ -99,11 +100,11 @@ final class HeadingShiftTest extends TestCase
             ] as [$source, $level, $html, $codes]
         ) {
             $result = Carve::renderWithDocumentTransforms($source, [
-                new DocumentTransform('sample.level', static function (Node $view) use ($level): Node {
+                new DocumentTransform('sample.level', new EngineViewTransform(static function (Node $view) use ($level): Node {
                     $view->children[0]->f['level'] = $level;
 
                     return $view;
-                }),
+                })),
             ], ...Opts::render($options));
             self::assertSame($html, $result->html);
             self::assertSame($codes, array_map(static fn ($d) => $d->code, $result->diagnostics));
@@ -117,11 +118,11 @@ final class HeadingShiftTest extends TestCase
     public function testInsertedHeadingCarriesFinalLevelMinusShift(): void
     {
         $result = Carve::renderWithDocumentTransforms("= A\n", [
-            new DocumentTransform('sample.add', static function (Node $view): Node {
+            new DocumentTransform('sample.add', new EngineViewTransform(static function (Node $view): Node {
                 $view->children[] = Engine::parse("=== B\n", ['headingIds' => 'off'])->children[0];
 
                 return $view;
-            }),
+            })),
         ], ...Opts::render(['headingShift' => 1, 'roundtrip' => true, 'sections' => false, 'headingIds' => 'off']));
         self::assertSame('<h2 data-carve-source-level="1">A</h2>' . "\n" . '<h3 data-carve-source-level="2">B</h3>', $result->html);
     }

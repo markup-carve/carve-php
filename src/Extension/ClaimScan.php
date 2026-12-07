@@ -15,8 +15,10 @@ final readonly class ClaimScan
 {
     /**
      * @param array<\MarkupCarve\Carve\Extension\ExtensionDefinition> $definitions
+     * @param bool $transformsRun The caller runs the document transforms itself, so one does not make a registration
+     *   active.
      */
-    public function __construct(private array $definitions)
+    public function __construct(private array $definitions, private bool $transformsRun = false)
     {
     }
 
@@ -24,7 +26,7 @@ final readonly class ClaimScan
     {
         foreach ($this->definitions as $definition) {
             if (
-                $definition->documentTransform !== null || $definition->quotes !== null
+                ($definition->documentTransform !== null && !$this->transformsRun) || $definition->quotes !== null
                 || $definition->apostrophe !== null || $definition->semanticKeys !== null
             ) {
                 return false;

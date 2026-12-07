@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\Autolink;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
+use MarkupCarve\Carve\Ast\Generated\CitationDefinition;
 use MarkupCarve\Carve\Ast\Generated\Code;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Comment;
@@ -57,6 +59,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\Escape;
+use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Options;
 
@@ -124,9 +127,10 @@ final class TypedProfile
     public readonly ?bool $notes;
 
     /**
-     * The blocks the engine degrades, by object id.
+     * The blocks the engine degrades, by object id, each with the variant of its loss message: 1 where only the nesting
+     * degrades a block of an allowed type.
      *
-     * @var array<int, true>
+     * @var array<int, int>
      */
     private array $degraded = [];
 
@@ -192,7 +196,7 @@ final class TypedProfile
                     return false;
                 }
                 if ($verdict === false) {
-                    $this->degraded[spl_object_id($node)] = true;
+                    $this->degraded[spl_object_id($node)] = $this->variant($node, $level);
                     $inDegraded = true;
                 }
             }
@@ -236,6 +240,34 @@ final class TypedProfile
         return isset($this->degraded[spl_object_id($node)]);
     }
 
+    private function variant(object $node, int $level): int
+    {
+        $tooDeep = $this->maxNesting !== null && $level > $this->maxNesting && !$node instanceof ListItem;
+
+        return $tooDeep && $this->allowsBlockType($this->blockType($node)) ? 1 : 0;
+    }
+
+    /**
+     * C2-H-165: a degraded block is reported where it is written, with the variant `admits()` found.
+     */
+    public function reportBlock(BlockContent $node, RenderLog $log): void
+    {
+        if ($log->tracking && $node instanceof AstNode) {
+            $this->report($node, $this->degraded[spl_object_id($node)] ?? 0, $log);
+        }
+    }
+
+    private function report(AstNode $node, int $variant, RenderLog $log): void
+    {
+        $log->loss(
+            'profile-construct-degraded',
+            'warning',
+            ['profile' => $this->name->value, 'construct' => $node->type()->value],
+            variant: $variant,
+            at: $node,
+        );
+    }
+
     /**
      * True for a node the profile admits, false for a block it degrades, null for what takes the engine path.
      */
@@ -244,7 +276,7 @@ final class TypedProfile
         // C2-H-166: a list item shares its list's level.
         $tooDeep = $this->maxNesting !== null && $level > $this->maxNesting && !$node instanceof ListItem;
         if ($node instanceof InlineContent && !$node instanceof Comment) {
-            return $tooDeep || ($strict && !$this->allowsInline($node)) ? null : true;
+            return $tooDeep ? null : true;
         }
         if ($node instanceof Paragraph && $node->role === 'image' && !$this->allowsInlineType(NodeType::Image->value)) {
             return null;
@@ -252,7 +284,8 @@ final class TypedProfile
         if (!$tooDeep && $this->allowsBlockType($this->blockType($node))) {
             return true;
         }
-        if ($strict) {
+        // C2-H-165: a block that writes nothing at its place is reported where the engine finds it.
+        if ($strict && ($node instanceof Footnote || $this->silentlyReported($node))) {
             return null;
         }
         // C2-H-165: a note definition of a profile without notes is degraded to nothing, its content unread.
@@ -268,6 +301,12 @@ final class TypedProfile
         }
 
         return $node instanceof ListItem ? null : false;
+    }
+
+    private function silentlyReported(object $node): bool
+    {
+        return $node instanceof Comment || $node instanceof LinkReferenceDefinition || $node instanceof Frontmatter
+            || $node instanceof CitationDefinition;
     }
 
     /**
@@ -345,7 +384,6 @@ final class TypedProfile
     /**
      * One inline node under the profile.
      *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode A degraded node under `strictLosses`.
      * @throws \MarkupCarve\Carve\Html\Typed\CommentInList
      */
     public function inline(TypedInlineRenderer $inline, InlineContent $node): string
@@ -357,8 +395,8 @@ final class TypedProfile
                 default => $inline->other($node),
             };
         }
-        if ($inline->spans->strict) {
-            throw new UnsupportedNode();
+        if ($inline->log->tracking && $node instanceof AstNode) {
+            $this->report($node, 0, $inline->log);
         }
         // A comment writes nothing either way, and the breaks beside it go as C2-H-069 says.
         if ($node instanceof Comment) {

@@ -211,7 +211,12 @@ final class Standard
     {
         return [
             Glossary::termDefinition()->withoutRenderers(),
-            new ExtensionDefinition(Glossary::GLOSSARY, '1', ['body'], documentTransform: Glossary::transform(...)),
+            new ExtensionDefinition(
+                Glossary::GLOSSARY,
+                '1',
+                ['body'],
+                documentTransform: new EngineViewTransform(Glossary::transform(...)),
+            ),
         ];
     }
 
@@ -234,7 +239,7 @@ final class Standard
                 IndexTerms::INDEX,
                 '1',
                 ['body'],
-                documentTransform: static fn (Node $view): Node => IndexTerms::transform($view, 'Back to'),
+                documentTransform: new EngineViewTransform(static fn (Node $view): Node => IndexTerms::transform($view, 'Back to')),
             ),
         ];
     }
@@ -246,7 +251,7 @@ final class Standard
     {
         return [
             ...CodeCallouts::bundle()->withoutRenderers()->definitions(),
-            new ExtensionDefinition($name, '1', documentTransform: CodeCallouts::transform(...)),
+            new ExtensionDefinition($name, '1', documentTransform: new EngineViewTransform(CodeCallouts::transform(...))),
         ];
     }
 
@@ -256,7 +261,7 @@ final class Standard
     private static function tabNormalizeDefinitions(string $name): array
     {
         return [
-            new ExtensionDefinition($name, '1', documentTransform: Transforms::tabNormalize()->transforms()[0]->run),
+            new ExtensionDefinition($name, '1', documentTransform: Transforms::tabNormalize()->transforms()[0]->transform),
         ];
     }
 

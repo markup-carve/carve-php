@@ -4712,10 +4712,10 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $name, Closure $run)"
+            "__construct(string $name, MarkupCarve\\Carve\\Extension\\ViewTransform|Closure $transform)"
         ],
         "properties": [
-            "readonly Closure $run",
+            "readonly MarkupCarve\\Carve\\Extension\\ViewTransform $transform",
             "readonly string $name"
         ]
     },
@@ -4730,17 +4730,17 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $name, string $version, array $slots = array (\n), ?array $matcher = NULL, ?array $parent = NULL, MarkupCarve\\Carve\\Extension\\ClaimTransform|Closure|null $transform = NULL, MarkupCarve\\Carve\\Extension\\NodeRenderer|Closure|null $renderer = NULL, MarkupCarve\\Carve\\Extension\\NodeRenderer|Closure|null $buildTimeRenderer = NULL, ?array $semanticKeys = NULL, ?array $quotes = NULL, ?Closure $documentTransform = NULL, array $exporters = array (\n), ?string $apostrophe = NULL)",
+            "__construct(string $name, string $version, array $slots = array (\n), ?array $matcher = NULL, ?array $parent = NULL, MarkupCarve\\Carve\\Extension\\ClaimTransform|Closure|null $transform = NULL, MarkupCarve\\Carve\\Extension\\NodeRenderer|Closure|null $renderer = NULL, MarkupCarve\\Carve\\Extension\\NodeRenderer|Closure|null $buildTimeRenderer = NULL, ?array $semanticKeys = NULL, ?array $quotes = NULL, MarkupCarve\\Carve\\Extension\\ViewTransform|Closure|null $documentTransform = NULL, array $exporters = array (\n), ?string $apostrophe = NULL)",
             "withBuildTimeRenderer(MarkupCarve\\Carve\\Extension\\NodeRenderer|Closure $renderer): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
             "withExporter(string $target, MarkupCarve\\Carve\\Extension\\NodeExporter|Closure $exporter): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
             "withRenderer(MarkupCarve\\Carve\\Extension\\NodeRenderer|Closure $renderer): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
             "withoutRenderers(): MarkupCarve\\Carve\\Extension\\ExtensionDefinition"
         ],
         "properties": [
-            "readonly ?Closure $documentTransform",
             "readonly ?MarkupCarve\\Carve\\Extension\\ClaimTransform $transform",
             "readonly ?MarkupCarve\\Carve\\Extension\\NodeRenderer $buildTimeRenderer",
             "readonly ?MarkupCarve\\Carve\\Extension\\NodeRenderer $renderer",
+            "readonly ?MarkupCarve\\Carve\\Extension\\ViewTransform $documentTransform",
             "readonly ?array $matcher",
             "readonly ?array $parent",
             "readonly ?array $quotes",
@@ -5167,6 +5167,21 @@
             "static defaultAttributes(array $defaults): MarkupCarve\\Carve\\Extension\\Bundle",
             "static inlineFootnotesToParentheses(): MarkupCarve\\Carve\\Extension\\Bundle",
             "static tabNormalize(int $width = 2): MarkupCarve\\Carve\\Extension\\Bundle"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Extension\\ViewTransform": {
+        "kind": "interface",
+        "modifiers": [
+            "abstract"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "abstract transform(MarkupCarve\\Carve\\Ast\\Generated\\Document $view): MarkupCarve\\Carve\\Ast\\Generated\\Document"
         ],
         "properties": []
     },

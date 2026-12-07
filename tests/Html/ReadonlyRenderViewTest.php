@@ -65,14 +65,12 @@ final class ReadonlyRenderViewTest extends TestCase
     public static function expandedDocuments(): array
     {
         return [
-            'a snippet use' => ['{$v}: X' . "\n\n" . 'A {{ $v }}.' . "\n", null],
-            'an include' => ["{{ other.crv }}\n", null],
-            'a heading shift' => ["# A\n", new Options(headingShift: 1)],
+            'a snippet copy with a note' => ['{$v}: X[^n]' . "\n\n" . 'A {{ $v }}.' . "\n\n[^n]: N.\n", null],
         ];
     }
 
     /**
-     * A snippet use expands, an include resolves and a heading shift moves levels in the view: the engine's.
+     * A copy of a definition with a note reference numbers the notes again: the engine's.
      */
     #[DataProvider('expandedDocuments')]
     public function testWhatTheRenderChangesTakesTheEnginePath(string $source, ?Options $options): void

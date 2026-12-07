@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Extension;
 use Closure;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Test\Support\ClauseHost;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -104,7 +105,10 @@ final class DocumentTransformTest extends TestCase
 
             return $view;
         };
-        $transforms = [new DocumentTransform('broken', $invalid), new DocumentTransform('mark', $mark)];
+        $transforms = [
+            new DocumentTransform('broken', new EngineViewTransform($invalid)),
+            new DocumentTransform('mark', new EngineViewTransform($mark)),
+        ];
         $result = Carve::renderWithDocumentTransforms($source, $transforms);
 
         self::assertSame(Carve::render(str_replace('Second paragraph.', 'Marked.', $source)), $result->html);

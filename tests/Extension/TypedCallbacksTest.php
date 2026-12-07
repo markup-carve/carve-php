@@ -19,17 +19,16 @@ use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineRenderer;
 use MarkupCarve\Carve\Extension\EngineTransform;
+use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Extension\Standard;
-use MarkupCarve\Carve\Extension\TypedCallbacks;
 use MarkupCarve\Carve\Generated\Option\Renderers;
 use MarkupCarve\Carve\Generated\Option\RenderMode;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\TestCase;
 use ReflectionClassConstant;
-use ReflectionFunction;
 
 /**
  * Host callbacks receive readonly nodes. Renderers and transforms take them whatever they declare; exporters, document
@@ -222,11 +221,10 @@ final class TypedCallbacksTest extends TestCase
                     self::assertTrue($renderer === null || $renderer instanceof EngineRenderer, $definition->name);
                 }
                 self::assertTrue($definition->transform === null || $definition->transform instanceof EngineTransform, $definition->name);
-                $callbacks = [$definition->documentTransform, ...array_values($definition->exporters)];
-                foreach (array_filter($callbacks) as $callback) {
-                    $scope = (new ReflectionFunction($callback))->getClosureScopeClass()?->getName();
-                    self::assertNotSame(TypedCallbacks::class, $scope, $definition->name);
-                }
+                self::assertTrue(
+                    $definition->documentTransform === null || $definition->documentTransform instanceof EngineViewTransform,
+                    $definition->name,
+                );
             }
         }
     }

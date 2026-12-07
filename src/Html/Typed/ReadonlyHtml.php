@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Diagnostics\Cap;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\CoreLayout;
@@ -44,7 +45,7 @@ final class ReadonlyHtml
         }
         $opts = $this->options($options, $host);
 
-        return $opts->headingIds === $origin->headingIds
+        return $this->resolvedAlike($opts, $origin->headingIds)
             ? (new TypedHtmlRenderer($opts))->render($input, $origin->includes, $lossless, snippets: $origin->snippets) : null;
     }
 
@@ -73,7 +74,7 @@ final class ReadonlyHtml
     private function rendered(Document $input, Options $opts, bool $diagnostics): ?RenderResult
     {
         $origin = TypedSources::origin($input);
-        if ($origin?->headingIds === null || $opts->headingIds !== $origin->headingIds) {
+        if ($origin?->headingIds === null || !$this->resolvedAlike($opts, $origin->headingIds)) {
             return null;
         }
         $out = (new TypedHtmlRenderer($opts))->renderLogged($input, $origin->includes, $diagnostics, snippets: $origin->snippets);
@@ -194,6 +195,15 @@ final class ReadonlyHtml
             $parsed,
             $renderer->renderLogged($parsed->tree, $origin->includes ?? true, $lossless, $ownLines, $origin->snippets ?? true),
         ];
+    }
+
+    /**
+     * Whether the render options resolve a `parse()` result as its parse did: the same heading ids, and the default
+     * `symbols`, which a parse does not read, so caption numbers stay (C2-H-150, C2-B-208).
+     */
+    private function resolvedAlike(Options $opts, HeadingIds $parsed): bool
+    {
+        return $opts->headingIds === $parsed && $opts->symbols === [];
     }
 
     private function options(?TypedOptions $options, ?PhpRender $host): Options

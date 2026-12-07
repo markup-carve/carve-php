@@ -45,6 +45,7 @@ use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Html\Typed\TypedViewOrigins;
 
 /**
  * Expander::copy() for the content of a snippet definition: each node new, with no position and no authored id, its
@@ -58,6 +59,11 @@ final class TypedMarkdownCopy
     public int $count = 0;
 
     public int $bytes = 0;
+
+    /**
+     * Set for a render view, which names the authored use behind each copied use.
+     */
+    public ?TypedViewOrigins $origins = null;
 
     public function __construct(private TypedMarkdownCopyRefs $refs)
     {
@@ -83,7 +89,10 @@ final class TypedMarkdownCopy
         $this->count++;
         $this->bytes += strlen($node->type()->value) + $this->strings($node);
         if ($node instanceof SnippetUse) {
-            return $node->withPos(null);
+            $copy = $node->withPos(null);
+            $this->origins?->copiedUse($copy, $node);
+
+            return $copy;
         }
 
         return $this->refs->resolved($this->placed($this->withChildren($node)));

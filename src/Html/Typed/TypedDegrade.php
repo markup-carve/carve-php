@@ -75,6 +75,7 @@ final class TypedDegrade
         if (!$this->r->visible($node)) {
             return null;
         }
+        $this->profile->reportBlock($node, $this->r->log());
         $out = [];
         foreach ($this->texts($node) as $text) {
             if ($text !== '') {
@@ -93,6 +94,8 @@ final class TypedDegrade
      */
     public function paragraphs(BlockContent $node): array
     {
+        $this->profile->reportBlock($node, $this->r->log());
+
         return array_values(array_filter($this->texts($node), static fn (string $text): bool => $text !== ''));
     }
 

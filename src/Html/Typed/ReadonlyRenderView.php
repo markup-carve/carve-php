@@ -4,22 +4,39 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
+use MarkupCarve\Carve\Ast\Generated\CitationGroup;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
+use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\LeafExtension;
+use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Block\TypedParse;
+use MarkupCarve\Carve\Export\Typed\TypedMarkdownCopyRefs;
+use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
+use MarkupCarve\Carve\Export\Typed\TypedMarkdownTargets;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\Profile;
+use MarkupCarve\Carve\Include\TypedIncludeFallback;
+use MarkupCarve\Carve\InputError;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 
 /**
- * C2-T-054: the render view of an unchanged `parse()` result, read from its readonly nodes. With no snippet use, no
- * include, no heading shift, no extension and the heading ids it was resolved with, resolving it again for the render
- * changes nothing, so the view is the tree.
+ * C2-T-054: the render view of a `parse()` result or of Carve source, read from readonly nodes. The view is the
+ * resolved tree with each snippet use expanded to a copy of its definition that names its origin, or written as its
+ * spelling (C2-N-091 to C2-N-094), and the heading shift applied (C2-H-208); expanded includes stay as the parse
+ * expanded them. The view shares every node it does not change with the tree.
  *
  * @internal
  */
@@ -30,14 +47,41 @@ final class ReadonlyRenderView
      */
     public function of(Document $input, ?TypedOptions $options, ?PhpRender $host): ?string
     {
-        $opts = $options === null
-            ? Options::from([], ['parse', 'resolve', 'render'])
-            : $options->toInternalFor(['parse', 'resolve', 'render']);
-        $host?->apply($opts);
+        $opts = $this->options($options, $host);
+        $origin = TypedSources::origin($input);
+        if ($origin?->headingIds === null || $opts->headingIds !== $origin->headingIds || !$this->takes($opts) || $opts->symbols !== []) {
+            return null;
+        }
 
-        return $this->isOwnView($input, $opts)
-            ? TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($input))
-            : null;
+        // A tree is resolved again: its view has the stages of the resolution alone.
+        return $this->tooLong($origin->source, $opts)
+            ? null : $this->json($input->withStages(Resolver::STAGES), $opts, $origin->source, $origin->snippets);
+    }
+
+    /**
+     * The view of Carve source: the typed parse with the render options.
+     *
+     * @throws \MarkupCarve\Carve\InputError C2-H-163: a source past the profile's length bound.
+     *
+     * @return string|null The view as JSON, or null for the engine path.
+     */
+    public function ofSource(string $source, ?TypedOptions $options, ?PhpRender $host): ?string
+    {
+        $opts = $this->options($options, $host);
+        if ($this->tooLong($source, $opts)) {
+            throw new InputError('the source exceeds the profile byte limit');
+        }
+        $parse = new TypedParse($opts);
+        if (!$this->takes($opts) || !$parse->takes($source)) {
+            return null;
+        }
+        try {
+            $tree = $parse->parse($source, true)->tree;
+        } catch (TypedIncludeFallback) {
+            return null;
+        }
+
+        return $this->json($tree, $opts, $source, TypedSources::origin($tree)->snippets ?? true);
     }
 
     /**
@@ -50,8 +94,107 @@ final class ReadonlyRenderView
             return false;
         }
 
-        return $opts->headingIds === $origin->headingIds && $opts->headingShift === 0 && $opts->extensions === []
-            && $opts->rendered === [] && !$this->tooLong($origin->source, $opts) && $this->resolved($input, $origin->source);
+        return $opts->headingIds === $origin->headingIds && $opts->headingShift === 0 && $this->takes($opts) && $opts->symbols === []
+            && !$this->tooLong($origin->source, $opts) && $this->resolved($input, $origin->source);
+    }
+
+    /**
+     * An extension and a registered renderer decide the view (C2-X-032); both are the engine path's.
+     */
+    private function takes(Options $opts): bool
+    {
+        return $opts->extensions === [] && $opts->rendered === [];
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Options $opts
+     * @param string|null $source
+     * @param bool $snippets False when the parse saw no snippet definition or use.
+     */
+    private function json(Document $doc, Options $opts, ?string $source, bool $snippets): ?string
+    {
+        // A use is spelled with `{{`: without a shift a tree with none is its own view.
+        $snippets = $snippets && ($source === null || str_contains($source, '{{'));
+        if ($opts->headingShift === 0 && !$snippets) {
+            return TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($doc));
+        }
+        $origins = $snippets ? new TypedViewOrigins() : null;
+        if ($origins !== null) {
+            $refs = new TypedMarkdownCopyRefs($doc, $opts);
+            $expander = new TypedMarkdownSnippets($doc, $refs);
+            $refs->targets = new TypedMarkdownTargets($expander, $doc);
+            $expanded = $expander->expandWithOrigins($doc, $origins);
+            if ($expanded !== $doc && !$this->expandable($expander)) {
+                return null;
+            }
+            $doc = $expanded;
+        }
+        $overlay = new TypedViewOverlay($origins);
+        if ($opts->headingShift !== 0 && !$this->shifted($doc, $opts->headingShift, $overlay)) {
+            return null;
+        }
+        $input = new ReadonlyInput(jsonObjects: true, overlay: $overlay->isEmpty() ? null : $overlay);
+
+        return TreeEncoder::canonical($input->tree($doc));
+    }
+
+    /**
+     * Whether the readonly expansion gives the engine's view: no use in a heading (its copy is the text of the
+     * generated id) and no definition whose copies take numbers again (notes, citations, equations, captions).
+     */
+    private function expandable(TypedMarkdownSnippets $expander): bool
+    {
+        if ($expander->headingCopies) {
+            return false;
+        }
+        foreach ($expander->definitions() as $definition) {
+            foreach ((new NodeWalker($definition))->walk() as $node) {
+                if ($this->numbered($node)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private function numbered(object $node): bool
+    {
+        return $node instanceof FootnoteRef || $node instanceof InlineFootnote || $node instanceof CitationGroup
+            || $node instanceof Math || $node instanceof CaptionNumber;
+    }
+
+    /**
+     * C2-H-208: every heading of the view one shift up, or false where a heading shift meets an extension's slots,
+     * which the engine path shifts.
+     */
+    private function shifted(Document $doc, int $shift, TypedViewOverlay $overlay): bool
+    {
+        foreach ((new NodeWalker($doc))->walk() as $node) {
+            if ($node instanceof Heading) {
+                $overlay->replace($node, [$node->withLevel($node->level + $shift)]);
+            } elseif ($this->isExtension($node)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function isExtension(object $node): bool
+    {
+        return $node instanceof BlockExtension || $node instanceof LeafExtension || $node instanceof InlineExtension;
+    }
+
+    private function options(?TypedOptions $options, ?PhpRender $host): Options
+    {
+        $opts = $options === null
+            ? Options::from([], ['parse', 'resolve', 'render'])
+            : $options->toInternalFor(['parse', 'resolve', 'render']);
+        $host?->apply($opts);
+
+        return $opts;
     }
 
     /**
