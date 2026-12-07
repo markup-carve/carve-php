@@ -56,6 +56,11 @@ final class TypedMarkdownScan
      */
     public bool $snippetUses = false;
 
+    /**
+     * Whether the walk ends at the first snippet use, which the caller expands first.
+     */
+    public bool $stopAtSnippetUse = true;
+
     public function __construct(private TypedMarkdownRun $run, private TypedMarkdownLeaves $leaves)
     {
     }
@@ -75,8 +80,8 @@ final class TypedMarkdownScan
         foreach (array_reverse($doc->children) as $child) {
             $pending[] = [$child, false];
         }
-        // A snippet use ends the walk: the export walks the expanded document instead.
-        while ($pending !== [] && !$this->snippetUses) {
+        // On the first pass a snippet use ends the walk: the export walks the expanded document instead.
+        while ($pending !== [] && !($this->stopAtSnippetUse && $this->snippetUses)) {
             [$node, $inNote] = array_pop($pending);
             if ($node instanceof Heading) {
                 $this->heading($node, $inNote, $headingShift);
@@ -96,11 +101,8 @@ final class TypedMarkdownScan
     }
 
     /**
-     * The nodes below an extension, which TypedChildren does not know, in the order the engine walks them: its
-     * children, then its fallback; null for any other kind. Slots, which the export does not write, take the engine
-     * path.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * The nodes below an extension, which TypedChildren does not know, in the order Exporter::eachNode() walks them:
+     * its children, then its fallback; null for any other kind. Slots are not walked, as eachNode() does not enter them.
      *
      * @return array<object>|null
      */
@@ -119,10 +121,6 @@ final class TypedMarkdownScan
         }
         if (!$node instanceof InlineExtension && !$node instanceof BlockExtension) {
             return null;
-        }
-        // The export writes no slot but the rows and caption of a list table, which hold nodes of its fallback.
-        if ($node->slots !== null && !($node instanceof BlockExtension && TypedMarkdownListTable::isExtension($node))) {
-            throw new UnsupportedNode();
         }
         $this->run->nodes->extensions = true;
         // Markdown::mayAutolink(): an inline extension's fallback is no child of the walk.

@@ -54,6 +54,7 @@ use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Snippet\Expander;
 use MarkupCarve\Carve\Snippet\Syntax;
 
@@ -72,6 +73,14 @@ final class TypedMarkdownSnippets
      * @var array<string, \MarkupCarve\Carve\Ast\Generated\SnippetDefinition>
      */
     private array $registry = [];
+
+    /**
+     * The expanded includes around the first definition of each name, innermost first: a copy resolves in the
+     * definition's file (C2-N-092).
+     *
+     * @var array<string, array<\MarkupCarve\Carve\Ast\Generated\IncludeNode>>
+     */
+    private array $scopes = [];
 
     /**
      * The definitions being copied, by object id.
@@ -99,7 +108,7 @@ final class TypedMarkdownSnippets
         $this->limit = $limits['snippetNodes'] ?? Expander::NODES;
         $this->left = Expander::budgetFor($doc->srcByteLength ?? 0);
         $this->copier = new TypedMarkdownCopy($refs);
-        $this->register($doc->children);
+        $this->register($doc->children, []);
     }
 
     public function expand(Document $doc): Document
@@ -125,14 +134,16 @@ final class TypedMarkdownSnippets
      * Expander::registry(): definitions count where they stand, in containers and expanded includes too.
      *
      * @param array<object> $nodes
+     * @param array<\MarkupCarve\Carve\Ast\Generated\IncludeNode> $includes The expanded includes around them, innermost first.
      */
-    private function register(array $nodes): void
+    private function register(array $nodes, array $includes): void
     {
         foreach ($nodes as $node) {
-            if ($node instanceof SnippetDefinition) {
-                $this->registry[$node->name] ??= $node;
+            if ($node instanceof SnippetDefinition && !isset($this->registry[$node->name])) {
+                $this->registry[$node->name] = $node;
+                $this->scopes[$node->name] = $includes;
             } elseif (!$node instanceof InlineContent && !$node instanceof Paragraph && !$node instanceof Heading) {
-                $this->register($this->blockKids($node));
+                $this->register($this->blockKids($node), $node instanceof IncludeNode ? [$node, ...$includes] : $includes);
             }
         }
     }
@@ -257,8 +268,10 @@ final class TypedMarkdownSnippets
         $children = $this->inlines($node->children);
         $fallback = $node->fallback === null ? null : $this->inlines($node->fallback);
         $node = $children === $node->children ? $node : $node->withChildren($children);
+        $node = $fallback === $node->fallback ? $node : $node->withFallback($fallback);
+        $slots = $this->slots($node->slots);
 
-        return $fallback === $node->fallback ? $node : $node->withFallback($fallback);
+        return $slots === $node->slots ? $node : $node->withSlots($slots);
     }
 
     private function titled(Div|Admonition|Directive $node): Div|Admonition|Directive
@@ -290,13 +303,73 @@ final class TypedMarkdownSnippets
     private function blockExtension(BlockExtension $node): Node&BlockContent
     {
         if ($this->strip) {
-            return new Div($this->blocks($node->fallback !== [] ? $node->fallback : $node->children));
+            return $this->claimedFence($node) ?? new Div($this->blocks($node->fallback !== [] ? $node->fallback : $node->children));
         }
         $children = $this->blocks($node->children);
         $fallback = $this->blocks($node->fallback);
         $node = $children === $node->children ? $node : $node->withChildren($children);
+        $node = $fallback === $node->fallback ? $node : $node->withFallback($fallback);
+        $slots = $this->slots($node->slots);
 
-        return $fallback === $node->fallback ? $node : $node->withFallback($fallback);
+        return $slots === $node->slots ? $node : $node->withSlots($slots);
+    }
+
+    /**
+     * ClaimedFence::captioned(): a claimed fence whose fallback is one captioned code block is the captioned target,
+     * with the extension's attributes.
+     */
+    private function claimedFence(BlockExtension $node): ?CodeBlock
+    {
+        $fence = count($node->fallback) === 1 ? $node->fallback[0] : null;
+        if (!$fence instanceof CodeBlock || $fence->caption === null) {
+            return null;
+        }
+        $fenced = $node->source !== null ? $node->source->form === 'fence' : $node->children === [] && $node->slots === null;
+
+        return $fenced ? $fence->withAttrs($node->attrs) : null;
+    }
+
+    /**
+     * Expander::eachList() enters the named slots of an extension too: a use there takes its copy in place.
+     */
+    private function slots(?NodeSlots $slots): ?NodeSlots
+    {
+        if ($slots === null) {
+            return null;
+        }
+        $items = [];
+        $changed = false;
+        foreach ($slots->items as $name => $nodes) {
+            $items[$name] = $this->slotNodes($nodes);
+            $changed = $changed || $items[$name] !== $nodes;
+        }
+
+        return $changed ? new NodeSlots($items) : $slots;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     *
+     * @return array<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function slotNodes(array $nodes): array
+    {
+        $out = [];
+        foreach ($nodes as $node) {
+            $walked = match (true) {
+                $node instanceof SnippetUse => $node->mode === 'block' ? [$this->blockUse($node)] : $this->inlineUse($node),
+                $node instanceof BlockContent => [$this->part($node)],
+                $node instanceof InlineContent => [$this->inline($node)],
+                default => [$node],
+            };
+            foreach ($walked as $kept) {
+                if ($kept instanceof Node) {
+                    $out[] = $kept;
+                }
+            }
+        }
+
+        return $out === $nodes ? $nodes : $out;
     }
 
     private function block(BlockContent $node): BlockContent
@@ -441,6 +514,7 @@ final class TypedMarkdownSnippets
             return null;
         }
         $this->copier->reset();
+        $this->copier->scope($this->scopes[$use->name] ?? []);
         $copy = [];
         foreach ($definition->children as $child) {
             $copy[] = $this->copier->inline($child);

@@ -21,7 +21,6 @@ use MarkupCarve\Carve\Html\InlineRenderer;
 use MarkupCarve\Carve\Html\Social;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Html\Typed\TypedXrefs;
-use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Options;
 
@@ -152,17 +151,11 @@ final class TypedMarkdownLeaves
     }
 
     /**
-     * Markdown::linkTitle(): the tooltip, the `title` attribute, or that of the definition. A reference in an include
-     * that its own file does not define is left to the engine path, which kept the definition the resolve found.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * Markdown::linkTitle(): the tooltip, the `title` attribute, or that of the definition.
      */
     public function linkTitle(?string $tooltip, ?Attributes $attrs, ?string $key): ?string
     {
         $definition = $key === null ? null : $this->linkDefs[$key] ?? null;
-        if ($key !== null && $definition === null && $this->includeDepth > 0) {
-            throw new UnsupportedNode();
-        }
 
         return $tooltip ?? $definition->tooltip ?? $this->run->nodes->attrs($attrs)?->exact('title')
             ?? $this->run->nodes->attrs($definition?->attrs)?->exact('title');

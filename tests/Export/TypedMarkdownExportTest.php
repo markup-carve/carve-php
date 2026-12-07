@@ -24,6 +24,7 @@ use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options as EngineOptions;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -201,6 +202,50 @@ final class TypedMarkdownExportTest extends TestCase
     {
         $source = "::: list-table \"T\"\n- - a\n  - <\n- - [x](javascript:y)\n:::\n";
         $doc = Carve::parse($source, new Options(extensions: [ListTable::bundle()]));
+
+        $typed = (new TypedExports())->markdown($doc, null);
+        $engine = Exports::run('markdown', TypedSources::internal($doc), []);
+
+        self::assertNotNull($typed);
+        self::assertSame($engine->output, $typed->output);
+        self::assertEquals($engine->diagnostics, $typed->diagnostics);
+    }
+
+    /**
+     * A copy resolves its references in the file of its definition (C2-N-092), and a use in a list table's rows takes
+     * its copy there.
+     *
+     * @return array<string, array{0: string, 1: array<string, mixed>}>
+     */
+    public static function scopedSnippets(): array
+    {
+        $files = ['inc.crv' => "{\$v}: [a][r] and HTML\n\n[r]: /inside\n\n*[HTML]: inner\n"];
+        $resolver = static function (array $request) use ($files): array {
+            $text = $files[$request['path']] ?? null;
+
+            return $text === null ? ['error' => 'not_found'] : ['text' => $text, 'id' => $request['path']];
+        };
+
+        return [
+            'definition in an include' => [
+                "[r]: /outer\n\n*[HTML]: outer\n\n{{ inc.crv }}\n\nOut {{ \$v }}.\n",
+                ['includes' => ['resolver' => $resolver]],
+            ],
+            'use in list table rows' => [
+                "{\$x}: hello\n\n::: list-table \"Cap {{ \$x }}\"\n- - {{ \$x }}\n  - b\n:::\n",
+                ['extensions' => [ListTable::bundle()]],
+            ],
+        ];
+    }
+
+    /**
+     * @param string $source
+     * @param array<string, mixed> $parse
+     */
+    #[DataProvider('scopedSnippets')]
+    public function testScopedSnippetCopiesMatchTheEngineExport(string $source, array $parse): void
+    {
+        $doc = Carve::parse($source, Opts::of($parse));
 
         $typed = (new TypedExports())->markdown($doc, null);
         $engine = Exports::run('markdown', TypedSources::internal($doc), []);

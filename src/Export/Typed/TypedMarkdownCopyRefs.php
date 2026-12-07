@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
+use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Image;
@@ -36,6 +37,19 @@ final class TypedMarkdownCopyRefs
     private array $links = [];
 
     /**
+     * @var array<string, \MarkupCarve\Carve\Ast\Generated\AbbreviationDef>
+     */
+    private array $abbreviations = [];
+
+    /**
+     * The expanded includes around the definition being copied, innermost first; its references resolve in them
+     * before the document (Resolver::definition()).
+     *
+     * @var array<\MarkupCarve\Carve\Ast\Generated\IncludeNode>
+     */
+    public array $includes = [];
+
+    /**
      * The id of the first heading of each plain text (C2-I-083), read at the first reference that needs it.
      *
      * @var array<string, string>|null
@@ -54,8 +68,39 @@ final class TypedMarkdownCopyRefs
         foreach ($doc->children as $child) {
             if ($child instanceof LinkReferenceDefinition) {
                 $this->links[$child->key] ??= $child;
+            } elseif ($child instanceof AbbreviationDef) {
+                $this->abbreviations[$child->key] ??= $child;
             }
         }
+    }
+
+    /**
+     * The first link definition of a key in the includes around the copy, then in the document.
+     */
+    private function linkDefinition(string $key): ?LinkReferenceDefinition
+    {
+        foreach ($this->includes as $include) {
+            foreach ($include->children ?? [] as $child) {
+                if ($child instanceof LinkReferenceDefinition && $child->key === $key) {
+                    return $child;
+                }
+            }
+        }
+
+        return $this->links[$key] ?? null;
+    }
+
+    private function abbreviationDefinition(string $key): ?AbbreviationDef
+    {
+        foreach ($this->includes as $include) {
+            foreach ($include->children ?? [] as $child) {
+                if ($child instanceof AbbreviationDef && $child->key === $key) {
+                    return $child;
+                }
+            }
+        }
+
+        return $this->abbreviations[$key] ?? null;
     }
 
     public function resolved(InlineContent $node): InlineContent
@@ -64,8 +109,7 @@ final class TypedMarkdownCopyRefs
             $node instanceof Link => $node->key === null || $node->namespace !== 'link' ? $node : $this->link($node, $node->key),
             $node instanceof Image => $node->key === null || $node->namespace !== 'link' ? $node : $this->image($node, $node->key),
             $node instanceof Xref => $node->withHref($this->xrefTarget($node->key)),
-            // The export takes the expansion of the first definition of the key.
-            $node instanceof Abbreviation => $node->withExpansion(null),
+            $node instanceof Abbreviation => $node->withExpansion($this->abbreviationDefinition($node->key)?->expansion),
             default => $node,
         };
     }
@@ -75,7 +119,7 @@ final class TypedMarkdownCopyRefs
      */
     private function link(Link $node, string $key): Link
     {
-        $definition = $this->links[$key] ?? null;
+        $definition = $this->linkDefinition($key);
         if ($definition !== null) {
             return $node->withHref($definition->href)->withTooltip($definition->tooltip);
         }
@@ -86,7 +130,7 @@ final class TypedMarkdownCopyRefs
 
     private function image(Image $node, string $key): Image
     {
-        $definition = $this->links[$key] ?? null;
+        $definition = $this->linkDefinition($key);
 
         return $node->withSrc($definition?->href)->withTooltip($definition?->tooltip);
     }

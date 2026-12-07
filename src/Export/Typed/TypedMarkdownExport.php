@@ -122,6 +122,7 @@ final class TypedMarkdownExport
         $this->tables = new TypedMarkdownTables($this, $this->inline, $this->flattened, $this->run, $this->listTables);
         try {
             $scan = new TypedMarkdownScan($this->run, $this->leaves);
+            $scan->stopAtSnippetUse = !$expanded;
             $scan->document($doc, $this->o->headingShift);
             if (!$expanded && $scan->snippetUses) {
                 // C2-N-091: the export reads the tree its snippet uses expanded in.
@@ -362,16 +363,18 @@ final class TypedMarkdownExport
     {
         $outer = $this->leaves->linkDefs;
         $outerAbbreviations = $this->leaves->abbreviationDefs;
-        $this->leaves->linkDefs = [];
-        $own = [];
+        $links = [];
+        $abbreviations = [];
         foreach ($children as $child) {
             if ($child instanceof LinkReferenceDefinition) {
-                $this->leaves->linkDefs[$child->key] ??= $child;
+                $links[$child->key] ??= $child;
             } elseif ($child instanceof AbbreviationDef) {
-                $own[$child->key] ??= $child;
+                $abbreviations[$child->key] ??= $child;
             }
         }
-        $this->leaves->abbreviationDefs = $own + $outerAbbreviations;
+        // Resolver::definition(): the include's own definitions, then those of the files around it.
+        $this->leaves->linkDefs = $links + $outer;
+        $this->leaves->abbreviationDefs = $abbreviations + $outerAbbreviations;
         $this->leaves->includeDepth++;
         try {
             $this->writeBlocks($run, $children);
