@@ -54,6 +54,11 @@ final class SemanticNameFormTest extends TestCase
             ':kbd[x]{  }{abbr}' => '[x]{kbd}{  }{ABBR}',
             ':kbd[[x]:abbr[y]]' => '[\[x\][y]{abbr}]{kbd}',
             ':kbd[foo[x]:abbr[y]]' => '[foo\[x\][y]{abbr}]{kbd}',
+            '[x]:abbr[y]' => '\[x\][y]{abbr}',
+            'before [x]:abbr[y]' => 'before \[x\][y]{abbr}',
+            '*[x]:abbr[y]*' => '*\[x\][y]{abbr}*',
+            "# [x]:abbr[y]\n" => "# \\[x\\][y]{abbr}\n",
+            "> [x]:abbr[y]\n" => "> \\[x\\][y]{abbr}\n",
         ];
         foreach ($cases as $source => $expected) {
             self::assertSame($expected, Fixer::fix($source, ['upgrade' => true]), $source);

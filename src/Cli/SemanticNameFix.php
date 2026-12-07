@@ -32,11 +32,19 @@ final class SemanticNameFix
      */
     private array $brackets = [];
 
+    /**
+     * Brackets in literal text directly before a migrated form.
+     *
+     * @var array<int, list<int>>
+     */
+    private array $leadingBrackets = [];
+
     private SemanticNameForm $names;
 
     public function __construct(private string $source)
     {
         $this->names = new SemanticNameForm();
+        $previous = null;
         foreach ((new NodeWalker(Carve::parse($source)))->walk() as $node) {
             if ($node instanceof Link && $node->refForm !== null && $node->href === null) {
                 $this->mark($node);
@@ -47,6 +55,10 @@ final class SemanticNameFix
             if ($node instanceof InlineExtension) {
                 $this->bracketsIn($node);
             }
+            if ($previous instanceof Text && $node instanceof InlineExtension) {
+                $this->bracketsBefore($previous, $node);
+            }
+            $previous = $node;
         }
     }
 
@@ -90,6 +102,22 @@ final class SemanticNameFix
         }
     }
 
+    private function bracketsBefore(Text $text, InlineExtension $next): void
+    {
+        if (
+            !$this->names->isName($next->name) || $text->pos === null || $next->pos === null
+            || $text->pos->endOffset !== $next->pos->startOffset
+            || ($this->source[$text->pos->endOffset - 1] ?? '') !== ']'
+        ) {
+            return;
+        }
+        for ($at = $text->pos->startOffset; $at < $text->pos->endOffset; $at++) {
+            if (($this->source[$at] === '[' || $this->source[$at] === ']') && !$this->escaped($at)) {
+                $this->leadingBrackets[$next->pos->startOffset][] = $at;
+            }
+        }
+    }
+
     /**
      * @return array{int, int, string, string}|null
      */
@@ -120,9 +148,18 @@ final class SemanticNameFix
         if (str_starts_with($body, '^')) {
             $body = '\\' . $body;
         }
+        $leading = '';
+        $brackets = $this->leadingBrackets[$entry->startOffset] ?? [];
+        if ($brackets !== []) {
+            $leading = substr($this->source, $brackets[0], $start - $brackets[0]);
+            foreach (array_reverse($brackets) as $bracket) {
+                $leading = substr_replace($leading, '\\', $bracket - $brackets[0], 0);
+            }
+            $start = $brackets[0];
+        }
         [$tailEnd, $tail] = $this->attributes($end);
 
-        return [$start, $tailEnd, $prefix . '[' . $body . ']{' . $name . '}' . $tail, $entry->code];
+        return [$start, $tailEnd, $leading . $prefix . '[' . $body . ']{' . $name . '}' . $tail, $entry->code];
     }
 
     private function escaped(int $at): bool
