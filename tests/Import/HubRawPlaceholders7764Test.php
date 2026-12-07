@@ -105,6 +105,7 @@ final class HubRawPlaceholders7764Test extends TestCase
         $this->assertSame('m-x1', RawPlaceholders::unusedMark('m', 'm'));
         $this->assertSame('m-x2', RawPlaceholders::unusedMark('m-x m-x1', 'm'));
         $this->assertSame('m-x1', RawPlaceholders::unusedMark('m-x9 m-x099', 'm'));
+        $this->assertSame('m-x2', RawPlaceholders::unusedMark(str_repeat('m-x1 ', 100000), 'm'));
         $this->assertSame('m-x2', RawPlaceholders::unusedMark('m-x' . str_repeat('1', 20000), 'm'));
         $crowded = implode(' ', array_map(static fn (int $index): string => 'carve-hub-raw-x' . $index, range(0, 19999)));
         $mark = RawPlaceholders::unusedMark($crowded, 'carve-hub-raw');

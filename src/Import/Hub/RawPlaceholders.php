@@ -42,16 +42,17 @@ final class RawPlaceholders
         $runs = [];
         for ($at = strpos($input, $head); $at !== false; $at = strpos($input, $head, $at + 1)) {
             $start = $at + strlen($head);
-            $runs[] = substr($input, $start, min(strspn($input, '0123456789', $start), 20));
+            $runs[substr($input, $start, min(strspn($input, '0123456789', $start), 20))] = true;
         }
-        // More numbers of this width than runs, so one is free; each run blocks at most one.
+        // More numbers of this width than distinct runs, so one is free; each run blocks at most one.
         $count = count($runs);
         $width = 1;
         while (9 * 10 ** ($width - 1) <= $count) {
             $width++;
         }
         $blocked = [];
-        foreach ($runs as $run) {
+        // A run of digits only is an integer key; strval gives its digits back.
+        foreach (array_map(strval(...), array_keys($runs)) as $run) {
             if (strlen($run) >= $width) {
                 // A prefix with a leading zero reads as a narrower number, which is never a candidate.
                 $blocked[(int)substr($run, 0, $width)] = true;
