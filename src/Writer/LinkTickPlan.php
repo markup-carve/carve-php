@@ -13,13 +13,11 @@ final class LinkTickPlan
 {
     /**
      * @param \MarkupCarve\Carve\Writer\Context $context
-     * @param string $flat
      * @param list<array{int, int}> $runs
      * @param array<int, array{string, int}> $owners
      */
     public function __construct(
         private readonly Context $context,
-        private readonly string $flat,
         private readonly array $runs,
         private readonly array $owners,
     ) {
