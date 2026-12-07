@@ -41,7 +41,6 @@ use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\RenderLog;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Snippet\Expander;
 
@@ -73,6 +72,13 @@ final class TypedHtmlRenderer
 
     private TypedCarriers $carriers;
 
+    private TypedHeadingIds $headingIds;
+
+    /**
+     * The document may hold snippet definitions or uses; their copies can change the generated heading ids.
+     */
+    private bool $snippetDefinitions = true;
+
     private AttrWriter $aw;
 
     private RenderLog $log;
@@ -93,12 +99,7 @@ final class TypedHtmlRenderer
      */
     private bool $strict = false;
 
-    /**
-     * The code blocks of this render for the `codeBlockRenderer`, with their default HTML.
-     *
-     * @var array<array{0: \MarkupCarve\Carve\Ast\Generated\CodeBlock, 1: string}>
-     */
-    private array $hosted = [];
+    private TypedCodeBlocks $codeBlocks;
 
     private ?TypedPlainText $glyphs = null;
 
@@ -126,7 +127,9 @@ final class TypedHtmlRenderer
         $this->tasks = new TypedTaskItems($this, $this->inline, $this->aw);
         $this->includes = new TypedIncludes($this);
         $this->containers = new TypedContainers($this, $this->inline, $this->aw);
-        $this->carriers = new TypedCarriers($this->o, $this->aw);
+        $this->headingIds = new TypedHeadingIds();
+        $this->inline->headingIds = $this->headingIds;
+        $this->carriers = new TypedCarriers($this->o, $this->aw, $this->headingIds);
     }
 
     /**
@@ -139,9 +142,15 @@ final class TypedHtmlRenderer
      * @param bool $includes The document may hold expanded includes; a typed parse never does.
      * @param bool $lossless Give up on any loss, as under `strictLosses`, so the caller can report none.
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines The own lines of the captioned blocks of a source render.
+     * @param bool $snippets False when the parse saw no snippet definition or use.
      */
-    public function render(Document $doc, bool $includes = true, bool $lossless = false, ?OwnLines $ownLines = null): ?string
-    {
+    public function render(
+        Document $doc,
+        bool $includes = true,
+        bool $lossless = false,
+        ?OwnLines $ownLines = null,
+        bool $snippets = true,
+    ): ?string {
         if (!$this->supports()) {
             return null;
         }
@@ -149,21 +158,23 @@ final class TypedHtmlRenderer
             $this->start();
         }
         $this->used = true;
-        $this->hosted = [];
         $this->includesExpanded = $includes;
+        $this->snippetDefinitions = $snippets;
+        $this->inline->snippetNodes = $snippets;
         $this->lines = $this->o->sourceLines;
         $this->ownLines = $ownLines;
         $this->strict = $lossless || $this->o->strictLosses;
         $gc = gc_enabled();
         gc_disable();
         try {
+            $this->codeBlocks = new TypedCodeBlocks($this, $this->aw);
             $html = $this->document($doc);
             // A loss under `strictLosses` is the engine path's to report and to count against `allowLosses`.
             if ($this->strict && $this->log->count() > 0) {
                 return null;
             }
 
-            return $this->withHostedCode($html);
+            return $this->codeBlocks->withHostedCode($html);
         } catch (UnsupportedNode) {
             return null;
         } finally {
@@ -260,6 +271,9 @@ final class TypedHtmlRenderer
         $this->useProfile($doc);
         $this->inline->snippets = new TypedSnippets($doc, $this, $this->inline, $this->strict);
         $this->inline->plain->useText = $this->inline->snippets->text(...);
+        if ($this->snippetDefinitions) {
+            $this->headingIds->derive($doc, $this->o->headingIds, $this->inline->snippets, $this->inline->plain);
+        }
 
         return (new TypedDocumentWriter($this, $this->inline, $this->aw, $this->carriers, $this->log))->write($doc);
     }
@@ -445,12 +459,12 @@ final class TypedHtmlRenderer
         }
         $carriers = $this->o->roundtrip ? $this->carriers->heading($node, $level, $inSection) : [];
         if ($node->attrs === null && $node->lang === null && $node->dir === null && !$this->lines && $carriers === []) {
-            $id = $inSection ? null : $node->generatedId;
+            $id = $inSection ? null : $this->headingIds->generated($node);
             $open = $id !== null && $id !== ''
                 ? '<h' . $level . ' id="' . Escape::attr($this->o->idPrefix . $id) . '">' : '<h' . $level . '>';
         } else {
             // The id argument of AttrWriter::build: an authored empty id is left to the attributes (C2-A-032).
-            $id = $node->attrs->id ?? $node->generatedId;
+            $id = $node->attrs->id ?? $this->headingIds->generated($node);
             $id = $inSection ? '' : ($id === '' ? null : $id ?? '');
             $open = '<h' . $level . $this->aw->build(
                 $carriers,
@@ -506,62 +520,7 @@ final class TypedHtmlRenderer
      */
     public function code(CodeBlock $node, ?Attrs $attrs): string
     {
-        $html = $this->pre($node, $attrs);
-        if ($this->o->typedCodeBlockRenderer === null) {
-            return $html;
-        }
-        // The renderer is asked once the whole render has stayed on this path, so a fallback never asks it twice.
-        $this->hosted[] = [$node, $html];
-
-        return "\0" . (count($this->hosted) - 1) . "\0";
-    }
-
-    /**
-     * Asks the `codeBlockRenderer` for each code block in render order and puts its HTML in the block's place.
-     *
-     * @throws \MarkupCarve\Carve\OptionError
-     */
-    private function withHostedCode(string $html): string
-    {
-        if ($this->hosted === []) {
-            return $html;
-        }
-        $renderer = $this->o->typedCodeBlockRenderer;
-        $written = [];
-        foreach ($this->hosted as $at => [$node, $default]) {
-            $host = $renderer === null ? null : $renderer($node, $default);
-            if ($host !== null && !is_string($host)) {
-                throw new OptionError('option codeBlockRenderer: returned a value that is neither text nor nothing');
-            }
-            $written["\0" . $at . "\0"] = $host ?? $default;
-        }
-
-        return strtr($html, $written);
-    }
-
-    /**
-     * The `<pre>` of a code block with `$attrs` for its authored attributes; a title stands in `title` unless one is
-     * authored.
-     */
-    public function pre(CodeBlock $node, ?Attrs $attrs): string
-    {
-        $structural = [];
-        if ($node->title !== null) {
-            $this->scanNotes();
-        }
-        if ($node->title !== null && $attrs?->get('title') === null) {
-            $structural[] = ['title', $this->plainOf($node->title)];
-        }
-        if ($this->o->roundtrip && $node->groupLabel !== null) {
-            $structural[] = ['data-carve-label', $node->groupLabel];
-        }
-        $syntax = $node->syntax;
-        $class = $syntax !== null && $syntax !== '' ? ' class="' . Escape::attr('language-' . $syntax) . '"' : '';
-
-        $built = $this->aw->build($structural, null, $attrs, $node->lang, sourceLine: $this->line($node->pos), dir: $node->dir);
-
-        return '<pre' . $built . '><code' . $class . '>'
-            . Escape::text($node->value) . '</code></pre>';
+        return $this->codeBlocks->code($node, $attrs);
     }
 
     /**
@@ -709,12 +668,10 @@ final class TypedHtmlRenderer
     /**
      * Numbers the notes of the whole document now: marks in text written as plain text (a title, an include caption)
      * still number their notes (RenderState scans the whole tree).
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     public function scanNotes(): void
     {
-        $this->inline->notes ??= new TypedNotes($this->inline->document ?? throw new UnsupportedNode());
+        $this->inline->notes();
     }
 
     /**
@@ -757,7 +714,7 @@ final class TypedHtmlRenderer
         if ($this->strict && $this->o->headingShift !== 0) {
             throw new UnsupportedNode();
         }
-        $id = $node->attrs->id ?? $node->generatedId;
+        $id = $node->attrs->id ?? $this->headingIds->generated($node);
         $id = $inSection ? '' : ($id === '' ? null : $id ?? '');
         $attrs = $this->aw->build(
             $this->carriers->deepHeading($node, $level, $inSection),

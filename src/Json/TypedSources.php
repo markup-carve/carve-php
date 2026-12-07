@@ -30,10 +30,15 @@ final class TypedSources
      */
     private static ?WeakMap $engineTrees = null;
 
-    public static function remember(Document $doc, ?string $source, ?string $headingIds = null, bool $includes = false): void
-    {
+    public static function remember(
+        Document $doc,
+        ?string $source,
+        ?string $headingIds = null,
+        bool $includes = false,
+        bool $snippets = true,
+    ): void {
         self::$sources ??= new WeakMap();
-        self::$sources[$doc] = new ParseOrigin($source, $headingIds, $includes);
+        self::$sources[$doc] = new ParseOrigin($source, $headingIds, $includes, $snippets);
     }
 
     /**
@@ -77,11 +82,11 @@ final class TypedSources
      * The readonly form of an engine tree; with a source its positions carry lines and columns and it is remembered,
      * with the heading id mode of a parse whose includes the readonly renderer can write.
      */
-    public static function typed(Node $doc, ?string $source, ?string $headingIds = null): Document
+    public static function typed(Node $doc, ?string $source, ?string $headingIds = null, bool $snippets = true): Document
     {
         $typed = TypedTree::fromInternal($doc, $source);
         if ($source !== null) {
-            self::remember($typed, $source, $headingIds, $headingIds !== null);
+            self::remember($typed, $source, $headingIds, $headingIds !== null, $snippets);
             self::$engineTrees ??= new WeakMap();
             self::$engineTrees[$typed] = Engine::rememberSource($doc, $source);
         }

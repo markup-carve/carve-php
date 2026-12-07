@@ -233,7 +233,7 @@ final class TypedHtmlRendererTest extends TestCase
 
     public function testNodesItDoesNotCoverTakeTheEnginePath(): void
     {
-        $source = '{$v}: X' . "\n\n" . '# A {{ $v }}' . "\n";
+        $source = '{$v}: X' . "\n\n| a |\n" . '^ A {{ $v }}' . "\n";
         $doc = Carve::parse($source);
 
         self::assertNull((new TypedHtmlRenderer(self::engineOptions(null)))->render($doc));
@@ -320,7 +320,7 @@ final class TypedHtmlRendererTest extends TestCase
 
             return null;
         });
-        $doc = Carve::parse("```php\na\n```\n\n" . '{$v}: X' . "\n\n" . '# A {{ $v }}' . "\n");
+        $doc = Carve::parse("```php\na\n```\n\n" . '{$v}: X' . "\n\n| a |\n" . '^ A {{ $v }}' . "\n");
 
         self::assertNull((new TypedHtmlRenderer(self::engineOptions($options)))->render($doc));
         self::assertSame(0, $calls);

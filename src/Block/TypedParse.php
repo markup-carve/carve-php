@@ -74,6 +74,8 @@ final readonly class TypedParse
             (new BlockParser($sink))->parse($source);
             $doc = $sink->root;
             assert($doc !== null);
+            // A use reads `{{`, as an include does.
+            $snippets = $sink->hasSnippetDefinition || str_contains($source, '{{');
             $entries = array_map(
                 static fn (TypedDiagnostic $entry): Diagnostic => $entry->toPublic(),
                 $sink->findings->finish($doc),
@@ -84,7 +86,7 @@ final readonly class TypedParse
             }
         }
         [$entries, $suppressed] = Cap::apply($entries, $this->options, false);
-        TypedSources::remember($doc, $positions ? $source : null, $this->options->headingIds);
+        TypedSources::remember($doc, $positions ? $source : null, $this->options->headingIds, snippets: $snippets);
 
         return new ParseResult($doc, $entries, $suppressed);
     }

@@ -21,7 +21,7 @@ use MarkupCarve\Carve\Options;
  */
 final class TypedCarriers
 {
-    public function __construct(private Options $o, private AttrWriter $aw)
+    public function __construct(private Options $o, private AttrWriter $aw, private TypedHeadingIds $headingIds)
     {
     }
 
@@ -30,7 +30,7 @@ final class TypedCarriers
      */
     public function section(Heading $heading): string
     {
-        $id = $heading->attrs->id ?? $heading->generatedId;
+        $id = $heading->attrs->id ?? $this->headingIds->generated($heading);
         if (!$this->o->roundtrip) {
             return match ($id) {
                 null => '',

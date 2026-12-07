@@ -42,7 +42,7 @@ final class ReadonlyHtml
         $opts = $this->options($options, $host);
 
         return $opts->headingIds === $origin->headingIds
-            ? (new TypedHtmlRenderer($opts))->render($input, $origin->includes, $lossless) : null;
+            ? (new TypedHtmlRenderer($opts))->render($input, $origin->includes, $lossless, snippets: $origin->snippets) : null;
     }
 
     /**
@@ -80,7 +80,8 @@ final class ReadonlyHtml
         // A host code block renderer reads the positions of the nodes it is handed.
         $positions = $opts->sourceLines || $opts->typedCodeBlockRenderer !== null;
         $parsed = $parse->parse($source, $positions, $ownLines);
-        $html = $renderer->render($parsed->tree, false, $lossless, $ownLines);
+        $snippets = TypedSources::origin($parsed->tree)->snippets ?? true;
+        $html = $renderer->render($parsed->tree, false, $lossless, $ownLines, $snippets);
 
         return $html === null ? null : new RenderResult($html, $parsed->diagnostics, $parsed->suppressedDiagnostics);
     }
