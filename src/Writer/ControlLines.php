@@ -295,9 +295,9 @@ final class ControlLines
      * The next-line control comments of a tree, in a fixed order of its nodes.
      *
      * @param mixed $node
-     * @param array<int, array<string, mixed>> $found
+     * @param array<int, array<mixed>> $found
      *
-     * @return array<int, array<string, mixed>>
+     * @return array<int, array<mixed>>
      */
     private function controls(mixed $node, array $found = []): array
     {
@@ -327,7 +327,7 @@ final class ControlLines
     /**
      * Whether the line below `$comment` holds content, so that the comment suppresses findings on it.
      *
-     * @param array<string, mixed> $comment
+     * @param array<mixed> $comment
      * @param array<int, string> $lines
      *
      * @return bool
