@@ -65,6 +65,42 @@ final class Claim
     }
 
     /**
+     * The source name of a div inside the claimed node (`::: tab` is `tab`), or null for one written without a name.
+     */
+    public function divName(TypedNode $div): ?string
+    {
+        $this->map ??= new TypedNodeMap($this->texts, true);
+
+        return ($this->sourceName)($this->map->engineNode($div));
+    }
+
+    /**
+     * C2-X-024: the source record of a div inside the claimed node, as an extension node it becomes carries it.
+     *
+     * @return array<string, string>
+     */
+    public function divSourceOf(TypedNode $div, string $name): array
+    {
+        $this->map ??= new TypedNodeMap($this->texts, true);
+
+        return ($this->divSource)($this->map->engineNode($div), $name);
+    }
+
+    /**
+     * C2-X-024: the attributes of a named div without its name class.
+     */
+    public function divAttrs(?Attributes $attrs): ?Attributes
+    {
+        if ($attrs === null) {
+            return null;
+        }
+        $classes = array_slice($attrs->classes ?? [], 1);
+
+        return $attrs->id === null && $classes === [] && $attrs->keyValues === null
+            ? null : new Attributes($attrs->id, $classes === [] ? null : $classes, $attrs->keyValues);
+    }
+
+    /**
      * The claimed inline content as a fallback can hold it: each core inline extension in it, at any depth, becomes the
      * span the renderer writes for it (C2-X-022, C2-A-124). Empty for a claim of another form.
      *

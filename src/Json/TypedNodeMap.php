@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Json;
 
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
+use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Node;
 use SplObjectStorage;
@@ -30,6 +31,12 @@ final class TypedNodeMap
     private SplObjectStorage $placed;
 
     /**
+     * @var \SplObjectStorage<\MarkupCarve\Carve\Ast\Value\Position, \MarkupCarve\Carve\Node> The engine node of each
+     *   position a paired node holds; a `with...()` copy keeps the position object.
+     */
+    private SplObjectStorage $positions;
+
+    /**
      * @param array<string, string> $sources File to text (`''` the main source), for the positions of the readonly
      *   nodes; empty for none.
      * @param bool $copies A result gets a copy of every engine node it keeps, as the fallback of a claim (C2-X-016).
@@ -43,6 +50,7 @@ final class TypedNodeMap
     ) {
         $this->engine = new SplObjectStorage();
         $this->placed = new SplObjectStorage();
+        $this->positions = new SplObjectStorage();
     }
 
     /**
@@ -135,6 +143,7 @@ final class TypedNodeMap
      */
     private function graft(TypedNode $typed, Node $engine, bool $place): void
     {
+        $this->keepFacts($typed, $engine);
         foreach (get_object_vars($typed) as $field => $value) {
             if ($field === 'children' && is_array($value) && $engine->children !== null) {
                 $children = $engine->children;
@@ -187,9 +196,31 @@ final class TypedNodeMap
         }
     }
 
+    /**
+     * A copy of a paired node made with `with...()` keeps the facts the readonly node does not hold.
+     */
+    private function keepFacts(TypedNode $typed, Node $engine): void
+    {
+        $pos = property_exists($typed, 'pos') ? $typed->pos : null;
+        $origin = $pos instanceof Position && $this->positions->offsetExists($pos) ? $this->positions[$pos] : null;
+        if ($origin === null || $origin->type !== $engine->type) {
+            return;
+        }
+        $engine->ownStart = $origin->ownStart;
+        $engine->file = $origin->file;
+        $engine->includeChain = $origin->includeChain;
+        $engine->sourceName = $origin->sourceName;
+        $engine->lines = $origin->lines;
+        $engine->layout = $origin->layout;
+    }
+
     private function pair(TypedNode $typed, Node $node): void
     {
         $this->engine[$typed] = $node;
+        $pos = property_exists($typed, 'pos') ? $typed->pos : null;
+        if ($pos instanceof Position) {
+            $this->positions[$pos] = $node;
+        }
         foreach (get_object_vars($typed) as $field => $value) {
             if ($field === 'children' && is_array($value)) {
                 $this->pairList($value, $node->children ?? []);
