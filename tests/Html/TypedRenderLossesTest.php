@@ -108,6 +108,52 @@ final class TypedRenderLossesTest extends TestCase
         );
     }
 
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function profiled(): array
+    {
+        $kinds = [
+            '# Head *e*', "| a | b |\n| 1 | 2 |", "```php\ncode\n```", "Para\n^ Caption", '> quoted', '---',
+            "::: note\nin div\n:::", "Term\n: desc", "- a\n- b", '![img](/i.png)', '[link](/u) and *em* and `c`',
+            '{{ missing.crv }}', '> > > > deep',
+        ];
+        $wraps = ["%s\n", "> %s\n", "- a\n\n  %s\n", "::: warning\n%s\n:::\n"];
+        $out = [];
+        foreach ($kinds as $k => $kind) {
+            foreach ($wraps as $w => $wrap) {
+                foreach (['comment', 'minimal', 'article'] as $profile) {
+                    $body = str_starts_with($wrap, '>') ? str_replace("\n", "\n> ", $kind) : $kind;
+                    $body = str_starts_with($wrap, '-') ? str_replace("\n", "\n  ", $kind) : $body;
+                    $out["kind $k, wrap $w, $profile"] = [sprintf($wrap, $body), $profile];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * C2-H-165, C2-N-077: a block or an inline node the profile does not allow is degraded and reported, with the
+     * nesting variant, as the engine path reports it; a degraded include is reported as degraded only.
+     */
+    #[DataProvider('profiled')]
+    public function testProfileLossesMatchTheEnginePath(string $source, string $profile): void
+    {
+        $doc = Carve::parse($source);
+        foreach ([false, true] as $strict) {
+            $options = Opts::of(['profile' => $profile] + ($strict ? ['strictLosses' => true] : []));
+            self::assertSame(
+                self::outcome(static fn (): array => Engine::renderWithDiagnostics(TypedSources::input($doc), $options ?? [])->toArray()),
+                self::outcome(static fn (): array => Carve::renderWithDiagnostics($doc, $options)->toArray()),
+            );
+            self::assertSame(
+                self::outcome(static fn (): string => Engine::render(TypedSources::input($doc), $options ?? [])),
+                self::outcome(static fn (): string => Carve::render($doc, $options)),
+            );
+        }
+    }
+
     public function testStrictLossesRefuseTheReadonlyRender(): void
     {
         $doc = Carve::parse("[x](javascript:1)\n");
