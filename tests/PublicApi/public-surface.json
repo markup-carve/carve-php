@@ -6708,8 +6708,12 @@
         ],
         "methods": [
             "__construct(array $nodes, ?MarkupCarve\\Carve\\Layout\\LayoutEncoding $encoding = NULL, ?string $source = NULL, ?MarkupCarve\\Carve\\Layout\\LineEndings $lineEndings = NULL, ?bool $bom = NULL)",
+            "bytes(): ?string",
             "jsonSerialize(): array",
-            "toArray(): array"
+            "text(): ?string",
+            "toArray(): array",
+            "withNodes(array $nodes): MarkupCarve\\Carve\\Layout\\Layout",
+            "withoutSource(): MarkupCarve\\Carve\\Layout\\Layout"
         ],
         "properties": [
             "readonly ?MarkupCarve\\Carve\\Layout\\LayoutEncoding $encoding",
@@ -6781,7 +6785,10 @@
         "methods": [
             "__construct(string $path, ?int $startByte = NULL, ?int $endByte = NULL, ?array $wraps = NULL, ?array $lazyComments = NULL, ?MarkupCarve\\Carve\\Layout\\OptionSpelling $optionSpelling = NULL, ?MarkupCarve\\Carve\\Layout\\Attachment $attachment = NULL, ?bool $bare = NULL, ?int $contentColumn = NULL, ?int $continuationLines = NULL, ?MarkupCarve\\Carve\\Layout\\ContinuationStyle $continuationStyle = NULL, ?bool $fenced = NULL, ?bool $hardBreakOpener = NULL, ?string $markerRaw = NULL, ?int $markerColumn = NULL, ?string $metadataSeparatorRaw = NULL, ?string $openerRaw = NULL, ?string $closerRaw = NULL, ?string $rawRef = NULL, ?MarkupCarve\\Carve\\Layout\\SourceFormat $sourceFormat = NULL, ?int $headerRows = NULL, ?int $blankLinesBefore = NULL, ?int $blankLinesAfter = NULL)",
             "toArray(): array",
-            "withByteRange(?int $startByte, ?int $endByte): MarkupCarve\\Carve\\Layout\\LayoutNode"
+            "withByteRange(?int $startByte, ?int $endByte): MarkupCarve\\Carve\\Layout\\LayoutNode",
+            "withPath(string $path): MarkupCarve\\Carve\\Layout\\LayoutNode",
+            "withWraps(?array $wraps): MarkupCarve\\Carve\\Layout\\LayoutNode",
+            "withoutRawRef(): MarkupCarve\\Carve\\Layout\\LayoutNode"
         ],
         "properties": [
             "readonly ?MarkupCarve\\Carve\\Layout\\Attachment $attachment",

@@ -104,9 +104,9 @@ trait InlineRules8
         if (!$this->read->has($node, 'key')) {
             return null;
         }
-        $raw = $this->w->fact($path, 'rawRef');
+        $raw = $this->w->entry($path)?->rawRef;
 
-        return is_string($raw) ? self::verbatimReference($raw, $c->inCell) : null;
+        return $raw === null ? null : self::verbatimReference($raw, $c->inCell);
     }
 
     /**

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Layout\Layout;
 
 /**
  * @internal
@@ -435,7 +436,7 @@ trait RepairPlannerRules3
      *
      * @param string $source
      * @param array<string, array<int, true>> $escapes The escapes the source was written with.
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      *
      * @return array{
      *     array{
@@ -453,7 +454,7 @@ trait RepairPlannerRules3
      *     }
      * }|null
      */
-    private function compared(string $source, array $escapes, ?array $layout): ?array
+    private function compared(string $source, array $escapes, ?Layout $layout): ?array
     {
         $read = $this->readOf($source);
         $this->singleParagraph = count($read->children) === 1 && $read->children[0] instanceof Paragraph;

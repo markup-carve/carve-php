@@ -35,8 +35,8 @@ final class ReadbackTraceTest extends TestCase
         $input = "|= Name |= Qty |\n| A | \\^ |\n";
         $parsed = Engine::parseWithLayout($input);
         $tree = WriterTree::of($parsed->tree);
-        $marked = Writer::bareCandidate($tree, $parsed->layout);
-        $plain = Writer::bareCandidate($tree, $parsed->layout, [], [], false);
+        $marked = Writer::bareCandidate($tree, WriterTree::layout($parsed->layout));
+        $plain = Writer::bareCandidate($tree, WriterTree::layout($parsed->layout), [], [], false);
         self::assertSame($plain['source'], $marked['source']);
         self::assertSame($input, $marked['source']);
     }
@@ -46,8 +46,8 @@ final class ReadbackTraceTest extends TestCase
         $input = "/a/ [x] /b/\n\n| a \\|\n";
         $parsed = Engine::parseWithLayout($input);
         $tree = WriterTree::of($parsed->tree);
-        $marked = Writer::bareCandidate($tree, $parsed->layout);
-        $plain = Writer::bareCandidate($tree, $parsed->layout, [], [], false);
+        $marked = Writer::bareCandidate($tree, WriterTree::layout($parsed->layout));
+        $plain = Writer::bareCandidate($tree, WriterTree::layout($parsed->layout), [], [], false);
         self::assertSame($plain['source'], $marked['source']);
         self::assertSame("/a/ [x] /b/\n\n\\| a |\n", $marked['source']);
         self::assertArrayHasKey((int)strpos($marked['source'], '| a'), $marked['text']);
@@ -223,7 +223,7 @@ final class ReadbackTraceTest extends TestCase
             }
             $parsed = Engine::parseWithLayout($case['input']);
             $tree = WriterTree::of($parsed->tree);
-            $source = (new RepairPlanner($tree, $parsed->layout))->repair();
+            $source = (new RepairPlanner($tree, WriterTree::layout($parsed->layout)))->repair();
             self::assertNotSame($case['expected']['carve'], $source, 'CC-1568 now passes: remove the pin lag');
 
             return;
@@ -280,15 +280,15 @@ final class ReadbackTraceTest extends TestCase
     {
         $parsed = Engine::parseWithLayout($input);
         $tree = WriterTree::of($parsed->tree);
-        $candidate = Writer::bareCandidate($tree, $parsed->layout);
-        $unmarked = Writer::bareCandidate($tree, $parsed->layout, [], [], false);
+        $candidate = Writer::bareCandidate($tree, WriterTree::layout($parsed->layout));
+        $unmarked = Writer::bareCandidate($tree, WriterTree::layout($parsed->layout), [], [], false);
         self::assertSame($unmarked['source'], $candidate['source']);
 
         $first = ReadbackRound::inspect($candidate, $tree);
         self::assertSame(1, array_sum(array_map('count', $first['openers'])));
         self::assertFalse($first['equal']);
 
-        $repaired = Writer::bareCandidate($tree, $parsed->layout, [], $first['openers']);
+        $repaired = Writer::bareCandidate($tree, WriterTree::layout($parsed->layout), [], $first['openers']);
         $second = ReadbackRound::inspect($repaired, $tree);
         self::assertSame(1, array_sum(array_map('count', $second['openers'])));
         self::assertCount($remainingSpans, $second['moved']);

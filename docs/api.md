@@ -2203,6 +2203,10 @@ Class. A source-layout record, version 2 (C2-L-007 to C2-L-015): the source as U
 
 Fields: `array $nodes`, `?LayoutEncoding $encoding`, `?string $source`, `?LineEndings $lineEndings`, `?bool $bom`.
 
+- `withNodes(array $nodes): Layout`: The same record with other node entries.
+- `withoutSource(): Layout`: The same record without the source, as a sidecar may leave it out (C2-L-015).
+- `bytes(): ?string`: The input bytes the record holds; null without a source or where its base64 does not decode (C2-L-056).
+- `text(): ?string`: The source as text; null where the record holds the bytes of a base64 input.
 - `toArray(): array`
 - `jsonSerialize(): array`
 
@@ -2213,6 +2217,9 @@ Class. The layout facts of one node of the tree (C2-L-047): its RFC 6901 path, i
 Fields: `string $path`, `?int $startByte`, `?int $endByte`, `?array $wraps`, `?array $lazyComments`, `?OptionSpelling $optionSpelling`, `?Attachment $attachment`, `?bool $bare`, `?int $contentColumn`, `?int $continuationLines`, `?ContinuationStyle $continuationStyle`, `?bool $fenced`, `?bool $hardBreakOpener`, `?string $markerRaw`, `?int $markerColumn`, `?string $metadataSeparatorRaw`, `?string $openerRaw`, `?string $closerRaw`, `?string $rawRef`, `?SourceFormat $sourceFormat`, `?int $headerRows`, `?int $blankLinesBefore`, `?int $blankLinesAfter`.
 
 - `withByteRange(?int $startByte, ?int $endByte): LayoutNode`: The same facts at another byte range.
+- `withPath(string $path): LayoutNode`: The same facts at another path.
+- `withoutRawRef(): LayoutNode`: The same facts without the authored reference spelling (C2-W-075).
+- `withWraps(?array $wraps): LayoutNode`: The same facts with other wraps.
 - `toArray(): array`: The JSON shape (C2-L-047), facts in the order the builders write them.
 
 ### `MarkupCarve\Carve\Layout\LayoutWrap`

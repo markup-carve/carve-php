@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Layout\Layout;
 
 /**
  * @internal
@@ -39,7 +40,7 @@ trait RepairPlannerRules2
      * leaf reads back in place of the logged ones; unchanged where none does, null where the budget ran out.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, array<int, true>> $escapes
      * @param array<array{string, int}> $log
      * @param string $leaf
@@ -47,7 +48,7 @@ trait RepairPlannerRules2
      *
      * @return array<string, array<int, true>>|null
      */
-    private function retestedLeaf(array $tree, ?array $layout, array $escapes, array $log, string $leaf, string $want): ?array
+    private function retestedLeaf(array $tree, ?Layout $layout, array $escapes, array $log, string $leaf, string $want): ?array
     {
         $current = $this->writer->bareSource($tree, $layout, $this->options, $escapes);
         if (!$this->charge($current)) {

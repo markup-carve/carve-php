@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Layout\SourceFormat;
 
 /**
  * @internal
@@ -21,16 +22,14 @@ trait TableWriterRules1
      * C2-W-066: the table is written in a delimited form. `$format` is its recorded `sourceFormat`.
      *
      * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
-     * @param mixed $format
+     * @param \MarkupCarve\Carve\Layout\SourceFormat|null $format
      * @param bool $spans The table needs span marks, which have no delimited form.
      *
      * @return bool
      */
-    public static function writesDelimited(Node|array $node, mixed $format, bool $spans): bool
+    public static function writesDelimited(Node|array $node, ?SourceFormat $format, bool $spans): bool
     {
-        $known = is_string($format) || $format === null ? $format : '';
-
-        return (new TableShape(new NodeRead()))->writesDelimited($node, $known, $spans);
+        return (new TableShape(new NodeRead()))->writesDelimited($node, $format, $spans);
     }
 
     /**
@@ -132,8 +131,7 @@ trait TableWriterRules1
         }
         $head = $counts[NodeType::TableHead->value];
         if ($delimited) {
-            $fact = $this->w->fact($path, 'headerRows');
-            if ($head !== min(1, array_sum($counts)) || ($fact === $head)) {
+            if ($this->delimitedHeadKey($path, $counts)) {
                 $keys[] = ['header-rows', (string)$head];
             }
         } else {
@@ -145,6 +143,19 @@ trait TableWriterRules1
         }
 
         return [...$keys, ...$rest];
+    }
+
+    /**
+     * Whether a delimited table writes its head count: where it is not the default, or the sidecar records it.
+     *
+     * @param string $path
+     * @param array<string, int> $counts
+     */
+    private function delimitedHeadKey(string $path, array $counts): bool
+    {
+        $head = $counts[NodeType::TableHead->value];
+
+        return $head !== min(1, array_sum($counts)) || $this->w->entry($path)?->headerRows === $head;
     }
 
     /**
@@ -308,11 +319,11 @@ trait TableWriterRules1
      */
     private function table(array $node, string $path, string $prefix, bool $prewritten): void
     {
-        $format = $this->w->fact($path, 'sourceFormat');
-        $delimited = $this->shape->writesDelimited($node, is_string($format) || $format === null ? $format : '', $this->spans !== null);
+        $format = $this->w->entry($path)?->sourceFormat;
+        $delimited = $this->shape->writesDelimited($node, $format, $this->spans !== null);
         $this->spanCounts($node, $path);
         if ($delimited) {
-            $this->delimited($node, $path, $prefix, is_string($format) && $format !== 'pipe' ? $format : 'csv', $prewritten);
+            $this->delimited($node, $path, $prefix, $format === SourceFormat::Tsv ? SourceFormat::Tsv : SourceFormat::Csv, $prewritten);
 
             return;
         }

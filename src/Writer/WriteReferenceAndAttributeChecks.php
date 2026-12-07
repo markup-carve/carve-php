@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Layout\Layout;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -30,24 +31,21 @@ trait WriteReferenceAndAttributeChecks
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      * @param array<string, array{string, bool}> $verbatim
      * @param string $treePrint
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
     private function alignedVerbatimReferences(
         WriteResult $written,
         array $verbatim,
         string $treePrint,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
     ): ?WriteResult {
         if (!$this->onlyRefused($written)) {
             return null;
         }
-        $authored = $layout['source'] ?? null;
-        if (is_string($authored) && ($layout['encoding'] ?? null) === 'base64') {
-            $authored = base64_decode($authored, true);
-        }
-        if (!is_string($authored)) {
+        $authored = $layout?->bytes();
+        if ($authored === null) {
             return null;
         }
         [$ranges, $texts] = $this->authoredReferenceRanges($authored, $layout, $verbatim);
@@ -84,25 +82,22 @@ trait WriteReferenceAndAttributeChecks
      * The contiguous authored reference ranges, including those a temporary form's parse cannot find.
      *
      * @param string $authored
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, array{string, bool}> $verbatim
      *
      * @return array{array<string, array{int, int}>, array<string, string>}
      */
-    private function authoredReferenceRanges(string $authored, ?array $layout, array $verbatim): array
+    private function authoredReferenceRanges(string $authored, ?Layout $layout, array $verbatim): array
     {
         $ranges = [];
         $texts = [];
-        foreach (is_array($layout['nodes'] ?? null) ? $layout['nodes'] : [] as $entry) {
-            if (!is_array($entry)) {
+        foreach ($layout === null ? [] : $layout->nodes as $entry) {
+            $path = $entry->path;
+            $raw = $entry->rawRef;
+            if (!isset($verbatim[$path]) || $raw === null || $entry->startByte === null) {
                 continue;
             }
-            $path = $entry['path'] ?? null;
-            $raw = $entry['rawRef'] ?? null;
-            if (!is_string($path) || !isset($verbatim[$path]) || !is_string($raw) || !is_int($entry['startByte'] ?? null)) {
-                continue;
-            }
-            $start = $entry['startByte'] + ($verbatim[$path][1] ? 1 : 0);
+            $start = $entry->startByte + ($verbatim[$path][1] ? 1 : 0);
             if (substr($authored, $start, strlen($raw)) !== $raw) {
                 continue;
             }
@@ -211,12 +206,12 @@ trait WriteReferenceAndAttributeChecks
      * @param string $source
      * @param array<string, array{string, bool}> $verbatim
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      *
      * @return array<int, array{int, int, string, int}>
      */
-    private function verbatimSpans(string $source, array $verbatim, array $tree, ?array $layout, array $options): array
+    private function verbatimSpans(string $source, array $verbatim, array $tree, ?Layout $layout, array $options): array
     {
         $found = $this->writtenReferences($source, $verbatim, $options);
         // A label break has no line in a one-line spelling, so it takes the continuation of the leaf (C2-W-024).
@@ -322,13 +317,13 @@ trait WriteReferenceAndAttributeChecks
      * tree with a line break in each of those references' text, read off at the line behind that break.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string> $paths
      *
      * @return array<string, string>
      */
-    private function continuations(array $tree, ?array $layout, array $options, array $paths): array
+    private function continuations(array $tree, ?Layout $layout, array $options, array $paths): array
     {
         $removed = [];
         $probe = LineEndBlanks::trimmed($tree, $this->tableFormats($layout, $options), $removed);
@@ -380,12 +375,12 @@ trait WriteReferenceAndAttributeChecks
      * match. The closure maps a path of the full tree to the probe, null for a dropped block.
      *
      * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $probe
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string> $paths
      *
      * @return \Closure(string): ?string
      */
-    private function probeBlocks(Node|array &$probe, ?array &$layout, array $paths): Closure
+    private function probeBlocks(Node|array &$probe, ?Layout &$layout, array $paths): Closure
     {
         $blocks = [];
         foreach ($paths as $path) {
@@ -404,15 +399,15 @@ trait WriteReferenceAndAttributeChecks
 
             return isset($renumber[(int)$m[1]]) ? '/children/' . $renumber[(int)$m[1]] . ($m[2] ?? '') : null;
         };
-        if (is_array($layout['nodes'] ?? null)) {
+        if ($layout !== null) {
             $nodes = [];
-            foreach ($layout['nodes'] as $entry) {
-                $path = is_array($entry) && is_string($entry['path'] ?? null) ? $moved($entry['path']) : null;
+            foreach ($layout->nodes as $entry) {
+                $path = $moved($entry->path);
                 if ($path !== null) {
-                    $nodes[] = ['path' => $path] + $entry;
+                    $nodes[] = $entry->withPath($path);
                 }
             }
-            $layout['nodes'] = $nodes;
+            $layout = $layout->withNodes($nodes);
         }
 
         return $moved;

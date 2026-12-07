@@ -375,9 +375,9 @@ trait TableWriterRules2
     private function row(array $row, string $path, bool $head, bool $bodyHeader): array
     {
         // C2-L-019: the recorded continuation rows include those with only empty fragments.
-        $below = $this->w->fact($path, 'continuationLines');
+        $below = $this->w->entry($path)?->continuationLines;
         // Without the count the wraps alone place the continuation rows.
-        $below = is_int($below) ? max(0, $below) : PHP_INT_MAX;
+        $below = $below === null ? PHP_INT_MAX : max(0, $below);
         $height = $below === PHP_INT_MAX ? 1 : $below + 1;
         $points = $this->w->wrapPoints;
         $starts = $this->w->wrapStarts;

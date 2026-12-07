@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Layout\LayoutNode;
 use MarkupCarve\Carve\Node as TreeNode;
 
 /**
@@ -23,7 +25,7 @@ trait WriteAuthoredReferences
      * C2-W-134: the nearest source and the report.
      *
      * @param array<string, mixed> $tree A decoded 2.0 tree.
-     * @param array<mixed>|null $layout A layout record (`source-layout.md`).
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout A layout record (`source-layout.md`).
      * @param array<string, mixed> $options
      * @param bool $readsSupplied False for the importer's own trees (`$readsSupplied`).
      *
@@ -31,7 +33,7 @@ trait WriteAuthoredReferences
      */
     public function writeWithDiagnostics(
         array $tree,
-        ?array $layout = null,
+        ?Layout $layout = null,
         array $options = [],
         bool $readsSupplied = true,
     ): WriteResult {
@@ -165,14 +167,14 @@ trait WriteAuthoredReferences
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      * @param array<string, array{string, bool}> $verbatim
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
     private function settledAfterRounds(
         WriteResult $written,
         array $verbatim,
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
     ): WriteResult {
         // The loss is judged after the verbatim texts are restored, so a refused rounds form may still read back.
@@ -191,24 +193,21 @@ trait WriteAuthoredReferences
      *
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
-    private function withAuthoredBlock(WriteResult $written, array $tree, ?array $layout, array $options): WriteResult
+    private function withAuthoredBlock(WriteResult $written, array $tree, ?Layout $layout, array $options): WriteResult
     {
-        $authored = $layout['source'] ?? null;
-        if (is_string($authored) && ($layout['encoding'] ?? null) === 'base64') {
-            $authored = base64_decode($authored, true);
-        }
+        $authored = $layout?->bytes();
         // Only the repair's own stop: a loss another clause reports (C2-W-016) stays.
-        if (!is_string($authored) || !$this->onlyRefused($written)) {
+        if ($authored === null || !$this->onlyRefused($written)) {
             return $written;
         }
         $parsed = $this->compare->readWithLayout($written->source, $options);
         // The offsets give the line prefixes the written blocks spell; equality ignores them.
         $read = $this->compare->tree($parsed->tree);
         $from = $this->blockSpans($layout);
-        $to = $this->blockSpans($parsed->layout->toArray());
+        $to = $this->blockSpans($parsed->layout);
         $print = $this->trimmedPrint($tree, $layout, $options);
         $authoredRead = null;
         $failing = [];
@@ -515,19 +514,16 @@ trait WriteAuthoredReferences
     }
 
     /**
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      *
      * @return array<string, array{int, int}>
      */
-    private function blockSpans(?array $layout): array
+    private function blockSpans(?Layout $layout): array
     {
         $spans = [];
-        foreach (is_array($layout['nodes'] ?? null) ? $layout['nodes'] : [] as $entry) {
-            if (!is_array($entry) || !is_string($entry['path'] ?? null)) {
-                continue;
-            }
-            if (is_int($entry['startByte'] ?? null) && is_int($entry['endByte'] ?? null)) {
-                $spans[$entry['path']] ??= [$entry['startByte'], $entry['endByte']];
+        foreach ($layout === null ? [] : $layout->nodes as $entry) {
+            if ($entry->startByte !== null && $entry->endByte !== null) {
+                $spans[$entry->path] ??= [$entry->startByte, $entry->endByte];
             }
         }
 
@@ -587,14 +583,14 @@ trait WriteAuthoredReferences
      * The paths are those of the read-back, which holds no line-end blank (C2-W-151).
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      *
      * @return array<string, array{string, bool}>
      */
-    private function verbatimTexts(array $tree, ?array $layout, array $options): array
+    private function verbatimTexts(array $tree, ?Layout $layout, array $options): array
     {
-        $facts = array_filter($this->facts($layout), fn (array $entry): bool => isset($entry['rawRef']));
+        $facts = array_filter($this->facts($layout), fn (LayoutNode $entry): bool => $entry->rawRef !== null);
         // C2-W-127: `normalize` writes as if there were no sidecar.
         if ($facts === [] || ($options['normalize'] ?? false) === true) {
             return [];
@@ -606,8 +602,8 @@ trait WriteAuthoredReferences
         }
         $texts = [];
         foreach ($facts as $path => $entry) {
-            $raw = $entry['rawRef'] ?? null;
-            if (!is_string($raw)) {
+            $raw = $entry->rawRef;
+            if ($raw === null) {
                 continue;
             }
             $node = $tree;
@@ -629,23 +625,13 @@ trait WriteAuthoredReferences
     }
 
     /**
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      *
-     * @return array<mixed>|null
+     * @return \MarkupCarve\Carve\Layout\Layout|null
      */
-    private function withoutRawRefs(?array $layout): ?array
+    private function withoutRawRefs(?Layout $layout): ?Layout
     {
-        if (!is_array($layout['nodes'] ?? null)) {
-            return $layout;
-        }
-        foreach ($layout['nodes'] as &$entry) {
-            if (is_array($entry)) {
-                unset($entry['rawRef']);
-            }
-        }
-        unset($entry);
-
-        return $layout;
+        return $layout?->withNodes(array_map(static fn (LayoutNode $entry): LayoutNode => $entry->withoutRawRef(), $layout->nodes));
     }
 
     /**
@@ -659,14 +645,14 @@ trait WriteAuthoredReferences
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      * @param array<string, array{string, bool}> $verbatim
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
     private function withVerbatimReferences(
         WriteResult $written,
         array $verbatim,
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
     ): WriteResult {
         $source = $written->source;

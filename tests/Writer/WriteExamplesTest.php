@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\Test\Support\Held;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Test\Support\WriterGate;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -68,7 +69,7 @@ final class WriteExamplesTest extends TestCase
     public function testWrite(string $id, array $options, string $input, string $expected): void
     {
         $tree = WriterGate::tree($input);
-        $result = Writer::writeWithDiagnostics($tree, self::LAYOUTS[$id] ?? null, $options);
+        $result = Writer::writeWithDiagnostics($tree, WriterTree::layout(self::LAYOUTS[$id] ?? null), $options);
 
         $this->assertSame($expected, $result->source);
         $layout = isset(self::LAYOUTS[$id]) ? (new LayoutDecoder())->layout(self::LAYOUTS[$id]) : null;

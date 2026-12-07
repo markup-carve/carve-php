@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Inline\Chars;
+use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\Counter;
 use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
 use MarkupCarve\Carve\Writer\Check\TreeSpell;
@@ -30,14 +31,14 @@ trait WriteUnspelledGroupChecks
      * which loses those nodes as it writes them, and reports what the passes lost.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $result The local write.
      * @param array<string, mixed> $marked The paths of its escapes and decisions.
      */
     private function unspelledRepair(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         WriteResult $result,
         array $marked,
@@ -105,7 +106,7 @@ trait WriteUnspelledGroupChecks
      * from the local source. Null where a marked path is outside a top-level block.
      *
      * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $result The local write.
      * @param array<string, mixed> $marked
@@ -115,7 +116,7 @@ trait WriteUnspelledGroupChecks
      */
     private function unspelledKept(
         Node|array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         WriteResult $result,
         array $marked,
@@ -572,7 +573,7 @@ trait WriteUnspelledGroupChecks
 
     /**
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<mixed> $children
      * @param array<\MarkupCarve\Carve\Writer\Check\Node> $nodes
@@ -580,7 +581,7 @@ trait WriteUnspelledGroupChecks
      */
     private function passesPlanWhy(
         array $tree,
-        ?array $layout,
+        ?Layout $layout,
         array $options,
         array $children,
         array $nodes,
@@ -600,9 +601,9 @@ trait WriteUnspelledGroupChecks
     }
 
     /**
-     * @param array<mixed>|null $layout
-     * @param array{array<int, mixed>, array<int, array<array{int, int}>>, array<int>} $layoutIndex
-     * @param array{array<int, mixed>, array<int, array<array{int, int}>>, array<int>} $verbatimIndex
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array{array<int, \MarkupCarve\Carve\Layout\LayoutNode>, array<int, array<array{int, int}>>, array<int>} $layoutIndex
+     * @param array{array<int, \MarkupCarve\Carve\Layout\LayoutNode>, array<int, array<array{int, int}>>, array<int>} $verbatimIndex
      * @param array<string, mixed> $options
      * @param int $rewritten
      * @param int $charged
@@ -618,7 +619,7 @@ trait WriteUnspelledGroupChecks
      * @param string|null $authored
      */
     private function passesGroupState(
-        ?array $layout,
+        ?Layout $layout,
         array $layoutIndex,
         array $verbatimIndex,
         array $options,

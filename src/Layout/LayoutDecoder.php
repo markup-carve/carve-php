@@ -35,6 +35,16 @@ final class LayoutDecoder
     private const OPTIONS = ['lines', 'region', 'rows', 'cols', 'shift', 'code'];
 
     /**
+     * A record an engine caller passes as an array, read once; a `Layout` or null passes through.
+     *
+     * @param \MarkupCarve\Carve\Layout\Layout|array<mixed>|null $record
+     */
+    public function record(Layout|array|null $record): ?Layout
+    {
+        return is_array($record) ? $this->layout($record) : $record;
+    }
+
+    /**
      * @param array<mixed> $record
      *
      * @throws \MarkupCarve\Carve\Layout\LayoutError

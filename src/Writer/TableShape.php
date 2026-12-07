@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Layout\SourceFormat;
 
 /**
  * What the writer reads off the shape of a table: its row groups, header rows, body keys and whether it takes the
@@ -38,15 +39,15 @@ final class TableShape
      * is recorded.
      *
      * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
-     * @param string|null $format
+     * @param \MarkupCarve\Carve\Layout\SourceFormat|null $format
      * @param bool $spans The table needs span marks, which have no delimited form.
      *
      * @return bool
      */
-    public function writesDelimited(Node|array $node, ?string $format, bool $spans): bool
+    public function writesDelimited(Node|array $node, ?SourceFormat $format, bool $spans): bool
     {
         $rows = array_sum($this->rowCounts($this->groups($node)));
-        $wanted = in_array($format, ['csv', 'tsv'], true) || ($format === null && $this->pipeCannotSpell($node));
+        $wanted = ($format !== null && $format !== SourceFormat::Pipe) || ($format === null && $this->pipeCannotSpell($node));
 
         return $rows === 0 || ($wanted && !$spans && $this->allowsDelimited($node));
     }

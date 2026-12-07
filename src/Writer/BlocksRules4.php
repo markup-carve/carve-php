@@ -278,8 +278,8 @@ trait BlocksRules4
         if ($includePath === '' || str_contains($includePath, "\n")) {
             $this->w->lose($path, 'include', 'path');
         }
-        $spelling = $this->w->fact($path, 'optionSpelling');
-        $this->w->emit($prefix, HtmlRenderer::includeText($include, is_array($spelling) ? $spelling : null));
+        $spellings = $this->w->entry($path)?->optionSpelling?->spellings;
+        $this->w->emit($prefix, HtmlRenderer::includeText($include, $spellings === [] ? null : $spellings));
         $this->caption($read->node($node, 'caption'), $path . '/caption', $prefix);
     }
 

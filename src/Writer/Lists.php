@@ -84,7 +84,7 @@ final class Lists
         // C2-L-030, C2-L-031: the bare dot for a decimal list with the period, unless the sidecar records numbers.
         $w = $this->w;
         $behindBareDot = $w->bareDotLead !== null && $w->bareDotLead === $w->lead;
-        $bare = $delimiter === '.' && !$behindBareDot && $w->fact($path, 'bare') !== false
+        $bare = $delimiter === '.' && !$behindBareDot && $w->entry($path)?->bare !== false
             && !$this->startsWithDotSpace($node);
         if ($bare) {
             return [array_fill(0, $count, '.'), $start === 1 ? null : (string)$start];

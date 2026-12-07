@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Layout\Layout;
+
 /**
  * Public entry points for the canonical writer. Each call owns its session.
  *
@@ -21,7 +23,7 @@ final class Writer
      * C2-W-134: the nearest source and the report.
      *
      * @param array<string, DecodedValue> $tree A decoded 2.0 tree.
-     * @param array<DecodedValue>|null $layout A layout record (`source-layout.md`).
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout A layout record (`source-layout.md`).
      * @param array<string, DecodedValue> $options
      * @param bool $readsSupplied False for the importer's own trees (`$readsSupplied`).
      *
@@ -29,7 +31,7 @@ final class Writer
      */
     public static function writeWithDiagnostics(
         array $tree,
-        ?array $layout = null,
+        ?Layout $layout = null,
         array $options = [],
         bool $readsSupplied = true,
     ): WriteResult {
@@ -42,7 +44,7 @@ final class Writer
      * The source of a bare candidate and its text and inline-node source positions for C2-W-088.
      *
      * @param array<string, DecodedValue> $tree
-     * @param array<DecodedValue>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, DecodedValue> $options
      * @param array<string, array<int, true>> $escapes
      * @param bool $mark
@@ -57,7 +59,7 @@ final class Writer
      */
     public static function bareCandidate(
         array $tree,
-        ?array $layout = null,
+        ?Layout $layout = null,
         array $options = [],
         array $escapes = [],
         bool $mark = true,
@@ -114,12 +116,12 @@ final class Writer
      * C2-W-134: the source alone; a loss throws.
      *
      * @param array<string, DecodedValue> $tree
-     * @param array<DecodedValue>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, DecodedValue> $options
      *
      * @return string
      */
-    public static function write(array $tree, ?array $layout = null, array $options = []): string
+    public static function write(array $tree, ?Layout $layout = null, array $options = []): string
     {
         $session = new WriteSession();
 
@@ -131,11 +133,11 @@ final class Writer
      *
      * @param string $source
      * @param array<string, DecodedValue> $options
-     * @param array<DecodedValue>|null $layout A record to use in place of the one this parse gives.
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout A record to use in place of the one this parse gives.
      *
      * @return \MarkupCarve\Carve\Writer\WriteResult
      */
-    public static function formatWithDiagnostics(string $source, array $options = [], ?array $layout = null): WriteResult
+    public static function formatWithDiagnostics(string $source, array $options = [], ?Layout $layout = null): WriteResult
     {
         $session = new WriteSession();
 
@@ -145,11 +147,11 @@ final class Writer
     /**
      * @param string $source
      * @param array<string, DecodedValue> $options
-     * @param array<DecodedValue>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      *
      * @return string
      */
-    public static function format(string $source, array $options = [], ?array $layout = null): string
+    public static function format(string $source, array $options = [], ?Layout $layout = null): string
     {
         $session = new WriteSession();
 

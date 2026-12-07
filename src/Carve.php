@@ -379,7 +379,7 @@ final class Carve
      */
     public static function write(Document $tree, ?Layout $layout = null, ?TypedOptions $options = null): string
     {
-        return Engine::write((new ReadonlyInput(kinds: true))->tree($tree), $layout?->toArray(), $options ?? []);
+        return Engine::write((new ReadonlyInput(kinds: true))->tree($tree), $layout, $options ?? []);
     }
 
     /**
@@ -391,7 +391,7 @@ final class Carve
      */
     public static function writeWithDiagnostics(Document $tree, ?Layout $layout = null, ?TypedOptions $options = null): WriteResult
     {
-        return Engine::writeWithDiagnostics((new ReadonlyInput(kinds: true))->tree($tree), $layout?->toArray(), $options ?? []);
+        return Engine::writeWithDiagnostics((new ReadonlyInput(kinds: true))->tree($tree), $layout, $options ?? []);
     }
 
     /**
@@ -403,7 +403,7 @@ final class Carve
      */
     public static function format(string $source, ?TypedOptions $options = null, ?Layout $layout = null): string
     {
-        return Engine::format($source, $options ?? [], $layout?->toArray());
+        return Engine::format($source, $options ?? [], $layout);
     }
 
     /**
@@ -415,7 +415,7 @@ final class Carve
      */
     public static function formatWithDiagnostics(string $source, ?TypedOptions $options = null, ?Layout $layout = null): WriteResult
     {
-        return Engine::formatWithDiagnostics($source, $options ?? [], $layout?->toArray());
+        return Engine::formatWithDiagnostics($source, $options ?? [], $layout);
     }
 
     /**

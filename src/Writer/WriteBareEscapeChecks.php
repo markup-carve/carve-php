@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Node as TreeNode;
 
 /**
@@ -107,7 +108,7 @@ trait WriteBareEscapeChecks
      * mostly forms nothing with it, and every opener where that does not read back.
      *
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string $treePrint
      *
@@ -118,7 +119,7 @@ trait WriteBareEscapeChecks
      *     array<string, array<int, true>>
      * }
      */
-    private function conservativeWrite(array $tree, ?array $layout, array $options, string $treePrint): array
+    private function conservativeWrite(array $tree, ?Layout $layout, array $options, string $treePrint): array
     {
         $local = $this->localWrite($tree, $layout, $options, true, true);
         if ($local[0]->diagnostics !== [] || !$this->readsBack($local[0]->source, $treePrint, $options)) {
@@ -134,10 +135,10 @@ trait WriteBareEscapeChecks
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param string|null $parsed
      * @param array<string, mixed> $tree
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
-    private function uncheckedPruned(WriteResult $result, ?string $parsed, array $tree, ?array $layout, array $options): WriteResult
+    private function uncheckedPruned(WriteResult $result, ?string $parsed, array $tree, ?Layout $layout, array $options): WriteResult
     {
         if ($parsed === $result->source || !$this->notePrunable($result->source)) {
             return $result;

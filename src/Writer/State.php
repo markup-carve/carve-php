@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\Layout\LayoutNode;
 
 /**
  * What one run of the writer holds: the lines written so far, the pending marker lead of the next line (C2-W-027), the
@@ -242,7 +243,7 @@ final class State
     private array $repairStates = [];
 
     /**
-     * @param array<string, array<mixed>> $facts Sidecar entries by path.
+     * @param array<string, \MarkupCarve\Carve\Layout\LayoutNode> $facts Sidecar entries by path.
      * @param bool $alignTables
      * @param bool $normalize
      * @param \MarkupCarve\Carve\Writer\CompareSession|null $compare
@@ -325,19 +326,16 @@ final class State
     }
 
     /**
-     * @param string $path
-     * @param string $fact
-     *
-     * @return mixed
+     * The sidecar entry of the node at `$path`.
      */
-    public function fact(string $path, string $fact): mixed
+    public function entry(string $path): ?LayoutNode
     {
         // C2-W-127: `normalize` writes as if there were no sidecar.
         if ($this->normalize) {
             return null;
         }
 
-        return $this->facts[$path][$fact] ?? null;
+        return $this->facts[$path] ?? null;
     }
 
     /**

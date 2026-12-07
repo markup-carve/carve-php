@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Layout\Layout;
 
 /**
  * C2-W-144: the blank lines below a next-line control comment are left out where the tree reads back the same and no
@@ -51,15 +52,13 @@ final class ControlLines
     /**
      * The source of a layout record; none where it holds the bytes of a base64 input (C2-L-056).
      *
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      *
      * @return string|null
      */
-    public static function source(?array $layout): ?string
+    public static function source(?Layout $layout): ?string
     {
-        $source = $layout['source'] ?? null;
-
-        return ($layout['encoding'] ?? null) !== 'base64' && is_string($source) ? $source : null;
+        return $layout?->text();
     }
 
     /**
