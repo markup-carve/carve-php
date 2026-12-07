@@ -149,6 +149,27 @@ final class TypedRenderLossesTest extends TestCase
         self::assertSame(Engine::renderWithDiagnostics(TypedSources::input($doc), $options ?? [], $host)->toArray(), $result->toArray());
     }
 
+    public function testALossyRenderOfSourceAsksTheIncludeResolverOnce(): void
+    {
+        $calls = 0;
+        $options = Opts::of([
+            'includes' => [
+
+                'resolver' => static function (array $request) use (&$calls): array {
+                    $calls++;
+
+                    return ['text' => "[x](javascript:1)\n", 'id' => $request['path']];
+                },
+            ],
+        ]);
+
+        $result = Carve::renderWithDiagnostics("{{ a.crv }}\n", $options);
+
+        self::assertSame(1, $calls);
+        self::assertSame('destination-denied', $result->diagnostics[0]->code);
+        self::assertSame(Engine::renderWithDiagnostics("{{ a.crv }}\n", $options ?? [])->toArray(), $result->toArray());
+    }
+
     /**
      * @param \Closure(): mixed $run
      */

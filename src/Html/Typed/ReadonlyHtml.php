@@ -150,11 +150,11 @@ final class ReadonlyHtml
                 return new RenderResult($html, []);
             }
         }
-        // A host code block renderer reads the positions of the nodes it is handed.
-        $positions = $opts->sourceLines || $opts->typedCodeBlockRenderer !== null;
+        // A host code block renderer reads the positions of the nodes it is handed. A reported loss names the range of
+        // its node; the host's include resolver is asked once, so its parse keeps positions from the start.
+        $positions = $opts->sourceLines || $opts->typedCodeBlockRenderer !== null || ($lossless && $opts->includeResolver !== null);
         try {
             [$parsed, $out] = $this->parsedAndRendered($parse, $renderer, $source, $positions, $lossless);
-            // A reported loss names the range of its node: parse again with positions.
             if ($out !== null && $out->losses !== [] && $lossless && !$positions) {
                 [$parsed, $out] = $this->parsedAndRendered($parse, $renderer, $source, true, true);
             }
