@@ -85,7 +85,7 @@ final class TypedResolution
     public function destination(Link|Image $node): ?string
     {
         $own = $node instanceof Link ? $node->href : $node->src;
-        if ($this->results === null || !TypedReference::isUse($node)) {
+        if ($this->results === null || !$this->isReferenceUse($node)) {
             return $own;
         }
 
@@ -97,11 +97,19 @@ final class TypedResolution
      */
     public function tooltip(Link|Image $node): ?string
     {
-        if ($this->results === null || !TypedReference::isUse($node)) {
+        if ($this->results === null || !$this->isReferenceUse($node)) {
             return $node->tooltip;
         }
 
         return $this->reference($node)?->tooltip;
+    }
+
+    /**
+     * A use the resolve stage resolves: a keyed link or image in the link namespace.
+     */
+    public function isReferenceUse(Link|Image $node): bool
+    {
+        return $node->key !== null && $node->namespace === TypedReference::NAMESPACE;
     }
 
     private function reference(Link|Image $node): ?TypedReference

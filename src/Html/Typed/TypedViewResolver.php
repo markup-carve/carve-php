@@ -534,7 +534,7 @@ final class TypedViewResolver
                 if ($definition !== null) {
                     $this->results[$node] = $definition->expansion;
                 }
-            } elseif (TypedReference::isUse($node)) {
+            } elseif ($this->resolution->isReferenceUse($node)) {
                 $this->linkReference($node, (string)$node->key);
             }
         }
