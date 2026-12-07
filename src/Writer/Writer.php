@@ -7817,6 +7817,7 @@ final class Writer
      * The common authored spelling has its unheld closer as the final text tick of the heading. Escaping that
      * literal tick changes no other inline or block; unusual spellings still use the kind rounds below.
      *
+     * @param \MarkupCarve\Carve\Writer\WriteResult $authored
      * @param array<mixed> $tree
      * @param array<mixed> $layout
      * @param array<string, string> $paths
@@ -7836,8 +7837,10 @@ final class Writer
             $heading = self::nodeAt($tree, $path);
             $inlines = $heading['children'] ?? null;
             $last = is_array($inlines) ? end($inlines) : null;
-            if (!is_array($last) || ($last['type'] ?? null) !== 'text'
-                || !is_string($last['value'] ?? null) || !str_ends_with($last['value'], '`')) {
+            if (
+                !is_array($last) || ($last['type'] ?? null) !== 'text'
+                || !is_string($last['value'] ?? null) || !str_ends_with($last['value'], '`')
+            ) {
                 return null;
             }
             [$start, $end] = $spans[$path];
