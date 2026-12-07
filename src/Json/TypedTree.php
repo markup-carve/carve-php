@@ -8,12 +8,14 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\CarveAnnotation;
 use MarkupCarve\Carve\Ast\Value\CarveSource;
 use MarkupCarve\Carve\Ast\Value\CarveStyleNode;
 use MarkupCarve\Carve\Ast\Value\CarveStyleRoot;
 use MarkupCarve\Carve\Ast\Value\DocumentData;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Writer\HeapPages;
 use ReflectionClass;
@@ -36,6 +38,13 @@ final class TypedTree
     private const RELEASE_EVERY = 4096;
 
     private const INT_MIN = -9.2233720368547758E18;
+
+    /**
+     * The values whose strings the engine reader kept as they are, NUL included.
+     *
+     * @var array<class-string, true>
+     */
+    private const RAW_STRING_OWNERS = [Attributes::class => true, Position::class => true];
 
     private const JSON_FLAGS = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION
         | JSON_THROW_ON_ERROR;
@@ -62,6 +71,13 @@ final class TypedTree
     private int $converted = 0;
 
     /**
+     * @param bool $readsJson Whether the values come from tree JSON, where a NUL reads as U+FFFD.
+     */
+    private function __construct(private readonly bool $readsJson = false)
+    {
+    }
+
+    /**
      * The readonly form of an engine tree; positions take their lines and columns from the source.
      *
      * @throws \MarkupCarve\Carve\Json\TreeError
@@ -83,7 +99,7 @@ final class TypedTree
      */
     public static function document(stdClass $value): Document
     {
-        $node = (new self())->node($value);
+        $node = (new self(true))->node($value);
         if (!$node instanceof Document) {
             throw new TreeError('tree root is not a document', '');
         }
@@ -297,7 +313,7 @@ final class TypedTree
             return (float)$value;
         }
         if (is_string($value)) {
-            return self::utf8($value);
+            return $this->text($value, $owner);
         }
         if (is_array($value)) {
             return $value === [] || array_is_list($value)
@@ -378,7 +394,7 @@ final class TypedTree
     {
         $item = $this->listItem($types);
         if ($item === null) {
-            return array_map(static fn (mixed $entry): mixed => is_string($entry) ? self::utf8($entry) : $entry, $value);
+            return array_map(fn (mixed $entry): mixed => is_string($entry) ? $this->text($entry, $owner) : $entry, $value);
         }
         // The children of an engine node arrive as readonly nodes; a copy of a long list would hold it twice.
         $nodes = $value !== [];
@@ -438,12 +454,8 @@ final class TypedTree
      */
     private function decodeMap(array $item, stdClass|array $value, string $owner): array
     {
-        if (is_array($value)) {
-            $entries = $value;
-            TreeEncoder::sortKeys($entries);
-        } else {
-            $entries = get_object_vars($value);
-        }
+        $entries = is_array($value) ? $value : get_object_vars($value);
+        TreeEncoder::sortKeys($entries);
         $out = [];
         foreach ($entries as $key => $entry) {
             $types = $item;
@@ -457,8 +469,20 @@ final class TypedTree
     }
 
     /**
-     * The JSON text of an opaque value as its decoded JCS form encodes it.
+     * A string value as the tree holds it: in tree JSON a NUL becomes U+FFFD outside attributes and positions, as the
+     * engine reader reads it.
+     *
+     * @param string $value
+     * @param class-string $owner
      */
+    private function text(string $value, string $owner): string
+    {
+        if ($this->readsJson && !isset(self::RAW_STRING_OWNERS[$owner]) && str_contains($value, "\0")) {
+            $value = str_replace("\0", "\u{FFFD}", $value);
+        }
+
+        return self::utf8($value);
+    }
 
     /**
      * A string as the JSON text spells it: malformed UTF-8 becomes U+FFFD, as the encoder's text does.
@@ -475,7 +499,12 @@ final class TypedTree
 
     private function jsonValue(mixed $value): string
     {
-        return json_encode(json_decode(TreeEncoder::canonical($value), false, 4096, JSON_THROW_ON_ERROR), self::JSON_FLAGS);
+        $canonical = TreeEncoder::canonical($value);
+        if ($this->readsJson && str_contains($canonical, CanonicalNul::ESCAPE)) {
+            $canonical = (new CanonicalNul())->replaced($canonical);
+        }
+
+        return json_encode(json_decode($canonical, false, 4096, JSON_THROW_ON_ERROR), self::JSON_FLAGS);
     }
 
     /**

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use Closure;
-use MarkupCarve\Carve\Node;
 use stdClass;
 
 /**
@@ -43,16 +42,18 @@ final class TreePatch
     }
 
     /**
+     * @template TTree of object
+     *
      * @param string $json The encoded tree.
      * @param mixed $patch A list of operations.
      * @param string|null $fingerprint The fingerprint of `$json` the patch was made against.
-     * @param \Closure(string): \MarkupCarve\Carve\Node $read The tree reader.
+     * @param \Closure(string): TTree $read The tree reader.
      *
      * @throws \MarkupCarve\Carve\Json\PatchError
      *
-     * @return \MarkupCarve\Carve\Node
+     * @return TTree
      */
-    public static function apply(string $json, mixed $patch, ?string $fingerprint, Closure $read): Node
+    public static function apply(string $json, mixed $patch, ?string $fingerprint, Closure $read): object
     {
         if (!is_array($patch) || !array_is_list($patch)) {
             throw new PatchError('', 'the patch is not a list of operations');

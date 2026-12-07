@@ -216,7 +216,7 @@ trait TreeOperations
             throw new OptionError('option fingerprint: not a string');
         }
         unset($options['fingerprint']);
-        $reader = self::treeOptions($options);
+        $reader = self::readerOptions($options);
 
         return TreePatch::apply(
             is_string($tree) ? $tree : self::encodeTree($tree),
@@ -260,7 +260,7 @@ trait TreeOperations
      */
     public static function decodeTree(string $json, array $options = []): Node
     {
-        return TreeReader::read($json, self::treeOptions($options));
+        return TreeReader::read($json, self::readerOptions($options));
     }
 
     /**
@@ -287,7 +287,7 @@ trait TreeOperations
      */
     public static function validateTree(Node|array $tree, array $options = []): void
     {
-        self::readTree($tree, self::treeOptions($options));
+        self::readTree($tree, self::readerOptions($options));
     }
 
     /**
@@ -439,11 +439,13 @@ trait TreeOperations
     }
 
     /**
+     * The options of the tree reader: the definitions and versions of `extensions`, and `annotations`.
+     *
      * @param array<string, mixed> $options
      *
      * @return array{extensions?: array<\MarkupCarve\Carve\Extension\ExtensionDefinition|string>}
      */
-    private static function treeOptions(array $options): array
+    public static function readerOptions(array $options): array
     {
         $hasAnnotations = array_key_exists('annotations', $options);
         $annotations = $options['annotations'] ?? null;

@@ -20,14 +20,14 @@ final class LayoutReader
 
     /**
      * @param string $json The record as JSON.
-     * @param array<mixed>|null $tree The decoded tree the record belongs to; with it the slots of an extension node are
-     *   ordered by its declaration (C2-X-020).
+     * @param \MarkupCarve\Carve\Layout\DeclaredSlots|null $slots The slots declared in the tree the record belongs to;
+     *   with them the slots of an extension node are ordered by its declaration (C2-X-020).
      *
      * @throws \MarkupCarve\Carve\Layout\LayoutError
      *
      * @return array<mixed>
      */
-    public static function read(string $json, ?array $tree = null): array
+    public static function read(string $json, ?DeclaredSlots $slots = null): array
     {
         try {
             $value = json_decode($json, false, 512, JSON_THROW_ON_ERROR);
@@ -39,7 +39,7 @@ final class LayoutReader
             throw new LayoutError('schema', '');
         }
         $length = self::inputLength($value);
-        $order = new SlotOrder($tree);
+        $order = new SlotOrder($slots);
         $previous = null;
         foreach ($value->nodes as $i => $entry) {
             $at = '/nodes/' . $i;

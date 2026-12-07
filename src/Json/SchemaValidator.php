@@ -366,21 +366,28 @@ final class SchemaValidator
             return $this->quiet($value, $sub, $path) ? 1 : 0;
         }
         $n = 0;
+        $typeErrors = [];
+        $ownRef = $value instanceof stdClass && isset($value->type) && is_scalar($value->type) ? '/' . $value->type : null;
         foreach ($schemas as $sub) {
-            if ($this->quiet($value, $sub, $path)) {
+            if ($ownRef !== null && $sub instanceof stdClass && isset($sub->{'$ref'}) && str_ends_with((string)$sub->{'$ref'}, $ownRef)) {
+                // The branch whose type matches gives the useful error for a node; it is checked once and its errors
+                // are kept aside, since checking it again for them doubles the work at every nested level.
+                $saved = $this->errors;
+                $ok = $this->valid($value, $sub, $path);
+                array_push($typeErrors, ...array_slice($this->errors, count($saved)));
+                $this->errors = $saved;
+            } else {
+                $ok = $this->quiet($value, $sub, $path);
+            }
+            if ($ok) {
                 $n++;
                 if ($any) {
                     return $n;
                 }
             }
         }
-        if ($n === 0 && $value instanceof stdClass && isset($value->type)) {
-            // Report the branch whose type matches, which is the useful error for a node.
-            foreach ($schemas as $sub) {
-                if ($sub instanceof stdClass && isset($sub->{'$ref'}) && str_ends_with((string)$sub->{'$ref'}, '/' . $value->type)) {
-                    $this->valid($value, $sub, $path);
-                }
-            }
+        if ($n === 0) {
+            array_push($this->errors, ...$typeErrors);
         }
 
         return $n;

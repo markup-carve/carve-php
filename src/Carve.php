@@ -22,8 +22,10 @@ use MarkupCarve\Carve\Include\TypedDependencies;
 use MarkupCarve\Carve\Json\Envelope;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreePatch;
+use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedSources;
-use MarkupCarve\Carve\Json\TypedTree;
+use MarkupCarve\Carve\Layout\LayoutReader;
+use MarkupCarve\Carve\Layout\TreeSlots;
 use MarkupCarve\Carve\Output\WriterRegistry;
 use MarkupCarve\Carve\Resolve\TypedPlainText;
 use MarkupCarve\Carve\Resolve\TypedTableGrid;
@@ -129,9 +131,7 @@ final class Carve
      */
     public static function validateLayout(string $json, ?Document $tree = null): array
     {
-        $decoded = $tree === null ? null : json_decode(TypedTree::json($tree), true, 4096, JSON_THROW_ON_ERROR);
-
-        return Engine::validateLayout($json, is_array($decoded) ? $decoded : null);
+        return LayoutReader::read($json, $tree === null ? null : new TreeSlots($tree));
     }
 
     /**
@@ -444,12 +444,14 @@ final class Carve
         ?string $fingerprint = null,
         ?TypedOptions $options = null,
     ): Document {
-        $treeOptions = self::treeOptions($options, null);
-        if ($fingerprint !== null) {
-            $treeOptions['fingerprint'] = $fingerprint;
-        }
+        $reader = Engine::readerOptions(self::treeOptions($options, null));
 
-        return TypedTree::fromInternal(Engine::applyPatch(self::encodeTree($tree), $patch, $treeOptions), null);
+        return TreePatch::apply(
+            self::encodeTree($tree),
+            $patch,
+            $fingerprint,
+            static fn (string $json): Document => TreeReader::document($json, $reader),
+        );
     }
 
     /**
@@ -477,7 +479,7 @@ final class Carve
      */
     public static function decodeTree(string $json, ?TypedOptions $options = null, ?array $annotations = null): Document
     {
-        return TypedTree::fromInternal(Engine::decodeTree($json, self::treeOptions($options, $annotations)), null);
+        return TreeReader::document($json, Engine::readerOptions(self::treeOptions($options, $annotations)));
     }
 
     /**
@@ -504,13 +506,12 @@ final class Carve
      */
     public static function validateTree(Document|string $tree, ?TypedOptions $options = null, ?array $annotations = null): void
     {
-        $treeOptions = self::treeOptions($options, $annotations);
         if (is_string($tree)) {
-            Engine::decodeTree($tree, $treeOptions);
+            TreeReader::check($tree, Engine::readerOptions(self::treeOptions($options, $annotations)));
 
             return;
         }
-        Engine::validateTree((new ReadonlyInput(jsonObjects: true))->tree($tree), $treeOptions);
+        Engine::validateTree((new ReadonlyInput(jsonObjects: true))->tree($tree), self::treeOptions($options, $annotations));
     }
 
     /**
