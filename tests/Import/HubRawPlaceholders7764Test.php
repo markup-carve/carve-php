@@ -14,6 +14,9 @@ use PHPUnit\Framework\TestCase;
  */
 final class HubRawPlaceholders7764Test extends TestCase
 {
+    /**
+     * @var string
+     */
     private const FENCE = '```';
 
     /**

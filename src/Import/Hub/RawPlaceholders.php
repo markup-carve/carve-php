@@ -12,6 +12,9 @@ namespace MarkupCarve\Carve\Import\Hub;
  */
 final class RawPlaceholders
 {
+    /**
+     * @var string
+     */
     private const BASE = 'carve-hub-raw';
 
     private string $mark;

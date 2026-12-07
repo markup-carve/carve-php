@@ -73,8 +73,14 @@ final class GfmAdmonitionCarriers
      * @param string $token
      * @param array<string, array<string, mixed>|null> $parsed
      */
-    private static function pairSiblings(array &$nodes, HtmlNode $host, RawPlaceholders $raw, array &$fields, string $token, array &$parsed): void
-    {
+    private static function pairSiblings(
+        array &$nodes,
+        HtmlNode $host,
+        RawPlaceholders $raw,
+        array &$fields,
+        string $token,
+        array &$parsed,
+    ): void {
         $elements = self::pairable($nodes, $raw, $parsed);
         if ($elements === []) {
             return;
