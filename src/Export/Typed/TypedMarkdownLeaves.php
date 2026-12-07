@@ -21,7 +21,6 @@ use MarkupCarve\Carve\Html\InlineRenderer;
 use MarkupCarve\Carve\Html\Social;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Html\Typed\TypedXrefs;
-use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Options;
 
@@ -48,6 +47,14 @@ final class TypedMarkdownLeaves
     public array $linkDefs = [];
 
     /**
+     * The first abbreviation definition of each key among the blocks of the document, then of each expanded include
+     * being written over those around it.
+     *
+     * @var array<string, \MarkupCarve\Carve\Ast\Generated\AbbreviationDef>
+     */
+    public array $abbreviationDefs = [];
+
+    /**
      * Above 0 inside an expanded include, whose references the resolve matched in the included file.
      */
     public int $includeDepth = 0;
@@ -67,6 +74,12 @@ final class TypedMarkdownLeaves
     public array $footnotes = [];
 
     private ?TypedXrefs $xrefs = null;
+
+    /**
+     * The document the cross-reference targets are read from where it is not the exported one: the expanded document
+     * without its snippet definitions.
+     */
+    public ?TypedMarkdownTargets $targets = null;
 
     private ?TypedPlainText $glyphs = null;
 
@@ -138,17 +151,11 @@ final class TypedMarkdownLeaves
     }
 
     /**
-     * Markdown::linkTitle(): the tooltip, the `title` attribute, or that of the definition. A reference in an include
-     * that its own file does not define is left to the engine path, which kept the definition the resolve found.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * Markdown::linkTitle(): the tooltip, the `title` attribute, or that of the definition.
      */
     public function linkTitle(?string $tooltip, ?Attributes $attrs, ?string $key): ?string
     {
         $definition = $key === null ? null : $this->linkDefs[$key] ?? null;
-        if ($key !== null && $definition === null && $this->includeDepth > 0) {
-            throw new UnsupportedNode();
-        }
 
         return $tooltip ?? $definition->tooltip ?? $this->run->nodes->attrs($attrs)?->exact('title')
             ?? $this->run->nodes->attrs($definition?->attrs)?->exact('title');
@@ -239,7 +246,10 @@ final class TypedMarkdownLeaves
      */
     public function xrefText(string $key): ?string
     {
-        $this->xrefs ??= new TypedXrefs($this->document, $this->o, new TypedPlainText(!$this->o->smartTypography, $this->o->textQuotes()));
+        if ($this->xrefs === null) {
+            $written = new TypedPlainText(!$this->o->smartTypography, $this->o->textQuotes());
+            $this->xrefs = new TypedXrefs($this->targets?->document() ?? $this->document, $this->o, $written);
+        }
 
         return $this->xrefs->plain($key);
     }
@@ -257,15 +267,13 @@ final class TypedMarkdownLeaves
     public function abbreviation(Abbreviation $node, bool $insideAbbr): string
     {
         $term = Markdown::escapeHtml($node->key);
-        // The parse leaves the expansion out past its own budget, where the export's budget records a loss.
-        if ($node->expansion === null) {
-            throw new UnsupportedNode();
-        }
-        if ($insideAbbr || !$this->run->derive($node, $node->expansion)) {
+        // The parse leaves an expansion out past its own budget; the export resolves it again from the definition.
+        $expansion = $node->expansion ?? $this->abbreviationDefs[$node->key]->expansion ?? null;
+        if ($expansion === null || $insideAbbr || !$this->run->derive($node, $expansion)) {
             return $term;
         }
 
-        return '<abbr title="' . Markdown::escapeAttribute($node->expansion) . '">' . $term . '</abbr>';
+        return '<abbr title="' . Markdown::escapeAttribute($expansion) . '">' . $term . '</abbr>';
     }
 
     public function linkDefinition(LinkReferenceDefinition $node, bool $referenced): string

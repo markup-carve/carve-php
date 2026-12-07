@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeSlotOrder;
 use MarkupCarve\Carve\Ast\Value\Position;
@@ -22,6 +24,13 @@ use SplObjectStorage;
  */
 final class TypedMarkdownLosses
 {
+    /**
+     * The slot order entry of an extension's named slots.
+     *
+     * @var string
+     */
+    private const SLOTS = 'slots.*';
+
     /**
      * @var array<array{0: string, 1: string, 2: string, 3: \MarkupCarve\Carve\Ast\Node}>
      */
@@ -100,6 +109,15 @@ final class TypedMarkdownLosses
             [$node, $path] = array_pop($stack);
             $paths[$node] = $path;
             foreach (NodeSlotOrder::BY_KIND[$node->type()->value] as $slot) {
+                if ($slot === self::SLOTS && ($node instanceof BlockExtension || $node instanceof InlineExtension)) {
+                    foreach ($node->slots->items ?? [] as $name => $items) {
+                        foreach ($items as $at => $item) {
+                            $stack[] = [$item, $path . '/slots/' . $name . '/' . $at];
+                        }
+                    }
+
+                    continue;
+                }
                 if (str_contains($slot, '.') || !property_exists($node, $slot)) {
                     continue;
                 }

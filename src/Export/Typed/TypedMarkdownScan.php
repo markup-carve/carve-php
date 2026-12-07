@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
+use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
@@ -16,6 +16,8 @@ use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Export\MarkdownAutolinks;
 use MarkupCarve\Carve\Html\Typed\TypedChildren;
@@ -45,9 +47,19 @@ final class TypedMarkdownScan
     public ?Heading $aboveSix = null;
 
     /**
-     * Whether the document holds a comment, block or inline.
+     * Whether a footnote holds a heading, whose GFM slug follows those of the body.
      */
-    public bool $comments = false;
+    public bool $headingInNote = false;
+
+    /**
+     * Whether the document holds a snippet use outside the definitions, which the export expands first.
+     */
+    public bool $snippetUses = false;
+
+    /**
+     * Whether the walk ends at the first snippet use, which the caller expands first.
+     */
+    public bool $stopAtSnippetUse = true;
 
     public function __construct(private TypedMarkdownRun $run, private TypedMarkdownLeaves $leaves)
     {
@@ -58,6 +70,8 @@ final class TypedMarkdownScan
         foreach ($doc->children as $child) {
             if ($child instanceof LinkReferenceDefinition) {
                 $this->leaves->linkDefs[$child->key] ??= $child;
+            } elseif ($child instanceof AbbreviationDef) {
+                $this->leaves->abbreviationDefs[$child->key] ??= $child;
             }
         }
         $this->collectDefinitions($doc->children, []);
@@ -66,7 +80,8 @@ final class TypedMarkdownScan
         foreach (array_reverse($doc->children) as $child) {
             $pending[] = [$child, false];
         }
-        while ($pending !== []) {
+        // On the first pass a snippet use ends the walk: the export walks the expanded document instead.
+        while ($pending !== [] && !($this->stopAtSnippetUse && $this->snippetUses)) {
             [$node, $inNote] = array_pop($pending);
             if ($node instanceof Heading) {
                 $this->heading($node, $inNote, $headingShift);
@@ -86,16 +101,19 @@ final class TypedMarkdownScan
     }
 
     /**
-     * The nodes below an extension, which TypedChildren does not know, in the order the engine walks them: its
-     * children, then its fallback; null for any other kind. Slots, which the export does not write, take the engine
-     * path.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * The nodes below an extension, which TypedChildren does not know, in the order Exporter::eachNode() walks them:
+     * its children, then its fallback; null for any other kind. Slots are not walked, as eachNode() does not enter them.
      *
      * @return array<object>|null
      */
     private function extensionKids(object $node): ?array
     {
+        if ($node instanceof SnippetUse || $node instanceof SnippetDefinition) {
+            // A definition writes nothing; its uses are expanded before the export reads the document.
+            $this->snippetUses = $this->snippetUses || $node instanceof SnippetUse;
+
+            return [];
+        }
         if ($node instanceof LeafExtension) {
             $this->run->nodes->extensions = true;
 
@@ -104,9 +122,6 @@ final class TypedMarkdownScan
         if (!$node instanceof InlineExtension && !$node instanceof BlockExtension) {
             return null;
         }
-        if ($node->slots !== null) {
-            throw new UnsupportedNode();
-        }
         $this->run->nodes->extensions = true;
         // Markdown::mayAutolink(): an inline extension's fallback is no child of the walk.
         $this->run->autolinkCandidates = $this->run->autolinkCandidates || $node instanceof InlineExtension;
@@ -114,16 +129,9 @@ final class TypedMarkdownScan
         return [...$node->children, ...$node->fallback ?? []];
     }
 
-    /**
-     * The GFM slugs of headings in notes follow those of the body, which the engine path numbers.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
-     */
     private function heading(Heading $node, bool $inNote, int $headingShift): void
     {
-        if ($inNote) {
-            throw new UnsupportedNode();
-        }
+        $this->headingInNote = $this->headingInNote || $inNote;
         if ($headingShift > 0 && $node->level + $headingShift > 6) {
             $this->aboveSix ??= $node;
         }
@@ -140,8 +148,6 @@ final class TypedMarkdownScan
             if ($node->key !== null) {
                 $this->leaves->referenced[$node->key] = true;
             }
-        } elseif ($node instanceof Comment) {
-            $this->comments = true;
         } elseif (!$this->run->autolinkCandidates && $node instanceof InlineContent) {
             $value = $this->run->nodes->candidateText($node);
             $this->run->autolinkCandidates = $value !== null && MarkdownAutolinks::isCandidate($value);

@@ -40,6 +40,7 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Export\Markdown;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
@@ -98,8 +99,16 @@ final class TypedMarkdownInlines
 
     private TypedMarkdownAutolinks $autolinkLines;
 
-    public function __construct(private TypedMarkdownRun $run, private TypedMarkdownLeaves $leaves)
-    {
+    /**
+     * The profile of the export, unless it admits everything.
+     */
+    public ?TypedMarkdownProfile $profile = null;
+
+    public function __construct(
+        private TypedMarkdownRun $run,
+        private TypedMarkdownLeaves $leaves,
+        private TypedMarkdownExporters $exporters,
+    ) {
         $this->nodes = $run->nodes;
         $this->underscores = new TypedMarkdownUnderscores($run->nodes);
         $this->autolinkLines = new TypedMarkdownAutolinks($run->nodes);
@@ -419,6 +428,12 @@ final class TypedMarkdownInlines
 
     private function inline(InlineContent $node): string
     {
+        if ($this->profile !== null && $node instanceof Node && !$this->profile->allowsInline($node)) {
+            $this->profile->degraded($node);
+
+            return Markdown::escapeText($this->profile->inlineText($node), $this->run->linkDepth > 0);
+        }
+
         return match (true) {
             $node instanceof Text
                 => Markdown::escapeText($node->value, $this->run->linkDepth > 0, $this->pairsOf($node), $this->autolinksOf($node)),
@@ -484,7 +499,8 @@ final class TypedMarkdownInlines
             $node instanceof InlineFootnote => $this->inlineFootnote($node),
             $node instanceof Abbreviation => $this->leaves->abbreviation($node, $this->abbrDepth > 0),
             $node instanceof RawInline => $this->rawInline($node),
-            $node instanceof InlineExtension => $this->inlines($this->nodes->extensionContent($node)),
+            $node instanceof InlineExtension
+                => $this->exporters->output($node, fn (): string => $this->inlines($this->nodes->extensionContent($node))),
             // Ruby is not produced by the parse.
             default => throw new UnsupportedNode(),
         };

@@ -6,7 +6,10 @@ namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Export\ExportResult;
+use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Html\Profile;
+use MarkupCarve\Carve\InputError;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
 
@@ -31,7 +34,7 @@ final class TypedExports
      *
      * @var array<string>
      */
-    private const MARKDOWN_OPTIONS = ['headingShift', 'social', 'profile', 'roundtrip'];
+    private const MARKDOWN_OPTIONS = ['headingShift', 'social', 'profile', 'roundtrip', 'extensions'];
 
     public function text(Document $tree, ?TypedOptions $options, bool $ansi, bool $colors = true): ?ExportResult
     {
@@ -44,9 +47,17 @@ final class TypedExports
         return new ExportResult($colors ? $output : (string)preg_replace('/\e\[[0-9;]*m/', '', $output), [], 0);
     }
 
+    /**
+     * @throws \MarkupCarve\Carve\InputError A source longer than the profile admits (C2-H-163).
+     */
     public function markdown(Document $tree, ?TypedOptions $options): ?ExportResult
     {
         $read = $this->options($tree, $options, [...self::OPTIONS, ...self::MARKDOWN_OPTIONS]);
+        $source = TypedSources::origin($tree)?->source;
+        $max = $read === null ? null : Profile::maxLength($read->profile);
+        if ($source !== null && $max !== null && strlen($source) > $max) {
+            throw new InputError('the source exceeds the profile byte limit');
+        }
 
         return $read === null ? null : (new TypedMarkdownExport($read))->export($tree);
     }
@@ -63,10 +74,22 @@ final class TypedExports
     {
         $origin = TypedSources::origin($tree);
         $selected = $options?->toSelectedArray() ?? [];
-        // The export resolves the tree again with its own options, whose heading ids are the default ones.
         $other = array_diff(array_keys($selected), $read);
-        if ($origin === null || $origin->headingIds !== Options::from([])->headingIds || $other !== []) {
+        if ($origin === null || $other !== []) {
             return null;
+        }
+
+        // Exporter::start(): a provider stands for its definitions.
+        if (isset($selected['extensions']) && is_array($selected['extensions'])) {
+            $definitions = [];
+            foreach ($selected['extensions'] as $extension) {
+                if ($extension instanceof ExtensionProvider) {
+                    array_push($definitions, ...$extension->definitions());
+                } else {
+                    $definitions[] = $extension;
+                }
+            }
+            $selected['extensions'] = $definitions;
         }
 
         return Options::from($selected);

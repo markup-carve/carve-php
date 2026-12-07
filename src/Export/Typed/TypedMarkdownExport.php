@@ -39,6 +39,7 @@ use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\RawBlock;
 use MarkupCarve\Carve\Ast\Generated\SmallCaps;
+use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\Span;
 use MarkupCarve\Carve\Ast\Generated\Strike;
 use MarkupCarve\Carve\Ast\Generated\Strong;
@@ -49,6 +50,7 @@ use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Diagnostics\Message;
@@ -59,7 +61,6 @@ use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Export\Markdown;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Html\HeadingShift;
-use MarkupCarve\Carve\Html\Typed\TypedProfile;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Options;
 
@@ -79,9 +80,20 @@ final class TypedMarkdownExport
 
     private TypedMarkdownTables $tables;
 
+    private TypedMarkdownListTable $listTables;
+
+    private TypedMarkdownExporters $exporters;
+
     private TypedMarkdownFlattened $flattened;
 
     private TypedMarkdownCarriers $carriers;
+
+    private ?TypedMarkdownProfile $profile = null;
+
+    /**
+     * The document the export reads: the caller's, or its copy with the snippet uses expanded.
+     */
+    private Document $doc;
 
     public function __construct(private Options $o)
     {
@@ -94,21 +106,42 @@ final class TypedMarkdownExport
     {
         $output = $this->write($doc);
 
-        return $output === null ? null : $this->run->losses->finish($doc, $output, $this->o);
+        return $output === null ? null : $this->run->losses->finish($this->doc, $output, $this->o);
     }
 
-    private function write(Document $doc): ?string
+    private function write(Document $doc, bool $expanded = false): ?string
     {
+        $this->doc = $doc;
         $this->run = new TypedMarkdownRun();
         $this->leaves = new TypedMarkdownLeaves($this->o, $this->run, $doc);
-        $this->inline = new TypedMarkdownInlines($this->run, $this->leaves);
+        $this->exporters = new TypedMarkdownExporters($this->o);
+        $this->inline = new TypedMarkdownInlines($this->run, $this->leaves, $this->exporters);
         $this->carriers = new TypedMarkdownCarriers($this->o->roundtrip);
         $this->flattened = new TypedMarkdownFlattened($this, $this->inline, $this->run, $this->carriers);
-        $this->tables = new TypedMarkdownTables($this, $this->inline, $this->flattened, $this->run);
+        $this->listTables = new TypedMarkdownListTable($this->run->losses);
+        $this->tables = new TypedMarkdownTables($this, $this->inline, $this->flattened, $this->run, $this->listTables);
         try {
             $scan = new TypedMarkdownScan($this->run, $this->leaves);
+            $scan->stopAtSnippetUse = !$expanded;
             $scan->document($doc, $this->o->headingShift);
-            $this->admitted($doc, $scan);
+            if (!$expanded && $scan->snippetUses) {
+                // C2-N-091: the export reads the tree its snippet uses expanded in.
+                $refs = new TypedMarkdownCopyRefs($doc, $this->o);
+                $snippets = new TypedMarkdownSnippets($doc, $refs);
+                $refs->targets = new TypedMarkdownTargets($snippets, $doc);
+
+                $expanded = $snippets->expand($doc);
+                if ($snippets->headingCopies) {
+                    throw new UnsupportedNode();
+                }
+
+                return $this->write($expanded, true);
+            }
+            if ($expanded || $this->run->nodes->extensions) {
+                $refs = new TypedMarkdownCopyRefs($doc, $this->o);
+                $this->leaves->targets = new TypedMarkdownTargets(new TypedMarkdownSnippets($doc, $refs), $doc);
+            }
+            $this->profile($doc);
             if ($scan->aboveSix !== null) {
                 $this->run->losses->record(
                     $scan->aboveSix,
@@ -116,7 +149,11 @@ final class TypedMarkdownExport
                     Message::fill(HeadingShift::CODE, ['shift' => $this->o->headingShift]),
                 );
             }
-            (new TypedMarkdownSlugs($this->leaves, $this->run->nodes))->collect($doc->children);
+            $slugs = new TypedMarkdownSlugs($this->leaves, $this->run->nodes);
+            $slugs->collect($doc->children);
+            if ($scan->headingInNote) {
+                $slugs->notes($doc);
+            }
             $written = $this->blocks($doc->children) . $this->footnoteSection($doc, $scan);
         } catch (UnsupportedNode) {
             return null;
@@ -131,21 +168,24 @@ final class TypedMarkdownExport
     }
 
     /**
-     * A profile other than `full` takes the readonly path only where it admits the whole document, so nothing is
-     * degraded; a comment, whose silence the engine path judges against the profile, takes the engine path too.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * The profile of the export, unless it is `full`, which admits everything.
      */
-    private function admitted(Document $doc, TypedMarkdownScan $scan): void
+    private function profile(Document $doc): void
     {
         if ($this->o->profile === RenderProfile::Full->value) {
             return;
         }
-        $profile = new TypedProfile($this->o->profile);
-        if ($scan->comments || !$profile->admits($doc, true)) {
-            throw new UnsupportedNode();
-        }
-        $this->leaves->links = $profile->links;
+        $this->profile = new TypedMarkdownProfile($this->o->profile, $this->o, $doc, $this->leaves, $this->run->nodes, $this->run->losses);
+        $this->inline->profile = $this->profile;
+        $this->leaves->links = $this->profile->allowsType(NodeType::Link->value);
+    }
+
+    /**
+     * The profile's output for a block it does not admit or that is silent, or null for a block the export writes.
+     */
+    private function profiled(BlockContent $node): ?string
+    {
+        return $this->profile !== null && $node instanceof Node ? $this->profile->block($node) : null;
     }
 
     /**
@@ -178,6 +218,15 @@ final class TypedMarkdownExport
      */
     private function writeBlock(BlockRun $run, BlockContent $node): void
     {
+        $flat = $node instanceof ListNode || $node instanceof Admonition || $node instanceof Directive || $node instanceof Div
+            || $node instanceof DefinitionList || $node instanceof IncludeNode
+            || ($this->run->nodes->extensions && $node instanceof BlockExtension);
+        $degraded = $flat ? $this->profiled($node) : null;
+        if ($degraded !== null) {
+            $this->writeText($run, $degraded);
+
+            return;
+        }
         if ($node instanceof ListNode) {
             $mark = $this->listMark($node);
             $used = $run->previous === $mark ? $this->alternateMark($mark) : $mark;
@@ -230,13 +279,15 @@ final class TypedMarkdownExport
      * Markdown::writeFlat() for a titled container: its title lines and blocks in the run of its siblings, between the
      * carrier comments of `roundtrip`. A div records a loss; one named `list-table` is written as the table it stands
      * for, on the engine path.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function container(BlockRun $run, Admonition|Directive|Div $node): void
     {
-        if ($node instanceof Div && ($node->attrs->classes[0] ?? null) === 'list-table' && count($node->children) === 1) {
-            throw new UnsupportedNode();
+        $table = $node instanceof Div ? $this->listTables->divTable($node) : null;
+        if ($table !== null) {
+            $label = $node->groupLabel === null ? '' : Markdown::strongLine(Markdown::escapeText($node->groupLabel));
+            $this->writeText($run, $label . $this->tables->table($table));
+
+            return;
         }
         $markers = $this->carriers->markers($node);
         $admonition = $markers !== null && $node instanceof Admonition;
@@ -267,13 +318,32 @@ final class TypedMarkdownExport
     /**
      * Markdown::flatExtensionFallback(): with no exporter registered, a block extension writes its fallback, or its
      * children, in the run of its siblings. The list-table extension is written as a table, on the engine path.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function blockExtension(BlockRun $run, BlockExtension $node): void
     {
-        if ($node->name === 'carve.listTable' && $node->version === '1') {
-            throw new UnsupportedNode();
+        if ($this->exporters->has($node)) {
+            $this->writeText($run, $this->exporters->output($node, function () use ($node): string {
+                $fallback = new BlockRun();
+                $this->extensionFallback($fallback, $node);
+
+                return $fallback->out;
+            }));
+
+            return;
+        }
+        $this->extensionFallback($run, $node);
+    }
+
+    private function extensionFallback(BlockRun $run, BlockExtension $node): void
+    {
+        $table = $this->listTables->extensionTable($node);
+        if ($table !== null) {
+            $props = $node->props === null ? null : json_decode($node->props->json, true);
+            $label = is_array($props) && is_string($props['label'] ?? null)
+                ? Markdown::strongLine(Markdown::escapeText($props['label'])) : '';
+            $this->writeText($run, $label . $this->tables->table($table));
+
+            return;
         }
         $this->writeBlocks($run, $node->fallback !== [] ? $node->fallback : $node->children);
     }
@@ -297,18 +367,26 @@ final class TypedMarkdownExport
     private function include(BlockRun $run, array $children): void
     {
         $outer = $this->leaves->linkDefs;
-        $this->leaves->linkDefs = [];
+        $outerAbbreviations = $this->leaves->abbreviationDefs;
+        $links = [];
+        $abbreviations = [];
         foreach ($children as $child) {
             if ($child instanceof LinkReferenceDefinition) {
-                $this->leaves->linkDefs[$child->key] ??= $child;
+                $links[$child->key] ??= $child;
+            } elseif ($child instanceof AbbreviationDef) {
+                $abbreviations[$child->key] ??= $child;
             }
         }
+        // Resolver::definition(): the include's own definitions, then those of the files around it.
+        $this->leaves->linkDefs = $links + $outer;
+        $this->leaves->abbreviationDefs = $abbreviations + $outerAbbreviations;
         $this->leaves->includeDepth++;
         try {
             $this->writeBlocks($run, $children);
         } finally {
             $this->leaves->includeDepth--;
             $this->leaves->linkDefs = $outer;
+            $this->leaves->abbreviationDefs = $outerAbbreviations;
         }
     }
 
@@ -353,6 +431,10 @@ final class TypedMarkdownExport
 
             return $run->out;
         }
+        $degraded = $this->profiled($node);
+        if ($degraded !== null) {
+            return $degraded;
+        }
 
         return match (true) {
             $node instanceof Paragraph => $this->paragraph($node),
@@ -382,8 +464,8 @@ final class TypedMarkdownExport
             $node instanceof AbbreviationDef
                 => '*[' . Markdown::escapeHtml($node->key) . ']: ' . Markdown::escapeHtml($node->expansion) . "\n\n",
             $node instanceof LeafExtension => $this->leafExtension($node),
-            $node instanceof Footnote, $node instanceof Comment, $node instanceof Frontmatter => '',
-            // Snippets expand on the engine path.
+            $node instanceof Footnote, $node instanceof Comment, $node instanceof Frontmatter,
+            $node instanceof SnippetDefinition => '',
             default => throw new UnsupportedNode(),
         };
     }
@@ -673,6 +755,9 @@ final class TypedMarkdownExport
      */
     private function footnoteSection(Document $doc, TypedMarkdownScan $scan): string
     {
+        if ($this->profile !== null && !$this->profile->allowsBlockType(NodeType::Footnote->value)) {
+            return '';
+        }
         $definitions = [];
         foreach ($scan->definitions as $note) {
             $depth = $this->run->linkDepth;
@@ -693,6 +778,9 @@ final class TypedMarkdownExport
 
     private function frontmatter(Document $doc): string
     {
+        if ($this->profile !== null && !$this->profile->allowsBlockType(NodeType::Frontmatter->value)) {
+            return '';
+        }
         foreach ($doc->children as $child) {
             if ($child instanceof Frontmatter) {
                 $value = str_ends_with($child->value, "\n") ? substr($child->value, 0, -1) : $child->value;
