@@ -127,13 +127,13 @@ final class TreeMigration
      * 3.0 tree comes back as it is, with an empty record (C2-A-230).
      *
      * @param array<string, mixed> $old
-     * @param array<string, mixed> $original
+     * @param array<mixed> $original
      * @param array<int, array<string, string>> $losses
      * @param bool $envelope
      */
     private function current(array &$old, array &$original, array &$losses, bool $envelope): bool
     {
-        $given = $old['astVersion'] ?? null;
+        $given = is_string($old['astVersion'] ?? null) ? $old['astVersion'] : null;
         if (AstVersion::isCurrent($given)) {
             Engine::validateTree($old);
 
@@ -142,13 +142,34 @@ final class TreeMigration
         if ($given !== '2.0') {
             return false;
         }
-        $identity = new IdentityMigration($old, $envelope ? $original : null, $envelope ? '/document' : '');
-        $old = $identity->document;
+        $identity = new IdentityMigration(
+            $this->jsonObject($old),
+            $envelope ? $this->jsonObject($original) : null,
+            $envelope ? '/document' : '',
+        );
+        $old = $this->keyed($identity->document);
         $old['astVersion'] = AstVersion::CURRENT;
-        $original = $identity->envelope ?? $original;
+        $original = $identity->envelope === null ? $original : $this->keyed($identity->envelope);
         $losses = $identity->losses;
 
         return $this->validCurrent($old);
+    }
+
+    /**
+     * A decoded JSON object with the string keys it holds.
+     *
+     * @param array<array-key, Json> $value
+     *
+     * @return array<string, Json>
+     */
+    private function keyed(array $value): array
+    {
+        $out = [];
+        foreach ($value as $key => $item) {
+            $out[(string)$key] = $item;
+        }
+
+        return $out;
     }
 
     /**
@@ -347,7 +368,9 @@ final class TreeMigration
             throw new TreeError('schema', $envelope ? '/document' : '');
         }
         $version = $old['astVersion'] ?? $input['astVersion'] ?? null;
-        if ($version !== null && !in_array($version, ['0.2', '1.0', '1.1', '1.2', '2.0'], true) && !AstVersion::isCurrent($version)) {
+        $known = in_array($version, ['0.2', '1.0', '1.1', '1.2', '2.0'], true)
+            || AstVersion::isCurrent(is_string($version) ? $version : null);
+        if ($version !== null && !$known) {
             throw new TreeError('version', $envelope ? '/document/astVersion' : '/astVersion');
         }
 

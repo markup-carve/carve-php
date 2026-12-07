@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use MarkupCarve\Carve\Diagnostics\Channel;
+use stdClass;
 
 /**
  * C2-A-229: contract 2 node identity in the `carve.identity` data namespace becomes the core `id` field.
  *
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  * @internal
  */
 final class IdentityMigration
@@ -37,14 +39,14 @@ final class IdentityMigration
     /**
      * The document with every version 1 identity value moved to its node's `id` and no declaration.
      *
-     * @var array<string, mixed>
+     * @var array<array-key, Json>
      */
     public readonly array $document;
 
     /**
      * The envelope without the declaration, or null for a bare tree.
      *
-     * @var array<string, mixed>|null
+     * @var array<array-key, Json>|null
      */
     public readonly ?array $envelope;
 
@@ -63,22 +65,21 @@ final class IdentityMigration
     private readonly ?string $version;
 
     /**
-     * @param array<string, mixed> $document
-     * @param array<string, mixed>|null $envelope
+     * @param array<array-key, Json> $document
+     * @param array<array-key, Json>|null $envelope
      * @param string $base The input path of the document.
      */
     public function __construct(array $document, ?array $envelope, string $base)
     {
         $this->version = $this->declaredVersion($document, $envelope);
-        $this->node($document, $base);
-        $this->document = $this->withoutDeclaration($document);
+        $this->document = $this->withoutDeclaration($this->node($document, $base));
         $this->envelope = $envelope === null ? null : $this->withoutDeclaration($envelope);
         $this->losses = $this->found;
     }
 
     /**
-     * @param array<string, mixed> $document
-     * @param array<string, mixed>|null $envelope
+     * @param array<array-key, Json> $document
+     * @param array<array-key, Json>|null $envelope
      */
     private function declaredVersion(array $document, ?array $envelope): ?string
     {
@@ -94,24 +95,31 @@ final class IdentityMigration
     }
 
     /**
-     * @phpstan-assert-if-true array<string, mixed> $entry
+     * @phpstan-assert-if-true array<array-key, Json> $entry
+     *
+     * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $entry
      */
-    private function declares(mixed $entry): bool
+    private function declares(stdClass|array|string|float|int|bool|null $entry): bool
     {
         return is_array($entry) && (($entry['name'] ?? null) === self::NAME || ($entry['id'] ?? null) === self::NAME);
     }
 
     /**
-     * @param array<string, mixed> $holder
+     * @param array<array-key, Json> $holder
      *
-     * @return array<string, mixed>
+     * @return array<array-key, Json>
      */
     private function withoutDeclaration(array $holder): array
     {
         if (!is_array($holder['extensions'] ?? null)) {
             return $holder;
         }
-        $kept = array_values(array_filter($holder['extensions'], fn (mixed $entry): bool => !$this->declares($entry)));
+        $kept = [];
+        foreach ($holder['extensions'] as $entry) {
+            if (!$this->declares($entry)) {
+                $kept[] = $entry;
+            }
+        }
         if ($kept === []) {
             unset($holder['extensions']);
         } else {
@@ -122,39 +130,58 @@ final class IdentityMigration
     }
 
     /**
-     * @param array<mixed> $node
+     * The node, and every node below it, with its identity value moved.
+     *
+     * @param array<array-key, Json> $node
      * @param string $path
+     *
+     * @return array<array-key, Json>
      */
-    private function node(array &$node, string $path): void
+    private function node(array $node, string $path): array
     {
         if (is_array($node['data'] ?? null) && array_key_exists(self::NAME, $node['data'])) {
-            $this->moveValue($node, $path);
+            $node = $this->moveValue($node, $node['data'], $path);
         }
-        foreach ($node as $key => &$value) {
-            if (!is_array($value) || isset(self::OPAQUE[$key])) {
-                continue;
-            }
-            if (array_is_list($value)) {
-                foreach ($value as $index => &$item) {
-                    if (is_array($item)) {
-                        $this->node($item, $path . '/' . $key . '/' . $index);
-                    }
-                }
-                unset($item);
-            } else {
-                $this->node($value, $path . '/' . $key);
+        foreach ($node as $key => $value) {
+            if (is_array($value) && !isset(self::OPAQUE[$key])) {
+                $node[$key] = $this->members($value, $path . '/' . $key);
             }
         }
-        unset($value);
+
+        return $node;
     }
 
     /**
-     * @param array<mixed> $node
+     * A list of nodes, or the record under a node field.
+     *
+     * @param array<array-key, Json> $value
      * @param string $path
+     *
+     * @return array<array-key, Json>
      */
-    private function moveValue(array &$node, string $path): void
+    private function members(array $value, string $path): array
     {
-        $data = is_array($node['data'] ?? null) ? $node['data'] : [];
+        if (!array_is_list($value)) {
+            return $this->node($value, $path);
+        }
+        foreach ($value as $index => $item) {
+            if (is_array($item)) {
+                $value[$index] = $this->node($item, $path . '/' . $index);
+            }
+        }
+
+        return $value;
+    }
+
+    /**
+     * @param array<array-key, Json> $node
+     * @param array<array-key, Json> $data
+     * @param string $path
+     *
+     * @return array<array-key, Json>
+     */
+    private function moveValue(array $node, array $data, string $path): array
+    {
         $value = $data[self::NAME] ?? null;
         $id = $this->version === '1' && is_array($value) ? ($value['id'] ?? null) : null;
         unset($data[self::NAME]);
@@ -174,5 +201,7 @@ final class IdentityMigration
         } else {
             $node['data'] = $data;
         }
+
+        return $node;
     }
 }

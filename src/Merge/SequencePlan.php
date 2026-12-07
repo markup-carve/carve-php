@@ -171,7 +171,7 @@ final class SequencePlan
      * Anchors are the nearest base siblings both revisions keep, or the list edge; a moving other side must keep
      * them adjacent.
      *
-     * @param array<int, null|bool|int|float|string|array<mixed>|\stdClass> $revision
+     * @param array<int, Json> $revision
      * @param array<int, int> $matches
      * @param array<int, int> $other
      *
