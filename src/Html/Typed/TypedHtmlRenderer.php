@@ -20,6 +20,7 @@ use MarkupCarve\Carve\Ast\Generated\Frontmatter;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\LeafExtension;
 use MarkupCarve\Carve\Ast\Generated\LineBlock;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
@@ -325,6 +326,7 @@ final class TypedHtmlRenderer
             $node instanceof Directive => $this->containers->directive($node, $depth),
             $node instanceof RawBlock => $this->rawBlock($node, $depth),
             $node instanceof LineBlock => $this->containers->lineBlock($node, $depth),
+            $node instanceof LeafExtension => $this->containers->leafExtension($node, $depth),
             $node instanceof FigureGroup => $this->figures->figureGroup($node, $depth),
             $node instanceof IncludeNode => $this->includes->block($node, $depth),
             $node instanceof LinkReferenceDefinition, $node instanceof Comment, $node instanceof Footnote,

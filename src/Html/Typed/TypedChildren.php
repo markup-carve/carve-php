@@ -32,8 +32,10 @@ use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Highlight;
 use MarkupCarve\Carve\Ast\Generated\Image;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Insert;
+use MarkupCarve\Carve\Ast\Generated\LeafExtension;
 use MarkupCarve\Carve\Ast\Generated\Line;
 use MarkupCarve\Carve\Ast\Generated\LineBlock;
 use MarkupCarve\Carve\Ast\Generated\Link;
@@ -123,8 +125,6 @@ trait TypedChildren
      * The kinds with a caption, a title or long descriptions besides their children; any other kind takes the engine
      * path.
      *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
-     *
      * @return array{0: \MarkupCarve\Carve\Ast\Value\Attributes|null, 1: array<object>}
      */
     private function captionedChildren(object $node): array
@@ -143,6 +143,25 @@ trait TypedChildren
         }
         if ($node instanceof IncludeNode) {
             return [$node->attrs, $node->children ?? ($node->caption === null ? [] : [$node->caption])];
+        }
+
+        return $this->extensionChildren($node);
+    }
+
+    /**
+     * An extension node with no slots; any other kind takes the engine path.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     *
+     * @return array{0: \MarkupCarve\Carve\Ast\Value\Attributes|null, 1: array<object>}
+     */
+    private function extensionChildren(object $node): array
+    {
+        if ($node instanceof LeafExtension) {
+            return [$node->attrs, $node->children];
+        }
+        if ($node instanceof InlineExtension && $node->slots === null) {
+            return [$node->attrs, [...$node->children, ...$node->fallback ?? []]];
         }
 
         throw new UnsupportedNode();
