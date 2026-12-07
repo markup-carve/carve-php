@@ -591,8 +591,9 @@ final class Carve
                 $parsed->tree,
                 $positions ? $source : null,
                 $readable ? $opts->headingIds : null,
-                // A definition reads `{$`; one only an included file holds leaves its uses to the engine path.
-                str_contains($source, '{$'),
+                // A definition reads `{$` and a use `{{`; a definition only an included file holds leaves its uses
+                // to the engine path.
+                str_contains($source, '{$') || str_contains($source, '{{'),
             ),
             $parsed->diagnostics,
             $parsed->suppressedDiagnostics,

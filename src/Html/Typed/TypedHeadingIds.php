@@ -28,9 +28,11 @@ final class TypedHeadingIds
     use TypedChildren;
 
     /**
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Heading, string>
+     * Set only when a heading holds a use.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Heading, string>|null
      */
-    private WeakMap $ids;
+    private ?WeakMap $ids = null;
 
     /**
      * @var list<\MarkupCarve\Carve\Ast\Generated\Heading>
@@ -49,14 +51,9 @@ final class TypedHeadingIds
      */
     private bool $refused = false;
 
-    public function __construct()
-    {
-        $this->ids = new WeakMap();
-    }
-
     public function generated(Heading $heading): ?string
     {
-        return $this->ids[$heading] ?? $heading->generatedId;
+        return $this->ids === null ? $heading->generatedId : $this->ids[$heading] ?? $heading->generatedId;
     }
 
     /**
@@ -78,6 +75,7 @@ final class TypedHeadingIds
         if ($this->refused) {
             throw new UnsupportedNode();
         }
+        $this->ids = new WeakMap();
         $suffix = [];
         foreach ($this->headings as $heading) {
             $snippets->admitIn($heading);

@@ -17,7 +17,7 @@ final readonly class ParseOrigin
      * @param string|null $source
      * @param string|null $headingIds
      * @param bool $includes
-     * @param bool $snippets False only when the parse saw no snippet definition.
+     * @param bool $snippets False only when the parse saw no snippet definition or use.
      */
     public function __construct(
         public ?string $source,

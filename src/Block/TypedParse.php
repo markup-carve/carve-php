@@ -74,7 +74,8 @@ final readonly class TypedParse
             (new BlockParser($sink))->parse($source);
             $doc = $sink->root;
             assert($doc !== null);
-            $snippets = $sink->hasSnippetDefinition;
+            // A use reads `{{`, as an include does.
+            $snippets = $sink->hasSnippetDefinition || str_contains($source, '{{');
             $entries = array_map(
                 static fn (TypedDiagnostic $entry): Diagnostic => $entry->toPublic(),
                 $sink->findings->finish($doc),

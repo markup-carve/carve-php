@@ -78,7 +78,12 @@ final class TypedNotes
      */
     private array $definitions = [];
 
-    public function __construct(Document $doc, private readonly ?TypedHeadingIds $headingIds = null)
+    /**
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Html\Typed\TypedHeadingIds|null $headingIds
+     * @param bool $snippets The parse saw a snippet definition or use.
+     */
+    public function __construct(Document $doc, private readonly ?TypedHeadingIds $headingIds = null, bool $snippets = true)
     {
         foreach ($doc->children as $child) {
             if ($child instanceof Footnote) {
@@ -87,7 +92,9 @@ final class TypedNotes
         }
         $this->scan($doc->children, true);
         ksort($this->notes);
-        $this->refuseUnwrittenUses($doc);
+        if ($snippets) {
+            $this->refuseUnwrittenUses($doc);
+        }
         // C2-H-156: the admonition ids come first, the body before the footnote bodies in number order.
         foreach ($doc->children as $child) {
             if (!$child instanceof Footnote) {
@@ -142,7 +149,11 @@ final class TypedNotes
     private function titles(array $nodes): void
     {
         foreach ($nodes as $node) {
-            [$attrs, $children] = $this->ownChildren($node);
+            try {
+                [$attrs, $children] = $this->childrenOf($node);
+            } catch (UnsupportedNode $refused) {
+                [$attrs, $children] = $this->snippetNode($node, $refused);
+            }
             if ($node instanceof Admonition && $node->title !== null && !$this->namedByAuthor($attrs)) {
                 $base = 'adm-' . ++$this->admonitions;
                 $id = $base;
@@ -167,7 +178,11 @@ final class TypedNotes
     private function scan(array $nodes, bool $top = false): void
     {
         foreach ($nodes as $node) {
-            [$attrs, $children] = $this->ownChildren($node);
+            try {
+                [$attrs, $children] = $this->childrenOf($node);
+            } catch (UnsupportedNode $refused) {
+                [$attrs, $children] = $this->snippetNode($node, $refused);
+            }
             $id = $node instanceof Heading ? $attrs->id ?? $this->headingIds?->generated($node) ?? $node->generatedId : $attrs?->id;
             if ($id !== null) {
                 $this->taken[$id] = true;
@@ -208,7 +223,11 @@ final class TypedNotes
                     continue;
                 }
             }
-            $this->assign($this->ownChildren($node)[1]);
+            try {
+                $this->assign($this->childrenOf($node)[1]);
+            } catch (UnsupportedNode $refused) {
+                $this->snippetNode($node, $refused);
+            }
         }
     }
 
@@ -242,17 +261,6 @@ final class TypedNotes
     }
 
     /**
-     * The attributes and children of a node; a snippet use or definition has none here. C2-N-092: a copy carries no
-     * authored id, and TypedSnippets refuses a definition whose content numbers notes.
-     *
-     * @return array{0: \MarkupCarve\Carve\Ast\Value\Attributes|null, 1: array<object>}
-     */
-    private function ownChildren(object $node): array
-    {
-        return $node instanceof SnippetUse || $node instanceof SnippetDefinition ? [null, []] : $this->childrenOf($node);
-    }
-
-    /**
      * The engine expands, charges and reports the snippet uses of a note definition no mark reaches, or of a later
      * definition of the same key; this renderer writes neither, so such a use takes the engine path.
      *
@@ -282,5 +290,18 @@ final class TypedNotes
         }
 
         return false;
+    }
+
+    /**
+     * A node TypedChildren::childrenOf() refuses: a snippet use or definition has no attributes or children here.
+     * C2-N-092: a copy carries no authored id, and TypedSnippets refuses a definition whose content numbers notes.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode Any other node.
+     *
+     * @return array{0: null, 1: array{}}
+     */
+    private function snippetNode(object $node, UnsupportedNode $refused): array
+    {
+        return $node instanceof SnippetUse || $node instanceof SnippetDefinition ? [null, []] : throw $refused;
     }
 }

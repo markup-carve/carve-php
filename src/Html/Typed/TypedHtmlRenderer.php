@@ -75,7 +75,7 @@ final class TypedHtmlRenderer
     private TypedHeadingIds $headingIds;
 
     /**
-     * The document may hold snippet definitions, whose copies can change the generated heading ids.
+     * The document may hold snippet definitions or uses; their copies can change the generated heading ids.
      */
     private bool $snippetDefinitions = true;
 
@@ -142,7 +142,7 @@ final class TypedHtmlRenderer
      * @param bool $includes The document may hold expanded includes; a typed parse never does.
      * @param bool $lossless Give up on any loss, as under `strictLosses`, so the caller can report none.
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines The own lines of the captioned blocks of a source render.
-     * @param bool $snippets False when the parse saw no snippet definition.
+     * @param bool $snippets False when the parse saw no snippet definition or use.
      */
     public function render(
         Document $doc,
@@ -158,15 +158,16 @@ final class TypedHtmlRenderer
             $this->start();
         }
         $this->used = true;
-        $this->codeBlocks = new TypedCodeBlocks($this, $this->aw);
         $this->includesExpanded = $includes;
         $this->snippetDefinitions = $snippets;
+        $this->inline->snippetNodes = $snippets;
         $this->lines = $this->o->sourceLines;
         $this->ownLines = $ownLines;
         $this->strict = $lossless || $this->o->strictLosses;
         $gc = gc_enabled();
         gc_disable();
         try {
+            $this->codeBlocks = new TypedCodeBlocks($this, $this->aw);
             $html = $this->document($doc);
             // A loss under `strictLosses` is the engine path's to report and to count against `allowLosses`.
             if ($this->strict && $this->log->count() > 0) {
@@ -667,12 +668,10 @@ final class TypedHtmlRenderer
     /**
      * Numbers the notes of the whole document now: marks in text written as plain text (a title, an include caption)
      * still number their notes (RenderState scans the whole tree).
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     public function scanNotes(): void
     {
-        $this->inline->notes ??= new TypedNotes($this->inline->document ?? throw new UnsupportedNode(), $this->headingIds);
+        $this->inline->notes();
     }
 
     /**

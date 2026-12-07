@@ -133,6 +133,11 @@ final class TypedInlineRenderer
     public ?TypedHeadingIds $headingIds = null;
 
     /**
+     * The parse saw a snippet definition or use.
+     */
+    public bool $snippetNodes = true;
+
+    /**
      * The inlines of a cell paragraph are written: a snippet use there feeds no id, number or label (C2-N-090).
      */
     public bool $cellText = false;
@@ -520,21 +525,29 @@ final class TypedInlineRenderer
     }
 
     /**
-     * C2-H-087: a numbered mark links to its note; one inside a link moves behind it.
+     * The notes of the document, numbered at the first need.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
+    public function notes(): TypedNotes
+    {
+        return $this->notes ??= new TypedNotes($this->document ?? throw new UnsupportedNode(), $this->headingIds, $this->snippetNodes);
+    }
+
+    /**
+     * C2-H-087: a numbered mark links to its note; one inside a link moves behind it.
+     */
     private function noteMark(FootnoteRef|InlineFootnote $node): string
     {
-        $this->notes ??= new TypedNotes($this->document ?? throw new UnsupportedNode(), $this->headingIds);
+        $notes = $this->notes();
+        $id = $notes->refId($node);
         $number = $node->number;
-        $id = $this->notes->refId($node);
         if ($number === null || $id === null) {
             return $node instanceof InlineFootnote
                 ? $this->inlines($node->children, true)
                 : Escape::text('[^' . $node->key . ']' . InlineRenderer::attributeText($this->attrsOf($node->attrs), $node->lang));
         }
-        $noteId = $this->notes->noteIds[$number];
+        $noteId = $notes->noteIds[$number];
         if ($node instanceof InlineFootnote) {
             $this->collectLongImages($node->children);
         }
