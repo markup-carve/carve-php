@@ -173,7 +173,7 @@ trait CompareRules4
      */
     public static function treesEqual(Node $a, Node $b): bool
     {
-        return TreeEquality::same($a->toArray(), $b->toArray());
+        return $a->print() === $b->print();
     }
 
     /**
@@ -187,7 +187,7 @@ trait CompareRules4
         }
         $plain = self::withoutStandardData($expected->toArray());
 
-        return $plain !== null && TreeEquality::same($plain, $actual->toArray());
+        return $plain !== null && TreeEquality::fingerprint($plain) === $actual->print();
     }
 
     /**

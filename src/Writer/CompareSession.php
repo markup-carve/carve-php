@@ -440,6 +440,14 @@ final class CompareSession
     }
 
     /**
+     * The fingerprints and field array forms of read-back nodes.
+     */
+    public function prints(): ReadbackPrint
+    {
+        return $this->prints;
+    }
+
+    /**
      * `TreeEquality::fingerprint()` of the array form of a read-back.
      */
     public function print(Document $read): string

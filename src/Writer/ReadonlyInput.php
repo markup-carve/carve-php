@@ -92,6 +92,14 @@ final class ReadonlyInput
     }
 
     /**
+     * Lifts the expansion budget, for a walk over a tree that is already within it.
+     */
+    public function unbounded(): void
+    {
+        $this->expansionBudget = PHP_INT_MAX;
+    }
+
+    /**
      * One node as `tree()` gives it, without its children. It spends no expansion budget: a tree of `parse()` or
      * `decodeTree()` is already within it.
      *

@@ -228,8 +228,8 @@ trait PassesRules2
             return false;
         }
         foreach ($parsed as $index => $block) {
-            $read = Compare::withLostContentRead($w, $group[$index]) ?? $group[$index]->toArray();
-            if (!TreeEquality::same($read, $block->toArray())) {
+            $read = Compare::withLostContentRead($w, $group[$index]);
+            if (($read === null ? $group[$index]->print() : TreeEquality::fingerprint($read)) !== $block->print()) {
                 return false;
             }
         }

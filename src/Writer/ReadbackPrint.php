@@ -82,6 +82,33 @@ final class ReadbackPrint
     }
 
     /**
+     * `print()` of a node of a read-back, which the parse already held to its expansion budget.
+     */
+    public function printNode(Node $node): string
+    {
+        if ($node instanceof Document) {
+            return $this->print($node);
+        }
+        $this->context = hash_init('xxh128');
+        $this->stream = '';
+        $this->whole = false;
+        $this->arrays->unbounded();
+        $this->node($node, false);
+        hash_update($this->context, $this->stream);
+        $this->stream = '';
+
+        return hash_final($this->context);
+    }
+
+    /**
+     * The array forms the prints hash, which the steps that still walk arrays read a read-back node's fields in.
+     */
+    public function arrays(): ReadonlyInput
+    {
+        return $this->arrays;
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param array<string, true> $stop The node types below which no part is kept.
      *
