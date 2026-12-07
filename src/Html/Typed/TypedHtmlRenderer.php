@@ -101,7 +101,7 @@ final class TypedHtmlRenderer
     /**
      * Set under a profile other than `full`.
      */
-    private ?TypedDegrade $degrade = null;
+    public ?TypedDegrade $degrade = null;
 
     public function __construct(public readonly Options $o)
     {
@@ -157,7 +157,7 @@ final class TypedHtmlRenderer
                 return null;
             }
 
-            return $this->hosted === [] ? $html : $this->withHostedCode($html);
+            return $this->withHostedCode($html);
         } catch (UnsupportedNode) {
             return null;
         } finally {
@@ -235,8 +235,7 @@ final class TypedHtmlRenderer
     }
 
     /**
-     * C2-H-001, C2-H-026, C2-H-027: under `sections` a heading opens a section that ends at the next heading of its
-     * level or above.
+     * The document's blocks with the facts of one render: the derived-text budget, the profile and the snippets.
      */
     private function document(Document $doc): string
     {
@@ -245,130 +244,8 @@ final class TypedHtmlRenderer
         $this->inline->spans->strict = $this->strict;
         $this->useProfile($doc);
         $this->inline->snippets = new TypedSnippets($doc, $this, $this->inline, $this->strict);
-        [$definitions, $placing] = $this->documentFacts($doc);
-        $templates = $this->abbreviationTemplates($doc);
-        $out = [];
-        $open = [];
-        foreach ($this->expanded($doc->children) as $child) {
-            if ($templates?->take($child, count($open), $out) === true) {
-                continue;
-            }
-            if ($child instanceof Heading && $this->opensSection($child)) {
-                $this->section($child, $open, $out);
 
-                continue;
-            }
-            if ($child === $placing) {
-                array_push($out, ...(new TypedNoteRenderer($this, $this->inline, $this->aw))->place($child, count($open)));
-
-                continue;
-            }
-            $html = $this->block($child, count($open));
-            if ($html !== null) {
-                $out[] = $html;
-            }
-        }
-        $templates?->flush(count($open), $out);
-        while ($open !== []) {
-            array_pop($open);
-            $out[] = $this->pad(count($open)) . '</section>';
-        }
-        $section = $placing === null ? $this->notesSection($doc, $definitions) : null;
-        if ($section !== null) {
-            $out[] = $section;
-        }
-
-        return implode("\n", $out);
-    }
-
-    /**
-     * C2-H-093: the notes after the document's blocks, where no directive placed them. A profile that admits no part
-     * of the notes writes none (C2-H-165).
-     */
-    private function notesSection(Document $doc, bool $definitions): ?string
-    {
-        if ($this->inline->profile?->notes === false) {
-            return null;
-        }
-        // A mark inside a definition no mark reaches still numbers its note (RenderState scans the whole tree).
-        if ($this->inline->notes === null && $definitions) {
-            $this->inline->notes = new TypedNotes($doc);
-        }
-        if ($this->inline->notes === null || $this->inline->notes->notes === []) {
-            return null;
-        }
-
-        return (new TypedNoteRenderer($this, $this->inline, $this->aw))->section($this->inline->notes);
-    }
-
-    /**
-     * The link definitions of the document's blocks (C2-B-085), whether one of them is a footnote, and the first
-     * `footnotes` directive among them, which places the notes (C2-H-093).
-     *
-     * @return array{0: bool, 1: \MarkupCarve\Carve\Ast\Generated\Directive|null}
-     */
-    private function documentFacts(Document $doc): array
-    {
-        $definitions = false;
-        $placing = null;
-        // A profile that admits no part of the notes numbers none and places none (C2-H-165).
-        $notes = $this->inline->profile?->notes !== false;
-        foreach ($doc->children as $child) {
-            if ($child instanceof LinkReferenceDefinition) {
-                $this->inline->linkDefs[$child->key] ??= $child;
-            }
-            $definitions = $definitions || ($notes && $child instanceof Footnote);
-            if ($notes && $placing === null && $child instanceof Directive && $child->kind === 'footnotes') {
-                $placing = $child;
-            }
-        }
-
-        return [$definitions, $placing];
-    }
-
-    /**
-     * C2-H-178: under `roundtrip` the templates of the abbreviation definitions among the document's blocks.
-     */
-    private function abbreviationTemplates(Document $doc): ?TypedAbbreviationTemplates
-    {
-        if (!$this->o->roundtrip) {
-            return null;
-        }
-        $own = [];
-        foreach ($doc->children as $child) {
-            if ($child instanceof AbbreviationDef) {
-                $own[spl_object_id($child)] = true;
-            }
-        }
-
-        return $own === [] ? null : new TypedAbbreviationTemplates($own, $this, $this->inline, $this->log);
-    }
-
-    /**
-     * C2-H-026, C2-H-027: a heading closes the open sections of its level or below and opens its own.
-     *
-     * @param \MarkupCarve\Carve\Ast\Generated\Heading $heading
-     * @param array<int> $open The levels of the open sections.
-     * @param array<string> $out
-     */
-    private function section(Heading $heading, array &$open, array &$out): void
-    {
-        $level = $this->level($heading);
-        while ($open !== [] && end($open) >= $level) {
-            array_pop($open);
-            $out[] = $this->pad(count($open)) . '</section>';
-        }
-        $out[] = $this->pad(count($open)) . '<section' . $this->carriers->section($heading) . '>';
-        $open[] = $level;
-        $out[] = $this->heading($heading, count($open), true);
-    }
-
-    /**
-     * C2-H-026: under `sections` a heading the profile does not degrade opens a section.
-     */
-    private function opensSection(Heading $heading): bool
-    {
-        return $this->o->sections && $this->inline->profile?->degrades($heading) !== true;
+        return (new TypedDocumentWriter($this, $this->inline, $this->aw, $this->carriers, $this->log))->write($doc);
     }
 
     /**
@@ -452,25 +329,21 @@ final class TypedHtmlRenderer
             $node instanceof IncludeNode => $this->includes->block($node, $depth),
             $node instanceof LinkReferenceDefinition, $node instanceof Comment, $node instanceof Footnote,
             $node instanceof Frontmatter, $node instanceof AbbreviationDef => null,
-            $node instanceof SnippetDefinition => $this->snippetDefinition(),
-            $node instanceof SnippetUse => $this->inline->snippets?->block($node, $depth) ?? throw new UnsupportedNode(),
+            $node instanceof SnippetDefinition, $node instanceof SnippetUse => $this->snippet($node, $depth),
             default => throw new UnsupportedNode(),
         };
     }
 
     /**
-     * C2-N-090: a definition writes nothing at its place; under `roundtrip` a run of them is a template the engine
-     * writes (C2-H-216).
+     * C2-N-090, C2-H-214: a definition writes nothing at its place, a block use the paragraph of its copy.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    private function snippetDefinition(): null
+    private function snippet(SnippetDefinition|SnippetUse $node, int $depth): ?string
     {
-        if ($this->o->roundtrip) {
-            throw new UnsupportedNode();
-        }
+        $snippets = $this->inline->snippets ?? throw new UnsupportedNode();
 
-        return null;
+        return $node instanceof SnippetUse ? $snippets->block($node, $depth) : $snippets->definition();
     }
 
     /**
@@ -547,7 +420,7 @@ final class TypedHtmlRenderer
         return false;
     }
 
-    private function heading(Heading $node, int $depth, bool $inSection): string
+    public function heading(Heading $node, int $depth, bool $inSection): string
     {
         $level = $this->level($node);
         if ($level > 6) {
@@ -633,6 +506,9 @@ final class TypedHtmlRenderer
      */
     private function withHostedCode(string $html): string
     {
+        if ($this->hosted === []) {
+            return $html;
+        }
         $renderer = $this->o->typedCodeBlockRenderer;
         $written = [];
         foreach ($this->hosted as $at => [$node, $default]) {
@@ -683,6 +559,9 @@ final class TypedHtmlRenderer
             if ($p !== null) {
                 return $this->pad($depth) . $open . $p . '</blockquote>';
             }
+        }
+        if (count($visible) === 1 && $this->degrade?->degrades($visible[0]) === true) {
+            return $this->degrade->quote($open, $visible[0], $depth);
         }
 
         return $this->container($open, '</blockquote>', $this->blocks($node->children, $depth + 1), $depth);
@@ -741,6 +620,9 @@ final class TypedHtmlRenderer
         $rest = array_values(array_filter($this->expanded($item->children), $this->visible(...)));
         if ($rest === []) {
             return $open . '</li>';
+        }
+        if ($this->degrade?->degradesAny($rest) === true) {
+            return $this->degrade->item($open, $rest, $depth, $tight, $item->task === null);
         }
         $first = '';
         $lead = $rest[0];

@@ -190,14 +190,45 @@ final class TypedSnippets
     }
 
     /**
-     * The HTML of an inline use.
+     * C2-N-090: a definition writes nothing at its place; under `roundtrip` a run of them is a template the engine
+     * writes (C2-H-216).
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    public function inline(SnippetUse $use): string
+    public function definition(): null
+    {
+        if ($this->r->o->roundtrip) {
+            throw new UnsupportedNode();
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether an inline list holds a use, whose copy joins the lines C2-H-069 judges.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     */
+    public function holds(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof SnippetUse) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The HTML of an inline use; in a line of a line block the engine writes it.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    public function inline(SnippetUse $use, bool $verse): string
     {
         $this->registered();
-        if ($this->inline->copies === 0 && !isset($this->proseUses[spl_object_id($use)])) {
+        if ($verse || ($this->inline->copies === 0 && !isset($this->proseUses[spl_object_id($use)]))) {
             throw new UnsupportedNode();
         }
         $def = $this->admitted($use);

@@ -130,7 +130,7 @@ final class TypedInlineRenderer
 
     public ?TypedSnippets $snippets = null;
 
-    private string $softBreak;
+    public readonly string $softBreak;
 
     private string $hardBreak;
 
@@ -160,7 +160,7 @@ final class TypedInlineRenderer
             return $this->verseInlines($nodes, $nested);
         }
         if ($this->profile !== null) {
-            return $this->profiledInlines($nodes, $nested, $this->profile);
+            return $this->profile->inlines($this, $nodes, $nested);
         }
         $out = '';
         try {
@@ -182,56 +182,11 @@ final class TypedInlineRenderer
     }
 
     /**
-     * InlineRenderer::profileInlines(): each node the profile does not admit is written as its text (C2-H-165).
-     *
-     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
-     * @param bool $nested
-     * @param \MarkupCarve\Carve\Html\Typed\TypedProfile $profile
-     */
-    private function profiledInlines(array $nodes, bool $nested, TypedProfile $profile): string
-    {
-        $out = '';
-        try {
-            foreach ($nodes as $node) {
-                $out .= $this->profiled($node, $profile);
-            }
-        } catch (CommentInList) {
-            return count($nodes) > 1 ? $this->withoutCommentLines($nodes, $nested) : '';
-        }
-
-        return $out;
-    }
-
-    /**
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode A degraded node under `strictLosses`.
-     * @throws \MarkupCarve\Carve\Html\Typed\CommentInList
-     */
-    private function profiled(InlineContent $node, TypedProfile $profile): string
-    {
-        if ($profile->allowsInline($node)) {
-            return match (true) {
-                $node instanceof Text => Escape::text($node->value),
-                $node instanceof SoftBreak => $this->softBreak,
-                default => $this->other($node),
-            };
-        }
-        if ($this->spans->strict) {
-            throw new UnsupportedNode();
-        }
-        // A comment writes nothing either way, and the breaks beside it go as C2-H-069 says.
-        if ($node instanceof Comment) {
-            throw new CommentInList();
-        }
-
-        return Escape::text($profile->text($node, $this->plain));
-    }
-
-    /**
      * A node that is no plain text and no soft break, under the profile if there is one.
      */
     private function inlineNode(InlineContent $node): string
     {
-        return $this->profile === null ? $this->other($node) : $this->profiled($node, $this->profile);
+        return $this->profile === null ? $this->other($node) : $this->profile->inline($this, $node);
     }
 
     /**
@@ -295,9 +250,9 @@ final class TypedInlineRenderer
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    private function withoutCommentLines(array $nodes, bool $nested): string
+    public function withoutCommentLines(array $nodes, bool $nested): string
     {
-        if ($this->moved !== '' || $this->holdsUse($nodes)) {
+        if ($this->moved !== '' || $this->snippets?->holds($nodes) === true) {
             // A note mark the first pass moved behind the link would move twice; a use's copy joins the lines.
             throw new UnsupportedNode();
         }
@@ -313,20 +268,6 @@ final class TypedInlineRenderer
         }
 
         return $out;
-    }
-
-    /**
-     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
-     */
-    private function holdsUse(array $nodes): bool
-    {
-        foreach ($nodes as $node) {
-            if ($node instanceof SnippetUse) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**
@@ -381,7 +322,7 @@ final class TypedInlineRenderer
         return $comment;
     }
 
-    private function other(InlineContent $node): string
+    public function other(InlineContent $node): string
     {
         if (
             $node instanceof Emphasis || $node instanceof Strong || $node instanceof Delete || $node instanceof Insert
@@ -418,7 +359,7 @@ final class TypedInlineRenderer
             return $this->noteMark($node);
         }
         if ($node instanceof SnippetUse) {
-            return $this->snippetUse($node);
+            return ($this->snippets ?? throw new UnsupportedNode())->inline($node, $this->verse);
         }
         $html = $this->rare($node);
         if ($html !== null) {
@@ -429,20 +370,6 @@ final class TypedInlineRenderer
         }
 
         throw new UnsupportedNode();
-    }
-
-    /**
-     * C2-N-091: a use writes its copy; in a line of a line block or beside a comment line the engine writes it.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
-     */
-    private function snippetUse(SnippetUse $node): string
-    {
-        if ($this->verse || $this->snippets === null) {
-            throw new UnsupportedNode();
-        }
-
-        return $this->snippets->inline($node);
     }
 
     /**
@@ -568,7 +495,7 @@ final class TypedInlineRenderer
         if ($this->linkDepth > 0) {
             return $text;
         }
-        if ($this->profile?->deniedLinksAsText === true && $this->denied($node->href)) {
+        if ($this->profile?->writesAsText($node->href, $this->o, $this->spans->strict) === true) {
             return $text;
         }
         $href = $this->destination($node->href);
@@ -679,7 +606,7 @@ final class TypedInlineRenderer
         if ($this->linkDepth > 0) {
             return $this->inlines($node->children, true);
         }
-        if ($this->profile?->deniedLinksAsText === true && $this->denied($href)) {
+        if ($this->profile?->writesAsText($href, $this->o, $this->spans->strict) === true) {
             return Escape::text($this->profile->text($node, $this->plain));
         }
         $href = $this->destination($href);
@@ -850,24 +777,6 @@ final class TypedInlineRenderer
             'shortcut' => [['data-carve-ref', $key], ['data-carve-ref-shortcut', null]],
             default => [['data-carve-ref', $key]],
         };
-    }
-
-    /**
-     * C2-H-160: whether the URL policy denies a destination the `comment` profile then writes as text; when losses
-     * count the engine path reports it.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
-     */
-    private function denied(string $url): bool
-    {
-        if (UrlPolicy::passes($url, $this->o)) {
-            return false;
-        }
-        if ($this->spans->strict) {
-            throw new UnsupportedNode();
-        }
-
-        return true;
     }
 
     /**

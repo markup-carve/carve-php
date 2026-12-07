@@ -54,6 +54,16 @@ final class TypedProfileRenderTest extends TestCase
                 "Text[^n] and^[inline *note*].\n\n::: footnotes\n:::\n\n[^n]: Note with\n\n    - a list\n",
                 RenderProfile::Comment,
             ],
+            'comment: a quote whose one block is degraded' => ["> # Heading\n\n> # A\n>\n> text\n", RenderProfile::Comment],
+            'minimal: degraded blocks in list items' => [
+                "- ``` php\n  x\n  ```\n- lead\n\n  # Head\n\n  ***\n- ***\n\n  after\n",
+                RenderProfile::Minimal,
+            ],
+            'article: a degraded block in an admonition and in a description' => [
+                "::: note\n``` =html\n<b>x</b>\n```\n:::\n\n:: term\n: ``` =html\n  <b>x</b>\n  ```\n",
+                RenderProfile::Article,
+            ],
+            'comment: nesting past the limit' => ["> > > > > deep\n\n- > > > > item\n", RenderProfile::Comment],
             'article: notes are written' => ["# H\n\nA[^n] B^[inline].\n\n[^n]: One.\n", RenderProfile::Article],
             'article: raw content is denied' => [
                 "Text `<b>x</b>`{=html} here.\n\n``` =html\n<div>raw</div>\n```\n",
@@ -88,16 +98,14 @@ final class TypedProfileRenderTest extends TestCase
     }
 
     /**
-     * A container whose one block the profile degrades writes it on its own line: the engine's.
+     * A degraded block in a container the readonly path does not lay out, such as a note, is the engine's.
      *
      * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Option\RenderProfile}>
      */
     public static function enginePathDocuments(): array
     {
         return [
-            'a degraded block in a quote' => ["> # Heading\n", RenderProfile::Comment],
-            'a degraded block in a list item' => ["- ``` php\n  x\n  ```\n", RenderProfile::Minimal],
-            'nesting past the limit' => ["> > > > > deep\n", RenderProfile::Comment],
+            'a degraded block in a note' => ["Text[^n].\n\n[^n]: ``` =html\n    <b>x</b>\n    ```\n", RenderProfile::Article],
         ];
     }
 
