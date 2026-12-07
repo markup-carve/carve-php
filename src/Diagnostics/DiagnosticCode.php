@@ -47,6 +47,7 @@ enum DiagnosticCode: string
     case DeprecatedContinuationMarker = 'deprecated-continuation-marker';
     case DeprecatedIndentedLineUnderHeading = 'deprecated-indented-line-under-heading';
     case DeprecatedLooseAttribute = 'deprecated-loose-attribute';
+    case DeprecatedSemanticNameForm = 'deprecated-semantic-name-form';
     case DeprecatedSeparatorRow = 'deprecated-separator-row';
     case DeprecatedSpacedThematicBreak = 'deprecated-spaced-thematic-break';
     case DeprecatedSubstitutionArrow = 'deprecated-substitution-arrow';

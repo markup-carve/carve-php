@@ -86,7 +86,7 @@ final class ApiSchemaTest extends TestCase
             [
                 fn (): Heading => new Heading([], 0),
                 fn (): Heading => new Heading([new Paragraph([])], 1),
-                fn (): Document => new Document([], '3.0'),
+                fn (): Document => new Document([], '4.0'),
                 fn (): Position => new Position(0, 1, 1, 1, 0, 0),
                 fn (): Attributes => new Attributes(),
                 fn (): NodeSlots => new NodeSlots([]),
