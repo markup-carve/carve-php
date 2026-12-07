@@ -11,11 +11,6 @@ namespace MarkupCarve\Carve\Import\Hub;
  */
 final class Sink
 {
-    /**
-     * @var string
-     */
-    public const RAW_PLACEHOLDER = '/^<!--carve-hub-raw-(\d+)-->\n$/';
-
     public ?string $frontmatterFormat = null;
 
     public string $frontmatter = '';
@@ -32,10 +27,7 @@ final class Sink
 
     public ?string $djotAltCarrier = null;
 
-    /**
-     * @var array<array{format: string, value: string}>
-     */
-    public array $raw = [];
+    public RawPlaceholders $raw;
 
     /**
      * @var array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
@@ -78,6 +70,14 @@ final class Sink
      */
     public ?array $definitions = null;
 
+    /**
+     * @param string $input The input whose text no placeholder may spell (carve#7764).
+     */
+    public function __construct(string $input = '')
+    {
+        $this->raw = new RawPlaceholders($input);
+    }
+
     public static function escape(string $value): string
     {
         return str_replace(['&', '<', '>', '"'], ['&amp;', '&lt;', '&gt;', '&quot;'], $value);
@@ -88,9 +88,7 @@ final class Sink
      */
     public function rawBlock(string $format, string $value): string
     {
-        $this->raw[] = ['format' => $format, 'value' => $value];
-
-        return '<!--carve-hub-raw-' . (count($this->raw) - 1) . '-->';
+        return $this->raw->add($format, $value);
     }
 
     /**

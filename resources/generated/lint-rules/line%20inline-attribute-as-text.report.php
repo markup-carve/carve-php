@@ -58,6 +58,56 @@ return function (): array {
   ),
 ), $record, 'attribute_line');
     };
+    $functions['c36883c67e1dbac1'] = function (stdClass $record) use (&$functions): mixed {
+        static $pattern = null;
+        $a = self::sliceValue($this->field('text', $record), (self::integer($this->groups['block'][0] ?? null) - self::integer($record->start ?? null)), (self::integer($this->groups['block'][1] ?? null) - self::integer($record->start ?? null)), true);
+        if (!is_string($a)) {
+            return false;
+        }
+        $pattern ??= self::pattern('^\\{ *\\}$', '');
+        if (self::matchOne($pattern, $a, $parts, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) !== 1) {
+            return false;
+        }
+        $this->saveGroups($parts, $this->textBase(array (
+  'slice' => 
+  array (
+    0 => 
+    array (
+      'f' => 'text',
+    ),
+    1 => 
+    array (
+      'sub' => 
+      array (
+        0 => 
+        array (
+          'match' => 'block',
+        ),
+        1 => 
+        array (
+          'f' => 'start',
+        ),
+      ),
+    ),
+    2 => 
+    array (
+      'sub' => 
+      array (
+        0 => 
+        array (
+          'match' => 'block',
+          'at' => 'end',
+        ),
+        1 => 
+        array (
+          'f' => 'start',
+        ),
+      ),
+    ),
+  ),
+), $record));
+        return true;
+    };
     $functions['5139ac1301db9992'] = function (stdClass $record) use (&$functions): mixed {
         $a = $this->groups['block'][0] ?? null;
         $b = 1;
@@ -68,6 +118,74 @@ return function (): array {
         $sum += self::integer($this->groups['block'][0] ?? null);
         $sum += self::integer(1);
         return $sum;
+    };
+    $functions['80b1068c607a4622'] = function (stdClass $record) use (&$functions): mixed {
+        static $expr = null;
+        static $site = null;
+        static $valueOf = null;
+        $expr ??= array (
+  'over' => 'inline',
+  'types' => 
+  array (
+    0 => 'abbreviation',
+    1 => 'autolink',
+    2 => 'caption_number',
+    3 => 'citation_group',
+    4 => 'code',
+    5 => 'comment',
+    6 => 'critic_comment',
+    7 => 'delete',
+    8 => 'emphasis',
+    9 => 'footnote_ref',
+    10 => 'hard_break',
+    11 => 'highlight',
+    12 => 'image',
+    13 => 'inline_extension',
+    14 => 'inline_footnote',
+    15 => 'insert',
+    16 => 'link',
+    17 => 'literal_inline',
+    18 => 'math',
+    19 => 'mention',
+    20 => 'non_breaking_space',
+    21 => 'raw_inline',
+    22 => 'ruby',
+    23 => 'small_caps',
+    24 => 'smart_punctuation',
+    25 => 'snippet_use',
+    26 => 'span',
+    27 => 'strike',
+    28 => 'strong',
+    29 => 'subscript',
+    30 => 'superscript',
+    31 => 'symbol',
+    32 => 'tag',
+    33 => 'text_run',
+    34 => 'underline',
+    35 => 'xref',
+  ),
+  'key' => 'end',
+  'value' => 
+  array (
+    'match' => 'block',
+  ),
+  'before' => true,
+  'from' => 
+  array (
+    'add' => 
+    array (
+      0 => 
+      array (
+        'match' => 'block',
+      ),
+      1 => 1,
+    ),
+  ),
+  'field' => 'type',
+);
+        $site ??= self::lookupSite($expr, $this->vars);
+        $valueOf ??= fn (stdClass $itemRecord): mixed => $this->groups['block'][0] ?? null;
+        return $this->lookup($expr, $record, $site, $valueOf);
     };
     $functions['b3b2af9254d49ce3'] = function (stdClass $record) use (&$functions): mixed {
         static $expr = null;
@@ -451,8 +569,45 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => $this->groups['block'][0] ?? null;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['cf2ca20eacab04ef'] = function (stdClass $record) use (&$functions): mixed {
-        if (self::truthy((!self::truthy($functions['81e5083e770b815e']($record)))) === false) {
+    $functions['c44f7bc546a6cb02'] = function (stdClass $record) use (&$functions): mixed {
+        if (self::truthy((!self::truthy((self::truthy($functions['81e5083e770b815e']($record)) || self::truthy((self::truthy($functions['c36883c67e1dbac1']($record)) && self::truthy((!self::truthy(in_array($functions['80b1068c607a4622']($record), self::set(array (
+  0 => 'abbreviation',
+  1 => 'autolink',
+  2 => 'caption_number',
+  3 => 'citation_group',
+  4 => 'code',
+  5 => 'comment',
+  6 => 'critic_comment',
+  7 => 'delete',
+  8 => 'emphasis',
+  9 => 'footnote_ref',
+  10 => 'hard_break',
+  11 => 'highlight',
+  12 => 'image',
+  13 => 'inline_extension',
+  14 => 'inline_footnote',
+  15 => 'insert',
+  16 => 'link',
+  17 => 'literal_inline',
+  18 => 'math',
+  19 => 'mention',
+  20 => 'non_breaking_space',
+  21 => 'raw_inline',
+  22 => 'ruby',
+  23 => 'small_caps',
+  24 => 'smart_punctuation',
+  25 => 'snippet_use',
+  26 => 'span',
+  27 => 'strike',
+  28 => 'strong',
+  29 => 'subscript',
+  30 => 'superscript',
+  31 => 'symbol',
+  32 => 'tag',
+  33 => 'text_run',
+  34 => 'underline',
+  35 => 'xref',
+)), true)))))))))) === false) {
             return false;
         }
         if (self::truthy((self::truthy(in_array($this->groups['block'][0] ?? null, self::set($record->unformed_bracket_pair_ends ?? null), true)) || self::truthy(in_array($functions['b3b2af9254d49ce3']($record), self::set(array (
@@ -506,8 +661,45 @@ return function (): array {
         }
         return true;
     };
-    $functions['a0ef8706aa673c97'] = function (stdClass $record) use (&$functions): mixed {
-        if (self::truthy((!self::truthy($functions['81e5083e770b815e']($record)))) === false) {
+    $functions['e5fbc7a51148172c'] = function (stdClass $record) use (&$functions): mixed {
+        if (self::truthy((!self::truthy((self::truthy($functions['81e5083e770b815e']($record)) || self::truthy((self::truthy($functions['c36883c67e1dbac1']($record)) && self::truthy((!self::truthy(in_array($functions['80b1068c607a4622']($record), self::set(array (
+  0 => 'abbreviation',
+  1 => 'autolink',
+  2 => 'caption_number',
+  3 => 'citation_group',
+  4 => 'code',
+  5 => 'comment',
+  6 => 'critic_comment',
+  7 => 'delete',
+  8 => 'emphasis',
+  9 => 'footnote_ref',
+  10 => 'hard_break',
+  11 => 'highlight',
+  12 => 'image',
+  13 => 'inline_extension',
+  14 => 'inline_footnote',
+  15 => 'insert',
+  16 => 'link',
+  17 => 'literal_inline',
+  18 => 'math',
+  19 => 'mention',
+  20 => 'non_breaking_space',
+  21 => 'raw_inline',
+  22 => 'ruby',
+  23 => 'small_caps',
+  24 => 'smart_punctuation',
+  25 => 'snippet_use',
+  26 => 'span',
+  27 => 'strike',
+  28 => 'strong',
+  29 => 'subscript',
+  30 => 'superscript',
+  31 => 'symbol',
+  32 => 'tag',
+  33 => 'text_run',
+  34 => 'underline',
+  35 => 'xref',
+)), true)))))))))) === false) {
             return false;
         }
         if (self::truthy((self::truthy(in_array($this->groups['block'][0] ?? null, self::set($record->unformed_bracket_pair_ends ?? null), true)) || self::truthy(in_array($functions['b3b2af9254d49ce3']($record), self::set(array (

@@ -917,7 +917,7 @@ final class EditorSession
         ) {
             return null;
         }
-        $blocks = self::reusableBlocks($ast);
+        $blocks = $this->reusableBlocks($ast);
         if ($blocks === null) {
             return null;
         }
@@ -962,7 +962,7 @@ final class EditorSession
      *
      * @return list<array{node: array<string, mixed>, start: int, end: int, line: int}>|null
      */
-    private static function reusableBlocks(array $ast): ?array
+    private function reusableBlocks(array $ast): ?array
     {
         $children = $ast['children'] ?? null;
         if (!is_array($children) || !array_is_list($children) || count($children) < 2) {

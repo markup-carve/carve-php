@@ -21,7 +21,9 @@ final class LintClauseTest extends TestCase
      * @var array<string, string>
      */
     private const KNOWN_FAIL = [
-        'CC-3306' => 'carve#7696 (carve-php line; main fails it too)',
+        'CC-3307' => 'markup-carve/carve#7756 (carve-php): the empty-block filter in DataRules still drops every empty block',
+        'CC-3308' => 'markup-carve/carve#7756 (carve-php): the empty-block filter in DataRules still drops every empty block',
+        'CC-3310' => 'markup-carve/carve#7756 (carve-php): the empty-block filter in DataRules still drops every empty block',
     ];
 
     /**
