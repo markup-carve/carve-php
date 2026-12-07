@@ -57,8 +57,9 @@ final class Snippets
             return [];
         }
         $out = [];
-        $registry = SnippetTree::registry($document);
-        $used = $registry === [] ? [] : SnippetTree::usedNames($document);
+        $tree = new SnippetTree($document);
+        $registry = $tree->registry();
+        $used = $registry === [] ? [] : $tree->usedNames();
         foreach ($document->children as $index => $child) {
             if ($child instanceof SnippetDefinition) {
                 $start = $child->pos?->startOffset;
@@ -77,54 +78,56 @@ final class Snippets
             }
         }
         if (($options['headingIds'] ?? HeadingIds::KeepCase->value) !== HeadingIds::Off->value && str_contains($source, '{{')) {
-            self::headingIds($document, '', $out);
+            self::headingIds($tree, $document, '', $out);
         }
 
         return $out;
     }
 
     /**
+     * @param \MarkupCarve\Carve\Lint\SnippetTree $tree
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param array<array{0: string, 1: int, 2: int, 3: string, 4: array<string, string>}> $out
      */
-    private static function headingIds(AstNode $node, string $path, array &$out): void
+    private static function headingIds(SnippetTree $tree, AstNode $node, string $path, array &$out): void
     {
-        if ($node instanceof Heading && !SnippetTree::hasId($node)) {
-            $use = SnippetTree::firstHeadingUse($node);
+        if ($node instanceof Heading && !$tree->hasId($node)) {
+            $use = $tree->firstHeadingUse($node);
             if ($use !== null && $use->pos !== null) {
                 $out[] = ['snippet-in-heading-id', $use->pos->startOffset, $use->pos->endOffset, $path, ['name' => $use->name]];
             }
         }
         foreach (Support::kids($node) as $index => $child) {
-            self::headingIds($child, $path . '/children/' . $index, $out);
+            self::headingIds($tree, $child, $path . '/children/' . $index, $out);
         }
         foreach ((array)$node as $key => $value) {
             if ($key === 'children') {
                 continue;
             }
             if ($value instanceof AstNode) {
-                self::headingIds($value, $path . '/' . $key, $out);
+                self::headingIds($tree, $value, $path . '/' . $key, $out);
             } elseif (is_array($value) && array_is_list($value)) {
-                self::headingList($value, $path . '/' . $key, $out);
+                self::headingList($tree, $value, $path . '/' . $key, $out);
             } elseif ($value instanceof NodeSlots) {
                 foreach ($value->items as $name => $slot) {
-                    self::headingList($slot, $path . '/slots/' . $name, $out);
+                    self::headingList($tree, $slot, $path . '/slots/' . $name, $out);
                 }
             }
         }
     }
 
     /**
+     * @param \MarkupCarve\Carve\Lint\SnippetTree $tree
      * @param array<mixed> $nodes
      * @param string $path
      * @param array<array{0: string, 1: int, 2: int, 3: string, 4: array<string, string>}> $out
      */
-    private static function headingList(array $nodes, string $path, array &$out): void
+    private static function headingList(SnippetTree $tree, array $nodes, string $path, array &$out): void
     {
         foreach ($nodes as $index => $child) {
             if ($child instanceof AstNode) {
-                self::headingIds($child, $path . '/' . $index, $out);
+                self::headingIds($tree, $child, $path . '/' . $index, $out);
             }
         }
     }

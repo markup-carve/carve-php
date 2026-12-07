@@ -208,8 +208,11 @@ final class DataRules
      */
     private ?array $idExtensions = null;
 
+    private NodeJson $json;
+
     private function __construct(private Context $context)
     {
+        $this->json = new NodeJson();
     }
 
     public static function enabled(): bool
@@ -552,11 +555,12 @@ final class DataRules
         ?string $lineBody = null,
     ): bool {
         $text = null;
+        $json = new NodeJson();
         foreach ($terms as [$op, $path, $literal]) {
             if ($path !== 'text' && $path !== 'body' && $node === null) {
                 continue;
             }
-            $value = self::earlyValue($path, $node, $source, $start, $end, $lineText, $lineBody, $text);
+            $value = self::earlyValue($json, $path, $node, $source, $start, $end, $lineText, $lineBody, $text);
             $pass = match ($op) {
                 'has' => $value !== null,
                 'eq' => $value === $literal,
@@ -575,6 +579,7 @@ final class DataRules
     }
 
     private static function earlyValue(
+        NodeJson $json,
         string $path,
         ?Node $node,
         string $source,
@@ -592,13 +597,13 @@ final class DataRules
         }
         $value = $node;
         foreach (explode('.', $path) as $part) {
-            $value = NodeJson::part($value, $part);
+            $value = $json->part($value, $part);
             if ($value === null) {
                 return null;
             }
         }
 
-        return NodeJson::value($value);
+        return $json->value($value);
     }
 
     /**
@@ -823,7 +828,7 @@ final class DataRules
      *
      * @return array<string, mixed>
      */
-    private static function nodeData(Node $node): array
+    private function nodeData(Node $node): array
     {
         $type = $node->type()->value;
         $plan = self::$nodePlans[$type] ?? self::nodePlan($type);
@@ -831,18 +836,18 @@ final class DataRules
         foreach ($plan as [$children, $parts]) {
             if ($children) {
                 $out['children'] = [];
-                $list = NodeJson::part($node, 'children');
+                $list = $this->json->part($node, 'children');
                 foreach (is_array($list) ? $list : [] as $child) {
                     $item = [];
                     foreach (self::$itemPlans[$type] as $itemParts) {
-                        NodeJson::copy($child, $itemParts, $item);
+                        $this->json->copy($child, $itemParts, $item);
                     }
                     $out['children'][] = $item;
                 }
 
                 continue;
             }
-            NodeJson::copy($node, $parts, $out);
+            $this->json->copy($node, $parts, $out);
         }
 
         return $out;
@@ -2227,13 +2232,13 @@ final class DataRules
         $type = $node->type()->value;
         $compact = [
             'type' => $type,
-            'form' => NodeJson::value(NodeJson::part($node, 'form')),
-            'pos' => NodeJson::value(NodeJson::part($node, 'pos')),
-            'attrs' => NodeJson::value(NodeJson::part($node, 'attrs')),
+            'form' => $this->json->value($this->json->part($node, 'form')),
+            'pos' => $this->json->value($this->json->part($node, 'pos')),
+            'attrs' => $this->json->value($this->json->part($node, 'attrs')),
             'imageLine' => DataModel::imageLine($node),
         ];
         if (isset($this->context->dataNodeTypes[$type]) || isset($this->context->dataNodeTypes['*'])) {
-            foreach (self::nodeData($node) as $field => $value) {
+            foreach ($this->nodeData($node) as $field => $value) {
                 $compact[$field] = $value;
             }
         }
@@ -2260,7 +2265,7 @@ final class DataRules
                 $tree = true;
             }
             if ($tree) {
-                $value = NodeJson::part($value, $part);
+                $value = $this->json->part($value, $part);
             } elseif ($value instanceof stdClass) {
                 $this->loadField($value, $part, true);
                 $value = $value->$part ?? null;
@@ -2273,7 +2278,7 @@ final class DataRules
             }
         }
 
-        return $tree || $value instanceof Node ? NodeJson::value($value) : $value;
+        return $tree || $value instanceof Node ? $this->json->value($value) : $value;
     }
 
     private function loadField(stdClass $record, string $part, bool $nested): void
@@ -2383,7 +2388,7 @@ final class DataRules
      */
     private function fieldArrayPart(array $value, string $part): mixed
     {
-        return NodeJson::part($value, $part);
+        return $this->json->part($value, $part);
     }
 
     private function blockScalar(stdClass $record, string $field): void

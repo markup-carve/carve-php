@@ -26,6 +26,15 @@ use MarkupCarve\Carve\Resolve\Walk;
 final class SnippetTree
 {
     /**
+     * @var array<string, \MarkupCarve\Carve\Ast\Generated\SnippetDefinition>
+     */
+    private array $registry = [];
+
+    public function __construct(private readonly Document $document)
+    {
+    }
+
+    /**
      * The blocks that hold no include, so no definition below them counts for the registry.
      *
      * @var array<string, true>
@@ -62,36 +71,35 @@ final class SnippetTree
      *
      * @return array<string, \MarkupCarve\Carve\Ast\Generated\SnippetDefinition>
      */
-    public static function registry(Document $document): array
+    public function registry(): array
     {
-        $registry = [];
-        self::register($document->children, $registry);
+        $this->registry = [];
+        $this->register($this->document->children);
 
-        return $registry;
+        return $this->registry;
     }
 
     /**
      * @param array<mixed> $nodes
-     * @param array<string, \MarkupCarve\Carve\Ast\Generated\SnippetDefinition> $registry
      */
-    private static function register(array $nodes, array &$registry): void
+    private function register(array $nodes): void
     {
         foreach ($nodes as $node) {
             if ($node instanceof SnippetDefinition) {
-                $registry[$node->name] ??= $node;
+                $this->registry[$node->name] ??= $node;
 
                 continue;
             }
-            if (!$node instanceof Node || self::holdsNoDefinition($node)) {
+            if (!$node instanceof Node || $this->holdsNoDefinition($node)) {
                 continue;
             }
-            foreach (self::lists($node) as $list) {
-                self::register($list, $registry);
+            foreach ($this->lists($node) as $list) {
+                $this->register($list);
             }
         }
     }
 
-    private static function holdsNoDefinition(Node $node): bool
+    private function holdsNoDefinition(Node $node): bool
     {
         return $node instanceof IncludeNode ? $node->children === null : isset(self::HOLDS_NO_INCLUDE[$node->type()->value]);
     }
@@ -101,10 +109,10 @@ final class SnippetTree
      *
      * @return array<string, true>
      */
-    public static function usedNames(Document $document): array
+    public function usedNames(): array
     {
         $names = [];
-        $pending = [$document];
+        $pending = [$this->document];
         while ($pending !== []) {
             $node = array_pop($pending);
             if (!$node instanceof Node) {
@@ -113,7 +121,7 @@ final class SnippetTree
             if ($node instanceof SnippetUse) {
                 $names[$node->name] = true;
             }
-            foreach (self::lists($node) as $list) {
+            foreach ($this->lists($node) as $list) {
                 array_push($pending, ...$list);
             }
         }
@@ -121,7 +129,7 @@ final class SnippetTree
         return $names;
     }
 
-    public static function hasId(Node $node): bool
+    public function hasId(Node $node): bool
     {
         $attrs = property_exists($node, 'attrs') ? $node->attrs : null;
 
@@ -131,7 +139,7 @@ final class SnippetTree
     /**
      * The use with the lowest start among the heading text of a heading.
      */
-    public static function firstHeadingUse(Heading $heading): ?SnippetUse
+    public function firstHeadingUse(Heading $heading): ?SnippetUse
     {
         $first = null;
         $pending = Support::kids($heading);
@@ -155,7 +163,7 @@ final class SnippetTree
      *
      * @return list<array<mixed>>
      */
-    public static function lists(Node $node): array
+    private function lists(Node $node): array
     {
         $lists = [];
         $fields = (array)$node;
@@ -171,7 +179,7 @@ final class SnippetTree
             } elseif (is_array($value) && $value !== [] && array_is_list($value) && ($value[0] ?? null) instanceof Node) {
                 $lists[] = $value;
             } elseif ($value instanceof NodeSlots || $value instanceof Metadata) {
-                foreach (self::mapItems($value) as $item) {
+                foreach ($this->mapItems($value) as $item) {
                     if (is_array($item) && $item !== [] && array_is_list($item) && $item[0] instanceof Node) {
                         $lists[] = $item;
                     }
@@ -185,7 +193,7 @@ final class SnippetTree
     /**
      * @return array<mixed>
      */
-    private static function mapItems(object $map): array
+    private function mapItems(object $map): array
     {
         $fields = (array)$map;
 

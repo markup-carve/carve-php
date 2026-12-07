@@ -17,14 +17,14 @@ use MarkupCarve\Carve\Json\TreeEncoder;
  *
  * @internal
  */
-final class NodeJson
+final readonly class NodeJson
 {
     /**
      * One step of a path: a field of a node or value object, a member of a JSON payload or map, or a list index, which
      * counts from the end when negative. A node or value object the step lands on stays as it is; `value()` gives
      * its JSON form.
      */
-    public static function part(mixed $value, string $part): mixed
+    public function part(mixed $value, string $part): mixed
     {
         if (is_array($value)) {
             $index = ctype_digit($part) || (str_starts_with($part, '-') && ctype_digit(substr($part, 1))) ? (int)$part : $part;
@@ -35,20 +35,20 @@ final class NodeJson
             return $value[$index] ?? null;
         }
         if ($value instanceof Node) {
-            return $part === 'type' ? $value->type()->value : self::nodeField($value, $part);
+            return $part === 'type' ? $value->type()->value : $this->nodeField($value, $part);
         }
         if ($value instanceof JsonValue) {
-            return self::part(json_decode($value->json, true, 4096, JSON_THROW_ON_ERROR), $part);
+            return $this->part(json_decode($value->json, true, 4096, JSON_THROW_ON_ERROR), $part);
         }
         if ($value instanceof Attributes) {
-            return self::attributes($value)[$part] ?? null;
+            return $this->attributes($value)[$part] ?? null;
         }
         if (!is_object($value) || $value instanceof BackedEnum) {
             return null;
         }
         $fields = (array)$value;
         if (array_keys($fields) === ['items'] && is_array($fields['items'])) {
-            return self::part($fields['items'], $part);
+            return $this->part($fields['items'], $part);
         }
 
         return $fields[$part] ?? null;
@@ -62,12 +62,12 @@ final class NodeJson
      * @param list<string> $parts
      * @param array<string, mixed> $target
      */
-    public static function copy(mixed $source, array $parts, array &$target): void
+    public function copy(mixed $source, array $parts, array &$target): void
     {
         $last = count($parts) - 1;
         $into = &$target;
         foreach ($parts as $depth => $key) {
-            $source = self::members($source);
+            $source = $this->members($source);
             if (is_array($source)) {
                 // A negative index counts from the end of a list; the copy keeps the real index, so the list keeps
                 // its length.
@@ -80,17 +80,17 @@ final class NodeJson
             } else {
                 // The JSON form of a node or value object leaves out exactly the fields this reads as null.
                 $at = $key;
-                $value = self::part($source, $key);
+                $value = $this->part($source, $key);
                 if ($value === null) {
                     return;
                 }
             }
             if ($depth === $last) {
-                $into[$at] = self::value($value);
+                $into[$at] = $this->value($value);
 
                 return;
             }
-            $value = self::members($value);
+            $value = $this->members($value);
             if (!is_array($value) && (!is_object($value) || $value instanceof BackedEnum)) {
                 return;
             }
@@ -105,7 +105,7 @@ final class NodeJson
     /**
      * A JSON payload decoded and a map as its items, so a path indexes them as the JSON form does.
      */
-    private static function members(mixed $value): mixed
+    private function members(mixed $value): mixed
     {
         if ($value instanceof JsonValue) {
             return json_decode($value->json, true, 4096, JSON_THROW_ON_ERROR);
@@ -123,10 +123,10 @@ final class NodeJson
     /**
      * The AST JSON form of a value a path landed on, equal to what the tree encoder writes for it.
      */
-    public static function value(mixed $value): mixed
+    public function value(mixed $value): mixed
     {
         if (is_array($value)) {
-            return array_map(self::value(...), $value);
+            return array_map($this->value(...), $value);
         }
         if (is_float($value)) {
             // An integral float reads back as the integer its JSON text decodes to.
@@ -136,10 +136,10 @@ final class NodeJson
             return $value;
         }
         if ($value instanceof Node) {
-            return self::node($value);
+            return $this->node($value);
         }
         if ($value instanceof Position) {
-            return self::position($value);
+            return $this->position($value);
         }
         if ($value instanceof JsonValue) {
             return json_decode($value->json, true, 4096, JSON_THROW_ON_ERROR);
@@ -148,16 +148,16 @@ final class NodeJson
             return $value->value;
         }
         if ($value instanceof Attributes) {
-            return self::attributes($value);
+            return $this->attributes($value);
         }
         $fields = (array)$value;
         if (array_keys($fields) === ['items'] && is_array($fields['items'])) {
-            return self::value($fields['items']);
+            return $this->value($fields['items']);
         }
         $out = [];
         foreach ($fields as $field => $item) {
             if ($item !== null) {
-                $out[$field] = self::value($item);
+                $out[$field] = $this->value($item);
             }
         }
 
@@ -167,7 +167,7 @@ final class NodeJson
     /**
      * A field as the encoder keeps it: an unset field, or an empty one the encoder omits, reads as absent.
      */
-    private static function nodeField(Node $node, string $field): mixed
+    private function nodeField(Node $node, string $field): mixed
     {
         if (!property_exists($node, $field)) {
             return null;
@@ -183,7 +183,7 @@ final class NodeJson
     /**
      * @return array<string, mixed>
      */
-    public static function node(Node $node): array
+    public function node(Node $node): array
     {
         $fields = (array)$node;
         $out = ['type' => $node->type()->value];
@@ -191,13 +191,13 @@ final class NodeJson
             if ($item === null || $key === 'children' || $key === 'pos' || ($item === [] && isset(TreeEncoder::OMIT_EMPTY[$key]))) {
                 continue;
             }
-            $out[(string)$key] = self::value($item);
+            $out[(string)$key] = $this->value($item);
         }
         if (is_array($fields['children'] ?? null)) {
-            $out['children'] = self::value($fields['children']);
+            $out['children'] = $this->value($fields['children']);
         }
         if (($fields['pos'] ?? null) instanceof Position) {
-            $out['pos'] = self::position($fields['pos']);
+            $out['pos'] = $this->position($fields['pos']);
         }
 
         return $out;
@@ -206,7 +206,7 @@ final class NodeJson
     /**
      * @return array<string, int|string>
      */
-    private static function position(Position $pos): array
+    private function position(Position $pos): array
     {
         $out = [
             'startLine' => $pos->startLine,
@@ -226,7 +226,7 @@ final class NodeJson
     /**
      * @return array{id?: string, classes?: array<int, string>, keyValues?: array<int, array{string, string}>}
      */
-    private static function attributes(Attributes $attrs): array
+    private function attributes(Attributes $attrs): array
     {
         $out = [];
         if ($attrs->id !== null) {
