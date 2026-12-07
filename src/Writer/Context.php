@@ -81,6 +81,8 @@ final class Context
      */
     public string $owner = 'top';
 
+    public string $hostType = '';
+
     /**
      * C2-W-121: the paragraph follows a description list, so a description mark at its start would join the list.
      */
