@@ -28,8 +28,8 @@ adapter reads a Tiptap task item, the box in a leading `<label>`, `data-checked`
 `strictLosses`, `allowLosses` and `maxLosses`, and `labels` (the labels used to render generated accessible names). Markdown, GFM and Djot go through
 the HTML importer: `league/commonmark` (CommonMark 0.31 and the GFM
 extensions) and `php-collective/djot`, both optional (see the [library guide](README.md#format-write-and-import)), render HTML, which the HTML importer reads. Includes: an
-`Includes` object in the `includes` option, built from a resolver closure such as
-`Include\FileResolver::closure($root)` and the lowered limits `depth`, `bytes` and `maxDiagnostics` (include failures kept, at most 100).
+`Includes` object in the `includes` option, built from an `Include\IncludeResolver` such as
+`Include\FileResolver::forRoot($root)` (or a closure from `IncludeRequest` to `IncludeResponse`) and the lowered limits `depth`, `bytes` and `maxDiagnostics` (include failures kept, at most 100).
 
 Extensions (provisional) are passed as `ExtensionDefinition` or `ExtensionProvider` objects in the `extensions` option.
 `Extension\Tabs::extensions()` gives the standard tabs extension. Register `carve.tabs` by name and pass

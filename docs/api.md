@@ -123,7 +123,7 @@ Fields: `string $name`, `string $value`.
 
 Class. Include resolver and limits; the legacy validator preserves the normative refusal paths.
 
-Fields: `Closure $resolver`, `?string $file`, `?int $depth`, `?int $bytes`, `?int $maxDiagnostics`.
+Fields: `IncludeResolver|Closure $resolver`, `?string $file`, `?int $depth`, `?int $bytes`, `?int $maxDiagnostics`.
 
 - `toArray(): array`
 
@@ -2421,16 +2421,38 @@ Class. An editor source or change an `EditorSession` refuses: invalid UTF-8, or 
 
 ### `MarkupCarve\Carve\Include\IncludeResolver`
 
-Interface. A host include resolver (C2-N-003, C2-N-012). Pass an instance as the `includes` option, or as its `resolver` field.
+Interface. A host include resolver (C2-N-003, C2-N-012). Pass an instance, or a closure of the same shape, as the resolver of the `includes` option.
 
-- `resolve(array $request): array`
+- `resolve(IncludeRequest $request): IncludeResponse`: The text and a stable file id of the requested file, or a failure.
+
+### `MarkupCarve\Carve\Include\IncludeRequest`
+
+Class. What a host resolver is asked for (C2-N-008): the `path` as written, the directive's options and section, `from` the id of the including file (null for the top-level document) and `budget` the bytes left of the size cap (C2-N-065).
+
+Fields: `string $path`, `int $budget`, `?IncludeNodeOptions $options`, `?string $section`, `?string $from`.
+
+### `MarkupCarve\Carve\Include\IncludeResponse`
+
+Class. A host resolver's answer: the text with a stable file id, or a failure. A `SizeExceeded` failure names the file in `id`.
+
+Fields: `?string $text`, `?string $id`, `?IncludeFailure $failure`.
+
+### `MarkupCarve\Carve\Include\IncludeFailure`
+
+Enum. Why a host resolver could not give an include's text (C2-N-003, C2-N-065).
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
 
 ### `MarkupCarve\Carve\Include\FileResolver`
 
 Class.
 
 - `static forRoot(string $root, bool $allowAbsolute = true): IncludeResolver`: The file resolver of C2-N-012 for an absolute root, as an `IncludeResolver`. `allowAbsolute` defaults to true; false rejects an absolute include path before reading it.
-- `static closure(string $root, bool $allowAbsolute = true): Closure`
+- `static closure(string $root, bool $allowAbsolute = true): Closure`: The same resolver in the array form the engine's array options read.
 
 ## Output writers
 

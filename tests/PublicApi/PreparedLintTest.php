@@ -85,7 +85,7 @@ final class PreparedLintTest extends TestCase
         $source = "{{ part.crv }}\n";
         $resolver = static fn (array $request): array => ['text' => "[missing][]\n", 'id' => 'mem:' . $request['path']];
         $direct = Carve::lint($source, Opts::of(['includes' => ['resolver' => $resolver]]));
-        $handle = Carve::prepareLint($source, new Options(includes: new Includes($resolver)));
+        $handle = Carve::prepareLint($source, new Options(includes: new Includes(Opts::typedResolver($resolver))));
         $before = Carve::encodeTree($handle->document());
 
         self::assertEquals($direct, Carve::lint($handle));

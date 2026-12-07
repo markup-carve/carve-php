@@ -17,6 +17,9 @@ use MarkupCarve\Carve\Diagnostics\IncludeSite;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\Includes;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Include\IncludeFailure;
+use MarkupCarve\Carve\Include\IncludeRequest;
+use MarkupCarve\Carve\Include\IncludeResponse;
 use MarkupCarve\Carve\Json\TypedSources;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -181,8 +184,8 @@ final class TypedIncludeExpansionTest extends TestCase
     private static function options(array $files): Options
     {
         return new Options(includes: new Includes(
-            resolver: static fn (array $request): array => isset($files[$request['path']])
-                ? ['text' => $files[$request['path']], 'id' => $request['path']] : ['error' => 'not_found'],
+            resolver: static fn (IncludeRequest $request): IncludeResponse => isset($files[$request->path])
+                ? new IncludeResponse($files[$request->path], $request->path) : new IncludeResponse(failure: IncludeFailure::NotFound),
         ));
     }
 }

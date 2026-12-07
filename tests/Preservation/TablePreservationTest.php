@@ -7,7 +7,9 @@ namespace MarkupCarve\Carve\Test\Preservation;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResolver;
+use MarkupCarve\Carve\Include\IncludeResponse;
 use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Preservation\CarvePreservationError;
@@ -233,11 +235,11 @@ final class TablePreservationTest extends TestCase
         $resolver = new class implements IncludeResolver {
             public int $calls = 0;
 
-            public function resolve(array $request): array
+            public function resolve(IncludeRequest $request): IncludeResponse
             {
                 $this->calls++;
 
-                return ['text' => $this->calls === 1 ? "{onclick=x}\n| a |\n" : "plain\n", 'id' => 'mem:x'];
+                return new IncludeResponse($this->calls === 1 ? "{onclick=x}\n| a |\n" : "plain\n", 'mem:x');
             }
         };
         $output = Carve::renderWithTablePreservation('{{ x.crv }}', TableTarget::Html, ...Opts::preservation(

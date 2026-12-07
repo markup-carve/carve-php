@@ -26,7 +26,10 @@ use MarkupCarve\Carve\Generated\Option\StandardRenderer;
 use MarkupCarve\Carve\Generated\Option\UrlPolicy;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Import\PublishedHeadingIds;
+use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResolver;
+use MarkupCarve\Carve\Include\IncludeResponse;
+use MarkupCarve\Carve\Include\ResolverBridge;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options as EngineOptions;
 use MarkupCarve\Carve\Preservation\TablePreservationOptions;
@@ -312,9 +315,9 @@ final class Opts
     {
         $includes = $map['includes'] ?? null;
         if ($includes instanceof IncludeResolver) {
-            $map['includes'] = $includes->resolve(...);
+            $map['includes'] = (new ResolverBridge())->arrayClosure($includes);
         } elseif (is_array($includes) && ($includes['resolver'] ?? null) instanceof IncludeResolver) {
-            $includes['resolver'] = $includes['resolver']->resolve(...);
+            $includes['resolver'] = (new ResolverBridge())->arrayClosure($includes['resolver']);
             $map['includes'] = $includes;
         }
 
@@ -371,17 +374,27 @@ final class Opts
             return null;
         }
         if ($value instanceof IncludeResolver) {
-            return new Includes($value->resolve(...));
-        }
-        if ($value instanceof Closure) {
             return new Includes($value);
         }
+        if ($value instanceof Closure) {
+            return new Includes(self::typedResolver($value));
+        }
         $value = (array)$value;
-        if (($value['resolver'] ?? null) instanceof IncludeResolver) {
-            $value['resolver'] = $value['resolver']->resolve(...);
+        if (($value['resolver'] ?? null) instanceof Closure) {
+            $value['resolver'] = self::typedResolver($value['resolver']);
         }
 
         return new Includes(...$value);
+    }
+
+    /**
+     * A resolver written against the request and answer arrays, as most tests spell one, as a typed resolver.
+     */
+    public static function typedResolver(Closure $arrayResolver): Closure
+    {
+        $bridge = new ResolverBridge();
+
+        return static fn (IncludeRequest $request): IncludeResponse => $bridge->response($arrayResolver($bridge->requestArray($request)));
     }
 
     /**
