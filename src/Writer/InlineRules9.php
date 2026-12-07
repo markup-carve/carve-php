@@ -73,7 +73,7 @@ trait InlineRules9
     {
         if ($this->read->has($node, 'label')) {
             $this->w->lose($path, 'mention', 'label');
-        } elseif ($this->read->string($node, 'kind') !== 'user') {
+        } elseif (($this->read->string($node, 'kind') ?? 'user') !== 'user') {
             $this->w->lose($path, 'mention', 'kind');
         }
 
