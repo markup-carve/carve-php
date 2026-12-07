@@ -370,7 +370,7 @@ final class GfmReferences
         $escaped = preg_replace_callback(
             '/\\\\([!-\/:-@\[-`{-~])/',
             static fn (array $m): string => match ($m[1]) {
-                '\\' => '\\\\',
+                '\\' => '\\',
                 '&' => '&amp;',
                 default => $m[1],
             },
