@@ -79,16 +79,18 @@ final class TypedLeaves
     }
 
     /**
-     * C2-H-051, C2-H-053: inline raw HTML as it is under `rawHtml`, escaped otherwise; another format is dropped, and
-     * reported by the engine path when losses count.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * C2-H-051, C2-H-053: inline raw HTML as it is under `rawHtml`, escaped otherwise; another format is dropped and
+     * reported.
      */
     private function rawInline(RawInline $node): string
     {
         if ($node->format !== 'html') {
-            // C2-H-051: raw content of another format is dropped and reported.
-            return $this->inline->spans->strict ? throw new UnsupportedNode() : '';
+            $log = $this->inline->log;
+            if ($log->tracking) {
+                $log->loss('raw-format-dropped', 'warning', ['kind' => 'inline', 'format' => $node->format, 'target' => 'HTML']);
+            }
+
+            return '';
         }
 
         if ($this->o->rawHtml) {

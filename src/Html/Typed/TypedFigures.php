@@ -91,6 +91,7 @@ final class TypedFigures
             $attrs = $this->inline->attributesOf($merged);
         }
         $placed = $image->withAttrs($attrs)->withLang($image->lang ?? $node->lang)->withDir($image->dir ?? $node->dir);
+        $this->inline->log->standIn($placed, $image);
         $kids = $node->children;
         foreach ($kids as $i => $kid) {
             if ($kid === $image) {

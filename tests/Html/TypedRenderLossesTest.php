@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Html;
+
+use Closure;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Generated\Option\PhpRender;
+use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
+use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\RenderError;
+use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Throwable;
+
+/**
+ * C2-H-132, C2-A-173: a render of readonly nodes reports its losses on the render-loss channel, with the path, range
+ * and file the engine path gives, so a lossy `renderWithDiagnostics()` keeps to the readonly nodes.
+ */
+final class TypedRenderLossesTest extends TestCase
+{
+    public function testLossyCorpusInputsKeepToTheReadonlyNodes(): void
+    {
+        $lossy = 0;
+        foreach (Corpus::clauseCases() + Corpus::examples() as $id => $case) {
+            if (!is_string($case['input'] ?? null) || isset($case['options']['extensions'])) {
+                continue;
+            }
+            try {
+                $map = Corpus::caseOptions($case);
+                [$options, $host] = Opts::render($map);
+                $doc = Carve::parse($case['input'], Opts::of(Corpus::parseOptions($map)));
+            } catch (Throwable) {
+                continue;
+            }
+            $result = self::outcome(static fn (): array => Carve::renderWithDiagnostics($doc, $options, $host)->toArray());
+            $engine = self::outcome(
+                static fn (): array => Engine::renderWithDiagnostics(TypedSources::input($doc), $options ?? [], $host)->toArray(),
+            );
+            self::assertSame($engine, $result, (string)$id);
+            $readonly = self::outcome(static fn (): ?array => (new ReadonlyHtml())->result($doc, $options, $host)?->toArray());
+            if (is_array($readonly) && $readonly['diagnostics'] !== []) {
+                $lossy++;
+            }
+        }
+        self::assertGreaterThan(80, $lossy);
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Options|null}>
+     */
+    public static function variants(): array
+    {
+        $losses = [
+            '[x](javascript:1)', '![i](javascript:1)', '<javascript:x>', '[a]{data-carve-ref=x}',
+            '[a]{srcset="javascript:x 1x"}', '`r`{=latex}', 'see {{ gone.crv }} here',
+        ];
+        $places = [
+            "%s\n", "# H %s\n", "- a\n- %s\n", "> %s\n", "| a | %s |\n", "Term\n: %s\n", "::: note\n%s\n:::\n",
+            "x[^1]\n\n[^1]: %s\n", "{data-carve-ref=z}\n# H\n\n%s\n", "``` =latex\nraw\n```\n\n%s\n",
+            "{{ missing.crv }}\n\n%s\n", "%s\n\n## A\n\n###### six\n",
+        ];
+        $sets = [
+            'defaults' => null,
+            'strict' => new Options(strictLosses: true),
+            'shift' => new Options(headingShift: 2),
+            'max one' => new Options(maxLosses: 1),
+            'allowed' => new Options(allowLosses: ['destination-denied']),
+        ];
+        $out = [];
+        foreach ($places as $p => $place) {
+            foreach ($losses as $l => $loss) {
+                foreach ($sets as $name => $options) {
+                    $out["place $p, loss $l, $name"] = [sprintf($place, $loss . ' and ' . $loss), $options];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * A loss in each container, each with the options that count, cap or allow losses: the readonly render takes it
+     * and gives the engine's HTML and entries, for a tree and for the source.
+     */
+    #[DataProvider('variants')]
+    public function testEachLossInEachPlaceMatchesTheEnginePath(string $source, ?Options $options): void
+    {
+        $doc = Carve::parse($source);
+
+        self::assertNotNull((new ReadonlyHtml())->result($doc, $options));
+        self::assertSame(
+            self::outcome(static fn (): array => Engine::renderWithDiagnostics(TypedSources::input($doc), $options ?? [])->toArray()),
+            self::outcome(static fn (): array => Carve::renderWithDiagnostics($doc, $options)->toArray()),
+        );
+        self::assertSame(
+            self::outcome(static fn (): string => Engine::render(TypedSources::input($doc), $options ?? [])),
+            self::outcome(static fn (): string => Carve::render($doc, $options)),
+        );
+        self::assertSame(
+            self::outcome(static fn (): array => Engine::renderWithDiagnostics($source, $options ?? [])->toArray()),
+            self::outcome(static fn (): array => Carve::renderWithDiagnostics($source, $options)->toArray()),
+        );
+    }
+
+    public function testStrictLossesRefuseTheReadonlyRender(): void
+    {
+        $doc = Carve::parse("[x](javascript:1)\n");
+
+        $this->expectException(RenderError::class);
+        (new ReadonlyHtml())->html($doc, new Options(strictLosses: true));
+    }
+
+    /**
+     * C2-H-165: a profile that does not allow includes degrades an expanded include to its spelling.
+     */
+    public function testAProfileDegradesAnExpandedInclude(): void
+    {
+        $options = Opts::of([
+            'includes' => ['resolver' => static fn (array $request): array => ['text' => "Included text.\n", 'id' => $request['path']]],
+        ]);
+        $render = Opts::of([
+            'profile' => 'comment',
+            'includes' => ['resolver' => static fn (array $request): array => ['text' => "Included text.\n", 'id' => $request['path']]],
+        ]);
+        $doc = Carve::parse("{{ a.crv }}\n", $options);
+
+        self::assertSame("<p>{{ a.crv }}</p>\n", Carve::render($doc, $render) . "\n");
+        self::assertSame(Engine::render("{{ a.crv }}\n", $render ?? []), Carve::render("{{ a.crv }}\n", $render));
+    }
+
+    public function testALossInAnIncludedFileNamesThatFile(): void
+    {
+        $options = Opts::of([
+            'includes' => ['resolver' => static fn (array $request): array => ['text' => "[x](javascript:1)\n", 'id' => $request['path']]],
+        ]);
+        $doc = Carve::parse("# T\n\n{{ a.crv }}\n", $options);
+        $host = new PhpRender(xhtml: true);
+
+        $result = (new ReadonlyHtml())->result($doc, $options, $host);
+
+        self::assertNotNull($result);
+        self::assertSame('a.crv', $result->diagnostics[0]->file);
+        self::assertSame(Engine::renderWithDiagnostics(TypedSources::input($doc), $options ?? [], $host)->toArray(), $result->toArray());
+    }
+
+    public function testALossyRenderOfSourceAsksTheIncludeResolverOnce(): void
+    {
+        $calls = 0;
+        $options = Opts::of([
+            'includes' => [
+
+                'resolver' => static function (array $request) use (&$calls): array {
+                    $calls++;
+
+                    return ['text' => "[x](javascript:1)\n", 'id' => $request['path']];
+                },
+            ],
+        ]);
+
+        $result = Carve::renderWithDiagnostics("{{ a.crv }}\n", $options);
+
+        self::assertSame(1, $calls);
+        self::assertSame('destination-denied', $result->diagnostics[0]->code);
+        self::assertSame(Engine::renderWithDiagnostics("{{ a.crv }}\n", $options ?? [])->toArray(), $result->toArray());
+    }
+
+    /**
+     * @param \Closure(): mixed $run
+     */
+    private static function outcome(Closure $run): mixed
+    {
+        try {
+            return $run();
+        } catch (Throwable $e) {
+            return $e::class . ': ' . $e->getMessage();
+        }
+    }
+}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -21,6 +22,7 @@ final class RenderLoss
      * @param \MarkupCarve\Carve\Node|null $node
      * @param array<string, string|int> $slots
      * @param string|null $field
+     * @param \MarkupCarve\Carve\Ast\Node|null $at The readonly node of a render of readonly nodes.
      */
     public function __construct(
         public readonly string $code,
@@ -30,6 +32,7 @@ final class RenderLoss
         public readonly ?Node $node,
         public readonly array $slots,
         public readonly ?string $field,
+        public readonly ?TypedNode $at = null,
     ) {
     }
 }

@@ -35,12 +35,14 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Option\SoftBreak as SoftBreakOption;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\InlineRenderer;
+use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Html\Social;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Html\VerseText;
@@ -147,7 +149,7 @@ final class TypedInlineRenderer
 
     private string $hardBreak;
 
-    public function __construct(private Options $o, private AttrWriter $aw)
+    public function __construct(private Options $o, private AttrWriter $aw, public readonly RenderLog $log)
     {
         $this->spans = new TypedSpans($o, $aw, $this);
         $this->leaves = new TypedLeaves($o, $aw, $this);
@@ -314,6 +316,22 @@ final class TypedInlineRenderer
     }
 
     /**
+     * A node that is no plain text and no soft break; a loss while it is written names it.
+     */
+    public function other(InlineContent $node): string
+    {
+        if (!$this->log->tracking) {
+            return $this->otherContent($node);
+        }
+        $previous = $this->log->currentTyped;
+        $this->log->currentTyped = $node instanceof TypedNode ? $node : null;
+        $html = $this->otherContent($node);
+        $this->log->currentTyped = $previous;
+
+        return $html;
+    }
+
+    /**
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
      * @param int $from
      * @param int $to
@@ -335,7 +353,7 @@ final class TypedInlineRenderer
         return $comment;
     }
 
-    public function other(InlineContent $node): string
+    private function otherContent(InlineContent $node): string
     {
         if (
             $node instanceof Emphasis || $node instanceof Strong || $node instanceof Delete || $node instanceof Insert
@@ -424,7 +442,7 @@ final class TypedInlineRenderer
             return '<span' . $this->aw->build([], null, $attrs, $node->lang, [$class], dir: $node->dir) . '><strong>'
                 . Escape::text($label) . '</strong></span>';
         }
-        $url = $this->destination($url);
+        $url = $this->destination($url, $node, null);
         $structural = [['href', $url]];
         $rel = $attrs === null && $this->profile === null ? null : $this->rel($attrs);
         if ($rel !== null) {
@@ -451,7 +469,7 @@ final class TypedInlineRenderer
         if ($src === null) {
             return $this->unresolvedImage($node);
         }
-        $src = $this->destination($src);
+        $src = $this->destination($src, $node, 'src');
 
         return '<img' . $this->imageAttributes($node, $src, $node->key === null ? null : $this->linkDefs[$node->key] ?? null)
             . ($this->o->xhtml ? ' />' : '>');
@@ -511,7 +529,7 @@ final class TypedInlineRenderer
         if ($this->profile?->writesAsText($node->href, $this->o, $this->spans->strict) === true) {
             return $text;
         }
-        $href = $this->destination($node->href);
+        $href = $this->destination($node->href, $node, 'href');
         $attrs = $node->attrs === null ? null : $this->attrsOf($node->attrs);
         $structural = [['href', $href]];
         $rel = $attrs === null && $this->profile === null ? null : $this->rel($attrs);
@@ -630,7 +648,7 @@ final class TypedInlineRenderer
         if ($this->profile?->writesAsText($href, $this->o, $this->spans->strict) === true) {
             return Escape::text($this->profile->text($node, $this->plain));
         }
-        $href = $this->destination($href);
+        $href = $this->destination($href, $node, 'href');
         $attributes = $this->linkAttributes($node, $href, $node->key === null ? null : $this->linkDefs[$node->key] ?? null);
         // An exception ends the render, and the next render starts from fresh state, so no finally restores these.
         $this->linkDepth++;
@@ -778,7 +796,7 @@ final class TypedInlineRenderer
         if ($this->linkDepth > 0) {
             return $text;
         }
-        $href = $this->destination($href);
+        $href = $this->destination($href, $node, 'href');
 
         $structural = $this->o->roundtrip ? [['href', $href], ['data-carve-xref', null]] : [['href', $href]];
 
@@ -801,17 +819,15 @@ final class TypedInlineRenderer
     }
 
     /**
-     * C2-H-128: a denied destination is written empty and reported; when losses count the engine path reports it.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * C2-H-128: a denied destination is written empty and reported, naming the node's destination field.
      */
-    private function destination(string $url): string
+    private function destination(string $url, TypedNode $node, ?string $field): string
     {
         if (UrlPolicy::passes($url, $this->o)) {
             return $url;
         }
-        if ($this->spans->strict) {
-            throw new UnsupportedNode();
+        if ($this->log->tracking) {
+            $this->log->loss('destination-denied', 'error', variant: $node instanceof Image ? 1 : 0, field: $field, at: $node);
         }
 
         return '';

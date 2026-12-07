@@ -32,6 +32,8 @@ use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Ast\Value\Position;
@@ -42,6 +44,7 @@ use MarkupCarve\Carve\Generated\Option\Adapter;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
+use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Snippet\Expander;
@@ -123,7 +126,7 @@ final class TypedHtmlRenderer
         $this->log = new RenderLog();
         $this->degrade = null;
         $this->aw = new AttrWriter($this->o, $this->log);
-        $this->inline = new TypedInlineRenderer($this->o, $this->aw);
+        $this->inline = new TypedInlineRenderer($this->o, $this->aw, $this->log);
         $this->figures = new TypedFigures($this, $this->inline, $this->aw);
         $this->tables = new TypedTableRenderer($this, $this->figures, $this->inline, $this->aw);
         $this->tasks = new TypedTaskItems($this, $this->inline, $this->aw);
@@ -135,11 +138,10 @@ final class TypedHtmlRenderer
     }
 
     /**
-     * The HTML of `$doc`, or null when a node or an option needs the engine renderer. `$doc` must be resolved with
-     * the heading ids of the options (an unchanged `parse()` result); nothing here resolves it again.
-     */
-
-    /**
+     * The HTML of `$doc`, or null when a node or an option needs the engine renderer, or when a loss occurs while
+     * losses are reported. `$doc` must be resolved with the heading ids of the options (an unchanged `parse()` result);
+     * nothing here resolves it again.
+     *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
      * @param bool $includes The document may hold expanded includes; a typed parse never does.
      * @param bool $lossless Give up on any loss, as under `strictLosses`, so the caller can report none.
@@ -153,6 +155,28 @@ final class TypedHtmlRenderer
         ?OwnLines $ownLines = null,
         bool $snippets = true,
     ): ?string {
+        $out = $this->renderLogged($doc, $includes, $lossless, $ownLines, $snippets);
+
+        return $out === null || ($this->strict && $out->losses !== []) ? null : $out->html;
+    }
+
+    /**
+     * The HTML of `$doc` with the render losses it logged, or null when a node or an option needs the engine
+     * renderer. With `$lossless` a loss the readonly nodes cannot place sends the render to the engine path.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param bool $includes The document may hold expanded includes; a typed parse never does.
+     * @param bool $lossless Losses are reported, so each one must name its node.
+     * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines The own lines of the captioned blocks of a source render.
+     * @param bool $snippets False when the parse saw no snippet definition or use.
+     */
+    public function renderLogged(
+        Document $doc,
+        bool $includes = true,
+        bool $lossless = false,
+        ?OwnLines $ownLines = null,
+        bool $snippets = true,
+    ): ?TypedRendered {
         if (!$this->supports()) {
             return null;
         }
@@ -166,22 +190,45 @@ final class TypedHtmlRenderer
         $this->lines = $this->o->sourceLines;
         $this->ownLines = $ownLines;
         $this->strict = $lossless || $this->o->strictLosses;
+        $this->log->tracking = $this->strict;
         $gc = gc_enabled();
         gc_disable();
         try {
             $this->codeBlocks = new TypedCodeBlocks($this, $this->aw);
             $html = $this->document($doc);
-            // A loss under `strictLosses` is the engine path's to report and to count against `allowLosses`.
-            if ($this->strict && $this->log->count() > 0) {
+            $this->shiftLoss($doc);
+            $losses = $this->log->losses();
+            // A copy of a snippet use moves the paths of its later siblings in the engine's resolved view.
+            if ($this->strict && $losses !== [] && $this->inline->snippets?->expanded === true) {
                 return null;
             }
 
-            return $this->codeBlocks->withHostedCode($html);
+            return new TypedRendered($this->codeBlocks->withHostedCode($html), $losses);
         } catch (UnsupportedNode) {
             return null;
         } finally {
+            $this->log->currentTyped = null;
             if ($gc) {
                 gc_enable();
+            }
+        }
+    }
+
+    /**
+     * C2-H-208: the first heading the shift raises above level 6 is reported once, after the document.
+     */
+    private function shiftLoss(Document $doc): void
+    {
+        $shift = $this->o->headingShift;
+        if ($shift <= 0 || !$this->log->tracking) {
+            return;
+        }
+        foreach ((new NodeWalker($doc))->filter(Heading::class) as $heading) {
+            if ($heading instanceof Heading && $heading->level + $shift > 6) {
+                $this->log->loss(HeadingShift::CODE, 'warning', ['shift' => $shift], $heading->pos?->file, at: $heading);
+                $this->log->lastMessage('The heading shift of ' . $shift . ' raises a heading above level 6.');
+
+                return;
             }
         }
     }
@@ -309,7 +356,7 @@ final class TypedHtmlRenderer
     {
         $out = [];
         foreach ($nodes as $node) {
-            if ($this->includesExpanded && $node instanceof IncludeNode && $node->children !== null) {
+            if ($node instanceof IncludeNode && $node->children !== null && $this->flattens($node)) {
                 $this->expandedInclude();
                 array_push($out, ...$this->blocks($node->children, $depth));
 
@@ -325,6 +372,19 @@ final class TypedHtmlRenderer
     }
 
     public function block(BlockContent $node, int $depth): ?string
+    {
+        if (!$this->log->tracking) {
+            return $this->blockContent($node, $depth);
+        }
+        $previous = $this->log->currentTyped;
+        $this->log->currentTyped = $node instanceof TypedNode ? $node : null;
+        $html = $this->blockContent($node, $depth);
+        $this->log->currentTyped = $previous;
+
+        return $html;
+    }
+
+    private function blockContent(BlockContent $node, int $depth): ?string
     {
         if ($this->degrade !== null && $this->inline->profile?->degrades($node) === true) {
             return $this->degrade->block($node, $depth);
@@ -485,14 +545,16 @@ final class TypedHtmlRenderer
 
     /**
      * C2-H-050, C2-H-053: raw HTML is written as it is under `rawHtml`, and escaped in a code block otherwise. A raw
-     * block of another format writes nothing and is reported, which the engine path does.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * block of another format writes nothing and is reported.
      */
-    private function rawBlock(RawBlock $node, int $depth): string
+    private function rawBlock(RawBlock $node, int $depth): ?string
     {
         if ($node->format !== 'html') {
-            throw new UnsupportedNode();
+            if ($this->log->tracking) {
+                $this->log->loss('raw-format-dropped', 'warning', ['kind' => 'block', 'format' => $node->format, 'target' => 'HTML']);
+            }
+
+            return null;
         }
         if ($this->o->rawHtml) {
             return str_ends_with($node->value, "\n") ? substr($node->value, 0, -1) : $node->value;
@@ -690,12 +752,22 @@ final class TypedHtmlRenderer
             return $nodes;
         }
         foreach ($nodes as $node) {
-            if ($node instanceof IncludeNode && $node->children !== null) {
+            if ($this->flattens($node)) {
                 return $this->includes->flatten($nodes);
             }
         }
 
         return $nodes;
+    }
+
+    /**
+     * Whether `$node` is an expanded include whose blocks take its place; C2-H-165: an include the profile does not
+     * allow is degraded to its spelling instead.
+     */
+    public function flattens(object $node): bool
+    {
+        return $this->includesExpanded && $node instanceof IncludeNode && $node->children !== null
+            && $this->inline->profile?->degrades($node) !== true;
     }
 
     /**
@@ -707,16 +779,10 @@ final class TypedHtmlRenderer
     }
 
     /**
-     * C2-H-021: a heading above level 6 is a `div` with the heading role and its level. When losses count, the shift
-     * that raised it is the engine path's to report.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * C2-H-021: a heading above level 6 is a `div` with the heading role and its level.
      */
     private function deepHeading(Heading $node, int $level, int $depth, bool $inSection): string
     {
-        if ($this->strict && $this->o->headingShift !== 0) {
-            throw new UnsupportedNode();
-        }
         $id = $node->attrs->id ?? $this->headingIds->generated($node);
         $id = $inSection ? '' : ($id === '' ? null : $id ?? '');
         $attrs = $this->aw->build(
@@ -735,6 +801,11 @@ final class TypedHtmlRenderer
     /**
      * Whether a loss sends the render to the engine path.
      */
+    public function log(): RenderLog
+    {
+        return $this->log;
+    }
+
     public function strict(): bool
     {
         return $this->strict;
