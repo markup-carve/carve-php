@@ -15,12 +15,13 @@ final class NodeRulesA
      * @param string $text
      * @param string $mark
      * @param string $id
+     * @param int $work
      *
      * @return array<array{0: int, 1: int}>
      */
-    public static function pairRanges(string $text, string $mark, string $id): array
+    public static function pairRanges(string $text, string $mark, string $id, int &$work = 0): array
     {
-        return PairRanges::find($text, $mark, $id);
+        return PairRanges::find($text, $mark, $id, $work);
     }
 
     /**
