@@ -55,6 +55,72 @@ final class NodeJson
     }
 
     /**
+     * Copies the value at `$parts` into `$target` under the same path, as copying it from the AST JSON of `$source`
+     * would; only the value the path ends on takes its JSON form.
+     *
+     * @param mixed $source
+     * @param list<string> $parts
+     * @param array<string, mixed> $target
+     */
+    public static function copy(mixed $source, array $parts, array &$target): void
+    {
+        $last = count($parts) - 1;
+        $into = &$target;
+        foreach ($parts as $depth => $key) {
+            $source = self::members($source);
+            if (is_array($source)) {
+                // A negative index counts from the end of a list; the copy keeps the real index, so the list keeps
+                // its length.
+                $at = str_starts_with($key, '-') && ctype_digit(substr($key, 1)) && array_is_list($source)
+                    ? count($source) + (int)$key : $key;
+                if (!array_key_exists($at, $source)) {
+                    return;
+                }
+                $value = $source[$at];
+            } else {
+                // The JSON form of a node or value object leaves out exactly the fields this reads as null.
+                $at = $key;
+                $value = self::part($source, $key);
+                if ($value === null) {
+                    return;
+                }
+            }
+            if ($depth === $last) {
+                $into[$at] = self::value($value);
+
+                return;
+            }
+            $value = self::members($value);
+            if (!is_array($value) && (!is_object($value) || $value instanceof BackedEnum)) {
+                return;
+            }
+            if (!is_array($into[$at] ?? null)) {
+                $into[$at] = [];
+            }
+            $source = $value;
+            $into = &$into[$at];
+        }
+    }
+
+    /**
+     * A JSON payload decoded and a map as its items, so a path indexes them as the JSON form does.
+     */
+    private static function members(mixed $value): mixed
+    {
+        if ($value instanceof JsonValue) {
+            return json_decode($value->json, true, 4096, JSON_THROW_ON_ERROR);
+        }
+        if (is_object($value) && !$value instanceof Node && !$value instanceof Attributes && !$value instanceof BackedEnum) {
+            $fields = (array)$value;
+            if (array_keys($fields) === ['items'] && is_array($fields['items'])) {
+                return $fields['items'];
+            }
+        }
+
+        return $value;
+    }
+
+    /**
      * The AST JSON form of a value a path landed on, equal to what the tree encoder writes for it.
      */
     public static function value(mixed $value): mixed

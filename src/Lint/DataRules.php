@@ -819,64 +819,30 @@ final class DataRules
     }
 
     /**
-     * @param array<mixed> $source
-     * @param list<string> $parts
-     * @param array<string, mixed> $target
-     */
-    private static function copyField(array $source, array $parts, array &$target): void
-    {
-        $last = count($parts) - 1;
-        $into = &$target;
-        foreach ($parts as $depth => $key) {
-            // A negative index counts from the end of a list, as `field` reads it (`children.-1`). The copy keeps the
-            // real index, so the copied list keeps its length.
-            $at = str_starts_with($key, '-') && ctype_digit(substr($key, 1)) && array_is_list($source)
-                ? count($source) + (int)$key : $key;
-            if (!array_key_exists($at, $source)) {
-                return;
-            }
-            if ($depth === $last) {
-                $into[$at] = $source[$at];
-
-                return;
-            }
-            if (!is_array($source[$at])) {
-                return;
-            }
-            if (!is_array($into[$at] ?? null)) {
-                $into[$at] = [];
-            }
-            $source = $source[$at];
-            $into = &$into[$at];
-        }
-    }
-
-    /**
-     * @param array<string, mixed> $node
+     * The fields of a node the active rules name, copied in AST JSON form; nothing else of the node is converted.
      *
      * @return array<string, mixed>
      */
-    public static function nodeData(array $node): array
+    private static function nodeData(Node $node): array
     {
-        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+        $type = $node->type()->value;
         $plan = self::$nodePlans[$type] ?? self::nodePlan($type);
         $out = [];
         foreach ($plan as [$children, $parts]) {
             if ($children) {
                 $out['children'] = [];
-                foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+                $list = NodeJson::part($node, 'children');
+                foreach (is_array($list) ? $list : [] as $child) {
                     $item = [];
-                    if (is_array($child)) {
-                        foreach (self::$itemPlans[$type] as $itemParts) {
-                            self::copyField($child, $itemParts, $item);
-                        }
+                    foreach (self::$itemPlans[$type] as $itemParts) {
+                        NodeJson::copy($child, $itemParts, $item);
                     }
                     $out['children'][] = $item;
                 }
 
                 continue;
             }
-            self::copyField($node, $parts, $out);
+            NodeJson::copy($node, $parts, $out);
         }
 
         return $out;
@@ -2259,16 +2225,15 @@ final class DataRules
     private function compactNode(Node $node): array
     {
         $type = $node->type()->value;
-        $json = NodeJson::node($node);
         $compact = [
             'type' => $type,
-            'form' => $json['form'] ?? null,
-            'pos' => $json['pos'] ?? null,
-            'attrs' => $json['attrs'] ?? null,
+            'form' => NodeJson::value(NodeJson::part($node, 'form')),
+            'pos' => NodeJson::value(NodeJson::part($node, 'pos')),
+            'attrs' => NodeJson::value(NodeJson::part($node, 'attrs')),
             'imageLine' => DataModel::imageLine($node),
         ];
         if (isset($this->context->dataNodeTypes[$type]) || isset($this->context->dataNodeTypes['*'])) {
-            foreach (self::nodeData($json) as $field => $value) {
+            foreach (self::nodeData($node) as $field => $value) {
                 $compact[$field] = $value;
             }
         }
