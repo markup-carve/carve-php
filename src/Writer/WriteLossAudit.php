@@ -634,13 +634,13 @@ trait WriteLossAudit
      *
      * @param array<string, mixed> $tree
      *
-     * @return array<string, mixed>
+     * @phpstan-return ($tree is array ? array<string, mixed> : Document)
      */
     private function withoutRootFields(Document|array $tree): Document|array
     {
         if ($tree instanceof Document) {
             $standard = ['carve.source', 'carve.style', 'carve.annotation', 'carve.identity'];
-            $items = array_intersect_key($tree->data?->items ?? [], array_flip($standard));
+            $items = array_intersect_key($tree->data === null ? [] : $tree->data->items, array_flip($standard));
 
             return $tree->withMetadata(null)->withAttrs(null)->withDir(null)->withLang(null)
                 ->withData($items === [] ? null : new DocumentData($items));
@@ -701,7 +701,7 @@ trait WriteLossAudit
                 $w->lose('', 'document', $field);
             }
         }
-        foreach (array_keys($tree->data?->items ?? []) as $name) {
+        foreach (array_keys($tree->data === null ? [] : $tree->data->items) as $name) {
             if (!in_array($name, ['carve.source', 'carve.style', 'carve.annotation', 'carve.identity'], true)) {
                 $w->lose('', 'document', 'data/' . $name);
             }
