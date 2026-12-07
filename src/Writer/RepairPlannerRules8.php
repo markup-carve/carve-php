@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -162,7 +163,7 @@ trait RepairPlannerRules8
      *     paths: array<int, string>,
      *     nodes: array<int, array{string, string, int, int}>
      * } $candidate
-     * @param array<mixed> $item
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $item
      * @param string $closer
      * @param int $first
      * @param int $end
@@ -170,7 +171,7 @@ trait RepairPlannerRules8
      *
      * @return array{int, array{string, int}}|null
      */
-    private function probeOpener(array $candidate, array $item, string $path, int $end, int $first, string $closer): ?array
+    private function probeOpener(array $candidate, Node|array $item, string $path, int $end, int $first, string $closer): ?array
     {
         $pos = $this->nodeRead->offsets($item);
         if ($pos === null) {
@@ -259,8 +260,14 @@ trait RepairPlannerRules8
      * @param array<string, int> $order
      * @param array<string, string> $leaves
      */
-    private static function textLeaves(NodeRead $nodeRead, array $node, string $path, string $leaf, array &$order, array &$leaves): void
-    {
+    private static function textLeaves(
+        NodeRead $nodeRead,
+        array $node,
+        string $path,
+        string $leaf,
+        array &$order,
+        array &$leaves,
+    ): void {
         $type = $nodeRead->kind($node);
         if ($type === NodeType::Text) {
             $order[$path] = count($order);
@@ -299,8 +306,13 @@ trait RepairPlannerRules8
      * @param string $path
      * @param array<string, array<int, true>> $differences
      */
-    private static function textDifferences(NodeRead $nodeRead, array $expected, ?array $actual, string $path, array &$differences): void
-    {
+    private static function textDifferences(
+        NodeRead $nodeRead,
+        array $expected,
+        ?array $actual,
+        string $path,
+        array &$differences,
+    ): void {
         if ($nodeRead->is($expected, NodeType::Text)) {
             $at = self::firstTextDifference($nodeRead, $expected, $actual);
             if ($at !== null) {
@@ -323,10 +335,10 @@ trait RepairPlannerRules8
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $expected
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $expected
      * @param array<mixed>|null $actual
      */
-    private static function firstTextDifference(NodeRead $nodeRead, array $expected, ?array $actual): ?int
+    private static function firstTextDifference(NodeRead $nodeRead, Node|array $expected, ?array $actual): ?int
     {
         $value = $nodeRead->value($expected);
         $other = $nodeRead->is($actual, NodeType::Text) ? $nodeRead->value($actual) : '';

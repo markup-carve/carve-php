@@ -633,12 +633,12 @@ final class CompareSession
      * text (carve#6697).
      *
      * @param array{source: string, text: array<int, int>, paths: array<int, string>} $candidate
-     * @param array<string, mixed> $expected
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $expected
      * @param int $end Where the node's spelling ends in the candidate.
      * @param int $readEnd Where the read node ends.
      * @param array<string, array<int, true>> $openers
      */
-    private function noteAttachedBlock(array $candidate, array $expected, int $end, int $readEnd, array &$openers): void
+    private function noteAttachedBlock(array $candidate, Node|array $expected, int $end, int $readEnd, array &$openers): void
     {
         $owner = ($candidate['source'][$end] ?? '') === '{' ? RepairTrace::owner($candidate, $end) : null;
         $last = $owner !== null ? RepairTrace::owner($candidate, $readEnd - 1) : null;
@@ -652,7 +652,7 @@ final class CompareSession
      * @param array{source: string, text: array<int, int>, paths: array<int, string>} $text
      * @param array<string, int> $actual
      * @param array<string, array<int, true>> $openers
-     * @param array<string, mixed> $expected
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $expected
      * @param bool $lines
      * @param array<string, true> $attached Set to the keys of `$actual` whose node holds attributes.
      */
@@ -661,7 +661,7 @@ final class CompareSession
         array $text,
         array &$actual,
         array &$openers,
-        array $expected,
+        Node|array $expected,
         bool $lines,
         array &$attached = [],
     ): void {
@@ -696,9 +696,9 @@ final class CompareSession
      * @param array{source: string, text: array<int, int>, paths: array<int, string>} $text
      * @param array<string, int> $actual
      * @param array<string, array<int, true>> $openers
-     * @param array<string, mixed> $expected
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $expected
      */
-    private function noteNode(Node $node, array $text, array &$actual, array &$openers, array $expected): bool
+    private function noteNode(Node $node, array $text, array &$actual, array &$openers, Node|array $expected): bool
     {
         $pos = $this->pos($node);
         if ($pos === null) {
@@ -753,11 +753,11 @@ final class CompareSession
      * C2-W-125, case one, C2-W-088: the brace that ends the content of a braced node reads with the node's closing mark
      * as a braced opener, so the node reads on. That is a repair of the tree's own node, which reports no kind.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree
      * @param string $path
      * @param int $offset
      */
-    private function readsIntoCloser(array $tree, string $path, int $offset): bool
+    private function readsIntoCloser(Node|array $tree, string $path, int $offset): bool
     {
         $cut = strrpos($path, '/children/');
         if ($cut === false) {

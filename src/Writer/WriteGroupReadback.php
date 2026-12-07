@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -525,11 +526,11 @@ trait WriteGroupReadback
      * C2-W-002: whether the source reads back as the blocks of the tree, as carve-js `readsBack` compares a group's
      * blocks; root fields have their own reports (C2-W-011).
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree
      * @param string $source
      * @param array<string, mixed> $options
      */
-    private function readsBackAsTree(array $tree, string $source, array $options): bool
+    private function readsBackAsTree(Node|array $tree, string $source, array $options): bool
     {
         $children = $this->nodeRead->childList($tree);
         if (!isset($options['extensions']) && ($this->plainParagraph($children, $source) || $this->hasReadBack($tree, $source, $options))) {
@@ -546,11 +547,11 @@ trait WriteGroupReadback
      * Whether `readsBack()` compared this source with the print of `$tree` already. A read-back of a round spells table
      * cells in its own form, and a tree that lost line-end blanks was not compared as supplied.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree
      * @param string $source
      * @param array<string, mixed> $options
      */
-    private function hasReadBack(array $tree, string $source, array $options): bool
+    private function hasReadBack(Node|array $tree, string $source, array $options): bool
     {
         $read = $this->readPrints[$source] ?? null;
         if ($read === null || $read[2] || isset($options['scope'])) {

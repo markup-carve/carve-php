@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Inline\Chars;
 
@@ -62,7 +63,7 @@ trait InlineRules6
      * whatever its texts are escaped to: beside a word character or its own mark, with content that starts or ends with
      * its mark, a space or a joining mark, or that holds its own kind or its mark where it pairs.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param int $before
      * @param int $after The character behind the node, or -1 where it is not known.
      * @param string|null $path The path of the node's children, to look up `$braced`; null where it is not known.
@@ -72,7 +73,7 @@ trait InlineRules6
      * @return bool
      */
     public function bracedAlways(
-        array $node,
+        Node|array $node,
         int $before,
         int $after = -1,
         ?string $path = null,
@@ -387,14 +388,14 @@ trait InlineRules6
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $mark
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      *
      * @return string
      */
-    private function braced(array $node, string $mark, string $path, Context $c): string
+    private function braced(Node|array $node, string $mark, string $path, Context $c): string
     {
         $children = $this->read->childList($node);
         if ($children === []) {
@@ -422,13 +423,13 @@ trait InlineRules6
      * Content between brackets, as a span or an inline footnote (C2-W-116).
      *
      * @param string $open
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      *
      * @return string
      */
-    private function bracketed(string $open, array $node, string $path, Context $c): string
+    private function bracketed(string $open, Node|array $node, string $path, Context $c): string
     {
         $children = $this->read->childList($node);
         $afterBang = $this->spanAfterBang;
@@ -454,12 +455,12 @@ trait InlineRules6
     /**
      * Whether a span whose text starts with a caret follows a bare `!` in `$out`.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $out
      *
      * @return bool
      */
-    private function followsBareBang(array $node, string $out): bool
+    private function followsBareBang(Node|array $node, string $out): bool
     {
         if (!str_ends_with($out, '!') || !$this->leadsWithCaretText($this->read->childList($node))) {
             return false;

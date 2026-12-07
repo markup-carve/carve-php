@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
@@ -471,11 +472,11 @@ trait TextFormatRules1
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $flat
      * @param array<int, true> $tails
      */
-    protected function appendPlannedImage(array $node, string &$flat, array &$tails): bool
+    protected function appendPlannedImage(Node|array $node, string &$flat, array &$tails): bool
     {
         $image = $this->plannedImage($node);
         if ($image === null) {
@@ -492,9 +493,9 @@ trait TextFormatRules1
     /**
      * The image's written backticks take part in the same lexical runs as neighboring text, but have no text owner.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      */
-    protected function plannedImage(array $node): ?string
+    protected function plannedImage(Node|array $node): ?string
     {
         $alt = $this->read->alt($node) ?? '';
         $src = $this->read->string($node, 'src');

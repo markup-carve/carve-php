@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\LineShapes;
@@ -642,12 +643,12 @@ trait TextContextRules3
     /**
      * A span behind its own mark is braced: only a mark of its content that can open or close reaches a pair outside.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $mark
      *
      * @return bool
      */
-    private function braceHolds(array $node, string $mark): bool
+    private function braceHolds(Node|array $node, string $mark): bool
     {
         $type = $this->read->kind($node);
         if (($type !== NodeType::Emphasis || $mark !== '/') && ($type !== NodeType::Strong || $mark !== '*')) {
@@ -661,10 +662,10 @@ trait TextContextRules3
      * C2-I-047: the opening mark of a span after a space, or before a word character, cannot close a pair. A span that
      * takes its braced form whatever its escapes (C2-W-069, C2-W-070) has a braced opener, which closes nothing either.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param int $before
      */
-    private function opensOnly(array $node, int $before): bool
+    private function opensOnly(Node|array $node, int $before): bool
     {
         if (Chars::isSpace($before) || $this->inline()->bracedAlways($node, $before)) {
             return true;

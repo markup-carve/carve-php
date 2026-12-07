@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Standard;
@@ -126,11 +127,11 @@ trait BlocksRules5
     /**
      * The colon run of the source form of an extension node, or 0 where that form has none.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      *
      * @return int
      */
-    private function extensionRun(array $node): int
+    private function extensionRun(Node|array $node): int
     {
         $read = $this->w->read;
         $body = $read->sourceBody($node);
@@ -145,12 +146,12 @@ trait BlocksRules5
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      *
      * @return bool
      */
-    private function hasColonRun(array $node, string $path): bool
+    private function hasColonRun(Node|array $node, string $path): bool
     {
         $type = $this->w->read->kind($node);
         if ($type === NodeType::BlockQuote) {
@@ -279,11 +280,11 @@ trait BlocksRules5
     /**
      * C2-W-039, C2-W-120: the name of a plain div is its first class, where that class can be a name.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      *
      * @return string|null
      */
-    private function divName(array $node): ?string
+    private function divName(Node|array $node): ?string
     {
         $first = $this->w->read->classes($node)[0] ?? null;
         if ($first === null || !BraceBlock::isName($first)) {
@@ -308,12 +309,12 @@ trait BlocksRules5
     /**
      * C2-W-081: the opener of a hard-break block stands for the class, which it adds last (C2-A-068).
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      *
      * @return bool
      */
-    private function usesHardBreakOpener(array $node, string $path): bool
+    private function usesHardBreakOpener(Node|array $node, string $path): bool
     {
         $classes = $this->w->read->classes($node);
         if (end($classes) !== 'hardbreaks' || $this->w->read->has($node, 'title') || $this->w->read->has($node, 'groupLabel')) {
@@ -326,14 +327,14 @@ trait BlocksRules5
     /**
      * C2-L-034: with no fact the opener is used only when every line break in the div is a hard break.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      *
      * @return bool
      */
-    private function softBreakBelow(array $node): bool
+    private function softBreakBelow(Node|array $node): bool
     {
         foreach ($this->w->read->childList($node) as $child) {
-            if (is_array($child) && ($this->w->read->is($child, NodeType::SoftBreak) || $this->softBreakBelow($child))) {
+            if ($this->w->read->is($child, NodeType::SoftBreak) || $this->softBreakBelow($child)) {
                 return true;
             }
         }
@@ -562,13 +563,13 @@ trait BlocksRules5
      * C2-B-024: a line comment at the end of a line of a stanza is a lazy comment-only line, which its containers do not
      * own. At the top level every line is owned, so it has no spelling there.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function lazyComment(array $node, string $path, string $prefix): void
+    private function lazyComment(Node|array $node, string $path, string $prefix): void
     {
         if ($prefix === '') {
             $this->w->lose($path, 'comment', null);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TreeEquality;
 
@@ -524,13 +525,13 @@ trait RepairPlannerRules6
      * text note opener was swallowing this note. Bracketed child nodes have their own independent pair stack.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      * @param array<string, array<int, true>> $escapes
      *
      * @return array<array{string, int}>
      */
-    private static function loneNoteBrackets(NodeRead $nodeRead, array $node, string $path, array $escapes): array
+    private static function loneNoteBrackets(NodeRead $nodeRead, Node|array $node, string $path, array $escapes): array
     {
         $open = [];
         self::noteBracketWalk($nodeRead, self::childrenOf($nodeRead, $node), $path . '/children', $open);

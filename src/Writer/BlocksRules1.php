@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -192,9 +193,9 @@ trait BlocksRules1
      * paragraph there is repaired in one group with the list (carve-js `joinsGroup`).
      *
      * @param array<mixed>|null $before
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      */
-    private function joinsGroup(?array $before, array $node): bool
+    private function joinsGroup(?array $before, Node|array $node): bool
     {
         $read = $this->w->read;
 
@@ -353,11 +354,11 @@ trait BlocksRules1
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      *
      * @return bool
      */
-    private function isRegionMarker(array $node): bool
+    private function isRegionMarker(Node|array $node): bool
     {
         $marker = '/^[ \t]*#(?:region[ \t]+[A-Za-z_][A-Za-z0-9_-]*|endregion(?:[ \t]+[A-Za-z_][A-Za-z0-9_-]*)?)$/';
 
@@ -520,13 +521,13 @@ trait BlocksRules1
      * whose last block takes no lazy line, is written on the line directly after it; the opener closes it and stays
      * text (C2-B-026).
      *
-     * @param array<mixed> $before
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $before
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      *
      * @return bool
      */
-    private function directBelowContainer(array $before, array $node, string $path): bool
+    private function directBelowContainer(Node|array $before, Node|array $node, string $path): bool
     {
         $read = $this->w->read;
 
@@ -540,13 +541,13 @@ trait BlocksRules1
      * C2-W-155: a top-level paragraph that would open with a typed opener, below a list or description list whose last
      * block takes a lazy line, follows that list written one space in, so its indented first line stays outside it.
      *
-     * @param array<mixed> $before
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $before
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      *
      * @return bool
      */
-    private function indentedAbove(array $before, array $node, string $path): bool
+    private function indentedAbove(Node|array $before, Node|array $node, string $path): bool
     {
         $read = $this->w->read;
 
@@ -562,11 +563,11 @@ trait BlocksRules1
      * (C2-B-137, C2-W-005), `closed` where the line closes it (C2-B-026), or `unknown`. A caption is a label and takes
      * no unindented line (C2-B-234).
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      *
      * @return string
      */
-    private function listEnd(array $node): string
+    private function listEnd(Node|array $node): string
     {
         $read = $this->w->read;
         $type = $read->kind($node);

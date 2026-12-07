@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
@@ -175,10 +176,10 @@ trait RepairPlannerRules4
      * The bare parse can attach a first line that is a whole attribute block and report nothing, which the local write
      * escapes as a line opener (C2-W-092). A round that finds no other repair places that escape here.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      */
-    private function escapeAttributeLinesAbove(array $node, string $path): bool
+    private function escapeAttributeLinesAbove(Node|array $node, string $path): bool
     {
         $children = self::childrenOf($this->nodeRead, $node);
         $first = $children[0] ?? null;
@@ -424,9 +425,9 @@ trait RepairPlannerRules4
      * span of that `^[` keeps ordinary (C2-I-089). Escaping the bracket of that `^[` would let the caret pair open.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      */
-    public static function hasTextNoteBeforeCaretPair(NodeRead $nodeRead, array $node): bool
+    public static function hasTextNoteBeforeCaretPair(NodeRead $nodeRead, Node|array $node): bool
     {
         if (self::textNoteBeforeCaretPair($nodeRead, $node)) {
             return true;
@@ -444,9 +445,9 @@ trait RepairPlannerRules4
      * `hasTextNoteBeforeCaretPair()` for the children of `$node` only.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      */
-    private static function textNoteBeforeCaretPair(NodeRead $nodeRead, array $node): bool
+    private static function textNoteBeforeCaretPair(NodeRead $nodeRead, Node|array $node): bool
     {
         $children = self::childrenOf($nodeRead, $node);
         $prior = '';
@@ -464,9 +465,9 @@ trait RepairPlannerRules4
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      */
-    private static function holdsCaretPair(NodeRead $nodeRead, array $node): bool
+    private static function holdsCaretPair(NodeRead $nodeRead, Node|array $node): bool
     {
         $type = $nodeRead->kind($node);
         $first = self::childrenOf($nodeRead, $node)[0] ?? null;

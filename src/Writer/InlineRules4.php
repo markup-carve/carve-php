@@ -224,11 +224,11 @@ trait InlineRules4
     /**
      * The whole spelling of an inline node that is one fixed token, or null.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      *
      * @return string|null
      */
-    private function atom(array $node): ?string
+    private function atom(Node|array $node): ?string
     {
         $type = $this->read->kind($node);
         if (!$type instanceof NodeType || !isset(self::ATOM_KINDS[$type->value])) {
@@ -322,12 +322,12 @@ trait InlineRules4
      * C2-W-076: the attribute block glued to a host. C2-I-040: a span takes the block with no part. C2-I-036, C2-W-117:
      * an atom that hosts no attribute block leaves its attributes out.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      */
-    private function attributeBlock(array $node, ?NodeType $type, string $path, Context $c): string
+    private function attributeBlock(Node|array $node, ?NodeType $type, string $path, Context $c): string
     {
         if (isset(self::NO_HOSTS[$type->value ?? ''])) {
             $this->loseAtomAttributes($this->w, $node, $path);
@@ -346,10 +346,10 @@ trait InlineRules4
      * C2-W-117: reports the attributes of an atom in NO_HOSTS, which every path that writes the atom leaves out.
      *
      * @param \MarkupCarve\Carve\Writer\State $w
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      */
-    public function loseAtomAttributes(State $w, array $node, string $path): void
+    public function loseAtomAttributes(State $w, Node|array $node, string $path): void
     {
         $field = null;
         foreach (['attrs', 'lang', 'dir'] as $name) {
@@ -560,14 +560,14 @@ trait InlineRules4
     /**
      * C2-L-020: a cell text broken by continuation rows; the joining space before each fragment is the line break.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param array<int> $points
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
      *
      * @return string
      */
-    private function wrapped(array $node, array $points, Context $c, int $next): string
+    private function wrapped(Node|array $node, array $points, Context $c, int $next): string
     {
         $value = $this->read->value($node);
         $out = '';
@@ -597,10 +597,10 @@ trait InlineRules4
     /**
      * A text node has no carrier for these fields. Check every node, even behind another loss.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      */
-    private function loseTextFields(array $node, string $path): void
+    private function loseTextFields(Node|array $node, string $path): void
     {
         foreach (['dir', 'metadata'] as $field) {
             if ($this->read->has($node, $field)) {

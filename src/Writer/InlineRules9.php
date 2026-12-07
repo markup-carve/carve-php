@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -45,7 +46,7 @@ trait InlineRules9
             return $source;
         }
         $prev = $this->before;
-        $prev = is_array($prev) ? $prev : null;
+        $prev = ($prev instanceof Node || is_array($prev)) ? $prev : null;
         $prevType = $this->read->kind($prev);
         // C2-I-104: the content of a node starts with nothing before it; behind another node the reader sees a quote
         // glyph, a no-break space, a line break, or what closes a quote as a letter does (`Finisher::NODE_END`).
@@ -64,12 +65,12 @@ trait InlineRules9
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      *
      * @return string
      */
-    private function mention(array $node, string $path): string
+    private function mention(Node|array $node, string $path): string
     {
         if ($this->read->has($node, 'label')) {
             $this->w->lose($path, 'mention', 'label');
@@ -83,12 +84,12 @@ trait InlineRules9
     /**
      * C2-W-116, C2-A-216: the target in angle brackets; the email form is its text.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      *
      * @return string
      */
-    private function autolink(array $node, string $path): string
+    private function autolink(Node|array $node, string $path): string
     {
         $href = $this->read->str($node, 'href');
         if (!$this->read->has($node, 'text')) {
@@ -103,12 +104,12 @@ trait InlineRules9
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      *
      * @return string
      */
-    private function xref(array $node, string $path): string
+    private function xref(Node|array $node, string $path): string
     {
         if ($this->read->has($node, 'display')) {
             $this->w->lose($path, 'xref', 'display');
@@ -118,12 +119,12 @@ trait InlineRules9
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      *
      * @return string
      */
-    private function abbreviation(array $node, string $path): string
+    private function abbreviation(Node|array $node, string $path): string
     {
         $key = $this->read->str($node, 'key');
         // C2-W-117: without a definition of its key the word reads back as text.
@@ -137,13 +138,13 @@ trait InlineRules9
     /**
      * C2-W-059: a braced comment, or a line comment at the end of its line.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      *
      * @return string
      */
-    private function comment(array $node, string $path, Context $c): string
+    private function comment(Node|array $node, string $path, Context $c): string
     {
         $braced = $this->read->string($node, 'form') === 'braced';
         // A line comment outside a cell writes its line feeds as spaces below, so it reads back as a comment.
@@ -177,13 +178,13 @@ trait InlineRules9
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      *
      * @return string
      */
-    private function criticComment(array $node, string $path, Context $c): string
+    private function criticComment(Node|array $node, string $path, Context $c): string
     {
         $value = $this->cellValue($node, $path, $c, $this->read->value($node));
         if ($value === '') {
@@ -263,19 +264,19 @@ trait InlineRules9
                 continue;
             }
             $after = $children[$at + 1] ?? null;
-            if (!is_array($after) || !$this->read->isAny($after, $ends)) {
+            if (!$this->read->isAny($after, $ends)) {
                 $this->w->lose($path . '/children/' . $at, 'comment', null);
             }
         }
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      *
      * @return string
      */
-    private function citations(array $node, string $path): string
+    private function citations(Node|array $node, string $path): string
     {
         $this->w->lose($path, 'citation_group', null);
 

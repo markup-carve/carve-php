@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -202,7 +203,7 @@ final class LineEndBlanks
     }
 
     /**
-     * @param array<mixed> $table
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $table
      * @param array<mixed> $groups
      * @param string $slot
      * @param string $path
@@ -211,7 +212,7 @@ final class LineEndBlanks
      *
      * @return array<mixed>|null Null when nothing changed, so an unchanged part is not copied.
      */
-    private function cells(array $table, array $groups, string $slot, string $path, array $formats, array &$removed): ?array
+    private function cells(Node|array $table, array $groups, string $slot, string $path, array $formats, array &$removed): ?array
     {
         $format = $formats[$path] ?? null;
         $spans = SpanMarks::of($this->read, $table, $path) !== null;

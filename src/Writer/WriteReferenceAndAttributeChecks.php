@@ -379,13 +379,13 @@ trait WriteReferenceAndAttributeChecks
      * Keeps only the top-level blocks that hold a path of `$paths`, so the probe stays small, and renumbers the layout to
      * match. The closure maps a path of the full tree to the probe, null for a dropped block.
      *
-     * @param array<string, mixed> $probe
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $probe
      * @param array<mixed>|null $layout
      * @param array<string> $paths
      *
      * @return \Closure(string): ?string
      */
-    private function probeBlocks(array &$probe, ?array &$layout, array $paths): Closure
+    private function probeBlocks(Node|array &$probe, ?array &$layout, array $paths): Closure
     {
         $blocks = [];
         foreach ($paths as $path) {

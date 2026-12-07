@@ -63,19 +63,19 @@ trait BlocksRules2
     /**
      * Whether the paragraph `node` starts with an em dash node of source `---` and a format name (C2-B-232).
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      *
      * @return bool
      */
-    private function opensWithTypedLead(array $node): bool
+    private function opensWithTypedLead(Node|array $node): bool
     {
         $read = $this->w->read;
         $children = $read->childList($node);
         $first = $children[0] ?? null;
         $next = $children[1] ?? null;
         if (
-            !is_array($first) || !$read->is($first, NodeType::SmartPunctuation) || $read->source($first) !== '---'
-            || !is_array($next) || !$read->is($next, NodeType::Text)
+            !$read->is($first, NodeType::SmartPunctuation) || $read->source($first) !== '---'
+            || !$read->is($next, NodeType::Text)
         ) {
             return false;
         }
@@ -86,10 +86,10 @@ trait BlocksRules2
     }
 
     /**
-     * @param array<mixed> $before
-     * @param array<mixed> $after
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $before
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $after
      */
-    private function adjacentOrdered(array $before, array $after): bool
+    private function adjacentOrdered(Node|array $before, Node|array $after): bool
     {
         $read = $this->w->read;
 
@@ -231,11 +231,11 @@ trait BlocksRules2
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      *
      * @return bool
      */
-    private function isOpenContainer(array $node): bool
+    private function isOpenContainer(Node|array $node): bool
     {
         return $this->w->read->isAny($node, self::OPEN);
     }
@@ -243,9 +243,9 @@ trait BlocksRules2
     /**
      * A final fence below this container can stay open before a following comment (C2-W-123).
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      */
-    private function holdsTerminalFence(array $node): bool
+    private function holdsTerminalFence(Node|array $node): bool
     {
         return $this->isOpenContainer($node)
             || $this->w->read->isAny($node, self::KINDS_BLOCK_QUOTE_DIV_AND_4);
@@ -413,12 +413,12 @@ trait BlocksRules2
     }
 
     /**
-     * @param array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
      * @param string $prefix
      *
      * @return void
      */
-    private function snippetUseLine(array $node, string $prefix): void
+    private function snippetUseLine(Node|array $node, string $prefix): void
     {
         $this->w->emit($prefix, Syntax::spelling($this->w->read->name($node) ?? ''));
     }
@@ -452,14 +452,14 @@ trait BlocksRules2
     /**
      * C2-W-047: the attributes of a block, as one brace block on the line above it.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      * @param string $prefix
      * @param array{keys?: array<array{0: string, 1: string}>, skipClasses?: array<int>, skipKeys?: array<string>} $extra
      *
      * @return void
      */
-    private function attributeLine(array $node, string $path, string $prefix, array $extra = []): void
+    private function attributeLine(Node|array $node, string $path, string $prefix, array $extra = []): void
     {
         if ($this->w->prewritten === $path) {
             $this->w->prewritten = null;
@@ -476,12 +476,12 @@ trait BlocksRules2
     /**
      * C2-W-117: a class that holds a space, a tab or a line break has no spelling; neither has `dir`.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      *
      * @return void
      */
-    public function checkAttrs(array $node, string $path): void
+    public function checkAttrs(Node|array $node, string $path): void
     {
         $read = $this->w->read;
         $type = Kinds::name($node);
@@ -510,13 +510,13 @@ trait BlocksRules2
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $prefix
      * @param string $line
      *
      * @return void
      */
-    private function leafLine(array $node, string $prefix, string $line): void
+    private function leafLine(Node|array $node, string $prefix, string $line): void
     {
         $block = BraceBlock::of($node);
         if ($block !== '') {
@@ -588,14 +588,14 @@ trait BlocksRules2
      * C2-W-154: the first line indented by one space; directly below a list, footnote or description that ends in a
      * closed block it stays at column 0. Below a footnote that ends in a block taking lazy lines it has no spelling.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      * @param string $text
      * @param bool $attributes
      *
      * @return string
      */
-    private function metadataLeadText(array $node, string $path, string $text, bool $attributes): string
+    private function metadataLeadText(Node|array $node, string $path, string $text, bool $attributes): string
     {
         $above = $this->above;
         if ($attributes || $above === null || !$this->isOpenContainer($above)) {

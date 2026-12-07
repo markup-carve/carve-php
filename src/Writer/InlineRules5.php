@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Inline\Chars;
 
@@ -37,14 +38,14 @@ trait InlineRules5
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
      * @param mixed $before
      *
      * @return string
      */
-    private function text(array $node, Context $c, int $next, mixed $before): string
+    private function text(Node|array $node, Context $c, int $next, mixed $before): string
     {
         $value = $this->read->value($node);
         if ($c->lineStart) {
@@ -180,7 +181,7 @@ trait InlineRules5
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
@@ -188,7 +189,7 @@ trait InlineRules5
      *
      * @return string
      */
-    private function children(array $node, string $path, Context $c, int $next, string $slot = 'children'): string
+    private function children(Node|array $node, string $path, Context $c, int $next, string $slot = 'children'): string
     {
         $nodes = $this->read->nodes($node, $slot) ?? $this->read->childList($node);
         if ($slot === 'fallback' && $this->read->nodes($node, 'fallback') === null) {
@@ -309,7 +310,7 @@ trait InlineRules5
         // Each base and annotation is written as content of its own. The first base shares the paired-mark boundary
         // with a paired node immediately before the ruby; a bracket around the ruby still reaches its text (C2-W-125).
         $c->inRuby = true;
-        $beforeType = $this->read->kind(is_array($before) ? $before : null);
+        $beforeType = $this->read->kind(($before instanceof Node || is_array($before)) ? $before : null);
         foreach ($this->read->nodes($node, 'pairs') ?? [] as $k => $pair) {
             $base = $this->read->nodes($pair, 'base') ?? [];
             $annotation = $this->read->nodes($pair, 'annotation') ?? [];
@@ -317,7 +318,7 @@ trait InlineRules5
             if (
                 $k === 0 && $beforeType !== null && is_array($base[0] ?? null)
                 && $beforeType === $this->read->kind($base[0])
-                && $this->read->childList(is_array($before) ? $before : null) !== []
+                && $this->read->childList(($before instanceof Node || is_array($before)) ? $before : null) !== []
                 && isset(self::PAIRED[$beforeType->value])
             ) {
                 $c->last = ord(self::PAIRED[$beforeType->value]);

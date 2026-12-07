@@ -151,15 +151,15 @@ trait WriteCandidateAndSourceRules
     /**
      * An extension may spell its source from its layout, which a bare core write does not preserve.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      */
-    private function hasExtensionNode(array $node): bool
+    private function hasExtensionNode(Node|array $node): bool
     {
         if (in_array($this->nodeRead->kind($node), self::KINDS_BLOCK_EXTENSION_INLINE_EXTENSION, true)) {
             return true;
         }
         foreach ($this->nodeRead->childList($node) as $child) {
-            if (is_array($child) && $this->hasExtensionNode($child)) {
+            if ($this->hasExtensionNode($child)) {
                 return true;
             }
         }
@@ -197,17 +197,17 @@ trait WriteCandidateAndSourceRules
     /**
      * Whether a bracketed leaf contains a link inside another link. Its surrounding text can pair across that link.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param bool $inLink
      */
-    private function hasNestedLink(array $node, bool $inLink = false): bool
+    private function hasNestedLink(Node|array $node, bool $inLink = false): bool
     {
         $link = $this->nodeRead->is($node, NodeType::Link);
         if ($link && $inLink) {
             return true;
         }
         foreach ($this->nodeRead->childList($node) as $child) {
-            if (is_array($child) && $this->hasNestedLink($child, $inLink || $link)) {
+            if ($this->hasNestedLink($child, $inLink || $link)) {
                 return true;
             }
         }
@@ -219,9 +219,9 @@ trait WriteCandidateAndSourceRules
      * C2-I-051, C2-I-057: whether a text beside emphasis or strong holds a pair mark or a brace, which may pair with
      * the bare spelling of that span.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      */
-    private function hasPairMarkRisk(array $node): bool
+    private function hasPairMarkRisk(Node|array $node): bool
     {
         [$paired, $marked] = $this->pairMarkFacts($node);
 
@@ -229,11 +229,11 @@ trait WriteCandidateAndSourceRules
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      *
      * @return array{bool, bool} Whether the node holds emphasis or strong, and a text with `/`, `*` or `{`.
      */
-    private function pairMarkFacts(array $node): array
+    private function pairMarkFacts(Node|array $node): array
     {
         $type = $this->nodeRead->kind($node);
         if ($type === NodeType::Text) {
@@ -242,9 +242,6 @@ trait WriteCandidateAndSourceRules
         $paired = isset(self::PAIRED_CLOSERS[$type->value ?? '']);
         $marked = false;
         foreach ($this->nodeRead->childList($node) as $child) {
-            if (!is_array($child)) {
-                continue;
-            }
             [$p, $m] = $this->pairMarkFacts($child);
             $paired = $paired || $p;
             $marked = $marked || $m;
@@ -261,10 +258,10 @@ trait WriteCandidateAndSourceRules
      * it, which the local write does not decide. Inside emphasis or strong, a braced opener of either pair mark may
      * also take a closer the bare form of the pair spells (C2-I-057).
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $closers The marks of the spans around the node.
      */
-    private function hasBracedCloserRisk(array $node, string $closers = ''): bool
+    private function hasBracedCloserRisk(Node|array $node, string $closers = ''): bool
     {
         $type = $this->nodeRead->kind($node);
         if ($closers !== '' && $type === NodeType::Text) {
@@ -280,7 +277,7 @@ trait WriteCandidateAndSourceRules
             $closers .= '/*';
         }
         foreach ($this->nodeRead->childList($node) as $child) {
-            if (is_array($child) && $this->hasBracedCloserRisk($child, $closers)) {
+            if ($this->hasBracedCloserRisk($child, $closers)) {
                 return true;
             }
         }
@@ -306,9 +303,9 @@ trait WriteCandidateAndSourceRules
      * C2-W-125, case nine: the braced spelling `{_` of a span whose text starts with key characters and `=` can read
      * as an attribute block (C2-I-043), which only the plan escapes.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      */
-    private function opensAttributeKey(array $node): bool
+    private function opensAttributeKey(Node|array $node): bool
     {
         if (!in_array($this->nodeRead->kind($node), self::KINDS_UNDERLINE_EMPHASIS, true)) {
             return false;
