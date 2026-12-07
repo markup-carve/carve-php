@@ -256,14 +256,17 @@ trait WriteLossAudit
             if (!is_array($node)) {
                 continue;
             }
-            if ($this->nodeRead->is($node, NodeType::AbbreviationDef) && $this->nodeRead->string($node, 'key') !== null) {
-                $w->abbreviations[$this->nodeRead->string($node, 'key')] ??= Inline::str($node, 'expansion');
+            $type = $this->nodeRead->kind($node);
+            $key = $type === NodeType::AbbreviationDef || $type === NodeType::LinkReferenceDefinition
+                ? $this->nodeRead->string($node, 'key') : null;
+            if ($key !== null && $type === NodeType::AbbreviationDef) {
+                $w->abbreviations[$key] ??= Inline::str($node, 'expansion');
+            } elseif ($key !== null) {
+                $w->labels[$key] = true;
             }
-            if ($this->nodeRead->is($node, NodeType::LinkReferenceDefinition) && $this->nodeRead->string($node, 'key') !== null) {
-                $w->labels[$this->nodeRead->string($node, 'key')] = true;
-            }
-            if ($this->nodeRead->children($node) !== null) {
-                $this->collect($this->nodeRead->children($node), $w);
+            $children = $this->nodeRead->children($node);
+            if ($children !== null) {
+                $this->collect($children, $w);
             }
         }
     }

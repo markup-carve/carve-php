@@ -122,12 +122,11 @@ final class ReferenceHrefLosses
      */
     private static function allLinksMatch(NodeRead $nodeRead, array $node, array $definitions): bool
     {
-        if (
-            $nodeRead->is($node, NodeType::Link) && $nodeRead->string($node, 'key') !== null
-            && $nodeRead->string($node, 'href') !== null
-        ) {
-            $key = Chars::fold($nodeRead->string($node, 'key'));
-            if (!array_key_exists($key, $definitions) || $definitions[$key] !== $nodeRead->string($node, 'href')) {
+        $key = $nodeRead->is($node, NodeType::Link) ? $nodeRead->string($node, 'key') : null;
+        $href = $key !== null ? $nodeRead->string($node, 'href') : null;
+        if ($key !== null && $href !== null) {
+            $key = Chars::fold($key);
+            if (!array_key_exists($key, $definitions) || $definitions[$key] !== $href) {
                 return false;
             }
         }

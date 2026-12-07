@@ -674,10 +674,11 @@ trait WriteReferenceAndAttributeChecks
                 }
             }
         }
+        $include = $this->nodeRead->is($node, NodeType::IncludeNode);
         foreach ($node as $slot => $value) {
             if (
                 in_array($slot, ['attrs', 'metadata', 'data', 'pos', 'segments'], true)
-                || ($this->nodeRead->is($node, NodeType::IncludeNode) && $slot === 'children') || !is_array($value)
+                || ($include && $slot === 'children') || !is_array($value)
             ) {
                 continue;
             }

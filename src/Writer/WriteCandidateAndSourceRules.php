@@ -242,7 +242,7 @@ trait WriteCandidateAndSourceRules
      */
     private function pairMarkFacts(array $node): array
     {
-        $type = ($this->nodeRead->kind($node));
+        $type = $this->nodeRead->kind($node);
         if ($type === NodeType::Text) {
             return [false, strpbrk($this->nodeRead->value($node), '/*{') !== false];
         }
@@ -273,7 +273,7 @@ trait WriteCandidateAndSourceRules
      */
     private function hasBracedCloserRisk(array $node, string $closers = ''): bool
     {
-        $type = ($this->nodeRead->kind($node));
+        $type = $this->nodeRead->kind($node);
         if ($closers !== '' && $type === NodeType::Text) {
             return $this->bracedCloserInText($this->nodeRead->value($node), $closers);
         }
@@ -345,11 +345,9 @@ trait WriteCandidateAndSourceRules
             }
         }
         $pairedHere = $pairedBefore || $paired >= 2;
-        $bracketed = $bracketedBefore || in_array($this->nodeRead->kind($node), self::BRACKETED_INLINES, true);
-        if (
-            $pairedHere && !$bracketed && $this->nodeRead->is($node, NodeType::Text)
-            && $this->nodeRead->string($node, 'value') !== null && strpbrk($this->nodeRead->string($node, 'value'), '[`<{$:') !== false
-        ) {
+        $type = $this->nodeRead->kind($node);
+        $bracketed = $bracketedBefore || in_array($type, self::BRACKETED_INLINES, true);
+        if ($pairedHere && !$bracketed && $type === NodeType::Text && strpbrk($this->nodeRead->value($node), '[`<{$:') !== false) {
             return true;
         }
         foreach ($children as $child) {
