@@ -115,7 +115,11 @@ final class TypedHtmlRenderer
      */
     public ?TypedDegrade $degrade = null;
 
-    public function __construct(public readonly Options $o)
+    /**
+     * @param \MarkupCarve\Carve\Options $o
+     * @param bool $transformsRun The caller ran the registered document transforms on the view it renders.
+     */
+    public function __construct(public readonly Options $o, private readonly bool $transformsRun = false)
     {
         $this->start();
     }
@@ -245,7 +249,7 @@ final class TypedHtmlRenderer
         $o = $this->o;
 
         // An extension node meets a registration on the engine path; see TypedLeaves and TypedContainers.
-        return ($o->extensions === [] ? $o->rendered === [] : (new ClaimScan($o->extensions))->inert())
+        return ($o->extensions === [] ? $o->rendered === [] : (new ClaimScan($o->extensions, $this->transformsRun))->inert())
             && ($o->codeBlockRenderer === null || $o->typedCodeBlockRenderer !== null) && !$o->listTable
             && $o->adapter === Adapter::Generic;
     }

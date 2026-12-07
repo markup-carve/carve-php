@@ -68,7 +68,7 @@ final class ReadonlyTransforms
             : $options->toInternalFor(['parse', 'resolve', 'render']);
         $host?->apply($this->opts);
         $all = $this->transforms($transforms);
-        $renderer = new TypedHtmlRenderer($this->opts);
+        $renderer = new TypedHtmlRenderer($this->opts, true);
         if ($all === null || !$renderer->supports() || $this->opts->headingShift !== 0 || $this->opts->includeResolver !== null) {
             return null;
         }
@@ -127,7 +127,7 @@ final class ReadonlyTransforms
      */
     private function parsed(string $source, ?OwnLines &$ownLines): ?Document
     {
-        $parse = new TypedParse($this->opts);
+        $parse = new TypedParse($this->opts, true);
         if ($this->tooLong($source) || !$parse->takes($source)) {
             return null;
         }

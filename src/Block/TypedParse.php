@@ -24,7 +24,11 @@ use MarkupCarve\Carve\Writer\ReadbackScope;
  */
 final readonly class TypedParse
 {
-    public function __construct(private Options $options)
+    /**
+     * @param \MarkupCarve\Carve\Options $options
+     * @param bool $transformsRun The caller runs the registered document transforms on the parse itself.
+     */
+    public function __construct(private Options $options, private bool $transformsRun = false)
     {
     }
 
@@ -36,7 +40,7 @@ final readonly class TypedParse
     public function takes(?string $source = null): bool
     {
         $extensions = $this->options->extensions;
-        $unclaimed = $extensions === [] || ($source !== null && (new ClaimScan($extensions))->unclaimed($source));
+        $unclaimed = $extensions === [] || ($source !== null && (new ClaimScan($extensions, $this->transformsRun))->unclaimed($source));
 
         return $unclaimed && ($extensions === [] || $this->options->includeResolver === null);
     }
