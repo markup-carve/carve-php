@@ -38,6 +38,7 @@ final class TypedSources
      * @param bool $includes
      * @param bool $snippets False only when the parse saw no snippet definition or use.
      * @param array<string, string> $includeSources The text of each expanded include file, by id.
+     * @param array<string>|null $rendered See ParseOrigin.
      */
     public static function remember(
         Document $doc,
@@ -46,9 +47,10 @@ final class TypedSources
         bool $includes = false,
         bool $snippets = true,
         array $includeSources = [],
+        ?array $rendered = null,
     ): void {
         self::$sources ??= new WeakMap();
-        self::$sources[$doc] = new ParseOrigin($source, $headingIds, $includes, $snippets, $includeSources);
+        self::$sources[$doc] = new ParseOrigin($source, $headingIds, $includes, $snippets, $includeSources, $rendered);
     }
 
     /**
@@ -94,12 +96,23 @@ final class TypedSources
     /**
      * The readonly form of an engine tree; with a source its positions carry lines and columns and it is remembered,
      * with the heading id mode of a parse whose includes the readonly renderer can write.
+     *
+     * @param \MarkupCarve\Carve\Node $doc
+     * @param string|null $source
+     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds|null $headingIds
+     * @param bool $snippets
+     * @param array<string>|null $rendered The extensions with a renderer the parse resolved with (ParseOrigin).
      */
-    public static function typed(Node $doc, ?string $source, ?HeadingIds $headingIds = null, bool $snippets = true): Document
-    {
+    public static function typed(
+        Node $doc,
+        ?string $source,
+        ?HeadingIds $headingIds = null,
+        bool $snippets = true,
+        ?array $rendered = null,
+    ): Document {
         $typed = TypedTree::fromInternal($doc, $source);
         if ($source !== null) {
-            self::remember($typed, $source, $headingIds, $headingIds !== null, $snippets);
+            self::remember($typed, $source, $headingIds, $headingIds !== null, $snippets, rendered: $rendered);
             self::$engineTrees ??= new WeakMap();
             self::$engineTrees[$typed] = Engine::rememberSource($doc, $source);
         }

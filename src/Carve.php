@@ -718,7 +718,7 @@ final class Carve
         }
         $parsed = Engine::parseWithDiagnostics($source, $options ?? []);
         // Expanded includes are all the readonly renderer needs the engine parse for; it writes them itself.
-        $readable = $opts->extensions === [] && !str_contains($source, "\0") && mb_check_encoding($source, 'UTF-8');
+        $readable = !str_contains($source, "\0") && mb_check_encoding($source, 'UTF-8');
 
         return new ParseResult(
             TypedSources::typed(
@@ -728,6 +728,7 @@ final class Carve
                 // A definition reads `{$` and a use `{{`; a definition only an included file holds leaves its uses
                 // to the engine path.
                 str_contains($source, '{$') || str_contains($source, '{{'),
+                $opts->extensions === [] ? null : array_keys($opts->rendered),
             ),
             $parsed->diagnostics,
             $parsed->suppressedDiagnostics,

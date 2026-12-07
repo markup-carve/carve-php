@@ -1,0 +1,119 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Html;
+
+use Closure;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\RenderHost;
+use MarkupCarve\Carve\Generated\Option\Renderers;
+use MarkupCarve\Carve\Generated\Option\StandardRenderer;
+use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
+use MarkupCarve\Carve\Json\TypedSources;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+
+/**
+ * carve-php#6658 (stage X1c): the readonly renderer writes the extension nodes of a `parse()` tree through their
+ * registered renderers (C2-X-033, C2-X-034) or their fallback (C2-X-035), with the bytes of the engine path.
+ */
+final class TypedExtensionRenderTest extends TestCase
+{
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function documents(): array
+    {
+        return [
+            'tabs with generated ids' => [
+                "{.tabs}\n:::: tabs\n::: tab \"One\"\nfirst\n:::\n::: tab \"Two\"\nsecond\n:::\n::::\n\n{#tabs-1}\nTaken.\n",
+                'carve.tabs',
+            ],
+            'details with an authored id' => [
+                "{#d}\n::: details \"More\"\nBody *here*.\n:::\n\nAfter.[^n]\n\n[^n]: Later.\n",
+                'carve.details',
+            ],
+            'inline spoiler with attributes' => ["A :spoiler[secret]{#s .x lang=de} word.\n", 'carve.spoiler'],
+            'wiki link' => ["See :wiki[Main Page#intro|the page].\n", 'carve.wiki'],
+            'math fence' => ["``` math\nx^2\n```\n", 'carve.mathBlock'],
+            'code group' => ["::: code-group\n``` js [a.js]\nx\n```\n``` php [b.php]\ny\n```\n:::\n", 'carve.codeGroup'],
+        ];
+    }
+
+    #[DataProvider('documents')]
+    public function testTheReadonlyRendererWritesTheEngineBytes(string $source, string $name): void
+    {
+        $options = new Options(extensions: [$name], renderers: new Renderers([$name => new StandardRenderer()]));
+        $doc = Carve::parse($source, new Options(extensions: [$name]));
+        $html = (new ReadonlyHtml())->of($doc, $options, false);
+
+        self::assertNotNull($html);
+        self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
+    }
+
+    /**
+     * The parse numbered the note in the fallback; the render with the renderer numbers the one in the body, so the
+     * tree takes the engine path, which resolves it again.
+     */
+    public function testANoteInAnExtensionTakesTheEnginePath(): void
+    {
+        $options = new Options(extensions: ['carve.details'], renderers: new Renderers(['carve.details' => new StandardRenderer()]));
+        $doc = Carve::parse("::: details \"More\"\nBody ^[a note] here.\n:::\n", new Options(extensions: ['carve.details']));
+
+        self::assertNull((new ReadonlyHtml())->of($doc, $options, false));
+        self::assertSame(Engine::render(TypedSources::input($doc), $options), Carve::render($doc, $options));
+    }
+
+    public function testAFailingRendererWritesTheFallback(): void
+    {
+        $definition = self::definition(static function (): string {
+            throw new RuntimeException('down');
+        });
+        $options = new Options(extensions: [$definition]);
+        $doc = Carve::parse("A :shop[x *y*] b.\n", $options);
+
+        self::assertSame('<p>A x <strong>y</strong> b.</p>', (new ReadonlyHtml())->of($doc, $options, false));
+        self::assertNull((new ReadonlyHtml())->of($doc, $options, true));
+    }
+
+    public function testARendererReadsTheHostHelpers(): void
+    {
+        $definition = self::definition(static function (TypedNode $node, RenderHost $host): string {
+            assert($node instanceof InlineExtension);
+
+            return '<b' . $host->attributes($node, false) . ' data-id="' . ($host->nextId)('shop') . '">'
+                . ($host->inlines)($node->fallback ?? []) . '|' . ($host->plainText)($node->fallback ?? []) . '</b>';
+        });
+        $options = new Options(extensions: [$definition]);
+        $doc = Carve::parse("{#shop-1}\nA :shop[x *y*]{.c} b.\n", $options);
+        $html = (new ReadonlyHtml())->of($doc, $options, false);
+
+        self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
+        self::assertSame('<p id="shop-1">A <b class="c" data-id="shop-2">x <strong>y</strong>|x y</b> b.</p>', $html);
+    }
+
+    private static function definition(Closure $render): ExtensionDefinition
+    {
+        return new ExtensionDefinition(
+            'shop.item',
+            '1',
+            matcher: ['form' => 'inline', 'name' => 'shop'],
+            transform: static function (Claim $claim): ?InlineExtension {
+                $core = $claim->typedNode();
+
+                return $core instanceof InlineExtension
+                    ? new InlineExtension([], 'shop.item', '1', fallback: $core->children)
+                    : null;
+            },
+            renderer: $render,
+        );
+    }
+}

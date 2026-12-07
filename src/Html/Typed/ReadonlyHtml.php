@@ -4,21 +4,38 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\Caption;
+use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
+use MarkupCarve\Carve\Ast\Generated\CitationGroup;
+use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\FigureGroup;
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
+use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\Math;
+use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\Xref;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Diagnostics\Cap;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\CoreLayout;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Include\TypedIncludeFallback;
 use MarkupCarve\Carve\InputError;
+use MarkupCarve\Carve\Json\ParseOrigin;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Carve\RenderResult;
+use WeakMap;
 
 /**
  * The HTML of an unchanged `parse()` result whose heading ids the options resolve alike, read from its readonly nodes,
@@ -45,7 +62,7 @@ final class ReadonlyHtml
         }
         $opts = $this->options($options, $host);
 
-        return $this->resolvedAlike($opts, $origin->headingIds)
+        return $this->resolvedAlike($opts, $origin, $input)
             ? (new TypedHtmlRenderer($opts))->render($input, $origin->includes, $lossless, snippets: $origin->snippets) : null;
     }
 
@@ -74,7 +91,7 @@ final class ReadonlyHtml
     private function rendered(Document $input, Options $opts, bool $diagnostics): ?RenderResult
     {
         $origin = TypedSources::origin($input);
-        if ($origin?->headingIds === null || !$this->resolvedAlike($opts, $origin->headingIds)) {
+        if ($origin === null || !$this->resolvedAlike($opts, $origin, $input)) {
             return null;
         }
         $out = (new TypedHtmlRenderer($opts))->renderLogged($input, $origin->includes, $diagnostics, snippets: $origin->snippets);
@@ -201,9 +218,57 @@ final class ReadonlyHtml
      * Whether the render options resolve a `parse()` result as its parse did: the same heading ids, and the default
      * `symbols`, which a parse does not read, so caption numbers stay (C2-H-150, C2-B-208).
      */
-    private function resolvedAlike(Options $opts, HeadingIds $parsed): bool
+    private function resolvedAlike(Options $opts, ParseOrigin $parsed, Document $doc): bool
     {
-        return $opts->headingIds === $parsed && $opts->symbols === [];
+        if ($parsed->headingIds === null || $opts->headingIds !== $parsed->headingIds || $opts->symbols !== []) {
+            return false;
+        }
+        if ($parsed->rendered === null) {
+            return true;
+        }
+        $rendered = array_keys($opts->rendered);
+        sort($rendered);
+        $own = $parsed->rendered;
+        sort($own);
+
+        return $rendered === $own || !$this->resolvesInExtensions($doc);
+    }
+
+    /**
+     * Whether an extension node holds a node whose resolved id, number or target depends on the view the resolve
+     * walked (C2-X-032): the parse walked every extension node through its fallback.
+     */
+    private function resolvesInExtensions(Document $doc): bool
+    {
+        $inside = new WeakMap();
+        try {
+            foreach ((new NodeWalker($doc))->walk() as $node) {
+                if (isset($inside[$node]) || !$node instanceof BlockExtension && !$node instanceof InlineExtension) {
+                    continue;
+                }
+                foreach ((new NodeWalker($node))->walk() as $kid) {
+                    $inside[$kid] = true;
+                    if ($this->resolved($kid)) {
+                        return true;
+                    }
+                }
+            }
+        } catch (InvalidArgumentException) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * The kinds `Resolver::listNode()` numbers, keys or records, as their view decides.
+     */
+    private function resolved(object $node): bool
+    {
+        return $node instanceof Heading || $node instanceof Caption || $node instanceof CaptionNumber
+            || $node instanceof FootnoteRef || $node instanceof InlineFootnote || $node instanceof CitationGroup
+            || $node instanceof Xref || $node instanceof FigureGroup || $node instanceof Table || $node instanceof Comment
+            || $node instanceof Math && $node->numberPrefix !== null || $node instanceof Image && $node->longDescription !== null;
     }
 
     private function options(?TypedOptions $options, ?PhpRender $host): Options

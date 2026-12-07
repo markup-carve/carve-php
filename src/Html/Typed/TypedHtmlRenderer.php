@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Html\Typed;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Comment;
@@ -134,6 +135,8 @@ final class TypedHtmlRenderer
         $this->degrade = null;
         $this->aw = new AttrWriter($this->o, $this->log);
         $this->inline = new TypedInlineRenderer($this->o, $this->aw, $this->log, $this->resolution);
+        $this->inline->extensionRenderer = $this->o->extensions === [] && $this->o->rendered === []
+            ? null : new TypedExtensionRenderer($this, $this->inline, $this->aw, $this->log);
         $this->figures = new TypedFigures($this, $this->inline, $this->aw);
         $this->tables = new TypedTableRenderer($this, $this->figures, $this->inline, $this->aw);
         $this->tasks = new TypedTaskItems($this, $this->inline, $this->aw);
@@ -435,6 +438,7 @@ final class TypedHtmlRenderer
             $node instanceof RawBlock => $this->rawBlock($node, $depth),
             $node instanceof LineBlock => $this->containers->lineBlock($node, $depth),
             $node instanceof LeafExtension => $this->containers->leafExtension($node, $depth),
+            $node instanceof BlockExtension => ($this->inline->extensionRenderer ?? throw new UnsupportedNode())->block($node, $depth),
             $node instanceof FigureGroup => $this->figures->figureGroup($node, $depth),
             $node instanceof IncludeNode => $this->includes->block($node, $depth),
             $node instanceof LinkReferenceDefinition, $node instanceof Comment, $node instanceof Footnote,

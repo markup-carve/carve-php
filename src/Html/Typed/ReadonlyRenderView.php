@@ -49,7 +49,10 @@ final class ReadonlyRenderView
     {
         $opts = $this->options($options, $host);
         $origin = TypedSources::origin($input);
-        if ($origin?->headingIds === null || $opts->headingIds !== $origin->headingIds || !$this->takes($opts) || $opts->symbols !== []) {
+        if (
+            $origin?->headingIds === null || $origin->rendered !== null || $opts->headingIds !== $origin->headingIds
+            || !$this->takes($opts) || $opts->symbols !== []
+        ) {
             return null;
         }
 
