@@ -15,7 +15,7 @@ final class ReferenceHrefLoss7218Test extends TestCase
     {
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'srcByteLength' => 0,
             'children' => [
                 [

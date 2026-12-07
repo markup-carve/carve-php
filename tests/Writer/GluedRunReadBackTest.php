@@ -63,7 +63,7 @@ final class GluedRunReadBackTest extends TestCase
     #[DataProvider('cases')]
     public function testEveryTakenNodeIsReported(array $children, string $source, array $losses): void
     {
-        $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
         $result = Carve::writeWithDiagnostics(Opts::doc($tree));
         $found = array_map(
             static fn ($d): string => $d->code . ' ' . str_replace('/children/0/children/', '', (string)$d->path),

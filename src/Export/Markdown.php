@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export;
 
 use Closure;
+use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
@@ -2088,7 +2089,7 @@ final class Markdown
         $bodyless = clone $node;
         $bodyless->children = [];
         $document = new Node('document', [$bodyless]);
-        $document->f['astVersion'] = '2.0';
+        $document->f['astVersion'] = AstVersion::CURRENT;
         try {
             $source = Engine::write($document);
         } catch (Throwable) {

@@ -25,8 +25,6 @@ final class TreeChangeSummary
      */
     private array $changes = [];
 
-    private bool $identity;
-
     /**
      * @var \WeakMap<\stdClass, string>
      */
@@ -49,7 +47,6 @@ final class TreeChangeSummary
     {
         $this->values = new SummaryValues();
         $this->semanticTree = new SemanticTree();
-        $this->identity = $this->declaresIdentity($before) && $this->declaresIdentity($after);
         $this->signatures = new WeakMap();
     }
 
@@ -66,22 +63,6 @@ final class TreeChangeSummary
         usort($changes, fn (TreeChange $a, TreeChange $b): int => $this->values->pathOrder($a->path, $b->path, $this->after));
 
         return $changes;
-    }
-
-    private function declaresIdentity(stdClass $tree): bool
-    {
-        $extensions = $this->values->get($tree, 'extensions');
-        foreach (is_array($extensions) ? $extensions : [] as $extension) {
-            if (
-                $extension instanceof stdClass
-                && ($extension->name ?? null) === 'carve.identity'
-                && ($extension->version ?? null) === '1'
-            ) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**
@@ -154,12 +135,10 @@ final class TreeChangeSummary
      */
     private function hostId(stdClass|array|string|float|int|bool|null $value): ?string
     {
-        if (!$this->identity || !$value instanceof stdClass) {
+        if (!$value instanceof stdClass) {
             return null;
         }
-        $data = $value->data ?? null;
-        $identity = $data instanceof stdClass ? ($data->{'carve.identity'} ?? null) : null;
-        $id = $identity instanceof stdClass ? ($identity->id ?? null) : null;
+        $id = is_string($value->type ?? null) ? ($value->id ?? null) : null;
 
         return is_string($id) ? $id : null;
     }

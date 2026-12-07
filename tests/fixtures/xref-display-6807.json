@@ -12,7 +12,7 @@
       "kind": "render",
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "paragraph",
@@ -90,7 +90,7 @@
       "kind": "render",
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "paragraph",
@@ -168,7 +168,7 @@
       "kind": "render",
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "paragraph",
@@ -246,7 +246,7 @@
       "kind": "render",
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "heading",
@@ -302,7 +302,7 @@
       "kind": "render",
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "heading",
@@ -358,7 +358,7 @@
       "kind": "render",
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "paragraph",
@@ -436,7 +436,7 @@
       "kind": "render",
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "paragraph",
@@ -512,7 +512,7 @@
       "kind": "render",
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "figure_group",
@@ -612,7 +612,7 @@
       "kind": "render",
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "figure_group",
@@ -705,7 +705,7 @@
       "id": "later-caption-mark",
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "paragraph",
@@ -786,7 +786,7 @@
       "kind": "render",
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "paragraph",
@@ -857,7 +857,7 @@
       "id": "claimed-fence-panel",
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "extensions": [
           {
             "name": "ex.box",
@@ -965,7 +965,7 @@
       "kind": "render",
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "paragraph",
@@ -1043,7 +1043,7 @@
       "kind": "render",
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "figure_group",
@@ -1148,7 +1148,7 @@
       "kind": "render",
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "paragraph",
@@ -1227,7 +1227,7 @@
       "kind": "render",
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "paragraph",
@@ -1305,7 +1305,7 @@
       "kind": "render",
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "paragraph",
@@ -1387,7 +1387,7 @@
       "kind": "render",
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "paragraph",
@@ -1468,7 +1468,7 @@
       "kind": "render",
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "paragraph",
@@ -1551,7 +1551,7 @@
       "kind": "render",
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "paragraph",
@@ -1633,7 +1633,7 @@
       "kind": "render",
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "paragraph",

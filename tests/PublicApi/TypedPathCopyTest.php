@@ -15,7 +15,7 @@ final class TypedPathCopyTest extends TestCase
 {
     public function testNestedChildReplacementLeavesTheOriginalTreeUntouched(): void
     {
-        $original = new Document([new Paragraph([new Text('old')])], '2.0');
+        $original = new Document([new Paragraph([new Text('old')])], '3.0');
         $paragraph = $original->children[0];
         self::assertInstanceOf(Paragraph::class, $paragraph);
         $changed = $original->withChild(0, $paragraph->withChild(0, new Text('new')));
@@ -34,7 +34,7 @@ final class TypedPathCopyTest extends TestCase
 
     public function testChildReplacementRefusesAnAbsentIndex(): void
     {
-        $document = new Document([new Paragraph([new Text('old')])], '2.0');
+        $document = new Document([new Paragraph([new Text('old')])], '3.0');
 
         $this->expectException(OutOfBoundsException::class);
         $document->withChild(1, new Paragraph([new Text('new')]));

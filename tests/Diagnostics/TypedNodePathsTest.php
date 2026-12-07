@@ -80,7 +80,7 @@ final class TypedNodePathsTest extends TestCase
         $sibling = new Text('early', pos: new Position(1, 1, 1, 6, 0, 5));
         $paragraph = new Paragraph([$sibling, $outside], pos: new Position(1, 1, 1, 6, 0, 5));
         $other = new Paragraph([new Text('x', pos: new Position(3, 3, 1, 2, 10, 11))], pos: new Position(3, 3, 1, 2, 10, 11));
-        $root = new Document([$paragraph, $other], '2.0', pos: new Position(1, 5, 1, 5, 0, 44));
+        $root = new Document([$paragraph, $other], '3.0', pos: new Position(1, 5, 1, 5, 0, 44));
 
         $paths = (new TypedNodePaths())->collect($root, [$outside, $other]);
 
@@ -104,7 +104,7 @@ final class TypedNodePathsTest extends TestCase
                 new Paragraph([$positioned], pos: new Position(1, 1, 1, 4, 0, 3)),
                 new Paragraph([$loose], pos: new Position(9, 9, 1, 2, 90, 91)),
             ],
-            '2.0',
+            '3.0',
             pos: new Position(1, 9, 1, 2, 0, 91),
         );
         $targets = [$positioned, $loose];

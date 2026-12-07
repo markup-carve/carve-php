@@ -72,7 +72,7 @@ final class InlineDirUnspellableTest extends TestCase
         $span = ['type' => 'span', 'dir' => 'rtl', 'children' => [['type' => 'text', 'value' => 'x']]];
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'extensions' => [['name' => 'ex.box', 'version' => '1', 'required' => false, 'slots' => ['s']]],
             'children' => [
                 [

@@ -84,7 +84,7 @@ final class Candidate3Test extends TestCase
 
     public function testC2H009DirectionIsWrittenBesideTheLanguage(): void
     {
-        $json = '{"type":"document","astVersion":"2.0","children":['
+        $json = '{"type":"document","astVersion":"3.0","children":['
             . '{"type":"paragraph","dir":"rtl","children":[{"type":"text","value":"x"}]},'
             . '{"type":"paragraph","lang":"ar","dir":"rtl","attrs":{"keyValues":[["dir","ltr"],["k","v"]]},'
             . '"children":[{"type":"emphasis","dir":"ltr","children":[{"type":"text","value":"y"}]}]}]}';
@@ -94,7 +94,7 @@ final class Candidate3Test extends TestCase
 
     public function testC2H013DirectionInATightItemKeepsItsParagraph(): void
     {
-        $json = '{"type":"document","astVersion":"2.0","children":[{"type":"list","marker":{"kind":"bullet","char":"-"},'
+        $json = '{"type":"document","astVersion":"3.0","children":[{"type":"list","marker":{"kind":"bullet","char":"-"},'
             . '"spacing":"tight","children":[{"type":"list_item","children":['
             . '{"type":"paragraph","dir":"rtl","children":[{"type":"text","value":"x"}]}]}]}]}';
         $html = HtmlRenderer::render(TreeReader::read($json), Options::from([]));
@@ -107,7 +107,7 @@ final class Candidate3Test extends TestCase
         $list = '{"type":"list","marker":{"kind":"bullet","char":"-"},"spacing":"tight","children":[{"type":"list_item","children":['
             . sprintf($p, 'a') . ']}]}';
         $cell = '{"type":"table_cell","header":false,"children":[%s]}';
-        $json = '{"type":"document","astVersion":"2.0","children":[{"type":"table","columns":[{"type":"table_column"},'
+        $json = '{"type":"document","astVersion":"3.0","children":[{"type":"table","columns":[{"type":"table_column"},'
             . '{"type":"table_column"},{"type":"table_column"}],"children":[{"type":"table_body","children":[{"type":"table_row",'
             . '"children":['
             . sprintf($cell, $list . ',' . sprintf($p, 'b')) . ',' . sprintf($cell, sprintf($p, 'c')) . ','
@@ -128,7 +128,7 @@ final class Candidate3Test extends TestCase
     #[DataProvider('notAKey')]
     public function testC2A035ReaderRefusesAKeyThatIsNoKey(string $key): void
     {
-        $json = '{"type":"document","astVersion":"2.0","children":[{"type":"paragraph","attrs":{"keyValues":[['
+        $json = '{"type":"document","astVersion":"3.0","children":[{"type":"paragraph","attrs":{"keyValues":[['
             . json_encode($key) . ',"1"]]},"children":[{"type":"text","value":"x"}]}]}';
         $this->expectException(TreeError::class);
         TreeReader::read($json);

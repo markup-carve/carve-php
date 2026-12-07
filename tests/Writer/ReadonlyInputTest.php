@@ -78,10 +78,10 @@ class ReadonlyInputTest extends TestCase
     {
         $document = new Document(
             children: [new Paragraph(children: [new Text(value: 'a')], attrs: new Attributes(id: 'x'))],
-            astVersion: '2.0',
+            astVersion: '3.0',
         );
         $metadata = Carve::decodeTree(
-            '{"type":"document","astVersion":"2.0","metadata":{"fields":{"a":{"kind":"number","value":1}}},'
+            '{"type":"document","astVersion":"3.0","metadata":{"fields":{"a":{"kind":"number","value":1}}},'
             . '"children":[{"type":"paragraph","children":[{"type":"text","value":"b"}]}]}',
         );
 

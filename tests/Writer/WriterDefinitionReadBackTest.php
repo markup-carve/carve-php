@@ -56,7 +56,7 @@ final class WriterDefinitionReadBackTest extends TestCase
     public function testDefinitionReadBack(array $definition, string $line, array $expected): void
     {
         $tree = [
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'type' => 'document',
             'children' => [
                 ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'plain z']]],

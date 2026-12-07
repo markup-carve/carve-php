@@ -79,22 +79,22 @@ final class ApiSchemaTest extends TestCase
     public function testConstructionChecksKindsBoundsAndPositions(): void
     {
         $position = new Position(1, 1, 1, 3, 0, 2);
-        $tree = new Document([], '2.0', pos: $position);
+        $tree = new Document([], '3.0', pos: $position);
         self::assertSame($position, $tree->pos);
 
         foreach (
             [
                 fn (): Heading => new Heading([], 0),
                 fn (): Heading => new Heading([new Paragraph([])], 1),
-                fn (): Document => new Document([], '3.0'),
+                fn (): Document => new Document([], '4.0'),
                 fn (): Position => new Position(0, 1, 1, 1, 0, 0),
                 fn (): Attributes => new Attributes(),
                 fn (): NodeSlots => new NodeSlots([]),
-                fn (): NodeSlots => new NodeSlots(['body' => [new Document([], '2.0')]]),
+                fn (): NodeSlots => new NodeSlots(['body' => [new Document([], '3.0')]]),
                 fn (): IncludeNodeOptions => new IncludeNodeOptions(cols: []),
                 fn (): IncludeNodeOptions => new IncludeNodeOptions(shift: 1000000000),
                 fn (): IncludeNodeOptions => new IncludeNodeOptions(code: '<'),
-                fn (): Document => new Document([new SnippetUse('x', 'inline')], '2.0'),
+                fn (): Document => new Document([new SnippetUse('x', 'inline')], '3.0'),
                 fn (): Paragraph => new Paragraph([new SnippetUse('x', 'block')]),
                 fn (): InlineExtension => new InlineExtension([], 'x', slots: new NodeSlots(['body' => [new Paragraph([])]])),
                 fn (): Attributes => new Attributes(keyValues: [[17]]),
@@ -166,7 +166,7 @@ final class ApiSchemaTest extends TestCase
     public function testWithMethodsCopyOnlyTheEditedPath(): void
     {
         $heading = new Heading([new Text('one')], 1);
-        $document = new Document([$heading], '2.0');
+        $document = new Document([$heading], '3.0');
         $changed = $document->withChildren([$heading->withLevel(2)]);
 
         self::assertNotSame($document, $changed);
@@ -230,7 +230,7 @@ final class ApiSchemaTest extends TestCase
     private function sampleString(array $shape, string $field): string
     {
         if ($field === 'astVersion') {
-            return '2.0';
+            return '3.0';
         }
         if ($field === 'name' && isset($shape['pattern'])) {
             $regex = '~' . str_replace('~', '\\~', $shape['pattern']) . '~uD';

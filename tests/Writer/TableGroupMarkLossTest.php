@@ -44,7 +44,7 @@ final class TableGroupMarkLossTest extends TestCase
     {
         return [
 
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'type' => 'document',
             'children' => [
                 ['type' => 'table', 'columns' => $columns, 'children' => $groups],

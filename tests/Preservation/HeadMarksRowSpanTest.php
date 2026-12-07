@@ -86,7 +86,7 @@ final class HeadMarksRowSpanTest extends TestCase
 
         return Carve::decodeTree(json_encode([
             'type' => 'document',
-            'astVersion' => '2.0', 'children' => [
+            'astVersion' => '3.0', 'children' => [
                 [
                     'type' => 'table',
                     'columns' => array_fill(0, $width, ['type' => 'table_column']),

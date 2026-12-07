@@ -26,7 +26,7 @@ final class EmptyCaption7345Test extends TestCase
 
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'code_block',

@@ -77,7 +77,7 @@ final class TreeGateTest extends TestCase
     {
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'extensions' => [['name' => 'org.example.case', 'version' => '1', 'required' => false, 'slots' => []]],
             'children' => [
                 [

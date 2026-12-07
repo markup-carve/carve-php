@@ -20,7 +20,7 @@ final class Candidate4Test extends TestCase
     /**
      * @var string
      */
-    private const DOC = '{"type":"document","astVersion":"2.0",%s"children":[%s]}';
+    private const DOC = '{"type":"document","astVersion":"3.0",%s"children":[%s]}';
 
     /**
      * @var string

@@ -47,7 +47,7 @@ final class BlankLineSoftBreakTest extends TestCase
     #[DataProvider('cases')]
     public function testASoftBreakThatDoesNotReadBackIsReported(array $children, string $source, array $losses): void
     {
-        $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame($source, $result->source);
         $this->assertSame($losses, array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics));
@@ -61,12 +61,12 @@ final class BlankLineSoftBreakTest extends TestCase
         $text = static fn (string $v): array => ['type' => 'text', 'value' => $v];
         $soft = ['type' => 'soft_break'];
         $heading = ['type' => 'heading', 'level' => 1, 'children' => [$text('a'), $soft, $soft, $text('b')]];
-        $result = Writer::writeWithDiagnostics(['type' => 'document', 'astVersion' => '2.0', 'children' => [$heading]]);
+        $result = Writer::writeWithDiagnostics(['type' => 'document', 'astVersion' => '3.0', 'children' => [$heading]]);
         $this->assertSame("= a\n\n  b\n", $result->source);
         $this->assertSame(['/children/0/children/2'], array_map(static fn ($d): ?string => $d->path, $result->diagnostics));
         $line = ['type' => 'line', 'children' => [$text('a'), $soft, $soft, $text('b')]];
         $block = ['type' => 'line_block', 'children' => [$line]];
-        $result = Writer::writeWithDiagnostics(['type' => 'document', 'astVersion' => '2.0', 'children' => [$block]]);
+        $result = Writer::writeWithDiagnostics(['type' => 'document', 'astVersion' => '3.0', 'children' => [$block]]);
         $this->assertSame(['/children/0/children/0/children/2'], array_map(static fn ($d): ?string => $d->path, $result->diagnostics));
     }
 
@@ -78,7 +78,7 @@ final class BlankLineSoftBreakTest extends TestCase
         $tree = [
 
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
 

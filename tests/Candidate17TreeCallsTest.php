@@ -19,7 +19,7 @@ final class Candidate17TreeCallsTest extends TestCase
     public function testCanonicalNumberSpellings(): void
     {
         $document = new Node('document', []);
-        $document->f['astVersion'] = '2.0';
+        $document->f['astVersion'] = '3.0';
         $document->f['props'] = ['b' => 1e-7, 'a' => 1e-6, 'c' => 1e21, 'd' => -0.0];
 
         self::assertStringContainsString(

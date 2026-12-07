@@ -66,7 +66,7 @@ final class GluedBacktickChainTest extends TestCase
     #[DataProvider('cases')]
     public function testEveryLostNodeOfTheRunIsReported(array $children, string $source, array $losses): void
     {
-        $result = Engine::writeWithDiagnostics(['type' => 'document', 'astVersion' => '2.0', 'children' => $children]);
+        $result = Engine::writeWithDiagnostics(['type' => 'document', 'astVersion' => '3.0', 'children' => $children]);
         $found = array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics);
         sort($found);
         $this->assertSame($source, $result->source);
@@ -92,7 +92,7 @@ final class GluedBacktickChainTest extends TestCase
             ],
         ];
 
-        $result = Engine::writeWithDiagnostics(['type' => 'document', 'astVersion' => '2.0', 'children' => $children]);
+        $result = Engine::writeWithDiagnostics(['type' => 'document', 'astVersion' => '3.0', 'children' => $children]);
         $found = array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics);
 
         $this->assertSame("`aa``` ` ``{=html}\n", $result->source);

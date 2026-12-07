@@ -86,7 +86,7 @@ final class SpanMarksAndPairsTest extends TestCase
         $tree = [
 
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
 
@@ -137,7 +137,7 @@ final class SpanMarksAndPairsTest extends TestCase
         $table = static fn (int $columns, array $rows): array => [
 
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'table',
@@ -202,7 +202,7 @@ final class SpanMarksAndPairsTest extends TestCase
         $tree = [
 
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => $value]]],
             ],
@@ -219,7 +219,7 @@ final class SpanMarksAndPairsTest extends TestCase
         $tree = [
 
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
 

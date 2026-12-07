@@ -75,11 +75,11 @@ final class TypedTreeOperationsTest extends TestCase
      */
     public static function payloads(): array
     {
-        $out = ['empty document data' => [new Document([], '2.0', data: new DocumentData([]))]];
+        $out = ['empty document data' => [new Document([], '3.0', data: new DocumentData([]))]];
         foreach (['{}', '{"a":{}}', '[{}]', '[]', '{"a":[{"b":{}}]}'] as $json) {
-            $out['document data ' . $json] = [new Document([], '2.0', data: new DocumentData(['x.y' => new JsonValue($json)]))];
+            $out['document data ' . $json] = [new Document([], '3.0', data: new DocumentData(['x.y' => new JsonValue($json)]))];
             $out['node data ' . $json] = [
-                new Document([new Paragraph([new Text('t', data: new NodeData(['x.y' => new JsonValue($json)]))])], '2.0'),
+                new Document([new Paragraph([new Text('t', data: new NodeData(['x.y' => new JsonValue($json)]))])], '3.0'),
             ];
         }
 

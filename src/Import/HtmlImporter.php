@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import;
 
 use Closure;
 use JsonException;
+use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\NodeWalker;
@@ -215,7 +216,7 @@ final class HtmlImporter
         $context->joinedValues = [];
         gc_collect_cycles();
         HeapPages::release(self::FREED);
-        $document = ['type' => 'document', 'astVersion' => '2.0', 'children' => $children];
+        $document = ['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $children];
         if ($context->rootLang !== null) {
             $document['lang'] = $context->rootLang;
         }
@@ -242,7 +243,7 @@ final class HtmlImporter
         // The arrays and the tree are never held together: the tree is read from the JSON text alone.
         $json = self::encode($document);
         self::assess($assess, $json, $diagnostics);
-        unset($document);
+        unset($document, $context, $sourceForms, $definitions, $html);
         $tree = null;
         if ($checksTree) {
             // Return the pages the arrays held, so the tree's nodes can take them.
@@ -785,7 +786,7 @@ final class HtmlImporter
         if ($context->referenceAttrs->recorded()) {
             $context->referenceAttrs->strip($probe);
         }
-        $probe = self::read(['type' => 'document', 'astVersion' => '2.0', 'children' => $probe]);
+        $probe = self::read(['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $probe]);
         $resolution = (new TypedViewResolver(Options::from([]), wholeTree: true))->resolve($probe);
         $found = [];
         foreach ((new NodeWalker($probe))->walk() as $node) {

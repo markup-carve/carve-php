@@ -254,7 +254,7 @@ final class WriterClausesTest extends TestCase
                 ['type' => 'text', 'value' => ' b'],
             ],
         ];
-        $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [$paragraph]];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [$paragraph]];
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame([], $result->codes());
         $read = WriterTree::of(Engine::parse($result->source));
@@ -373,6 +373,6 @@ final class WriterClausesTest extends TestCase
      */
     private static function doc(array $children): array
     {
-        return ['type' => 'document', 'astVersion' => '2.0', 'children' => $children];
+        return ['type' => 'document', 'astVersion' => '3.0', 'children' => $children];
     }
 }

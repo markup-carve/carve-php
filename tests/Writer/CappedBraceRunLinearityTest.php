@@ -39,6 +39,6 @@ final class CappedBraceRunLinearityTest extends TestCase
             $children[] = ['type' => 'text', 'value' => '{=x} '];
         }
 
-        return ['type' => 'document', 'astVersion' => '2.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
+        return ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
     }
 }

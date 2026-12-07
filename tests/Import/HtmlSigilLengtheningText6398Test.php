@@ -63,7 +63,7 @@ final class HtmlSigilLengtheningText6398Test extends TestCase
     {
         $result = Carve::writeWithDiagnostics(Opts::doc([
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [['type' => 'paragraph', 'children' => $inlines]],
         ]));
 

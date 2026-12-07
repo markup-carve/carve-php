@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Json;
 
+use MarkupCarve\Carve\Ast\AstVersion;
+
 /**
  * The AST envelope JSON of a document in the encoder's array form: the document with its AST version and extension
  * declarations lifted beside it.
@@ -19,7 +21,7 @@ final readonly class Envelope
      */
     public function json(array $document): string
     {
-        $envelope = ['astVersion' => $document['astVersion'] ?? '2.0', 'document' => $document];
+        $envelope = ['astVersion' => $document['astVersion'] ?? AstVersion::CURRENT, 'document' => $document];
         if (isset($document['extensions'])) {
             $envelope['extensions'] = $document['extensions'];
         }

@@ -20,7 +20,7 @@ final class ReadonlyTreeReadTest extends TestCase
     /**
      * @var string
      */
-    private const EXTENSION_TREE = '{"type":"document","astVersion":"2.0","children":[{"type":"block_extension",'
+    private const EXTENSION_TREE = '{"type":"document","astVersion":"3.0","children":[{"type":"block_extension",'
         . '"name":"org.example.chart","version":"1","children":[],'
         . '"slots":{"b":[{"type":"paragraph","children":[{"type":"text","value":"B"}]}],'
         . '"a":[{"type":"paragraph","children":[{"type":"text","value":"A"}]}]},'
@@ -29,7 +29,7 @@ final class ReadonlyTreeReadTest extends TestCase
 
     public function testNulInATextValueReadsAsReplacementCharacter(): void
     {
-        $json = '{"type":"document","astVersion":"2.0","children":[{"type":"paragraph","children":'
+        $json = '{"type":"document","astVersion":"3.0","children":[{"type":"paragraph","children":'
             . '[{"type":"text","value":"a\u0000b"}]}]}';
 
         $this->assertStringContainsString('"value":"a' . "\u{FFFD}" . 'b"', Carve::encodeTree(Carve::decodeTree($json)));
@@ -37,7 +37,7 @@ final class ReadonlyTreeReadTest extends TestCase
 
     public function testNulInAnAttributeIsKept(): void
     {
-        $json = '{"type":"document","astVersion":"2.0","children":[{"type":"paragraph","attrs":{"id":"i\u0000d"},'
+        $json = '{"type":"document","astVersion":"3.0","children":[{"type":"paragraph","attrs":{"id":"i\u0000d"},'
             . '"children":[{"type":"text","value":"ab"}]}]}';
 
         $this->assertStringContainsString('"id":"i\u0000d"', Carve::encodeTree(Carve::decodeTree($json)));
@@ -45,7 +45,7 @@ final class ReadonlyTreeReadTest extends TestCase
 
     public function testNulInAPositionFileIsKept(): void
     {
-        $json = '{"type":"document","astVersion":"2.0","children":[{"type":"paragraph","children":[{"type":"text",'
+        $json = '{"type":"document","astVersion":"3.0","children":[{"type":"paragraph","children":[{"type":"text",'
             . '"value":"ab","pos":{"startLine":1,"endLine":1,"startColumn":1,"endColumn":3,"startOffset":0,'
             . '"endOffset":2,"file":"a\u0000.crv"}}]}]}';
 
@@ -63,7 +63,7 @@ final class ReadonlyTreeReadTest extends TestCase
         ];
         $json = (string)json_encode([
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'srcByteLength' => 1,
             'children' => [$paragraph(600000), $paragraph(600000), $paragraph(10)],
         ]);
@@ -81,7 +81,7 @@ final class ReadonlyTreeReadTest extends TestCase
 
     public function testAPatchWhoseResultIsNoTreeIsRefusedAsAPatchError(): void
     {
-        $tree = Carve::decodeTree('{"type":"document","astVersion":"2.0","children":[]}');
+        $tree = Carve::decodeTree('{"type":"document","astVersion":"3.0","children":[]}');
 
         $this->expectException(PatchError::class);
         $this->expectExceptionMessage('the result is no tree');
@@ -90,7 +90,7 @@ final class ReadonlyTreeReadTest extends TestCase
 
     public function testAPatchedTextValueReadsLikeADecodedOne(): void
     {
-        $tree = Carve::decodeTree('{"type":"document","astVersion":"2.0","children":[{"type":"paragraph","children":'
+        $tree = Carve::decodeTree('{"type":"document","astVersion":"3.0","children":[{"type":"paragraph","children":'
             . '[{"type":"text","value":"ab"}]}]}');
 
         $patched = Carve::applyPatch($tree, [['op' => 'replace', 'path' => '/children/0/children/0/value', 'value' => "c\0"]]);
@@ -101,7 +101,7 @@ final class ReadonlyTreeReadTest extends TestCase
     public function testValidateTreeOfJsonRefusesWhatDecodeTreeRefuses(): void
     {
         $this->expectException(TreeError::class);
-        Carve::validateTree('{"type":"document","astVersion":"3.0","children":[]}');
+        Carve::validateTree('{"type":"document","astVersion":"4.0","children":[]}');
     }
 
     public function testValidateLayoutOrdersSlotsByTheReadonlyTreesDeclaration(): void

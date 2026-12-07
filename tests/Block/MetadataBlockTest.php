@@ -90,7 +90,7 @@ final class MetadataBlockTest extends TestCase
     {
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'x']]],
                 [
@@ -186,7 +186,7 @@ final class MetadataBlockTest extends TestCase
     {
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'list',
@@ -262,7 +262,7 @@ final class MetadataBlockTest extends TestCase
                 ],
             ],
         ];
-        $result = Carve::writeWithDiagnostics(Opts::doc(['type' => 'document', 'astVersion' => '2.0', 'children' => $children]));
+        $result = Carve::writeWithDiagnostics(Opts::doc(['type' => 'document', 'astVersion' => '3.0', 'children' => $children]));
 
         self::assertSame(
             $lost ? [['structure-unspellable', '/children/2']] : [],
@@ -331,7 +331,7 @@ final class MetadataBlockTest extends TestCase
         $first = json_decode(Carve::toJson($above), true, 512, JSON_THROW_ON_ERROR);
         $rest = json_decode(Carve::toJson(" - b\n\n ---yaml\nk: v\n---\n"), true, 512, JSON_THROW_ON_ERROR);
         $children = array_merge($first['children'], $rest['children']);
-        $result = Carve::writeWithDiagnostics(Opts::doc(['type' => 'document', 'astVersion' => '2.0', 'children' => $children]));
+        $result = Carve::writeWithDiagnostics(Opts::doc(['type' => 'document', 'astVersion' => '3.0', 'children' => $children]));
         $diagnostics = array_map(static fn ($d): array => [$d->code, $d->path], $result->diagnostics);
         if ($written === null) {
             self::assertStringContainsString("\n- b\n", $result->source);
@@ -444,7 +444,7 @@ final class MetadataBlockTest extends TestCase
             $tree = json_decode(Carve::toJson($fragment), true, 512, JSON_THROW_ON_ERROR);
             $children = array_merge($children, $tree['children']);
         }
-        $result = Carve::writeWithDiagnostics(Opts::doc(['type' => 'document', 'astVersion' => '2.0', 'children' => $children]));
+        $result = Carve::writeWithDiagnostics(Opts::doc(['type' => 'document', 'astVersion' => '3.0', 'children' => $children]));
 
         self::assertSame($written, $result->source);
         self::assertSame(

@@ -144,7 +144,7 @@ final class SuppliedTreeReadBackTest extends TestCase
      */
     private static function document(array $children): array
     {
-        return ['type' => 'document', 'astVersion' => '2.0', 'children' => $children];
+        return ['type' => 'document', 'astVersion' => '3.0', 'children' => $children];
     }
 
     /**

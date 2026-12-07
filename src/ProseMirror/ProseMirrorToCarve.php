@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ProseMirror;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
@@ -324,7 +325,7 @@ final class ProseMirrorToCarve
             $index = Kit::carveOf($pm)['$index'] ?? null;
             $origins[] = is_int($index) ? $index : null;
         }
-        $tree = ['type' => 'document', 'astVersion' => '2.0'];
+        $tree = ['type' => 'document', 'astVersion' => AstVersion::CURRENT];
         foreach (Kit::treeFields(Kit::carveOf($doc)) as $key => $value) {
             $tree[$key] = $value;
         }

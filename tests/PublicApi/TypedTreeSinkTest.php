@@ -45,7 +45,7 @@ final class TypedTreeSinkTest extends TestCase
         (new BlockParser($sink))->parse($source);
 
         self::assertNotNull($sink->root);
-        self::assertSame('2.0', $sink->root->astVersion);
+        self::assertSame('3.0', $sink->root->astVersion);
         self::assertCount(2, $sink->root->children);
         self::assertInstanceOf(ThematicBreak::class, $sink->root->children[0]);
         self::assertInstanceOf(ThematicBreak::class, $sink->root->children[1]);

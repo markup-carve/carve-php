@@ -114,12 +114,10 @@ final class MergeSourcePatchCasesTest extends TestCase
         $source = "a\n\nb\n";
         $parsed = Carve::parseWithLayout($source);
         $json = json_decode(Carve::encodeTree($parsed->tree));
-        $json->extensions = [(object)['name' => 'carve.identity', 'version' => '1', 'required' => false, 'slots' => []]];
-        $json->children[1]->data = (object)['carve.identity' => (object)['id' => 'p-1']];
+        $json->children[1]->id = 'p-1';
         $tree = Carve::decodeTree((string)json_encode($json));
         $target = json_decode(Carve::encodeTree(Carve::parse("A\n\nb\n")));
-        $target->extensions = $json->extensions;
-        $target->children[1]->data = $json->children[1]->data;
+        $target->children[1]->id = $json->children[1]->id;
         $removePositions = static function (mixed $value) use (&$removePositions): mixed {
             if (is_array($value)) {
                 return array_map($removePositions, $value);

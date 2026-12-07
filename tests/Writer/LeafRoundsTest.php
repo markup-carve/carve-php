@@ -67,6 +67,6 @@ final class LeafRoundsTest extends TestCase
      */
     private static function paragraph(array $inlines): array
     {
-        return ['astVersion' => '2.0', 'type' => 'document', 'children' => [['type' => 'paragraph', 'children' => $inlines]]];
+        return ['astVersion' => '3.0', 'type' => 'document', 'children' => [['type' => 'paragraph', 'children' => $inlines]]];
     }
 }

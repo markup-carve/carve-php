@@ -108,7 +108,7 @@ final class TreeChangeSummaryTest extends TestCase
         $heading = json_decode(Carve::encodeTree(Carve::parse("# b\n")))->children[0];
         $after = TreeFixture::edited($before, static function (stdClass $tree) use ($heading): void {
             $tree->children = array_reverse($tree->children);
-            $heading->data = (object)['carve.identity' => (object)['id' => 'p1']];
+            $heading->id = 'p1';
             $tree->children[0] = $heading;
         });
         $this->assertContains(
@@ -171,9 +171,13 @@ final class TreeChangeSummaryTest extends TestCase
         );
     }
 
-    public function testAnIncompatibleIdentityDeclarationGivesNoMoves(): void
+    public function testAuthoredAttrsIdGivesNoMoves(): void
     {
-        $before = TreeFixture::identified("a\n\nb\n", '2');
+        $before = TreeFixture::tree("a\n\nb\n", static function (stdClass $tree): void {
+            foreach ($tree->children as $index => $node) {
+                $node->attrs = (object)['id' => 'p' . $index];
+            }
+        });
         $after = TreeFixture::edited($before, static function (stdClass $tree): void {
             $tree->children = array_reverse($tree->children);
             foreach ($tree->children as $node) {
@@ -248,8 +252,7 @@ final class TreeChangeSummaryTest extends TestCase
     public function testAnIdentityBoundCrossParentMoveKeepsItsFieldEdit(): void
     {
         $before = TreeFixture::tree("> a\n\n> b\n", static function (stdClass $tree): void {
-            $tree->extensions = [(object)['name' => 'carve.identity', 'version' => '1', 'required' => false, 'slots' => []]];
-            $tree->children[0]->children[0]->data = (object)['carve.identity' => (object)['id' => 'moved']];
+            $tree->children[0]->children[0]->id = 'moved';
         });
         $after = TreeFixture::edited($before, static function (stdClass $tree): void {
             $child = array_shift($tree->children[0]->children);
@@ -276,9 +279,8 @@ final class TreeChangeSummaryTest extends TestCase
     public function testACrossParentMoveWhenTheParentsSwapPlaces(): void
     {
         $before = TreeFixture::tree("> a\n\n> b\n", static function (stdClass $tree): void {
-            $tree->extensions = [(object)['name' => 'carve.identity', 'version' => '1', 'required' => false, 'slots' => []]];
-            $tree->children[0]->data = (object)['carve.identity' => (object)['id' => 'q0']];
-            $tree->children[1]->data = (object)['carve.identity' => (object)['id' => 'q1']];
+            $tree->children[0]->id = 'q0';
+            $tree->children[1]->id = 'q1';
         });
         $after = TreeFixture::edited($before, static function (stdClass $tree): void {
             [$q0, $q1] = $tree->children;

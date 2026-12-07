@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Json\TreeReader;
@@ -175,7 +176,7 @@ final class ImportResult
             'hasUnallowedLoss' => false,
         ];
         $tree = $data['tree'];
-        $this->tree = $tree instanceof Document ? $tree : new Document([], '2.0');
+        $this->tree = $tree instanceof Document ? $tree : new Document([], AstVersion::CURRENT);
         // A payload of a result serialized before `__serialize()` holds the undecoded JSON as a private field.
         $json = $data["\0" . self::class . "\0documentJson"] ?? null;
         $treeArray = $data['treeArray'] ?? $data['document']

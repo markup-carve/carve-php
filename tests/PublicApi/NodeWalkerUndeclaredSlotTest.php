@@ -30,7 +30,7 @@ final class NodeWalkerUndeclaredSlotTest extends TestCase
         );
         $document = new Document(
             children: [$extension],
-            astVersion: '2.0',
+            astVersion: '3.0',
             extensions: [new DocumentExtensionsItem('example.card', false, '1', ['declared'])],
         );
 

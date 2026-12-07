@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
@@ -382,7 +383,7 @@ final class TypedClaims
      */
     private function written(array $blocks): string
     {
-        $tree = json_decode(Carve::encodeTree(new Document(array_values($blocks), '2.0')), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::encodeTree(new Document(array_values($blocks), AstVersion::CURRENT)), true, 512, JSON_THROW_ON_ERROR);
         $children = is_array($tree) ? $tree['children'] ?? [] : [];
 
         return Writer::writeBlocks(is_array($children) ? $children : [], ['linkKeys' => $this->linkKeys]);

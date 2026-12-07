@@ -61,6 +61,7 @@ final class ReadonlyInput
      * @param \MarkupCarve\Carve\Html\Typed\TypedViewOverlay|null $overlay The nodes a render view writes in place of
      *   nodes of the tree.
      * @param bool $positions Keep each `pos`; `format()` writes from a tree without them.
+     * @param bool $nodeIds Keep each node `id`; the writer ignores them (C2-A-228).
      */
     public function __construct(
         private bool $jsonObjects = false,
@@ -68,6 +69,7 @@ final class ReadonlyInput
         private bool $readBack = false,
         private ?TypedViewOverlay $overlay = null,
         private bool $positions = true,
+        private bool $nodeIds = true,
     ) {
     }
 
@@ -135,7 +137,7 @@ final class ReadonlyInput
         $children = $withChildren && is_array($fields['children'] ?? null) ? $this->list($fields['children']) : null;
         $out = ['type' => $this->kinds ? $node->type() : $node->type()->value];
         foreach ($fields as $key => $item) {
-            if ($item === null || $key === 'children' || $key === 'pos') {
+            if ($item === null || $key === 'children' || $key === 'pos' || ($key === 'id' && !$this->nodeIds)) {
                 continue;
             }
             $value = is_string($item) || is_int($item) || is_bool($item) ? $item
