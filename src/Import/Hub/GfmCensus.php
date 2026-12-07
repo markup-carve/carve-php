@@ -4,9 +4,16 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use MarkupCarve\Carve\Ast\Generated\Autolink;
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
+use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Json\TreeReader;
+
 /**
- * The node counts and destinations of an imported tree for `GfmAssessmentFinish`. Counts are read off the encoded tree;
- * the tree is decoded only when a destination or a writer loss path has to be read.
+ * The node counts and destinations of an imported tree for `GfmAssessmentFinish`.
+ * Writer loss paths are looked up in the encoded tree because diagnostics use JSON pointers.
  *
  * @internal
  */
@@ -33,26 +40,38 @@ final class GfmCensus
 
     public function count(string $type): int
     {
-        return $this->counts[$type] ??= substr_count($this->json, '"type":"' . $type . '"');
+        $this->scan();
+
+        return $this->counts[$type] ?? 0;
     }
 
     public function destinations(string $key): int
     {
-        if ($this->destinations === null) {
-            $this->destinations = [];
-            $pending = [$this->tree()];
-            while ($pending !== []) {
-                $node = array_pop($pending);
-                $this->record($node);
-                foreach ($node as $value) {
-                    if (is_array($value)) {
-                        $pending[] = $value;
-                    }
-                }
-            }
-        }
+        $this->scan();
 
         return $this->destinations[$key] ?? 0;
+    }
+
+    private function scan(): void
+    {
+        if ($this->destinations !== null) {
+            return;
+        }
+        $this->destinations = [];
+        foreach ((new NodeWalker(TreeReader::document($this->json)))->walk() as $node) {
+            $type = $node->type()->value;
+            $this->counts[$type] = ($this->counts[$type] ?? 0) + 1;
+            $url = match (true) {
+                $node instanceof Link, $node instanceof Autolink => $node->href,
+                $node instanceof Image => $node->src,
+                $node instanceof FootnoteRef => $node->key,
+                default => null,
+            };
+            if ($url !== null) {
+                $key = ($node instanceof Autolink ? 'link' : $type) . "\0" . $url;
+                $this->destinations[$key] = ($this->destinations[$key] ?? 0) + 1;
+            }
+        }
     }
 
     /**
@@ -93,24 +112,6 @@ final class GfmCensus
         }
 
         return $this->tree;
-    }
-
-    /**
-     * @param array<mixed> $node
-     */
-    private function record(array $node): void
-    {
-        $type = $node['type'] ?? null;
-        $url = match ($type) {
-            'link', 'autolink' => $node['href'] ?? null,
-            'image' => $node['src'] ?? null,
-            'footnote_ref' => $node['key'] ?? null,
-            default => null,
-        };
-        if (is_string($type) && is_string($url)) {
-            $key = ($type === 'autolink' ? 'link' : $type) . "\0" . $url;
-            $this->destinations[$key] = ($this->destinations[$key] ?? 0) + 1;
-        }
     }
 
     private function typeAt(string $path): ?string
