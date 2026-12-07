@@ -8,7 +8,10 @@ use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\TypedClaimFallback;
+use MarkupCarve\Carve\Generated\Option\Renderers;
+use MarkupCarve\Carve\Generated\Option\StandardRenderer;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Json\TypedSources;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -43,6 +46,16 @@ final class TypedClaimPassTest extends TestCase
 
         self::assertSame(Carve::encodeTree(TypedSources::typed($engine->tree, $source)), Carve::encodeTree($typed->tree));
         self::assertSame([], $typed->diagnostics);
+    }
+
+    #[DataProvider('claimed')]
+    public function testARenderOfSourceTakesTheTypedClaimPass(string $source, string $name): void
+    {
+        $options = new Options(extensions: [$name], renderers: new Renderers([$name => new StandardRenderer()]));
+        $html = (new ReadonlyHtml())->ofSource($source, $options, false);
+
+        self::assertNotNull($html);
+        self::assertSame(Engine::render($source, $options), $html->html);
     }
 
     /**
