@@ -1254,7 +1254,7 @@ final class Text
         if (!$c->inLineBlock) {
             $escaped += self::fenceLineTicks($flat, $owners);
         }
-        $linkTicks = new LinkTickPlan($c, $flat, $runs, $owners);
+        $linkTicks = new LinkTickPlan($c, $runs, $owners);
         $lineEscape = $linkTicks->lineEscape();
         if ($lineEscape !== null) {
             $escaped[$lineEscape] = true;

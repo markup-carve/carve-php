@@ -13,13 +13,11 @@ final class LinkTickPlan
 {
     /**
      * @param \MarkupCarve\Carve\Writer\Context $context
-     * @param string $flat
      * @param list<array{int, int}> $runs
      * @param array<int, array{string, int}> $owners
      */
     public function __construct(
         private readonly Context $context,
-        private readonly string $flat,
         private readonly array $runs,
         private readonly array $owners,
     ) {
@@ -55,8 +53,7 @@ final class LinkTickPlan
         }
         [$start, $length] = $this->runs[0] ?? [-1, 0];
         if (
-            $start < 0 || ($start > 0 && ($this->flat[$start - 1] ?? '') !== "\n")
-            || $length < 3 || !isset($this->owners[$start + 1])
+            $start < 0 || $length < 3 || !isset($this->owners[$start + 1])
         ) {
             return null;
         }
