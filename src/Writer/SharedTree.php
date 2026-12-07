@@ -42,7 +42,9 @@ final class SharedTree
         $parts = [];
         foreach (array_keys($node) as $name) {
             $field = &$node[$name];
-            if (is_array($field) && ($field['type'] ?? null) instanceof NodeType) {
+            if ($field instanceof NodeType) {
+                $parts[] = [$name, 'kind', $field->value];
+            } elseif (is_array($field) && ($field['type'] ?? null) instanceof NodeType) {
                 $parts[] = [$name, 'node', self::visit($field, $seen)];
             } elseif (
                 is_array($field) && array_is_list($field) && is_array($field[0] ?? null)

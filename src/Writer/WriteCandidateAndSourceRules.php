@@ -242,7 +242,7 @@ trait WriteCandidateAndSourceRules
      */
     private function pairMarkFacts(array $node): array
     {
-        $type = Kinds::of($node);
+        $type = (($node['type'] ?? null) instanceof NodeType ? $node['type'] : null);
         if ($type === NodeType::Text) {
             return [false, is_string($node['value'] ?? null) && strpbrk($node['value'], '/*{') !== false];
         }
@@ -273,16 +273,9 @@ trait WriteCandidateAndSourceRules
      */
     private function hasBracedCloserRisk(array $node, string $closers = ''): bool
     {
-        $type = Kinds::of($node);
+        $type = (($node['type'] ?? null) instanceof NodeType ? $node['type'] : null);
         if ($closers !== '' && $type === NodeType::Text) {
-            $value = is_string($node['value'] ?? null) ? $node['value'] : '';
-            for ($at = strpos($value, '{'); $at !== false; $at = strpos($value, '{', $at + 1)) {
-                if ($at + 1 < strlen($value) && str_contains($closers, $value[$at + 1])) {
-                    return true;
-                }
-            }
-
-            return false;
+            return self::bracedCloserInText(is_string($node['value'] ?? null) ? $node['value'] : '', $closers);
         }
         if ($this->opensAttributeKey($node)) {
             return true;
@@ -295,6 +288,20 @@ trait WriteCandidateAndSourceRules
         }
         foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
             if (is_array($child) && $this->hasBracedCloserRisk($child, $closers)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether a brace in the text is followed by one of the closers of the spans around it.
+     */
+    private static function bracedCloserInText(string $value, string $closers): bool
+    {
+        for ($at = strpos($value, '{'); $at !== false; $at = strpos($value, '{', $at + 1)) {
+            if ($at + 1 < strlen($value) && str_contains($closers, $value[$at + 1])) {
                 return true;
             }
         }

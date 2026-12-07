@@ -649,7 +649,7 @@ trait TextContextRules3
      */
     private function braceHolds(array $node, string $mark): bool
     {
-        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        $type = $node['type'] ?? null;
         if (($type !== NodeType::Emphasis || $mark !== '/') && ($type !== NodeType::Strong || $mark !== '*')) {
             return true;
         }

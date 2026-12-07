@@ -192,7 +192,7 @@ final class ExtensionSource
      */
     private static function divName(array $node): ?string
     {
-        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        $type = $node['type'] ?? null;
         if ($type === NodeType::Admonition || $type === NodeType::Directive) {
             return Inline::str($node, 'kind');
         }

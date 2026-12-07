@@ -80,7 +80,7 @@ trait BlocksRules3
      */
     private static function vanishes(array $child): bool
     {
-        $type = ($child['type'] ?? null) instanceof NodeType ? $child['type'] : null;
+        $type = $child['type'] ?? null;
         $value = $child['value'] ?? null;
 
         return $type === NodeType::SoftBreak || $type === NodeType::HardBreak

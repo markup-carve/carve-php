@@ -96,7 +96,7 @@ final class BlankLines
             if (!is_array($node)) {
                 continue;
             }
-            $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+            $type = $node['type'] ?? null;
             if ($type === NodeType::SoftBreak) {
                 $at = $path . '/' . $i;
                 if ($this->blank) {

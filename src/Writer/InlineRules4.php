@@ -15,6 +15,22 @@ use MarkupCarve\Carve\Snippet\Syntax;
 trait InlineRules4
 {
     /**
+     * The kinds `atom()` spells, so a node of any other kind skips its arms.
+     *
+     * @var array<string, true>
+     */
+    private const ATOM_KINDS = [
+        NodeType::Symbol->value => true,
+        NodeType::Tag->value => true,
+        NodeType::Mention->value => true,
+        NodeType::SnippetUse->value => true,
+        NodeType::NonBreakingSpace->value => true,
+        NodeType::SmartPunctuation->value => true,
+        NodeType::Abbreviation->value => true,
+        NodeType::CaptionNumber->value => true,
+    ];
+
+    /**
      * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
     private const KINDS_CODE_MATH = [NodeType::Code, NodeType::Math];
@@ -141,7 +157,7 @@ trait InlineRules4
      */
     public static function first(array $node, Context $c): int
     {
-        $type = Kinds::of($node);
+        $type = (($node['type'] ?? null) instanceof NodeType ? $node['type'] : null);
         if ($type === NodeType::Ruby) {
             return self::firstRuby($node, $c);
         }
@@ -152,11 +168,21 @@ trait InlineRules4
             // C2-W-080: below a hard-break opener the break behind written text is the bare line ending; the line
             // start belongs to the node before it.
             NodeType::HardBreak => $c->bareBreaks ? "\n" : '\\',
-            NodeType::Comment => ($node['form'] ?? '') === 'braced' ? '{' : ' ',
+            NodeType::Comment => self::commentOpener($node),
             default => self::FIRST[$type->value ?? ''] ?? '{',
         };
 
         return $text === '' ? -1 : Chars::at($text, 0);
+    }
+
+    /**
+     * The first character a comment writes: its brace, or the space before `//`.
+     *
+     * @param array<mixed> $node
+     */
+    private static function commentOpener(array $node): string
+    {
+        return ($node['form'] ?? '') === 'braced' ? '{' : ' ';
     }
 
     /**
@@ -213,7 +239,12 @@ trait InlineRules4
      */
     private static function atom(array $node): ?string
     {
-        return match ($node['type'] ?? null) {
+        $type = $node['type'] ?? null;
+        if (!$type instanceof NodeType || !isset(self::ATOM_KINDS[$type->value])) {
+            return null;
+        }
+
+        return match ($type) {
             NodeType::Symbol => ':' . self::str($node, 'name') . ':',
             NodeType::Tag => '#' . self::str($node, 'name'),
             NodeType::Mention => '@' . self::str($node, 'target'),
@@ -257,7 +288,7 @@ trait InlineRules4
      */
     private function node(array $node, string $path, Context $c, int $next, mixed $before): string
     {
-        $type = Kinds::of($node);
+        $type = (($node['type'] ?? null) instanceof NodeType ? $node['type'] : null);
         if ($type === NodeType::Text) {
             if (array_key_exists('dir', $node) || array_key_exists('metadata', $node)) {
                 $this->loseTextFields($node, $path);
@@ -279,6 +310,21 @@ trait InlineRules4
             return $out;
         }
 
+        return $this->ownNode($node, $type, $path, $c, $next, $before);
+    }
+
+    /**
+     * A node other than text: its own spelling with its attribute block, or its children when it has none.
+     *
+     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
+     * @param string $path
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $next
+     * @param mixed $before
+     */
+    private function ownNode(array $node, ?NodeType $type, string $path, Context $c, int $next, mixed $before): string
+    {
         $name = $type->value ?? self::str($node, 'type');
         $out = $this->own($node, $type, $path, $c, $next, $before);
         // A traced write reports no losses, and a kind or pair round reported these in the first write of the leaf.

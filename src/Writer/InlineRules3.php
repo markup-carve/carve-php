@@ -101,14 +101,11 @@ trait InlineRules3
         $after = is_array($following) ? $first ?? self::first($following, $c) : $next;
         // C2-W-069, left to right: of two glued spans of one kind, the later one takes the braced form. An empty span
         // writes nothing, so nothing glues to it.
-        $type = Kinds::of($node);
+        $type = (($node['type'] ?? null) instanceof NodeType ? $node['type'] : null);
         if ($type === NodeType::Text) {
             $c->lineTail = $this->followingLineTail($following);
         }
-        if (
-            isset(self::PAIRED[$type->value ?? '']) && $followingType === $type && is_array($following)
-            && ($following['children'] ?? []) !== []
-        ) {
+        if ($followingType === $type && self::gluesSpan($type, $following)) {
             $after = 0x7B;
         }
         $retry = $type === NodeType::Text && isset(self::PAIRED[$followingType->value ?? ''])
@@ -130,6 +127,17 @@ trait InlineRules3
         $redo = $snapshot === null ? null : [strlen($out), strlen($part), $snapshot];
 
         return $part;
+    }
+
+    /**
+     * Whether `$following`, of the same kind as the node before it, is a non-empty span the node glues to.
+     *
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
+     * @param mixed $following
+     */
+    private static function gluesSpan(?NodeType $type, mixed $following): bool
+    {
+        return isset(self::PAIRED[$type->value ?? '']) && is_array($following) && ($following['children'] ?? []) !== [];
     }
 
     /**

@@ -14,6 +14,28 @@ use MarkupCarve\Carve\Snippet\Syntax;
 trait BlocksRules2
 {
     /**
+     * The kinds `leafBlock()` writes.
+     *
+     * @var array<string, true>
+     */
+    private const LEAF_KINDS = [
+        NodeType::Paragraph->value => true,
+        NodeType::Heading->value => true,
+        NodeType::ThematicBreak->value => true,
+        NodeType::CodeBlock->value => true,
+        NodeType::RawBlock->value => true,
+        NodeType::Comment->value => true,
+        NodeType::Frontmatter->value => true,
+        NodeType::IncludeNode->value => true,
+        NodeType::LinkReferenceDefinition->value => true,
+        NodeType::AbbreviationDef->value => true,
+        NodeType::SnippetDefinition->value => true,
+        NodeType::SnippetUse->value => true,
+        NodeType::DefinitionTerm->value => true,
+        NodeType::Table->value => true,
+    ];
+
+    /**
      * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
     private const KINDS_PARAGRAPH_HEADING_DEFINITION_TERM_TABLE = [
@@ -241,7 +263,7 @@ trait BlocksRules2
             }
             $at = $last;
         }
-        $type = ($at['type'] ?? null) instanceof NodeType ? $at['type'] : null;
+        $type = $at['type'] ?? null;
 
         return $type === NodeType::CodeBlock || $type === NodeType::RawBlock || ($type === NodeType::Comment
             && ($at['form'] ?? '') === 'block') ? $at : null;
@@ -290,7 +312,7 @@ trait BlocksRules2
      */
     private function followingAttributes(array $node, string $path): string
     {
-        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        $type = $node['type'] ?? null;
         if ($type === NodeType::ListNode) {
             return $this->listAttributes($node, Lists::markers($node, $this->w, $path)[1]);
         }
@@ -360,20 +382,22 @@ trait BlocksRules2
     {
         $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
         $this->w->starts[] = [count($this->w->lines), $path, $type->value ?? ''];
-        if (!$this->leafBlock($type, $node, $path, $prefix)) {
+        if ($type !== null && isset(self::LEAF_KINDS[$type->value])) {
+            $this->leafBlock($type, $node, $path, $prefix);
+        } else {
             $this->containerBlock($type, $node, $path, $prefix);
         }
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
+     * @param \MarkupCarve\Carve\Ast\NodeType $type
      * @param array<mixed> $node
      * @param string $path
      * @param string $prefix
      *
-     * @return bool
+     * @return void
      */
-    private function leafBlock(?NodeType $type, array $node, string $path, string $prefix): bool
+    private function leafBlock(NodeType $type, array $node, string $path, string $prefix): void
     {
         match ($type) {
             NodeType::Paragraph => $this->paragraph($node, $path, $prefix),
@@ -391,13 +415,6 @@ trait BlocksRules2
             NodeType::Table => $this->table($node, $path, $prefix),
             default => null,
         };
-
-        return in_array($type, [
-            NodeType::Paragraph, NodeType::Heading, NodeType::ThematicBreak, NodeType::CodeBlock, NodeType::RawBlock, NodeType::Comment,
-            NodeType::Frontmatter, NodeType::IncludeNode,
-            NodeType::LinkReferenceDefinition, NodeType::AbbreviationDef, NodeType::SnippetDefinition, NodeType::SnippetUse,
-            NodeType::DefinitionTerm, NodeType::Table,
-        ], true);
     }
 
     /**

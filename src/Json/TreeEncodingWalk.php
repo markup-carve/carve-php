@@ -36,7 +36,7 @@ trait TreeEncodingWalk
         // Resolve nested nodes in document order while keeping the wire's field order.
         $title = isset($node->f['title']) ? $this->value($node->f['title'], $positions) : null;
         $children = $this->encodedChildren($node, $positions);
-        $out = ['type' => $this->kinds ? self::KINDS[$node->type] ?? NodeType::from($node->type) : $node->type];
+        $out = ['type' => $this->kinds ? $node->kind ?? NodeType::from($node->type) : $node->type];
         foreach ($node->f as $key => $value) {
             // Most fields are strings, which go to the wire as they are.
             if (is_string($value) && !isset(self::WALKED_STRINGS[$key])) {
