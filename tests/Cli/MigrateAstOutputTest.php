@@ -48,7 +48,7 @@ final class MigrateAstOutputTest extends TestCase
 
         self::assertSame(0, $status);
         self::assertSame(
-            '{"astVersion":"2.0","children":[{"attrs":{"id":"Café"},"children":[{"type":"text","value":"Café"}],'
+            '{"astVersion":"3.0","children":[{"attrs":{"id":"Café"},"children":[{"type":"text","value":"Café"}],'
             . '"level":1,"type":"heading"}],"srcByteLength":8,"type":"document"}' . "\n",
             $out,
         );

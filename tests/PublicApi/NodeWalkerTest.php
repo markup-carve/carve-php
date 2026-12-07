@@ -38,7 +38,7 @@ final class NodeWalkerTest extends TestCase
         );
         $document = new Document(
             children: [$extension],
-            astVersion: '2.0',
+            astVersion: '3.0',
             metadata: new MetadataRoot(title: [new Text('title')]),
         );
         $walker = new NodeWalker($document);
@@ -65,7 +65,7 @@ final class NodeWalkerTest extends TestCase
         );
         $document = new Document(
             children: [$extension],
-            astVersion: '2.0',
+            astVersion: '3.0',
             extensions: [new DocumentExtensionsItem('example.card', false, '1', ['first', 'second'])],
             metadata: new MetadataRoot(fields: new MetadataRootFields([
                 'z' => new MetadataValueInlines('inlines', [new Text('z')]),

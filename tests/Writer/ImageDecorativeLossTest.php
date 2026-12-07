@@ -42,7 +42,7 @@ final class ImageDecorativeLossTest extends TestCase
         $image = ['type' => 'image', 'src' => 'x.png', 'decorative' => true];
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'list',
@@ -79,7 +79,7 @@ final class ImageDecorativeLossTest extends TestCase
     {
         return [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'paragraph',

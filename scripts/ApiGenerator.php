@@ -217,7 +217,10 @@ final class ApiGenerator
     {
         $extends = $parent === null ? '' : " extends $parent";
         $implements = in_array($name, ['BlockNode', 'InlineNode'], true) ? ' implements ' . str_replace('Node', 'Content', $name) : '';
-        $method = $parent === null ? "\n    abstract public function type(): NodeType;\n" : '';
+        $method = $parent === null
+            ? "\n    abstract public function type(): NodeType;\n\n    /**\n     * The host node id (C2-A-224), or null.\n     */\n"
+                . "    abstract public function nodeId(): ?string;\n"
+            : '';
         return $this->header('MarkupCarve\\Carve\\Ast') . $this->pendingSurfaceDoc()
             . "abstract readonly class $name$extends$implements\n{" . $method . "}\n";
     }
@@ -423,6 +426,7 @@ PHP
         $code .= $relations;
         if ($typeBody !== null) {
             $code .= "\n    public function type(): \\MarkupCarve\\Carve\\Ast\\NodeType\n    {\n        $typeBody\n    }\n";
+            $code .= "\n    public function nodeId(): ?string\n    {\n        return \$this->id;\n    }\n";
         }
         if ($attributed) {
             $code .= "\n    public function attributes(): ?Attributes\n    {\n        return \$this->attrs;\n    }\n"
@@ -519,6 +523,10 @@ PHP
         $properties = $schema['properties'] ?? [];
         $required = $schema['required'] ?? [];
         $names = [...array_values(array_intersect($required, array_keys($properties))), ...array_values(array_diff(array_keys($properties), $required))];
+        if ($node && in_array('id', $names, true) && !in_array('id', $required, true)) {
+            // The 3.0 core `id` (C2-A-224) goes last so positional constructor calls written before it keep their meaning.
+            $names = [...array_values(array_diff($names, ['id'])), 'id'];
+        }
         $fields = [];
         foreach ($names as $name) {
             if ($node && $name === 'type') {

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Json;
 
 use JsonException;
 use LogicException;
+use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
@@ -52,14 +53,21 @@ final class TreeMigration
     private string $at = '';
 
     /**
+     * C2-A-229: the `migration-loss` entries of the contract 2 identity values, by input path.
+     *
+     * @var array<int, array<string, string>>
+     */
+    private array $identityLosses = [];
+
+    /**
      * @param array<string, mixed>|string $input
      * @param array<string, mixed> $options
      */
     public function migrate(array|string $input, array $options = []): MigrationResult
     {
-        [$old, $envelope, $original] = $this->input($input);
-        $current = ($old['astVersion'] ?? null) === '2.0' && $this->validCurrent($old);
+        [$old, $envelope, $original, $current] = $this->input($input);
         [$document, $diagnostics] = $current ? [$old, []] : $this->migrated($old, $envelope, $original, $options);
+        $diagnostics = [...$this->identityLosses, ...$diagnostics];
         $source = is_string($options['source'] ?? null) ? $options['source'] : '';
         $layout = $this->layout($old, $document);
         if (is_string($options['source'] ?? null)) {
@@ -75,7 +83,7 @@ final class TreeMigration
         }
         $envelopeValue = null;
         if ($envelope) {
-            $envelopeValue = ['astVersion' => '2.0', 'document' => $document];
+            $envelopeValue = ['astVersion' => $document['astVersion'] ?? AstVersion::CURRENT, 'document' => $document];
             if (isset($original['vocabulary'])) {
                 $envelopeValue['vocabulary'] = $original['vocabulary'];
             }
@@ -112,11 +120,69 @@ final class TreeMigration
         if (is_array($value)) {
             return $this->jsonObject($value);
         }
-        if ($value === null || is_scalar($value) || $value instanceof stdClass) {
+        if ($value instanceof stdClass) {
+            return get_object_vars($value) === [] ? $value : $this->decodedObject($value);
+        }
+        if ($value === null || is_scalar($value)) {
             return $value;
         }
 
         throw new LogicException('A migrated tree holds a value that is not JSON');
+    }
+
+    /**
+     * The document and envelope, and whether the document is a tree of this contract. A 3.0 tree is validated and
+     * comes back as it is (C2-A-230); a 2.x tree first goes through C2-A-229.
+     *
+     * @param array<array-key, Json> $document
+     * @param array<array-key, Json> $input The envelope, or the bare document.
+     * @param bool $envelope
+     *
+     * @return array{0: array<string, Json>, 1: array<string, Json>, 2: bool}
+     */
+    private function contract(array $document, array $input, bool $envelope): array
+    {
+        $version = $document['astVersion'] ?? null;
+        $this->identityLosses = [];
+        if (!is_string($version) || preg_match('/^2\.(0|[1-9][0-9]*)$/D', $version) !== 1) {
+            $current = AstVersion::isCurrent(is_string($version) ? $version : null);
+            if ($current) {
+                Engine::validateTree($this->keyed($input));
+            }
+
+            return [$this->keyed($document), $this->keyed($input), $current];
+        }
+        $identity = new IdentityMigration($document, $envelope ? $input : null, $envelope ? '/document' : '');
+        $this->identityLosses = $identity->losses;
+        $moved = $this->keyed($identity->document);
+        $moved['astVersion'] = AstVersion::CURRENT;
+
+        $result = $this->keyed($identity->envelope ?? $identity->document);
+        if ($envelope) {
+            $result['astVersion'] = AstVersion::CURRENT;
+            $result['document'] = $moved;
+        } else {
+            $result = $moved;
+        }
+
+        return [$moved, $result, $this->validCurrent($result)];
+    }
+
+    /**
+     * A decoded JSON object with the string keys it holds.
+     *
+     * @param array<array-key, Json> $value
+     *
+     * @return array<string, Json>
+     */
+    private function keyed(array $value): array
+    {
+        $out = [];
+        foreach ($value as $key => $item) {
+            $out[(string)$key] = $item;
+        }
+
+        return $out;
     }
 
     /**
@@ -163,7 +229,7 @@ final class TreeMigration
     }
 
     /**
-     * The 2.0 document of a 0.1 one and its `migration-loss` entries: those of the nodes by input path, then the
+     * The current document of a 0.1 one and its `migration-loss` entries: those of the nodes by input path, then the
      * position loss.
      *
      * @param array<string, mixed> $old
@@ -181,7 +247,7 @@ final class TreeMigration
         $document = $this->node($old, $base)[0];
         $diagnostics = $this->losses;
         $this->losses = [];
-        $document['astVersion'] = '2.0';
+        $document['astVersion'] = AstVersion::CURRENT;
         $source = is_string($options['source'] ?? null) ? $options['source'] : null;
         $json = $this->positions($document, $source, $diagnostics, $base);
         Engine::decodeTree($json ?? $this->encoded($document));
@@ -295,13 +361,15 @@ final class TreeMigration
      *
      * @throws \MarkupCarve\Carve\Json\TreeError
      *
-     * @return array{0: array<string, mixed>, 1: bool, 2: array<string, mixed>}
+     * @return array{0: array<string, mixed>, 1: bool, 2: array<string, mixed>, 3: bool} The last member says whether
+     *   the document is a tree of this contract (C2-A-230), once a 2.x tree went through C2-A-229.
      */
     private function input(array|string $input): array
     {
         if (is_string($input)) {
             try {
-                $input = json_decode($input, true, 4096, JSON_THROW_ON_ERROR);
+                $decoded = json_decode($input, false, 4096, JSON_THROW_ON_ERROR);
+                $input = $decoded instanceof stdClass ? $this->decodedObject($decoded) : $decoded;
             } catch (JsonException) {
                 throw new TreeError('schema', '');
             }
@@ -315,11 +383,30 @@ final class TreeMigration
             throw new TreeError('schema', $envelope ? '/document' : '');
         }
         $version = $old['astVersion'] ?? $input['astVersion'] ?? null;
-        if ($version !== null && !in_array($version, ['0.2', '1.0', '1.1', '1.2', '2.0'], true)) {
+        $known = in_array($version, ['0.2', '1.0', '1.1', '1.2'], true)
+            || (is_string($version) && preg_match('/^2\.(0|[1-9][0-9]*)$/D', $version) === 1)
+            || AstVersion::isCurrent(is_string($version) ? $version : null);
+        if ($version !== null && !$known) {
             throw new TreeError('version', $envelope ? '/document/astVersion' : '/astVersion');
         }
+        [$old, $original, $current] = $this->contract($this->jsonObject($old), $this->jsonObject($input), $envelope);
 
-        return [$old, $envelope, $input];
+        return [$old, $envelope, $original, $current];
+    }
+
+    /**
+     * Keep empty JSON objects distinct from empty arrays while exposing record fields as arrays to migration.
+     *
+     * @return array<array-key, Json>
+     */
+    private function decodedObject(stdClass $value): array
+    {
+        $out = [];
+        foreach (get_object_vars($value) as $key => $item) {
+            $out[$key] = $this->json($item);
+        }
+
+        return $out;
     }
 
     /**
@@ -660,7 +747,7 @@ final class TreeMigration
     private function shape(array &$node, array $old, string $type): void
     {
         if ($type === 'document') {
-            $node['astVersion'] = '2.0';
+            $node['astVersion'] = AstVersion::CURRENT;
             if (is_array($node['stages'] ?? null)) {
                 $node['stages'] = array_values(array_filter($node['stages'], static fn ($stage): bool => $stage !== 'blockImagePromotion'));
             }

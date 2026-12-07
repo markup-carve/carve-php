@@ -94,7 +94,7 @@ final class HostHelpersTest extends TestCase
         $tree = Carve::decodeTree((string)json_encode([
 
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'table',
@@ -129,7 +129,7 @@ final class HostHelpersTest extends TestCase
         $grid = function (array ...$rows): array {
             $tree = Carve::decodeTree((string)json_encode([
                 'type' => 'document',
-                'astVersion' => '2.0',
+                'astVersion' => '3.0',
                 'children' => [
                     [
                         'type' => 'table',

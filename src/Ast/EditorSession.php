@@ -11,8 +11,8 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Options;
 
 /**
- * Source-authoritative UTF-8 editor state. Edit ranges are byte offsets. Declared version 1 `carve.identity` host IDs
- * follow uniquely matched nodes across reparses; parsing alone does not generate them.
+ * Source-authoritative UTF-8 editor state. Edit ranges are byte offsets. Host node ids (C2-A-227) follow uniquely
+ * matched nodes across reparses; parsing alone does not generate them.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  */
@@ -45,11 +45,13 @@ final class EditorSession
 
     private readonly EditorParagraphReuse $reuse;
 
+    private readonly bool $hostIds;
+
     /**
      * @param string $source
      * @param \MarkupCarve\Carve\Generated\Options|null $options
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $priorTree A tree of the same source whose declared host
-     *   IDs the session carries.
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $priorTree A tree of the same source whose host node ids
+     *   the session carries.
      */
     public function __construct(string $source, private readonly ?Options $options = null, private readonly ?Document $priorTree = null)
     {
@@ -60,6 +62,8 @@ final class EditorSession
                 $options === null || $options->extensions === [] ? null : new Options(extensions: $options->extensions),
             );
         }
+        // Snapshots come from parses, so a node id can only come from the prior tree.
+        $this->hostIds = $priorTree !== null && EditorHostIds::holds(EditorTreeMap::of($priorTree));
         $this->session = bin2hex(random_bytes(16));
         $this->reuse = new EditorParagraphReuse($options);
         $this->current = $this->build($source, 0, null);
@@ -175,7 +179,7 @@ final class EditorSession
         $nodes = EditorTokens::add($nodes, $attrs, $source);
         $identity = $this->identityFor($nodes, $signatures, $revision === 0 ? [] : $this->current->nodes, $changes);
         $prior = $revision === 0 ? $this->priorTree : $this->current->tree;
-        if ($prior !== null) {
+        if ($prior !== null && $this->hostIds) {
             $carried = EditorHostIds::carry(
                 $tree,
                 $map,
@@ -290,17 +294,22 @@ final class EditorSession
      * The authored node fields that must match the editor source before host IDs may transfer.
      *
      * @param array<array-key, DecodedValue> $node
+     * @param bool $nodes
      *
      * @return array<array-key, DecodedValue>
      */
-    private static function sourceShape(array $node): array
+    private static function sourceShape(array $node, bool $nodes = true): array
     {
         foreach (['pos', 'data', 'metadata', 'extensions', 'srcByteLength', 'stages'] as $field) {
             unset($node[$field]);
         }
+        $isNode = $nodes && is_string($node['type'] ?? null);
+        if ($isNode) {
+            unset($node['id']);
+        }
         foreach ($node as $key => $part) {
             if (is_array($part)) {
-                $node[$key] = self::sourceShape($part);
+                $node[$key] = self::sourceShape($part, $nodes && !($isNode && $key === 'attrs'));
             }
         }
 

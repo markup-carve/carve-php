@@ -42,17 +42,15 @@ final class TreeFixture
     }
 
     /**
-     * The tree of `$source` with a `carve.identity` declaration and the host id `p<index>` on each top-level block.
+     * The tree of `$source` with the host id `p<index>` on each top-level block.
      *
      * @param string $source
-     * @param string $version
      */
-    public static function identified(string $source, string $version = '1'): Document
+    public static function identified(string $source): Document
     {
-        return self::tree($source, static function (stdClass $tree) use ($version): void {
-            $tree->extensions = [(object)['name' => 'carve.identity', 'version' => $version, 'required' => false, 'slots' => []]];
+        return self::tree($source, static function (stdClass $tree): void {
             foreach ($tree->children as $index => $node) {
-                $node->data = (object)['carve.identity' => (object)['id' => 'p' . $index]];
+                $node->id = 'p' . $index;
             }
         });
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use Generator;
+use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\IncludeShape;
 use MarkupCarve\Carve\Extension\ClaimedFence;
@@ -442,7 +443,7 @@ final class HtmlRenderer
             }
         }
         $doc = new Node('document', $children);
-        $doc->f['astVersion'] = '2.0';
+        $doc->f['astVersion'] = AstVersion::CURRENT;
         $written = Writer::writeWithDiagnostics((new TreeEncoder())->encode($doc, null));
         foreach ($written->diagnostics as $entry) {
             $this->log->loss($entry->code, 'warning', [], $run[0]->file, node: $run[0]);

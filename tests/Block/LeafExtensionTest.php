@@ -41,7 +41,7 @@ final class LeafExtensionTest extends TestCase
         $text = [
 
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => '::a[x]']]],
             ],
@@ -217,7 +217,7 @@ final class LeafExtensionTest extends TestCase
         return [
 
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 ['type' => 'leaf_extension', 'name' => 'a', 'children' => $children],
             ],

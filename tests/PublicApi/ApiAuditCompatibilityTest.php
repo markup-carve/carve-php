@@ -52,7 +52,7 @@ final class ApiAuditCompatibilityTest extends TestCase
 
     public function testSourceLessCliDiagnosticHasNoInventedCoordinates(): void
     {
-        $tree = '{"type":"document","astVersion":"2.0","children":[{"type":"raw_block","format":"latex","value":"x\\n"}]}';
+        $tree = '{"type":"document","astVersion":"3.0","children":[{"type":"raw_block","format":"latex","value":"x\\n"}]}';
         [$status, , $error] = self::cli(['render', '--from-ast', '-'], $tree);
         self::assertSame(0, $status);
         self::assertStringContainsString('<stdin>: warning raw-format-dropped', $error);

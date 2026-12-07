@@ -43,7 +43,7 @@ final class TableWidthReadBackTest extends TestCase
     {
         return [
 
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'type' => 'document',
             'children' => [
                 ['type' => 'table', 'columns' => $columns, 'children' => $groups],
@@ -159,7 +159,7 @@ final class TableWidthReadBackTest extends TestCase
             )['children'][0];
             $children[] = ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'p']]];
         }
-        $result = Engine::writeWithDiagnostics(['astVersion' => '2.0', 'type' => 'document', 'children' => $children]);
+        $result = Engine::writeWithDiagnostics(['astVersion' => '3.0', 'type' => 'document', 'children' => $children]);
         $reported = [];
         foreach ($result->diagnostics as $diagnostic) {
             $reported[(string)$diagnostic->path] = true;

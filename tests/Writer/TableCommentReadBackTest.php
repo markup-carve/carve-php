@@ -63,7 +63,7 @@ final class TableCommentReadBackTest extends TestCase
     public function testCommentReadBack(array $groups, string $source, array $losses): void
     {
         $tree = [
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'type' => 'document',
             'children' => [['type' => 'table', 'columns' => [['type' => 'table_column']], 'children' => $groups]],
         ];

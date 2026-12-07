@@ -173,7 +173,7 @@ final class ReadonlyPathCopiesTest extends TestCase
 
         return [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'table',

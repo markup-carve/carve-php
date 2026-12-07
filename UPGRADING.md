@@ -1,8 +1,8 @@
 # Upgrading from carve-php 0.2.0 to the typed API
 
-The typed API is developed on the `typed-api` integration branch and needs PHP 8.2 or newer. It changes the PHP
-surface only: rendered HTML, written and formatted Carve source, AST JSON, diagnostic codes and option refusals stay
-the same as in 0.2.0.
+The typed API is developed on the `typed-api` integration branch and needs PHP 8.2 or newer. Rendered HTML,
+written and formatted Carve source, diagnostic codes and option refusals stay the same as in 0.2.0. AST JSON moves
+to contract 3.0 (step 14).
 
 [docs/migration.md](docs/migration.md) shows the 0.2.0 call and the typed call for every public method, starting
 with the ten operations most hosts use. Hosts still on 0.1 first follow the
@@ -55,6 +55,10 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
     `EditorNode` (`type` a `NodeType`, `tokens` of `EditorToken` with an `EditorTokenRole`), `identity` an
     `EditorIdentity` of `EditorNodeId` entries (`idsByPath()` gives the old `array_column()` map), and `changedPaths`
     is null on revision 0. `json_encode()` gives the old JSON shape.
+14. **AST 3.0.** Trees carry `"astVersion": "3.0"` and node identity is the core `id` field of every node class
+    (`$node->id`, `withId()`, `nodeId()`), no longer `data["carve.identity"]`. `decodeTree()` and `validateTree()`
+    refuse a 2.x tree and any `carve.identity` declaration; run stored trees through `migrateTree()` or
+    `carve migrate-ast` once. Supply ids as `id`; `write()` and `render()` ignore them.
 
 ## New
 

@@ -125,7 +125,7 @@ final class JsonValue
     }
 
     /**
-     * The host identity `data["carve.identity"].id` of a node (C2-A-227), or null.
+     * The host id of a node (C2-A-224), or null; a resource or other record with an `id` is no node.
      *
      * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null $value
      */
@@ -134,9 +134,7 @@ final class JsonValue
         if (!$value instanceof stdClass) {
             return null;
         }
-        $data = $value->data ?? null;
-        $identity = $data instanceof stdClass ? ($data->{'carve.identity'} ?? null) : null;
-        $id = $identity instanceof stdClass ? ($identity->id ?? null) : null;
+        $id = is_string($value->type ?? null) ? ($value->id ?? null) : null;
 
         return is_string($id) ? $id : null;
     }

@@ -52,6 +52,94 @@ final class TreeMigrationTest extends TestCase
         }
     }
 
+    public function testIdentityMovesUnderAMetadataFieldNamedData(): void
+    {
+        $text = ['type' => 'text', 'value' => 'Field', 'data' => ['carve.identity' => ['id' => 't-1']]];
+        $tree = [
+            'type' => 'document',
+            'astVersion' => '2.0',
+            'extensions' => [['name' => 'carve.identity', 'version' => '1', 'required' => false, 'slots' => []]],
+            'metadata' => ['fields' => ['data' => ['kind' => 'inlines', 'value' => [$text]]]],
+            'children' => [],
+        ];
+        $result = Carve::migrateTree(Opts::json($tree));
+        self::assertSame([], $result->diagnostics);
+        self::assertSame(
+            ['type' => 'text', 'value' => 'Field', 'id' => 't-1'],
+            self::at($result->document, ['metadata', 'fields', 'data', 'value', 0]),
+        );
+        self::assertArrayNotHasKey('extensions', $result->document);
+    }
+
+    public function testCurrentMinorEnvelopeKeepsItsVersion(): void
+    {
+        $document = ['type' => 'document', 'astVersion' => '3.1', 'children' => [], 'id' => 'root'];
+        $result = Carve::migrateTree(Opts::json(['astVersion' => '3.1', 'document' => $document]));
+        self::assertSame($document, $result->document);
+        self::assertSame([], $result->diagnostics);
+        self::assertSame('3.1', self::at($result->envelope ?? [], ['astVersion']));
+        self::assertSame('root', Carve::decodeTree((string)json_encode($result->envelope))->id);
+    }
+
+    public function testCurrentEnvelopeKeepsEnvelopeOnlyExtensionDeclarations(): void
+    {
+        $extension = ['name' => 'org.example.x', 'version' => '1', 'required' => false, 'slots' => []];
+        $document = [
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => [],
+            'data' => ['org.example.x' => ['value' => 'kept']],
+        ];
+        $input = ['astVersion' => '3.0', 'extensions' => [$extension], 'document' => $document];
+        $result = Carve::migrateTree(Opts::json($input));
+        self::assertSame($document, $result->document);
+        self::assertSame($extension, self::at($result->envelope ?? [], ['extensions', 0]));
+        self::assertSame($document, self::at($result->envelope ?? [], ['document']));
+    }
+
+    public function testContractTwoMinorVersionMigratesIdentity(): void
+    {
+        $tree = [
+            'type' => 'document',
+            'astVersion' => '2.1',
+            'extensions' => [['name' => 'carve.identity', 'version' => '1', 'required' => false, 'slots' => []]],
+            'children' => [
+                [
+                    'type' => 'paragraph',
+                    'data' => ['carve.identity' => ['id' => 'p-1']],
+                    'children' => [['type' => 'text', 'value' => 'Text']],
+                ],
+            ],
+        ];
+        $result = Carve::migrateTree(Opts::json($tree));
+        self::assertSame('3.0', $result->document['astVersion']);
+        self::assertSame('p-1', self::at($result->document, ['children', 0, 'id']));
+        self::assertSame([], $result->diagnostics);
+    }
+
+    public function testCurrentTreeKeepsEmptyMetadataFieldMapObject(): void
+    {
+        $json = '{"type":"document","astVersion":"3.0","children":[],"metadata":{"fields":{}}}';
+        $result = Carve::migrateTree($json);
+        self::assertSame('{}', (string)json_encode($result->document['metadata']['fields']));
+    }
+
+    public function testContractTwoMinorKeepsLinkXrefNamespace(): void
+    {
+        $tree = [
+            'type' => 'document',
+            'astVersion' => '2.1',
+            'children' => [
+                [
+                    'type' => 'paragraph',
+                    'children' => [['type' => 'xref', 'namespace' => 'link', 'key' => 'a']],
+                ],
+            ],
+        ];
+        $result = Carve::migrateTree(Opts::json($tree));
+        self::assertSame('link', self::at($result->document, ['children', 0, 'children', 0, 'namespace']));
+    }
+
     public function testEnvelopeAndSpellingLayout(): void
     {
         $input = [
@@ -69,7 +157,7 @@ final class TreeMigrationTest extends TestCase
             ],
         ];
         $result = Carve::migrateTree(Opts::json($input));
-        self::assertSame('2.0', self::at($result->envelope ?? [], ['astVersion']));
+        self::assertSame('3.0', self::at($result->envelope ?? [], ['astVersion']));
         self::assertSame($result->document, self::at($result->envelope ?? [], ['document']));
         self::assertSame($input['vocabulary'], self::at($result->envelope ?? [], ['vocabulary']));
         self::assertSame([

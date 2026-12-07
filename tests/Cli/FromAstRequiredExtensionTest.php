@@ -17,7 +17,7 @@ final class FromAstRequiredExtensionTest extends TestCase
     /**
      * @var string
      */
-    private const TREE = '{"astVersion":"2.0","children":[{"children":[{"type":"text","value":"See "},'
+    private const TREE = '{"astVersion":"3.0","children":[{"children":[{"type":"text","value":"See "},'
         . '{"children":[],"fallback":[{"type":"text","value":"Main"}],"name":"carve.wiki","props":{"target":"Main"},'
         . '"source":{"body":"Main","form":"inline","name":"wiki"},"type":"inline_extension","version":"1"}],"type":"paragraph"}],'
         . '"extensions":[{"name":"carve.wiki","required":true,"slots":[],"version":"1"}],"srcByteLength":16,'

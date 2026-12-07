@@ -71,7 +71,7 @@ final class TreeReaderTest extends TestCase
 
     public function testC2A013EnvelopeVersionIsRefused(): void
     {
-        $this->assertReason('envelope-version', '{"astVersion":"2.1","document":{"type":"document","astVersion":"2.0","children":[]}}');
+        $this->assertReason('envelope-version', '{"astVersion":"3.1","document":{"type":"document","astVersion":"3.0","children":[]}}');
     }
 
     public function testC2A017DuplicateDeclarationIsRefused(): void
@@ -79,13 +79,13 @@ final class TreeReaderTest extends TestCase
         $declaration = '{"name":"org.example.x","version":"1","required":false,"slots":[]}';
         $this->assertReason(
             'duplicate-extension-declaration',
-            '{"type":"document","astVersion":"2.0","children":[],"extensions":[' . $declaration . ',' . $declaration . ']}',
+            '{"type":"document","astVersion":"3.0","children":[],"extensions":[' . $declaration . ',' . $declaration . ']}',
         );
     }
 
     public function testC2A018RequiredExtensionIsRefused(): void
     {
-        $json = '{"type":"document","astVersion":"2.0","children":[],"extensions":[{"name":"'
+        $json = '{"type":"document","astVersion":"3.0","children":[],"extensions":[{"name":"'
             . 'org.example.x","version":"1","required":true,"slots":[]}]}';
         $this->assertReason('required-extension', $json);
         self::assertInstanceOf(Node::class, TreeReader::read($json, ['extensions' => ['org.example.x' => '1']]));
@@ -93,12 +93,12 @@ final class TreeReaderTest extends TestCase
 
     public function testC2A029UndeclaredDataIsRefused(): void
     {
-        $this->assertReason('data-undeclared', '{"type":"document","astVersion":"2.0","children":[],"data":{"org.example.x":1}}');
+        $this->assertReason('data-undeclared', '{"type":"document","astVersion":"3.0","children":[],"data":{"org.example.x":1}}');
     }
 
     public function testC2A035DuplicateAttributeKeyIsRefused(): void
     {
-        $this->assertReason('duplicate-attribute-key', '{"type":"document","astVersion":"2.0","children":[],"attrs":{"keyValues":[['
+        $this->assertReason('duplicate-attribute-key', '{"type":"document","astVersion":"3.0","children":[],"attrs":{"keyValues":[['
             . '"X","1"],["x","2"]]}}');
     }
 
@@ -108,7 +108,7 @@ final class TreeReaderTest extends TestCase
         for ($i = 0; $i < 201; $i++) {
             $child = '{"type":"block_quote","children":[' . $child . ']}';
         }
-        $this->assertReason('depth', '{"type":"document","astVersion":"2.0","children":[' . $child . ']}');
+        $this->assertReason('depth', '{"type":"document","astVersion":"3.0","children":[' . $child . ']}');
     }
 
     public function testC2A171ParserTreesAtBothLimitsAreAccepted(): void
@@ -125,7 +125,7 @@ final class TreeReaderTest extends TestCase
             $child = '{"type":"' . ($i % 2 === 0 ? 'emphasis' : 'link') . '","children":[' . $child . ']' . ($i % 2 === 0
                 ? '' : ',"href":"u"') . '}';
         }
-        $this->assertReason('depth', '{"type":"document","astVersion":"2.0","children":[{"type":"paragraph","children":['
+        $this->assertReason('depth', '{"type":"document","astVersion":"3.0","children":[{"type":"paragraph","children":['
             . $child . ']}]}');
     }
 
@@ -136,7 +136,7 @@ final class TreeReaderTest extends TestCase
             $block = '{"type":"list","marker":{"kind":"bullet","char":"-"},"spacing":"tight","children":['
                 . '{"type":"list_item","children":[' . $block . ']}]}';
         }
-        $this->assertReason('depth', '{"type":"document","astVersion":"2.0","children":[' . $block . ']}');
+        $this->assertReason('depth', '{"type":"document","astVersion":"3.0","children":[' . $block . ']}');
 
         $block = '{"type":"paragraph","children":[]}';
         for ($i = 0; $i < 101; $i++) {
@@ -144,13 +144,13 @@ final class TreeReaderTest extends TestCase
                 . '{"type":"definition_term","children":[{"type":"text","value":"x"}]},'
                 . '{"type":"definition_description","children":[' . $block . ']}]}';
         }
-        $this->assertReason('depth', '{"type":"document","astVersion":"2.0","children":[' . $block . ']}');
+        $this->assertReason('depth', '{"type":"document","astVersion":"3.0","children":[' . $block . ']}');
 
         $inline = '{"type":"text","value":"x"}';
         for ($i = 0; $i < 201; $i++) {
             $inline = '{"type":"inline_footnote","children":[' . $inline . ']}';
         }
-        $this->assertReason('depth', '{"type":"document","astVersion":"2.0","children":['
+        $this->assertReason('depth', '{"type":"document","astVersion":"3.0","children":['
             . '{"type":"paragraph","children":[' . $inline . ']}]}');
     }
 
@@ -167,19 +167,19 @@ final class TreeReaderTest extends TestCase
             150,
             '{"type":"paragraph","children":[]}',
         ) . ']}';
-        self::assertInstanceOf(Node::class, TreeReader::read('{"type":"document","astVersion":"2.0","children":['
+        self::assertInstanceOf(Node::class, TreeReader::read('{"type":"document","astVersion":"3.0","children":['
             . $quotes(150, $include) . ']}'));
     }
 
     public function testC2A181ReversedRangeIsRefused(): void
     {
-        $json = '{"type":"document","astVersion":"2.0","children":[{"type":"include","path":"a","options":{"rows":"9-2"}}]}';
+        $json = '{"type":"document","astVersion":"3.0","children":[{"type":"include","path":"a","options":{"rows":"9-2"}}]}';
         $this->assertReason('include-range', $json);
     }
 
     public function testC2A189NodeInDataIsRefused(): void
     {
-        $json = '{"type":"document","astVersion":"2.0","children":[],'
+        $json = '{"type":"document","astVersion":"3.0","children":[],'
             . '"extensions":[{"name":"org.example.x","version":"1","required":false,"slots":[]}],'
             . '"data":{"org.example.x":[{"type":"text","value":"x"}]}}';
         $this->assertReason('data-holds-node', $json);
@@ -190,10 +190,10 @@ final class TreeReaderTest extends TestCase
         foreach (['data', 'props'] as $field) {
             $value = '{"type":"metadata","pos":1,"children":[{"type":"note"}]}';
             $json = $field === 'data'
-                ? '{"type":"document","astVersion":"2.0","children":[],'
+                ? '{"type":"document","astVersion":"3.0","children":[],'
                     . '"extensions":[{"name":"org.example.x","version":"1","required":false,"slots":[]}],'
                     . '"data":{"org.example.x":' . $value . '}}'
-                : '{"type":"document","astVersion":"2.0",'
+                : '{"type":"document","astVersion":"3.0",'
                     . '"extensions":[{"name":"org.example.x","version":"1","required":false,"slots":[]}],'
                     . '"children":[{"type":"block_extension","name":"org.example.x","version":"1","props":'
                     . $value . ',"children":[],"fallback":[]}]}';
@@ -229,7 +229,7 @@ final class TreeReaderTest extends TestCase
      */
     public static function nestedSchemaErrors(): array
     {
-        $paragraph = static fn (string $children): string => '{"type":"document","astVersion":"2.0","children":'
+        $paragraph = static fn (string $children): string => '{"type":"document","astVersion":"3.0","children":'
             . '[{"type":"paragraph","children":' . $children . '}]}';
 
         return [
@@ -269,7 +269,7 @@ final class TreeReaderTest extends TestCase
         for ($i = 0; $i < 40; $i++) {
             $node = ['type' => 'superscript', 'children' => [$node]];
         }
-        $json = json_encode(['type' => 'document', 'astVersion' => '2.0', 'children' => [['type' => 'paragraph', 'children' => [$node]]]]);
+        $json = json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'paragraph', 'children' => [$node]]]]);
         try {
             TreeReader::read((string)$json);
             self::fail('Expected TreeError');
@@ -283,7 +283,7 @@ final class TreeReaderTest extends TestCase
      */
     public function testIntegralFloatPositionsReadAsIntegers(): void
     {
-        $json = '{"type":"document","astVersion":"2.0","children":[{"type":"paragraph","children":[{"type":"text",'
+        $json = '{"type":"document","astVersion":"3.0","children":[{"type":"paragraph","children":[{"type":"text",'
             . '"value":"a","pos":{"startLine":1,"endLine":1.0,"startColumn":1,"endColumn":2,"startOffset":0.0,"endOffset":1.0}}]}]}';
         $text = TreeReader::read($json)->children[0]->children[0] ?? null;
 

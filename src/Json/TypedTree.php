@@ -409,7 +409,7 @@ final class TypedTree
             return $value;
         }
         $out = [];
-        foreach (array_keys($value) as $key) {
+        for ($key = 0, $length = count($value); $key < $length; $key++) {
             $entry = $value[$key];
             unset($value[$key]);
             $out[] = $this->decode($item, $entry, $owner);

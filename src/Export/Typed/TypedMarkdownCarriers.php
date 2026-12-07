@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
+use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\Directive;
 use MarkupCarve\Carve\Ast\Generated\Div;
@@ -51,7 +52,7 @@ final class TypedMarkdownCarriers
             return null;
         }
         try {
-            $source = Carve::write(new Document([$node->withChildren([])], '2.0'));
+            $source = Carve::write(new Document([$node->withChildren([])], AstVersion::CURRENT));
         } catch (Throwable) {
             return null;
         }

@@ -52,7 +52,7 @@ final class Parity6141To6147Test extends TestCase
         [$status, $out] = self::call(['ast', '--envelope'], "# Title\n");
         self::assertSame(0, $status);
         $tree = json_decode($out, true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame('2.0', $tree['astVersion']);
+        self::assertSame('3.0', $tree['astVersion']);
         self::assertSame('document', $tree['document']['type']);
         self::assertStringEndsWith("\n", $out);
     }

@@ -55,7 +55,7 @@ final class LineBreakInLineTest extends TestCase
     public function testABreakThatSplitsTheLineIsReported(array $children, string $source, array $losses): void
     {
         $line = ['type' => 'line', 'children' => $children];
-        $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [['type' => 'line_block', 'children' => [$line]]]];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'line_block', 'children' => [$line]]]];
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame($source, $result->source);
         $this->assertSame($losses, array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics));

@@ -31,10 +31,9 @@ final class MergeSourcePatchTest extends TestCase
     {
         $json = json_decode(Carve::encodeTree(Carve::parse($source)));
         self::assertInstanceOf(stdClass::class, $json);
-        $json->extensions = [(object)['name' => 'carve.identity', 'version' => '1', 'required' => false, 'slots' => []]];
         foreach ($ids as $at => $id) {
             if ($id !== null) {
-                $json->children[$at]->data = (object)['carve.identity' => (object)['id' => $id]];
+                $json->children[$at]->id = $id;
             }
         }
 
@@ -62,7 +61,7 @@ final class MergeSourcePatchTest extends TestCase
         $this->assertSame(MergeStatus::Merged, $result->status);
         $this->assertNotNull($result->tree);
         $this->assertSame("b changed\n\na\n", Carve::write($result->tree));
-        $this->assertSame(['id' => 'p1'], json_decode(Carve::encodeTree($result->tree), true)['children'][0]['data']['carve.identity']);
+        $this->assertSame('p1', json_decode(Carve::encodeTree($result->tree), true)['children'][0]['id']);
     }
 
     public function testAReusedInsertionIdentityConflicts(): void

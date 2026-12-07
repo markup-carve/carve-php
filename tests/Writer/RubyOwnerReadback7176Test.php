@@ -82,7 +82,7 @@ final class RubyOwnerReadback7176Test extends TestCase
      */
     private static function doc(array ...$children): array
     {
-        return ['type' => 'document', 'astVersion' => '2.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
+        return ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
     }
 
     /**

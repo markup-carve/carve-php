@@ -78,7 +78,7 @@ final class PhpFix16Test extends TestCase
         $this->assertSame($want, Carve::render(Opts::doc(json_decode($json, true)), ...Opts::render(['sourceLines' => true])));
         $this->assertSame('<p>a</p>', Carve::render(Opts::doc([
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'a']]],
             ],

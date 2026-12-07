@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -43,7 +44,7 @@ trait WriteAuthoredReferences
         // A minimal empty document has no nodes or root fields to audit, and needs only C2-W-022's final line feed.
         if (
             $layout === null && $options === [] && count($tree) === 3 && $this->nodeRead->is($tree, NodeType::Document)
-            && ($tree['astVersion'] ?? null) === '2.0' && ($this->nodeRead->children($tree)) === []
+            && ($tree['astVersion'] ?? null) === AstVersion::CURRENT && ($this->nodeRead->children($tree)) === []
         ) {
             return new WriteResult("\n", []);
         }

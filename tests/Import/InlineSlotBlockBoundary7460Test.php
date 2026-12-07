@@ -61,7 +61,7 @@ final class InlineSlotBlockBoundary7460Test extends TestCase
             'children' => [['type' => 'image', 'src' => 'i', 'alt' => 'x']],
             'caption' => ['type' => 'caption', 'children' => [$quote]],
         ];
-        $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [$image]];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [$image]];
         self::assertSame("![x](i)\n^ A {% k %} B\n", Carve::writeWithDiagnostics(Opts::doc($tree))->source);
     }
 

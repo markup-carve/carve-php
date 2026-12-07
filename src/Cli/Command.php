@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Cli;
 
 use JsonException;
+use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -1023,7 +1024,7 @@ HELP;
             self::removePositions($tree);
         }
         if ($parsed['values']['envelope'] ?? false) {
-            $envelope = ['astVersion' => $tree['astVersion'] ?? '2.0', 'document' => $tree];
+            $envelope = ['astVersion' => $tree['astVersion'] ?? AstVersion::CURRENT, 'document' => $tree];
             if (isset($tree['extensions'])) {
                 $envelope['extensions'] = $tree['extensions'];
             }

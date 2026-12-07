@@ -231,7 +231,7 @@ final class ExtensionSourceTest extends TestCase
     {
         return [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'extensions' => [['name' => 'org.example.k', 'version' => '1', 'required' => false, 'slots' => []]],
             'children' => $children,
         ];

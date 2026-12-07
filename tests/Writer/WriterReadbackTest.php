@@ -306,7 +306,7 @@ final class WriterReadbackTest extends TestCase
     #[DataProvider('trees')]
     public function testWritesTheNearestSpellingAndReportsTheLoss(array $children, string $source, array $losses): void
     {
-        $result = Writer::writeWithDiagnostics(['type' => 'document', 'astVersion' => '2.0', 'children' => $children]);
+        $result = Writer::writeWithDiagnostics(['type' => 'document', 'astVersion' => '3.0', 'children' => $children]);
         $this->assertSame($source, $result->source);
         $this->assertSame($losses, array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics));
         if ($losses === []) {

@@ -58,7 +58,7 @@ final class ParagraphRoleLossTest extends TestCase
     #[DataProvider('cases')]
     public function testARoleTheParagraphDoesNotReadBackWithIsReported(array $block, string $source, array $losses): void
     {
-        $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [$block]];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [$block]];
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame($source, $result->source);
         $this->assertSame($losses, array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics));

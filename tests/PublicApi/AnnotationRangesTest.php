@@ -16,7 +16,7 @@ final class AnnotationRangesTest extends TestCase
      */
     private const TREE = [
         'type' => 'document',
-        'astVersion' => '2.0',
+        'astVersion' => '3.0',
         'extensions' => [['name' => 'carve.annotation', 'version' => '1', 'required' => false, 'slots' => []]],
         'children' => [
             [

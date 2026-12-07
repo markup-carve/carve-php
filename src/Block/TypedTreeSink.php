@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Block;
 
 use LogicException;
+use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Document;
@@ -254,7 +255,7 @@ final class TypedTreeSink implements Sink
             $children = $builder->closeChildren($this->leaves);
             $root = new Document(
                 $this->leaves->blockChildren($children),
-                '2.0',
+                AstVersion::CURRENT,
                 strlen($this->source),
                 stages: $this->includeResolverConfigured
                     ? ['includeExpansion', ...Resolver::STAGES] : Resolver::STAGES,

@@ -55,7 +55,7 @@ final class HeadingTrailingHashesWhitespaceTest extends TestCase
         foreach (["a\n# b", "a\r\n# b"] as $value) {
             $tree = [
                 'type' => 'document',
-                'astVersion' => '2.0',
+                'astVersion' => '3.0',
                 'children' => [
                     [
                         'type' => 'heading',

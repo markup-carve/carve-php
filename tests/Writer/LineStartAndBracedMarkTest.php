@@ -90,7 +90,7 @@ final class LineStartAndBracedMarkTest extends TestCase
     #[DataProvider('provideBracedMarks')]
     public function testMarkBehindBareBrace(array $inlines, string $expected): void
     {
-        $tree = ['astVersion' => '2.0', 'type' => 'document', 'children' => [['type' => 'paragraph', 'children' => $inlines]]];
+        $tree = ['astVersion' => '3.0', 'type' => 'document', 'children' => [['type' => 'paragraph', 'children' => $inlines]]];
         $result = Writer::writeWithDiagnostics($tree);
         self::assertSame($expected . "\n", $result->source);
         self::assertSame([], $result->diagnostics);

@@ -47,7 +47,7 @@ final class BacktickKindReadBackTest extends TestCase
     {
         $tree = [
 
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'type' => 'document',
             'children' => [
                 [
