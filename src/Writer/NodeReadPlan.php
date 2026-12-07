@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\SnippetDefinitionAttrs;
 
 /**
  * Field reads of `NodeRead` for the writer's plan.
@@ -154,7 +155,7 @@ trait NodeReadPlan
     public function attrId(Node|array|null $node): ?string
     {
         $attrs = $this->attrsOf($node);
-        $id = $attrs instanceof Attributes ? $attrs->id : $attrs['id'] ?? null;
+        $id = $attrs instanceof Attributes ? $attrs->id : (is_array($attrs) ? $attrs['id'] ?? null : null);
 
         return is_string($id) ? $id : null;
     }
@@ -169,7 +170,7 @@ trait NodeReadPlan
     public function attrClasses(Node|array|null $node): array
     {
         $attrs = $this->attrsOf($node);
-        $classes = $attrs instanceof Attributes ? $attrs->classes : $attrs['classes'] ?? null;
+        $classes = is_object($attrs) ? $attrs->classes : $attrs['classes'] ?? null;
 
         return is_array($classes) ? array_filter($classes, is_string(...)) : [];
     }
@@ -184,7 +185,7 @@ trait NodeReadPlan
     public function attrKeyValues(Node|array|null $node): array
     {
         $attrs = $this->attrsOf($node);
-        $pairs = $attrs instanceof Attributes ? $attrs->keyValues : $attrs['keyValues'] ?? null;
+        $pairs = is_object($attrs) ? $attrs->keyValues : $attrs['keyValues'] ?? null;
         $kept = [];
         foreach (is_array($pairs) ? $pairs : [] as $pair) {
             if (is_array($pair) && is_string($pair[0] ?? null) && is_string($pair[1] ?? null)) {
@@ -208,12 +209,14 @@ trait NodeReadPlan
     /**
      * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
      *
-     * @return \MarkupCarve\Carve\Ast\Value\Attributes|array<DecodedValue>|null
+     * @return \MarkupCarve\Carve\Ast\Value\Attributes|\MarkupCarve\Carve\Ast\Value\SnippetDefinitionAttrs|array<DecodedValue>|null
      */
-    private function attrsOf(Node|array|null $node): Attributes|array|null
+    private function attrsOf(Node|array|null $node): Attributes|SnippetDefinitionAttrs|array|null
     {
         if ($node instanceof Node) {
-            return property_exists($node, 'attrs') && $node->attrs instanceof Attributes ? $node->attrs : null;
+            $attrs = property_exists($node, 'attrs') ? $node->attrs : null;
+
+            return $attrs instanceof Attributes || $attrs instanceof SnippetDefinitionAttrs ? $attrs : null;
         }
         $attrs = $node['attrs'] ?? null;
 
