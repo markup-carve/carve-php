@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Block\TypedParse;
+use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
@@ -709,11 +710,11 @@ final class Carve
             ? self::$defaultParseOptions ??= TypedOptions::defaults()->toInternalFor(['parse', 'resolve'])
             : $options->toInternalFor(['parse', 'resolve']);
         $parse = new TypedParse($opts);
-        if ($parse->takes($source)) {
+        if ($parse->takes($source) || $parse->takesClaimed($source)) {
             try {
                 return $parse->parse($source, $positions);
-            } catch (TypedIncludeFallback) {
-                // An include shape the typed expander does not read yet: the engine parse below reads it.
+            } catch (TypedIncludeFallback|TypedClaimFallback) {
+                // An include or a claim the typed parse does not read yet: the engine parse below reads it.
             }
         }
         $parsed = Engine::parseWithDiagnostics($source, $options ?? []);

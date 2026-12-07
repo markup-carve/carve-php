@@ -1,0 +1,422 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Extension;
+
+use MarkupCarve\Carve\Ast\ChildListRewriter;
+use MarkupCarve\Carve\Ast\ChildSlot;
+use MarkupCarve\Carve\Ast\Generated\Abbreviation;
+use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\Caption;
+use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
+use MarkupCarve\Carve\Ast\Generated\Citation;
+use MarkupCarve\Carve\Ast\Generated\CitationDefinition;
+use MarkupCarve\Carve\Ast\Generated\CitationGroup;
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\Div;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\FigureGroup;
+use MarkupCarve\Carve\Ast\Generated\Footnote;
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
+use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\LeafExtension;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Generated\Math;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Generated\Xref;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
+use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
+use MarkupCarve\Carve\Ast\Value\InlineExtensionSource;
+use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Resolve\TypedPlainText;
+use MarkupCarve\Carve\Writer\ExtensionSource;
+use MarkupCarve\Carve\Writer\Writer;
+use WeakMap;
+
+/**
+ * C2-X-005: the claim pass of the typed parse, as `Extensions` runs it on engine nodes. Each claimed core node is
+ * replaced with the node its transform gives, outside in; a fallback is not claimed again (C2-X-016). A claim this
+ * pass cannot match byte for byte throws `TypedClaimFallback` and the caller parses with the engine.
+ *
+ * @internal
+ */
+final class TypedClaims
+{
+    /**
+     * The definitions with a transform, by the readonly class of the core node they claim, in declaration order.
+     *
+     * @var array<class-string, array<\MarkupCarve\Carve\Extension\ExtensionDefinition>>
+     */
+    private array $claimants = [];
+
+    /**
+     * @var array<string, string>
+     */
+    private array $used = [];
+
+    private bool $claimed = false;
+
+    /**
+     * @param array<\MarkupCarve\Carve\Extension\ExtensionDefinition> $definitions
+     * @param \WeakMap<\MarkupCarve\Carve\Ast\Generated\Div, string> $sourceNames
+     * @param array<string, true> $linkKeys The link keys of the source, for the spelling of a claimed body.
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes
+     *
+     * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
+     */
+    public function __construct(
+        private readonly array $definitions,
+        private readonly WeakMap $sourceNames,
+        private readonly array $linkKeys,
+        private readonly ?array $quotes = null,
+    ) {
+        $types = ['div' => Div::class, 'fence' => CodeBlock::class, 'inline' => InlineExtension::class, 'leaf' => LeafExtension::class];
+        foreach ($definitions as $definition) {
+            $type = $types[$definition->matcher['form'] ?? ''] ?? null;
+            if ($type === null || $definition->transform === null) {
+                continue;
+            }
+            if ($definition->parent !== null) {
+                throw new TypedClaimFallback();
+            }
+            $this->claimants[$type][] = $definition;
+        }
+    }
+
+    public function apply(Document $doc): Document
+    {
+        if ($this->claimants === []) {
+            return $doc;
+        }
+        $rewriter = new ChildListRewriter($this->editList(...), [ChildSlot::Fallback, ChildSlot::Columns]);
+        $out = $rewriter->document($doc);
+        if (!$this->claimed) {
+            return $doc;
+        }
+        $used = $this->used($out);
+        if ($used === []) {
+            return $out;
+        }
+        ksort($used, SORT_STRING);
+        $declarations = [];
+        foreach ($used as $name => $version) {
+            $declarations[] = new DocumentExtensionsItem($name, false, $version, $this->slotsOf($name));
+        }
+
+        return $out->withExtensions($declarations);
+    }
+
+    /**
+     * The qualified extensions the tree holds outside fallbacks, with their versions.
+     *
+     * @return array<string, string>
+     */
+    private function used(Document $doc): array
+    {
+        $this->used = [];
+        (new ChildListRewriter($this->collectUsed(...), [ChildSlot::Fallback, ChildSlot::Columns]))->document($doc);
+
+        return $this->used;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node> $items
+     * @param \MarkupCarve\Carve\Ast\ChildSlot $slot
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function editList(array $items, ChildSlot $slot): array
+    {
+        $out = [];
+        foreach ($items as $item) {
+            $out[] = $this->replace($item);
+        }
+
+        return $out;
+    }
+
+    private function replace(Node $node): Node
+    {
+        foreach ($this->claimants[$node::class] ?? [] as $definition) {
+            $matcher = $definition->matcher;
+            $transform = $definition->transform;
+            if ($matcher === null || $transform === null || !$this->matches($node, $matcher['form'], $matcher['name'])) {
+                continue;
+            }
+            $source = $this->source($node, $matcher['form'], $matcher['name']);
+            $claim = new Claim($matcher['form'], $matcher['name'], $source, new TypedClaimSite($node, $this), $this->quotes);
+            $transformed = $transform->transform($claim);
+            if ($transformed === null) {
+                continue;
+            }
+            $this->claimed = true;
+
+            return $this->attach($this->valid($transformed, $claim, $definition), $source, $node, $matcher['form']);
+        }
+
+        return $node;
+    }
+
+    private function matches(Node $node, string $form, string $name): bool
+    {
+        return match (true) {
+            $form === 'div' && $node instanceof Div => ($this->sourceNames[$node] ?? null) === $name,
+            $form === 'fence' && $node instanceof CodeBlock => $node->syntax === $name,
+            $form === 'inline' && $node instanceof InlineExtension => $node->name === $name,
+            $form === 'leaf' && $node instanceof LeafExtension => $node->name === $name,
+            default => false,
+        };
+    }
+
+    /**
+     * C2-X-015, C2-X-018, C2-X-022: one extension node of the claimed role with the declared name and version, whose
+     * fallback holds no core inline extension (which the engine pass lowers) and no node a resolve numbers.
+     *
+     * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
+     */
+    private function valid(Node $node, Claim $claim, ExtensionDefinition $definition): BlockExtension|InlineExtension
+    {
+        $extension = match (true) {
+            $claim->form === 'inline' && $node instanceof InlineExtension => $node,
+            $claim->form !== 'inline' && $node instanceof BlockExtension => $node,
+            default => throw new TypedClaimFallback(),
+        };
+        if ($extension->name !== $definition->name || $extension->version !== $definition->version) {
+            throw new TypedClaimFallback();
+        }
+        foreach ((new NodeWalker($extension))->walk() as $inside) {
+            if ($inside !== $extension && $this->refused($inside)) {
+                throw new TypedClaimFallback();
+            }
+        }
+
+        return $extension;
+    }
+
+    /**
+     * A core inline extension, which the engine lowers in a fallback, and the kinds `Resolver::listNode()` numbers,
+     * keys or records (a reference link takes its href there): the engine resolves them after the claims, through each
+     * extension node's fallback only.
+     */
+    private function refused(Node $node): bool
+    {
+        return $node instanceof InlineExtension && !str_contains($node->name, '.')
+            || $node instanceof Heading || $node instanceof Caption || $node instanceof CaptionNumber
+            || $node instanceof FootnoteRef || $node instanceof InlineFootnote || $node instanceof CitationGroup
+            || $node instanceof Xref || $node instanceof FigureGroup || $node instanceof Table || $node instanceof Comment
+            || $node instanceof Math && $node->numberPrefix !== null || $node instanceof Image && $node->longDescription !== null
+            || ($node instanceof Link || $node instanceof Image) && $node->key !== null
+            || $node instanceof Abbreviation || $node instanceof AbbreviationDef || $node instanceof Citation
+            || $node instanceof CitationDefinition || $node instanceof Footnote || $node instanceof LinkReferenceDefinition;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Generated\BlockExtension|\MarkupCarve\Carve\Ast\Generated\InlineExtension $node
+     * @param array<string, string> $source
+     * @param string $form
+     * @param \MarkupCarve\Carve\Ast\Node $claimed
+     */
+    private function attach(BlockExtension|InlineExtension $node, array $source, Node $claimed, string $form): Node
+    {
+        $attrs = $form === 'div' && $claimed instanceof Div
+            ? (new Claim($form, '', $source, new TypedClaimSite($claimed, $this)))->divAttrs($claimed->attrs)
+            : $this->attrsOf($claimed);
+        $node = $attrs === null ? $node : $node->withAttrs($attrs);
+
+        return $node instanceof InlineExtension
+            ? $node->withSource(new InlineExtensionSource(
+                'inline',
+                $source['name'],
+                $source['body'],
+                $source['title'] ?? null,
+                $source['groupLabel'] ?? null,
+            ))->withPos($this->positionOf($claimed))
+            : $node->withSource(new BlockExtensionSource(
+                $source['form'],
+                $source['name'],
+                $source['body'],
+                $source['title'] ?? null,
+                $source['groupLabel'] ?? null,
+            ))->withPos($this->positionOf($claimed));
+    }
+
+    private function positionOf(Node $node): ?Position
+    {
+        return match (true) {
+            $node instanceof Div, $node instanceof CodeBlock => $node->pos,
+            $node instanceof InlineExtension, $node instanceof LeafExtension => $node->pos,
+            default => null,
+        };
+    }
+
+    private function attrsOf(Node $node): ?Attributes
+    {
+        return match (true) {
+            $node instanceof CodeBlock, $node instanceof InlineExtension, $node instanceof LeafExtension => $node->attrs,
+            default => null,
+        };
+    }
+
+    /**
+     * C2-X-024, C2-X-026: the source record of a claimed node.
+     *
+     * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
+     *
+     * @return array<string, string>
+     */
+    private function source(Node $node, string $form, string $name): array
+    {
+        return match (true) {
+            $node instanceof Div => $this->divSource($node, $name),
+            $node instanceof CodeBlock => $this->described(
+                ['form' => 'fence', 'name' => $name, 'body' => $node->value],
+                $node->title === null ? null : (new TypedPlainText())->of($this->nodes($node->title)),
+                $node->groupLabel,
+            ),
+            $node instanceof LeafExtension => [
+
+                'form' => 'leaf',
+                'name' => $name,
+                'body' => substr(
+                    rtrim($this->written([new LeafExtension($name, $node->children)]), "\n"),
+                    strlen($name) + 3,
+                    -1,
+                ),
+            ],
+            $node instanceof InlineExtension => [
+
+                'form' => 'inline',
+                'name' => $name,
+                'body' => substr(
+                    rtrim($this->written([new Paragraph([new InlineExtension($node->children, $name)])]), "\n"),
+                    strlen($name) + 2,
+                    -1,
+                ),
+            ],
+            default => throw new TypedClaimFallback(),
+        };
+    }
+
+    /**
+     * C2-X-024: the source record of a div; a title other than plain text takes the engine pass.
+     *
+     * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
+     *
+     * @return array<string, string>
+     */
+    public function divSource(Div $div, string $name): array
+    {
+        $title = $div->title;
+        $text = null;
+        if ($title === []) {
+            $text = '';
+        } elseif ($title !== null) {
+            $first = $title[0];
+            $text = count($title) === 1 && $first instanceof Text ? $first->value : '';
+            if (!ExtensionSource::isPlainTitle($text)) {
+                throw new TypedClaimFallback();
+            }
+        }
+
+        return $this->described(['form' => 'div', 'name' => $name, 'body' => $this->written($div->children)], $text, $div->groupLabel);
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $inlines
+     *
+     * @return array<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function nodes(array $inlines): array
+    {
+        $out = [];
+        foreach ($inlines as $inline) {
+            if ($inline instanceof Node) {
+                $out[] = $inline;
+            }
+        }
+
+        return $out;
+    }
+
+    public function divName(Div $div): ?string
+    {
+        return $this->sourceNames[$div] ?? null;
+    }
+
+    /**
+     * @param array<string, string> $source
+     * @param string|null $groupLabel
+     * @param string|null $title
+     *
+     * @return array<string, string>
+     */
+    private function described(array $source, ?string $title, ?string $groupLabel): array
+    {
+        if ($title !== null) {
+            $source['title'] = $title;
+        }
+        if ($groupLabel !== null) {
+            $source['groupLabel'] = $groupLabel;
+        }
+
+        return $source;
+    }
+
+    /**
+     * C2-X-026: the canonical spelling of blocks.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $blocks
+     */
+    private function written(array $blocks): string
+    {
+        $tree = json_decode(Carve::encodeTree(new Document(array_values($blocks), '2.0')), true, 512, JSON_THROW_ON_ERROR);
+        $children = is_array($tree) ? $tree['children'] ?? [] : [];
+
+        return Writer::writeBlocks(is_array($children) ? $children : [], ['linkKeys' => $this->linkKeys]);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node> $items
+     * @param \MarkupCarve\Carve\Ast\ChildSlot $slot
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function collectUsed(array $items, ChildSlot $slot): array
+    {
+        foreach ($items as $item) {
+            $extension = $item instanceof BlockExtension || $item instanceof InlineExtension ? $item : null;
+            if ($extension !== null && str_contains($extension->name, '.') && $extension->version !== null) {
+                $this->used[$extension->name] = $extension->version;
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function slotsOf(string $name): array
+    {
+        foreach ($this->definitions as $definition) {
+            if ($definition->name === $name) {
+                return array_values($definition->slots);
+            }
+        }
+
+        return [];
+    }
+}
