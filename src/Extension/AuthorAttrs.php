@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\UrlPolicy;
@@ -45,14 +45,14 @@ final class AuthorAttrs
     ];
 
     /**
-     * @param \MarkupCarve\Carve\Attrs|null $attrs
+     * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
      * @param \MarkupCarve\Carve\Extension\RenderHost $host
      * @param array<string> $consumed Lowercase keys the renderer reads and does not write.
      * @param string|null $element
      *
      * @return string
      */
-    public static function write(?Attrs $attrs, RenderHost $host, array $consumed = [], ?string $element = null): string
+    public static function write(?Attributes $attrs, RenderHost $host, array $consumed = [], ?string $element = null): string
     {
         if ($attrs === null) {
             return '';
@@ -61,11 +61,11 @@ final class AuthorAttrs
         if ($attrs->id !== null) {
             $out .= ' id="' . $host->attribute('id', $attrs->id) . '"';
         }
-        if ($attrs->classes !== []) {
+        if ($attrs->classes !== null) {
             // C2-H-012: a repeated class is written once, at its first place.
             $out .= ' class="' . RenderHost::escapeAttribute(implode(' ', array_unique($attrs->classes, SORT_STRING))) . '"';
         }
-        foreach ($attrs->pairs as [$name, $value]) {
+        foreach ($attrs->keyValues ?? [] as [$name, $value]) {
             $out .= self::pair($name, $value, $host, $consumed, $element);
         }
 
@@ -138,9 +138,9 @@ final class AuthorAttrs
         return $lower === 'style' && AttrWriter::styleFails($value) ? '' : $value;
     }
 
-    public static function value(?Attrs $attrs, string $name): ?string
+    public static function value(?Attributes $attrs, string $name): ?string
     {
-        foreach ($attrs->pairs ?? [] as [$key, $value]) {
+        foreach ($attrs->keyValues ?? [] as [$key, $value]) {
             if (strtolower($key) === $name) {
                 return $value;
             }
@@ -149,26 +149,58 @@ final class AuthorAttrs
         return null;
     }
 
-    public static function withClass(?Attrs $attrs, string $base): Attrs
+    public static function withClass(?Attributes $attrs, string $base): Attributes
     {
-        $out = $attrs === null ? new Attrs() : clone $attrs;
-        array_unshift($out->classes, $base);
+        return new Attributes($attrs?->id, [$base, ...$attrs->classes ?? []], $attrs?->keyValues);
+    }
 
-        return $out;
+    /**
+     * The attributes with classes written before the authored ones.
+     *
+     * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
+     * @param array<string> $before
+     * @param array<string> $after Classes written after the authored ones.
+     *
+     * @return \MarkupCarve\Carve\Ast\Value\Attributes|null
+     */
+    public static function withClasses(?Attributes $attrs, array $before, array $after = []): ?Attributes
+    {
+        $classes = [...$before, ...$attrs->classes ?? [], ...$after];
+        if ($classes === []) {
+            return $attrs;
+        }
+
+        return new Attributes($attrs?->id, array_values($classes), $attrs?->keyValues);
     }
 
     /**
      * The attributes with a key added unless one of that name is authored.
      */
-    public static function withDefault(Attrs $attrs, string $name, string $value): Attrs
+    public static function withDefault(?Attributes $attrs, string $name, string $value): Attributes
     {
-        if (self::value($attrs, $name) !== null) {
+        if ($attrs !== null && self::value($attrs, $name) !== null) {
             return $attrs;
         }
-        $out = clone $attrs;
-        $out->pairs[] = [$name, $value];
 
-        return $out;
+        return new Attributes($attrs?->id, $attrs?->classes, [...$attrs->keyValues ?? [], [$name, $value]]);
+    }
+
+    /**
+     * The attributes with their key-value pairs replaced.
+     *
+     * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
+     * @param array<array{string, string}> $pairs
+     *
+     * @return \MarkupCarve\Carve\Ast\Value\Attributes|null
+     */
+    public static function withPairs(?Attributes $attrs, array $pairs): ?Attributes
+    {
+        $pairs = array_values($pairs);
+        if ($attrs?->id === null && $attrs?->classes === null && $pairs === []) {
+            return null;
+        }
+
+        return new Attributes($attrs?->id, $attrs?->classes, $pairs === [] ? null : $pairs);
     }
 
     /**

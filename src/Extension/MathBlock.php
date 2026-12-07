@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
-use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 
@@ -20,15 +21,9 @@ final class MathBlock
      */
     public static function bundle(string $language = 'math', ?Closure $build = null): Bundle
     {
-        $open = static function (Node $node, RenderHost $host): string {
-            $attrs = $node->attrs();
-            $role = $attrs instanceof Attrs && NodeAttributes::authored($attrs, 'role') ? [] : [['role', 'math']];
-
-            return '<div' . $host->engineAttributes(NodeAttributes::with($node, ['math', 'display'], $role)) . '>';
-        };
-        $render = static fn (Node $node, RenderHost $host): string => $open($node, $host)
+        $render = static fn (TypedNode $node, RenderHost $host): string => self::open($node, $host)
             . '\\[' . RenderHost::escapeText(FencedRender::source($node)) . '\\]</div>';
-        $static = $build === null ? null : static fn (Node $node, RenderHost $host): string => $open($node, $host)
+        $static = $build === null ? null : static fn (TypedNode $node, RenderHost $host): string => self::open($node, $host)
             . $build(FencedRender::source($node), true) . '</div>';
 
         return new Bundle([
@@ -37,10 +32,22 @@ final class MathBlock
                 '1',
                 matcher: ['form' => 'fence', 'name' => $language],
                 transform: new EngineTransform(self::transform(...)),
-                renderer: new EngineRenderer($render),
-                buildTimeRenderer: $static === null ? null : new EngineRenderer($static),
+                renderer: new ClosureRenderer($render),
+                buildTimeRenderer: $static === null ? null : new ClosureRenderer($static),
             ),
         ]);
+    }
+
+    private static function open(TypedNode $node, RenderHost $host): string
+    {
+        if (!$node instanceof BlockExtension) {
+            return '<div>';
+        }
+        $attrs = $node->attrs;
+        $role = AuthorAttrs::value($attrs, 'role') === null ? [['role', 'math']] : [];
+        $decorated = NodeAttributes::with($attrs, ['math', 'display'], $role);
+
+        return '<div' . $host->attributes($node->withAttrs($decorated)) . '>';
     }
 
     /**

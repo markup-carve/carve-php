@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use InvalidArgumentException;
-use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Lint\Support;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
@@ -190,14 +192,15 @@ final class ColorSwatch
         if (!in_array($shape, ['square', 'round', 'ring'], true)) {
             throw new InvalidArgumentException('Invalid swatch shape');
         }
-        $render = static function (Node $node, RenderHost $host) use ($position, $shape, $tint, $reveal): string {
-            $props = $node->f['props'] ?? null;
-            $value = is_array($props) ? PlainText::str($props['value'] ?? '') : '';
-            $attrs = $node->attrs();
-            $attrs = $attrs instanceof Attrs ? $attrs : null;
+        $render = static function (TypedNode $node, RenderHost $host) use ($position, $shape, $tint, $reveal): string {
+            if (!$node instanceof InlineExtension) {
+                return '';
+            }
+            $value = Props::string($node->props, 'value') ?? '';
+            $attrs = $node->attrs;
             if (self::safeColor($value) === null) {
                 // C2-X-035: the fallback of a node with attributes stands in a span that carries them.
-                $fallback = ($host->inlines)(PlainText::nodes($node->f['fallback'] ?? []));
+                $fallback = ($host->inlines)($node->fallback ?? []);
 
                 return $attrs === null ? $fallback : '<span' . AuthorAttrs::write($attrs, $host) . '>' . $fallback . '</span>';
             }
@@ -219,8 +222,8 @@ final class ColorSwatch
                 ['value'],
                 matcher: ['form' => 'inline', 'name' => 'color'],
                 transform: new EngineTransform(self::transform(...)),
-                renderer: new EngineRenderer($render),
-                buildTimeRenderer: new EngineRenderer($render),
+                renderer: new ClosureRenderer($render),
+                buildTimeRenderer: new ClosureRenderer($render),
             ),
         ]);
     }
@@ -323,7 +326,7 @@ final class ColorSwatch
 
     private static function swatch(
         string $value,
-        ?Attrs $attrs,
+        ?Attributes $attrs,
         string $position,
         string $shape,
         bool $tint,
@@ -335,14 +338,11 @@ final class ColorSwatch
         $style = $shape === 'ring' ? 'border-color:' . $value : 'background-color:' . $value;
         $chip = '<span class="' . $chipClass . '" style="' . RenderHost::escapeAttribute($style) . '"></span>';
         $escaped = RenderHost::escapeText($value);
-        $outer = $attrs === null ? new Attrs() : clone $attrs;
-        $outer->classes = [
-            'swatch',
-            ...$outer->classes,
+        $outer = AuthorAttrs::withClasses($attrs, ['swatch'], [
             ...($tint ? ['swatch-tint'] : []),
             ...($position === 'none' ? ['swatch-chip-only'] : []),
             ...($reveal ? ['swatch-reveal'] : []),
-        ];
+        ]);
         if ($tint) {
             $outer = AuthorAttrs::withDefault($outer, 'style', 'background-color:color-mix(in srgb, ' . $value . ' 12%, transparent)');
         }

@@ -6,7 +6,9 @@ namespace MarkupCarve\Carve\Extension;
 
 use Closure;
 use InvalidArgumentException;
-use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 
@@ -61,8 +63,8 @@ final class FencedRender
         $label ??= $cssClass;
         $figure = static fn (string $html, RenderHost $host): string => $wrapInFigure && !$host->captioned
             ? '<figure class="' . RenderHost::escapeAttribute($figureClass) . '">' . $html . '</figure>' : $html;
-        $attributes = static fn (Node $node, RenderHost $host): string => self::attributes($node, $host, $cssClass, $label);
-        $render = static function (Node $node, RenderHost $host) use ($contentMode, $tag, $figure, $attributes): string {
+        $attributes = static fn (TypedNode $node, RenderHost $host): string => self::attributes($node, $host, $cssClass, $label);
+        $render = static function (TypedNode $node, RenderHost $host) use ($contentMode, $tag, $figure, $attributes): string {
             $source = self::source($node);
             $body = $contentMode === 'json'
                 ? '<script type="application/json">' . str_replace('</', '<\/', $source) . '</script>'
@@ -71,7 +73,7 @@ final class FencedRender
             return $figure('<' . $tag . $attributes($node, $host) . '>' . $body . '</' . $tag . '>', $host);
         };
         // A `<div>` in static mode: the output is a rendered image, not source text.
-        $static = $build === null ? null : static fn (Node $node, RenderHost $host): string => $figure(
+        $static = $build === null ? null : static fn (TypedNode $node, RenderHost $host): string => $figure(
             '<div' . $attributes($node, $host) . '>' . $build(self::source($node)) . '</div>',
             $host,
         );
@@ -82,8 +84,8 @@ final class FencedRender
                 '1',
                 matcher: ['form' => 'fence', 'name' => $word],
                 transform: new EngineTransform(self::transform(...)),
-                renderer: new EngineRenderer($render),
-                buildTimeRenderer: $static === null ? null : new EngineRenderer($static),
+                renderer: new ClosureRenderer($render),
+                buildTimeRenderer: $static === null ? null : new ClosureRenderer($static),
             );
         }
 
@@ -126,51 +128,51 @@ final class FencedRender
      *
      * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function source(Node $node): string
+    public static function source(TypedNode $node): string
     {
-        $payload = $node->f['payload'] ?? null;
-        $value = is_array($payload) && is_array($payload[0] ?? null) ? ($payload[0]['value'] ?? '') : '';
+        $item = $node instanceof BlockExtension ? $node->payload[0] ?? null : null;
+        $value = $item === null ? null : json_decode($item->value->json, false, 512, JSON_THROW_ON_ERROR);
         $value = is_string($value) ? $value : '';
 
         return str_ends_with($value, "\n") ? substr($value, 0, -1) : $value;
     }
 
     /**
-     * The css class ahead of the author's classes; `role="img"` never without a name, the author's own winning.
+     * The css class ahead of the author's classes; `role="img"` never without a name, the author's own winning. A
+     * source title the author did not set comes first, written empty for `attributes()` to fill.
      */
-    private static function named(Node $node, string $cssClass, string $label): Node
+    private static function named(BlockExtension $node, string $cssClass, string $label, bool $title): BlockExtension
     {
-        $attrs = $node->attrs();
-        $attrs = $attrs instanceof Attrs ? $attrs : null;
-        $authoredName = NodeAttributes::authored($attrs, 'aria-label') || NodeAttributes::authored($attrs, 'aria-labelledby');
-        $pairs = [];
-        if (!NodeAttributes::authored($attrs, 'role') && ($authoredName || $label !== '')) {
+        $attrs = $node->attrs;
+        $authoredName = AuthorAttrs::value($attrs, 'aria-label') !== null || AuthorAttrs::value($attrs, 'aria-labelledby') !== null;
+        $pairs = $title ? [['title', '']] : [];
+        $pairs = [...$pairs, ...$attrs->keyValues ?? []];
+        if (AuthorAttrs::value($attrs, 'role') === null && ($authoredName || $label !== '')) {
             $pairs[] = ['role', 'img'];
         }
         if ($label !== '' && !$authoredName) {
             $pairs[] = ['aria-label', $label];
         }
 
-        return NodeAttributes::with($node, [$cssClass], $pairs);
+        return $node->withAttrs(new Attributes($attrs?->id, [$cssClass, ...$attrs->classes ?? []], $pairs === [] ? null : $pairs));
     }
 
-    private static function attributes(Node $node, RenderHost $host, string $cssClass, string $label): string
+    private static function attributes(TypedNode $node, RenderHost $host, string $cssClass, string $label): string
     {
-        $named = self::named($node, $cssClass, $label);
-        $source = $node->f['source'] ?? null;
-        $title = is_array($source) ? ($source['title'] ?? null) : null;
-        $authored = $node->attrs();
-        if (!is_string($title) || NodeAttributes::authored($authored instanceof Attrs ? $authored : null, 'title')) {
-            return $host->engineAttributes($named);
+        if (!$node instanceof BlockExtension) {
+            return '';
         }
-        // The source title is plain text. Place it through the host, then fill its escaped value without URL filtering.
-        $attrs = $named->attrs();
-        if (!$attrs instanceof Attrs) {
-            return $host->engineAttributes($named);
+        $title = $node->source?->title;
+        if ($title === null || AuthorAttrs::value($node->attrs, 'title') !== null) {
+            return $host->attributes(self::named($node, $cssClass, $label, false));
         }
-        $attrs->pairs = [['title', ''], ...$attrs->pairs];
 
-        return str_replace(' title=""', ' title="' . RenderHost::escapeAttribute($title) . '"', $host->engineAttributes($named));
+        // The source title is plain text. Place it through the host, then fill its escaped value without URL filtering.
+        return str_replace(
+            ' title=""',
+            ' title="' . RenderHost::escapeAttribute($title) . '"',
+            $host->attributes(self::named($node, $cssClass, $label, true)),
+        );
     }
 
     /**

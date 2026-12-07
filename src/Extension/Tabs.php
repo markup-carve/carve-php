@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 
@@ -30,8 +31,8 @@ final class Tabs
             ['tabs'],
             matcher: ['form' => 'div', 'name' => 'tabs'],
             transform: new EngineTransform(self::transform(...)),
-            renderer: $renderer ? new EngineRenderer($mode === 'aria' ? self::renderAria(...) : self::render(...)) : null,
-            buildTimeRenderer: $renderer ? new EngineRenderer(self::renderStatic(...)) : null,
+            renderer: $renderer ? new ClosureRenderer($mode === 'aria' ? self::renderAria(...) : self::render(...)) : null,
+            buildTimeRenderer: $renderer ? new ClosureRenderer(self::renderStatic(...)) : null,
         );
 
         return [$tab, $tabs];
@@ -121,22 +122,20 @@ final class Tabs
      *
      * @internal Called by the extension bundle; hosts use the bundle.
      *
-     * @param \MarkupCarve\Carve\Node $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Extension\RenderHost $host
      *
      * @return string
      */
-    public static function render(Node $node, RenderHost $host): string
+    public static function render(TypedNode $node, RenderHost $host): string
     {
         $controls = '';
         $panels = '';
-        $slots = $node->f['slots'] ?? [];
-        $tabs = array_values(PlainText::nodes(is_array($slots) ? $slots['tabs'] ?? [] : []));
+        $tabs = self::tabsOf($node);
         $selected = self::selected($tabs);
         $group = self::group($tabs, $host, false);
         foreach ($tabs as $at => $tab) {
-            $tabSlots = is_array($tab->f['slots'] ?? null) ? $tab->f['slots'] : [];
-            $title = PlainText::nodes($tabSlots['title'] ?? []);
+            $title = self::slot($tab, 'title');
             $label = $title === [] ? 'Tab ' . ($at + 1) : ($host->plainText)($title);
             $id = $group . '-' . $at;
             $writtenId = $host->attribute('id', $id);
@@ -146,7 +145,7 @@ final class Tabs
             $controls .= '<label for="' . $writtenId . '">' . $shownTitle
                 . '</label>';
             $panels .= '<div class="tab-panel" role="group" aria-label="' . RenderHost::escapeAttribute($label) . '">'
-                . ($host->blocks)(PlainText::nodes($tabSlots['body'] ?? [])) . '</div>';
+                . ($host->blocks)(self::slot($tab, 'body')) . '</div>';
         }
 
         return self::wrapper($node, $host, 'group')
@@ -158,17 +157,15 @@ final class Tabs
      *
      * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function renderAria(Node $node, RenderHost $host): string
+    public static function renderAria(TypedNode $node, RenderHost $host): string
     {
-        $slots = $node->f['slots'] ?? [];
-        $tabs = array_values(PlainText::nodes(is_array($slots) ? $slots['tabs'] ?? [] : []));
+        $tabs = self::tabsOf($node);
         $selected = self::selected($tabs);
         $group = self::group($tabs, $host, true);
         $controls = '';
         $panels = '';
         foreach ($tabs as $at => $tab) {
-            $tabSlots = is_array($tab->f['slots'] ?? null) ? $tab->f['slots'] : [];
-            $title = PlainText::nodes($tabSlots['title'] ?? []);
+            $title = self::slot($tab, 'title');
             $label = $title === [] ? 'Tab ' . ($at + 1) : ($host->plainText)($title);
             $id = $group . '-' . $at;
             $panel = $id . '-panel';
@@ -179,31 +176,32 @@ final class Tabs
                 . '" aria-controls="' . $writtenPanel . '"' . ($active ? '' : ' tabindex="-1"') . '>'
                 . ($title === [] ? RenderHost::escapeText($label) : ($host->inlines)($title)) . '</button>';
             $panels .= '<div class="tab-panel" role="tabpanel" id="' . $writtenPanel . '" aria-labelledby="' . $writtenId . '"'
-                . ($active ? '' : ' hidden') . '>' . ($host->blocks)(PlainText::nodes($tabSlots['body'] ?? [])) . '</div>';
+                . ($active ? '' : ' hidden') . '>' . ($host->blocks)(self::slot($tab, 'body')) . '</div>';
         }
 
         return self::wrapper($node, $host, 'tablist') . $controls . $panels . '</div>';
     }
 
-    private static function wrapper(Node $node, RenderHost $host, string $role): string
+    private static function wrapper(TypedNode $node, RenderHost $host, string $role): string
     {
-        $attrs = $node->attrs();
+        if (!$node instanceof BlockExtension) {
+            return '<div>';
+        }
+        $attrs = $node->attrs;
         $pairs = [];
-        if (!$attrs instanceof Attrs || !NodeAttributes::authored($attrs, 'role')) {
+        if (AuthorAttrs::value($attrs, 'role') === null) {
             $pairs[] = ['role', $role];
         }
-        if (
-            !$attrs instanceof Attrs
-            || (!NodeAttributes::authored($attrs, 'aria-label') && !NodeAttributes::authored($attrs, 'aria-labelledby'))
-        ) {
+        if (AuthorAttrs::value($attrs, 'aria-label') === null && AuthorAttrs::value($attrs, 'aria-labelledby') === null) {
             $pairs[] = ['aria-label', $host->groupLabel];
         }
+        $decorated = NodeAttributes::with($attrs, ['tabs'], $pairs, true);
 
-        return '<div' . $host->engineAttributes(NodeAttributes::with($node, ['tabs'], $pairs, true)) . '>';
+        return '<div' . $host->attributes($node->withAttrs($decorated)) . '>';
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Node> $tabs
+     * @param array<\MarkupCarve\Carve\Ast\Generated\BlockExtension> $tabs
      * @param \MarkupCarve\Carve\Extension\RenderHost $host
      * @param bool $aria
      */
@@ -229,17 +227,14 @@ final class Tabs
      *
      * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function renderStatic(Node $node, RenderHost $host): string
+    public static function renderStatic(TypedNode $node, RenderHost $host): string
     {
-        $slots = $node->f['slots'] ?? [];
-        $tabs = PlainText::nodes(is_array($slots) ? $slots['tabs'] ?? [] : []);
         $sections = '';
-        foreach ($tabs as $at => $tab) {
-            $tabSlots = is_array($tab->f['slots'] ?? null) ? $tab->f['slots'] : [];
-            $title = PlainText::nodes($tabSlots['title'] ?? []);
+        foreach (self::tabsOf($node) as $at => $tab) {
+            $title = self::slot($tab, 'title');
             $label = $title === [] ? RenderHost::escapeText('Tab ' . ($at + 1)) : ($host->inlines)($title);
             $sections .= '<section class="tabs-panel"><h3 class="tabs-label">' . $label . '</h3>'
-                . ($host->blocks)(PlainText::nodes($tabSlots['body'] ?? [])) . '</section>';
+                . ($host->blocks)(self::slot($tab, 'body')) . '</section>';
         }
 
         return self::wrapper($node, $host, 'group')
@@ -247,13 +242,33 @@ final class Tabs
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Node> $tabs
+     * @return array<int, \MarkupCarve\Carve\Ast\Generated\BlockExtension>
+     */
+    private static function tabsOf(TypedNode $node): array
+    {
+        if (!$node instanceof BlockExtension) {
+            return [];
+        }
+        $tabs = array_filter(self::slot($node, 'tabs'), static fn (TypedNode $tab): bool => $tab instanceof BlockExtension);
+
+        return array_values($tabs);
+    }
+
+    /**
+     * @return array<\MarkupCarve\Carve\Ast\Node>
+     */
+    private static function slot(BlockExtension $node, string $name): array
+    {
+        return $node->slots?->items[$name] ?? [];
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\Generated\BlockExtension> $tabs
      */
     private static function selected(array $tabs): int
     {
         foreach ($tabs as $at => $tab) {
-            $attrs = $tab->attrs();
-            if ($attrs instanceof Attrs && $attrs->get('selected') !== null) {
+            if (AuthorAttrs::value($tab->attrs, 'selected') !== null) {
                 return $at;
             }
         }

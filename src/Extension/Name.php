@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Extension;
 
 use Closure;
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Node;
 use ReflectionFunction;
 use ReflectionNamedType;
@@ -265,8 +267,8 @@ enum Name: string
         // ImgFence::definition() carries no renderer; the bundle only knows the default languages.
         return array_values(array_map(
             static fn (string $language): ExtensionDefinition => ImgFence::definition($language)
-                ->withRenderer(new EngineRenderer(ImgFence::render(...)))
-                ->withBuildTimeRenderer(new EngineRenderer(ImgFence::render(...))),
+                ->withRenderer(new ClosureRenderer(ImgFence::render(...)))
+                ->withBuildTimeRenderer(new ClosureRenderer(ImgFence::render(...))),
             $languages,
         ));
     }
@@ -338,12 +340,11 @@ enum Name: string
 
                 return $node;
             }),
-            renderer: new EngineRenderer(static function (Node $node, RenderHost $host) use ($class): string {
-                $props = $node->f['props'] ?? [];
-                $body = is_array($props) ? ($props['body'] ?? '') : '';
+            renderer: new ClosureRenderer(static function (TypedNode $node, RenderHost $host) use ($class): string {
+                $body = $node instanceof BlockExtension ? Props::string($node->props, 'body') : null;
 
                 return '<pre class="' . RenderHost::escapeAttribute($class) . '">'
-                    . RenderHost::escapeText(is_string($body) ? $body : '') . '</pre>';
+                    . RenderHost::escapeText($body ?? '') . '</pre>';
             }),
         );
     }

@@ -6,9 +6,12 @@ namespace MarkupCarve\Carve\Extension;
 
 use Closure;
 use InvalidArgumentException;
-use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Resolve\PlainText;
 
 /**
  * Provisional. `::: code-group` of code blocks as one switcher with a panel per block (`carve.codeGroup`).
@@ -71,13 +74,13 @@ final class CodeGroup
                 ['panels'],
                 matcher: ['form' => 'div', 'name' => 'code-group'],
                 transform: new EngineTransform(self::transform(...)),
-                renderer: new EngineRenderer($mode === 'aria' ? $group->renderAria(...) : $group->renderCss(...)),
-                buildTimeRenderer: new EngineRenderer($group->renderStatic(...)),
+                renderer: new ClosureRenderer($mode === 'aria' ? $group->renderAria(...) : $group->renderCss(...)),
+                buildTimeRenderer: new ClosureRenderer($group->renderStatic(...)),
             ),
         ]);
     }
 
-    private function renderCss(Node $node, RenderHost $host): string
+    private function renderCss(TypedNode $node, RenderHost $host): string
     {
         $group = ($host->nextId)($this->idPrefix);
         $controls = '';
@@ -95,7 +98,7 @@ final class CodeGroup
         return $this->wrapper($node, $host, 'group') . $controls . $bodies . '</div>';
     }
 
-    private function renderAria(Node $node, RenderHost $host): string
+    private function renderAria(TypedNode $node, RenderHost $host): string
     {
         $group = ($host->nextId)($this->idPrefix);
         $controls = '';
@@ -120,7 +123,7 @@ final class CodeGroup
     /**
      * C2-X-052: self-contained; one section per panel headed by its label, no controls and no generated ids.
      */
-    private function renderStatic(Node $node, RenderHost $host): string
+    private function renderStatic(TypedNode $node, RenderHost $host): string
     {
         $sections = '';
         foreach (self::panels($node, $host) as $panel) {
@@ -131,48 +134,52 @@ final class CodeGroup
         return $this->wrapper($node, $host, 'group') . $sections . '</div>';
     }
 
-    private function wrapper(Node $node, RenderHost $host, string $role): string
+    private function wrapper(TypedNode $node, RenderHost $host, string $role): string
     {
-        $attrs = $node->attrs();
-        $attrs = $attrs instanceof Attrs ? $attrs : null;
+        if (!$node instanceof BlockExtension) {
+            return '<div>';
+        }
+        $attrs = $node->attrs;
         $name = $this->groupLabel ?? $host->label('codeGroup', 'Code examples');
         $pairs = [];
-        if (!NodeAttributes::authored($attrs, 'role')) {
+        if (AuthorAttrs::value($attrs, 'role') === null) {
             $pairs[] = ['role', $role];
         }
-        if ($name !== '' && !NodeAttributes::authored($attrs, 'aria-label') && !NodeAttributes::authored($attrs, 'aria-labelledby')) {
+        if ($name !== '' && AuthorAttrs::value($attrs, 'aria-label') === null && AuthorAttrs::value($attrs, 'aria-labelledby') === null) {
             $pairs[] = ['aria-label', $name];
         }
+        $decorated = NodeAttributes::with($attrs, [$this->wrapperClass], $pairs, true);
 
-        return '<div' . $host->engineAttributes(NodeAttributes::with($node, [$this->wrapperClass], $pairs, true)) . '>';
+        return '<div' . $host->attributes($node->withAttrs($decorated)) . '>';
     }
 
     /**
-     * @param array{block: \MarkupCarve\Carve\Node, node: \MarkupCarve\Carve\Node, label: string, selected: bool} $panel
+     * @param array{
+     *     block: \MarkupCarve\Carve\Ast\Generated\CodeBlock,
+     *     node: \MarkupCarve\Carve\Ast\Generated\CodeBlock|\MarkupCarve\Carve\Ast\Generated\BlockExtension,
+     *     label: string,
+     *     selected: bool,
+     * } $panel
      * @param \MarkupCarve\Carve\Extension\RenderHost $host
      */
     private function code(array $panel, RenderHost $host): string
     {
-        if ($this->highlighter !== null) {
-            $syntax = $panel['block']->f['syntax'] ?? null;
-
-            $code = rtrim(PlainText::str($panel['block']->f['value'] ?? ''), "\n");
-
-            $html = ($this->highlighter)($code, is_string($syntax) ? $syntax : null);
-            $caption = $panel['block']->f['caption'] ?? null;
-            if (!$caption instanceof Node) {
-                return $html;
-            }
-            $content = $caption->children ?? [];
-            $first = $content[0] ?? null;
-            $text = count($content) === 1 && $first?->type === 'paragraph'
-                ? ($host->inlines)($first->children ?? []) : ($host->blocks)($content);
-
-            return '<figure' . $host->engineAttributes(self::withoutSelected($panel['node'])) . '>' . $html
-                . '<figcaption' . $host->engineAttributes($caption, false) . '>' . $text . '</figcaption></figure>';
+        if ($this->highlighter === null) {
+            return ($host->blocks)([self::withoutSelected($panel['node'])]);
         }
+        $block = $panel['block'];
+        $html = ($this->highlighter)(rtrim($block->value, "\n"), $block->syntax);
+        $caption = $block->caption;
+        if ($caption === null) {
+            return $html;
+        }
+        $content = $caption->children;
+        $first = $content[0] ?? null;
+        $text = count($content) === 1 && $first instanceof Paragraph
+            ? ($host->inlines)($first->children) : ($host->blocks)($content);
 
-        return ($host->blocks)([self::withoutSelected($panel['node'])]);
+        return '<figure' . $host->attributes(self::withoutSelected($panel['node'])) . '>' . $html
+            . '<figcaption' . $host->attributes($caption, false) . '>' . $text . '</figcaption></figure>';
     }
 
     private static function attr(string $value): string
@@ -206,33 +213,33 @@ final class CodeGroup
     /**
      * The code block of a panel; a transform such as codeCallouts may have replaced it by a node with it as fallback.
      */
-    private static function codeOf(Node $node): ?Node
+    private static function codeOf(TypedNode $node): ?CodeBlock
     {
-        if ($node->type === 'code_block') {
+        if ($node instanceof CodeBlock) {
             return $node;
         }
-        $fallback = PlainText::nodes($node->f['fallback'] ?? []);
-        if ($node->type !== 'block_extension' || count($fallback) !== 1 || $fallback[0]->type !== 'code_block') {
+        $code = $node instanceof BlockExtension && count($node->fallback) === 1 ? $node->fallback[0] : null;
+        if (!$code instanceof CodeBlock) {
             return null;
         }
-        $code = clone $fallback[0];
-        if (isset($node->f['attrs'])) {
-            $code->f['attrs'] = $node->f['attrs'];
-        }
 
-        return $code;
+        return $node->attrs === null ? $code : $code->withAttrs($node->attrs);
     }
 
     /**
-     * @return array<int, array{block: \MarkupCarve\Carve\Node, node: \MarkupCarve\Carve\Node, label: string, selected: bool}>
+     * @return array<int, array{
+     *     block: \MarkupCarve\Carve\Ast\Generated\CodeBlock,
+     *     node: \MarkupCarve\Carve\Ast\Generated\CodeBlock|\MarkupCarve\Carve\Ast\Generated\BlockExtension,
+     *     label: string,
+     *     selected: bool,
+     * }>
      */
-    private static function panels(Node $node, RenderHost $host): array
+    private static function panels(TypedNode $node, RenderHost $host): array
     {
-        $slots = $node->f['slots'] ?? null;
         $panels = [];
-        foreach (PlainText::nodes(is_array($slots) ? $slots['panels'] ?? [] : []) as $child) {
+        foreach ($node instanceof BlockExtension ? $node->slots?->items['panels'] ?? [] : [] as $child) {
             $block = self::codeOf($child);
-            if ($block === null) {
+            if ($block === null || (!$child instanceof CodeBlock && !$child instanceof BlockExtension)) {
                 continue;
             }
             $label = self::label($block, $host) ?? 'Code ' . (count($panels) + 1);
@@ -240,8 +247,7 @@ final class CodeGroup
         }
         $marked = 0;
         foreach ($panels as $at => $panel) {
-            $attrs = $panel['block']->attrs();
-            if ($attrs instanceof Attrs && self::hasKey($attrs, 'selected')) {
+            if (self::hasKey($panel['block']->attrs, 'selected')) {
                 $marked = $at;
 
                 break;
@@ -257,15 +263,12 @@ final class CodeGroup
     /**
      * The bracket label, then the quoted title, then the language.
      */
-    private static function label(Node $block, RenderHost $host): ?string
+    private static function label(CodeBlock $block, RenderHost $host): ?string
     {
-        $title = $block->f['title'] ?? null;
-        $group = $block->f['groupLabel'] ?? null;
-        $syntax = $block->f['syntax'] ?? null;
         $labels = [
-            is_string($group) ? trim($group) : '',
-            is_array($title) ? trim(($host->plainText)(PlainText::nodes($title))) : '',
-            is_string($syntax) ? $syntax : '',
+            trim($block->groupLabel ?? ''),
+            $block->title === null ? '' : trim(($host->plainText)($block->title)),
+            $block->syntax ?? '',
         ];
         foreach ($labels as $label) {
             if ($label !== '') {
@@ -276,9 +279,9 @@ final class CodeGroup
         return null;
     }
 
-    private static function hasKey(Attrs $attrs, string $name): bool
+    private static function hasKey(?Attributes $attrs, string $name): bool
     {
-        foreach ($attrs->pairs as [$key]) {
+        foreach ($attrs->keyValues ?? [] as [$key]) {
             if ($key === $name) {
                 return true;
             }
@@ -287,17 +290,13 @@ final class CodeGroup
         return false;
     }
 
-    private static function withoutSelected(Node $node): Node
+    private static function withoutSelected(CodeBlock|BlockExtension $node): CodeBlock|BlockExtension
     {
-        $attrs = $node->attrs();
-        if (!$attrs instanceof Attrs || !self::hasKey($attrs, 'selected')) {
+        if (!self::hasKey($node->attrs, 'selected')) {
             return $node;
         }
-        $copy = clone $node;
-        $rest = clone $attrs;
-        $rest->pairs = array_values(array_filter($attrs->pairs, static fn (array $p): bool => $p[0] !== 'selected'));
-        $copy->f['attrs'] = $rest;
+        $rest = array_filter($node->attrs->keyValues ?? [], static fn (array $p): bool => $p[0] !== 'selected');
 
-        return $copy;
+        return $node->withAttrs(AuthorAttrs::withPairs($node->attrs, $rest));
     }
 }

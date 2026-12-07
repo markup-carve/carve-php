@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
-use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Generated\Option\RenderMode;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
@@ -17,7 +19,9 @@ final class Details
 {
     public static function bundle(): Bundle
     {
-        $render = static fn (Node $node, RenderHost $host): string => self::disclosure($node, $host, $host->label('details', 'Details'));
+        $render = static function (TypedNode $node, RenderHost $host): string {
+            return self::disclosure($node, $host, $host->label('details', 'Details'));
+        };
 
         return new Bundle([self::definition('carve.details', 'details', $render, $render)]);
     }
@@ -27,8 +31,8 @@ final class Details
      *
      * @param string $name
      * @param string $source
-     * @param \Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Extension\RenderHost): string $render
-     * @param \Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Extension\RenderHost): string $static
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Extension\RenderHost): string $render
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Extension\RenderHost): string $static
      *
      * @return \MarkupCarve\Carve\Extension\ExtensionDefinition
      */
@@ -53,8 +57,8 @@ final class Details
 
                 return $node;
             }),
-            renderer: new EngineRenderer($render),
-            buildTimeRenderer: new EngineRenderer($static),
+            renderer: new ClosureRenderer($render),
+            buildTimeRenderer: new ClosureRenderer($static),
         );
     }
 
@@ -82,7 +86,7 @@ final class Details
      *
      * @param string $head
      * @param string $inner
-     * @param array<\MarkupCarve\Carve\Node> $body
+     * @param array<\MarkupCarve\Carve\Ast\Node> $body
      * @param string $tail
      * @param \MarkupCarve\Carve\Extension\RenderHost $host
      */
@@ -102,15 +106,14 @@ final class Details
     }
 
     /**
+     * The authored attributes with an optional first class, then the generated source line of the node.
+     *
      * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function attrs(Node $node, RenderHost $host, ?string $base = null): string
+    public static function attrs(TypedNode $node, ?Attributes $attrs, RenderHost $host, ?string $base = null): string
     {
-        $attrs = $node->attrs();
-        $attrs = $attrs instanceof Attrs ? $attrs : null;
-
         return AuthorAttrs::write($base === null ? $attrs : AuthorAttrs::withClass($attrs, $base), $host)
-            . $host->engineAttributes($node, true, true);
+            . $host->attributes($node, true, true);
     }
 
     /**
@@ -118,19 +121,21 @@ final class Details
      *
      * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function disclosure(Node $node, RenderHost $host, string $label, ?string $base = null): string
+    public static function disclosure(TypedNode $node, RenderHost $host, string $label, ?string $base = null): string
     {
-        $slots = is_array($node->f['slots'] ?? null) ? $node->f['slots'] : [];
-        $summary = PlainText::nodes($slots['title'] ?? $slots['summary'] ?? []);
+        if (!$node instanceof BlockExtension) {
+            return '';
+        }
+        $slots = $node->slots->items ?? [];
+        $summary = $slots['title'] ?? $slots['summary'] ?? [];
         $text = $summary === [] ? '' : trim(($host->inlines)($summary));
-        $attrs = $node->attrs();
-        $authoredOpen = AuthorAttrs::value($attrs instanceof Attrs ? $attrs : null, 'open') !== null;
+        $authoredOpen = AuthorAttrs::value($node->attrs, 'open') !== null;
         $open = $host->mode === RenderMode::Static->value && !$authoredOpen ? ' open' : '';
 
         return self::container(
-            '<details' . $open . self::attrs($node, $host, $base) . '>',
+            '<details' . $open . self::attrs($node, $node->attrs, $host, $base) . '>',
             '<summary>' . ($text === '' ? RenderHost::escapeText($label) : $text) . '</summary>',
-            PlainText::nodes($slots['body'] ?? []),
+            $slots['body'] ?? [],
             '</details>',
             $host,
         );

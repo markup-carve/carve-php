@@ -76,6 +76,13 @@ final class TreeEncoder
      */
     private array $lineStarts = [];
 
+    /**
+     * The line starts of each file this encoder has read, kept for the next subtree of the same text.
+     *
+     * @var array<string, array{0: string, 1: array<int>}>
+     */
+    private array $lineStartsByFile = [];
+
     private string $s = '';
 
     private int $bom = 0;
@@ -188,10 +195,31 @@ final class TreeEncoder
      */
     public static function subtreeView(Node $node, array $sources): array
     {
+        return self::subtreeEncoder()->subtree($node, $sources);
+    }
+
+    /**
+     * An encoder for `subtree()`, which reads the line starts of a text once for all the subtrees it encodes.
+     */
+    public static function subtreeEncoder(): self
+    {
         $encoder = new self();
         $encoder->renderView = true;
 
-        return $encoder->encode($node, $sources[''] ?? null, $sources);
+        return $encoder;
+    }
+
+    /**
+     * `subtreeView()` on this encoder.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     * @param array<string, string> $sources
+     *
+     * @return array<string, mixed>
+     */
+    public function subtree(Node $node, array $sources): array
+    {
+        return $this->encode($node, $sources[''] ?? null, $sources);
     }
 
     public static function materializeRenderOrigins(Node $root, ?string $source): void

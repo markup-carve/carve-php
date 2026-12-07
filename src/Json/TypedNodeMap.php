@@ -29,6 +29,8 @@ final class TypedNodeMap
      */
     private SplObjectStorage $placed;
 
+    private ?TreeEncoder $encoder = null;
+
     /**
      * @param array<string, string> $sources File to text (`''` the main source), for the positions of the readonly
      *   nodes; empty for none.
@@ -50,7 +52,8 @@ final class TypedNodeMap
 
     public function typed(Node $node): TypedNode
     {
-        $typed = TypedTree::fromEncoded(TreeEncoder::subtreeView($node, $this->sources));
+        $this->encoder ??= TreeEncoder::subtreeEncoder();
+        $typed = TypedTree::fromEncoded($this->encoder->subtree($node, $this->sources));
         $this->pair($typed, $node);
 
         return $typed;
