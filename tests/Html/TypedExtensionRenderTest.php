@@ -116,6 +116,21 @@ final class TypedExtensionRenderTest extends TestCase
         self::assertStringContainsString('<figcaption>The <strong>cap</strong></figcaption>', $html);
     }
 
+    /**
+     * Under `sourceLines` the fence of a parsed tree writes its own line, below its attribute line, which only the engine
+     * parse records.
+     */
+    public function testACaptionedClaimedFenceUnderSourceLinesWritesTheFenceLine(): void
+    {
+        $name = 'carve.fencedRender.mermaid';
+        [$options, $host] = Opts::render(['extensions' => [$name], 'sourceLines' => true, 'mode' => 'static']);
+        $doc = Carve::parse("{.k}\n```mermaid\ngraph TD\n```\n^ The cap\n", new Options(extensions: [$name]));
+        $html = Carve::render($doc, $options, $host);
+
+        self::assertSame(Engine::render(TypedSources::input($doc), $options, $host), $html);
+        self::assertStringContainsString('<pre data-source-line="2">', $html);
+    }
+
     public function testAFailingRendererWritesTheFallback(): void
     {
         $definition = self::definition(static function (): string {

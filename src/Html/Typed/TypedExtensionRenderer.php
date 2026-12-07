@@ -68,9 +68,15 @@ final class TypedExtensionRenderer
     /**
      * `HtmlRenderer::captionedExtension()`: the claimed fence of a caption renders inside the figure with the line options
      * of the extension node, the figure keeps the rest; without a renderer the fence is a captioned code block.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function captioned(BlockExtension $node, CodeBlock $fence, int $depth): string
     {
+        if (!$this->r->knowsOwnLines()) {
+            // The fence's own line, below its attribute lines, is a fact of the engine parse here.
+            throw new UnsupportedNode();
+        }
         $attrs = $this->inline->attrsOf($node->attrs);
         [$outer, $kept] = $attrs === null ? [null, null] : HtmlRenderer::splitLineOptions($attrs, HtmlRenderer::RENDERER_KEYS);
         $inner = $node->withAttrs($this->inline->attributesOf($kept))->withFallback([$fence->withCaption(null)])
