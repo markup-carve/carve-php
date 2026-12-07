@@ -23,6 +23,7 @@ use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Block\TypedTableAlignment;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
@@ -88,7 +89,7 @@ final class TypedViewResolver
     private WeakMap $noteNumbers;
 
     /**
-     * Every node with a result, to refuse a view that holds one object twice.
+     * Every node but plain text, to refuse a view that holds one object twice.
      *
      * @var \WeakMap<object, true>
      */
@@ -208,7 +209,7 @@ final class TypedViewResolver
             if ($attrs?->id !== null) {
                 $this->taken[$attrs->id] = true;
             }
-            if ($this->hasResult($node)) {
+            if (!$node instanceof Text) {
                 $this->once($node);
             }
             if ($node instanceof Heading) {
@@ -225,16 +226,9 @@ final class TypedViewResolver
         }
     }
 
-    private function hasResult(object $node): bool
-    {
-        return $node instanceof FootnoteRef || $node instanceof InlineFootnote || $node instanceof Heading
-            || $node instanceof Xref || $node instanceof Abbreviation || $node instanceof Math
-            || $node instanceof CaptionNumber
-            || ($node instanceof Link || $node instanceof Image) && TypedReference::isUse($node);
-    }
-
     /**
-     * Results go by node identity, so a view holding one object twice takes the engine path, which copies it.
+     * Results and the render's own ids (notes, admonition titles) go by node identity, so a view holding one object
+     * twice takes the engine path, which copies it. Plain text holds neither.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */

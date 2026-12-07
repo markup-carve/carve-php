@@ -37,7 +37,7 @@ use PHPUnit\Framework\TestCase;
 final class ReadonlyReresolutionTest extends TestCase
 {
     /**
-     * @return array<string, array{string, \Closure(\MarkupCarve\Carve\Ast\Generated\Document): \MarkupCarve\Carve\Ast\Generated\Document, \MarkupCarve\Carve\Generated\Options|null}>
+     * @return array<string, array{string, \Closure, \MarkupCarve\Carve\Generated\Options|null}> Source, transform, options.
      */
     public static function changedViews(): array
     {
@@ -46,52 +46,71 @@ final class ReadonlyReresolutionTest extends TestCase
 
         return [
             'notes reversed' => [$notes, self::reversed(...), null],
-            'notes with a new first mark' => [$notes, static fn (Document $v): Document => $v->withChildren([
-                new Paragraph([new Text('New'), new FootnoteRef('b', 'footnote'), new InlineFootnote([new Text('in')])]),
-                ...$v->children,
-            ]), null],
-            'note definition dropped' => [$notes, static fn (Document $v): Document => $v->withChildren(array_values(array_filter(
-                $v->children,
-                static fn (object $c): bool => !$c instanceof Footnote || $c->key !== 'a',
-            ))), null],
-            'caption numbers after a dropped figure' => [$captions, static fn (Document $v): Document => $v->withChildren(
-                array_slice($v->children, 1),
-            ), null],
-            'a new numbered figure and its cross-reference' => [$captions, static fn (Document $v): Document => $v->withChildren([
-                new Paragraph(
-                    [new Image(src: 'n.png', alt: 'n')],
-                    caption: new Caption([new Paragraph([new Text('Figure '), new CaptionNumber(), new Text(': new')])]),
-                    attrs: new Attributes(id: 'p0'),
-                    role: 'image',
-                ),
-                new Paragraph([new Xref('p0', 'heading')]),
-                new Paragraph([new Math(true, 'x', numberPrefix: 'Eq.')], role: 'math'),
-                ...$v->children,
-            ]), null],
-            'link definition dropped and a heading link' => ["# Target\n\n[x][] and [Target][].\n\n[x]: /x \"T\"\n", static fn (Document $v): Document => $v->withChildren(array_values(array_filter(
-                $v->children,
-                static fn (object $c): bool => !$c instanceof LinkReferenceDefinition,
-            ))), null],
-            'link definition added' => ["[x][] here.\n", static fn (Document $v): Document => $v->withChildren([
-                ...$v->children,
-                new LinkReferenceDefinition('/new', 'x', 'link', tooltip: 'New'),
-                new Paragraph([new Link([new Text('again')], key: 'x', namespace: 'link', refForm: 'full')]),
-            ]), null],
-            'abbreviation definition replaced' => ["HTML here.\n\n*[HTML]: Old\n", static fn (Document $v): Document => $v->withChildren([
-                new AbbreviationDef('New', 'HTML', 'abbr'),
-                ...$v->children,
-                new Paragraph([new Abbreviation('HTML', 'abbr')]),
-            ]), null],
-            'heading ids and their cross-references' => ["# A\n\nSee </#A>.\n", static fn (Document $v): Document => $v->withChildren([
-                new Heading([new Text('A')], 1),
-                ...$v->children,
-            ]), new Options(headingIds: HeadingIds::KeepCase)],
+            'notes with a new first mark' => [
+                $notes, static fn (Document $v): Document => $v->withChildren([
+                    new Paragraph([new Text('New'), new FootnoteRef('b', 'footnote'), new InlineFootnote([new Text('in')])]),
+                    ...$v->children,
+                ]), null,
+            ],
+            'note definition dropped' => [
+                $notes, static fn (Document $v): Document => $v->withChildren(array_values(array_filter(
+                    $v->children,
+                    static fn (object $c): bool => !$c instanceof Footnote || $c->key !== 'a',
+                ))), null,
+            ],
+            'caption numbers after a dropped figure' => [
+                $captions, static fn (Document $v): Document => $v->withChildren(
+                    array_slice($v->children, 1),
+                ), null,
+            ],
+            'a new numbered figure and its cross-reference' => [
+                $captions, static fn (Document $v): Document => $v->withChildren([
+                    new Paragraph(
+                        [new Image(src: 'n.png', alt: 'n')],
+                        caption: new Caption([new Paragraph([new Text('Figure '), new CaptionNumber(), new Text(': new')])]),
+                        attrs: new Attributes(id: 'p0'),
+                        role: 'image',
+                    ),
+                    new Paragraph([new Xref('p0', 'heading')]),
+                    new Paragraph([new Math(true, 'x', numberPrefix: 'Eq.')], role: 'math'),
+                    ...$v->children,
+                ]), null,
+            ],
+            'link definition dropped and a heading link' => [
+                "# Target\n\n[x][] and [Target][].\n\n[x]: /x \"T\"\n",
+                static fn (Document $v): Document => $v->withChildren(array_values(array_filter(
+                    $v->children,
+                    static fn (object $c): bool => !$c instanceof LinkReferenceDefinition,
+                ))), null,
+            ],
+            'link definition added' => [
+                "[x][] here.\n", static fn (Document $v): Document => $v->withChildren([
+                    ...$v->children,
+                    new LinkReferenceDefinition('/new', 'x', 'link', tooltip: 'New'),
+                    new Paragraph([new Link([new Text('again')], key: 'x', namespace: 'link', refForm: 'full')]),
+                ]), null,
+            ],
+            'abbreviation definition replaced' => [
+                "HTML here.\n\n*[HTML]: Old\n", static fn (Document $v): Document => $v->withChildren([
+                    new AbbreviationDef('New', 'HTML', 'abbr'),
+                    ...$v->children,
+                    new Paragraph([new Abbreviation('HTML', 'abbr')]),
+                ]), null,
+            ],
+            'heading ids and their cross-references' => [
+                "# A\n\nSee </#A>.\n", static fn (Document $v): Document => $v->withChildren([
+                    new Heading([new Text('A')], 1),
+                    ...$v->children,
+                ]), new Options(headingIds: HeadingIds::KeepCase),
+            ],
             'block image reference reversed' => ["![a][r]\n\n[r]: /i.png\n", self::reversed(...), null],
         ];
     }
 
     /**
+     * @param string $source
      * @param \Closure(\MarkupCarve\Carve\Ast\Generated\Document): \MarkupCarve\Carve\Ast\Generated\Document $edit
+     * @param \MarkupCarve\Carve\Generated\Options|null $options
      */
     #[DataProvider('changedViews')]
     public function testAChangedViewRendersOnReadonlyNodesAsTheEngineDoes(string $source, Closure $edit, ?Options $options): void
