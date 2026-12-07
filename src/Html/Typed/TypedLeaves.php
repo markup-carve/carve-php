@@ -63,13 +63,13 @@ final class TypedLeaves
 
     /**
      * C2-H-076: with no extension registered, an inline extension is a span of its name around its content. A
-     * qualified one, which writes its fallback, and one with slots take the engine path.
+     * qualified one, which writes its fallback, one with slots, and any under a registration take the engine path.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function extension(InlineExtension $node): string
     {
-        if ($node->slots !== null || str_contains($node->name, '.')) {
+        if ($node->slots !== null || str_contains($node->name, '.') || $this->o->extensions !== []) {
             throw new UnsupportedNode();
         }
 

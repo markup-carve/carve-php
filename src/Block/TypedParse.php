@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Block;
 use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\TypedDiagnostic;
+use MarkupCarve\Carve\Extension\ClaimScan;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Layout\LayoutFacts;
 use MarkupCarve\Carve\Layout\TypedLayoutBuilder;
@@ -26,11 +27,15 @@ final readonly class TypedParse
     }
 
     /**
-     * Extensions and includes take the engine parse instead.
+     * Includes, and extensions that can claim a node of the source, take the engine parse. Without the source only a
+     * parse with no extension is taken.
      */
-    public function takes(): bool
+    public function takes(?string $source = null): bool
     {
-        return $this->options->extensions === [] && $this->options->includeResolver === null;
+        $extensions = $this->options->extensions;
+        $unclaimed = $extensions === [] || ($source !== null && (new ClaimScan($extensions))->unclaimed($source));
+
+        return $unclaimed && $this->options->includeResolver === null;
     }
 
     /**

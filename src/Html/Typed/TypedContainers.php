@@ -123,9 +123,14 @@ final class TypedContainers
 
     /**
      * C2-H-218: a leaf extension no handler claimed is a div of its name around its label.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode Under a registration, which the engine path reads.
      */
     public function leafExtension(LeafExtension $node, int $depth): string
     {
+        if ($this->r->o->extensions !== []) {
+            throw new UnsupportedNode();
+        }
         $attrs = $this->aw->build(
             [],
             null,
