@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Snippet;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -97,6 +99,23 @@ final class SnippetFindingPathsTest extends TestCase
             ['/children/1/children/1/children/0/href', 'c.crv', 25, 42],
             ['/children/1/children/0/children/0/href', 'c.crv', 6, 23],
         ], $found);
+    }
+
+    public function testFindingInACopyKeepsItsPathThroughAChangedTransformView(): void
+    {
+        $append = new DocumentTransform('append', static function (Node $view): Node {
+            $text = new Node('text');
+            $text->f['value'] = 'z';
+            $view->children[] = new Node('paragraph', [$text]);
+
+            return $view;
+        });
+        $source = "{\$v}: [x](javascript:a)\n\nb {{ \$v }} [y](javascript:b)\n";
+        $paths = array_map(
+            static fn ($entry): ?string => $entry->path,
+            Carve::renderWithDocumentTransforms($source, [$append])->diagnostics,
+        );
+        self::assertSame(['/children/0/children/0/href', '/children/1/children/3/href'], $paths);
     }
 
     public function testEveryRenderFindingPathResolvesInTheParsedTree(): void
