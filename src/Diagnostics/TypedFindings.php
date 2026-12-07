@@ -106,6 +106,15 @@ final class TypedFindings
     }
 
     /**
+     * Whether this parse recorded a finding or a duplicate definition; a section include keeps such a file on the
+     * engine parse, which reports them for blocks the section leaves out too.
+     */
+    public function holdsFindings(): bool
+    {
+        return $this->notes !== [] || $this->deferredDefinitions !== [];
+    }
+
+    /**
      * A finding on an include directive, counted in the file that holds the directive.
      */
     public function includeNote(
@@ -183,7 +192,7 @@ final class TypedFindings
      */
     public function duplicateAuthoredIds(Document $root): void
     {
-        $ids = $this->authoredIds();
+        $ids = $this->inTree($this->authoredIds(), $root);
         if (!$this->repeatsAnId($ids)) {
             return;
         }
@@ -238,6 +247,7 @@ final class TypedFindings
                     Utf8::repairIfNeeded($attrs->id),
                     $range === null ? null : new ByteRange($range[0] + $delta, $range[1] + $delta),
                     $findings->origin,
+                    $span->inTreeOnly,
                 );
             }
         }
@@ -344,11 +354,18 @@ final class TypedFindings
         foreach ($this->sources() as $span) {
             foreach ($span->findings->snippetFrames as $frame) {
                 if ($span->holds($frame->start) && $frame->handle instanceof Node) {
-                    $entries[] = new TypedAuthoredId($frame, Utf8::repairIfNeeded($frame->value), null, $span->findings->origin);
+                    $entries[] = new TypedAuthoredId(
+                        $frame,
+                        Utf8::repairIfNeeded($frame->value),
+                        null,
+                        $span->findings->origin,
+                        $span->inTreeOnly,
+                    );
                     $targets[] = $frame->handle;
                 }
             }
         }
+        $entries = $this->inTree($entries, $root);
         usort($entries, $this->byTree((new TypedNodePaths())->collect($root, $targets)));
         $seen = [];
         $notes = [];
@@ -360,6 +377,39 @@ final class TypedFindings
         }
 
         return $notes;
+    }
+
+    /**
+     * Drops the entries of a parse a section include took only some blocks from, for nodes outside the tree.
+     *
+     * @param list<\MarkupCarve\Carve\Diagnostics\TypedAuthoredId> $entries
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $root
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\TypedAuthoredId>
+     */
+    private function inTree(array $entries, Document $root): array
+    {
+        $partial = [];
+        $any = false;
+        foreach ($entries as $entry) {
+            $any = $any || $entry->inTreeOnly;
+            if ($entry->inTreeOnly && $entry->frame->handle instanceof Node) {
+                $partial[] = $entry->frame->handle;
+            }
+        }
+        if (!$any) {
+            return $entries;
+        }
+        $paths = (new TypedNodePaths())->collect($root, $partial);
+        $out = [];
+        foreach ($entries as $entry) {
+            $handle = $entry->frame->handle;
+            if (!$entry->inTreeOnly || ($handle instanceof Node && isset($paths[$handle]))) {
+                $out[] = $entry;
+            }
+        }
+
+        return $out;
     }
 
     /**

@@ -21,6 +21,7 @@ final readonly class TypedIncludedSource
      * @param \MarkupCarve\Carve\Diagnostics\TypedFindingOrigin $origin
      * @param \MarkupCarve\Carve\Block\TypedPositions $positions
      * @param \MarkupCarve\Carve\Resolve\TypedDefinitions $scope
+     * @param bool $standalone Resolve and close the file on its own, to find a section in it (C2-N-025).
      */
     public function __construct(
         public array $abbreviations,
@@ -28,6 +29,7 @@ final readonly class TypedIncludedSource
         public TypedFindingOrigin $origin,
         public TypedPositions $positions,
         public TypedDefinitions $scope,
+        public bool $standalone = false,
     ) {
     }
 }
