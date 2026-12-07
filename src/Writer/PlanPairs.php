@@ -103,15 +103,8 @@ final class PlanPairs
      * @var array<int, \MarkupCarve\Carve\Ast\NodeType>
      */
     private const DELIMITED = [
-        NodeType::Emphasis,
-        NodeType::Strong,
-        NodeType::Underline,
-        NodeType::Strike,
-        NodeType::Highlight,
-        NodeType::Superscript,
-        NodeType::Subscript,
-        NodeType::Insert,
-        NodeType::Delete,
+        NodeType::Emphasis, NodeType::Strong, NodeType::Underline, NodeType::Strike, NodeType::Highlight,
+        NodeType::Superscript, NodeType::Subscript, NodeType::Insert, NodeType::Delete,
     ];
 
     private static function code(PlanLeaf $leaf, int $at): int

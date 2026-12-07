@@ -50,39 +50,18 @@ final class PlanResolver
      * @var array<int, \MarkupCarve\Carve\Ast\NodeType>
      */
     private const HOSTS = [
-        NodeType::Span,
-        NodeType::Link,
-        NodeType::Image,
-        NodeType::Autolink,
-        NodeType::Code,
-        NodeType::LiteralInline,
-        NodeType::Math,
-        NodeType::FootnoteRef,
-        NodeType::InlineFootnote,
-        NodeType::Symbol,
-        NodeType::InlineExtension,
-        NodeType::Emphasis,
-        NodeType::Strong,
-        NodeType::Delete,
-        NodeType::Insert,
-        NodeType::Highlight,
-        NodeType::Superscript,
-        NodeType::Subscript,
-        NodeType::CriticComment,
+        NodeType::Span, NodeType::Link, NodeType::Image, NodeType::Autolink, NodeType::Code, NodeType::LiteralInline,
+        NodeType::Math, NodeType::FootnoteRef, NodeType::InlineFootnote, NodeType::Symbol, NodeType::InlineExtension,
+        NodeType::Emphasis, NodeType::Strong, NodeType::Delete, NodeType::Insert, NodeType::Highlight,
+        NodeType::Superscript, NodeType::Subscript, NodeType::CriticComment,
     ];
 
     /**
      * @var array<int, \MarkupCarve\Carve\Ast\NodeType>
      */
     private const NO_HOSTS = [
-        NodeType::Mention,
-        NodeType::Tag,
-        NodeType::Xref,
-        NodeType::Comment,
-        NodeType::RawInline,
-        NodeType::SmartPunctuation,
-        NodeType::SoftBreak,
-        NodeType::HardBreak,
+        NodeType::Mention, NodeType::Tag, NodeType::Xref, NodeType::Comment, NodeType::RawInline,
+        NodeType::SmartPunctuation, NodeType::SoftBreak, NodeType::HardBreak,
     ];
 
     private static function ascii(int $code): string
