@@ -7715,7 +7715,7 @@ final class Writer
         ));
         $tree = TreeEncoder::decodedForWriter($parsed->tree);
         $parseDiagnostics = EntryOrder::sort($tree, $parseDiagnostics);
-        $writeLayout = $layout ?? $parsed->layout;
+        $writeLayout = str_contains($source, '`') && str_contains($source, '](') ? null : ($layout ?? $parsed->layout);
         // The read-back parser may need the same memory as the initial parse.
         // Release its object tree before the writer begins that repair work.
         unset($parsed);

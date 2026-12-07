@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Writer;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\TestCase;
+
+final class WriterUnheldLeaf6832Test extends TestCase
+{
+    public function testHeadingEscapesUnheldCodeCloser(): void
+    {
+        $source = "intro\n\n= _[\\`a]()_ a`\n";
+        $expected = "intro\n\n= _[\\`a]()_ a\\`\n";
+
+        self::assertSame($expected, Carve::format($source));
+        self::assertSame($expected, Carve::format($expected));
+    }
+
+    public function testOtherLeafContainersEscapeTheSameCloser(): void
+    {
+        foreach ([
+            "== {}\n",
+            "> = {}\n",
+            "- = {}\n",
+            ":: {}\n: d\n",
+            "|= {} |= x |\n| y | z |\n",
+        ] as $container) {
+            $source = str_replace('{}', "_[\\`a]()_ a`", $container);
+            $expected = str_replace('{}', "_[\\`a]()_ a\\`", $container);
+            self::assertSame($expected, Carve::format($source), $container);
+        }
+    }
+}
