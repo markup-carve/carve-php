@@ -22,6 +22,12 @@ final class ApiGenerator
 
     private string $hash;
 
+    /** @var array<string, list<array{name: string, php: string, doc: ?string, arg: string, checks: list<string>}>> */
+    private array $classFields = [];
+
+    /** @var array<string, string> Map class to its item class. */
+    private array $mapItems = [];
+
     /** @var list<string> Class constants of the class being emitted. */
     private array $classConstants = [];
 
@@ -87,6 +93,7 @@ final class ApiGenerator
             );
         }
         $this->emitValueRecords();
+        $this->emitRewriter();
         ksort($this->files);
         $result = [];
         foreach ($this->files as $path => $code) {
@@ -113,6 +120,26 @@ final class ApiGenerator
                     null,
                 );
             }
+        }
+    }
+
+    private function emitRewriter(): void
+    {
+        $slots = json_decode((string) file_get_contents($this->root . '/spec/data/node-slots.json'), true, 512, JSON_THROW_ON_ERROR);
+        $classes = [];
+        foreach (array_keys($slots['nodes']) as $kind) {
+            $classes[$kind] = $this->nodeName($kind);
+        }
+        $generator = new ApiRewriterGenerator(
+            $slots['nodes'],
+            $slots['recursive']['metadataValue'],
+            $classes,
+            $this->classFields,
+            $this->mapItems,
+            $this->header('MarkupCarve\\Carve\\Ast'),
+        );
+        foreach ($generator->emit() as $path => $code) {
+            $this->files[$path] = $code;
         }
     }
 
@@ -306,16 +333,14 @@ PHP
             return (new ApiDataGenerator($name, $schema, $this->header($namespace), $this->pendingSurfaceDoc()))->emit();
         }
         if (!isset($schema['properties']) && is_array($schema['additionalProperties'] ?? null)) {
-            return (new ApiMapGenerator(
-                $name,
-                $schema,
-                $this->header($namespace),
-                $this->pendingSurfaceDoc(),
-                $this->describe($schema['additionalProperties'], $name . 'Item')['php'],
-            ))->emit();
+            $item = $this->describe($schema['additionalProperties'], $name . 'Item')['php'];
+            $this->mapItems["\\$namespace\\$name"] = $item;
+
+            return (new ApiMapGenerator($name, $schema, $this->header($namespace), $this->pendingSurfaceDoc(), $item))->emit();
         }
         $this->classConstants = [];
         $fields = $this->fields($schema, $name, $typeBody !== null);
+        $this->classFields["\\$namespace\\$name"] = $fields;
         $extends = $base === null ? '' : " extends $base";
         if ($namespace === 'MarkupCarve\\Carve\\Ast\\Value'
             && in_array($name, ['CarveAnnotation', 'CarveSource', 'CarveStyleRoot', 'CarveStyleNode'], true)) {
