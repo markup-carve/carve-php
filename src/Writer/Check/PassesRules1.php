@@ -407,7 +407,7 @@ trait PassesRules1
             $step->source = $step->written + ($lead ? 0 : 1);
             $bare = $round === 0 && $w->kindRounds && !$w->closerKinds && !$w->wholeTrials ? self::save($w) : null;
             $settled = Round::settle($w, $document, $group, $lead, $round === 0, $step);
-            $settled = $settled && !($bulk !== null && (new self())->reportedOpenersOnly($w, $group, $lead, $bulk));
+            $settled = $settled && !($bulk !== null && $w->passes->reportedOpenersOnly($w, $group, $lead, $bulk));
             $beforeKinds = $w->lastCheck?->beforeKinds;
             $bulk = $bare !== null && $beforeKinds !== null ? new BulkKindCandidate($bare, $beforeKinds) : null;
             if (!$chain->advance($w, $group, $recent, $seen, $round, $before, $step, $settled)) {
@@ -433,7 +433,7 @@ trait PassesRules1
      * @param bool $lead
      * @param \MarkupCarve\Carve\Writer\Check\BulkKindCandidate $bulk
      */
-    private function reportedOpenersOnly(WriterState $w, array $group, bool $lead, BulkKindCandidate $bulk): bool
+    public function reportedOpenersOnly(WriterState $w, array $group, bool $lead, BulkKindCandidate $bulk): bool
     {
         $verify = $w->lastCheck;
         if ($verify === null || !$verify->allTicks($verify->constructs)) {
