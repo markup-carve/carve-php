@@ -236,14 +236,14 @@ trait WriteBareEscapeChecks
             sort($drop);
             $grouped = $spans !== null && $this->spansReadBack($source, $drop, $spans, $options, $alone);
             $read = $grouped ? null : $this->compare->read($this->withoutBytes($source, $drop), $options);
-            if ($read === null || TreeEquality::fingerprint($read) === $treePrint) {
+            if ($read === null || $this->compare->print($read) === $treePrint) {
                 array_push($removed, ...$pending);
                 $pending = $waiting;
                 $waiting = [];
 
                 continue;
             }
-            $read = $this->leafBlocks($read);
+            $read = $this->leafBlocks($this->compare->tree($read));
             if (count($read) !== count($prints)) {
                 return $source;
             }
@@ -476,8 +476,8 @@ trait WriteBareEscapeChecks
             fn (array $m): string => Text::isPunct($m[1]) ? $m[1] : $m[0],
             $source,
         );
-        $bareLeaves = $this->leafBlocks($this->compare->read($bare, $options));
-        $leaves = $this->leafBlocks($this->compare->read($source, $options));
+        $bareLeaves = $this->leafBlocks($this->compare->tree($this->compare->read($bare, $options)));
+        $leaves = $this->leafBlocks($this->compare->tree($this->compare->read($source, $options)));
         $found = [];
         $prints = [];
         foreach ($leaves as $index => $leaf) {

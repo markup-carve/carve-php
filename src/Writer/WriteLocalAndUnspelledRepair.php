@@ -50,7 +50,7 @@ trait WriteLocalAndUnspelledRepair
      * @return array{
      *     string|null,
      *     array<int, array{int, int, int, int, bool}>|null,
-     *     array<string, mixed>|null,
+     *     \MarkupCarve\Carve\Ast\Generated\Document|null,
      *     string|null,
      *     array<string, string>|null,
      *     MarkedBare|null,
@@ -166,7 +166,7 @@ trait WriteLocalAndUnspelledRepair
      * @param bool $bareFails
      *
      * @return array{
-     *     string|null, array<int, GroupRange>|null, array<string, mixed>|null,
+     *     string|null, array<int, GroupRange>|null, \MarkupCarve\Carve\Ast\Generated\Document|null,
      *     string|null, array<string, string>|null
      * }
      */
@@ -202,7 +202,7 @@ trait WriteLocalAndUnspelledRepair
             } else {
                 $bareSource = $this->recordedBare($tree, $layout, $options, [], $bareRanges);
                 $read = $this->compare->read($bareSource, $options);
-                [$readPrint, $readParts] = RepairPlanner::readPrints($read);
+                [$readPrint, $readParts] = $this->compare->parts($read);
             }
         }
 

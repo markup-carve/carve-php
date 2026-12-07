@@ -332,7 +332,7 @@ trait BlocksRules4
     {
         $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
         $kind = $type === null ? Inline::str($node, 'type') : $type->value;
-        $read = $this->w->compare->read($line . "\n")['children'] ?? [];
+        $read = $this->w->compare->tree($this->w->compare->read($line . "\n"))['children'] ?? [];
         $block = is_array($read) && count($read) === 1 && is_array($read[0] ?? null) ? $read[0] : null;
         if ($block === null || $type === null || ($block['type'] ?? null) !== $type) {
             $this->w->lose($path, $kind, null);

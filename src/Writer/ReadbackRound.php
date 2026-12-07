@@ -20,7 +20,9 @@ final class ReadbackRound
      */
     public static function read(string $source, array $options = [], bool $keep = false): array
     {
-        return (new CompareSession(new TextWriteContext()))->read($source, $options, $keep);
+        $compare = new CompareSession(new TextWriteContext());
+
+        return $compare->tree($compare->read($source, $options, $keep));
     }
 
     /**

@@ -203,7 +203,7 @@ trait RepairPlannerRules7
      *     kindsDone: array<string, array<string, true>>,
      *     compareAsks: array<string, array<int, true>>,
      *     notesDone: array<string, array<int, true>>,
-     *     nextRead: array{string, array<string, mixed>}|null,
+     *     nextRead: array{string, \MarkupCarve\Carve\Ast\Generated\Document}|null,
      *     roundPrint: array{array<string, array<int, true>>, string, string}|null
      * }
      */
@@ -229,7 +229,7 @@ trait RepairPlannerRules7
      *     kindsDone: array<string, array<string, true>>,
      *     compareAsks: array<string, array<int, true>>,
      *     notesDone: array<string, array<int, true>>,
-     *     nextRead: array{string, array<string, mixed>}|null,
+     *     nextRead: array{string, \MarkupCarve\Carve\Ast\Generated\Document}|null,
      *     roundPrint: array{array<string, array<int, true>>, string, string}|null
      * } $state
      */

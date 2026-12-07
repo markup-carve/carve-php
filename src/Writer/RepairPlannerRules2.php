@@ -53,7 +53,7 @@ trait RepairPlannerRules2
         if (!$this->charge($current)) {
             return null;
         }
-        if ((self::readPrints($this->writer->compare->read($current, $this->options))[1][$leaf] ?? null) === $want) {
+        if (($this->writer->compare->parts($this->writer->compare->read($current, $this->options))[1][$leaf] ?? null) === $want) {
             return $escapes;
         }
         $base = $escapes;
@@ -76,7 +76,7 @@ trait RepairPlannerRules2
             if (!$this->charge($source)) {
                 return null;
             }
-            if ((self::readPrints($this->writer->compare->read($source, $this->options))[1][$leaf] ?? null) === $want) {
+            if (($this->writer->compare->parts($this->writer->compare->read($source, $this->options))[1][$leaf] ?? null) === $want) {
                 return $trial;
             }
         }
@@ -108,7 +108,7 @@ trait RepairPlannerRules2
      *     equal: bool,
      *     openers: array<string, array<int, true>>,
      *     moved: array<int, array{string, string, int, int, int}>,
-     *     read: array<string, mixed>
+     *     read: \MarkupCarve\Carve\Ast\Generated\Document
      * } $comparison
      * @param array<string, string>|null $parts `readPrints()` of the read-back.
      * @param array<string, array<int, true>>|null $escapes The escapes the candidate was written with.
@@ -491,7 +491,7 @@ trait RepairPlannerRules2
      * @param array{source: string, text: array<int, int>, paths: array<int, string>,
      *     nodes: array<int, array{string, string, int, int}>, ranges: array<string, array{int, int}>} $candidate
      * @param array{equal: bool, openers: array<string, array<int, true>>,
-     *     moved: array<int, array{string, string, int, int, int}>, read: array<string, mixed>} $comparison
+     *     moved: array<int, array{string, string, int, int, int}>, read: \MarkupCarve\Carve\Ast\Generated\Document} $comparison
      * @param array<string, true> $seen
      * @param int $pairRounds
      * @param string|null $settled
@@ -526,7 +526,7 @@ trait RepairPlannerRules2
      *     array{source: string, text: array<int, int>, paths: array<int, string>,
      *         nodes: array<int, array{string, string, int, int}>, ranges: array<string, array{int, int}>},
      *     array{equal: bool, openers: array<string, array<int, true>>,
-     *         moved: array<int, array{string, string, int, int, int}>, read: array<string, mixed>}
+     *         moved: array<int, array{string, string, int, int, int}>, read: \MarkupCarve\Carve\Ast\Generated\Document}
      * }|null $compared
      *
      * @param string $source
@@ -535,7 +535,7 @@ trait RepairPlannerRules2
      *     array{source: string, text: array<int, int>, paths: array<int, string>,
      *         nodes: array<int, array{string, string, int, int}>, ranges: array<string, array{int, int}>},
      *     array{equal: bool, openers: array<string, array<int, true>>,
-     *         moved: array<int, array{string, string, int, int, int}>, read: array<string, mixed>}
+     *         moved: array<int, array{string, string, int, int, int}>, read: \MarkupCarve\Carve\Ast\Generated\Document}
      * } $compared
      * @param array<string, true> $seen
      */

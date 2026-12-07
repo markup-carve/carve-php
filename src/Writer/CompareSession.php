@@ -5,14 +5,26 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Generated\Math;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Json\TypedTree;
+use MarkupCarve\Carve\Options;
+use WeakMap;
 
 /**
- * One positioned read-back of a bare writer candidate (C2-W-088 and C2-W-090).
+ * One positioned read-back of a bare writer candidate (C2-W-088 and C2-W-090): the typed parse of the candidate, with
+ * its fingerprints, and the array form for the steps that still walk arrays.
  *
  * @internal
  */
@@ -46,8 +58,32 @@ final class CompareSession
         }
     }
 
+    /**
+     * `tree()` of each read-back, while it lives.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Document, array<string, mixed>>
+     */
+    private WeakMap $trees;
+
+    private ReadonlyInput $arrays;
+
+    private ReadbackPrint $prints;
+
+    private ?Options $parseOptions = null;
+
+    /**
+     * The node types below which `parts()` keeps no part, as `RepairPlanner::readPrints()`.
+     *
+     * @var array<string, true>
+     */
+    private array $partStops;
+
     public function __construct(private TextWriteContext $text)
     {
+        $this->trees = new WeakMap();
+        $this->arrays = new ReadonlyInput(kinds: true, readBack: true);
+        $this->prints = new ReadbackPrint($this->arrays);
+        $this->partStops = array_fill_keys(RepairPlanner::INLINE_CONTAINERS, true);
     }
 
     /**
@@ -91,7 +127,7 @@ final class CompareSession
     private const MEMO_BYTES = 65536;
 
     /**
-     * @var array{string, array<string, mixed>}|null A read-back `pin()` keeps past the memo's budget.
+     * @var array{string, \MarkupCarve\Carve\Ast\Generated\Document}|null A read-back `pin()` keeps past the memo's budget.
      */
     private ?array $pinned = null;
 
@@ -114,7 +150,7 @@ final class CompareSession
      * The last read-backs of the outer write, keyed by source, oldest first and at most `MEMO_BYTES` of source;
      * null outside `memoized()`.
      *
-     * @var array<array-key, array<string, mixed>>|null
+     * @var array<array-key, \MarkupCarve\Carve\Ast\Generated\Document>|null
      */
     private ?array $memo = null;
 
@@ -129,7 +165,7 @@ final class CompareSession
     private ?string $memoLong = null;
 
     /**
-     * @var array<string, array<string, mixed>>|null
+     * @var array<string, \MarkupCarve\Carve\Ast\Generated\Document>|null
      */
     private ?array $keptTrees = null;
 
@@ -150,7 +186,7 @@ final class CompareSession
      *     equal: bool,
      *     openers: array<string, array<int, true>>,
      *     moved: array<int, array{string, string, int, int, int}>,
-     *     read: array<string, mixed>
+     *     read: \MarkupCarve\Carve\Ast\Generated\Document
      * }
      */
     public function inspect(array $candidate, array $expected, array $options = [], ?string $expectedPrint = null): array
@@ -159,17 +195,15 @@ final class CompareSession
     }
 
     /**
-     * The read-back of a source, in the form `compare()` takes.
+     * The read-back of a source: its typed parse with positions.
      *
      * @param string $source
      * @param array<string, mixed> $options
      * @param bool $keep Keep the read-back of a long source too, which the caller reads again.
      * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope The scope of the whole document a group reads in; an
      *   array under the `scope` option (`linkKeys`, `abbreviations`, `folded`) gives it too.
-     *
-     * @return array<string, mixed>
      */
-    public function read(string $source, array $options = [], bool $keep = false, ?ReadbackScope $scope = null): array
+    public function read(string $source, array $options = [], bool $keep = false, ?ReadbackScope $scope = null): Document
     {
         $scope ??= $this->optionScope($options['scope'] ?? null);
         $memo = !isset($options['extensions']) && $scope === null && $this->memo !== null;
@@ -181,11 +215,18 @@ final class CompareSession
         if ($unscoped !== null) {
             return $unscoped;
         }
-        $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
-
-        $parsed = $this->parse($source, $parseOptions, $scope);
-        HeapPages::release();
-        $tree = TreeEncoder::decodedWithOffsets($parsed, $source, kinds: true);
+        // A long typed parse spreads its tree over pages its garbage shares; the free ones go back on both sides, or
+        // the writer's next long tree takes new chunks (FormatPeakMemoryTest).
+        $long = strlen($source) > self::MEMO_BYTES;
+        if ($long) {
+            gc_mem_caches();
+        }
+        $tree = $this->parse($source, isset($options['extensions']) ? ['extensions' => $options['extensions']] : [], $scope);
+        if ($long) {
+            gc_mem_caches();
+        } else {
+            HeapPages::release();
+        }
         if ($memo && strlen($source) <= self::KEPT_SOURCE_BYTES) {
             $this->keepTree($source, $tree);
         }
@@ -203,10 +244,8 @@ final class CompareSession
      * @param string $source
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope
-     *
-     * @return array<string, mixed>|null
      */
-    private function unscopedRead(string $source, array $options, ?ReadbackScope $scope): ?array
+    private function unscopedRead(string $source, array $options, ?ReadbackScope $scope): ?Document
     {
         if (
             $scope === null || $this->memo === null || isset($options['extensions'])
@@ -232,21 +271,16 @@ final class CompareSession
 
     /**
      * Whether a read-back holds a link reference definition or an abbreviation definition.
-     *
-     * @param array<string, mixed> $tree
      */
-    private function definesScope(array $tree): bool
+    private function definesScope(Document $tree): bool
     {
         $pending = [$tree];
         while (($node = array_pop($pending)) !== null) {
-            $type = $node['type'] ?? null;
-            if ($type === NodeType::LinkReferenceDefinition || $type === NodeType::AbbreviationDef) {
+            if ($node instanceof LinkReferenceDefinition || $node instanceof AbbreviationDef) {
                 return true;
             }
-            foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
-                if (is_array($child)) {
-                    $pending[] = $child;
-                }
+            foreach ($this->children($node) as $child) {
+                $pending[] = $child;
             }
         }
 
@@ -254,13 +288,28 @@ final class CompareSession
     }
 
     /**
+     * @return array<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function children(Node $node): array
+    {
+        $out = [];
+        foreach (is_array($node->children ?? null) ? $node->children : [] as $child) {
+            if ($child instanceof Node) {
+                $out[] = $child;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * Adds a read-back as the newest; the oldest go until the short sources fit `MEMO_BYTES`, and only the newest long
      * source stays.
      *
      * @param string $source
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      */
-    private function remember(string $source, array $tree): void
+    private function remember(string $source, Document $tree): void
     {
         $length = strlen($source);
         if ($length > self::MEMO_BYTES) {
@@ -287,10 +336,8 @@ final class CompareSession
      * A read-back of `source` that the memo or the kept trees hold, which moves to the end of the memo.
      *
      * @param string $source
-     *
-     * @return array<string, mixed>|null
      */
-    private function known(string $source): ?array
+    private function known(string $source): ?Document
     {
         $tree = $this->memo[$source] ?? null;
         if ($tree !== null) {
@@ -305,16 +352,61 @@ final class CompareSession
 
     /**
      * The parse of `source`, in the scope of an outer document where `scope` names its link keys and abbreviations.
+     * Extensions take the engine parse, which applies them.
      *
      * @param string $source
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope
-     *
-     * @return \MarkupCarve\Carve\Node
      */
-    private function parse(string $source, array $options, ?ReadbackScope $scope): Node
+    private function parse(string $source, array $options, ?ReadbackScope $scope): Document
     {
-        return $scope === null ? Engine::parse($source, $options) : Engine::parseInScope($source, $options, $scope);
+        if ($options === []) {
+            $this->parseOptions ??= Options::from([], ['parse', 'resolve']);
+
+            return (new TypedParse($this->parseOptions))->parse($source, true, scope: $scope)->tree;
+        }
+        $parsed = $scope === null ? Engine::parse($source, $options) : Engine::parseInScope($source, $options, $scope);
+
+        return TypedTree::fromInternal($parsed, $source);
+    }
+
+    /**
+     * The typed parse of a source without positions, for a comparison that reads none; not kept.
+     */
+    public function unpositioned(string $source): Document
+    {
+        $this->parseOptions ??= Options::from([], ['parse', 'resolve']);
+
+        return (new TypedParse($this->parseOptions))->parse($source, false)->tree;
+    }
+
+    /**
+     * The array form of a read-back, which the steps that walk arrays read: the shape `TreeEncoder::decodedWithOffsets()`
+     * gives for the engine parse.
+     *
+     * @return array<string, mixed>
+     */
+    public function tree(Document $read): array
+    {
+        return $this->trees[$read] ??= $this->arrays->tree($read);
+    }
+
+    /**
+     * `TreeEquality::fingerprint()` of the array form of a read-back.
+     */
+    public function print(Document $read): string
+    {
+        return $this->prints->print($read);
+    }
+
+    /**
+     * `RepairPlanner::readPrints()` of the array form of a read-back.
+     *
+     * @return array{string, array<string, string>}
+     */
+    public function parts(Document $read): array
+    {
+        return $this->prints->parts($read, $this->partStops);
     }
 
     private function optionScope(mixed $scope): ?ReadbackScope
@@ -340,9 +432,9 @@ final class CompareSession
 
     /**
      * @param string $source
-@param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      */
-    private function keepTree(string $source, array $tree): void
+    private function keepTree(string $source, Document $tree): void
     {
         $length = strlen($source);
         if (count($this->keptTrees ?? []) >= self::KEPT_TREES || $this->keptBytes + $length > self::KEPT_BYTES) {
@@ -398,15 +490,14 @@ final class CompareSession
     }
 
     /**
-     * @param array<string, mixed> $read
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $read
      * @param array<string, mixed> $expected
-     * @param string|null $expectedPrint
+     * @param string|null $expectedPrint `TreeEquality::fingerprint()` of `$expected`.
      */
-    public function equal(array $read, array $expected, ?string $expectedPrint = null): bool
+    public function equal(Document $read, array $expected, ?string $expectedPrint = null): bool
     {
-        return $expectedPrint === null
-            ? TreeEquality::equal($expected, $read)
-            : TreeEquality::fingerprint($read) === $expectedPrint;
+        // C2-A-161: two trees with one fingerprint are equal.
+        return $this->print($read) === ($expectedPrint ?? TreeEquality::fingerprint($expected));
     }
 
     /**
@@ -418,7 +509,7 @@ final class CompareSession
      *     paths: array<int, string>,
      *     nodes: array<int, array{string, string, int, int}>
      * } $candidate
-     * @param array<string, mixed> $read `read()` of the candidate's source.
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $read `read()` of the candidate's source.
      * @param array<string, mixed> $expected
      * @param string|null $expectedPrint
      * @param bool|null $equal `equal()` of the read, when the caller has it.
@@ -428,12 +519,12 @@ final class CompareSession
      *     equal: bool,
      *     openers: array<string, array<int, true>>,
      *     moved: array<int, array{string, string, int, int, int}>,
-     *     read: array<string, mixed>
+     *     read: \MarkupCarve\Carve\Ast\Generated\Document
      * }
      */
     public function compare(
         array $candidate,
-        array $read,
+        Document $read,
         array $expected,
         ?string $expectedPrint = null,
         ?bool $equal = null,
@@ -464,15 +555,29 @@ final class CompareSession
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param array<string, true> $attached
      */
-    private function noteAttached(array $node, array &$attached): void
+    private function noteAttached(Node $node, array &$attached): void
     {
-        $start = ($node['attrs'] ?? []) !== [] ? TreeEncoder::offsets($node['pos'] ?? null)[0] ?? null : null;
-        if ($start !== null && ($node['type'] ?? null) instanceof NodeType) {
-            $attached[$node['type']->value . "\0" . $start] = true;
+        $pos = $this->pos($node);
+        if ($pos !== null && $this->hasAttributes($node)) {
+            $attached[$node->type()->value . "\0" . $pos->startOffset] = true;
         }
+    }
+
+    private function hasAttributes(Node $node): bool
+    {
+        $attrs = $node->attrs ?? null;
+
+        return $attrs instanceof Attributes && ($attrs->id !== null || ($attrs->classes ?? []) !== [] || ($attrs->keyValues ?? []) !== []);
+    }
+
+    private function pos(Node $node): ?Position
+    {
+        $pos = $node->pos ?? null;
+
+        return $pos instanceof Position ? $pos : null;
     }
 
     /**
@@ -495,7 +600,7 @@ final class CompareSession
     }
 
     /**
-     * @param array<string, mixed> $root
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $root
      * @param array{source: string, text: array<int, int>, paths: array<int, string>} $text
      * @param array<string, int> $actual
      * @param array<string, array<int, true>> $openers
@@ -504,7 +609,7 @@ final class CompareSession
      * @param array<string, true> $attached Set to the keys of `$actual` whose node holds attributes.
      */
     private function readNodes(
-        array $root,
+        Document $root,
         array $text,
         array &$actual,
         array &$openers,
@@ -516,46 +621,44 @@ final class CompareSession
         $pending = [[$root, null]];
         while ($pending !== []) {
             [$node, $opened] = array_pop($pending);
-            if (!is_array($node)) {
-                continue;
-            }
             $unexpected = $this->noteNode($node, $text, $actual, $openers, $expected);
             $this->noteAttached($node, $attached);
-            if ($unexpected && !in_array($node['type'] ?? null, self::BLOCK_CONTAINERS, true)) {
+            if ($unexpected && !in_array($node->type(), self::BLOCK_CONTAINERS, true)) {
                 // An inline construct consumes its source. A block container still exposes its nested
                 // openers to the same kind round.
                 continue;
             }
             if ($unexpected) {
-                $opened = TreeEncoder::offsets($node['pos'] ?? null)[0] ?? null;
-            } elseif ($lines && $opened !== null && ($node['type'] ?? null) === NodeType::Paragraph) {
+                $opened = $this->pos($node)?->startOffset;
+            } elseif ($lines && $opened !== null && $node instanceof Paragraph) {
                 $this->notePlainLine($node, $opened, $text, $openers);
             }
-            foreach (array_reverse(is_array($node['children'] ?? null) ? $node['children'] : []) as $child) {
+            foreach (array_reverse($this->children($node)) as $child) {
                 $pending[] = [$child, $opened];
             }
-            if (is_array($node['caption'] ?? null)) {
-                $pending[] = [$node['caption'], $opened];
+            $caption = $node->caption ?? null;
+            if ($caption instanceof Node) {
+                $pending[] = [$caption, $opened];
             }
         }
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param array{source: string, text: array<int, int>, paths: array<int, string>} $text
      * @param array<string, int> $actual
      * @param array<string, array<int, true>> $openers
      * @param array<string, mixed> $expected
      */
-    private function noteNode(array $node, array $text, array &$actual, array &$openers, array $expected): bool
+    private function noteNode(Node $node, array $text, array &$actual, array &$openers, array $expected): bool
     {
-        $pos = TreeEncoder::offsets($node['pos'] ?? null);
+        $pos = $this->pos($node);
         if ($pos === null) {
             return false;
         }
-        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
-        [$start, $end] = $pos;
-        $actual[($type->value ?? '') . "\0" . $start] = $end;
+        $type = $node->type();
+        $start = $pos->startOffset;
+        $actual[$type->value . "\0" . $start] = $pos->endOffset;
         if (in_array($type, self::KINDS_TEXT_PARAGRAPH_CELL_PARAGRAPH_LINE, true)) {
             return false;
         }
@@ -580,14 +683,14 @@ final class CompareSession
      * C2-W-092: a paragraph that starts below the opener line of a container the read opened inside the text starts a
      * block on its line too, so a punctuation mark that starts it is reported with the container's opener.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Generated\Paragraph $node
      * @param int $opened
      * @param array{source: string, text: array<int, int>, paths: array<int, string>} $text
      * @param array<string, array<int, true>> $openers
      */
-    private function notePlainLine(array $node, int $opened, array $text, array &$openers): void
+    private function notePlainLine(Paragraph $node, int $opened, array $text, array &$openers): void
     {
-        $start = TreeEncoder::offsets($node['pos'] ?? null)[0] ?? null;
+        $start = $node->pos?->startOffset;
         $source = $text['source'];
         if ($start === null || $start <= $opened || !str_contains(substr($source, $opened, $start - $opened), "\n")) {
             return;
@@ -633,13 +736,13 @@ final class CompareSession
     /**
      * C2-W-088, C2-W-090: an ordered marker reports its delimiter, the line kind it is escaped at.
      *
-     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
+     * @param \MarkupCarve\Carve\Ast\NodeType $type
      * @param string $source
      * @param int $start
      *
      * @return int
      */
-    private function orderedShift(?NodeType $type, string $source, int $start): int
+    private function orderedShift(NodeType $type, string $source, int $start): int
     {
         if ($type !== NodeType::ListItem) {
             return 0;
@@ -651,11 +754,8 @@ final class CompareSession
 
     /**
      * Where in a reported node its opener takes the backslash, counted from its first character.
-     *
-     * @param array<mixed> $node
-     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      */
-    private function openerShift(array $node, ?NodeType $type): int
+    private function openerShift(Node $node, NodeType $type): int
     {
         // C2-W-125 case five: an inline footnote is kept from forming by its bracket, not its caret. C2-W-090: so is
         // an image whose bracket is text; one whose bracket opens a node takes the backslash on its `!`.
@@ -663,8 +763,8 @@ final class CompareSession
         // hyphen run before its second hyphen.
         return match ($type) {
             NodeType::InlineFootnote, NodeType::Image, NodeType::LiteralInline => 1,
-            NodeType::SmartPunctuation => (int)in_array($node['kind'] ?? '', ['en_dash', 'em_dash'], true),
-            NodeType::Math =>($node['display'] ?? false) === true ? 2 : 1,
+            NodeType::SmartPunctuation => (int)($node instanceof SmartPunctuation && in_array($node->kind, ['en_dash', 'em_dash'], true)),
+            NodeType::Math => $node instanceof Math && $node->display ? 2 : 1,
             default => 0,
         };
     }

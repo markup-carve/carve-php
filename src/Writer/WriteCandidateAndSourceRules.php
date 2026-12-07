@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\TableCell;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Engine;
@@ -51,9 +53,8 @@ trait WriteCandidateAndSourceRules
         if ($known !== null && ($known[1] === $round || !$known[2])) {
             return $known[0] === $treePrint;
         }
-        $read = $round ? $this->compare->read($source, $options, $keep)
-            : TreeEncoder::decodedForWriter(Engine::parse($source), kinds: true);
-        $print = TreeEquality::fingerprint($read);
+        $read = $round ? $this->compare->read($source, $options, $keep) : $this->compare->unpositioned($source);
+        $print = $this->compare->print($read);
         if ($this->readPrints !== null) {
             $this->keepReadPrint($source, [$print, $round, $this->hasTableCell($read)]);
         }
@@ -83,21 +84,20 @@ trait WriteCandidateAndSourceRules
         $this->readPrints = $prints;
     }
 
-    /**
-     * @param array<mixed> $node
-     */
-    private function hasTableCell(array $node): bool
+    private function hasTableCell(Node $node): bool
     {
-        if (($node['type'] ?? null) === NodeType::TableCell) {
+        if ($node instanceof TableCell) {
             return true;
         }
-        foreach ($node as $value) {
-            if (is_array($value) && $this->hasTableCell($value)) {
+        $children = $node->children ?? null;
+        foreach (is_array($children) ? $children : [] as $child) {
+            if ($child instanceof Node && $this->hasTableCell($child)) {
                 return true;
             }
         }
+        $caption = $node->caption ?? null;
 
-        return false;
+        return $caption instanceof Node && $this->hasTableCell($caption);
     }
 
     /**

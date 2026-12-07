@@ -24,6 +24,7 @@ use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\TypedDefinitions;
 use MarkupCarve\Carve\Resolve\TypedResolver;
 use MarkupCarve\Carve\Utf8;
+use MarkupCarve\Carve\Writer\ReadbackScope;
 use SplObjectStorage;
 
 /**
@@ -95,6 +96,8 @@ final class TypedTreeSink implements Sink
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines
      * @param \MarkupCarve\Carve\Include\TypedExpander|null $expander Expands the includes before resolution.
      * @param \MarkupCarve\Carve\Include\TypedIncludedSource|null $included Set for the parse of an included file.
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope The link keys and abbreviations of an outer document,
+     *   in place of the source's own (a writer read-back of one group).
      */
     public function __construct(
         private string $source,
@@ -105,6 +108,7 @@ final class TypedTreeSink implements Sink
         ?OwnLines $ownLines = null,
         private ?TypedExpander $expander = null,
         private ?TypedIncludedSource $included = null,
+        private ?ReadbackScope $scope = null,
     ) {
         $this->findings = new TypedFindings($source, $included?->origin);
         $this->definitionFrames = new SplObjectStorage();
@@ -238,6 +242,7 @@ final class TypedTreeSink implements Sink
                     return;
                 }
             }
+            $this->applyScope();
             $this->leaves->useContext($this->context);
             if ($this->hasInclude) {
                 $this->expander?->expand($builder, $this);
@@ -320,6 +325,21 @@ final class TypedTreeSink implements Sink
                 $this->ownAbbreviations[$key] ??= NodeFactory::v($frame->href);
                 $this->definitionFrames[$definition] = $frame;
             }
+        }
+    }
+
+    /**
+     * A read in an outer document's scope takes its link keys and abbreviations in place of the source's own.
+     */
+    private function applyScope(): void
+    {
+        if ($this->scope === null) {
+            return;
+        }
+        if ($this->scope->folded) {
+            $this->context->scopeFolded($this->scope->linkKeys, $this->scope->abbreviations);
+        } else {
+            $this->context->scope($this->scope->linkKeys, $this->scope->abbreviations);
         }
     }
 

@@ -297,7 +297,7 @@ trait WriteAuthoredReferences
         if (($block[0] === 0 || $authored[$block[0] - 1] === "\n") && preg_match('/\n[ \t>]/', $slice) !== 1) {
             return $slice;
         }
-        $authoredRead ??= $this->compare->read($authored, $options);
+        $authoredRead ??= $this->compare->tree($this->compare->read($authored, $options));
 
         return $this->authoredContentBlock(
             $authored,

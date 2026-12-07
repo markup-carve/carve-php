@@ -37,9 +37,14 @@ final class ReadonlyInput
      * @param bool $jsonObjects Keep the objects of JSON payloads as objects, as the canonical JSON and a JSON tree need:
      *   an empty one is `{}` there, not `[]`. The writer reads them as arrays.
      * @param bool $kinds Node kinds as `NodeType` cases, the form the writer reads.
+     * @param bool $readBack The form of the writer's read-backs: each `pos` as `startOffset << 32 | endOffset`
+     *   (`TreeEncoder::offsets()` reads it) and floats as the parse gives them.
      */
-    public function __construct(private bool $jsonObjects = false, private bool $kinds = false)
-    {
+    public function __construct(
+        private bool $jsonObjects = false,
+        private bool $kinds = false,
+        private bool $readBack = false,
+    ) {
     }
 
     /**
@@ -47,11 +52,19 @@ final class ReadonlyInput
      */
     public function tree(Document $document): array
     {
+        $this->begin($document);
+
+        return $this->node($document);
+    }
+
+    /**
+     * Starts the expansion budget of a walk over `$document`.
+     */
+    public function begin(Document $document): void
+    {
         $source = TypedSources::origin($document)?->source;
         $length = $source !== null ? strlen($source) : ($document->srcByteLength ?? 0);
         $this->expansionBudget = max(self::MIN_EXPANSION_BUDGET, min(max($length, 0), intdiv(PHP_INT_MAX, 8)) * 8);
-
-        return $this->node($document);
     }
 
     /**
@@ -107,7 +120,7 @@ final class ReadonlyInput
         }
         $pos = $fields['pos'] ?? null;
         if ($pos instanceof Position) {
-            $out['pos'] = $this->position($pos);
+            $out['pos'] = $this->readBack ? $pos->startOffset << 32 | $pos->endOffset : $this->position($pos);
         }
 
         return $out;
@@ -133,7 +146,10 @@ final class ReadonlyInput
         return $out;
     }
 
-    private function spendExpansion(string $expansion): bool
+    /**
+     * Whether an abbreviation keeps its expansion, which the walk's budget then pays for.
+     */
+    public function spendExpansion(string $expansion): bool
     {
         $cost = strlen($expansion);
         if ($cost > $this->expansionBudget) {
@@ -181,10 +197,10 @@ final class ReadonlyInput
     /**
      * Field values: scalars, lists, readonly nodes, JSON payloads and the generated value objects.
      */
-    private function value(mixed $value): mixed
+    public function value(mixed $value): mixed
     {
         if (!is_object($value)) {
-            if (is_float($value)) {
+            if (is_float($value) && !$this->readBack) {
                 // An integral float reads back as the integer its JSON text decodes to.
                 return json_decode((string)json_encode($value));
             }

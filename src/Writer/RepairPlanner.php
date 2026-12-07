@@ -89,7 +89,7 @@ final class RepairPlanner
     /**
      * @var array<string>
      */
-    private const INLINE_CONTAINERS = [
+    public const INLINE_CONTAINERS = [
         'superscript', 'subscript', 'emphasis', 'strong', 'underline', 'strike', 'highlight', 'insert', 'delete',
         'link', 'image', 'span', 'inline_footnote', 'inline_extension', 'citation', 'abbreviation', 'quote',
     ];
@@ -148,7 +148,7 @@ final class RepairPlanner
      *         equal: bool,
      *         openers: array<string, array<int, true>>,
      *         moved: array<int, array{string, string, int, int, int}>,
-     *         read: array<string, mixed>
+     *         read: \MarkupCarve\Carve\Ast\Generated\Document
      *     }
      * }|null
      */
@@ -164,7 +164,7 @@ final class RepairPlanner
     /**
      * `roundSource` and the round's read-back, while the trials of the round are read.
      *
-     * @var array{array<string, array<int, true>>, string, array<string, mixed>}|null
+     * @var array{array<string, array<int, true>>, string, \MarkupCarve\Carve\Ast\Generated\Document}|null
      */
     private ?array $roundRead = null;
 
@@ -192,7 +192,7 @@ final class RepairPlanner
     /**
      * A source a trial read and its read-back, which the next round takes when it writes the same source.
      *
-     * @var array{string, array<string, mixed>}|null
+     * @var array{string, \MarkupCarve\Carve\Ast\Generated\Document}|null
      */
     private ?array $nextRead = null;
 
