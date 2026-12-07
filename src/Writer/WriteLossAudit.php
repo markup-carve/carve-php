@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Ast\Value\DocumentData;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
@@ -634,8 +636,15 @@ trait WriteLossAudit
      *
      * @return array<string, mixed>
      */
-    private function withoutRootFields(array $tree): array
+    private function withoutRootFields(Document|array $tree): Document|array
     {
+        if ($tree instanceof Document) {
+            $standard = ['carve.source', 'carve.style', 'carve.annotation', 'carve.identity'];
+            $items = array_intersect_key($tree->data?->items ?? [], array_flip($standard));
+
+            return $tree->withMetadata(null)->withAttrs(null)->withDir(null)->withLang(null)
+                ->withData($items === [] ? null : new DocumentData($items));
+        }
         unset($tree['metadata'], $tree['attrs'], $tree['lang'], $tree['dir']);
         if (is_array($tree['data'] ?? null)) {
             $standard = ['carve.source', 'carve.style', 'carve.annotation'];
@@ -657,8 +666,13 @@ trait WriteLossAudit
      *
      * @return void
      */
-    private function rootLosses(array $tree, State $w): void
+    private function rootLosses(Document|array $tree, State $w): void
     {
+        if ($tree instanceof Document) {
+            $this->rootDocumentLosses($tree, $w);
+
+            return;
+        }
         $metadata = is_array($tree['metadata'] ?? null) ? $tree['metadata'] : [];
         foreach (array_keys($metadata) as $field) {
             $w->lose('', 'document', 'metadata/' . $field);
@@ -670,6 +684,25 @@ trait WriteLossAudit
         }
         foreach (is_array($tree['data'] ?? null) ? array_keys($tree['data']) : [] as $name) {
             if (!in_array($name, ['carve.source', 'carve.style', 'carve.annotation'], true)) {
+                $w->lose('', 'document', 'data/' . $name);
+            }
+        }
+    }
+
+    private function rootDocumentLosses(Document $tree, State $w): void
+    {
+        foreach ($tree->metadata === null ? [] : (array)$tree->metadata as $field => $value) {
+            if ($value !== null) {
+                $w->lose('', 'document', 'metadata/' . $field);
+            }
+        }
+        foreach (['attrs', 'lang', 'dir'] as $field) {
+            if ($tree->{$field} !== null) {
+                $w->lose('', 'document', $field);
+            }
+        }
+        foreach (array_keys($tree->data?->items ?? []) as $name) {
+            if (!in_array($name, ['carve.source', 'carve.style', 'carve.annotation', 'carve.identity'], true)) {
                 $w->lose('', 'document', 'data/' . $name);
             }
         }
