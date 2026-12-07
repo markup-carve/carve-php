@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
  * The source units of one inline leaf, with the node and offset that wrote each unit.
  * Mirrors the Leaf model in carve-js write-plan-model.ts.
+ *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
  * @internal
  */
@@ -40,6 +43,16 @@ final class PlanLeaf
      */
     public const ATOM = 4;
 
+    /**
+     * @var string
+     */
+    public const LINE_COMMENT = 'line';
+
+    /**
+     * @var string
+     */
+    public const BRACED_COMMENT = 'braced';
+
     public PlanVector $codes;
 
     public PlanVector $kinds;
@@ -51,13 +64,18 @@ final class PlanLeaf
     public PlanStringVector $ownerForms;
 
     /**
-     * @var array<string, array<mixed>>
+     * The nodes whose fields the checks read back, by path.
+     *
+     * @var array<string, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>>
      */
     public array $nodes = [];
 
     public PlanVector $offsets;
 
-    public function __construct()
+    /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read Reads the fields of the nodes kept in `$nodes`.
+     */
+    public function __construct(public readonly NodeRead $read)
     {
         $this->codes = new PlanVector('u16');
         $this->kinds = new PlanVector('u8');
@@ -152,7 +170,7 @@ final class PlanLeaf
      * @param int $code
      * @param int $kind
      * @param string $owner Path of the node that wrote this unit.
-     * @param string $ownerType
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $ownerType
      * @param string|null $ownerForm
      * @param int $offset
      */
@@ -161,7 +179,7 @@ final class PlanLeaf
         int $kind,
         string $owner,
         int $offset = -1,
-        string $ownerType = '',
+        ?NodeType $ownerType = null,
         ?string $ownerForm = null,
     ): void {
         $last = count($this->kinds) - 1;
@@ -187,12 +205,12 @@ final class PlanLeaf
         $this->codes[] = $code;
         $this->kinds[] = $kind;
         $this->owners[] = $owner;
-        $this->ownerTypes[] = $ownerType;
+        $this->ownerTypes[] = $ownerType->value ?? '';
         $this->ownerForms[] = $ownerForm ?? '';
         $this->offsets[] = $offset;
     }
 
-    public function pushString(string $value, int $kind, string $owner, string $ownerType, ?string $ownerForm = null): void
+    public function pushString(string $value, int $kind, string $owner, ?NodeType $ownerType, ?string $ownerForm = null): void
     {
         for ($at = 0, $length = strlen($value); $at < $length; $at++) {
             $code = Chars::at($value, $at);
@@ -210,10 +228,10 @@ final class PlanLeaf
     {
         for ($at = 0, $length = strlen($value); $at < $length; $at++) {
             if (isset($escapes[$at])) {
-                $this->push(92, self::ESCAPE, $owner, $at, 'text');
+                $this->push(92, self::ESCAPE, $owner, $at, NodeType::Text);
             }
             $code = Chars::at($value, $at);
-            $this->pushCodePoint($code, self::TEXT, $owner, $at, 'text');
+            $this->pushCodePoint($code, self::TEXT, $owner, $at, NodeType::Text);
             $at += Chars::len($value, $at) - 1;
         }
     }
@@ -223,7 +241,7 @@ final class PlanLeaf
         int $kind,
         string $owner,
         int $offset,
-        string $ownerType,
+        ?NodeType $ownerType,
         ?string $ownerForm = null,
     ): void {
         if ($code <= 0xFFFF) {
@@ -242,7 +260,7 @@ final class PlanLeaf
             $this->notes = [];
             $depth = 0;
             foreach ($this->codes as $unit => $code) {
-                $note = $this->ownerTypes[$unit] === 'inline_footnote';
+                $note = $this->ownerIs($unit, NodeType::InlineFootnote);
                 if ($note && $this->kinds[$unit] === self::CLOSE) {
                     $depth--;
                 }
@@ -257,16 +275,38 @@ final class PlanLeaf
     }
 
     /**
-     * @return array<mixed>|null
+     * The node that wrote unit `$unit`, where the planner kept it (smart punctuation and math).
+     *
+     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null
      */
-    public function nodeAt(int $unit): ?array
+    public function nodeAt(int $unit): Node|array|null
     {
         $owner = $this->owners[$unit] ?? null;
-        if ($owner === null) {
-            return null;
-        }
 
-        return $this->nodes[$owner] ?? ['type' => NodeType::tryFrom($this->ownerTypes[$unit])];
+        return $owner === null ? null : $this->nodes[$owner] ?? null;
+    }
+
+    /**
+     * The kind of the node that wrote unit `$unit`; null for units no node wrote and past the end.
+     */
+    public function ownerType(int $unit): ?NodeType
+    {
+        $type = $this->ownerTypes[$unit] ?? '';
+
+        return $type === '' ? null : NodeType::from($type);
+    }
+
+    public function ownerIs(int $unit, NodeType $type): bool
+    {
+        return ($this->ownerTypes[$unit] ?? '') === $type->value;
+    }
+
+    /**
+     * Whether unit `$unit` belongs to a comment written in `$form` (`self::LINE_COMMENT`, `self::BRACED_COMMENT`).
+     */
+    public function commentIs(int $unit, string $form): bool
+    {
+        return $this->ownerIs($unit, NodeType::Comment) && ($this->ownerForms[$unit] ?? '') === $form;
     }
 
     public function trimText(int $from): void

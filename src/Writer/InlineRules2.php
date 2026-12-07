@@ -267,7 +267,7 @@ trait InlineRules2
         if ($first !== $at && $plan->undecided === null) {
             $plan->undecided = 'code run';
         }
-        if (!PlanModel::directContainer($node)) {
+        if (!PlanModel::directContainer($node, $this->w->read)) {
             $partPath = $path . '/' . $first;
             if (!$text) {
                 $this->w->planParts[$partPath] = $part;

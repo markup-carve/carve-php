@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\ImageLine;
@@ -68,7 +69,7 @@ final class PlanLines
             $at++;
         }
 
-        return ($leaf->ownerTypes[$at] ?? '') === 'comment' && ($leaf->ownerForms[$at] ?? '') === 'line';
+        return $leaf->commentIs($at, PlanLeaf::LINE_COMMENT);
     }
 
     private static function restIsBlank(PlanLeaf $leaf, int $at): bool
@@ -488,7 +489,7 @@ final class PlanLines
         $depth = 0;
         for ($unit = 0; $unit < $end; $unit++) {
             $kind = $leaf->kinds[$unit];
-            if ($kind === PlanLeaf::OPEN && $depth++ === 0 && $leaf->ownerTypes[$unit] !== 'image') {
+            if ($kind === PlanLeaf::OPEN && $depth++ === 0 && !$leaf->ownerIs($unit, NodeType::Image)) {
                 return false;
             }
             if ($kind === PlanLeaf::CLOSE) {
@@ -508,12 +509,13 @@ final class PlanLines
         if ($kind === PlanLeaf::TEXT) {
             return self::blank($value) || $value === 10;
         }
-        $type = $leaf->ownerTypes[$unit];
-        if ($type === 'math') {
-            return ($leaf->nodeAt($unit)['display'] ?? false) === true;
+        $type = $leaf->ownerType($unit);
+        if ($type === NodeType::Math) {
+            return $leaf->read->display($leaf->nodeAt($unit));
         }
 
-        return $kind !== PlanLeaf::ATOM || in_array($type, ['image', 'comment', 'soft_break', 'hard_break'], true);
+        return $kind !== PlanLeaf::ATOM
+            || in_array($type, [NodeType::Image, NodeType::Comment, NodeType::SoftBreak, NodeType::HardBreak], true);
     }
 
     /**
@@ -597,7 +599,7 @@ final class PlanLines
     {
         $next = $start;
         $length = count($leaf->codes);
-        while (($leaf->ownerTypes[$next] ?? '') === 'comment' && ($leaf->ownerForms[$next] ?? '') === 'line') {
+        while ($leaf->commentIs($next, PlanLeaf::LINE_COMMENT)) {
             while ($next < $length && $leaf->codes[$next] !== 10) {
                 $next++;
             }
@@ -782,18 +784,21 @@ final class PlanLines
         ) {
             return false;
         }
-        $type = $leaf->ownerTypes[$at];
+        $type = $leaf->ownerType($at);
 
-        return in_array($type, ['code', 'literal_inline', 'math', 'raw_inline', 'critic_comment'], true)
-            || ($type === 'comment' && $leaf->ownerForms[$at] === 'braced');
+        return in_array(
+            $type,
+            [NodeType::Code, NodeType::LiteralInline, NodeType::Math, NodeType::RawInline, NodeType::CriticComment],
+            true,
+        ) || $leaf->commentIs($at, PlanLeaf::BRACED_COMMENT);
     }
 
     private static function lineStartRule(PlanLeaf $leaf, int $at, bool $first): ?int
     {
         $owner = ($leaf->kinds[$at] ?? null) === PlanLeaf::ATOM
             && ($leaf->owners[$at - 1] ?? null) !== ($leaf->owners[$at] ?? null) ? $at : null;
-        if ($owner !== null && $leaf->ownerTypes[$owner] === 'comment') {
-            return $first && $leaf->ownerForms[$owner] === 'line' ? self::UNDECIDED : self::NO_ESCAPE;
+        if ($owner !== null && $leaf->ownerIs($owner, NodeType::Comment)) {
+            return $first && $leaf->commentIs($owner, PlanLeaf::LINE_COMMENT) ? self::UNDECIDED : self::NO_ESCAPE;
         }
         $value = self::code($leaf, $at);
         if ($value === 37 && self::insideRawValue($leaf, $at)) {

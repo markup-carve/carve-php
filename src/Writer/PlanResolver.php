@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
@@ -46,19 +47,42 @@ final class PlanResolver
     private const MARKS = '*+,-/=^_~';
 
     /**
-     * @var array<int, string>
+     * @var array<int, \MarkupCarve\Carve\Ast\NodeType>
      */
     private const HOSTS = [
-        'span', 'link', 'image', 'autolink', 'code', 'literal_inline', 'math', 'footnote_ref', 'inline_footnote',
-        'symbol', 'inline_extension', 'emphasis', 'strong', 'delete', 'insert', 'highlight', 'superscript',
-        'subscript', 'critic_comment',
+        NodeType::Span,
+        NodeType::Link,
+        NodeType::Image,
+        NodeType::Autolink,
+        NodeType::Code,
+        NodeType::LiteralInline,
+        NodeType::Math,
+        NodeType::FootnoteRef,
+        NodeType::InlineFootnote,
+        NodeType::Symbol,
+        NodeType::InlineExtension,
+        NodeType::Emphasis,
+        NodeType::Strong,
+        NodeType::Delete,
+        NodeType::Insert,
+        NodeType::Highlight,
+        NodeType::Superscript,
+        NodeType::Subscript,
+        NodeType::CriticComment,
     ];
 
     /**
-     * @var array<int, string>
+     * @var array<int, \MarkupCarve\Carve\Ast\NodeType>
      */
     private const NO_HOSTS = [
-        'mention', 'tag', 'xref', 'comment', 'raw_inline', 'smart_punctuation', 'soft_break', 'hard_break',
+        NodeType::Mention,
+        NodeType::Tag,
+        NodeType::Xref,
+        NodeType::Comment,
+        NodeType::RawInline,
+        NodeType::SmartPunctuation,
+        NodeType::SoftBreak,
+        NodeType::HardBreak,
     ];
 
     private static function ascii(int $code): string
@@ -200,8 +224,7 @@ final class PlanResolver
     private static function behindBracedComment(PlanLeaf $leaf, int $at): bool
     {
         return ($leaf->kinds[$at - 1] ?? null) === PlanLeaf::ATOM
-            && ($leaf->ownerTypes[$at - 1] ?? '') === 'comment'
-            && ($leaf->ownerForms[$at - 1] ?? null) === 'braced';
+            && $leaf->commentIs($at - 1, PlanLeaf::BRACED_COMMENT);
     }
 
     private static function codePointBefore(PlanLeaf $leaf, int $at): int
@@ -313,7 +336,7 @@ final class PlanResolver
         $blank = true;
         for ($unit = $at + 2, $length = count($leaf->codes); $unit < $length; $unit++) {
             $value = $leaf->codes[$unit];
-            if (($leaf->ownerTypes[$unit] ?? '') === 'comment' && ($leaf->ownerForms[$unit] ?? '') === 'line') {
+            if ($leaf->commentIs($unit, PlanLeaf::LINE_COMMENT)) {
                 return self::NO_REFERENCE;
             }
             if (!in_array($leaf->kinds[$unit], [PlanLeaf::TEXT, PlanLeaf::ESCAPE], true) || $value === 37) {
@@ -368,7 +391,7 @@ final class PlanResolver
 
     private static function isHost(PlanLeaf $leaf, int $at): bool
     {
-        return in_array($leaf->ownerTypes[$at - 1] ?? '', self::HOSTS, true);
+        return in_array($leaf->ownerType($at - 1), self::HOSTS, true);
     }
 
     private static function behindHost(PlanLeaf $leaf, int $at): bool
@@ -379,13 +402,13 @@ final class PlanResolver
         }
 
         return $kind === PlanLeaf::ATOM
-            && !in_array($leaf->ownerTypes[$at - 1], self::NO_HOSTS, true);
+            && !in_array($leaf->ownerType($at - 1), self::NO_HOSTS, true);
     }
 
     private static function behindCode(PlanLeaf $leaf, int $at): bool
     {
         return ($leaf->kinds[$at - 1] ?? null) === PlanLeaf::ATOM
-            && ($leaf->ownerTypes[$at - 1] ?? '') === 'code';
+            && $leaf->ownerIs($at - 1, NodeType::Code);
     }
 
     private static function closesOnLine(PlanLeaf $leaf, int $at): bool
@@ -613,13 +636,13 @@ final class PlanResolver
 
     private static function opensLink(PlanLeaf $leaf, int $at): bool
     {
-        return self::treeBracket($leaf, $at) && ($leaf->ownerTypes[$at] ?? '') === 'link';
+        return self::treeBracket($leaf, $at) && $leaf->ownerIs($at, NodeType::Link);
     }
 
     private static function opensCode(PlanLeaf $leaf, int $at): bool
     {
         return ($leaf->kinds[$at] ?? null) === PlanLeaf::ATOM && !self::continuesAtom($leaf, $at)
-            && ($leaf->ownerTypes[$at] ?? '') === 'code';
+            && $leaf->ownerIs($at, NodeType::Code);
     }
 
     /**
@@ -1003,7 +1026,7 @@ final class PlanResolver
     private static function startsCommentLine(PlanLeaf $leaf, int $at): bool
     {
         if (
-            $leaf->kinds[$at] === PlanLeaf::TEXT || $leaf->ownerTypes[$at] !== 'comment'
+            $leaf->kinds[$at] === PlanLeaf::TEXT || !$leaf->ownerIs($at, NodeType::Comment)
             || $leaf->codes[$at] !== 37 || ($leaf->owners[$at - 1] ?? null) === $leaf->owners[$at]
         ) {
             return false;
@@ -1303,8 +1326,8 @@ final class PlanResolver
 
     private static function checkAtom(PlanLeaf $leaf, int $at): void
     {
-        $type = $leaf->ownerTypes[$at];
-        if (in_array($type, ['mention', 'tag', 'symbol', 'caption_number'], true)) {
+        $type = $leaf->ownerType($at);
+        if (in_array($type, [NodeType::Mention, NodeType::Tag, NodeType::Symbol, NodeType::CaptionNumber], true)) {
             $before = self::code($leaf, $at - 1);
             if (($before >= 0 && Chars::isWord($before)) || self::behindBracedComment($leaf, $at)) {
                 $leaf->undecide('sigil boundary');
@@ -1312,13 +1335,13 @@ final class PlanResolver
                 return;
             }
         }
-        if ($type === 'smart_punctuation') {
+        if ($type === NodeType::SmartPunctuation) {
             $node = $leaf->nodeAt($at);
             if ($node !== null) {
                 PlanSmart::checkSmart($leaf, $at, $node);
             }
         }
-        self::undecidedIf($type === 'abbreviation', $leaf, $type);
+        self::undecidedIf($type === NodeType::Abbreviation, $leaf, NodeType::Abbreviation->value);
     }
 
     private static function atomEnd(PlanLeaf $leaf, int $at): int
@@ -1347,11 +1370,11 @@ final class PlanResolver
         if ($next < 0 || ($leaf->kinds[$end] ?? null) !== PlanLeaf::TEXT || ($escaped[$end] ?? 0) !== 0) {
             return;
         }
-        $type = $leaf->ownerTypes[$at];
-        if (in_array($type, ['mention', 'tag', 'caption_number'], true)) {
+        $type = $leaf->ownerType($at);
+        if (in_array($type, [NodeType::Mention, NodeType::Tag, NodeType::CaptionNumber], true)) {
             self::undecidedIf(self::asciiAlphanumeric($next)
                 || in_array($next, [95, 45, 46], true), $leaf, 'sigil end');
-        } elseif (in_array($type, ['code', 'literal_inline', 'math', 'raw_inline'], true)) {
+        } elseif (in_array($type, [NodeType::Code, NodeType::LiteralInline, NodeType::Math, NodeType::RawInline], true)) {
             self::undecidedIf($next === 96, $leaf, 'code end');
         }
     }
@@ -1547,7 +1570,7 @@ final class PlanResolver
             return false;
         }
 
-        return in_array($leaf->ownerTypes[$at], ['mention', 'tag'], true);
+        return in_array($leaf->ownerType($at), [NodeType::Mention, NodeType::Tag], true);
     }
 
     /**
@@ -1793,7 +1816,7 @@ final class PlanResolver
             if ($kind !== PlanLeaf::ATOM || self::continuesAtom($leaf, $at)) {
                 continue;
             }
-            if (!in_array($leaf->ownerTypes[$at], ['mention', 'tag', 'smart_punctuation'], true)) {
+            if (!in_array($leaf->ownerType($at), [NodeType::Mention, NodeType::Tag, NodeType::SmartPunctuation], true)) {
                 return 2;
             }
         }
@@ -1867,7 +1890,7 @@ final class PlanResolver
             $unit = $leaf->codes[$at];
             if (
                 $leaf->kinds[$at] !== PlanLeaf::ATOM || ($unit !== 34 && $unit !== 39)
-                || $leaf->ownerTypes[$at] !== 'smart_punctuation'
+                || !$leaf->ownerIs($at, NodeType::SmartPunctuation)
             ) {
                 continue;
             }
@@ -1933,8 +1956,7 @@ final class PlanResolver
             }
             $before = $leaf->owners[$at - 1];
             if (
-                ($leaf->ownerTypes[$at - 1] ?? '') === 'comment'
-                && ($leaf->ownerForms[$at - 1] ?? '') === 'line'
+                $leaf->commentIs($at - 1, PlanLeaf::LINE_COMMENT)
                 && $leaf->owners[$at] !== $before
                 && ($leaf->kinds[$at] === PlanLeaf::CLOSE
                     ? !self::closesAfterComment($leaf, $at, $depth) : self::endsAComment($leaf, $at, $depth))

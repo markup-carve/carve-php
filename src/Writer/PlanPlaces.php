@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use Closure;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -11,6 +13,7 @@ use MarkupCarve\Carve\Ast\NodeType;
  * Mirrors `notePlaces` and `innerPlace` in carve-js write-plan.ts.
  *
  * @phpstan-import-type Place from \MarkupCarve\Carve\Writer\PlanLines
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
  * @internal
  */
@@ -44,6 +47,11 @@ final class PlanPlaces
     private const MAX_DEPTH = 200;
 
     /**
+     * @var string
+     */
+    private const COLLAPSED = 'collapsed';
+
+    /**
      * @var array<int, \MarkupCarve\Carve\Ast\NodeType>
      */
     private const BLOCK_CAP_CONTAINERS = [
@@ -63,39 +71,53 @@ final class PlanPlaces
         NodeType::BlockExtension,
     ];
 
+    private function __construct(private readonly NodeRead $read)
+    {
+    }
+
     /**
+     * Records the place of every inline list under `$nodes` and the first shape the planner cannot model.
+     *
      * @param \MarkupCarve\Carve\Writer\Plan $plan
      * @param array<mixed> $nodes
-     * @param bool $first
      * @param string $path
+     * @param bool $first
      */
     public static function note(Plan $plan, array $nodes, string $path, bool $first): void
+    {
+        (new self($plan->read))->walk($plan, $plan->read->nodesIn($nodes), $path, $first);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Plan $plan
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $nodes
+     * @param string $path
+     * @param bool $first
+     */
+    private function walk(Plan $plan, array $nodes, string $path, bool $first): void
     {
         $pending = [[$nodes, $path, 0, 0, self::top()]];
         while ($pending !== []) {
             [$list, $listPath, $depth, $containers, $place] = array_pop($pending);
             $count = count($list);
             foreach ($list as $at => $node) {
-                if (!is_array($node)) {
-                    continue;
-                }
-                $type = self::type($node);
-                $shape = self::blockShape($node, $containers);
+                $type = $this->read->kind($node);
+                $shape = $this->blockShape($node, $containers);
                 if ($shape !== null && $plan->undecided === null) {
                     $plan->undecided = $shape;
                 }
-                if (self::referenceNeedsCheck($node) && $plan->undecided === null) {
+                if ($this->referenceNeedsCheck($node) && $plan->undecided === null) {
                     $plan->undecided = 'reference label';
                 }
-                $before = $at > 0 && is_array($list[$at - 1] ?? null) ? (self::type($list[$at - 1])->value ?? '') : null;
-                $inner = self::inner($node, $place, $before, $at + 1 < $count);
+                $before = $at > 0 ? ($this->read->kind($list[$at - 1])->value ?? '') : null;
+                $inner = $this->inner($node, $place, $before, $at + 1 < $count);
                 $inner['documentStart'] = $first && $depth === 0 && $at === 0;
                 $below = $containers + (in_array($type, self::BLOCK_CAP_CONTAINERS, true) ? 1 : 0);
                 if ($below > self::MAX_DEPTH / 2 && $type === NodeType::Image && $plan->undecided === null) {
                     $plan->undecided = 'deep image';
                 }
                 $inner['capped'] = $below >= self::MAX_DEPTH;
-                foreach (self::slots($node) as $slot => $children) {
+                foreach ($this->read->nodeLists($node) as $slot => $children) {
                     $childPath = $listPath . '/' . $at . '/' . $slot;
                     if (self::isLeafPlace($type, $slot)) {
                         $plan->places[$childPath] = self::pack($inner, $plan);
@@ -200,14 +222,14 @@ final class PlanPlaces
      *
      * @phpstan-return Place
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
      * @param array $place
      * @param bool $followed
      * @param string|null $before
      */
-    private static function inner(array $node, array $place, ?string $before, bool $followed): array
+    private function inner(Node|array $node, array $place, ?string $before, bool $followed): array
     {
-        $type = self::type($node);
+        $type = $this->read->kind($node);
 
         return [
             'paragraph' => $type === NodeType::Paragraph,
@@ -216,11 +238,11 @@ final class PlanPlaces
             'inQuote' => $place['inQuote'] || $type === NodeType::BlockQuote,
             'inDescriptionList' => $place['inDescriptionList'] || $type === NodeType::DefinitionList,
             'nested' => $place['nested'] || $type !== NodeType::Paragraph,
-            'item' => $type === NodeType::ListItem ? (isset($node['task']) ? 'task' : 'plain')
+            'item' => $type === NodeType::ListItem ? ($this->read->hasTask($node) ? 'task' : 'plain')
                 : ($type === NodeType::Paragraph ? $place['item'] : null),
             'before' => $before,
             'followed' => $followed,
-            'attributed' => $type === NodeType::Paragraph && BraceBlock::of($node) !== '',
+            'attributed' => $type === NodeType::Paragraph && BraceBlock::of($node, [], $this->read) !== '',
             'documentStart' => false,
             'line' => $type === NodeType::Line,
             'term' => $type === NodeType::DefinitionTerm,
@@ -229,29 +251,26 @@ final class PlanPlaces
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
      * @param int $level
      */
-    private static function blockShape(array $node, int $level): ?string
+    private function blockShape(Node|array $node, int $level): ?string
     {
-        $type = self::type($node);
+        $type = $this->read->kind($node);
         if ($level >= self::MAX_DEPTH && in_array($type, self::BLOCK_CAP_CONTAINERS, true)) {
             return 'block depth cap';
         }
         if (
-            $type === NodeType::Paragraph && !isset($node['role']) && self::holdsOnly(
-                $node['children'] ?? [],
-                static fn (array $child): bool => ($child['type'] ?? null) === NodeType::Image
-                || (($child['type'] ?? null) === NodeType::Math && ($child['display'] ?? false) === true),
+            $type === NodeType::Paragraph && !$this->read->hasRole($node) && $this->holdsOnly(
+                $this->read->childList($node),
+                fn (array|Node $child): bool => $this->read->is($child, NodeType::Image)
+                || ($this->read->is($child, NodeType::Math) && $this->read->display($child)),
             )
         ) {
             return 'block role';
         }
-        $children = $node['children'] ?? null;
-        if (
-            $type === NodeType::Footnote && is_array($children) && $children !== []
-            && (!is_array($children[0] ?? null) || ($children[0]['type'] ?? null) !== NodeType::Paragraph)
-        ) {
+        $children = $this->read->childList($node);
+        if ($type === NodeType::Footnote && $children !== [] && !$this->read->is($children[0] ?? null, NodeType::Paragraph)) {
             return 'footnote container';
         }
 
@@ -259,22 +278,16 @@ final class PlanPlaces
     }
 
     /**
-     * @param mixed $children
-     * @param callable(array<mixed>): bool $test
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $children
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node|array<DecodedValue>): bool $test
      */
-    private static function holdsOnly(mixed $children, callable $test): bool
+    private function holdsOnly(array $children, Closure $test): bool
     {
-        if (!is_array($children)) {
-            return false;
-        }
         $found = 0;
         foreach ($children as $child) {
-            if (!is_array($child)) {
-                return false;
-            }
             if ($test($child)) {
                 $found++;
-            } elseif (!in_array(self::type($child), self::KINDS_COMMENT_SOFT_BREAK_HARD_BREAK, true)) {
+            } elseif (!$this->read->isAny($child, self::KINDS_COMMENT_SOFT_BREAK_HARD_BREAK)) {
                 return false;
             }
         }
@@ -283,58 +296,25 @@ final class PlanPlaces
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
      */
-    private static function referenceNeedsCheck(array $node): bool
+    private function referenceNeedsCheck(Node|array $node): bool
     {
-        $type = self::type($node);
+        $type = $this->read->kind($node);
         if ($type === NodeType::Image) {
-            return is_string($node['alt'] ?? null) && preg_match('/%%[^\r\n]*\[/u', $node['alt']) === 1;
+            $alt = $this->read->alt($node);
+
+            return $alt !== null && preg_match('/%%[^\r\n]*\[/u', $alt) === 1;
         }
-        if ($type !== NodeType::Link || ($node['refForm'] ?? null) !== 'collapsed') {
+        if ($type !== NodeType::Link || $this->read->refForm($node) !== self::COLLAPSED) {
             return false;
         }
-        $children = $node['children'] ?? null;
-        foreach (is_array($children) ? $children : [] as $child) {
-            if (is_array($child) && self::type($child) === NodeType::Comment) {
+        foreach ($this->read->childList($node) as $child) {
+            if ($this->read->is($child, NodeType::Comment)) {
                 return true;
             }
         }
 
         return false;
-    }
-
-    /**
-     * @param array<mixed> $node
-     */
-    private static function type(array $node): ?NodeType
-    {
-        return ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
-    }
-
-    /**
-     * Only node lists are positions. Attribute pairs and opaque extension data have no child position.
-     *
-     * @param array<mixed> $node
-     *
-     * @return array<string, array<mixed>>
-     */
-    private static function slots(array $node): array
-    {
-        $slots = [];
-        foreach ($node as $name => $value) {
-            if (
-                in_array($name, ['attrs', 'metadata', 'data', 'pos', 'segments', 'props'], true)
-                || !is_array($value) || !array_is_list($value)
-            ) {
-                continue;
-            }
-            if ($value !== [] && !is_array($value[0])) {
-                continue;
-            }
-            $slots[$name] = $value;
-        }
-
-        return $slots;
     }
 }
