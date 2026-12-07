@@ -1,0 +1,93 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Lint;
+
+use MarkupCarve\Carve\Cli\Fixer;
+use MarkupCarve\Carve\Engine;
+use PHPUnit\Framework\TestCase;
+
+final class SemanticNameFormTest extends TestCase
+{
+    public function testMigrationReportsAndFixesFormerNames(): void
+    {
+        $source = 'Press :kbd[Tab] and :abbr[HTML]{title="x"}.';
+        $findings = array_values(array_filter(
+            Engine::lint($source, ['upgrade' => true]),
+            static fn ($finding): bool => $finding->code === 'deprecated-semantic-name-form',
+        ));
+        self::assertSame([[6, 15], [20, 31]], array_map(
+            static fn ($finding): array => [$finding->startOffset, $finding->endOffset],
+            $findings,
+        ));
+        self::assertSame('Press [Tab]{kbd} and [HTML]{abbr}{title="x"}.', Fixer::fix($source, ['upgrade' => true]));
+        self::assertSame($source, Fixer::fix($source, []));
+    }
+
+    public function testNestedNamesAndCitationException(): void
+    {
+        $source = ':kbd[:var[x]] :cite[doe] :Kbd[Tab] [Tab]{kbd}';
+        $findings = array_values(array_filter(
+            Engine::lint($source, ['upgrade' => true]),
+            static fn ($finding): bool => $finding->code === 'deprecated-semantic-name-form',
+        ));
+        self::assertCount(2, $findings);
+        self::assertSame('[[x]{var}]{kbd} :cite[doe] :Kbd[Tab] [Tab]{kbd}', Fixer::fix($source, ['upgrade' => true]));
+    }
+
+    public function testFixPreservesAdjacentSyntax(): void
+    {
+        $cases = [
+            ':kbd[x]{abbr}' => '[x]{kbd}{ABBR}',
+            ':kbd[x]{kbd="v"}' => '[x]{kbd}{KBD="v"}',
+            ':kbd[x]{.foo}{abbr title="z"}' => '[x]{kbd}{.foo}{ABBR title="z"}',
+            ':kbd[^x]' => '[\^x]{kbd}',
+            '^:kbd[x]' => '\^[x]{kbd}',
+            '\^:kbd[x]' => '\^[x]{kbd}',
+            ':kbd[^[x]]' => ':kbd[^[x]]',
+            ':kbd[hi :abbr[^[n]]] :samp[z]' => ':kbd[hi :abbr[^[n]]] [z]{samp}',
+            '[:kbd[x]][z] :abbr[y]' => '[:kbd[x]][z] [y]{abbr}',
+            ':kbd[x]{}' => '[x]{kbd}\{}',
+            ':kbd[x]{}{abbr}' => '[x]{kbd}\{}\{abbr}',
+            ':kbd[x]{  }{abbr}' => '[x]{kbd}{  }{ABBR}',
+            ':kbd[[x]:abbr[y]]' => '[\[x\][y]{abbr}]{kbd}',
+            ':kbd[foo[x]:abbr[y]]' => '[foo\[x\][y]{abbr}]{kbd}',
+        ];
+        foreach ($cases as $source => $expected) {
+            self::assertSame($expected, Fixer::fix($source, ['upgrade' => true]), $source);
+        }
+    }
+
+    public function testNameContentContainerAndSiblingVariants(): void
+    {
+        $names = ['abbr', 'time', 'kbd', 'samp', 'var', 'dfn'];
+        $bodies = ['x', 'two words', 'é', '*x*', 'a_b', 'Tab', 'x-y'];
+        $prefixes = ['', 'before ', '> ', '- '];
+        $suffixes = ['', '.', '{title="a"}', ' after', ' :cite[key]', '{.class}'];
+        $checked = 0;
+        foreach ($names as $name) {
+            foreach ($bodies as $body) {
+                foreach ($prefixes as $prefix) {
+                    foreach ($suffixes as $suffix) {
+                        $source = $prefix . ':' . $name . '[' . $body . ']' . $suffix . "\n";
+                        $expected = $prefix . '[' . $body . ']{' . $name . '}' . $suffix . "\n";
+                        $findings = array_values(array_filter(
+                            Engine::lint($source, ['upgrade' => true]),
+                            static fn ($finding): bool => $finding->code === 'deprecated-semantic-name-form',
+                        ));
+                        self::assertCount(1, $findings, $source);
+                        self::assertSame(
+                            strlen(':' . $name . '[' . $body . ']'),
+                            $findings[0]->endOffset - $findings[0]->startOffset,
+                            $source,
+                        );
+                        self::assertSame($expected, Fixer::fix($source, ['upgrade' => true]), $source);
+                        $checked++;
+                    }
+                }
+            }
+        }
+        self::assertSame(1008, $checked);
+    }
+}

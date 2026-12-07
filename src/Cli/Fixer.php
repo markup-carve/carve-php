@@ -58,15 +58,15 @@ final class Fixer
         $edits = [];
         $headings = [];
         $plus = null;
+        $semantic = null;
         foreach (Engine::lint($source, $options) as $entry) {
             if ($entry->code === 'snippet-in-heading-id' && $entry->file === null) {
                 $headings[$entry->startOffset] = true;
             }
-            if ($entry->code === 'plus-attach') {
-                $plus ??= (new PlusAttachFix())->edits($source);
-                $edit = $entry->file === null ? $plus[$entry->startOffset] ?? null : null;
-                if ($edit !== null && isset($fixable['plus-attach'])) {
-                    $edits[] = [...$edit, 'plus-attach'];
+            if ($entry->code === 'plus-attach' || $entry->code === 'deprecated-semantic-name-form') {
+                $edit = self::specialEdit($source, $entry, $fixable, $plus, $semantic);
+                if ($edit !== null) {
+                    $edits[] = $edit;
                 }
 
                 continue;
@@ -87,6 +87,36 @@ final class Fixer
         }
 
         return $edits;
+    }
+
+    /**
+     * @param string $source
+     * @param \MarkupCarve\Carve\Diagnostics\Diagnostic $entry
+     * @param array<string, true> $fixable
+     * @param array<int, array{int, int, string}>|null $plus
+     * @param \MarkupCarve\Carve\Cli\SemanticNameFix|null $semantic
+     *
+     * @return array{int, int, string, string}|null
+     */
+    private static function specialEdit(
+        string $source,
+        Diagnostic $entry,
+        array $fixable,
+        ?array &$plus,
+        ?SemanticNameFix &$semantic,
+    ): ?array {
+        if ($entry->file !== null || !isset($fixable[$entry->code])) {
+            return null;
+        }
+        if ($entry->code === 'plus-attach') {
+            $plus ??= (new PlusAttachFix())->edits($source);
+            $edit = $plus[$entry->startOffset] ?? null;
+
+            return $edit === null ? null : [...$edit, 'plus-attach'];
+        }
+        $semantic ??= new SemanticNameFix($source);
+
+        return $semantic->edit($entry);
     }
 
     /**
