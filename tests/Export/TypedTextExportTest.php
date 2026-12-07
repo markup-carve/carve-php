@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Export\Typed\TypedExports;
 use MarkupCarve\Carve\Export\Typed\TypedTextExport;
 use MarkupCarve\Carve\Export\Typed\TypedTextTarget;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\EngineTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
@@ -206,12 +207,13 @@ final class TypedTextExportTest extends TestCase
      */
     public function testAnExtensionExporterReadsTheReadonlyNode(): void
     {
-        $transform = static function (Claim $claim): Node {
+        $transform = new EngineTransform(static function (Claim $claim): Node {
             $node = new Node('inline_extension', []);
-            $node->f = ['name' => 'x.wiki', 'version' => '1', 'props' => [], 'slots' => [], 'fallback' => $claim->node->children ?? []];
+            $fallback = $claim->engineNode->children ?? [];
+            $node->f = ['name' => 'x.wiki', 'version' => '1', 'props' => [], 'slots' => [], 'fallback' => $fallback];
 
             return $node;
-        };
+        });
         $definition = (new ExtensionDefinition('x.wiki', '1', matcher: ['form' => 'inline', 'name' => 'wiki'], transform: $transform))
             ->withExporter('plain', static fn (InlineExtension $node, ExportHost $host): string => '[[' . $host->fallback() . ']]')
             ->withExporter('ansi', static fn (InlineExtension $node, ExportHost $host): string => $host->target);

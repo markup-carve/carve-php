@@ -2120,7 +2120,7 @@ Class. The registration of an extension (C2-X-001, C2-X-002, C2-X-033): its qual
 - `withRenderer(NodeRenderer|Closure $renderer): ExtensionDefinition`: The same registration with a renderer.
 - `withoutRenderers(): ExtensionDefinition`: The same registration without its renderers, so its nodes write the fallback (C2-X-035).
 - `withBuildTimeRenderer(NodeRenderer|Closure $renderer): ExtensionDefinition`: Register the renderer used only in static mode (C2-X-052).
-- `withExporter(string $target, Closure $exporter): ExtensionDefinition`: Register an exporter for one built-in target. Its output is trusted host text.
+- `withExporter(string $target, NodeExporter|Closure $exporter): ExtensionDefinition`: Register an exporter for one built-in target. Its output is trusted host text.
 
 ### `MarkupCarve\Carve\Extension\Claim`
 
@@ -2134,6 +2134,12 @@ Class. What a matcher receives for the core node it claims (C2-X-007, C2-X-009, 
 Interface. C2-X-005 to C2-X-016: turns the core node a matcher claims into an extension node, or declines with null.
 
 - `transform(Claim $claim): ?Node`
+
+### `MarkupCarve\Carve\Extension\NodeExporter`
+
+Interface. C2-X-036: writes a registered extension node for one built-in export target (`markdown`, `plain` or `ansi`). The output is trusted host text; `ExportHost::fallback()` gives the core output of the node.
+
+- `export(Node $node, ExportHost $host): string`
 
 ### `MarkupCarve\Carve\Extension\NodeRenderer`
 

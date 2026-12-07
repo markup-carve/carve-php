@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Export;
 
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\CarveExportError;
 use MarkupCarve\Carve\Export\ExportHost;
@@ -16,6 +17,7 @@ use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\EngineTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ListTable;
+use MarkupCarve\Carve\Extension\NodeExporter;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Option\Social;
@@ -257,8 +259,8 @@ final class TypedMarkdownExportTest extends TestCase
     }
 
     /**
-     * A registered exporter that takes the readonly node is called with it; one that takes the internal engine node
-     * keeps the engine path.
+     * A registered exporter gets the readonly node, as a closure or a `NodeExporter`, on the readonly and the engine
+     * path alike (D3).
      */
     public function testRegisteredExportersTakeTheReadonlyNode(): void
     {
@@ -279,7 +281,12 @@ final class TypedMarkdownExportTest extends TestCase
             'markdown',
             static fn (InlineExtension $node, ExportHost $host): string => '[[' . $node->name . '|' . $host->fallback() . ']]',
         );
-        $engine = $definition->withExporter('markdown', static fn (Node $node, ExportHost $host): string => 'engine');
+        $object = $definition->withExporter('markdown', new class implements NodeExporter {
+            public function export(TypedNode $node, ExportHost $host): string
+            {
+                return 'object';
+            }
+        });
         $doc = Carve::parse("See :wiki[the *page*].\n", new Options(extensions: [$typed]));
 
         $readonly = (new TypedExports())->markdown($doc, new Options(extensions: [$typed]));
@@ -287,8 +294,8 @@ final class TypedMarkdownExportTest extends TestCase
         self::assertNotNull($readonly);
         self::assertSame("See [[x.wiki|the **page**]].\n", $readonly->output);
         self::assertSame($readonly->output, Exports::run('markdown', TypedSources::internal($doc), ['extensions' => [$typed]])->output);
-        self::assertNull((new TypedExports())->markdown($doc, new Options(extensions: [$engine])));
-        self::assertSame("See engine.\n", Carve::writeTo('markdown', $doc, new Options(extensions: [$engine])));
+        self::assertSame("See object.\n", (new TypedExports())->markdown($doc, new Options(extensions: [$object]))?->output);
+        self::assertSame("See object.\n", Carve::writeTo('markdown', $doc, new Options(extensions: [$object])));
     }
 
     /**

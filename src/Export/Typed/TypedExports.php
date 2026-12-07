@@ -46,8 +46,8 @@ final class TypedExports
     private const TEXT_OPTIONS = [...self::OPTIONS, 'extensions', 'profile'];
 
     /**
-     * The plain-text or ANSI export with its losses, or null for a tree without a parse or an extension exporter
-     * that takes the engine node.
+     * The plain-text or ANSI export with its losses, or null for a tree without a parse or a cross-reference to a
+     * caption the readonly target text does not read.
      *
      * @throws \MarkupCarve\Carve\OptionError An option the export does not read (C2-H-209).
      * @throws \MarkupCarve\Carve\InputError A source longer than the profile admits (C2-H-163).

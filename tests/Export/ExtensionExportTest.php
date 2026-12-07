@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
+use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\CarveExportError;
@@ -67,8 +68,8 @@ final class ExtensionExportTest extends TestCase
     {
         $url = '//www.youtube.com/embed/dQw4w9WgXcQ?wmode=transparent';
         $definition = self::inline()
-            ->withExporter('markdown', static fn (Node $node, ExportHost $host): string => '[YouTube](' . $url . ')')
-            ->withExporter('plain', static fn (Node $node, ExportHost $host): string => $url);
+            ->withExporter('markdown', static fn (TypedNode $node, ExportHost $host): string => '[YouTube](' . $url . ')')
+            ->withExporter('plain', static fn (TypedNode $node, ExportHost $host): string => $url);
         $tree = Carve::parse('Watch :embed[YouTube].', Opts::of(['extensions' => [$definition]]));
 
         $this->assertSame("Watch YouTube.\n", (new MarkdownExporter())->export($tree)->output);
@@ -108,8 +109,8 @@ final class ExtensionExportTest extends TestCase
             }),
         );
         $definition = $definition
-            ->withExporter('markdown', static fn (Node $node, ExportHost $host): string => '[YouTube](' . $url . ')')
-            ->withExporter('plain', static fn (Node $node, ExportHost $host): string => $url);
+            ->withExporter('markdown', static fn (TypedNode $node, ExportHost $host): string => '[YouTube](' . $url . ')')
+            ->withExporter('plain', static fn (TypedNode $node, ExportHost $host): string => $url);
         $tree = Carve::parse(':youtube[dQw4w9WgXcQ]', Opts::of(['extensions' => [$definition]]));
 
         // carve#7068 (ruled): the `.` of a bare `www.` not after a letter or digit is escaped (CARVE-P11-060 U2).
@@ -120,7 +121,7 @@ final class ExtensionExportTest extends TestCase
 
     public function testBlockExportMayDelegateToTheCoreFallback(): void
     {
-        $definition = self::block()->withExporter('markdown', static function (Node $node, ExportHost $host): string {
+        $definition = self::block()->withExporter('markdown', static function (TypedNode $node, ExportHost $host): string {
             return "Title\n\n" . $host->fallback();
         });
         $tree = Carve::parse("::: card\nDetails.\n:::\n", Opts::of(['extensions' => [$definition]]));
