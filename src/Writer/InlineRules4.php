@@ -110,7 +110,7 @@ trait InlineRules4
         $spans = [];
         $end = $at;
         while (is_array($nodes[$end] ?? null)) {
-            $type = ($nodes[$end]['type'] ?? null) instanceof NodeType ? $nodes[$end]['type'] : null;
+            $type = $this->read->kind($nodes[$end]);
             $allowed = $end === $at ? self::KINDS_CODE_MATH : self::KINDS_CODE_RAW_INLINE;
             if (!in_array($type, $allowed, true)) {
                 break;
@@ -118,13 +118,13 @@ trait InlineRules4
             $value = '';
             $members = [];
             do {
-                $value .= self::str($nodes[$end], 'value');
+                $value .= $this->read->value($nodes[$end]);
                 $members[$end] = $type->value;
                 $closed = $type === NodeType::RawInline || BraceBlock::of($nodes[$end]) !== '';
                 $end++;
             } while (
                 $type === NodeType::Code && !$closed && is_array($nodes[$end] ?? null)
-                && ($nodes[$end]['type'] ?? null) === NodeType::Code
+                && $this->read->is($nodes[$end], NodeType::Code)
             );
             $spans[] = ['width' => $this->fenceWidth($value), 'nodes' => $members, 'closed' => $closed];
             if ($closed) {
@@ -155,20 +155,20 @@ trait InlineRules4
      *
      * @return int
      */
-    public static function first(array $node, Context $c): int
+    public function first(array $node, Context $c): int
     {
         $type = Kinds::of($node);
         if ($type === NodeType::Ruby) {
-            return self::firstRuby($node, $c);
+            return $this->firstRuby($node, $c);
         }
         $text = match ($type) {
-            NodeType::Text => self::str($node, 'value'),
-            NodeType::SmartPunctuation => self::str($node, 'source'),
-            NodeType::Abbreviation => self::str($node, 'key'),
+            NodeType::Text => $this->read->value($node),
+            NodeType::SmartPunctuation => ($this->read->str($node, 'source')),
+            NodeType::Abbreviation => ($this->read->str($node, 'key')),
             // C2-W-080: below a hard-break opener the break behind written text is the bare line ending; the line
             // start belongs to the node before it.
             NodeType::HardBreak => $c->bareBreaks ? "\n" : '\\',
-            NodeType::Comment => ($node['form'] ?? '') === 'braced' ? '{' : ' ',
+            NodeType::Comment => $this->read->string($node, 'form') === 'braced' ? '{' : ' ',
             default => self::FIRST[$type->value ?? ''] ?? '{',
         };
 
@@ -182,12 +182,12 @@ trait InlineRules4
      * @param array<mixed> $node
      * @param \MarkupCarve\Carve\Writer\Context $c
      */
-    private static function firstRuby(array $node, Context $c): int
+    private function firstRuby(array $node, Context $c): int
     {
-        foreach (is_array($node['pairs'] ?? null) ? $node['pairs'] : [] as $pair) {
-            foreach (is_array($pair) && is_array($pair['base'] ?? null) ? $pair['base'] : [] as $child) {
+        foreach ($this->read->nodes($node, 'pairs') ?? [] as $pair) {
+            foreach ($this->read->nodes($pair, 'base') ?? [] as $child) {
                 if (is_array($child)) {
-                    $first = self::first($child, $c);
+                    $first = $this->first($child, $c);
                     if ($first >= 0) {
                         return $first;
                     }
@@ -227,21 +227,21 @@ trait InlineRules4
      *
      * @return string|null
      */
-    private static function atom(array $node): ?string
+    private function atom(array $node): ?string
     {
-        $type = $node['type'] ?? null;
+        $type = $this->read->kind($node);
         if (!$type instanceof NodeType || !isset(self::ATOM_KINDS[$type->value])) {
             return null;
         }
 
         return match ($type) {
-            NodeType::Symbol => ':' . self::str($node, 'name') . ':',
-            NodeType::Tag => '#' . self::str($node, 'name'),
-            NodeType::Mention => '@' . self::str($node, 'target'),
-            NodeType::SnippetUse => Syntax::spelling(self::str($node, 'name')),
+            NodeType::Symbol => ':' . ($this->read->str($node, 'name')) . ':',
+            NodeType::Tag => '#' . ($this->read->str($node, 'name')),
+            NodeType::Mention => '@' . ($this->read->str($node, 'target')),
+            NodeType::SnippetUse => Syntax::spelling($this->read->str($node, 'name')),
             NodeType::NonBreakingSpace => '\\ ',
-            NodeType::SmartPunctuation => self::str($node, 'source'),
-            NodeType::Abbreviation => self::str($node, 'key'),
+            NodeType::SmartPunctuation => ($this->read->str($node, 'source')),
+            NodeType::Abbreviation => ($this->read->str($node, 'key')),
             NodeType::CaptionNumber => '#',
             default => null,
         };
@@ -278,9 +278,9 @@ trait InlineRules4
      */
     private function node(array $node, string $path, Context $c, int $next, mixed $before): string
     {
-        $type = (($node['type'] ?? null) instanceof NodeType ? $node['type'] : null);
+        $type = $this->read->kind($node);
         if ($type === NodeType::Text) {
-            if (array_key_exists('dir', $node) || array_key_exists('metadata', $node)) {
+            if ($this->read->has($node, 'dir') || $this->read->has($node, 'metadata')) {
                 $this->loseTextFields($node, $path);
             }
             $points = $c->inCell ? ($this->w->wrapPoints[$path] ?? null) : null;
@@ -329,7 +329,7 @@ trait InlineRules4
     private function attributeBlock(array $node, ?NodeType $type, string $path, Context $c): string
     {
         if (isset(self::NO_HOSTS[$type->value ?? ''])) {
-            self::loseAtomAttributes($this->w, $node, $path);
+            $this->loseAtomAttributes($this->w, $node, $path);
 
             return '';
         }
@@ -348,9 +348,16 @@ trait InlineRules4
      * @param array<mixed> $node
      * @param string $path
      */
-    public static function loseAtomAttributes(State $w, array $node, string $path): void
+    public function loseAtomAttributes(State $w, array $node, string $path): void
     {
-        $field = isset($node['attrs']) ? 'attrs' : (isset($node['lang']) ? 'lang' : (isset($node['dir']) ? 'dir' : null));
+        $field = null;
+        foreach (['attrs', 'lang', 'dir'] as $name) {
+            if ($this->read->has($node, $name)) {
+                $field = $name;
+
+                break;
+            }
+        }
         if ($field !== null) {
             $w->lose($path, Kinds::name($node), $field);
         }
@@ -375,16 +382,15 @@ trait InlineRules4
      */
     private function loseEmptyContent(array $node, string $path, string $type): void
     {
-        $children = $node['children'] ?? null;
-        if (!is_array($children) || $children === []) {
+        $children = array_values($this->read->childList($node));
+        if ($children === []) {
             return;
         }
-        $children = array_values($children);
         $lead = $children[0];
-        $leadType = is_array($lead) && ($lead['type'] ?? null) instanceof NodeType ? $lead['type'] : null;
+        $leadType = $this->read->kind(is_array($lead) ? $lead : null);
         // A first child that writes something of its own leaves the content nonempty (`emptyNested()`).
         if (
-            !is_array($lead) || ($leadType === NodeType::Text ? ($lead['value'] ?? '') !== ''
+            !is_array($lead) || ($leadType === NodeType::Text ? $this->read->value($lead) !== ''
                 : !isset(self::PAIRED[$leadType->value ?? '']) && !isset(self::BRACED[$leadType->value ?? '']))
         ) {
             $this->forgetEmptyAt($children, strlen($path));
@@ -416,7 +422,7 @@ trait InlineRules4
         if ($kept !== null && $kept[0] === $children) {
             return $kept[1];
         }
-        $nested = self::emptyNested($children);
+        $nested = $this->emptyNested($children);
         $only = $nested !== null;
         if ($only) {
             foreach ($nested as $k => $inner) {
@@ -460,7 +466,7 @@ trait InlineRules4
      *
      * @return array<mixed>|null
      */
-    private static function emptyNested(array $children): ?array
+    private function emptyNested(array $children): ?array
     {
         if ($children === []) {
             return null;
@@ -470,15 +476,16 @@ trait InlineRules4
             if (!is_array($child)) {
                 return null;
             }
-            $type = ($child['type'] ?? null) instanceof NodeType ? $child['type'] : null;
+            $type = $this->read->kind($child);
             if (
-                $type === NodeType::Text ? ($child['value'] ?? '') !== '' : !isset(self::PAIRED[$type->value ?? ''])
+                $type === NodeType::Text ? $this->read->value($child) !== '' : !isset(self::PAIRED[$type->value ?? ''])
                 && !isset(self::BRACED[$type->value ?? ''])
             ) {
                 return null;
             }
-            if (($child['children'] ?? null) !== []) {
-                $nested[$k] = $child['children'] ?? null;
+            $grand = $this->read->children($child);
+            if ($grand !== []) {
+                $nested[$k] = $grand;
             }
         }
 
@@ -495,6 +502,7 @@ trait InlineRules4
      */
     private static function onlyEmptyText(mixed $children, ?Closure $inside = null): bool
     {
+        $read = new NodeRead();
         if (!is_array($children) || $children === []) {
             return false;
         }
@@ -504,9 +512,9 @@ trait InlineRules4
             if (!is_array($child)) {
                 return false;
             }
-            $type = ($child['type'] ?? null) instanceof NodeType ? $child['type'] : null;
+            $type = $read->kind($child);
             if ($type === NodeType::Text) {
-                if (($child['value'] ?? '') !== '') {
+                if ($read->value($child) !== '') {
                     return false;
                 }
 
@@ -516,8 +524,9 @@ trait InlineRules4
             if (!isset(self::PAIRED[$type->value ?? '']) && !isset(self::BRACED[$type->value ?? ''])) {
                 return false;
             }
-            if (($child['children'] ?? null) !== []) {
-                $nested[$k] = $child['children'] ?? null;
+            $grand = $read->children($child);
+            if ($grand !== []) {
+                $nested[$k] = $grand;
             }
         }
 
@@ -559,7 +568,7 @@ trait InlineRules4
      */
     private function wrapped(array $node, array $points, Context $c, int $next): string
     {
-        $value = self::str($node, 'value');
+        $value = $this->read->value($node);
         $out = '';
         $from = 0;
         $at = $c->flatAt[$c->textPath] ?? -1;
@@ -626,7 +635,9 @@ trait InlineRules4
      */
     public static function gluesTick(string $value, mixed $before): bool
     {
-        return ($value[0] ?? '') === '`' && is_array($before) && !isset($before['attrs'])
-            && in_array($before['type'] ?? null, self::KINDS_CODE_LITERAL_INLINE_MATH, true);
+        $read = new NodeRead();
+
+        return ($value[0] ?? '') === '`' && is_array($before) && !$read->has($before, 'attrs')
+            && $read->isAny($before, self::KINDS_CODE_LITERAL_INLINE_MATH);
     }
 }

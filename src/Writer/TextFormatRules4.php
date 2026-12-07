@@ -160,7 +160,7 @@ trait TextFormatRules4
      *
      * @return bool
      */
-    protected static function colonOpens(string $value, int $i, int $prev, Context $c, int $next): bool
+    protected function colonOpens(string $value, int $i, int $prev, Context $c, int $next): bool
     {
         // A character inside the text that starts neither a symbol name nor an extension name opens nothing.
         $first = $value[$i + 1] ?? '';
@@ -176,7 +176,7 @@ trait TextFormatRules4
         if (self::symbolFollows($value, $i)) {
             return true;
         }
-        if ($i === $own - 1 && self::extensionNodeBehind($c, $own)) {
+        if ($i === $own - 1 && $this->extensionNodeBehind($c, $own)) {
             return true;
         }
         if ($prev === 0x3A && !($i > 0 && ($c->escapedAt[$i - 1] ?? false))) {
@@ -188,19 +188,19 @@ trait TextFormatRules4
         // C2-I-094: only a closed extension forms, so its colon takes the backslash where its bracket pairs.
         $bracket = $i + 1 + strspn($value, Tables::SIGIL_INLINE_EXTENSION_REST, $i + 2) + 1;
 
-        return $bracket >= $own || $c->here < 0 || (self::extensionCloses($c)[$c->here + $bracket] ?? true);
+        return $bracket >= $own || $c->here < 0 || ($this->extensionCloses($c)[$c->here + $bracket] ?? true);
     }
 
     /**
      * C2-I-129: a literal colon before an extension must take the backslash across braced comments too.
      */
-    protected static function extensionNodeBehind(Context $c, int $length): bool
+    protected function extensionNodeBehind(Context $c, int $length): bool
     {
         if ($c->here < 0) {
             return false;
         }
         $at = $c->here + $length;
-        while (($c->flatTypes[$at] ?? null) === NodeType::Comment && ($c->flatNodes[$at]['form'] ?? '') === 'braced') {
+        while (($c->flatTypes[$at] ?? null) === NodeType::Comment && $this->read->form($c->flatNodes[$at] ?? null) === 'braced') {
             $at++;
         }
 
@@ -215,7 +215,7 @@ trait TextFormatRules4
      *
      * @return array<int, bool>
      */
-    protected static function extensionCloses(Context $c): array
+    protected function extensionCloses(Context $c): array
     {
         $flat = (string)$c->flat;
         if ($c->extensionCloses !== null && $c->extensionCloses[0] === $flat) {
@@ -234,7 +234,7 @@ trait TextFormatRules4
                 if ($at !== null) {
                     $closes[$at] = true;
                 }
-            } elseif ($ch === "\0" && !isset($c->flatAtoms[$k]) && self::holdsCloser($c->flatNodes[$k] ?? null)) {
+            } elseif ($ch === "\0" && !isset($c->flatAtoms[$k]) && $this->holdsCloser($c->flatNodes[$k] ?? null)) {
                 $lastNode = $k;
             }
         }
@@ -254,13 +254,13 @@ trait TextFormatRules4
      *
      * @return bool
      */
-    protected static function holdsCloser(mixed $node): bool
+    protected function holdsCloser(mixed $node): bool
     {
         if (!is_array($node)) {
             return true;
         }
 
-        $type = $node['type'] ?? null;
+        $type = $this->read->kind($node);
         if ($type instanceof NodeType && isset(self::SEALED[$type->value])) {
             return false;
         }
@@ -269,7 +269,7 @@ trait TextFormatRules4
             if ($key === 'attrs' || $key === 'type') {
                 continue;
             }
-            if (is_string($value) ? str_contains($value, ']') : is_array($value) && self::holdsCloser($value)) {
+            if (is_string($value) ? str_contains($value, ']') : is_array($value) && $this->holdsCloser($value)) {
                 return true;
             }
         }
@@ -531,12 +531,12 @@ trait TextFormatRules4
      *
      * @return int|null
      */
-    protected static function caretLineMark(string $line, Context $c): ?int
+    protected function caretLineMark(string $line, Context $c): ?int
     {
         if ($line[0] !== '^') {
             return null;
         }
-        if (($line[1] ?? '') === ' ' && trim(substr($line, 2), " \t") !== '' && !self::onlyLineCommentBehind($c)) {
+        if (($line[1] ?? '') === ' ' && trim(substr($line, 2), " \t") !== '' && !$this->onlyLineCommentBehind($c)) {
             $c->caretLine = true;
 
             return 0;

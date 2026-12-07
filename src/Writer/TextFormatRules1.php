@@ -343,7 +343,7 @@ trait TextFormatRules1
      *
      * @return array<array{int, int}>
      */
-    protected static function verbatimRunsBehind(string $value, Context $c): array
+    protected function verbatimRunsBehind(string $value, Context $c): array
     {
         $flat = (string)$c->flat;
         $from = $c->here + strlen($value);
@@ -356,7 +356,7 @@ trait TextFormatRules1
             if ($offset < $from || !in_array($type, self::TICK_ATOMS, true)) {
                 continue;
             }
-            $code = $c->flatNodes[$offset]['value'] ?? null;
+            $code = $this->read->string($c->flatNodes[$offset] ?? null, 'value');
             if (!is_string($code)) {
                 return [];
             }
@@ -423,7 +423,7 @@ trait TextFormatRules1
      *
      * @return bool
      */
-    protected static function planNodes(
+    protected function planNodes(
         array $nodes,
         string $path,
         string &$flat,
@@ -437,9 +437,9 @@ trait TextFormatRules1
             if (!is_array($node)) {
                 continue;
             }
-            $type = $node['type'] ?? null;
-            $value = $node['value'] ?? null;
-            if ($type === NodeType::Text && is_string($value)) {
+            $type = $this->read->kind($node);
+            $value = $this->read->string($node, 'value');
+            if ($type === NodeType::Text && $value !== null) {
                 self::shieldTicks($value, strlen($flat), $flat !== '' && $flat[-1] === "\1", $shielded);
                 for ($i = strpos($value, '`'); $i !== false; $i = strpos($value, '`', $i + 1)) {
                     $owners[strlen($flat) + $i] = [$path . '/' . $k, $i];
@@ -447,16 +447,17 @@ trait TextFormatRules1
                 $flat .= $value;
             } elseif ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
                 $flat .= "\n";
-            } elseif ($type instanceof NodeType && isset(self::PLAN_SPANS[$type->value]) && is_array($node['children'] ?? null)) {
-                if (!self::planSpan($node, $node['children'], $path . '/' . $k, $flat, $owners, $atoms, $shielded, $atomSpans, $tails)) {
+            } elseif ($type instanceof NodeType && isset(self::PLAN_SPANS[$type->value]) && $this->read->children($node) !== null) {
+                $children = $this->read->childList($node);
+                if (!$this->planSpan($node, $children, $path . '/' . $k, $flat, $owners, $atoms, $shielded, $atomSpans, $tails)) {
                     return false;
                 }
             } elseif ($type === NodeType::Image && $atoms) {
-                if (!self::appendPlannedImage($node, $flat, $tails)) {
+                if (!$this->appendPlannedImage($node, $flat, $tails)) {
                     return false;
                 }
-            } elseif ($atoms && self::plannedAtom($node) !== null) {
-                $spelled = (string)self::plannedAtom($node);
+            } elseif ($atoms && $this->plannedAtom($node) !== null) {
+                $spelled = (string)$this->plannedAtom($node);
                 $atomSpans[] = [strlen($flat) + (int)strpos($spelled, '`'), strlen($flat) + (int)strrpos($spelled, '`') + 1];
                 $flat .= $spelled;
             } elseif (in_array($type, self::TICK_ATOMS, true) || Inline::holds($node, '`')) {
@@ -474,9 +475,9 @@ trait TextFormatRules1
      * @param string $flat
      * @param array<int, true> $tails
      */
-    protected static function appendPlannedImage(array $node, string &$flat, array &$tails): bool
+    protected function appendPlannedImage(array $node, string &$flat, array &$tails): bool
     {
-        $image = self::plannedImage($node);
+        $image = $this->plannedImage($node);
         if ($image === null) {
             return false;
         }
@@ -493,11 +494,11 @@ trait TextFormatRules1
      *
      * @param array<mixed> $node
      */
-    protected static function plannedImage(array $node): ?string
+    protected function plannedImage(array $node): ?string
     {
-        $alt = $node['alt'] ?? '';
-        $src = $node['src'] ?? null;
-        if (!is_string($alt) || !is_string($src) || isset($node['key'])) {
+        $alt = $this->read->alt($node) ?? '';
+        $src = $this->read->string($node, 'src');
+        if ($src === null || $this->read->has($node, 'key')) {
             return null;
         }
 
@@ -518,7 +519,7 @@ trait TextFormatRules1
      * @param array<array{int, int}> $atomSpans
      * @param array<int, true> $tails
      */
-    protected static function planSpan(
+    protected function planSpan(
         array $node,
         array $children,
         string $path,
@@ -529,12 +530,12 @@ trait TextFormatRules1
         array &$atomSpans,
         array &$tails,
     ): bool {
-        $link = $atoms ? self::linkTail($node) : null;
+        $link = $atoms ? $this->linkTail($node) : null;
         if ($link === null && Inline::holds($node, '`', 'children')) {
             return false;
         }
         $flat .= "\1";
-        if (!self::planNodes($children, $path . '/children', $flat, $owners, $atoms, $shielded, $atomSpans, $tails)) {
+        if (!$this->planNodes($children, $path . '/children', $flat, $owners, $atoms, $shielded, $atomSpans, $tails)) {
             return false;
         }
         $tail = "\1" . ($link === null ? '' : preg_replace('/[^`]+/', "\1", $link) . "\1");
@@ -551,13 +552,13 @@ trait TextFormatRules1
      *
      * @param array<mixed> $node
      */
-    protected static function linkTail(array $node): ?string
+    protected function linkTail(array $node): ?string
     {
-        $href = $node['href'] ?? null;
-        $tooltip = $node['tooltip'] ?? '';
+        $href = $this->read->string($node, 'href');
+        $tooltip = $this->read->str($node, 'tooltip');
         if (
-            !is_string($href) || !is_string($tooltip) || !str_contains($href . $tooltip, '`')
-            || ($node['type'] ?? null) !== NodeType::Link
+            $href === null || !str_contains($href . $tooltip, '`')
+            || !$this->read->is($node, NodeType::Link)
         ) {
             return null;
         }
@@ -652,13 +653,13 @@ trait TextFormatRules1
      *
      * @return string|null
      */
-    protected static function plannedAtom(array $node): ?string
+    protected function plannedAtom(array $node): ?string
     {
-        $type = $node['type'] ?? null;
-        if (!$type instanceof NodeType || !in_array($type, self::TICK_ATOMS, true) || isset($node['attrs'])) {
+        $type = $this->read->kind($node);
+        if (!$type instanceof NodeType || !in_array($type, self::TICK_ATOMS, true) || $this->read->has($node, 'attrs')) {
             return null;
         }
 
-        return self::verbatimSpelling($node, $type);
+        return $this->verbatimSpelling($node, $type);
     }
 }

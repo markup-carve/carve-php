@@ -126,21 +126,21 @@ trait TextFormatRules2
      *
      * @return array<int, true>|null
      */
-    protected static function singleRunEscapes(string $value, array $run, Context $c, int $next, int $marks): ?array
+    protected function singleRunEscapes(string $value, array $run, Context $c, int $next, int $marks): ?array
     {
         [$at, $length] = $run;
         if ($c->flat === null || ($at === 0 && $c->last === 0x60) || ($at + $length === strlen($value) && $next === 0x60)) {
             return null;
         }
-        $c->tickRuns ??= self::tickRuns($c);
+        $c->tickRuns ??= $this->tickRuns($c);
         if (!self::tickPairs($c->tickRuns)) {
             // C2-W-092: behind the backslash of a line opener the rest of the run is shorter by one.
             return $marks === $at && self::runBehind($c, $at + $length, $length - 1) ? null : [];
         }
-        $c->neighborTick ??= self::hasNeighborTick($c);
+        $c->neighborTick ??= $this->hasNeighborTick($c);
 
         return !$c->neighborTick && $c->here >= 0 && substr_count((string)$c->flat, '`') === $length
-            ? self::loneRunEscapes($at, $length, $c) : null;
+            ? $this->loneRunEscapes($at, $length, $c) : null;
     }
 
     /**
@@ -150,7 +150,7 @@ trait TextFormatRules2
      *
      * @return array<array{int, int, bool}>
      */
-    protected static function tickRuns(Context $c): array
+    protected function tickRuns(Context $c): array
     {
         $flat = (string)$c->flat;
         $runs = [];
@@ -161,7 +161,7 @@ trait TextFormatRules2
                 $runs[] = [$i, $length, true];
                 $i += $length - 1;
             } elseif (isset($c->flatNodes[$i])) {
-                self::nodeTickRuns($c->flatNodes[$i], $i, $runs);
+                $this->nodeTickRuns($c->flatNodes[$i], $i, $runs);
             }
         }
 
@@ -178,10 +178,10 @@ trait TextFormatRules2
      *
      * @return void
      */
-    protected static function nodeTickRuns(array $node, int $offset, array &$runs): void
+    protected function nodeTickRuns(array $node, int $offset, array &$runs): void
     {
-        $type = $node['type'] ?? null;
-        $value = $node['value'] ?? null;
+        $type = $this->read->kind($node);
+        $value = $this->read->string($node, 'value');
         $verbatim = in_array($type, self::TICK_ATOMS, true);
         if ($type === NodeType::Text || $verbatim) {
             $source = !$verbatim ? (is_string($value) ? $value : '') : Inline::codeSpan(is_string($value) ? $value : '`');
@@ -193,9 +193,9 @@ trait TextFormatRules2
 
             return;
         }
-        foreach ((array)($node['children'] ?? []) as $child) {
+        foreach ($this->read->childList($node) as $child) {
             if (is_array($child)) {
-                self::nodeTickRuns($child, $offset, $runs);
+                $this->nodeTickRuns($child, $offset, $runs);
             }
         }
     }
@@ -256,7 +256,7 @@ trait TextFormatRules2
      *
      * @return array<int, true>|null
      */
-    protected static function loneRunEscapes(int $at, int $length, Context $c): ?array
+    protected function loneRunEscapes(int $at, int $length, Context $c): ?array
     {
         $later = [];
         $from = $c->here + $at;
@@ -264,7 +264,7 @@ trait TextFormatRules2
             if ($offset < $from || !in_array($type, self::TICK_ATOMS, true)) {
                 continue;
             }
-            $value = $c->flatNodes[$offset]['value'] ?? null;
+            $value = $this->read->string($c->flatNodes[$offset] ?? null, 'value');
             if (!is_string($value)) {
                 return null;
             }
@@ -281,10 +281,10 @@ trait TextFormatRules2
         return $escaped;
     }
 
-    protected static function hasNeighborTick(Context $c): bool
+    protected function hasNeighborTick(Context $c): bool
     {
         foreach ($c->flatNodes as $node) {
-            $type = $node['type'] ?? null;
+            $type = $this->read->kind($node);
             if ($type instanceof NodeType && !isset(self::WHOLE[$type->value]) && Inline::holds($node, '`')) {
                 return true;
             }
@@ -352,6 +352,7 @@ trait TextFormatRules2
      */
     public static function treePairOpeners(array $tree, array $escapes): array
     {
+        $read = new NodeRead();
         $asked = [];
         $pending = [['', $tree]];
         while ($pending !== []) {
@@ -362,10 +363,12 @@ trait TextFormatRules2
                 }
                 $run = [];
                 foreach ([...$list, null] as $at => $child) {
-                    $type = is_array($child) ? ($child['type'] ?? null) : null;
+                    $child = is_array($child) ? $child : null;
+                    $type = $read->kind($child);
                     $childPath = $path . '/' . $key . '/' . $at;
-                    if ($type === NodeType::Text && is_string($child['value'] ?? null)) {
-                        $run[] = self::spelledEntry($childPath, $child['value'], $escapes[$childPath] ?? []);
+                    $value = $type === NodeType::Text ? $read->string($child, 'value') : null;
+                    if ($value !== null) {
+                        $run[] = self::spelledEntry($childPath, $value, $escapes[$childPath] ?? []);
 
                         continue;
                     }

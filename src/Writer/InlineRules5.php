@@ -46,7 +46,7 @@ trait InlineRules5
      */
     private function text(array $node, Context $c, int $next, mixed $before): string
     {
-        $value = is_string($node['value'] ?? null) ? $node['value'] : '';
+        $value = $this->read->value($node);
         if ($c->lineStart) {
             $this->reportLeadingValueLoss($value, $c, $next);
         }
@@ -96,9 +96,9 @@ trait InlineRules5
         $prefix = '';
         // C2-W-125 case six: a name character behind a mention or a tag would lengthen its name.
         if (
-            is_array($before) && in_array($before['type'] ?? null, self::KINDS_MENTION_TAG, true) && $value !== ''
+            is_array($before) && $this->read->isAny($before, self::KINDS_MENTION_TAG) && $value !== ''
             && str_contains('_-.', $value[0])
-                && self::lengthens(self::str($before, $before['type'] === NodeType::Tag ? 'name' : 'target'), $value)
+                && self::lengthens($this->read->string($before, $this->read->is($before, NodeType::Tag) ? 'name' : 'target') ?? '', $value)
         ) {
             $prefix = '\\' . $value[0];
             $value = substr($value, 1);
@@ -107,7 +107,8 @@ trait InlineRules5
             $c->lineStart = false;
         }
         // C2-I-117: `+-` needs its exact run, so a `+` or `-` behind it takes the backslash.
-        $plusMinus = is_array($before) && ($before['type'] ?? null) === NodeType::SmartPunctuation && ($before['source'] ?? '') === '+-';
+        $plusMinus = is_array($before) && $this->read->is($before, NodeType::SmartPunctuation)
+            && $this->read->string($before, 'source') === '+-';
         if ($plusMinus && $value !== '' && str_contains('+-', $value[0])) {
             $prefix .= '\\' . $value[0];
             $value = substr($value, 1);
@@ -117,7 +118,7 @@ trait InlineRules5
         // C2-W-094: a parenthesis glued behind a closing bracket would read as a link tail, unless that bracket ends a
         // full or collapsed reference, a footnote reference or an inline footnote with no bracket inside, which take no
         // tail (C2-I-066, C2-I-072).
-        if ($c->last === 0x5D && str_starts_with($value, '(') && self::tailCanFollow($before) && self::tailCloses($c)) {
+        if ($c->last === 0x5D && str_starts_with($value, '(') && $this->tailCanFollow($before) && self::tailCloses($c)) {
             $prefix .= '\\(';
             $value = substr($value, 1);
             $c->here += $c->here >= 0 ? 1 : 0;
@@ -130,18 +131,18 @@ trait InlineRules5
     /**
      * Whether a link tail can follow the closing bracket that ends the written form of `$before`.
      */
-    private static function tailCanFollow(mixed $before): bool
+    private function tailCanFollow(mixed $before): bool
     {
         if (!is_array($before)) {
             return true;
         }
 
-        return match ($before['type'] ?? null) {
+        return match ($this->read->kind($before)) {
             // C2-I-066: the bracket of an inline extension is no link text, so no tail follows it.
             NodeType::FootnoteRef, NodeType::InlineExtension => false,
             // Bare, a bracket inside the note pairs with its closer, and the tail makes a link of that pair.
             NodeType::InlineFootnote => self::holds($before, '['),
-            NodeType::Link, NodeType::Image => !is_string($before['key'] ?? null) || ($before['refForm'] ?? 'full') === 'shortcut',
+            NodeType::Link, NodeType::Image => !$this->read->has($before, 'key') || $this->read->string($before, 'refForm') === 'shortcut',
             default => true,
         };
     }
@@ -189,8 +190,8 @@ trait InlineRules5
      */
     private function children(array $node, string $path, Context $c, int $next, string $slot = 'children'): string
     {
-        $nodes = is_array($node[$slot] ?? null) ? $node[$slot] : (is_array($node['children'] ?? null) ? $node['children'] : []);
-        if ($slot === 'fallback' && !is_array($node['fallback'] ?? null)) {
+        $nodes = $this->read->nodes($node, $slot) ?? $this->read->childList($node);
+        if ($slot === 'fallback' && $this->read->nodes($node, 'fallback') === null) {
             $slot = 'children';
         }
 
@@ -249,9 +250,9 @@ trait InlineRules5
         return match ($type) {
             NodeType::SoftBreak => "\n",
             NodeType::HardBreak => $c->bareBreaks && !$c->lineStart ? "\n" : "\\\n",
-            NodeType::FootnoteRef => $this->footnoteRef(self::str($node, 'key'), $path, $c),
-            NodeType::Symbol => $this->sigil(NodeType::Symbol, $path, $next, ':' . self::str($node, 'name') . ':'),
-            NodeType::Tag => $this->sigil(NodeType::Tag, $path, $next, '#' . self::str($node, 'name')),
+            NodeType::FootnoteRef => $this->footnoteRef($this->read->str($node, 'key'), $path, $c),
+            NodeType::Symbol => $this->sigil(NodeType::Symbol, $path, $next, ':' . ($this->read->str($node, 'name')) . ':'),
+            NodeType::Tag => $this->sigil(NodeType::Tag, $path, $next, '#' . ($this->read->str($node, 'name'))),
             NodeType::NonBreakingSpace => $this->noBreakSpace($path, $c, $next),
             NodeType::SmartPunctuation => $this->smart($node, $path),
             // C2-W-116: the mark of a caption number (C2-B-150); its number is a resolution result.
@@ -259,7 +260,7 @@ trait InlineRules5
             NodeType::Mention => $this->sigil(NodeType::Mention, $path, $next, $this->mention($node, $path)),
             NodeType::Xref => $this->xref($node, $path),
             NodeType::Abbreviation => $this->abbreviation($node, $path),
-            default => self::atom($node),
+            default => $this->atom($node),
         };
     }
 
@@ -281,8 +282,8 @@ trait InlineRules5
             NodeType::InlineFootnote => $this->bracketed('^[', $node, $path, $c),
             NodeType::Code => $this->spanValue($node, $path, $c, ''),
             NodeType::LiteralInline => $this->spanValue($node, $path, $c, '!'),
-            NodeType::Math => $this->spanValue($node, $path, $c, ($node['display'] ?? false) === true ? '$$' : '$'),
-            NodeType::RawInline => $this->spanValue($node, $path, $c, '') . '{=' . self::str($node, 'format') . '}',
+            NodeType::Math => $this->spanValue($node, $path, $c, $this->read->bool($node, 'display') === true ? '$$' : '$'),
+            NodeType::RawInline => $this->spanValue($node, $path, $c, '') . '{=' . ($this->read->str($node, 'format')) . '}',
             NodeType::Autolink => $this->autolink($node, $path),
             NodeType::Comment => $this->comment($node, $path, $c),
             NodeType::CriticComment => $this->criticComment($node, $path, $c),
@@ -308,18 +309,18 @@ trait InlineRules5
         // Each base and annotation is written as content of its own. The first base shares the paired-mark boundary
         // with a paired node immediately before the ruby; a bracket around the ruby still reaches its text (C2-W-125).
         $c->inRuby = true;
-        foreach (is_array($node['pairs'] ?? null) ? $node['pairs'] : [] as $k => $pair) {
-            $base = is_array($pair) && is_array($pair['base'] ?? null) ? $pair['base'] : [];
-            $annotation = is_array($pair) && is_array($pair['annotation'] ?? null) ? $pair['annotation'] : [];
+        $beforeType = $this->read->kind(is_array($before) ? $before : null);
+        foreach ($this->read->nodes($node, 'pairs') ?? [] as $k => $pair) {
+            $base = $this->read->nodes($pair, 'base') ?? [];
+            $annotation = $this->read->nodes($pair, 'annotation') ?? [];
             $c->last = 0;
             if (
-                $k === 0 && is_array($before) && is_array($base[0] ?? null)
-                && ($before['type'] ?? null) instanceof NodeType
-                && $before['type'] === ($base[0]['type'] ?? null)
-                && ($before['children'] ?? []) !== []
-                && isset(self::PAIRED[$before['type']->value])
+                $k === 0 && $beforeType !== null && is_array($base[0] ?? null)
+                && $beforeType === $this->read->kind($base[0])
+                && $this->read->childList(is_array($before) ? $before : null) !== []
+                && isset(self::PAIRED[$beforeType->value])
             ) {
-                $c->last = ord(self::PAIRED[$before['type']->value]);
+                $c->last = ord(self::PAIRED[$beforeType->value]);
             }
             $out .= $this->content($base, $path . '/pairs/' . $k . '/base', $c, 0x28) . '(';
             $c->last = 0;
@@ -409,9 +410,9 @@ trait InlineRules5
             return false;
         }
 
-        return !$inside && !self::holdsKind($children, $type)
+        return !$inside && !$this->holdsKind($children, $type)
             && !$this->holdsMark($children, $mark, true, $path . '/children', $this->bracedPaired, bareBreaks: $c->bareBreaks)
-            && self::transparentCommentFlanksAllowBare($children, $mark)
+            && $this->transparentCommentFlanksAllowBare($children, $mark)
             && self::bareFits($inner, $mark, $around[0], $around[1]);
     }
 
@@ -430,10 +431,10 @@ trait InlineRules5
     {
         $mark = (string)self::bareMark($type->value);
         // The attached attribute block immediately follows this closer; the next sibling follows the block.
-        if (isset($node['attrs']) && BraceBlock::of($node) !== '') {
+        if ($this->read->has($node, 'attrs') && BraceBlock::of($node) !== '') {
             $next = 0x7B;
         }
-        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $children = $this->read->childList($node);
         if ($children === []) {
             $this->w->lose($path, $type->value, null);
 
@@ -454,7 +455,7 @@ trait InlineRules5
             // A span not braced whatever its texts is written bare; where it still takes the braced form, the
             // read-back reports a closer its texts left bare (C2-W-069, C2-W-125).
             $behind = $braced ? 0x7D : $next;
-            self::noteSpanTexts($children, $path . '/children', $mark, $c, $braced, $behind);
+            $this->noteSpanTexts($children, $path . '/children', $mark, $c, $braced, $behind);
         }
         $inner = $this->content($children, $path . '/children', $c, ord($mark));
         $c->spanTexts = $spanTexts;
@@ -491,7 +492,7 @@ trait InlineRules5
      *
      * @return void
      */
-    private static function noteSpanTexts(
+    private function noteSpanTexts(
         array $children,
         string $path,
         string $mark,
@@ -501,7 +502,7 @@ trait InlineRules5
     ): void {
         $last = count($children) - 1;
         foreach ($children as $k => $child) {
-            if (is_array($child) && ($child['type'] ?? null) === NodeType::Text) {
+            if (is_array($child) && $this->read->is($child, NodeType::Text)) {
                 $c->spanTexts[$path . '/' . $k] = [$mark, $k < $last, $k > 0, $braced, $next, array_slice($children, $k + 1)];
             }
         }
@@ -549,10 +550,10 @@ trait InlineRules5
      *
      * @return bool
      */
-    private static function transparentCommentFlanksAllowBare(array $children, string $mark): bool
+    private function transparentCommentFlanksAllowBare(array $children, string $mark): bool
     {
-        return self::commentFlankAllowsBare($children, $mark, true)
-            && self::commentFlankAllowsBare($children, $mark, false);
+        return $this->commentFlankAllowsBare($children, $mark, true)
+            && $this->commentFlankAllowsBare($children, $mark, false);
     }
 
     /**
@@ -563,12 +564,12 @@ trait InlineRules5
      *
      * @return array<mixed>|null
      */
-    private static function visibleChildPastComments(array $children, bool $leading): ?array
+    private function visibleChildPastComments(array $children, bool $leading): ?array
     {
         $count = count($children);
         for ($offset = 0; $offset < $count; $offset++) {
             $node = $children[$leading ? $offset : $count - $offset - 1];
-            if (!self::isBracedComment($node)) {
+            if (!$this->isBracedComment($node)) {
                 return is_array($node) ? $node : null;
             }
         }

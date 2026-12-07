@@ -35,7 +35,7 @@ trait TextFormatRules5
      *
      * @return bool
      */
-    protected static function onlyLineCommentBehind(Context $c): bool
+    protected function onlyLineCommentBehind(Context $c): bool
     {
         if ($c->flat === null || $c->here < 0) {
             return false;
@@ -43,7 +43,7 @@ trait TextFormatRules5
         $at = $c->here + 1 + strspn($c->flat, " \t", $c->here + 1);
         $node = ($c->flat[$at] ?? '') === "\0" && ($c->flatTypes[$at] ?? null) === NodeType::Comment ? $c->flatNodes[$at] ?? null : null;
 
-        return is_array($node) && ($node['form'] ?? null) === 'line';
+        return is_array($node) && $this->read->string($node, 'form') === 'line';
     }
 
     protected static function canOpenBlockAtLineStart(string $value, Context $c): bool
@@ -137,7 +137,7 @@ trait TextFormatRules5
      *
      * @return string|null
      */
-    protected static function restOfLine(string $value, Context $c): ?string
+    protected function restOfLine(string $value, Context $c): ?string
     {
         if ($c->flat === null || $c->here < 0) {
             return null;
@@ -153,7 +153,7 @@ trait TextFormatRules5
             if ($i >= $n || $flat[$i] === "\n") {
                 break;
             }
-            $spelled = $c->flatAtoms[$i] ?? self::nodeOnLine($i, $c);
+            $spelled = $c->flatAtoms[$i] ?? $this->nodeOnLine($i, $c);
             if ($spelled === null) {
                 return null;
             }
@@ -176,16 +176,16 @@ trait TextFormatRules5
      *
      * @return string|null
      */
-    protected static function nodeOnLine(int $i, Context $c): ?string
+    protected function nodeOnLine(int $i, Context $c): ?string
     {
         $node = $c->flatNodes[$i] ?? null;
         if ($node === null) {
             return null;
         }
-        $spelled = self::nodeSpelling($node, $c->flatTypes[$i] ?? null, $c->flatFirst[$i] ?? -1);
+        $spelled = $this->nodeSpelling($node, $c->flatTypes[$i] ?? null, $c->flatFirst[$i] ?? -1);
 
         // The brace block follows the node's spelling on its line.
-        return $spelled === null || !isset($node['attrs']) ? $spelled : $spelled . BraceBlock::of($node);
+        return $spelled === null || !$this->read->has($node, 'attrs') ? $spelled : $spelled . BraceBlock::of($node);
     }
 
     /**
@@ -197,30 +197,30 @@ trait TextFormatRules5
      *
      * @return string|null
      */
-    protected static function nodeSpelling(array $node, ?NodeType $type, int $first): ?string
+    protected function nodeSpelling(array $node, ?NodeType $type, int $first): ?string
     {
         if ($type !== null && in_array($type, self::TICK_ATOMS, true)) {
-            return $type === NodeType::RawInline ? null : self::verbatimSpelling($node, $type);
+            return $type === NodeType::RawInline ? null : $this->verbatimSpelling($node, $type);
         }
         if ($first <= 0 || $first >= 0x80) {
             return null;
         }
         // C2-B-166: a line comment ends its line, and a row line keeps it as the row's comment.
-        if ($type === NodeType::Comment && ($node['form'] ?? '') === 'line') {
+        if ($type === NodeType::Comment && $this->read->string($node, 'form') === 'line') {
             // As Inline::comment() writes it: trailing blanks dropped, line feeds as spaces.
-            $value = is_string($node['value'] ?? null) ? str_replace("\n", ' ', rtrim($node['value'], " \t")) : '';
+            $value = str_replace("\n", ' ', rtrim($this->read->value($node), " \t"));
 
             return ' %%' . ($value !== '' ? ' ' . $value : '') . "\n";
         }
         if (Inline::spanMark($type->value ?? '') !== null) {
-            $inner = self::spanText(array_diff_key($node, ['attrs' => true]));
+            $inner = $this->spanText(array_diff_key($node, ['attrs' => true]));
             if ($inner !== null) {
                 return chr($first) . $inner . 'x';
             }
         }
         // A backtick the node spells before any break stands on the line, which is all a backtick fence asks; a code
         // span inside spells its own.
-        $tick = self::tickOnLine($node);
+        $tick = $this->tickOnLine($node);
         if ($tick !== null) {
             return chr($first) . ($tick ? 'x`' : 'x');
         }
@@ -236,27 +236,27 @@ trait TextFormatRules5
      *
      * @return bool|null
      */
-    protected static function tickOnLine(array $node): ?bool
+    protected function tickOnLine(array $node): ?bool
     {
-        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        $type = $this->read->kind($node);
         if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
             return null;
         }
         if (in_array($type, self::TICK_ATOMS, true)) {
             return true;
         }
-        $found = self::tickInFields($node);
+        $found = $this->tickInFields($node);
         if ($found !== false) {
             return $found;
         }
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
-            $found = is_array($child) ? self::tickOnLine($child) : false;
+        foreach ($this->read->childList($node) as $child) {
+            $found = is_array($child) ? $this->tickOnLine($child) : false;
             if ($found !== false) {
                 return $found;
             }
         }
 
-        return Inline::holds(is_array($node['attrs'] ?? null) ? $node['attrs'] : [], '`') ? true : false;
+        return $this->read->attrsHold($node, '`') ? true : false;
     }
 
     /**
@@ -266,11 +266,11 @@ trait TextFormatRules5
      *
      * @return bool|null
      */
-    protected static function tickInFields(array $node): ?bool
+    protected function tickInFields(array $node): ?bool
     {
-        $target = isset($node['refForm']) ? $node['key'] ?? null : $node['href'] ?? null;
-        foreach ([$node['value'] ?? null, $node['alt'] ?? null, $target] as $field) {
-            $found = is_string($field) ? self::tickBeforeBreak($field) : false;
+        $target = $this->read->string($node, $this->read->has($node, 'refForm') ? 'key' : 'href');
+        foreach ([$this->read->string($node, 'value'), $this->read->alt($node), $target] as $field) {
+            $found = $field !== null ? self::tickBeforeBreak($field) : false;
             if ($found !== false) {
                 return $found;
             }
@@ -303,16 +303,16 @@ trait TextFormatRules5
      *
      * @return string|null
      */
-    protected static function verbatimSpelling(array $node, NodeType $type): ?string
+    protected function verbatimSpelling(array $node, NodeType $type): ?string
     {
-        $code = $node['value'] ?? null;
-        if (!is_string($code)) {
+        $code = $this->read->string($node, 'value');
+        if ($code === null) {
             return null;
         }
-        $format = $node['format'] ?? null;
+        $format = $this->read->string($node, 'format');
 
         return match ($type) {
-            NodeType::Math => (($node['display'] ?? false) === true ? '$$' : '$'),
+            NodeType::Math => ($this->read->bool($node, 'display') === true ? '$$' : '$'),
             NodeType::LiteralInline => '!',
             default => '',
         } . Inline::codeSpan($code) . ($type === NodeType::RawInline && is_string($format) ? '{=' . $format . '}' : '');
@@ -326,12 +326,12 @@ trait TextFormatRules5
      *
      * @return string|null
      */
-    protected static function spanText(array $node): ?string
+    protected function spanText(array $node): ?string
     {
         $flat = '';
         $owners = [];
         $shielded = [];
-        if (!self::planNodes([$node], '', $flat, $owners, false, $shielded)) {
+        if (!$this->planNodes([$node], '', $flat, $owners, false, $shielded)) {
             return null;
         }
 
@@ -405,14 +405,17 @@ trait TextFormatRules5
      */
     public static function attributeLinesAboveComment(array $nodes): bool
     {
+        $read = new NodeRead();
         $line = '';
         $lines = 0;
         $count = count($nodes);
         for ($at = 0; $at < $count; $at++) {
             $node = $nodes[$at];
-            $type = is_array($node) ? ($node['type'] ?? null) : null;
-            if ($type === NodeType::Text && is_string($node['value'] ?? null)) {
-                $line .= $node['value'];
+            $node = is_array($node) ? $node : null;
+            $type = $read->kind($node);
+            $value = $type === NodeType::Text ? $read->string($node, 'value') : null;
+            if ($value !== null) {
+                $line .= $value;
             } elseif ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
                 $text = rtrim($line, " \t");
                 if ($text === '' || $text[0] !== '{' || !LineShapes::attributeLine($text, 0, strlen($text), new Attrs())) {
@@ -420,7 +423,7 @@ trait TextFormatRules5
                 }
                 $lines++;
                 $line = '';
-            } elseif ($type === NodeType::Comment && ($node['form'] ?? '') === 'line' && $line === '' && $lines > 0) {
+            } elseif ($type === NodeType::Comment && $read->string($node, 'form') === 'line' && $line === '' && $lines > 0) {
                 return self::onlyLineComments($nodes, $at);
             } else {
                 return false;
@@ -438,13 +441,14 @@ trait TextFormatRules5
      */
     protected static function onlyLineComments(array $nodes, int $at): bool
     {
+        $read = new NodeRead();
         $count = count($nodes);
         for ($start = true; $at < $count; $at++) {
-            $node = $nodes[$at];
-            $type = is_array($node) ? ($node['type'] ?? null) : null;
+            $node = is_array($nodes[$at]) ? $nodes[$at] : null;
+            $type = $read->kind($node);
             if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
                 $start = true;
-            } elseif ($start && $type === NodeType::Comment && ($node['form'] ?? '') === 'line') {
+            } elseif ($start && $type === NodeType::Comment && $read->string($node, 'form') === 'line') {
                 $start = false;
             } else {
                 return false;

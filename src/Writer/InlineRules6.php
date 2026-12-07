@@ -31,20 +31,20 @@ trait InlineRules6
      *
      * @return bool
      */
-    private static function commentFlankAllowsBare(array $children, string $mark, bool $leading): bool
+    private function commentFlankAllowsBare(array $children, string $mark, bool $leading): bool
     {
         $edge = $children[$leading ? 0 : count($children) - 1] ?? null;
-        if (!self::isBracedComment($edge)) {
+        if (!$this->isBracedComment($edge)) {
             return true;
         }
-        $visible = self::visibleChildPastComments($children, $leading);
-        if ($visible === null || in_array($visible['type'] ?? null, self::KINDS_SOFT_BREAK_HARD_BREAK_AND_2, true)) {
+        $visible = $this->visibleChildPastComments($children, $leading);
+        if ($visible === null || $this->read->isAny($visible, self::KINDS_SOFT_BREAK_HARD_BREAK_AND_2)) {
             return false;
         }
-        if (($visible['type'] ?? null) !== NodeType::Text) {
+        if (!$this->read->is($visible, NodeType::Text)) {
             return true;
         }
-        $value = self::str($visible, 'value');
+        $value = $this->read->value($visible);
         if ($value === '') {
             return false;
         }
@@ -81,7 +81,7 @@ trait InlineRules6
     ): bool {
         $type = Kinds::of($node);
         $mark = self::PAIRED[$type->value ?? ''] ?? null;
-        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $children = $this->read->childList($node);
         if ($type === null || $mark === null || $children === []) {
             return false;
         }
@@ -91,8 +91,8 @@ trait InlineRules6
         }
         $first = $children[0];
         $last = $children[count($children) - 1];
-        $head = is_array($first) && ($first['type'] ?? null) === NodeType::Text ? self::str($first, 'value') : '';
-        $tail = is_array($last) && ($last['type'] ?? null) === NodeType::Text ? self::str($last, 'value') : '';
+        $head = is_array($first) && $this->read->is($first, NodeType::Text) ? $this->read->value($first) : '';
+        $tail = is_array($last) && $this->read->is($last, NodeType::Text) ? $this->read->value($last) : '';
         if ($head !== '') {
             $code = Chars::at($head, 0);
             if ($head[0] === $mark || Chars::isSpace($code) || Chars::isGlue($code)) {
@@ -109,7 +109,7 @@ trait InlineRules6
             ? $this->holdsMark($children, $mark, false, bareBreaks: $bareBreaks)
             : $this->holdsMark($children, $mark, true, $path, $braced, bareBreaks: $bareBreaks);
 
-        return $holds || self::holdsKind($children, $type);
+        return $holds || $this->holdsKind($children, $type);
     }
 
     /**
@@ -189,13 +189,13 @@ trait InlineRules6
      *
      * @return bool
      */
-    private static function holdsKind(array $nodes, NodeType $type): bool
+    private function holdsKind(array $nodes, NodeType $type): bool
     {
         foreach ($nodes as $node) {
             if (!is_array($node)) {
                 continue;
             }
-            if (($node['type'] ?? null) === $type || (is_array($node['children'] ?? null) && self::holdsKind($node['children'], $type))) {
+            if ($this->read->is($node, $type) || $this->holdsKind($this->read->childList($node), $type)) {
                 return true;
             }
         }
@@ -234,14 +234,14 @@ trait InlineRules6
     ): bool {
         $first = array_key_first($nodes);
         $last = array_key_last($nodes);
-        $siblingsHold = self::textsHold($nodes, $mark);
+        $siblingsHold = $this->textsHold($nodes, $mark);
         foreach ($nodes as $k => $node) {
             if (!is_array($node)) {
                 continue;
             }
             $type = Kinds::of($node);
             if ($type === NodeType::Text) {
-                $value = self::str($node, 'value');
+                $value = $this->read->value($node);
                 $n = strlen($value);
                 $later = false;
                 for ($at = strpos($value, $mark); $at !== false; $at = strpos($value, $mark, $at + 1)) {
@@ -257,18 +257,18 @@ trait InlineRules6
                         continue;
                     }
                     $before = $at > 0 ? Chars::before($value, $at) : self::edgeBefore($k === $first, $edge);
-                    $after = $at + 1 < $n ? Chars::at($value, $at + 1) : self::edgeAfter($nodes, $k, $k === $last, $edge, $bareBreaks);
+                    $after = $at + 1 < $n ? Chars::at($value, $at + 1) : $this->edgeAfter($nodes, $k, $k === $last, $edge, $bareBreaks);
                     if (self::markCounts($before, $after, $words, $nested)) {
                         return true;
                     }
                 }
             } elseif ($this->tailHoldsMark($node, $mark, $words)) {
                 return true;
-            } elseif (!in_array($type, self::BARRIERS, true) && is_array($node['children'] ?? null)) {
+            } elseif (!in_array($type, self::BARRIERS, true) && $this->read->children($node) !== null) {
                 $at = $path . '/' . $k . '/children';
                 $wordsInside = $words && !isset(self::BRACED[$type->value ?? '']) && !isset($braced[$path . '/' . $k]);
                 $inner = self::nestedEdge($siblingsHold, $type);
-                if ($this->holdsMark($node['children'], $mark, $wordsInside, $at, $braced, true, $bareBreaks, $inner)) {
+                if ($this->holdsMark($this->read->childList($node), $mark, $wordsInside, $at, $braced, true, $bareBreaks, $inner)) {
                     return true;
                 }
             }
@@ -316,10 +316,10 @@ trait InlineRules6
      *
      * @return bool
      */
-    private static function textsHold(array $nodes, string $mark): bool
+    private function textsHold(array $nodes, string $mark): bool
     {
         foreach ($nodes as $node) {
-            if (is_array($node) && ($node['type'] ?? null) === NodeType::Text && str_contains(self::str($node, 'value'), $mark)) {
+            if (is_array($node) && $this->read->is($node, NodeType::Text) && str_contains($this->read->value($node), $mark)) {
                 return true;
             }
         }
@@ -356,9 +356,9 @@ trait InlineRules6
      *
      * @return int
      */
-    private static function edgeAfter(array $nodes, string|int $k, bool $last, int $edge, bool $bareBreaks): int
+    private function edgeAfter(array $nodes, string|int $k, bool $last, int $edge, bool $bareBreaks): int
     {
-        return $last && $edge !== 0x20 ? $edge : self::breakAfter($nodes, $k, $bareBreaks);
+        return $last && $edge !== 0x20 ? $edge : $this->breakAfter($nodes, $k, $bareBreaks);
     }
 
     /**
@@ -372,17 +372,18 @@ trait InlineRules6
      *
      * @return int
      */
-    private static function breakAfter(array $nodes, string|int $k, bool $bareBreaks): int
+    private function breakAfter(array $nodes, string|int $k, bool $bareBreaks): int
     {
         $next = !$bareBreaks && is_int($k) ? $nodes[$k + 1] ?? null : null;
 
         // A smart punctuation node writes its source character directly beside the preceding text. Treat that
         // character as the flank of a trailing pair mark when choosing the form before the repair rounds.
-        if (is_array($next) && ($next['type'] ?? null) === NodeType::SmartPunctuation && is_string($next['source'] ?? null)) {
-            return Chars::at($next['source'], 0);
+        $source = is_array($next) && $this->read->is($next, NodeType::SmartPunctuation) ? $this->read->source($next) : null;
+        if ($source !== null) {
+            return Chars::at($source, 0);
         }
 
-        return is_array($next) && ($next['type'] ?? null) === NodeType::HardBreak ? 0x5C : 0x20;
+        return is_array($next) && $this->read->is($next, NodeType::HardBreak) ? 0x5C : 0x20;
     }
 
     /**
@@ -395,7 +396,7 @@ trait InlineRules6
      */
     private function braced(array $node, string $mark, string $path, Context $c): string
     {
-        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $children = $this->read->childList($node);
         if ($children === []) {
             $this->w->lose($path, Kinds::name($node), null);
 
@@ -408,7 +409,7 @@ trait InlineRules6
         $spanTexts = $c->spanTexts;
         // Only the escape decisions read the facts, and a traced write spells its texts bare.
         if ($c->writerState?->repairTrace === null) {
-            self::noteSpanTexts($children, $path . '/children', $mark, $c);
+            $this->noteSpanTexts($children, $path . '/children', $mark, $c);
         }
         $inner = $this->content($children, $path . '/children', $c, ord($mark));
         $c->spanTexts = $spanTexts;
@@ -429,7 +430,7 @@ trait InlineRules6
      */
     private function bracketed(string $open, array $node, string $path, Context $c): string
     {
-        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $children = $this->read->childList($node);
         $afterBang = $this->spanAfterBang;
         $note = $open === '^[';
         $this->noteDepth += $note ? 1 : 0;
@@ -441,7 +442,7 @@ trait InlineRules6
         // C2-W-125 case five: a caret at the start of span text would read as a footnote reference, except behind a
         // bare `!` and inside an inline footnote.
         if (
-            !$note && !$afterBang && $this->noteDepth === 0 && self::leadsWithCaretText($children)
+            !$note && !$afterBang && $this->noteDepth === 0 && $this->leadsWithCaretText($children)
             && str_starts_with($this->w->repairTrace?->decode($inner)['source'] ?? $inner, '^')
         ) {
             $inner = '\\' . $inner;
@@ -460,7 +461,7 @@ trait InlineRules6
      */
     private function followsBareBang(array $node, string $out): bool
     {
-        if (!str_ends_with($out, '!') || !self::leadsWithCaretText(is_array($node['children'] ?? null) ? $node['children'] : [])) {
+        if (!str_ends_with($out, '!') || !$this->leadsWithCaretText($this->read->childList($node))) {
             return false;
         }
         $out = $this->w->repairTrace?->decode($out)['source'] ?? $out;
@@ -480,12 +481,12 @@ trait InlineRules6
      *
      * @return bool
      */
-    private static function leadsWithCaretText(array $children): bool
+    private function leadsWithCaretText(array $children): bool
     {
         $first = $children[0] ?? null;
 
-        return is_array($first) && ($first['type'] ?? null) === NodeType::Text && is_string($first['value'] ?? null)
-            && str_starts_with($first['value'], '^');
+        return is_array($first) && $this->read->is($first, NodeType::Text)
+            && str_starts_with($this->read->str($first, 'value'), '^');
     }
 
     /**
@@ -516,7 +517,7 @@ trait InlineRules6
         // C2-I-089: inside an inline footnote, at any depth, `[^` and `^[` are ordinary brackets.
         // C2-I-064: a brace behind a pair opens no attribute block where no `}` stands anywhere in the leaf. A nested
         // bracket reads the answer of its top-level leaf, which is found once per leaf.
-        $braces = $bracket ? $c->leafBraces ?? true : $c->leafBraces ??= $c->leafNodes === null || self::mayWriteBrace($c->leafNodes);
+        $braces = $bracket ? $c->leafBraces ?? true : $c->leafBraces ??= $c->leafNodes === null || $this->mayWriteBrace($c->leafNodes);
         $capped = false;
         $c->bracketPairs = $this->pairedBrackets($children, $path, $c->labels, $notes && $this->noteDepth === 0, $braces, $capped);
         $pastCap = $c->pastCap;

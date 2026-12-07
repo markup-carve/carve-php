@@ -105,7 +105,7 @@ trait TextContextRules2
 
             return ($this->nestedBrackets[2][$i] ?? true) || $this->undecided();
         }
-        $c->brackets ??= $this->brackets((string)$c->flat, $c->labels, $c->flatFirst, Text::sealed($c), Text::caseFiveLinks($c));
+        $c->brackets ??= $this->brackets((string)$c->flat, $c->labels, $c->flatFirst, $this->sealed($c), $this->caseFiveLinks($c));
 
         return $c->brackets[$c->here + $i] ?? true;
     }
@@ -296,7 +296,7 @@ trait TextContextRules2
         // non-breaking space, the read-back decides.
         $host = $c->flatTypes[$at - 1]->value ?? '';
         if ($at > 0 && $flat[$at - 1] === "\0" && !isset(self::NO_HOSTS[$host])) {
-            $spelled = Text::spelledFrom($c, $at);
+            $spelled = $this->spelledFrom($c, $at);
             if (AttributeParser::readRun($spelled, 0, strlen($spelled), new Attrs()) >= 0) {
                 return isset(self::HOSTS[$host]) || $this->undecided();
             }
@@ -350,7 +350,7 @@ trait TextContextRules2
         // A node behind the text may supply the closer, or keep the brace from forming; the read-back decides.
         $later = Text::laterSpanText($span, $next);
         // C2-I-036: behind a node a brace may open its attribute block; a bare `/` or `*` opener behind may close.
-        if ($i === 0 && $span[2] && Text::escapedBehindNode($next, $later, $span[5])) {
+        if ($i === 0 && $span[2] && $this->escapedBehindNode($next, $later, $span[5])) {
             return true;
         }
         // A later node of the brace's mark takes the closer it spells; the span's own closer of that mark stays free.
@@ -406,7 +406,7 @@ trait TextContextRules2
      */
     private function closerFollows(string $flat, int $from, string $mark, Context $c): bool
     {
-        $c->closers ??= Text::closers($flat, $c);
+        $c->closers ??= $this->closers($flat, $c);
         [$offsets, $shifts, $closes, $forced, $opened, $written] = $c->closers;
         if (($forced[$mark] ?? -1) > $from) {
             return true;
@@ -478,7 +478,7 @@ trait TextContextRules2
     {
         return match ($value[$i]) {
             '@', '#' => !Text::isLetterOrNumber($prev) && Text::sigilName($value, $i, $c, $next),
-            ':' => !Text::isLetterOrNumber($prev) && Text::colonOpens($value, $i, $prev, $c, $next),
+            ':' => !Text::isLetterOrNumber($prev) && $this->colonOpens($value, $i, $prev, $c, $next),
             '<' => Text::angle($value, $i, $after, $next, $c),
             '>', '!' => $after === 0x3D,
             '=' => Text::ahead($value, $i + 1, 2, $c, $next) === '=>',
@@ -635,19 +635,20 @@ trait TextContextRules2
         $blocked = false;
         $type = Kinds::of($node);
         $edge = ['strong' => 0x2A, 'emphasis' => 0x2F][$type->value ?? ''] ?? 0x7D;
-        $nodes = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $nodes = $this->read->childList($node);
         $last = array_key_last($nodes);
         foreach ($nodes as $k => $child) {
             if (!is_array($child)) {
                 continue;
             }
             $type = Kinds::of($child);
-            if ($type === NodeType::Text && is_string($child['value'] ?? null)) {
+            $value = $type === NodeType::Text ? $this->read->string($child, 'value') : null;
+            if ($value !== null) {
                 $behind = $k === $last ? $edge : 0x7D;
-                $this->textMarks($child['value'], $mark, $edge, $behind, $closes, $between, $blocked, $k > array_key_first($nodes));
+                $this->textMarks($value, $mark, $edge, $behind, $closes, $between, $blocked, $k > array_key_first($nodes));
             } elseif (
                 !isset(self::WHOLE[$type->value ?? '']) && !in_array($type, self::KINDS_LINK_IMAGE_AND_3, true)
-                && is_array($child['children'] ?? null)
+                && $this->read->children($child) !== null
             ) {
                 [$held, $inside, $first] = $this->heldMarks($child, $mark);
                 $blocked = $blocked || (!$closes && $first);
