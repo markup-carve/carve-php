@@ -152,7 +152,7 @@ trait WriteGroupPasses
         Document $read,
         ?array $readParts,
     ): ?array {
-        $children = is_array($tree['children'] ?? null) ? $tree['children'] : [];
+        $children = $this->nodeRead->childList($tree);
         if (
             $ranges === null || $readParts === null || count($ranges) < 2 || !array_is_list($children)
             || count($read->children) !== count($children)
@@ -636,8 +636,8 @@ trait WriteGroupPasses
      */
     private function mayTakeBare(array $tree, array $localEscapes, string $parsed): bool
     {
-        return RepairPlanner::escapesOnly($tree, $localEscapes, '{')
-            || (!str_contains($parsed, '\\') && RepairPlanner::escapesOnly($tree, $localEscapes, '{:!+#</*|['));
+        return RepairPlanner::escapesOnly($this->nodeRead, $tree, $localEscapes, '{')
+            || (!str_contains($parsed, '\\') && RepairPlanner::escapesOnly($this->nodeRead, $tree, $localEscapes, '{:!+#</*|['));
     }
 
     /**
@@ -664,7 +664,7 @@ trait WriteGroupPasses
             if (count($pairs) !== count($offsets)) {
                 return false;
             }
-            $value = RepairPlanner::leafValue($tree, $path);
+            $value = RepairPlanner::leafValue($this->nodeRead, $tree, $path);
             foreach ($offsets as $at => $_) {
                 if (
                     !isset($pairs[$at]) || $value === null || !str_contains('_~=', $value[$at] ?? '')

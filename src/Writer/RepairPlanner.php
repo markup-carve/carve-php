@@ -24,6 +24,8 @@ final class RepairPlanner
 
     private WriteSession $writer;
 
+    private NodeRead $nodeRead;
+
     /**
      * @var array<string, array<int, true>>
      */

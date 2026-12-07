@@ -49,11 +49,14 @@ final class WriteSession
 
     public readonly CompareSession $compare;
 
+    public readonly NodeRead $nodeRead;
+
     public function __construct(?TextWriteContext $text = null, ?CompareSession $compare = null)
     {
         $this->text = $text ?? new TextWriteContext();
         $this->plan = new PlanSession($this->text);
         $this->compare = $compare ?? new CompareSession($this->text);
+        $this->nodeRead = new NodeRead();
     }
 
     /**

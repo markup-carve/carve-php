@@ -206,7 +206,7 @@ trait WriteLossAndStandaloneChecks
      */
     private function plainGroups(array $tree, array $options): bool
     {
-        $children = is_array($tree['children'] ?? null) ? $tree['children'] : [];
+        $children = $this->nodeRead->childList($tree);
         if (count($children) < 2 || isset($options['extensions'])) {
             return false;
         }
@@ -290,7 +290,7 @@ trait WriteLossAndStandaloneChecks
      */
     private function canonicalGroupInputs(array $tree, ?array $layout, array $options, ?string $parsed): ?array
     {
-        $children = is_array($tree['children'] ?? null) ? array_values($tree['children']) : [];
+        $children = array_values($this->nodeRead->childList($tree));
         if (
             $parsed === null || $layout === null || $this->inGroups || $this->lossTarget !== null
             || array_diff(array_keys($tree), ['type', 'astVersion', 'children', 'srcByteLength', 'stages']) !== []
@@ -413,7 +413,7 @@ trait WriteLossAndStandaloneChecks
         ?string $parsed,
         bool $risk,
     ): ?WriteResult {
-        $children = is_array($tree['children'] ?? null) ? array_values($tree['children']) : [];
+        $children = array_values($this->nodeRead->childList($tree));
         $kept = $risk && $groups !== null ? $this->keptGroups($children, $groups, strlen($source)) : null;
         if ($kept === null) {
             return null;
@@ -488,7 +488,7 @@ trait WriteLossAndStandaloneChecks
         ?array $risky = null,
         bool $parsed = false,
     ): ?string {
-        $children = is_array($tree['children'] ?? null) ? array_values($tree['children']) : [];
+        $children = array_values($this->nodeRead->childList($tree));
         $kept = $risky !== null;
         $risky ??= $this->aloneRisky($children, $groups);
         if ($risky === null) {

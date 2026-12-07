@@ -91,7 +91,7 @@ trait RepairPlannerRules4
         $stops = [];
         $read = $this->writer->compare->tree($comparison['read']);
         $asked = CompareRound::inspect($this->tree, $read, $this->escapes, $candidate, $this->probed, $firsts, $differs, $keys, $stops);
-        $missing = self::missingSiblings($candidate, $read, $this->layout !== null);
+        $missing = self::missingSiblings($this->nodeRead, $candidate, $read, $this->layout !== null);
         // carve-js compares in source order, so a node missing behind the comparison's stop takes no trial this round.
         $reached = array_values(array_filter($missing, static fn (array $node): bool => !self::behindStop($node[0], $stops)));
         $trials = $this->keyTrials($this->nextTrials($candidate, $read, $reached), $keys);
@@ -109,7 +109,7 @@ trait RepairPlannerRules4
         $attributeLines = $comparison['openers'] === [] && $missing === [] && $asked === []
             && $this->escapeAttributeLinesAbove($this->tree, '');
         if ($comparison['openers'] === [] && $missing === [] && $asked === [] && !$attributeLines) {
-            self::textDifferences($this->tree, $this->writer->compare->tree($comparison['read']), '', $differences);
+            self::textDifferences($this->nodeRead, $this->tree, $this->writer->compare->tree($comparison['read']), '', $differences);
         }
         // The trials below read the whole document again; only a trial read of the round's own source keeps the
         // read-back.
@@ -180,16 +180,16 @@ trait RepairPlannerRules4
      */
     private function escapeAttributeLinesAbove(array $node, string $path): bool
     {
-        $children = self::childrenOf($node);
+        $children = self::childrenOf($this->nodeRead, $node);
         $first = $children[0] ?? null;
-        $value = ($first['type'] ?? null) === NodeType::Text && is_string($first['value'] ?? null) ? rtrim($first['value'], " \t") : '';
+        $value = $this->nodeRead->is($first, NodeType::Text) && $this->nodeRead->string($first, 'value') !== null ? rtrim($this->nodeRead->string($first, 'value'), " \t") : '';
         if ($value !== '' && $value[0] === '{' && isset($children[1]) && !isset($this->escapes[$path . '/children/0'][0])) {
             // C2-I-028, C2-W-125 case one: lines that are all attribute blocks above line comments only move the
             // comment, so the first brace alone takes the backslash.
             if (Text::attributeLinesAboveComment($children)) {
                 return $this->addEscape($path . '/children/0', 0);
             }
-            $break = in_array($children[1]['type'] ?? null, self::KINDS_SOFT_BREAK_HARD_BREAK, true);
+            $break = in_array($this->nodeRead->kind($children[1]), self::KINDS_SOFT_BREAK_HARD_BREAK, true);
             if ($break && LineShapes::attributeLine($value, 0, strlen($value), new Attrs())) {
                 return $this->escapeLineBraces($children, $path);
             }
@@ -213,8 +213,8 @@ trait RepairPlannerRules4
         $added = false;
         $start = true;
         foreach ($children as $i => $child) {
-            $type = $child['type'] ?? null;
-            if ($start && $type === NodeType::Text && str_starts_with(is_string($child['value'] ?? null) ? $child['value'] : '', '{')) {
+            $type = $this->nodeRead->kind($child);
+            if ($start && $type === NodeType::Text && str_starts_with($this->nodeRead->value($child), '{')) {
                 $added = $this->addEscape($path . '/children/' . $i, 0) || $added;
             }
             $start = $type === NodeType::SoftBreak || $type === NodeType::HardBreak;
@@ -244,12 +244,12 @@ trait RepairPlannerRules4
             }
             $parent = substr($path, 0, $cut + 10);
             if (!isset($lists[$parent])) {
-                $children = self::childrenOf(self::nodeAt($this->tree, substr($path, 0, $cut)) ?? []);
-                $lists[$parent] = [$children, self::lastCaretPair($children)];
+                $children = self::childrenOf($this->nodeRead, self::nodeAt($this->tree, substr($path, 0, $cut)) ?? []);
+                $lists[$parent] = [$children, self::lastCaretPair($this->nodeRead, $children)];
             }
             [$siblings, $last] = $lists[$parent];
             $i = (int)substr($path, $cut + 10);
-            $value = $siblings[$i]['value'] ?? null;
+            $value = $this->nodeRead->string($siblings[$i], 'value');
             if (!is_string($value) || $last <= $i) {
                 continue;
             }
@@ -294,8 +294,8 @@ trait RepairPlannerRules4
             return $value[$at - 1] === '^' && !isset($this->escapes[$parent . $i][$at - 1]);
         }
         $before = $siblings[$i - 1] ?? null;
-        $prior = is_array($before) && ($before['type'] ?? null) === NodeType::Text && is_string($before['value'] ?? null)
-            ? $before['value'] : '';
+        $prior = is_array($before) && $this->nodeRead->is($before, NodeType::Text) && $this->nodeRead->string($before, 'value') !== null
+            ? $this->nodeRead->string($before, 'value') : '';
 
         return str_ends_with($prior, '^') && !isset($this->escapes[$parent . ($i - 1)][strlen($prior) - 1]);
     }
@@ -313,7 +313,7 @@ trait RepairPlannerRules4
     {
         foreach ($siblings as $k => $text) {
             $value = $text['value'] ?? null;
-            if ($k < $i || $k >= $last || ($text['type'] ?? null) !== NodeType::Text || !is_string($value)) {
+            if ($k < $i || $k >= $last || !$this->nodeRead->is($text, NodeType::Text) || !is_string($value)) {
                 continue;
             }
             for ($at = strpos($value, '^[', $k === $i ? $from : 0); $at !== false; $at = strpos($value, '^[', $at + 2)) {
@@ -340,12 +340,12 @@ trait RepairPlannerRules4
     {
         foreach ($siblings as $k => $node) {
             // A caret pair inside an inline footnote opens nothing (C2-I-089), so a note's content stays as it is.
-            if ($k <= $i || !in_array($node['type'] ?? null, self::KINDS_LINK_SPAN_INLINE_EXTENSION, true)) {
+            if ($k <= $i || !in_array($this->nodeRead->kind($node), self::KINDS_LINK_SPAN_INLINE_EXTENSION, true)) {
                 continue;
             }
             $depth = 0;
-            foreach (self::childrenOf($node) as $j => $child) {
-                $value = ($child['type'] ?? null) === NodeType::Text && is_string($child['value'] ?? null) ? $child['value'] : '';
+            foreach (self::childrenOf($this->nodeRead, $node) as $j => $child) {
+                $value = $this->nodeRead->is($child, NodeType::Text) ? $this->nodeRead->value($child) : '';
                 $path = $parent . $k . '/children/' . $j;
                 $n = strlen($value);
                 for ($at = strcspn($value, '[]'); $at < $n; $at += 1 + strcspn($value, '[]', $at + 1)) {
@@ -380,7 +380,7 @@ trait RepairPlannerRules4
         $depth = 0;
         foreach ($siblings as $k => $text) {
             $value = $text['value'] ?? null;
-            if ($k < $i || ($text['type'] ?? null) !== NodeType::Text || !is_string($value)) {
+            if ($k < $i || !$this->nodeRead->is($text, NodeType::Text) || !is_string($value)) {
                 continue;
             }
             $escaped = $this->escapes[$parent . $k] ?? [];
@@ -407,10 +407,10 @@ trait RepairPlannerRules4
      *
      * @param array<int, array<mixed>> $siblings
      */
-    private static function lastCaretPair(array $siblings): int
+    private static function lastCaretPair(NodeRead $nodeRead, array $siblings): int
     {
         for ($k = array_key_last($siblings) ?? -1; $k >= 0; $k--) {
-            if (isset($siblings[$k]) && self::holdsCaretPair($siblings[$k])) {
+            if (isset($siblings[$k]) && self::holdsCaretPair($nodeRead, $siblings[$k])) {
                 return $k;
             }
         }
@@ -424,13 +424,13 @@ trait RepairPlannerRules4
      *
      * @param array<mixed> $node
      */
-    public static function hasTextNoteBeforeCaretPair(array $node): bool
+    public static function hasTextNoteBeforeCaretPair(NodeRead $nodeRead, array $node): bool
     {
-        if (self::textNoteBeforeCaretPair($node)) {
+        if (self::textNoteBeforeCaretPair($nodeRead, $node)) {
             return true;
         }
-        foreach (self::childrenOf($node) as $child) {
-            if (self::hasTextNoteBeforeCaretPair($child)) {
+        foreach (self::childrenOf($nodeRead, $node) as $child) {
+            if (self::hasTextNoteBeforeCaretPair($nodeRead, $child)) {
                 return true;
             }
         }
@@ -443,15 +443,15 @@ trait RepairPlannerRules4
      *
      * @param array<mixed> $node
      */
-    private static function textNoteBeforeCaretPair(array $node): bool
+    private static function textNoteBeforeCaretPair(NodeRead $nodeRead, array $node): bool
     {
-        $children = self::childrenOf($node);
+        $children = self::childrenOf($nodeRead, $node);
         $prior = '';
         foreach ($children as $k => $child) {
-            $value = ($child['type'] ?? null) === NodeType::Text && is_string($child['value'] ?? null) ? $child['value'] : null;
+            $value = $nodeRead->is($child, NodeType::Text) ? $nodeRead->string($child, 'value') : null;
             if ($value !== null && (str_contains($value, '^[') || (str_ends_with($prior, '^') && str_starts_with($value, '[')))) {
                 // The first such text has the most siblings behind it.
-                return $k < self::lastCaretPair($children);
+                return $k < self::lastCaretPair($nodeRead, $children);
             }
             $prior = $value ?? '';
         }
@@ -462,21 +462,21 @@ trait RepairPlannerRules4
     /**
      * @param array<mixed> $node
      */
-    private static function holdsCaretPair(array $node): bool
+    private static function holdsCaretPair(NodeRead $nodeRead, array $node): bool
     {
-        $type = $node['type'] ?? null;
-        $first = self::childrenOf($node)[0] ?? null;
+        $type = $nodeRead->kind($node);
+        $first = self::childrenOf($nodeRead, $node)[0] ?? null;
         if (
-            ($type === NodeType::Link || $type === NodeType::Span) && is_array($first) && ($first['type'] ?? null) === NodeType::Text
-            && str_starts_with(is_string($first['value'] ?? null) ? $first['value'] : '', '^')
+            ($type === NodeType::Link || $type === NodeType::Span) && is_array($first) && $nodeRead->is($first, NodeType::Text)
+            && str_starts_with($nodeRead->value($first), '^')
         ) {
             return true;
         }
         if ($type === NodeType::InlineFootnote) {
             return false;
         }
-        foreach (self::childrenOf($node) as $child) {
-            if (self::holdsCaretPair($child)) {
+        foreach (self::childrenOf($nodeRead, $node) as $child) {
+            if (self::holdsCaretPair($nodeRead, $child)) {
                 return true;
             }
         }
@@ -493,7 +493,7 @@ trait RepairPlannerRules4
     {
         $escapedHash = [];
         foreach ($reported as $path => $offsets) {
-            $value = self::nodeAt($this->tree, $path)['value'] ?? null;
+            $value = $this->nodeRead->string(self::nodeAt($this->tree, $path), 'value');
             if (!is_string($value)) {
                 continue;
             }
@@ -504,7 +504,7 @@ trait RepairPlannerRules4
                     continue;
                 }
                 $hashRound = $kind === '{#'
-                    && ($escapedHash[$leaf] ??= self::hasEscapedHash($this->tree, $this->leafTexts()[$leaf] ?? [], $this->escapes));
+                    && ($escapedHash[$leaf] ??= self::hasEscapedHash($this->nodeRead, $this->tree, $this->leafTexts()[$leaf] ?? [], $this->escapes));
                 foreach ($hashRound ? ['{#', '#'] : [$kind] as $roundKind) {
                     $this->escapeKindInLeaf($leaf, $roundKind, $escapedHash);
                 }
@@ -523,9 +523,9 @@ trait RepairPlannerRules4
             return;
         }
         $this->kindsDone[$leaf][$roundKind] = true;
-        $edges = $roundKind === '/' || $roundKind === '*' ? self::textEdges($this->tree, $leaf) : [];
+        $edges = $roundKind === '/' || $roundKind === '*' ? self::textEdges($this->nodeRead, $this->tree, $leaf) : [];
         foreach ($this->leafTexts()[$leaf] ?? [] as $text) {
-            $other = self::nodeAt($this->tree, $text)['value'] ?? null;
+            $other = $this->nodeRead->string(self::nodeAt($this->tree, $text), 'value');
             if (is_string($other)) {
                 foreach (self::kindOffsets($roundKind, $other, $edges[$text] ?? null) as $at) {
                     $this->addEscape($text, $at);
@@ -561,10 +561,10 @@ trait RepairPlannerRules4
             }
             $prior = self::nodeAt($this->tree, substr($path, 0, $cut) . '/children/' . ($index - 1));
             $text = self::nodeAt($this->tree, $path);
-            $closer = is_array($prior) ? self::closer($prior) : '';
-            $value = is_array($text) && is_string($text['value'] ?? null) ? $text['value'] : '';
+            $closer = is_array($prior) ? self::closer($this->nodeRead, $prior) : '';
+            $value = is_array($text) ? $this->nodeRead->value($text) : '';
             if (
-                $closer !== '' && is_array($text) && ($text['type'] ?? null) === NodeType::Text
+                $closer !== '' && is_array($text) && $this->nodeRead->is($text, NodeType::Text)
                 && str_starts_with($value, $closer)
             ) {
                 $behind[$path][0] = true;
@@ -585,7 +585,7 @@ trait RepairPlannerRules4
     {
         $braced = [];
         foreach ($firsts as $path => $offsets) {
-            $value = self::nodeAt($this->tree, $path)['value'] ?? null;
+            $value = $this->nodeRead->string(self::nodeAt($this->tree, $path), 'value');
             foreach ($offsets as $offset => $_) {
                 if (is_string($value) && strlen((string)self::kindAt($value, $offset)) === 2 && $value[$offset] === '{') {
                     $braced[$path][$offset] = true;

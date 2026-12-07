@@ -41,8 +41,8 @@ trait WriteAuthoredReferences
         }
         // A minimal empty document has no nodes or root fields to audit, and needs only C2-W-022's final line feed.
         if (
-            $layout === null && $options === [] && count($tree) === 3 && ($tree['type'] ?? null) === NodeType::Document
-            && ($tree['astVersion'] ?? null) === '2.0' && ($tree['children'] ?? null) === []
+            $layout === null && $options === [] && count($tree) === 3 && $this->nodeRead->is($tree, NodeType::Document)
+            && ($tree['astVersion'] ?? null) === '2.0' && ($this->nodeRead->children($tree)) === []
         ) {
             return new WriteResult("\n", []);
         }
@@ -54,7 +54,7 @@ trait WriteAuthoredReferences
 
             return new WriteResult($written->source, EntryOrder::sort($tree, [...$rootLost->losses, ...$written->diagnostics]));
         }
-        $flat = FlatSlots::of($tree);
+        $flat = FlatSlots::of($this->nodeRead, $tree);
         if ($flat !== null) {
             $written = $this->writeWithDiagnostics($flat->tree, $flat->layout($layout), $options, $readsSupplied);
 
@@ -110,7 +110,7 @@ trait WriteAuthoredReferences
             if (!$this->readsSupplied) {
                 $written = $this->withReferenceKeyLosses($written, $tree, $options);
             }
-            $written = ReferenceHrefLosses::apply($tree, $written, $options);
+            $written = ReferenceHrefLosses::apply($this->nodeRead, $tree, $written, $options);
             $written = $this->withFinalLineFeed($tree, $written);
 
             return $this->uniqueLosses($tree, $written);
@@ -156,7 +156,7 @@ trait WriteAuthoredReferences
      */
     private function withFinalLineFeed(array $tree, WriteResult $written): WriteResult
     {
-        return ($tree['type'] ?? null) === NodeType::Document && $written->source === ''
+        return $this->nodeRead->is($tree, NodeType::Document) && $written->source === ''
             ? new WriteResult("\n", $written->diagnostics) : $written;
     }
 
@@ -326,7 +326,7 @@ trait WriteAuthoredReferences
         ?array $writtenLeaf,
     ): ?string {
         $content = $authoredLeaf === null ? null : $this->authoredContent($authored, $authoredLeaf);
-        $range = $writtenLeaf === null || ($writtenLeaf['type'] ?? null) !== ($authoredLeaf['type'] ?? null)
+        $range = $writtenLeaf === null || $this->nodeRead->kind($writtenLeaf) !== $this->nodeRead->kind($authoredLeaf)
             ? null : $this->inlineRange($writtenLeaf);
         if ($content === null || $range === null || $range[0] < $span[0] || $range[1] > $span[1]) {
             return null;
@@ -360,7 +360,7 @@ trait WriteAuthoredReferences
         $lineStart = $newline === false ? 0 : $newline + 1;
         $depth = substr_count(substr($authored, $lineStart, $from - $lineStart), '>');
         $quotes = $depth === 0 ? null : '/^(?:[ \t]*>[ \t]?){1,' . $depth . '}/';
-        $breaks = $this->lineBreaks(is_array($leaf['children'] ?? null) ? $leaf['children'] : []);
+        $breaks = $this->lineBreaks($this->nodeRead->childList($leaf));
         $text = '';
         $at = $from;
         foreach ($breaks as $node) {
@@ -410,7 +410,7 @@ trait WriteAuthoredReferences
      */
     private function firstPrefix(string $source, array $leaf): ?string
     {
-        $breaks = $this->lineBreaks(is_array($leaf['children'] ?? null) ? $leaf['children'] : []);
+        $breaks = $this->lineBreaks($this->nodeRead->childList($leaf));
         if ($breaks === []) {
             return '';
         }
@@ -457,7 +457,7 @@ trait WriteAuthoredReferences
      */
     private function inlineRange(array $leaf): ?array
     {
-        $children = is_array($leaf['children'] ?? null) ? array_values($leaf['children']) : [];
+        $children = array_values($this->nodeRead->childList($leaf));
         $head = $children[0] ?? null;
         $tail = $children[count($children) - 1] ?? null;
         $first = is_array($head) ? TreeEncoder::offsets($head['pos'] ?? null) : null;
@@ -480,11 +480,11 @@ trait WriteAuthoredReferences
             if (!is_array($node)) {
                 continue;
             }
-            $type = $node['type'] ?? null;
+            $type = $this->nodeRead->kind($node);
             if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
                 $breaks[] = $node;
             }
-            foreach (is_array($node['children'] ?? null) ? $this->lineBreaks($node['children']) : [] as $below) {
+            foreach ($this->nodeRead->children($node) !== null ? $this->lineBreaks($this->nodeRead->children($node)) : [] as $below) {
                 $breaks[] = $below;
             }
         }
@@ -547,12 +547,12 @@ trait WriteAuthoredReferences
     private function leafPaths(array $node, string $path): array
     {
         $leaves = [];
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $k => $child) {
+        foreach ($this->nodeRead->childList($node) as $k => $child) {
             if (!is_array($child)) {
                 continue;
             }
             $at = $path . '/children/' . $k;
-            if (($child['type'] ?? null) instanceof NodeType && isset(TreeNode::INLINE_PARENTS[$child['type']->value])) {
+            if (isset(TreeNode::INLINE_PARENTS[$this->nodeRead->kind($child)->value ?? ''])) {
                 $leaves[$at] = $child;
             } else {
                 $leaves += $this->leafPaths($child, $at);
@@ -619,10 +619,10 @@ trait WriteAuthoredReferences
                 if ($node === null) {
                     break;
                 }
-                $inCell = $inCell || ($node['type'] ?? null) === NodeType::TableCell;
+                $inCell = $inCell || $this->nodeRead->is($node, NodeType::TableCell);
             }
-            $type = $node['type'] ?? null;
-            if (($type === NodeType::Link || $type === NodeType::Image) && isset($node['key'])) {
+            $type = $this->nodeRead->kind($node);
+            if (($type === NodeType::Link || $type === NodeType::Image) && $this->nodeRead->has($node, 'key')) {
                 $texts[$path] = [Inline::verbatimReference($raw, $inCell), $type === NodeType::Image];
             }
         }

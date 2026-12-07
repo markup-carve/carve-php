@@ -200,7 +200,7 @@ trait WriteKindAndLegacyChecks
         bool $bareFails,
     ): bool {
         return strlen($parsed) < 65536 && $result->diagnostics === [] && $localEscapes !== []
-            && !$pairsOnly && !$gluedNodesOnly && !$bareFails && !RepairPlanner::hasTextNoteBeforeCaretPair($tree);
+            && !$pairsOnly && !$gluedNodesOnly && !$bareFails && !RepairPlanner::hasTextNoteBeforeCaretPair($this->nodeRead, $tree);
     }
 
     /**
@@ -236,11 +236,11 @@ trait WriteKindAndLegacyChecks
         $marked = $this->markedCandidate($tree, $layout, $options, [], $bare);
         $markedBare = [$bare, $marked];
         $reported = $this->compare->compare($marked, $readBare, $tree, $wanted, false)['openers'];
-        $expanded = RepairPlanner::expandedKindEscapes($tree, $reported, $localEscapes);
+        $expanded = RepairPlanner::expandedKindEscapes($this->nodeRead, $tree, $reported, $localEscapes);
         $unsettledByKind = $expanded !== $localEscapes;
         if ($unsettledByKind && !$noteRound) {
             $reported = $this->compare->compare($marked, $readBare, $tree, $wanted, false, true)['openers'];
-            $expanded = RepairPlanner::expandedKindEscapes($tree, $reported, $localEscapes);
+            $expanded = RepairPlanner::expandedKindEscapes($this->nodeRead, $tree, $reported, $localEscapes);
         }
         if ($unsettledByKind && !$noteRound && !$cellTicks && !$this->procedureRisk($tree, $bare)) {
             $byKind = $this->bareSource($tree, $layout, $options, $expanded);
@@ -292,11 +292,11 @@ trait WriteKindAndLegacyChecks
                 return $planned;
             }
         }
-        $children = $tree['children'] ?? null;
+        $children = $this->nodeRead->children($tree);
         if (
             $parsed !== null && $this->simpleBracedSource($parsed) && $result->diagnostics === []
             && is_array($children) && count($children) === 1
-            && is_array($children[0]) && ($children[0]['type'] ?? null) === NodeType::Paragraph
+            && is_array($children[0]) && $this->nodeRead->is($children[0], NodeType::Paragraph)
             && $this->onlyAddedBraceEscapes($parsed, $result->source)
         ) {
             // The local planner added only backslashes to text braces before braced-only marks. Bare ^ and ,
@@ -584,7 +584,7 @@ trait WriteKindAndLegacyChecks
         ?string $bareSource,
         ?array $bareRanges,
     ): array {
-        $glued = RepairPlanner::gluedTicks($tree);
+        $glued = RepairPlanner::gluedTicks($this->nodeRead, $tree);
         if ($read === null && $glued === [] && $removed === [] && $firstBare !== null) {
             // The rounds start from the bare form the kind check above wrote and read.
             [$bareSource, $read, $readPrint, $readParts, , $bareRanges] = $firstBare;

@@ -116,7 +116,7 @@ final class FlatSlots
     /**
      * @param array<string, mixed> $tree
      */
-    private function __construct(public array $tree)
+    private function __construct(public array $tree, private readonly NodeRead $nodeRead)
     {
     }
 
@@ -126,10 +126,10 @@ final class FlatSlots
      *
      * @param array<string, mixed> $tree
      */
-    public static function of(array $tree): ?self
+    public static function of(NodeRead $nodeRead, array $tree): ?self
     {
-        $flat = new self($tree);
-        $children = is_array($tree['children'] ?? null) ? $flat->field($tree['children'], '/children') : null;
+        $flat = new self($tree, $nodeRead);
+        $children = $nodeRead->children($tree) !== null ? $flat->field($nodeRead->children($tree), '/children') : null;
         if ($children === null) {
             return null;
         }
@@ -299,15 +299,15 @@ final class FlatSlots
      */
     private function changed(array $node, string $path): ?array
     {
-        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        $type = $this->nodeRead->kind($node);
         // A slot that source can hold has one leaf of inline content, so nothing below it is a slot.
         if ($type === NodeType::Caption || $type === NodeType::TableCell) {
-            return self::isSpelled($node) ? null : $this->replaced($node, $path);
+            return self::isSpelled($this->nodeRead, $node) ? null : $this->replaced($node, $path);
         }
         if ($type === null || !isset(Node::INLINE_PARENTS[$type->value])) {
             return $this->fields($node, $path);
         }
-        $caption = $type === NodeType::Paragraph ? $node['caption'] ?? null : null;
+        $caption = $type === NodeType::Paragraph ? $this->nodeRead->node($node, 'caption') : null;
         $changed = is_array($caption) ? $this->changed($caption, $path . '/caption') : null;
         if ($changed === null) {
             return null;
@@ -322,10 +322,10 @@ final class FlatSlots
      *
      * @param array<array<mixed>> $nodes
      */
-    private static function areBlank(array $nodes): bool
+    private static function areBlank(NodeRead $nodeRead, array $nodes): bool
     {
         foreach ($nodes as $node) {
-            if (!self::isBlank($node)) {
+            if (!self::isBlank($nodeRead, $node)) {
                 return false;
             }
         }
@@ -336,15 +336,15 @@ final class FlatSlots
     /**
      * @param array<mixed> $node
      */
-    private static function isBlank(array $node): bool
+    private static function isBlank(NodeRead $nodeRead, array $node): bool
     {
-        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        $type = $nodeRead->kind($node);
         if ($type === NodeType::Text || $type === NodeType::SoftBreak) {
-            return !isset($node['attrs']) && trim(Inline::str($node, 'value'), " \t\r\n") === '';
+            return !$nodeRead->has($node, 'attrs') && trim(Inline::str($node, 'value'), " \t\r\n") === '';
         }
-        $children = self::nodes($node['children'] ?? null);
+        $children = self::nodes($nodeRead->children($node));
         if ($type === NodeType::SmallCaps) {
-            return self::areBlank($children);
+            return self::areBlank($nodeRead, $children);
         }
 
         return isset(self::NEEDS_CONTENT[$type->value ?? '']) && $children === [] && BraceBlock::of($node) === '';
@@ -355,19 +355,19 @@ final class FlatSlots
      *
      * @param array<mixed> $slot
      */
-    private static function isSpelled(array $slot): bool
+    private static function isSpelled(NodeRead $nodeRead, array $slot): bool
     {
-        $blocks = is_array($slot['children'] ?? null) ? $slot['children'] : [];
+        $blocks = $nodeRead->childList($slot);
         if (count($blocks) !== 1) {
             return $blocks === [];
         }
         $block = $blocks[0] ?? null;
-        $type = is_array($block) ? $block['type'] ?? null : null;
-        if ($slot['type'] === NodeType::TableCell) {
+        $type = is_array($block) ? $nodeRead->kind($block) : null;
+        if ($nodeRead->is($slot, NodeType::TableCell)) {
             return $type === NodeType::CellParagraph;
         }
 
-        return $type === NodeType::Paragraph && !isset($block['caption']) && !self::areBlank(self::nodes($block['children'] ?? null));
+        return $type === NodeType::Paragraph && !$nodeRead->has($block, 'caption') && !self::areBlank($nodeRead, self::nodes($nodeRead->children($block)));
     }
 
     /**
@@ -379,8 +379,8 @@ final class FlatSlots
     private function replaced(array $slot, string $path): array
     {
         $slot = LineEndBlanks::below($slot, $path, $this->removed);
-        $blocks = self::nodes($slot['children'] ?? null);
-        $inCell = $slot['type'] === NodeType::TableCell;
+        $blocks = self::nodes($this->nodeRead->children($slot));
+        $inCell = $this->nodeRead->is($slot, NodeType::TableCell);
         $content = self::trimmed($this->asParsed($this->flattened($slot, $blocks, $path, $inCell), $inCell));
         $slot['children'] = [];
         if (!$inCell) {
@@ -393,8 +393,8 @@ final class FlatSlots
         $this->origins[$at] = $inCell ? $path : $at;
         $paragraph = ['type' => $inCell ? NodeType::CellParagraph : NodeType::Paragraph, 'children' => $this->placed($content, $at)];
         $slot['children'][] = $paragraph;
-        if (!$inCell && count($blocks) === 1 && $blocks[0]['type'] !== NodeType::Paragraph) {
-            $sole = self::soleParagraph($blocks[0], $at);
+        if (!$inCell && count($blocks) === 1 && !$this->nodeRead->is($blocks[0], NodeType::Paragraph)) {
+            $sole = self::soleParagraph($this->nodeRead, $blocks[0], $at);
             if ($sole !== null) {
                 $this->wrapped[$at] = [$sole[0], $sole[1], $paragraph];
             }
@@ -413,7 +413,7 @@ final class FlatSlots
     private function captionContent(array $content): array
     {
         foreach ($content as $item) {
-            if (!self::isBlank($item->isMadeText() ? ['type' => NodeType::Text, 'value' => $item->value] : $item->node)) {
+            if (!self::isBlank($this->nodeRead, $item->isMadeText() ? ['type' => NodeType::Text, 'value' => $item->value] : $item->node)) {
                 return $content;
             }
         }
@@ -443,7 +443,7 @@ final class FlatSlots
         $parts = [];
         foreach ($blocks as $at => $block) {
             $here = $path . '/children/' . $at;
-            if (!$inCell && $block['type'] !== NodeType::Paragraph) {
+            if (!$inCell && !$this->nodeRead->is($block, NodeType::Paragraph)) {
                 $this->lose($block, $here);
             } elseif (!$inCell && $sole && isset($block['role'])) {
                 $this->lose($block, $here, 'role');
@@ -481,14 +481,14 @@ final class FlatSlots
         }
         $parts[] = self::items($node['title'] ?? null, $path . '/title');
         $caption = is_array($node['caption'] ?? null) ? $this->nested($node['caption'], $path . '/caption') : [];
-        $isTable = $node['type'] === NodeType::Table;
+        $isTable = $this->nodeRead->is($node, NodeType::Table);
         if ($isTable) {
             $parts[] = $caption;
         }
-        if (($node['type'] ?? null) instanceof NodeType && isset(Node::INLINE_PARENTS[$node['type']->value])) {
-            $parts[] = self::items($node['children'] ?? null, $path . '/children');
+        if (isset(Node::INLINE_PARENTS[$this->nodeRead->kind($node)->value ?? ''])) {
+            $parts[] = self::items($this->nodeRead->children($node), $path . '/children');
         } else {
-            array_push($parts, self::verbatim($node, $path), $this->blocks($node, $path));
+            array_push($parts, self::verbatim($this->nodeRead, $node, $path), $this->blocks($node, $path));
         }
         if (!$isTable) {
             $parts[] = $caption;
@@ -507,7 +507,7 @@ final class FlatSlots
      */
     private function blocks(array $node, string $path): array
     {
-        $field = $node['type'] === NodeType::BlockExtension ? 'fallback' : 'children';
+        $field = $this->nodeRead->is($node, NodeType::BlockExtension) ? 'fallback' : 'children';
         $parts = [];
         foreach (self::nodes($node[$field] ?? null) as $at => $child) {
             $parts[] = $this->nested($child, $path . '/' . $field . '/' . $at);
@@ -526,7 +526,7 @@ final class FlatSlots
      */
     private function nested(array $node, string $path): array
     {
-        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        $type = $this->nodeRead->kind($node);
         $name = $type->value ?? '';
         $isComment = $type === NodeType::Comment;
         $inline = isset(self::INLINE_LEAVES[$name]) || (isset(Node::INLINE_PARENTS[$name]) && !isset(self::LEAF_BLOCKS[$name]));
@@ -544,16 +544,16 @@ final class FlatSlots
      *
      * @return array<\MarkupCarve\Carve\Writer\SlotInline>
      */
-    private static function verbatim(array $node, string $path): array
+    private static function verbatim(NodeRead $nodeRead, array $node, string $path): array
     {
-        if ($node['type'] !== NodeType::CodeBlock && $node['type'] !== NodeType::RawBlock) {
+        if (!$nodeRead->is($node, NodeType::CodeBlock) && !$nodeRead->is($node, NodeType::RawBlock)) {
             return [];
         }
         // The text of a verbatim block on one line.
         $value = (string)preg_replace('/[ \t\r\n]+/', ' ', Inline::str($node, 'value'));
         $value = (string)preg_replace('/^ | $/D', '', $value);
 
-        return $node['type'] === NodeType::CodeBlock ? [SlotInline::text($value)]
+        return $nodeRead->is($node, NodeType::CodeBlock) ? [SlotInline::text($value)]
             : [new SlotInline(['type' => NodeType::RawInline, 'format' => $node['format'] ?? '', 'value' => $value], $path)];
     }
 
@@ -608,14 +608,14 @@ final class FlatSlots
         $out = [];
         $text = null;
         foreach ($items as $item) {
-            $value = $item->type === NodeType::Text && !isset($item->node['attrs']) ? $item->value : null;
+            $value = $item->type === NodeType::Text && !$this->nodeRead->has($item->node, 'attrs') ? $item->value : null;
             if ($inCell && $item->endsLine()) {
                 $value = $this->lineEndValue($item, $text);
             }
             if ($value === null) {
                 $text = null;
                 if (isset(Node::INLINE_PARENTS[$item->type->value ?? ''])) {
-                    $item->children = $this->asParsed(self::items($item->node['children'] ?? null, $item->path . '/children'), $inCell);
+                    $item->children = $this->asParsed(self::items($this->nodeRead->children($item->node), $item->path . '/children'), $inCell);
                 }
                 $out[] = $item;
             } elseif ($text === null) {
@@ -636,7 +636,7 @@ final class FlatSlots
     {
         if ($item->path !== null && !$item->isBreak()) {
             $this->lose($item->node, $item->path);
-        } elseif ($item->path !== null && isset($item->node['attrs'])) {
+        } elseif ($item->path !== null && $this->nodeRead->has($item->node, 'attrs')) {
             $this->lose($item->node, $item->path, 'attrs');
         }
 
@@ -699,15 +699,15 @@ final class FlatSlots
      *
      * @return array{string, array<mixed>}|null
      */
-    private static function soleParagraph(array $block, string $path): ?array
+    private static function soleParagraph(NodeRead $nodeRead, array $block, string $path): ?array
     {
         $found = null;
         $pending = [[$path, $block]];
         while ($pending !== []) {
             [$at, $node] = array_pop($pending);
-            foreach (self::nodes($node['children'] ?? null) as $index => $child) {
+            foreach (self::nodes($nodeRead->children($node)) as $index => $child) {
                 $here = $at . '/children/' . $index;
-                if ($child['type'] !== NodeType::Paragraph) {
+                if (!$nodeRead->is($child, NodeType::Paragraph)) {
                     $pending[] = [$here, $child];
                 } elseif ($found !== null) {
                     return null;

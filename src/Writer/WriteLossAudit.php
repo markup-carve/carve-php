@@ -256,14 +256,14 @@ trait WriteLossAudit
             if (!is_array($node)) {
                 continue;
             }
-            if (($node['type'] ?? null) === NodeType::AbbreviationDef && is_string($node['key'] ?? null)) {
-                $w->abbreviations[$node['key']] ??= Inline::str($node, 'expansion');
+            if ($this->nodeRead->is($node, NodeType::AbbreviationDef) && $this->nodeRead->string($node, 'key') !== null) {
+                $w->abbreviations[$this->nodeRead->string($node, 'key')] ??= Inline::str($node, 'expansion');
             }
-            if (($node['type'] ?? null) === NodeType::LinkReferenceDefinition && is_string($node['key'] ?? null)) {
-                $w->labels[$node['key']] = true;
+            if ($this->nodeRead->is($node, NodeType::LinkReferenceDefinition) && $this->nodeRead->string($node, 'key') !== null) {
+                $w->labels[$this->nodeRead->string($node, 'key')] = true;
             }
-            if (is_array($node['children'] ?? null)) {
-                $this->collect($node['children'], $w);
+            if ($this->nodeRead->children($node) !== null) {
+                $this->collect($this->nodeRead->children($node), $w);
             }
         }
     }
@@ -285,19 +285,19 @@ trait WriteLossAudit
                 continue;
             }
             $here = $path . '/' . $at;
-            if (!(($node['type'] ?? null) instanceof NodeType)) {
+            $type = $this->nodeRead->kind($node);
+            if ($type === null) {
                 $this->fieldLosses($node, $here, $w);
 
                 continue;
             }
-            $type = $node['type'];
             foreach (self::UNSPELLED_FIELDS[$type->value] ?? [] as $field) {
                 if (isset($node[$field])) {
                     $w->lose($here, $type->value, $field);
                 }
             }
             // C2-W-117: an atom that hosts no attribute block reports one of its fields (`Inline::loseAtomAttributes()`).
-            if (isset($node['dir']) && !(isset(Inline::NO_HOSTS[$type->value]) && (isset($node['attrs']) || isset($node['lang'])))) {
+            if ($this->nodeRead->has($node, 'dir') && !(isset(Inline::NO_HOSTS[$type->value]) && ($this->nodeRead->has($node, 'attrs') || $this->nodeRead->has($node, 'lang')))) {
                 $w->lose($here, $type->value, 'dir');
             }
             foreach ($node as $field => $value) {
@@ -332,8 +332,8 @@ trait WriteLossAudit
             $structure = $structure || $entry->code === 'structure-unspellable';
             if ($entry->code === 'field-unspellable' && str_ends_with($at, '/value')) {
                 $node = $this->nodeAt($tree, substr($at, 0, -6));
-                $value = $node['value'] ?? null;
-                $multilineCode = $multilineCode || (($node['type'] ?? null) === NodeType::Code && is_string($value)
+                $value = $this->nodeRead->string($node, 'value');
+                $multilineCode = $multilineCode || ($this->nodeRead->is($node, NodeType::Code) && is_string($value)
                     && str_contains($value, "\n"));
             }
             $lost[$at] = ($lost[$at] ?? false) || $entry->code === 'structure-unspellable';
@@ -370,15 +370,15 @@ trait WriteLossAudit
      */
     private function unreadReferenceKeys(array $expected, ?array $read, string $path, array $lost, State $w): void
     {
-        if ($read === null || ($expected['type'] ?? null) !== ($read['type'] ?? null)) {
+        if ($read === null || $this->nodeRead->kind($expected) !== $this->nodeRead->kind($read)) {
             return;
         }
         if ($this->referenceKeyChanged($expected, $read) && !isset($lost[$path . '/key'])) {
             $w->lose($path, 'link', 'key');
         }
         $this->unreadReferenceChildren($expected, $read, $path, $lost, $w);
-        $caption = $expected['caption'] ?? null;
-        $readCaption = $read['caption'] ?? null;
+        $caption = $this->nodeRead->node($expected, 'caption');
+        $readCaption = $this->nodeRead->node($read, 'caption');
         if (is_array($caption)) {
             $this->unreadReferenceKeys(
                 $caption,
@@ -399,16 +399,16 @@ trait WriteLossAudit
      */
     private function unreadReferenceChildren(array $expected, array $read, string $path, array $lost, State $w): void
     {
-        $readChildren = is_array($read['children'] ?? null) ? $read['children'] : [];
+        $readChildren = $this->nodeRead->childList($read);
         $readAt = 0;
         $previousText = false;
-        foreach (is_array($expected['children'] ?? null) ? $expected['children'] : [] as $at => $child) {
+        foreach ($this->nodeRead->childList($expected) as $at => $child) {
             if (is_array($child)) {
                 $childPath = $path . '/children/' . $at;
                 if ($this->unreadReferenceChildWasOmitted($child, $childPath, $lost)) {
                     continue;
                 }
-                $isText = ($child['type'] ?? null) === NodeType::Text;
+                $isText = $this->nodeRead->is($child, NodeType::Text);
                 if ($isText && $previousText) {
                     continue;
                 }
@@ -430,7 +430,7 @@ trait WriteLossAudit
     private function unreadReferenceChildWasOmitted(array $child, string $path, array $lost): bool
     {
         return ($lost[$path] ?? false)
-            || (($child['type'] ?? null) === NodeType::Text && ($child['value'] ?? null) === '' && isset($lost[$path . '/value']));
+            || ($this->nodeRead->is($child, NodeType::Text) && ($this->nodeRead->string($child, 'value')) === '' && isset($lost[$path . '/value']));
     }
 
     /**
@@ -439,11 +439,11 @@ trait WriteLossAudit
      */
     private function referenceKeyChanged(array $expected, array $read): bool
     {
-        return ($expected['type'] ?? null) === NodeType::Link
-            && in_array($expected['refForm'] ?? null, ['collapsed', 'shortcut'], true)
-            && $expected['refForm'] === ($read['refForm'] ?? null)
-            && is_string($expected['key'] ?? null)
-            && $expected['key'] !== ($read['key'] ?? null);
+        return $this->nodeRead->is($expected, NodeType::Link)
+            && in_array($this->nodeRead->string($expected, 'refForm'), ['collapsed', 'shortcut'], true)
+            && $this->nodeRead->string($expected, 'refForm') === ($this->nodeRead->string($read, 'refForm'))
+            && $this->nodeRead->string($expected, 'key') !== null
+            && $this->nodeRead->string($expected, 'key') !== ($this->nodeRead->string($read, 'key'));
     }
 
     /**
@@ -476,10 +476,10 @@ trait WriteLossAudit
      */
     private function hasCollapsedReference(array $node): bool
     {
-        if (($node['type'] ?? null) === NodeType::Link && in_array($node['refForm'] ?? null, ['collapsed', 'shortcut'], true)) {
+        if ($this->nodeRead->is($node, NodeType::Link) && in_array($this->nodeRead->string($node, 'refForm'), ['collapsed', 'shortcut'], true)) {
             return true;
         }
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+        foreach ($this->nodeRead->childList($node) as $child) {
             if (is_array($child) && $this->hasCollapsedReference($child)) {
                 return true;
             }
@@ -519,7 +519,7 @@ trait WriteLossAudit
         if ($read !== null && TreeEquality::equal($pruned, $read)) {
             return;
         }
-        if ($read === null || !isset(self::UNREAD_CONTAINERS[$name]) || ($read['type'] ?? null) !== $type) {
+        if ($read === null || !isset(self::UNREAD_CONTAINERS[$name]) || $this->nodeRead->kind($read) !== $type) {
             // A leaf that holds a loss differs by that loss alone.
             if ($read === null || isset(self::UNREAD_CONTAINERS[$name]) || !isset($below[$path])) {
                 $w->lose($path, $name, null);
@@ -527,7 +527,7 @@ trait WriteLossAudit
 
             return;
         }
-        $readChildren = array_values(is_array($read['children'] ?? null) ? $read['children'] : []);
+        $readChildren = array_values($this->nodeRead->childList($read));
         unset($pruned['children'], $read['children']);
         // A field that reads back otherwise is that field's loss; the children are compared on.
         foreach ($this->changedFields($pruned, $read) as $field) {
@@ -555,7 +555,7 @@ trait WriteLossAudit
     private function keptChildren(array $node, string $path, array $lost): array
     {
         $kept = [];
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $at => $child) {
+        foreach ($this->nodeRead->childList($node) as $at => $child) {
             if (is_array($child) && !($lost[$path . '/children/' . $at] ?? false)) {
                 $kept[$path . '/children/' . $at] = $child;
             }

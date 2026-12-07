@@ -129,7 +129,7 @@ trait RepairPlannerRules2
      *
      * @return array<string, array<int, true>>
      */
-    public static function expandedKindEscapes(array $tree, array $reported, array $localEscapes): array
+    public static function expandedKindEscapes(NodeRead $nodeRead, array $tree, array $reported, array $localEscapes): array
     {
         if ($reported === []) {
             return $localEscapes;
@@ -137,7 +137,7 @@ trait RepairPlannerRules2
         $expanded = $localEscapes;
         $order = [];
         $leafPaths = [];
-        self::textLeaves($tree, '', '', $order, $leafPaths);
+        self::textLeaves($nodeRead, $tree, '', '', $order, $leafPaths);
         $leaves = [];
         foreach ($leafPaths as $text => $leaf) {
             $leaves[$leaf][] = $text;
@@ -145,13 +145,13 @@ trait RepairPlannerRules2
         $done = [];
         $escapedHash = [];
         foreach ($reported as $path => $positions) {
-            $value = self::nodeAt($tree, $path)['value'] ?? null;
+            $value = $nodeRead->string(self::nodeAt($tree, $path), 'value');
             if (!is_string($value)) {
                 continue;
             }
-            $leaf = $leafPaths[$path] ?? self::leafOfTree($tree, $path);
+            $leaf = $leafPaths[$path] ?? self::leafOfTree($nodeRead, $tree, $path);
             foreach ($positions as $at => $_) {
-                self::expandReportedKind(
+                self::expandReportedKind($nodeRead, 
                     $tree,
                     $path,
                     $value,
@@ -181,7 +181,7 @@ trait RepairPlannerRules2
      * @param array<string, array<string, true>> $done
      * @param array<string, bool> $escapedHash
      */
-    private static function expandReportedKind(
+    private static function expandReportedKind(NodeRead $nodeRead, 
         array $tree,
         string $path,
         string $value,
@@ -207,7 +207,7 @@ trait RepairPlannerRules2
         // inside another mark, and a text `[` outside a bracketed node reports the kind `[` (C2-W-088, C2-W-094).
         if ($kind !== '#' && $kind !== '{#') {
             if ($kind === '[' && BracketKind::expands($tree, $path, $value, $at)) {
-                self::expandKindInLeaf($tree, $texts, $leaf, $kind, $expanded, $done);
+                self::expandKindInLeaf($nodeRead, $tree, $texts, $leaf, $kind, $expanded, $done);
             }
 
             return;
@@ -215,13 +215,13 @@ trait RepairPlannerRules2
         // C2-W-088: a reported `#` before a space or the line end opens no tag, so it is the line kind of a
         // heading, whose potential openers are the starts of the leaf's lines.
         if ($kind === '#' && preg_match('/\G#+(?:[ \t]|$)/m', $value, $m, 0, $at) === 1) {
-            self::expandHeadingLines($tree, $texts, $expanded);
+            self::expandHeadingLines($nodeRead, $tree, $texts, $expanded);
 
             return;
         }
-        $hashRound = $kind === '{#' && ($escapedHash[$leaf] ??= self::hasEscapedHash($tree, $texts, $localEscapes));
+        $hashRound = $kind === '{#' && ($escapedHash[$leaf] ??= self::hasEscapedHash($nodeRead, $tree, $texts, $localEscapes));
         foreach ($hashRound ? ['{#', '#'] : [$kind] as $roundKind) {
-            self::expandKindInLeaf($tree, $texts, $leaf, $roundKind, $expanded, $done);
+            self::expandKindInLeaf($nodeRead, $tree, $texts, $leaf, $roundKind, $expanded, $done);
         }
     }
 
@@ -233,15 +233,15 @@ trait RepairPlannerRules2
      * @param array<string, array<int, true>> $expanded
      * @param array<string, array<string, true>> $done
      */
-    private static function expandKindInLeaf(array $tree, array $texts, string $leaf, string $kind, array &$expanded, array &$done): void
+    private static function expandKindInLeaf(NodeRead $nodeRead, array $tree, array $texts, string $leaf, string $kind, array &$expanded, array &$done): void
     {
         if (isset($done[$leaf][$kind])) {
             return;
         }
         $done[$leaf][$kind] = true;
-        $edges = $kind === '/' || $kind === '*' ? self::textEdges($tree, $leaf) : [];
+        $edges = $kind === '/' || $kind === '*' ? self::textEdges($nodeRead, $tree, $leaf) : [];
         foreach ($texts as $path) {
-            $value = self::nodeAt($tree, $path)['value'] ?? null;
+            $value = $nodeRead->string(self::nodeAt($tree, $path), 'value');
             if (!is_string($value)) {
                 continue;
             }
@@ -259,10 +259,10 @@ trait RepairPlannerRules2
      * @param array<string> $texts
      * @param array<string, array<int, true>> $expanded
      */
-    private static function expandHeadingLines(array $tree, array $texts, array &$expanded): void
+    private static function expandHeadingLines(NodeRead $nodeRead, array $tree, array $texts, array &$expanded): void
     {
         foreach ($texts as $path) {
-            $value = self::nodeAt($tree, $path)['value'] ?? null;
+            $value = $nodeRead->string(self::nodeAt($tree, $path), 'value');
             if (!is_string($value)) {
                 continue;
             }
@@ -271,7 +271,7 @@ trait RepairPlannerRules2
             $before = $index === 0 ? null : self::nodeAt($tree, substr($path, 0, $cut + 1) . ($index - 1));
             if (
                 ($value[0] ?? '') === '#' && ($before === null
-                || in_array($before['type'] ?? null, self::KINDS_SOFT_BREAK_HARD_BREAK, true))
+                || in_array($nodeRead->kind($before), self::KINDS_SOFT_BREAK_HARD_BREAK, true))
             ) {
                 $expanded[$path][0] = true;
             }
@@ -286,10 +286,10 @@ trait RepairPlannerRules2
      * @param array<string> $texts
      * @param array<string, array<int, true>> $escapes
      */
-    private static function hasEscapedHash(array $tree, array $texts, array $escapes): bool
+    private static function hasEscapedHash(NodeRead $nodeRead, array $tree, array $texts, array $escapes): bool
     {
         foreach ($texts as $path) {
-            $value = self::nodeAt($tree, $path)['value'] ?? null;
+            $value = $nodeRead->string(self::nodeAt($tree, $path), 'value');
             if (!is_string($value)) {
                 continue;
             }
@@ -323,13 +323,13 @@ trait RepairPlannerRules2
      * @param array<string, array<int, true>> $escapes
      * @param string $characters
      */
-    public static function escapesOnly(array $tree, array $escapes, string $characters): bool
+    public static function escapesOnly(NodeRead $nodeRead, array $tree, array $escapes, string $characters): bool
     {
         if ($escapes === []) {
             return false;
         }
         foreach ($escapes as $path => $positions) {
-            $value = self::nodeAt($tree, $path)['value'] ?? null;
+            $value = $nodeRead->string(self::nodeAt($tree, $path), 'value');
             if (!is_string($value)) {
                 return false;
             }
