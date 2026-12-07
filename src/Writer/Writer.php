@@ -7805,7 +7805,10 @@ final class Writer
         }
         foreach (is_array($link['children'] ?? null) ? $link['children'] : [] as $child) {
             $value = is_array($child) ? ($child['value'] ?? null) : null;
-            if (is_string($value) && str_contains($value, '`')) {
+            if (
+                is_array($child) && ($child['type'] ?? null) === 'text'
+                && is_string($value) && str_contains($value, '`')
+            ) {
                 return $mark;
             }
         }

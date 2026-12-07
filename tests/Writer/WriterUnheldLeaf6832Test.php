@@ -85,6 +85,13 @@ final class WriterUnheldLeaf6832Test extends TestCase
         self::assertSame($expected, $written->source);
     }
 
+    public function testLinkLabelCodeSpanDoesNotTriggerLiteralTickRepair(): void
+    {
+        $source = "= _[``a`b``](x\\`y)_ a`\n";
+
+        self::assertSame($source, Carve::format($source));
+    }
+
     public function testHeaderCellDoesNotDiscardOtherBlocksLayout(): void
     {
         $source = "``a[\\`a]()a`\n\n|= _[\\`a]()_ a` |= x |\n| y | z |\n";
