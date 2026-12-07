@@ -43,6 +43,11 @@ final class TypedTree
      */
     private const NUL_ESCAPE = '\u0000';
 
+    /**
+     * @var string
+     */
+    private const MEMBER_COLON = ':';
+
     private const JSON_FLAGS = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION
         | JSON_THROW_ON_ERROR;
 
@@ -68,6 +73,13 @@ final class TypedTree
     private int $converted = 0;
 
     /**
+     * @param bool $readsJson Whether the values come from tree JSON, where a NUL reads as U+FFFD.
+     */
+    private function __construct(private readonly bool $readsJson = false)
+    {
+    }
+
+    /**
      * The readonly form of an engine tree; positions take their lines and columns from the source.
      *
      * @throws \MarkupCarve\Carve\Json\TreeError
@@ -89,7 +101,7 @@ final class TypedTree
      */
     public static function document(stdClass $value): Document
     {
-        $node = (new self())->node($value);
+        $node = (new self(true))->node($value);
         if (!$node instanceof Document) {
             throw new TreeError('tree root is not a document', '');
         }
@@ -267,15 +279,11 @@ final class TypedTree
 
             return new $class(...$args);
         }
-        $node = is_a($class, TypedNode::class, true);
         foreach ($this->plan($class) as [$name, $types]) {
             if (property_exists($value, $name)) {
                 // Taken out of the decoded object, so each decoded node is freed once its readonly node exists.
                 $field = $value->{$name};
                 unset($value->{$name});
-                if ($node && isset(TreeEncoder::OMIT_EMPTY[$name]) && ($field === [] || $field == new stdClass())) {
-                    continue;
-                }
                 $args[$name] = $this->decode($types, $field, $class);
             }
         }
@@ -463,14 +471,15 @@ final class TypedTree
     }
 
     /**
-     * A string value as the tree holds it: NUL becomes U+FFFD outside attributes, as the engine reader reads it.
+     * A string value as the tree holds it: in tree JSON a NUL becomes U+FFFD outside attributes, as the engine reader
+     * reads it.
      *
      * @param string $value
      * @param class-string $owner
      */
     private function text(string $value, string $owner): string
     {
-        if ($owner !== Attributes::class && str_contains($value, "\0")) {
+        if ($this->readsJson && $owner !== Attributes::class && str_contains($value, "\0")) {
             $value = str_replace("\0", "\u{FFFD}", $value);
         }
 
@@ -493,7 +502,7 @@ final class TypedTree
     private function jsonValue(mixed $value): string
     {
         $canonical = TreeEncoder::canonical($value);
-        if (str_contains($canonical, self::NUL_ESCAPE)) {
+        if ($this->readsJson && str_contains($canonical, self::NUL_ESCAPE)) {
             $canonical = $this->withoutNul($canonical);
         }
 
@@ -513,7 +522,7 @@ final class TypedTree
      */
     private function stringWithoutNul(array $string): string
     {
-        if ($string[1] === ':') {
+        if ($string[1] === self::MEMBER_COLON) {
             return $string[0];
         }
 
