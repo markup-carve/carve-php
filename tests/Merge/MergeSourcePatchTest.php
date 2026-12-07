@@ -77,6 +77,7 @@ final class MergeSourcePatchTest extends TestCase
             'moved then deleted' => ["A\n\nB\n\nC\n", "B\n\nC\n\nA\n", "B\n\nC\n"],
             'deleted then moved' => ["A\n\nB\n\nC\n", "B\n\nC\n", "B\n\nC\n\nA\n"],
             'two siblings' => ["A\n\nB\n", "B\n\nA\n", "B\n"],
+            'two siblings opposite deletion' => ["A\n\nB\n", "B\n\nA\n", "A\n"],
             'two moves with one deletion' => ["A\n\nB\n\nC\n\nD\n\nE\n", "C\n\nA\n\nB\n\nE\n\nD\n", "A\n\nB\n\nD\n\nE\n"],
         ];
     }
@@ -87,7 +88,8 @@ final class MergeSourcePatchTest extends TestCase
         $result = Carve::mergeTree(Carve::parse($base), Carve::parse($ours), Carve::parse($theirs));
         $this->assertSame(MergeStatus::Conflicted, $result->status);
         $this->assertNull($result->tree);
-        $this->assertSame(str_contains($base, "E\n") ? '/children/2' : '/children/0', $result->conflicts[0]->path);
+        $expected = str_contains($base, "E\n") ? '/children/2' : ($theirs === "A\n" ? '/children/1' : '/children/0');
+        $this->assertSame($expected, $result->conflicts[0]->path);
         $this->assertSame(ConflictReason::DeleteEdit, $result->conflicts[0]->reason);
     }
 
@@ -97,6 +99,18 @@ final class MergeSourcePatchTest extends TestCase
             Carve::parse("A\n\nB\n\nC\n"),
             Carve::parse("B\n\nC\n\nA\n"),
             Carve::parse("A2\n\nX\n\nB\n\nC\n"),
+        );
+        $this->assertSame(MergeStatus::Conflicted, $result->status);
+        $this->assertSame('/children/0', $result->conflicts[0]->path);
+        $this->assertSame(ConflictReason::ConcurrentSequenceEdit, $result->conflicts[0]->reason);
+    }
+
+    public function testDifferentIdentityCannotReplaceAMovedSibling(): void
+    {
+        $result = Carve::mergeTree(
+            self::tree(self::identified("A\n\nB\n\nC\n", ['a', 'b', 'c'])),
+            self::tree(self::identified("B\n\nC\n\nA\n", ['b', 'c', 'a'])),
+            self::tree(self::identified("X\n\nB\n\nC\n", ['x', 'b', 'c'])),
         );
         $this->assertSame(MergeStatus::Conflicted, $result->status);
         $this->assertSame('/children/0', $result->conflicts[0]->path);

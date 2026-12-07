@@ -79,8 +79,8 @@ final class SequencePlan
     }
 
     /**
-     * A deleted sibling is the moved member when taking it out of the surviving
-     * revision restores the order of every other paired base sibling.
+     * A deleted sibling participates in a move when it crosses another paired
+     * base sibling. Both sides of a swap count as moved candidates.
      *
      * @param array<int, int> $moving
      * @param array<int, int> $deleting
@@ -93,18 +93,14 @@ final class SequencePlan
         if (self::monotone($order)) {
             return [];
         }
-        $lengths = self::increasingSuffixLengths($order);
-        $remaining = max($lengths);
-        $last = -1;
+        $forward = self::increasingLengths($order);
+        $backward = self::increasingLengths(array_map(static fn (int $value): int => -$value, array_reverse($order)));
+        $longest = max($forward);
+        $count = count($order);
         $result = [];
         foreach ($order as $at => $index) {
-            if ($index > $last && $lengths[$at] >= $remaining) {
-                $last = $index;
-                $remaining--;
-
-                continue;
-            }
-            if (!isset($deleting[$index])) {
+            $inLongest = $forward[$at] + $backward[$count - $at - 1] - 1 === $longest;
+            if (!isset($deleting[$index]) && (!$inLongest || $longest === 1)) {
                 $result[] = $index;
             }
         }
@@ -113,18 +109,17 @@ final class SequencePlan
     }
 
     /**
-     * Longest increasing subsequence starting at each position, in O(n log n).
+     * Longest increasing subsequence ending at each position.
      *
      * @param array<int> $order
      *
      * @return array<int>
      */
-    private static function increasingSuffixLengths(array $order): array
+    private static function increasingLengths(array $order): array
     {
         $tails = [];
         $lengths = [];
-        for ($at = count($order) - 1; $at >= 0; $at--) {
-            $value = -$order[$at];
+        foreach ($order as $value) {
             $low = 0;
             $high = count($tails);
             while ($low < $high) {
@@ -136,7 +131,7 @@ final class SequencePlan
                 }
             }
             $tails[$low] = $value;
-            $lengths[$at] = $low + 1;
+            $lengths[] = $low + 1;
         }
 
         return $lengths;
