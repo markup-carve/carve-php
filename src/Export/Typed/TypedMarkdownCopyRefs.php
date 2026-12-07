@@ -14,9 +14,11 @@ use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
+use MarkupCarve\Carve\Html\Typed\TypedXrefs;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 
@@ -40,7 +42,14 @@ final class TypedMarkdownCopyRefs
      */
     private ?array $headings = null;
 
-    public function __construct(private Document $doc)
+    private ?TypedXrefs $xrefs = null;
+
+    /**
+     * The document the cross-reference targets are read from: the caller's without its snippets (TypedMarkdownSnippets::targets()).
+     */
+    public ?Document $targets = null;
+
+    public function __construct(private Document $doc, private Options $o)
     {
         foreach ($doc->children as $child) {
             if ($child instanceof LinkReferenceDefinition) {
@@ -54,8 +63,7 @@ final class TypedMarkdownCopyRefs
         return match (true) {
             $node instanceof Link => $node->key === null || $node->namespace !== 'link' ? $node : $this->link($node, $node->key),
             $node instanceof Image => $node->key === null || $node->namespace !== 'link' ? $node : $this->image($node, $node->key),
-            // The export reads the target of the key from the expanded tree; one without a target writes as typed.
-            $node instanceof Xref => $node->withHref('#' . $node->key),
+            $node instanceof Xref => $node->withHref($this->xrefTarget($node->key)),
             // The export takes the expansion of the first definition of the key.
             $node instanceof Abbreviation => $node->withExpansion(null),
             default => $node,
@@ -105,5 +113,15 @@ final class TypedMarkdownCopyRefs
         $text = Resolver::nfc(Chars::fold(PlainText::of(InlineRunner::parse($key, [0, strlen($key)], new InlineContext()))));
 
         return $text === '' ? null : $this->headings[$text] ?? null;
+    }
+
+    private function xrefTarget(string $key): ?string
+    {
+        if ($this->xrefs === null) {
+            $written = new TypedPlainText(!$this->o->smartTypography, $this->o->textQuotes());
+            $this->xrefs = new TypedXrefs($this->targets ?? $this->doc, $this->o, $written);
+        }
+
+        return $this->xrefs->plain($key) === null ? null : '#' . $key;
     }
 }

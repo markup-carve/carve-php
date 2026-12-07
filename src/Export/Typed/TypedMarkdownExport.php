@@ -50,6 +50,7 @@ use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Diagnostics\Message;
@@ -60,7 +61,6 @@ use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Export\Markdown;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Html\HeadingShift;
-use MarkupCarve\Carve\Html\Typed\TypedProfile;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Options;
 
@@ -83,6 +83,8 @@ final class TypedMarkdownExport
     private TypedMarkdownFlattened $flattened;
 
     private TypedMarkdownCarriers $carriers;
+
+    private ?TypedMarkdownProfile $profile = null;
 
     /**
      * The document the export reads: the caller's, or its copy with the snippet uses expanded.
@@ -116,14 +118,16 @@ final class TypedMarkdownExport
         try {
             $scan = new TypedMarkdownScan($this->run, $this->leaves);
             $scan->document($doc, $this->o->headingShift);
-            if ($scan->snippetUses) {
+            if ($targets === null && ($scan->snippetUses || $this->run->nodes->extensions)) {
                 // C2-N-091: the export reads the tree its snippet uses expanded in.
-                $snippets = new TypedMarkdownSnippets($doc, new TypedMarkdownCopyRefs($doc));
-                $expanded = $snippets->expand($doc);
+                $refs = new TypedMarkdownCopyRefs($doc, $this->o);
+                $snippets = new TypedMarkdownSnippets($doc, $refs);
+                $refs->targets = $snippets->targets($doc);
+                $expanded = $scan->snippetUses ? $snippets->expand($doc) : $doc;
 
                 return $this->write($expanded, $snippets->targets($expanded));
             }
-            $this->admitted($doc, $scan);
+            $this->profile($doc);
             if ($scan->aboveSix !== null) {
                 $this->run->losses->record(
                     $scan->aboveSix,
@@ -150,21 +154,73 @@ final class TypedMarkdownExport
     }
 
     /**
-     * A profile other than `full` takes the readonly path only where it admits the whole document, so nothing is
-     * degraded; a comment, whose silence the engine path judges against the profile, takes the engine path too.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * The profile of the export, unless it is `full`, which admits everything.
      */
-    private function admitted(Document $doc, TypedMarkdownScan $scan): void
+    private function profile(Document $doc): void
     {
         if ($this->o->profile === RenderProfile::Full->value) {
             return;
         }
-        $profile = new TypedProfile($this->o->profile);
-        if ($scan->comments || !$profile->admits($doc, true)) {
-            throw new UnsupportedNode();
+        $this->profile = new TypedMarkdownProfile($this->o->profile, $this->o, $doc, $this->leaves, $this->run->nodes);
+        $this->inline->profile = $this->profile;
+        $this->leaves->links = $this->profile->allowsType(NodeType::Link->value);
+    }
+
+    /**
+     * Markdown::block() under a profile: the degraded paragraphs of a block it does not admit, nothing for a silent
+     * block, or null for a block the export writes.
+     */
+    private function profiled(BlockContent $node): ?string
+    {
+        $profile = $this->profile;
+        if ($profile === null || !$node instanceof Node) {
+            return null;
         }
-        $this->leaves->links = $profile->links;
+        if (!$profile->allowsBlock($node)) {
+            if (!TypedMarkdownProfile::visible($node)) {
+                $this->reportSilent($node, $profile);
+
+                return '';
+            }
+            $this->degradedLoss($node, $profile);
+            $paragraphs = [];
+            foreach ($profile->degradedParagraphs($node) as $lines) {
+                $paragraphs[] = implode("\\\n", array_map(
+                    static fn (string $line): string => Markdown::paragraphText(Markdown::escapeText($line)),
+                    $lines,
+                ));
+            }
+
+            return $paragraphs === [] ? '' : implode("\n\n", $paragraphs) . "\n\n";
+        }
+        if ($node instanceof Paragraph && !TypedMarkdownProfile::visible($node)) {
+            $this->reportSilent($node, $profile);
+
+            return '';
+        }
+
+        return null;
+    }
+
+    /**
+     * Exporter::reportSilentProfile(): a comment the profile does not admit, and a silent block it does not admit.
+     */
+    private function reportSilent(Node $node, TypedMarkdownProfile $profile): void
+    {
+        foreach ($node instanceof Paragraph ? $node->children : [] as $child) {
+            if ($child instanceof Comment && !$profile->allowsInline($child)) {
+                $this->degradedLoss($child, $profile);
+            }
+        }
+        if (TypedMarkdownProfile::reportsSilent($node) && !$profile->allowsBlock($node)) {
+            $this->degradedLoss($node, $profile);
+        }
+    }
+
+    private function degradedLoss(Node $node, TypedMarkdownProfile $profile): void
+    {
+        $this->run->losses->record($node, 'profile-construct-degraded', 'Degraded a construct the profile "' . $profile->name
+            . '" does not allow: ' . $node->type()->value . '.');
     }
 
     /**
@@ -197,6 +253,15 @@ final class TypedMarkdownExport
      */
     private function writeBlock(BlockRun $run, BlockContent $node): void
     {
+        $flat = $node instanceof ListNode || $node instanceof Admonition || $node instanceof Directive || $node instanceof Div
+            || $node instanceof DefinitionList || $node instanceof IncludeNode
+            || ($this->run->nodes->extensions && $node instanceof BlockExtension);
+        $degraded = $flat ? $this->profiled($node) : null;
+        if ($degraded !== null) {
+            $this->writeText($run, $degraded);
+
+            return;
+        }
         if ($node instanceof ListNode) {
             $mark = $this->listMark($node);
             $used = $run->previous === $mark ? $this->alternateMark($mark) : $mark;
@@ -377,6 +442,10 @@ final class TypedMarkdownExport
             $this->writeBlock($run, $node);
 
             return $run->out;
+        }
+        $degraded = $this->profiled($node);
+        if ($degraded !== null) {
+            return $degraded;
         }
 
         return match (true) {
@@ -698,6 +767,9 @@ final class TypedMarkdownExport
      */
     private function footnoteSection(Document $doc, TypedMarkdownScan $scan): string
     {
+        if ($this->profile !== null && !$this->profile->allowsBlockType(NodeType::Footnote->value)) {
+            return '';
+        }
         $definitions = [];
         foreach ($scan->definitions as $note) {
             $depth = $this->run->linkDepth;
@@ -718,6 +790,9 @@ final class TypedMarkdownExport
 
     private function frontmatter(Document $doc): string
     {
+        if ($this->profile !== null && !$this->profile->allowsBlockType(NodeType::Frontmatter->value)) {
+            return '';
+        }
         foreach ($doc->children as $child) {
             if ($child instanceof Frontmatter) {
                 $value = str_ends_with($child->value, "\n") ? substr($child->value, 0, -1) : $child->value;

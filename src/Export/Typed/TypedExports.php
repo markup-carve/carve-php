@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Export\Typed;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Html\Profile;
+use MarkupCarve\Carve\InputError;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
 
@@ -44,9 +46,17 @@ final class TypedExports
         return new ExportResult($colors ? $output : (string)preg_replace('/\e\[[0-9;]*m/', '', $output), [], 0);
     }
 
+    /**
+     * @throws \MarkupCarve\Carve\InputError A source longer than the profile admits (C2-H-163).
+     */
     public function markdown(Document $tree, ?TypedOptions $options): ?ExportResult
     {
         $read = $this->options($tree, $options, [...self::OPTIONS, ...self::MARKDOWN_OPTIONS]);
+        $source = TypedSources::origin($tree)?->source;
+        $max = $read === null ? null : Profile::maxLength($read->profile);
+        if ($source !== null && $max !== null && strlen($source) > $max) {
+            throw new InputError('the source exceeds the profile byte limit');
+        }
 
         return $read === null ? null : (new TypedMarkdownExport($read))->export($tree);
     }

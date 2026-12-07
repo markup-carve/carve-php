@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
@@ -46,11 +45,6 @@ final class TypedMarkdownScan
      * C2-H-209: the first heading, in the order of the walk, that `headingShift` raises above level 6.
      */
     public ?Heading $aboveSix = null;
-
-    /**
-     * Whether the document holds a comment, block or inline.
-     */
-    public bool $comments = false;
 
     /**
      * Whether a footnote holds a heading, whose GFM slug follows those of the body.
@@ -154,8 +148,6 @@ final class TypedMarkdownScan
             if ($node->key !== null) {
                 $this->leaves->referenced[$node->key] = true;
             }
-        } elseif ($node instanceof Comment) {
-            $this->comments = true;
         } elseif (!$this->run->autolinkCandidates && $node instanceof InlineContent) {
             $value = $this->run->nodes->candidateText($node);
             $this->run->autolinkCandidates = $value !== null && MarkdownAutolinks::isCandidate($value);

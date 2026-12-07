@@ -108,13 +108,14 @@ final class TypedMarkdownSnippets
     }
 
     /**
-     * The expanded document without its definitions, for the walks that do not know them: the cross-reference targets.
+     * The document as the cross-reference walk reads it: without snippet definitions and uses, an extension as the
+     * plain container of what it shows.
      */
-    public function targets(Document $expanded): Document
+    public function targets(Document $doc): Document
     {
         $this->strip = true;
         try {
-            return $expanded->withChildren($this->blocks($expanded->children));
+            return $doc->withChildren($this->blocks($doc->children));
         } finally {
             $this->strip = false;
         }
@@ -167,7 +168,7 @@ final class TypedMarkdownSnippets
         $changed = false;
         foreach ($list as $node) {
             if ($node instanceof SnippetUse) {
-                array_push($out, ...$this->inlineUse($node));
+                array_push($out, ...($this->strip ? [] : $this->inlineUse($node)));
                 $changed = true;
 
                 continue;
@@ -192,7 +193,7 @@ final class TypedMarkdownSnippets
         $out = [];
         $changed = false;
         foreach ($list as $node) {
-            if ($this->strip && $node instanceof SnippetDefinition) {
+            if ($this->strip && ($node instanceof SnippetDefinition || $node instanceof SnippetUse)) {
                 $changed = true;
 
                 continue;
@@ -227,11 +228,14 @@ final class TypedMarkdownSnippets
 
     private function inline(InlineContent $node): InlineContent
     {
+        if ($node instanceof InlineExtension) {
+            return $this->inlineExtension($node);
+        }
         if (
             $node instanceof Emphasis || $node instanceof Strong || $node instanceof Delete || $node instanceof Insert
             || $node instanceof Highlight || $node instanceof Strike || $node instanceof Subscript
             || $node instanceof Superscript || $node instanceof Underline || $node instanceof Span || $node instanceof SmallCaps
-            || $node instanceof Link || $node instanceof InlineFootnote || $node instanceof InlineExtension
+            || $node instanceof Link || $node instanceof InlineFootnote
         ) {
             $children = $this->inlines($node->children);
 
@@ -239,6 +243,60 @@ final class TypedMarkdownSnippets
         }
 
         return $node;
+    }
+
+    /**
+     * An inline extension with the uses of its content and its fallback expanded; for the targets, a span of the
+     * content its plain text reads.
+     */
+    private function inlineExtension(InlineExtension $node): InlineContent
+    {
+        if ($this->strip) {
+            return new Span($node->name === 'index' ? [] : $this->inlines($node->children));
+        }
+        $children = $this->inlines($node->children);
+        $fallback = $node->fallback === null ? null : $this->inlines($node->fallback);
+        $node = $children === $node->children ? $node : $node->withChildren($children);
+
+        return $fallback === $node->fallback ? $node : $node->withFallback($fallback);
+    }
+
+    private function titled(Div|Admonition|Directive $node): Div|Admonition|Directive
+    {
+        $children = $this->blocks($node->children);
+        $node = $children === $node->children ? $node : $node->withChildren($children);
+        $title = $node->title === null ? null : $this->inlines($node->title);
+
+        return $title === $node->title ? $node : $node->withTitle($title);
+    }
+
+    private function extension(LeafExtension|BlockExtension $node): Node&BlockContent
+    {
+        if ($node instanceof BlockExtension) {
+            return $this->blockExtension($node);
+        }
+        $children = $this->inlines($node->children);
+        if ($this->strip) {
+            return new Paragraph($children);
+        }
+
+        return $children === $node->children ? $node : $node->withChildren($children);
+    }
+
+    /**
+     * A block extension with the uses of its blocks and its fallback expanded; for the targets, a div of what the walk
+     * of the engine enters (Walk::extensionView()).
+     */
+    private function blockExtension(BlockExtension $node): Node&BlockContent
+    {
+        if ($this->strip) {
+            return new Div($this->blocks($node->fallback !== [] ? $node->fallback : $node->children));
+        }
+        $children = $this->blocks($node->children);
+        $fallback = $this->blocks($node->fallback);
+        $node = $children === $node->children ? $node : $node->withChildren($children);
+
+        return $fallback === $node->fallback ? $node : $node->withFallback($fallback);
     }
 
     private function block(BlockContent $node): BlockContent
@@ -254,17 +312,16 @@ final class TypedMarkdownSnippets
 
             return $node->caption === null ? $node : $node->withCaption($this->caption($node->caption));
         }
-        if ($node instanceof Heading || $node instanceof LeafExtension) {
+        if ($node instanceof Heading) {
             $children = $this->inlines($node->children);
 
             return $children === $node->children ? $node : $node->withChildren($children);
         }
+        if ($node instanceof LeafExtension || $node instanceof BlockExtension) {
+            return $this->extension($node);
+        }
         if ($node instanceof Div || $node instanceof Admonition || $node instanceof Directive) {
-            $children = $this->blocks($node->children);
-            $node = $children === $node->children ? $node : $node->withChildren($children);
-            $title = $node->title === null ? null : $this->inlines($node->title);
-
-            return $title === $node->title ? $node : $node->withTitle($title);
+            return $this->titled($node);
         }
         if ($node instanceof BlockQuote || $node instanceof FigureGroup) {
             $children = $this->blocks($node->children);
@@ -272,7 +329,7 @@ final class TypedMarkdownSnippets
 
             return $node->caption === null ? $node : $node->withCaption($this->caption($node->caption));
         }
-        if ($node instanceof Footnote || $node instanceof Section || $node instanceof BlockExtension) {
+        if ($node instanceof Footnote || $node instanceof Section) {
             $children = $this->blocks($node->children);
 
             return $children === $node->children ? $node : $node->withChildren($children);
