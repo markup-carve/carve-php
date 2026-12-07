@@ -90,7 +90,7 @@ final class EditorSession
      *
      * @phpstan-return Snapshot
      *
-     * @param array<\MarkupCarve\Carve\Ast\EditorChange> $changes In source order, not overlapping.
+     * @param array<mixed> $changes `EditorChange` objects in source order, not overlapping; anything else is refused.
      *
      * @throws \MarkupCarve\Carve\Ast\EditorChangeError
      *
@@ -107,6 +107,9 @@ final class EditorSession
         $parts = [];
         $validated = [];
         foreach ($changes as $edit) {
+            if (!$edit instanceof EditorChange) {
+                throw new EditorChangeError('An editor change must be an EditorChange.');
+            }
             if ($edit->from < $cursor || $edit->to < $edit->from || $edit->to > strlen($old)) {
                 throw new EditorChangeError('Invalid or overlapping editor change.');
             }

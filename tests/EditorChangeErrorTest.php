@@ -28,6 +28,7 @@ final class EditorChangeErrorTest extends TestCase
             'out of order' => [[new EditorChange(2, 2, 'x'), new EditorChange(0, 0, 'y')]],
             'splits a scalar' => [[new EditorChange(1, 1, 'x')]],
             'invalid UTF-8 insert' => [[new EditorChange(0, 0, "\xff")]],
+            'an array instead of a change' => [[['from' => 0, 'to' => 0, 'insert' => 'x']]],
         ];
     }
 
