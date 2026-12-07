@@ -45,12 +45,26 @@ final class NodeReadEditTest extends TestCase
         $this->assertSame($fromArray, (new ReadonlyInput(kinds: true))->subtree($fromNode));
     }
 
+    public function testMadeNodesBecomeReadonlyInAReadonlyNode(): void
+    {
+        $read = new NodeRead();
+        $node = new Paragraph([new Text('a')]);
+
+        $edited = $read->withChildren($node, [$read->text('x'), $read->softBreak(), new Text('y')]);
+
+        $this->assertInstanceOf(Paragraph::class, $edited);
+        $this->assertSame(
+            (new ReadonlyInput(kinds: true))->subtree($edited),
+            $read->withChildren((new ReadonlyInput(kinds: true))->subtree($node), [$read->text('x'), $read->softBreak(), $read->text('y')]),
+        );
+    }
+
     public function testMadeNodesReadAsTheirKind(): void
     {
         $read = new NodeRead();
 
         $this->assertTrue($read->is($read->paragraph([], true), NodeType::CellParagraph));
         $this->assertSame([$read->softBreak()], $read->childList($read->document([$read->softBreak()])));
-        $this->assertSame('<', $read->span($read->spanMark('<')));
+        $this->assertSame('colspan', $read->span($read->spanMark('colspan')));
     }
 }

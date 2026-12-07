@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Json\TypedTree;
 
 /**
  * The writer's node edits and the nodes it makes, behind `NodeRead`: an edit keeps the form of the node it copies, and
@@ -20,7 +21,11 @@ trait NodeReadEdit
     /**
      * A copy of `$node` with `$fields` set; a field already present keeps its place.
      *
-     * @phpstan-return ($node is array<string, DecodedValue> ? array<string, DecodedValue> : ($node is array ? array<DecodedValue> : \MarkupCarve\Carve\Ast\Node))
+     * @phpstan-return (
+     *     $node is array<string, DecodedValue>
+     *     ? array<string, DecodedValue>
+     *     : ($node is array ? array<DecodedValue> : \MarkupCarve\Carve\Ast\Node)
+     * )
      *
      * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
      * @param array<string, DecodedValue|\MarkupCarve\Carve\Ast\Node> $fields
@@ -35,7 +40,7 @@ trait NodeReadEdit
                 $copy[$name] = $value;
             }
         } else {
-            $copy = new ($copy::class)(...array_merge((array)$copy, $fields));
+            $copy = new ($copy::class)(...array_merge((array)$copy, $this->readonlyFields($fields)));
         }
 
         return $copy;
@@ -44,7 +49,11 @@ trait NodeReadEdit
     /**
      * A copy of `$node` with `$children`.
      *
-     * @phpstan-return ($node is array<string, DecodedValue> ? array<string, DecodedValue> : ($node is array ? array<DecodedValue> : \MarkupCarve\Carve\Ast\Node))
+     * @phpstan-return (
+     *     $node is array<string, DecodedValue>
+     *     ? array<string, DecodedValue>
+     *     : ($node is array ? array<DecodedValue> : \MarkupCarve\Carve\Ast\Node)
+     * )
      *
      * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
      * @param array<DecodedValue> $children
@@ -59,7 +68,11 @@ trait NodeReadEdit
     /**
      * A copy of a text-like `$node` with `$value`.
      *
-     * @phpstan-return ($node is array<string, DecodedValue> ? array<string, DecodedValue> : ($node is array ? array<DecodedValue> : \MarkupCarve\Carve\Ast\Node))
+     * @phpstan-return (
+     *     $node is array<string, DecodedValue>
+     *     ? array<string, DecodedValue>
+     *     : ($node is array ? array<DecodedValue> : \MarkupCarve\Carve\Ast\Node)
+     * )
      *
      * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
      * @param string $value
@@ -74,7 +87,11 @@ trait NodeReadEdit
     /**
      * A copy of `$node` without the optional `$fields`.
      *
-     * @phpstan-return ($node is array<string, DecodedValue> ? array<string, DecodedValue> : ($node is array ? array<DecodedValue> : \MarkupCarve\Carve\Ast\Node))
+     * @phpstan-return (
+     *     $node is array<string, DecodedValue>
+     *     ? array<string, DecodedValue>
+     *     : ($node is array ? array<DecodedValue> : \MarkupCarve\Carve\Ast\Node)
+     * )
      *
      * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
      * @param string ...$fields
@@ -154,5 +171,47 @@ trait NodeReadEdit
     public function spanMark(string $span): array
     {
         return ['type' => NodeType::TableCell, 'header' => false, 'span' => $span, 'children' => []];
+    }
+
+    /**
+     * The fields for a readonly node: each node this trait made in the array form, in a field or in a list, becomes
+     * the readonly node of its kind.
+     *
+     * @param array<DecodedValue> $fields
+     *
+     * @return array<DecodedValue>
+     */
+    private function readonlyFields(array $fields): array
+    {
+        foreach ($fields as $name => $value) {
+            if (is_array($value) && ($value['type'] ?? null) instanceof NodeType) {
+                $fields[$name] = TypedTree::fromEncoded($this->encoded($value));
+            } elseif (is_array($value) && array_is_list($value)) {
+                $fields[$name] = $this->readonlyFields($value);
+            }
+        }
+
+        return $fields;
+    }
+
+    /**
+     * A made node in the engine encoder's array form, which names each kind by its value.
+     *
+     * @param array<DecodedValue> $node
+     *
+     * @return array<string, DecodedValue>
+     */
+    private function encoded(array $node): array
+    {
+        $out = [];
+        foreach ($node as $field => $value) {
+            $out[(string)$field] = match (true) {
+                $value instanceof NodeType => $value->value,
+                is_array($value) => $this->encoded($value),
+                default => $value,
+            };
+        }
+
+        return $out;
     }
 }
