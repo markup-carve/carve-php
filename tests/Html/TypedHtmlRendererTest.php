@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
@@ -20,6 +21,7 @@ use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResponse;
 use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options as EngineOptions;
 use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Carve\Test\Support\Corpus;
@@ -50,7 +52,15 @@ final class TypedHtmlRendererTest extends TestCase
             if ($host !== null) {
                 continue;
             }
-            $html = (new TypedHtmlRenderer($engineOptions))->render($doc);
+            try {
+                $html = (new TypedHtmlRenderer($engineOptions))->render($doc);
+            } catch (OptionError $refused) {
+                // A host callback the render refuses (C2-H-206) is refused on the engine path too.
+                $taken++;
+                self::assertSame($refused->getMessage(), self::engineRefusal($doc, $options), $id);
+
+                continue;
+            }
             if ($html === null) {
                 continue;
             }
@@ -58,6 +68,17 @@ final class TypedHtmlRendererTest extends TestCase
             self::assertSame(Engine::render(TypedSources::input($doc), $options ?? []), $html, $id);
         }
         self::assertGreaterThan(500, $taken);
+    }
+
+    private static function engineRefusal(Document $doc, ?Options $options): ?string
+    {
+        try {
+            Engine::render(TypedSources::input($doc), $options ?? []);
+        } catch (OptionError $refused) {
+            return $refused->getMessage();
+        }
+
+        return null;
     }
 
     /**

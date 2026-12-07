@@ -32,8 +32,8 @@ use PHPUnit\Framework\TestCase;
 use ReflectionClassConstant;
 
 /**
- * Host callbacks receive readonly nodes. Renderers and transforms take them whatever they declare; exporters, document
- * transforms and the code-block renderer still keep a callback that declares the engine node as it is.
+ * Host callbacks receive readonly nodes (decision D3): renderers, transforms, exporters, document transforms and the
+ * code-block renderer take them whatever they declare.
  */
 final class TypedCallbacksTest extends TestCase
 {

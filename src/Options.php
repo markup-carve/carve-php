@@ -11,7 +11,6 @@ use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\NodeRenderer;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Extension\Standard;
-use MarkupCarve\Carve\Extension\TypedCallbacks;
 use MarkupCarve\Carve\Generated\Option\Adapter;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\RenderMode;
@@ -20,6 +19,7 @@ use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\Generated\Option\SoftBreak;
 use MarkupCarve\Carve\Generated\Option\StandardRenderer;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Json\TypedNodeMap;
 
 /**
  * Validated options of options.json (C2-H-137). Every option of the table is accepted, also the ones
@@ -197,7 +197,7 @@ final class Options
     public ?Closure $codeBlockRenderer = null;
 
     /**
-     * The `codeBlockRenderer` as given, when it takes the readonly node; the readonly renderer calls it directly.
+     * The `codeBlockRenderer` as given; the readonly renderer calls it directly.
      */
     public ?Closure $typedCodeBlockRenderer = null;
 
@@ -541,8 +541,13 @@ final class Options
         if ($value !== null && !$value instanceof Closure) {
             throw new OptionError('option codeBlockRenderer: not a function');
         }
-        $this->codeBlockRenderer = TypedCallbacks::codeBlockRenderer($value);
-        $this->typedCodeBlockRenderer = $this->codeBlockRenderer !== $value ? $value : null;
+        $this->typedCodeBlockRenderer = $value;
+        // D3: the callback takes readonly nodes; the engine renderer hands it the readonly form of its code block.
+        $this->codeBlockRenderer = $value === null ? null : static fn (
+            Node $node,
+            string $html,
+            ?TypedNodeMap $map = null,
+        ): mixed => $value(($map ?? new TypedNodeMap())->typed($node), $html);
     }
 
     /**

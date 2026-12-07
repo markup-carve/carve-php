@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Parity;
 
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
-use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Carve\Test\Support\Corpus;
@@ -131,8 +131,8 @@ final class Candidate16Test extends TestCase
         $seen = [];
         $html = Carve::toHtml("- a\n\n  ``` ts\n  x\n  ```\n", ...Opts::render([
 
-            'codeBlockRenderer' => static function (Node $node, string $default) use (&$seen): ?string {
-                $seen[] = [$node->type, $node->f['syntax'] ?? null, $default];
+            'codeBlockRenderer' => static function (CodeBlock $node, string $default) use (&$seen): ?string {
+                $seen[] = [$node->type()->value, $node->syntax, $default];
 
                 return null;
             },
@@ -145,7 +145,7 @@ final class Candidate16Test extends TestCase
     {
         $this->expectException(OptionError::class);
         $this->expectExceptionMessage('codeBlockRenderer');
-        Carve::toHtml("``` ts\nx\n```\n", ...Opts::render(['codeBlockRenderer' => static fn (Node $node, string $default): int => 1]));
+        Carve::toHtml("``` ts\nx\n```\n", ...Opts::render(['codeBlockRenderer' => static fn (CodeBlock $node, string $default): int => 1]));
     }
 
     public function testSoftBreakFlag(): void

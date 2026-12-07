@@ -348,7 +348,8 @@ render option and `parse()` throws `OptionError` for it.
   `documentTransform` of an `ExtensionDefinition` take an implementation or a closure of the same shape, and
   `DocumentTransform::$run` is now `$transform`. A closure that declares the 0.2.0 engine node fails and is reported as
   `extension-transform-failed`.
-- The `codeBlockRenderer` option receives readonly nodes when it declares a readonly type or none.
+- The `codeBlockRenderer` option receives the readonly `CodeBlock`; a callback that declares the engine node is no longer
+  accepted.
 - A matcher transform reads the claimed node with `Claim::typedNode()`. `Claim::fallbackInlines()` gives the claimed
   inline content with each core inline extension lowered to its `ext-NAME` span, the form a readonly fallback holds
   (C2-X-022). The claimed nodes it keeps retain their source positions. A claim holds no engine node:
