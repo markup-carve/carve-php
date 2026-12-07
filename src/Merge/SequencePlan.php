@@ -95,7 +95,7 @@ final class SequencePlan
         }
         $forward = self::increasingLengths($order);
         $backward = self::increasingLengths(array_map(static fn (int $value): int => -$value, array_reverse($order)));
-        $longest = max($forward);
+        $longest = max(0, ...$forward);
         $count = count($order);
         $inLongest = [];
         $rankCounts = [];

@@ -150,7 +150,7 @@ final class MergePlanner
      * Record deletion against a moved sibling at its base index.
      *
      * @param \MarkupCarve\Carve\Merge\SequencePlan $plan
-     * @param array<mixed> $base
+     * @param array<null|bool|int|float|string|array<mixed>|\stdClass> $base
      * @param string $path
      */
     private function deletedMoveConflict(SequencePlan $plan, array $base, string $path): bool
@@ -184,10 +184,9 @@ final class MergePlanner
             return $base;
         }
         $plan = new SequencePlan($base, $ours, $theirs);
-        if ($this->deletedMoveConflict($plan, $base, $path)) {
-            return $base;
-        }
-        if ($this->sequenceConflict($plan, $path)) {
+        $deletedMoveConflict = $this->deletedMoveConflict($plan, $base, $path);
+        $sequenceConflict = $this->sequenceConflict($plan, $path);
+        if ($deletedMoveConflict || $sequenceConflict) {
             return $base;
         }
         if ($this->insertionCollision($path, $plan->oursGaps, $plan->theirsGaps)) {
