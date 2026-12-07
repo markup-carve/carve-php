@@ -235,9 +235,6 @@ final class TypedExpander
         );
         $this->abbreviations[$file->id] = $document->ownAbbreviations + $abbreviations;
         $this->linkKeys[$file->id] = $document->ownLinkKeys + $linkKeys;
-        if ($document->hasSnippetDefinition) {
-            throw new TypedIncludeFallback('snippet definition in an included file');
-        }
         if ($node->section !== null) {
             throw new TypedIncludeFallback('section include');
         }
@@ -279,7 +276,7 @@ final class TypedExpander
             } elseif ($child instanceof LinkReferenceDefinition || $child instanceof AbbreviationDef) {
                 $this->outsideDefinition($expansion, $whole, $child, $offset, $length);
             } elseif ($child instanceof TypedFrameBuilder && $child->frame->kind === Frame::SNIPPET_DEF) {
-                throw new TypedIncludeFallback('snippet definition outside the selection');
+                $this->outsideSnippet($expansion, $whole, $child, $offset, $length);
             } elseif ($child instanceof TypedFrameBuilder && $this->holdsDefinition($child)) {
                 throw new TypedIncludeFallback('nested definition outside the selection');
             }
@@ -312,6 +309,22 @@ final class TypedExpander
         }
         $expansion->children[] = $definition;
         $this->findings->adoptIds(new TypedIdSpan($whole->findings, $frame->start, $frame->end));
+    }
+
+    private function outsideSnippet(
+        TypedExpansion $expansion,
+        TypedTreeSink $whole,
+        TypedFrameBuilder $definition,
+        int $offset,
+        int $length,
+    ): void {
+        $start = $definition->frame->start;
+        if ($start >= $offset && $start < $offset + $length) {
+            return;
+        }
+        $definition->leaves = $whole->leaves();
+        $expansion->children[] = $definition;
+        $this->findings->adoptIds(new TypedIdSpan($whole->findings, $start, $definition->frame->end));
     }
 
     private function holdsDefinition(TypedFrameBuilder $builder): bool

@@ -55,6 +55,13 @@ final class TypedFindings
     private array $snippetDefinitions = [];
 
     /**
+     * Every snippet definition of this parse, for the document-wide check once includes expanded (C2-N-090).
+     *
+     * @var list<\MarkupCarve\Carve\Block\Frame>
+     */
+    private array $snippetFrames = [];
+
+    /**
      * Duplicate definitions inside expanded includes, each include a scope of its own (C2-N-053, C2-N-055).
      *
      * @var list<\MarkupCarve\Carve\Diagnostics\TypedFindingNote>
@@ -212,12 +219,11 @@ final class TypedFindings
     private function authoredIds(): array
     {
         $ids = [];
-        $sources = [$this, ...$this->adopted, ...array_map(static fn (TypedIdSpan $span): self => $span->findings, $this->idSpans)];
-        $spans = [...array_fill(0, 1 + count($this->adopted), null), ...$this->idSpans];
-        foreach ($sources as $at => $findings) {
+        foreach ($this->sources() as $span) {
+            $findings = $span->findings;
             foreach ($findings->authored as $frame) {
                 $attrs = $frame->attrs;
-                if ($frame->kind === Frame::INCLUDE || $attrs?->id === null || $spans[$at]?->holds($frame->start) === false) {
+                if ($frame->kind === Frame::INCLUDE || $attrs?->id === null || !$span->holds($frame->start)) {
                     continue;
                 }
                 $range = $attrs->idRange;
@@ -303,18 +309,72 @@ final class TypedFindings
 
     public function snippetDefinition(Frame $frame): void
     {
+        $this->snippetFrames[] = $frame;
         $name = Utf8::repairIfNeeded($frame->value);
         if (isset($this->snippetDefinitions[$name])) {
-            $code = DiagnosticCode::DuplicateSnippet;
-            $this->deferredSnippets[] = new TypedFindingNote(
-                $frame,
-                $code,
-                message: Message::fill($code->value, ['name' => $name]),
-                range: $frame->start < 0 ? null : new ByteRange($frame->start + 1, $frame->start + 2 + strlen($name)),
-                origin: $this->origin,
-            );
+            $this->deferredSnippets[] = $this->duplicateSnippet($frame, $this->origin);
         }
         $this->snippetDefinitions[$name] = true;
+    }
+
+    private function duplicateSnippet(Frame $frame, TypedFindingOrigin $origin): TypedFindingNote
+    {
+        $name = Utf8::repairIfNeeded($frame->value);
+        $code = DiagnosticCode::DuplicateSnippet;
+        $start = $frame->start + $origin->delta;
+
+        return new TypedFindingNote(
+            $frame,
+            $code,
+            message: Message::fill($code->value, ['name' => $name]),
+            range: $frame->start < 0 ? null : new ByteRange($start + 1, $start + 2 + strlen($name)),
+            origin: $origin,
+        );
+    }
+
+    /**
+     * C2-N-090 across expanded includes: the first definition of a name in document order counts.
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\TypedFindingNote>
+     */
+    private function documentSnippets(Document $root): array
+    {
+        $entries = [];
+        $targets = [];
+        foreach ($this->sources() as $span) {
+            foreach ($span->findings->snippetFrames as $frame) {
+                if ($span->holds($frame->start) && $frame->handle instanceof Node) {
+                    $entries[] = new TypedAuthoredId($frame, Utf8::repairIfNeeded($frame->value), null, $span->findings->origin);
+                    $targets[] = $frame->handle;
+                }
+            }
+        }
+        usort($entries, $this->byTree((new TypedNodePaths())->collect($root, $targets)));
+        $seen = [];
+        $notes = [];
+        foreach ($entries as $entry) {
+            if (isset($seen[$entry->id])) {
+                $notes[] = $this->duplicateSnippet($entry->frame, $entry->origin ?? $this->origin);
+            }
+            $seen[$entry->id] = true;
+        }
+
+        return $notes;
+    }
+
+    /**
+     * This parse, the includes it took over, and the outside definitions an include selection took from another parse.
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\TypedIdSpan>
+     */
+    private function sources(): array
+    {
+        $out = [];
+        foreach ([$this, ...$this->adopted] as $findings) {
+            $out[] = new TypedIdSpan($findings, PHP_INT_MIN, PHP_INT_MAX);
+        }
+
+        return [...$out, ...$this->idSpans];
     }
 
     public function definition(Frame $frame, bool $topLevel): void
@@ -346,9 +406,10 @@ final class TypedFindings
         $this->definitions[$frame->kind][$key] = true;
     }
 
-    public function finishDefinitions(): void
+    public function finishDefinitions(Document $root): void
     {
-        array_push($this->notes, ...$this->deferredDefinitions, ...$this->includeDefinitions, ...$this->deferredSnippets);
+        $snippets = $this->adopted === [] && $this->idSpans === [] ? $this->deferredSnippets : $this->documentSnippets($root);
+        array_push($this->notes, ...$this->deferredDefinitions, ...$this->includeDefinitions, ...$snippets);
         $this->deferredDefinitions = [];
         $this->includeDefinitions = [];
         $this->deferredSnippets = [];
