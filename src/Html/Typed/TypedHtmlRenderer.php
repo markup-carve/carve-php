@@ -37,6 +37,7 @@ use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\OwnLines;
+use MarkupCarve\Carve\Extension\ClaimScan;
 use MarkupCarve\Carve\Generated\Option\Adapter;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Html\AttrWriter;
@@ -189,7 +190,8 @@ final class TypedHtmlRenderer
     {
         $o = $this->o;
 
-        return $o->extensions === [] && $o->rendered === []
+        // An extension node meets a registration on the engine path; see TypedLeaves and TypedContainers.
+        return ($o->extensions === [] ? $o->rendered === [] : (new ClaimScan($o->extensions))->inert())
             && ($o->codeBlockRenderer === null || $o->typedCodeBlockRenderer !== null) && !$o->listTable
             && $o->adapter === Adapter::Generic;
     }

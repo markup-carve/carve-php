@@ -89,7 +89,7 @@ final class Carve
         $parse = new TypedParse($options === null
             ? self::$defaultParseOptions ??= TypedOptions::defaults()->toInternalFor(['parse', 'resolve'])
             : $options->toInternalFor(['parse', 'resolve']));
-        if ($positions && $parse->takes()) {
+        if ($positions && $parse->takes($source)) {
             return $parse->withLayout($source);
         }
         $parsed = Engine::parseWithLayout($source, $options ?? []);
@@ -579,7 +579,7 @@ final class Carve
             ? self::$defaultParseOptions ??= TypedOptions::defaults()->toInternalFor(['parse', 'resolve'])
             : $options->toInternalFor(['parse', 'resolve']);
         $parse = new TypedParse($opts);
-        if ($parse->takes()) {
+        if ($parse->takes($source)) {
             return $parse->parse($source, $positions);
         }
         $parsed = Engine::parseWithDiagnostics($source, $options ?? []);
