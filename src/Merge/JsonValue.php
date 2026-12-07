@@ -9,13 +9,14 @@ use stdClass;
 /**
  * Equality, identity and signatures of decoded JSON values; an object is a `stdClass`, as `json_decode()` gives it.
  *
+ * @phpstan-type Json \stdClass|array<array-key, Json>|string|float|int|bool|null
  * @internal
  */
 final class JsonValue
 {
     /**
-     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<mixed>|string|float|int|bool|null $a
-     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<mixed>|string|float|int|bool|null $b
+     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null $a
+     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null $b
      */
     public static function equal(
         Absent|stdClass|array|string|float|int|bool|null $a,
@@ -35,8 +36,8 @@ final class JsonValue
     }
 
     /**
-     * @param array<mixed> $a
-     * @param array<mixed> $b
+     * @param array<array-key, Json> $a
+     * @param array<array-key, Json> $b
      */
     private static function equalLists(array $a, array $b): bool
     {
@@ -69,26 +70,40 @@ final class JsonValue
     }
 
     /**
-     * Narrows a member of a decoded value to the JSON value types.
+     * Narrows a member of a decoded value to the JSON value types. A list is checked down to its records, which stay
+     * opaque, so the check costs the width of the list, not the size of the tree.
      *
-     * @return \stdClass|array<mixed>|string|float|int|bool|null
+     * @return Json
      */
     public static function item(mixed $value): stdClass|array|string|float|int|bool|null
     {
-        if (is_array($value) || $value instanceof stdClass || is_string($value) || is_int($value) || is_float($value) || is_bool($value)) {
-            return $value;
+        return self::isJson($value) ? $value : null;
+    }
+
+    /**
+     * @phpstan-assert-if-true Json $value
+     */
+    public static function isJson(mixed $value): bool
+    {
+        if (!is_array($value)) {
+            return $value === null || $value instanceof stdClass || is_string($value) || is_int($value) || is_float($value) || is_bool($value);
+        }
+        foreach ($value as $member) {
+            if (!self::isJson($member)) {
+                return false;
+            }
         }
 
-        return null;
+        return true;
     }
 
     /**
      * The member at `$key`, or `Absent::Value` when the list or record has none.
      *
-     * @param array<mixed> $list
+     * @param array<array-key, Json> $list
      * @param string|int $key
      *
-     * @return \MarkupCarve\Carve\Merge\Absent|\stdClass|array<mixed>|string|float|int|bool|null
+     * @return \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null
      */
     public static function at(array $list, string|int $key): Absent|stdClass|array|string|float|int|bool|null
     {
@@ -98,7 +113,7 @@ final class JsonValue
     /**
      * The host identity `data["carve.identity"].id` of a node (C2-A-227), or null.
      *
-     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<mixed>|string|float|int|bool|null $value
+     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null $value
      */
     public static function id(Absent|stdClass|array|string|float|int|bool|null $value): ?string
     {
@@ -113,7 +128,7 @@ final class JsonValue
     }
 
     /**
-     * @param \stdClass|array<mixed>|string|float|int|bool|null $value
+     * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $value
      */
     public static function signature(stdClass|array|string|float|int|bool|null $value): string
     {
@@ -126,7 +141,7 @@ final class JsonValue
     }
 
     /**
-     * @param array<null|bool|int|float|string|array<mixed>|\stdClass> $items
+     * @param array<null|bool|int|float|string|array<array-key, Json>|\stdClass> $items
      *
      * @return array<string, int> How often each signature occurs.
      */
