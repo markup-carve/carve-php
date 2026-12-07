@@ -11,6 +11,13 @@ namespace MarkupCarve\Carve\Block;
  */
 final class BlockParser
 {
+    /**
+     * Plus forms the last parse recognized (C2-B-240 to C2-B-253).
+     *
+     * @var array<int, \MarkupCarve\Carve\Block\PlusEvent>
+     */
+    public array $plusEvents = [];
+
     public function __construct(private Sink $sink)
     {
     }
@@ -23,7 +30,11 @@ final class BlockParser
             gc_disable();
         }
         try {
-            return (new ParseSession($this->sink))->parse($source, $fileStart);
+            $session = new ParseSession($this->sink);
+            $doc = $session->parse($source, $fileStart);
+            $this->plusEvents = $session->plusEvents;
+
+            return $doc;
         } finally {
             if ($collecting) {
                 gc_enable();

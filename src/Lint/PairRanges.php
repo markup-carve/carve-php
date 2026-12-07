@@ -27,21 +27,30 @@ final class PairRanges
      * @param string $text
      * @param string $mark
      * @param string $id
+     * @param int $work
      *
      * @return array<array{0: int, 1: int}>
      */
-    public static function find(string $text, string $mark, string $id): array
+    public static function find(string $text, string $mark, string $id, int &$work = 0): array
     {
         if (in_array($id, self::WRITER_PAIRS, true)) {
             return self::readPairs($text, $mark, $id);
         }
         // The Djot pairs, as their rule rows take them: left to right, each opener with the next closer.
+        $work = 0;
         $ranges = [];
         $length = strlen($text);
-        for ($at = 0; ($start = strpos($text, $mark, $at)) !== false;) {
-            $end = $start + 2 <= $length ? strpos($text, $mark, $start + 2) : false;
+        // Counts the source bytes searched for the next Djot pair mark.
+        $findMark = static function (int $from) use ($text, $mark, $length, &$work): int|false {
+            $found = strpos($text, $mark, $from);
+            $work += ($found === false ? $length : $found + 1) - $from;
+
+            return $found;
+        };
+        for ($at = 0; ($start = $findMark($at)) !== false;) {
+            $end = $start + 2 <= $length ? $findMark($start + 2) : false;
             while ($end !== false && (self::endsWith($text, $end, '[\p{Zs}\t\n\r]') || self::escapedAt($text, $end))) {
-                $end = strpos($text, $mark, $end + 1);
+                $end = $findMark($end + 1);
             }
             if ($end === false) {
                 break;

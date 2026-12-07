@@ -14,6 +14,13 @@ use stdClass;
  */
 final class LineRecord extends stdClass
 {
+    public string $attribute_scan_text = '';
+
+    /**
+     * @var list<int>
+     */
+    public array $unformed_bracket_pair_ends = [];
+
     /**
      * @var array<string>|null The ancestor types, made on first read; null until then.
      */

@@ -40,7 +40,3 @@ $canonical = Carve::format($source);
 - [ProseMirror / Tiptap bridge](docs/prosemirror.md)
 - [Migration guide to the typed API](docs/migration.md), [0.1 to 0.2 migration guide](docs/migration-0.1.md)
 - [Development and verification](docs/development.md)
-
-## License
-
-MIT. See [LICENSE](LICENSE).

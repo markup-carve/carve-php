@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Export;
+
+use MarkupCarve\Carve\OptionError;
+
+/**
+ * Refuses an option the export of a target does not read; `useColors` of the ANSI export is checked by its caller.
+ *
+ * @internal
+ */
+final class ExportOptionNames
+{
+    /**
+     * The options every export reads, beside the target's own.
+     *
+     * @var array<string>
+     */
+    private const OPTIONS = ['smartTypography', 'strictLosses', 'maxLosses', 'urlPolicy', 'extensions', 'profile'];
+
+    /**
+     * @param string $target
+     * @param array<int, string> $names
+     *
+     * @throws \MarkupCarve\Carve\OptionError
+     */
+    public function check(string $target, array $names): void
+    {
+        foreach ($names as $name) {
+            // C2-H-209: the Markdown export reads `headingShift`; the plain-text and ANSI exports refuse it.
+            if ($name === 'headingShift' && $target !== 'markdown') {
+                throw new OptionError('option headingShift: not read by the ' . $target . ' export', path: '/headingShift');
+            }
+            // C2-H-126: the Markdown export reads `social`; the plain-text and ANSI exports refuse it as unknown.
+            $own = $target === 'markdown' ? ['headingShift', 'social'] : ['headingShift'];
+            if (!in_array($name, [...self::OPTIONS, ...$own], true)) {
+                throw new OptionError('unknown option ' . $name);
+            }
+        }
+    }
+}

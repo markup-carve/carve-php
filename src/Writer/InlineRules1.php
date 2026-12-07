@@ -74,6 +74,14 @@ trait InlineRules1
      */
     public function content(array $nodes, string $path, Context $c, int $next): string
     {
+        // C2-W-088: with a sidecar source the repair stops for the authored-block fallback; without one the node is lost.
+        foreach ((new CodeAcrossCloser())->lost($nodes) as $k) {
+            if ($this->w->authoredSource) {
+                $this->w->refuseRepair($path . '/' . $k);
+            } else {
+                $this->w->lose($path . '/' . $k, Kinds::name($nodes[$k]), null);
+            }
+        }
         if ($this->w->planMode && $c->flat === null) {
             $outer = $this->w->planLeafDepth === 0;
             $start = $c->lineStart ? Plan::LINE_START : Plan::AFTER_MARK;

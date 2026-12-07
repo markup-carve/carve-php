@@ -172,7 +172,7 @@ final class EditorTokens
      * @param int $start
      * @param string $role
      */
-    private static function token(array &$tokens, string $role, int $start, int $end): void
+    private function token(array &$tokens, string $role, int $start, int $end): void
     {
         if ($end > $start) {
             $tokens[] = ['role' => $role, 'startByte' => $start, 'endByte' => $end];
@@ -194,7 +194,7 @@ final class EditorTokens
         $column = $start - $this->lineStart($start);
         $content = $start;
         for ($line = $this->attributeLine($content); $line !== null && $line[1] + $column < $end; $line = $this->attributeLine($content)) {
-            self::token($tokens, 'attribute', $content, $line[0]);
+            $this->token($tokens, 'attribute', $content, $line[0]);
             $content = $line[1] + $column;
         }
 
@@ -240,7 +240,7 @@ final class EditorTokens
         $lineStart = $this->lineStart($end);
         $line = substr($this->source, $lineStart, $end - $lineStart);
         if (preg_match('/\A\{[^\r\n]+\}\z/', $line) === 1) {
-            self::token($tokens, 'attribute', $lineStart, $lineStart + strlen($line));
+            $this->token($tokens, 'attribute', $lineStart, $lineStart + strlen($line));
         }
     }
 
@@ -252,7 +252,7 @@ final class EditorTokens
     private function heading(string $authored, int $content, array &$tokens): void
     {
         if (preg_match('/\A([ \t]*)(?:={1,6}|#{1,6})[ \t]+/', $authored, $m) === 1) {
-            self::token($tokens, 'block-marker', $content + strlen($m[1]), $content + strlen($m[0]));
+            $this->token($tokens, 'block-marker', $content + strlen($m[1]), $content + strlen($m[0]));
         }
     }
 
@@ -265,7 +265,7 @@ final class EditorTokens
     {
         $first = $this->starts[$path . '/children/0'] ?? null;
         if ($first !== null && $first > $content) {
-            self::token($tokens, 'block-marker', $content, $first);
+            $this->token($tokens, 'block-marker', $content, $first);
         }
     }
 
@@ -281,30 +281,30 @@ final class EditorTokens
         if (($this->source[$start] ?? '') !== '[' || ($this->source[$to] ?? '') !== ']') {
             return;
         }
-        self::token($tokens, 'open-marker', $start, $from);
+        $this->token($tokens, 'open-marker', $start, $from);
         $tail = substr($this->source, $to, $end - $to);
         $close = match (true) {
-            str_starts_with($tail, '](') => self::closingParen($tail),
-            str_starts_with($tail, '][') => self::referenceClose($tail),
+            str_starts_with($tail, '](') => $this->closingParen($tail),
+            str_starts_with($tail, '][') => $this->referenceClose($tail),
             default => -1,
         };
         $syntaxEnd = $close < 0 ? $end : $to + $close + 1;
         if ($close > 0 && ($tail[1] ?? '') === '(') {
-            self::token($tokens, 'close-marker', $to, $to + 2);
-            $destinationEnd = $to + 2 + self::destinationLength(substr($tail, 2, $close - 2));
-            self::token($tokens, 'destination', $to + 2, $destinationEnd);
-            self::token($tokens, 'close-marker', $syntaxEnd - 1, $syntaxEnd);
+            $this->token($tokens, 'close-marker', $to, $to + 2);
+            $destinationEnd = $to + 2 + $this->destinationLength(substr($tail, 2, $close - 2));
+            $this->token($tokens, 'destination', $to + 2, $destinationEnd);
+            $this->token($tokens, 'close-marker', $syntaxEnd - 1, $syntaxEnd);
         } else {
-            self::token($tokens, 'close-marker', $to, $syntaxEnd);
+            $this->token($tokens, 'close-marker', $to, $syntaxEnd);
         }
         if ($syntaxEnd < $end) {
             $role = isset($this->attrs[$path]) && ($this->source[$syntaxEnd] ?? '') === '{'
                 ? 'attribute' : 'close-marker';
-            self::token($tokens, $role, $syntaxEnd, $end);
+            $this->token($tokens, $role, $syntaxEnd, $end);
         }
     }
 
-    private static function referenceClose(string $tail): int
+    private function referenceClose(string $tail): int
     {
         for ($at = 2, $length = strlen($tail); $at < $length; $at++) {
             if ($tail[$at] === '\\') {
@@ -317,7 +317,7 @@ final class EditorTokens
         return -1;
     }
 
-    private static function closingParen(string $tail): int
+    private function closingParen(string $tail): int
     {
         $at = 2;
         $length = strlen($tail);
@@ -372,7 +372,7 @@ final class EditorTokens
     /**
      * The length of the destination at the start of `(...)`: up to a space or tab outside parentheses.
      */
-    private static function destinationLength(string $inside): int
+    private function destinationLength(string $inside): int
     {
         if (str_starts_with($inside, '<')) {
             $close = strpos($inside, '>');
@@ -412,14 +412,14 @@ final class EditorTokens
             return;
         }
         $last = (int)strrpos($authored, "\n");
-        self::token($tokens, 'fence-open', $content, $content + $first + 1);
+        $this->token($tokens, 'fence-open', $content, $content + $first + 1);
         $opener = preg_match('/`{3,}/', $authored, $run) === 1 ? strlen($run[0]) : 3;
         if (preg_match('/\A([ \t>]*)(`{3,})[ \t]*\z/', substr($authored, $last + 1), $closer) !== 1 || strlen($closer[2]) < $opener) {
             return;
         }
         $lineStart = $this->lineStart($content);
         if (substr_count($closer[1], '>') === substr_count(substr($this->source, $lineStart, $content - $lineStart), '>')) {
-            self::token($tokens, 'fence-close', $content + $last + 1 + strlen($closer[1]), $end);
+            $this->token($tokens, 'fence-close', $content + $last + 1 + strlen($closer[1]), $end);
         }
     }
 
@@ -442,7 +442,7 @@ final class EditorTokens
                 $cell++;
             }
             if ($cell >= $count || $cells[$cell][0] > $at) {
-                self::token($tokens, 'table-marker', $at, $at + 1);
+                $this->token($tokens, 'table-marker', $at, $at + 1);
             }
         }
     }

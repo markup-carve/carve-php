@@ -17,11 +17,11 @@ use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Writer\HeapPages;
 use MarkupCarve\Carve\Writer\Kinds;
 use MarkupCarve\Carve\Writer\Writer;
-use MarkupCarve\Carve\Writer\WriteResult;
 use WeakMap;
 
 /**
@@ -165,7 +165,7 @@ final class HtmlImporter
         if ($deepPrefix || ($direct && self::exceedsForeignBlockDepth($root))) {
             throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
         }
-        SourceLocations::assign($html, $root);
+        $reportRanges = SourceLocations::assign($html, $root);
         // The generic adapter has no pass, and the common import does not load the editor adapters.
         if ($opts->adapter !== Adapter::Generic) {
             Adapters::apply($root, $opts->adapter);
@@ -174,6 +174,7 @@ final class HtmlImporter
             $prepare($root);
         }
         $context = new ImportContext($opts->rawHtml, $opts->labels, CopyBudget::for($html, $sourceText));
+        $context->reportRanges = $reportRanges;
         $context->gfmAbbreviationWords = $gfmAbbreviationWords;
         $context->listTable = $opts->listTable;
         $context->markdownEdges = $markdownEdges;
@@ -195,6 +196,8 @@ final class HtmlImporter
         $context->footnotes = Breaks::withoutSources(FigureGroups::repair($context->footnotes, $context), $context);
         $definitions = self::rebuilt($context, $children);
         $definitions = InlinedReferences::bracketKeys($children, $definitions, $context);
+        $children = $context->referenceAttrs->restoreUnheld($children, $definitions);
+        $context->footnotes = $context->referenceAttrs->restoreUnheld($context->footnotes, $definitions);
         $children = array_merge($children, $definitions, $context->footnotes);
         ReferenceForms::spell($children, $context, $sourceForms);
         if ($finish !== null) {
@@ -227,7 +230,11 @@ final class HtmlImporter
         (new Kinds())->convert($document);
         $written = Writer::writeWithDiagnostics($document, readsSupplied: $readsSupplied);
         $source = $written->source;
-        $diagnostics = array_merge($diagnostics, self::writerLosses($written, $document, $context->abbreviations));
+        $losses = new ImportLossDedupe($written->diagnostics);
+        $losses->append(self::abbreviationLosses($document, $context->abbreviations));
+        $losses->append((new CaptionRoles($context->captionRole))->take($document));
+        $losses->append((new AutolinkLosses($context->autolink))->find($document));
+        $diagnostics = array_merge($diagnostics, $losses->all());
         unset($written);
         // The array and the Node tree are never held together: the tree is read from the JSON text alone.
         $json = self::encode($document);
@@ -256,6 +263,29 @@ final class HtmlImporter
         $result = new ImportResult($tree, [], $diagnostics, $source, $suppressed, $json, $hasRefusingLoss, $hasUnallowedLoss);
 
         return self::withRefusal($result, self::sourceRefusals($unallowed) !== []);
+    }
+
+    /**
+     * C2-M-082, C2-T-006 with the C2-T-040 row, C2-T-079: under `strictLosses` a library import with an unallowed
+     * loss, kept or only counted past `maxLosses`, refuses and returns no tree or source (carve#7720).
+     *
+     * @param \MarkupCarve\Carve\Import\ImportResult $result
+     * @param array<string, mixed> $options
+     *
+     * @throws \MarkupCarve\Carve\RenderError
+     *
+     * @return \MarkupCarve\Carve\Import\ImportResult
+     */
+    public static function refuseStrictLosses(ImportResult $result, array $options): ImportResult
+    {
+        if (($options['strictLosses'] ?? false) !== true || !$result->hasUnallowedLoss) {
+            return $result;
+        }
+
+        throw new RenderError(array_values(array_filter(
+            $result->diagnostics,
+            static fn (Diagnostic $d): bool => $d->channel === 'render-loss',
+        )));
     }
 
     private static function withRefusal(ImportResult $result, bool $refuses): ImportResult
@@ -537,7 +567,7 @@ final class HtmlImporter
     }
 
     /**
-     * @param array<string, mixed> $document
+     * @param array<mixed> $document
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError
      */
@@ -708,31 +738,6 @@ final class HtmlImporter
     }
 
     /**
-     * The writer's entries, then the abbreviation losses a read-back has not reported at the same field already.
-     *
-     * @param \MarkupCarve\Carve\Writer\WriteResult $written
-     * @param array<string, mixed> $document
-     * @param array<string, array<string, mixed>> $abbreviations
-     *
-     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
-     */
-    private static function writerLosses(WriteResult $written, array $document, array $abbreviations): array
-    {
-        $reported = [];
-        foreach ($written->diagnostics as $d) {
-            $reported[$d->code . ' ' . $d->path] = true;
-        }
-        $out = $written->diagnostics;
-        foreach (self::abbreviationLosses($document, $abbreviations) as $d) {
-            if (!isset($reported[$d->code . ' ' . $d->path])) {
-                $out[] = $d;
-            }
-        }
-
-        return $out;
-    }
-
-    /**
      * @param array<string, mixed> $document
      * @param array<string, array<string, mixed>> $abbreviations
      *
@@ -775,6 +780,9 @@ final class HtmlImporter
         $probe = array_merge($children, $others, $context->footnotes);
         if ($context->referenceForms !== []) {
             ReferenceForms::strip($probe);
+        }
+        if ($context->referenceAttrs->recorded()) {
+            $context->referenceAttrs->strip($probe);
         }
         $probe = self::read(['type' => 'document', 'astVersion' => '2.0', 'children' => $probe]);
         Resolver::resolve($probe, null, Options::from([]));

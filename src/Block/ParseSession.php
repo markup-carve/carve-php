@@ -19,6 +19,7 @@ final class ParseSession
     use ParseSessionMarkers;
     use ParseSessionOpeners;
     use ParseSessionClosers;
+    use PlusLines;
 
     /**
      * Leaves whose body is not read for blocks (C2-B-112, C2-B-114, C2-B-123).
@@ -49,7 +50,7 @@ final class ParseSession
     public readonly Findings $findings;
 
     /**
-     * @var array<\MarkupCarve\Carve\Block\Frame>
+     * @var array<int, \MarkupCarve\Carve\Block\Frame>
      */
     private array $stack = [];
 
@@ -84,6 +85,13 @@ final class ParseSession
     private int $stripCol = 0;
 
     /**
+     * Plus forms this parse recognized (C2-B-240 to C2-B-253).
+     *
+     * @var array<int, \MarkupCarve\Carve\Block\PlusEvent>
+     */
+    public array $plusEvents = [];
+
+    /**
      * @param \MarkupCarve\Carve\Block\Sink $sink
      */
     public function __construct(private Sink $sink)
@@ -109,6 +117,7 @@ final class ParseSession
         $this->closedParent = null;
         $this->blank = 0;
         $this->depth = 0;
+        $this->resetPlus();
         $this->sink->enter($doc, $doc);
         // C2-B-165: a byte-order mark is skipped before line 1 is read.
         $pos = str_starts_with($source, "\u{FEFF}") ? 3 : 0;
@@ -129,13 +138,15 @@ final class ParseSession
                     continue;
                 }
             }
-            if ($pos === $end && ($this->leaf === null || !isset(self::OPAQUE[$this->leaf->kind]))) {
-                $this->emptyLine();
-            } else {
-                $this->line($pos, $end);
+            if (($this->plus !== null || $source[$pos] === '+') && $this->plusLine($pos, $end)) {
+                $pos = $next;
+
+                continue;
             }
+            $this->feed($pos, $end);
             $pos = $next;
         }
+        $this->plusAtEnd();
         $this->closeLeaf();
         $this->flushPending();
         $this->closeTo(0);

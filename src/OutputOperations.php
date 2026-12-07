@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Html\CoreLayout;
 use MarkupCarve\Carve\Html\DiffRenderer;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\HtmlRenderer;
+use MarkupCarve\Carve\Import\Bbcode\BbcodeImporter;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HubImporter;
 use MarkupCarve\Carve\Import\ImportResult;
@@ -22,8 +23,10 @@ use MarkupCarve\Carve\Import\PublishedHeadingIds;
 use MarkupCarve\Carve\Import\SimpleGfm;
 use MarkupCarve\Carve\Include\Selection;
 use MarkupCarve\Carve\Inline\InlineTally;
+use MarkupCarve\Carve\Inline\LinkKeysByFile;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Lint\Linter;
+use MarkupCarve\Carve\Merge\JsonValue;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
@@ -88,7 +91,7 @@ trait OutputOperations
             [$doc, , $hasInclude] = self::stages($source, tally: $tally);
             self::expand($doc, new Findings(), $opts, $hasInclude, $tally);
             if ($opts->extensions !== []) {
-                $linkKeys = self::linkKeysByFile($doc);
+                $linkKeys = (new LinkKeysByFile())->of($doc);
                 Extensions::apply(
                     $doc,
                     $opts->extensions,
@@ -161,10 +164,13 @@ trait OutputOperations
     /**
      * The HTML importer (import-html.md): the tree, the canonical source and the diagnostics of an HTML string. Options:
      * `adapter` (C2-M-102), `rawHtml` (C2-M-066), `labels` (C2-M-101), `listTable` (C2-M-112), `maxNodes`,
-     * `maxDepth` (the deepest element nesting, carve-js#5846) and `strictLosses` (C2-M-082). Needs `ext-dom`.
+     * `maxDepth` (the deepest element nesting, carve-js#5846) and `strictLosses` (C2-M-082): an unallowed loss refuses
+     * the import with `RenderError` and returns no tree or source. Needs `ext-dom`.
      *
      * @param string $html
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     *
+     * @throws \MarkupCarve\Carve\RenderError ! An unallowed loss under `strictLosses`.
      *
      * @return \MarkupCarve\Carve\Import\ImportResult
      */
@@ -172,7 +178,7 @@ trait OutputOperations
     {
         $input = $options instanceof TypedOptions ? $options->toHtmlImportArray() : self::normalize($options);
 
-        return HtmlImporter::import($html, $input);
+        return HtmlImporter::refuseStrictLosses(HtmlImporter::import($html, $input), $input);
     }
 
     /**
@@ -397,8 +403,9 @@ trait OutputOperations
     }
 
     /**
-     * C2-T-005 `importDocument`: the importer for `from`: `html` (the default), or `markdown`, `gfm` and `djot` through the
-     * HTML hub. `rawHtml` applies to HTML only; a hub import always keeps the raw content of its input. Markdown and GFM
+     * C2-T-005 `importDocument`: the importer for `from`: `html` (the default), `markdown`, `gfm` and `djot` through the
+     * HTML hub, or `bbcode` (C2-T-076), which takes the loss options only. `rawHtml` applies to HTML only; a hub import
+     * always keeps the raw content of its input. Markdown and GFM
      * leave dollar math literal by default; `['math' => true]` enables `$x$` and `$$` math conversion for these formats.
      * `fencedDivs`, `attributes` and `inlineFootnotes` opt into Carve spellings in Markdown/GFM; `abbreviations` defaults
      * to true for GFM and false for Markdown. `preserveHeadingIds` accepts a list of published heading ids for Markdown,
@@ -412,6 +419,7 @@ trait OutputOperations
      * @param \MarkupCarve\Carve\Generated\Option\PhpImport|null $host PHP-only import switches.
      *
      * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\RenderError ! An HTML or BBCode import with an unallowed loss under `strictLosses`.
      * @throws \MarkupCarve\Carve\Import\ImportInputError ! An input the library or the HTML importer refuses, a missing
      *   library, or a Markdown inline block past 16,384 inline candidate positions.
      *
@@ -420,9 +428,14 @@ trait OutputOperations
     public static function importDocument(string $input, TypedOptions|array $options = [], ?PhpImport $host = null): ImportResult
     {
         $plainGfm = $options instanceof TypedOptions
-            ? $host?->usesSimpleGfm($options) === true
+            ? $host !== null && $host->usesSimpleGfm($options)
             : ($options['from'] ?? null) === ImportFormat::Gfm->value && count($options) === 1;
         $host?->assertTypedOptions($options instanceof TypedOptions);
+        if ($options instanceof TypedOptions && $host !== null && $host->from === ImportFormat::Bbcode) {
+            // C2-T-076: a BBCode import has only the options the caller chose.
+            $options->assertFor(['import']);
+            $options = $options->toSelectedArray() + $host->toArray();
+        }
         $options = $options instanceof TypedOptions ? $options->toDocumentImportArray($host) : $options;
         $from = $options['from'] ?? ImportFormat::Html->value;
         $format = is_string($from) ? ImportFormat::tryFrom($from) : null;
@@ -434,15 +447,26 @@ trait OutputOperations
         $headingIds = null;
         if (array_key_exists('preserveHeadingIds', $options)) {
             $headingIds = PublishedHeadingIds::read($options['preserveHeadingIds']);
-            if ($format === null || $format === ImportFormat::Html) {
+            if (in_array($format, [null, ImportFormat::Html, ImportFormat::Bbcode], true)) {
                 throw new OptionError('option preserveHeadingIds: Markdown, GFM or Djot only');
             }
             unset($options['preserveHeadingIds']);
         }
+        if ($format === ImportFormat::Bbcode) {
+            $normalized = self::normalize($options);
+            $importer = new BbcodeImporter();
+            $importer->refuse(array_keys($normalized));
+            Options::from($normalized);
+            $losses = array_filter(array_intersect_key($normalized, BbcodeImporter::LOSS_OPTIONS), (new JsonValue())->isJson(...));
+            $bbcode = $importer->import($input, $losses);
+
+            return HtmlImporter::refuseStrictLosses($bbcode, $options);
+        }
         if ($format === ImportFormat::Html) {
-            foreach (['fencedDivs', 'attributes', 'inlineFootnotes', 'abbreviations'] as $name) {
-                self::hubFlag($options, $name, $format);
-            }
+            self::hubFlag($options, 'fencedDivs', $format);
+            self::hubFlag($options, 'attributes', $format);
+            self::hubFlag($options, 'inlineFootnotes', $format);
+            self::hubFlag($options, 'abbreviations', $format);
 
             return self::importHtml($input, $options);
         }

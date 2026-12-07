@@ -55,13 +55,6 @@ final class Exporter
     public const MAX_DEPTH = 1000;
 
     /**
-     * The options every export reads, beside the target's own.
-     *
-     * @var array<string>
-     */
-    private const OPTIONS = ['smartTypography', 'strictLosses', 'maxLosses', 'urlPolicy', 'extensions', 'profile'];
-
-    /**
      * @var int
      */
     public const DERIVED_TEXT_BYTES = 1000000;
@@ -165,23 +158,11 @@ final class Exporter
      * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree
      * @param array<string, mixed> $options
      *
-     * @throws \MarkupCarve\Carve\OptionError
-     *
      * @return self
      */
     public static function start(string $target, Node|array $tree, array $options): self
     {
-        foreach ($options as $name => $value) {
-            // C2-H-209: the Markdown export reads `headingShift`; the plain-text and ANSI exports refuse it.
-            if ($name === 'headingShift' && $target !== 'markdown') {
-                throw new OptionError('option headingShift: not read by the ' . $target . ' export', path: '/headingShift');
-            }
-            // C2-H-126: the Markdown export reads `social`; the plain-text and ANSI exports refuse it as unknown.
-            $own = $target === 'markdown' ? ['headingShift', 'social'] : ['headingShift'];
-            if (!in_array($name, [...self::OPTIONS, ...$own], true)) {
-                throw new OptionError('unknown option ' . $name);
-            }
-        }
+        (new ExportOptionNames())->check($target, array_keys($options));
         if (isset($options['extensions']) && is_array($options['extensions'])) {
             $definitions = [];
             foreach ($options['extensions'] as $extension) {

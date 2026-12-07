@@ -524,9 +524,11 @@ final class Whitespace
         if ($last) {
             $nodes = array_reverse($nodes);
         }
-        foreach ($nodes as $node) {
+        foreach ($nodes as $at => $node) {
             if (!$rawHtml && Elements::isRaw($node) && $node->sourceStart >= 0) {
-                return $node;
+                $before = $last ? ($nodes[$at + 1] ?? null) : null;
+
+                return $before?->isText() && rtrim($before->name, self::EDGE) !== $before->name ? $before : $node;
             }
             if ($node->isText()) {
                 return $node->sourceStart >= 0 ? $node : null;
@@ -740,7 +742,7 @@ final class Whitespace
                 $previous?->isElement('br') && $node->isText() && $node->sourceStart >= 0
                 && $node->name !== '' && ($node->name[0] === "\n" || $node->name[0] === "\r")
             ) {
-                return $node;
+                return ($nodes[0] ?? null) === $previous ? $previous : $node;
             }
             $previous = $node;
         }

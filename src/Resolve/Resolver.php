@@ -1235,7 +1235,7 @@ final class Resolver
     private function table(Node $table): void
     {
         $grid = TableGrid::of($table, $this->keepGrids);
-        $grid->deriveSpans();
+        $grid->deriveSpans(true);
         if ($this->keepGrids) {
             $this->tableGrids[spl_object_id($table)] = $grid;
         }

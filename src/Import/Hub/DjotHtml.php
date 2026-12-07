@@ -160,9 +160,7 @@ final class DjotHtml
 
     private static function restore(string $html, Sink $sink, string $sentinel, string $replacement): string
     {
-        foreach ($sink->raw as $index => $raw) {
-            $sink->raw[$index]['value'] = str_replace($sentinel, $replacement, $raw['value']);
-        }
+        $sink->raw->replaceInValues($sentinel, $replacement);
         foreach ($sink->djotNotePositions as $index => $position) {
             $sink->djotNotePositions[$index]['key'] = str_replace($sentinel, $replacement, $position['key']);
         }

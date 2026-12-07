@@ -81,6 +81,24 @@ trait ParseSessionLines
      *
      * @return void
      */
+
+    /**
+     * Reads one line under the ordinary rules, or with the virtual prefix of an open attachment region.
+     */
+    private function feed(int $ls, int $le): void
+    {
+        if ($this->region !== null) {
+            $this->regionLine($ls, $le);
+
+            return;
+        }
+        if ($ls === $le && ($this->leaf === null || !isset(self::OPAQUE[$this->leaf->kind]))) {
+            $this->emptyLine();
+        } else {
+            $this->line($ls, $le);
+        }
+    }
+
     private function line(int $ls, int $le): void
     {
         $this->markerAt = -1;
@@ -137,7 +155,7 @@ trait ParseSessionLines
         $le = $this->le;
         $s = $this->source;
         if (
-            $j === $ls && $s[$j] === '-' && !$forced && ($leaf === null || $leaf->kind !== Frame::PARAGRAPH)
+            $j === $ls && !$this->virtual && $s[$j] === '-' && !$forced && ($leaf === null || $leaf->kind !== Frame::PARAGRAPH)
             && LineShapes::typedFrontmatter($s, $j, $le) !== null && $this->listsOnly($owner)
         ) {
             // C2-B-232: with no paragraph open, a column-0 typed opener ends the containers it does not
@@ -156,6 +174,11 @@ trait ParseSessionLines
             return;
         }
         $ch = $s[$j];
+        if ($this->virtual && $leaf === null && $this->opensBesideTarget($owner, $j)) {
+            $this->endRegion($this->ls, $this->le);
+
+            return;
+        }
         if (($ch === '-' || $ch === '*') && ($leaf === null || $leaf->kind === Frame::PARAGRAPH) && $this->siblingItem($owner, $j, $c)) {
             $this->blank = 0;
 
@@ -163,6 +186,11 @@ trait ParseSessionLines
         }
         if ($leaf !== null && $this->continues($leaf, $owner, $top, $j, $c)) {
             $this->blank = 0;
+
+            return;
+        }
+        if ($this->virtual && $this->opensBesideTarget($owner, $j)) {
+            $this->endRegion($this->ls, $this->le);
 
             return;
         }
@@ -181,12 +209,22 @@ trait ParseSessionLines
     private function readCommentLine(int $owner, bool $forced, int $j): void
     {
         if ($this->regionMarker($j)) {
+            if ($this->virtual && $this->regionMarkerEnds($owner)) {
+                $this->endRegion($this->ls, $this->le);
+
+                return;
+            }
             $this->closeLeaf();
             $this->closeTo($owner);
             $this->emitComment($j, $this->trimEnd($j));
             $this->closed = null;
             $this->closedParent = null;
             $this->blank = 0;
+
+            return;
+        }
+        if ($this->virtual && $this->commentEnds($owner)) {
+            $this->endRegion($this->ls, $this->le);
 
             return;
         }

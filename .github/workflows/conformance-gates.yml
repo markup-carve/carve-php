@@ -28,3 +28,17 @@ jobs:
     uses: markup-carve/carve/.github/workflows/engine-gates.yml@main
     with:
       engine: php
+
+  # A test or guide line named by markup-carve/carve resources/compat/01-assertions/ must not disappear here
+  # without a companion ledger PR in carve; otherwise carve main turns red on its compat-01 check. That check reads
+  # main only, so typed-api pull requests skip it; the typed-api merge into main needs the companion ledger PR.
+  ledger-refs:
+    name: carve 0.1 ledger references resolve
+    if: github.event_name != 'pull_request' || github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: node scripts/check-ledger-refs.mjs --engine carve-php

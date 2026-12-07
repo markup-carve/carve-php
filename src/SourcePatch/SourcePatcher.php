@@ -1,0 +1,182 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\SourcePatch;
+
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Json\TreePatch;
+use MarkupCarve\Carve\Layout\LayoutError;
+use MarkupCarve\Carve\Merge\JsonValue;
+use MarkupCarve\Carve\Writer\CarveWriteError;
+use MarkupCarve\Carve\Writer\Writer;
+
+/**
+ * C2-T-066, C2-T-067, C2-T-069: plan a source patch only after the whole candidate reads back as the target.
+ *
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
+ * @internal
+ */
+final class SourcePatcher
+{
+    public function __construct(
+        private readonly Utf8Units $units = new Utf8Units(),
+        private readonly TreeIdentity $identity = new TreeIdentity(),
+        private readonly PatchApplier $applier = new PatchApplier(),
+        private readonly JsonValue $json = new JsonValue(),
+    ) {
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\SourcePatch\SourceSnapshot $snapshot
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $target
+     * @param \MarkupCarve\Carve\Generated\Options $options `extensions` only.
+     *
+     * @throws \MarkupCarve\Carve\Layout\LayoutError
+     * @throws \MarkupCarve\Carve\Json\TreeError
+     */
+    public function create(SourceSnapshot $snapshot, Document $target, Options $options): SourcePatchResult
+    {
+        $this->checkSnapshot($snapshot, $options);
+        Carve::validateTree($target, $options);
+        $base = $this->encoded($snapshot->tree);
+        $targetTree = $this->encoded($target);
+        if (TreeEquality::equal($base, $targetTree)) {
+            return $this->ready($this->patch($snapshot->source, $target, []));
+        }
+        try {
+            $planner = new SourcePlanner($snapshot->source, $base, $targetTree, $snapshot->layout, $options, $this->identity, $this->units);
+            $edits = $planner->edits();
+        } catch (CarveWriteError $e) {
+            return $this->unresolved($e->diagnostics);
+        }
+        if ($edits === null) {
+            return $this->refused('the changed blocks have no safe source islands');
+        }
+        $patch = $this->patch($snapshot->source, $target, $edits);
+        $applied = $this->applier->apply($snapshot->source, $patch);
+        $readback = $this->encoded(Carve::parseWithLayout($applied, $options)->tree);
+        if (!TreeEquality::equal($this->identity->carried($base, $readback), $targetTree)) {
+            return $this->refused('source edit does not read back as the target tree');
+        }
+
+        return $this->ready($patch);
+    }
+
+    /**
+     * @param string $source
+     * @param \MarkupCarve\Carve\Generated\Options $options `alignTables`, `normalize` and `extensions`.
+     */
+    public function format(string $source, Options $options): SourcePatchResult
+    {
+        try {
+            $formatted = Carve::formatWithDiagnostics($source, $options);
+        } catch (CarveWriteError $e) {
+            return $this->unresolved($e->diagnostics);
+        }
+        if (Writer::refusing($formatted->diagnostics) !== []) {
+            return $this->unresolved($formatted->diagnostics);
+        }
+        $parseOptions = new Options(extensions: $options->extensions);
+        $target = Carve::parseWithLayout($formatted->source, $parseOptions)->tree;
+        if (mb_check_encoding($source, 'UTF-8')) {
+            $edits = (new LineEdits($source, $formatted->source, $this->units))->edits();
+        } else {
+            $edit = $this->units->narrow($source, $formatted->source, 0);
+            $edits = $edit === null ? [] : [$edit];
+        }
+
+        return $this->ready($this->patch($source, $target, $edits), $formatted->diagnostics);
+    }
+
+    /**
+     * @param string $source
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $target
+     * @param array<\MarkupCarve\Carve\SourcePatch\SourceEdit> $edits
+     */
+    private function patch(string $source, Document $target, array $edits): SourcePatch
+    {
+        return new SourcePatch(2, TreePatch::fingerprint($source), strlen($source), Carve::treeFingerprint($target), $edits);
+    }
+
+    /**
+     * @return array<array-key, Json>
+     */
+    private function encoded(Document $tree): array
+    {
+        $decoded = json_decode(Carve::encodeTree($tree), true, 100000, JSON_THROW_ON_ERROR);
+
+        return $this->json->isJson($decoded) && is_array($decoded) ? $decoded : [];
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\SourcePatch\SourceSnapshot $snapshot
+     * @param \MarkupCarve\Carve\Generated\Options $options
+     *
+     * @throws \MarkupCarve\Carve\Layout\LayoutError
+     */
+    private function checkSnapshot(SourceSnapshot $snapshot, Options $options): void
+    {
+        Carve::validateTree($snapshot->tree, $options);
+        $tree = $this->encoded($snapshot->tree);
+        Carve::validateLayout((string)json_encode($snapshot->layout, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $snapshot->tree);
+        $layout = $snapshot->layout;
+        $expected = ($layout['encoding'] ?? null) === 'base64' ? base64_encode($snapshot->source) : $snapshot->source;
+        if (($layout['source'] ?? null) !== $expected) {
+            throw new LayoutError('does not describe the snapshot source', '/source');
+        }
+        $parsed = Carve::parseWithLayout($snapshot->source, $options);
+        if (!TreeEquality::equal($this->encoded($parsed->tree), $this->identity->free($tree)) || $parsed->layout !== $layout) {
+            throw new LayoutError('does not describe the snapshot tree and source', '');
+        }
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\SourcePatch\SourcePatch $patch
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     */
+    private function ready(SourcePatch $patch, array $diagnostics = []): SourcePatchResult
+    {
+        return new SourcePatchResult(SourcePatchStatus::Ready, $patch, $this->converted($diagnostics));
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     */
+    private function unresolved(array $diagnostics): SourcePatchResult
+    {
+        return new SourcePatchResult(SourcePatchStatus::Unresolved, null, $this->converted($diagnostics));
+    }
+
+    private function refused(string $message): SourcePatchResult
+    {
+        return new SourcePatchResult(SourcePatchStatus::Unresolved, null, [new SourcePatchDiagnostic('writer-refused', '', $message)]);
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     *
+     * @return array<\MarkupCarve\Carve\SourcePatch\SourcePatchDiagnostic>
+     */
+    private function converted(array $diagnostics): array
+    {
+        return array_map($this->diagnostic(...), array_values($diagnostics));
+    }
+
+    private function diagnostic(Diagnostic $entry): SourcePatchDiagnostic
+    {
+        $ranged = $entry->startOffset >= 0 && $entry->endOffset >= 0;
+
+        return new SourcePatchDiagnostic(
+            $entry->code,
+            $entry->path ?? '',
+            $entry->message,
+            $ranged ? $entry->startOffset : null,
+            $ranged ? $entry->endOffset : null,
+        );
+    }
+}

@@ -7,11 +7,13 @@ namespace MarkupCarve\Carve\Cli;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
+use MarkupCarve\Carve\Import\Bbcode\BbcodeImporter;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HubImporter;
 use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Merge\JsonValue;
 use MarkupCarve\Carve\OptionError;
 use RuntimeException;
 
@@ -112,11 +114,11 @@ final class ImportCommand
             return self::fail($err, 'usage', $e->getMessage(), 2);
         }
         if ($from === null || count($files) > 1) {
-            return self::fail($err, 'usage', 'import requires --from=markdown|gfm|djot|html and at most one file', 2);
+            return self::fail($err, 'usage', 'import requires --from=markdown|gfm|djot|bbcode|html and at most one file', 2);
         }
         $format = ImportFormat::tryFrom($from);
         if ($format === null) {
-            return self::fail($err, 'usage', 'import requires --from=markdown|gfm|djot|html and at most one file', 2);
+            return self::fail($err, 'usage', 'import requires --from=markdown|gfm|djot|bbcode|html and at most one file', 2);
         }
         if ($directory !== null) {
             if (
@@ -197,6 +199,20 @@ final class ImportCommand
             throw new OptionError('option abbreviations: Markdown or GFM only');
         }
         unset($options['abbreviations']);
+        if ($from === ImportFormat::Bbcode) {
+            // C2-T-076: a BBCode import takes the loss options only.
+            $htmlOnly = array_find(
+                ['rawHtml', 'listTable', 'adapter'],
+                static fn (string $name): bool => ($options[$name] ?? false) !== false,
+            );
+            if ($htmlOnly !== null) {
+                throw new OptionError('option ' . $htmlOnly . ': HTML only');
+            }
+
+            $losses = array_filter(array_intersect_key($options, BbcodeImporter::LOSS_OPTIONS), (new JsonValue())->isJson(...));
+
+            return (new BbcodeImporter())->import($input, $losses, checksTree: false);
+        }
 
         return $from === ImportFormat::Html
             ? HtmlImporter::import($input, $options, checksTree: false)
@@ -314,7 +330,7 @@ final class ImportCommand
      */
     private static function placed(Diagnostic $entry, array $input): bool
     {
-        return $entry->startOffset >= 0 && ($input[0] === 'html' || $entry->sourceLine !== null);
+        return $entry->startOffset >= 0 && ($input[0] === 'html' || $input[0] === 'bbcode' || $entry->sourceLine !== null);
     }
 
     /**

@@ -491,7 +491,7 @@ final class HubImporterTest extends TestCase
 
     public function testRefusesAnUnknownFormatOrOption(): void
     {
-        $refused = [['from' => 'bbcode'], ['from' => 'markdown', 'adapter' => 'word'], ['from' => 'gfm', 'strictLosses' => 'yes']];
+        $refused = [['from' => 'textile'], ['from' => 'markdown', 'adapter' => 'word'], ['from' => 'gfm', 'strictLosses' => 'yes']];
         foreach ($refused as $options) {
             try {
                 Carve::importDocument('a', ...Opts::import($options));

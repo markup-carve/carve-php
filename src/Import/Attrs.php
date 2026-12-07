@@ -172,6 +172,12 @@ final class Attrs
             if ($name === 'data-carve-source-level' && !in_array($name, $omit, true)) {
                 $context->ignoredCarrier($node, $name, 'the element is no heading');
             }
+            if (
+                ($name === 'data-carve-explicit-id' || $name === 'data-carve-generated-id')
+                && !$node->isElement('section') && BlockReader::headingLevel($node) === null
+            ) {
+                $context->ignoredCarrier($node, $name, 'the element is no heading');
+            }
 
             return null;
         }

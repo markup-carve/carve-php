@@ -541,42 +541,30 @@ trait TextContextRules1
         foreach ($owners as $at => [$path, $offset]) {
             $c->tickAt[$path][$offset] = $at;
         }
-        $runs = [];
-        $firsts = [];
-        $escaped = $c->tickForced;
-        $gluedSeen = false;
-        preg_match_all('/`+/', $flat, $matches, PREG_OFFSET_CAPTURE);
-        foreach ($matches[0] as [$run, $at]) {
-            $length = strlen($run);
-            $runs[] = [$at, $length];
-            $owned = Text::ownedTicks($owners, $at, $length);
-            if ($owned !== [] && count($owned) < $length) {
-                // C2-W-125 case six: a tick of text glued behind the closing fence of a verbatim node always takes
-                // the backslash, which ends the fence there. A tick glued before an opening fence is not measured.
-                if (isset($owners[$at]) || array_key_last($owned) !== $at + $length - 1) {
-                    return null;
-                }
-                $escaped[array_key_first($owned)] = true;
-                $gluedSeen = true;
-            }
-            foreach ($owned as $k => [$path]) {
-                if ($k === $at || !isset($owners[$k - 1]) || $path !== $owners[$k - 1][0]) {
-                    $firsts[] = $k;
-                }
-            }
+        $inventory = new TickRunInventory($flat, $owners, $c->tickForced);
+        if (!$inventory->scan()) {
+            return null;
         }
+        $runs = $inventory->runs;
+        $firsts = $inventory->firsts;
+        $escaped = $inventory->escaped;
         // C2-W-088: where the bare text pairs the runs otherwise than the verbatim nodes, its parse holds a code span
         // the tree does not, which reports the kind: every first tick of a text run takes the backslash.
-        if ($gluedSeen && !$c->tickReportedOnly && Text::barePairsOtherwise($flat, $atoms, $shielded)) {
+        if ($inventory->gluedSeen && !$c->tickReportedOnly && Text::barePairsOtherwise($flat, $atoms, $shielded)) {
             $escaped += array_fill_keys($firsts, true);
             $this->tickKindRounds++;
         }
         if (!$c->inLineBlock) {
             $escaped += Text::fenceLineTicks($flat, $owners);
         }
+        $linkTicks = new LinkTickPlan($c, $runs, $owners);
+        $lineEscape = $linkTicks->lineEscape();
+        if ($lineEscape !== null) {
+            $escaped[$lineEscape] = true;
+        }
         $plan = [];
         $fixed = fn (int $at): bool => !isset($owners[$at]);
-        $firsts = $c->tickReportedOnly ? [] : $firsts;
+        $firsts = $c->tickReportedOnly || $linkTicks->reportedOnly() ? [] : $firsts;
         foreach (array_keys($this->tickRounds($runs, $firsts, $escaped, $fixed, $shielded + $tails)) as $at) {
             if (!isset($owners[$at])) {
                 continue;

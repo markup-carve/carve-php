@@ -342,6 +342,9 @@ final class DataModel
         HeapPages::release();
         $holders = $this->lineHolders();
         $this->buildLineRecords($holders);
+        if ($c->needsInlineAttributeFacts) {
+            (new InlineSourceFacts($c))->populate($this->lines);
+        }
         $this->linkLineRecords($holders);
         $this->markTableLines($rows, $pipeTables);
         $needBounds = str_contains($c->source, ':::');
@@ -764,6 +767,7 @@ final class DataModel
                     $item->end,
                     substr($c->source, $item->start, $item->end - $item->start),
                 );
+                $inline->has_attrs = self::field($item->node, 'attrs') !== null;
                 if (isset($c->dataNodeTypes[$type]) || isset($c->dataNodeTypes['*'])) {
                     // The rules that read `node` build it from `nodeSource` on first read (DataRules::field).
                     $inline->nodeSource = $item->node;

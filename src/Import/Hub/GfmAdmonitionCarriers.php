@@ -32,13 +32,13 @@ final class GfmAdmonitionCarriers
 
     /**
      * @param \MarkupCarve\Carve\Import\HtmlNode $root
-     * @param array<array{format: string, value: string}> $raw
+     * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      * @param string $input
      * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $format
      *
      * @return array{fields: array<string, array<string, mixed>>, hasRaw: bool}
      */
-    public static function prepare(HtmlNode $root, array $raw, ImportFormat $format, string $input): array
+    public static function prepare(HtmlNode $root, RawPlaceholders $raw, ImportFormat $format, string $input): array
     {
         if ($format !== ImportFormat::Gfm || !str_contains($input, '<!-- carve:')) {
             return ['fields' => [], 'hasRaw' => true];
@@ -57,7 +57,7 @@ final class GfmAdmonitionCarriers
             foreach ($host->children as $child) {
                 if ($child->isElement()) {
                     $pending[] = $child;
-                } elseif ($child->isComment() && preg_match('/^carve-hub-raw-\d+$/', $child->name) === 1) {
+                } elseif ($child->isComment() && $raw->fromCommentData($child->name) !== null) {
                     $hasRaw = true;
                 }
             }
@@ -69,13 +69,19 @@ final class GfmAdmonitionCarriers
     /**
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      * @param \MarkupCarve\Carve\Import\HtmlNode $host
-     * @param array<array{format: string, value: string}> $raw
+     * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      * @param array<string, array<string, mixed>> $fields
      * @param string $token
      * @param array<string, array<string, mixed>|null> $parsed
      */
-    private static function pairSiblings(array &$nodes, HtmlNode $host, array $raw, array &$fields, string $token, array &$parsed): void
-    {
+    private static function pairSiblings(
+        array &$nodes,
+        HtmlNode $host,
+        RawPlaceholders $raw,
+        array &$fields,
+        string $token,
+        array &$parsed,
+    ): void {
         $elements = self::pairable($nodes, $raw, $parsed);
         if ($elements === []) {
             return;
@@ -124,12 +130,12 @@ final class GfmAdmonitionCarriers
 
     /**
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
-     * @param array<array{format: string, value: string}> $raw
+     * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      * @param array<string, array<string, mixed>|null> $parsed
      *
      * @return array<int, array{element: \MarkupCarve\Carve\Import\HtmlNode, fields: array<string, mixed>}>
      */
-    private static function pairable(array $nodes, array $raw, array &$parsed): array
+    private static function pairable(array $nodes, RawPlaceholders $raw, array &$parsed): array
     {
         $open = [];
         $elements = [];
@@ -181,11 +187,11 @@ final class GfmAdmonitionCarriers
 
     /**
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
-     * @param array<array{format: string, value: string}> $raw
+     * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      *
      * @return array{payload: string, width: int, closer: bool}|null
      */
-    private static function marker(HtmlNode $node, array $raw): ?array
+    private static function marker(HtmlNode $node, RawPlaceholders $raw): ?array
     {
         $payload = self::payload($node, $raw);
         if ($payload === null || preg_match('/^(:{3,})(?: (.*))?$/', $payload, $m) !== 1) {
@@ -197,14 +203,11 @@ final class GfmAdmonitionCarriers
 
     /**
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
-     * @param array<array{format: string, value: string}> $raw
+     * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      */
-    private static function payload(HtmlNode $node, array $raw): ?string
+    private static function payload(HtmlNode $node, RawPlaceholders $raw): ?string
     {
-        if (!$node->isComment() || preg_match('/^carve-hub-raw-(\d+)$/', $node->name, $m) !== 1) {
-            return null;
-        }
-        $kept = $raw[(int)$m[1]] ?? null;
+        $kept = $node->isComment() ? $raw->fromCommentData($node->name) : null;
         if (
             $kept === null || $kept['format'] !== 'html'
             || preg_match('/^[ \t]*<!-- carve: ([^\r\n]*?) -->[ \t]*$/', $kept['value'], $m) !== 1
@@ -255,11 +258,11 @@ final class GfmAdmonitionCarriers
     /**
      * @param array{element: \MarkupCarve\Carve\Import\HtmlNode, fields: array<string, mixed>} $template
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $siblings
-     * @param array<array{format: string, value: string}> $raw
+     * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      * @param array{payload: string, width: int, closer: bool} $marker
      * @param array<string, array<string, mixed>|null> $parsed
      */
-    private static function applyPreludes(array &$template, array &$siblings, array $raw, array $marker, array &$parsed): void
+    private static function applyPreludes(array &$template, array &$siblings, RawPlaceholders $raw, array $marker, array &$parsed): void
     {
         $preludes = [];
         $at = count($siblings) - 1;

@@ -13,9 +13,16 @@ vendor/bin/carve fmt FILE...                canonical form (alias: format)
     --check  --diff  --write|-w  --normalize  --align-tables  --from-ast
 vendor/bin/carve flatten FILE...            the document with its includes expanded, as one source
 vendor/bin/carve migrate-ast FILE...        a stored 1.x AST JSON tree as AST 2.0 JSON
-vendor/bin/carve import --from=html|markdown|gfm|djot [--raw-html] [--math] [--list-table] [--adapter=NAME] FILE...
+vendor/bin/carve import --from=html|markdown|gfm|djot|bbcode [--raw-html] [--math] [--list-table] [--adapter=NAME] FILE...
 vendor/bin/carve import --from gfm --directory SRC --output DST
+vendor/bin/carve merge [--json] BASE OURS THEIRS three-way merge of three files
 ```
+
+`carve merge` merges three source files through `Carve::mergeTree()` (C2-T-065). A clean merge writes canonical
+Carve and exits 0. A conflict exits 1 with `carve[merge-conflict]:` on standard error and no standard output; with
+`--json`, the merged or conflicted result is JSON on standard output. Missing files and bad flags exit 2. The command
+takes no standard input and no `--write`. A first operand `merge` names a file only when that file exists and fewer
+than three operands follow it.
 
 `carve --help` lists every flag, and `carve COMMAND --help` those of one command. Every switch `--NAME` also takes the form `--no-NAME`, which turns it off (`--no-sections`, `--no-smart-typography`,
 `--no-raw-html`); the last of the two wins. Common flags: `--json`, `--includes`/`--no-includes`, `--include-root=DIR`, `--rules=JSON`, `--platforms=JSON`,

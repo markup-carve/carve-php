@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
-use Closure;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Lint\NodeRulesA;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -21,23 +20,11 @@ final class PairScanScalingTest extends TestCase
         $options = ['rules' => ['djot-emphasis-underscore' => 'on']];
         self::assertSame([], Carve::lint($large . "\n", Opts::of($options)));
 
-        $smallTime = self::bestTime(static fn (): array => NodeRulesA::pairRanges($small, '_', 'djot-emphasis-underscore'));
-        $largeTime = self::bestTime(static fn (): array => NodeRulesA::pairRanges($large, '_', 'djot-emphasis-underscore'));
-        self::assertLessThan($smallTime * 7, $largeTime);
-    }
-
-    /**
-     * @param \Closure(): array<mixed> $scan
-     */
-    private static function bestTime(Closure $scan): int
-    {
-        $best = PHP_INT_MAX;
-        for ($trial = 0; $trial < 3; $trial++) {
-            $start = hrtime(true);
-            $scan();
-            $best = min($best, hrtime(true) - $start);
-        }
-
-        return $best;
+        $smallWork = 0;
+        $largeWork = 0;
+        NodeRulesA::pairRanges($small, '_', 'djot-emphasis-underscore', $smallWork);
+        NodeRulesA::pairRanges($large, '_', 'djot-emphasis-underscore', $largeWork);
+        self::assertGreaterThan(0, $smallWork);
+        self::assertLessThanOrEqual($smallWork * 4, $largeWork);
     }
 }

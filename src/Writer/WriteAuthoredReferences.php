@@ -294,7 +294,9 @@ trait WriteAuthoredReferences
         string $path,
     ): string {
         $slice = $this->authoredSlice($authored, $block[0], $block[1]);
-        if (($block[0] === 0 || $authored[$block[0] - 1] === "\n") && preg_match('/\n[ \t>]/', $slice) !== 1) {
+        // A heading keeps its written marker; only its content is taken as authored (carve#7701).
+        $heading = Kinds::name($this->nodeAt($writtenRead, $path)) === 'heading';
+        if (!$heading && ($block[0] === 0 || $authored[$block[0] - 1] === "\n") && preg_match('/\n[ \t>]/', $slice) !== 1) {
             return $slice;
         }
         $authoredRead ??= $this->compare->tree($this->compare->read($authored, $options));

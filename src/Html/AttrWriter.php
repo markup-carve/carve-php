@@ -42,6 +42,7 @@ final class AttrWriter
         'data-carve-ref' => true,
         'data-carve-ref-collapsed' => true,
         'data-carve-ref-shortcut' => true,
+        'data-carve-ref-attrs' => true,
         'data-carve-source-level' => true,
         'data-carve-autolink' => true,
         'data-carve-footnote-label' => true,
@@ -111,8 +112,11 @@ final class AttrWriter
         return $out;
     }
 
+    private readonly AttrValuePolicy $policy;
+
     public function __construct(private Options $o, private RenderLog $log)
     {
+        $this->policy = new AttrValuePolicy();
     }
 
     /**
@@ -345,13 +349,8 @@ final class AttrWriter
      */
     private function dropped(string $lower): bool
     {
-        if (in_array($lower, Tables::URL_DROPPED_ATTRIBUTES['name'], true)) {
+        if ($this->policy->blockedName($lower)) {
             return true;
-        }
-        foreach (Tables::URL_DROPPED_ATTRIBUTES['prefix'] as $prefix) {
-            if (str_starts_with($lower, $prefix)) {
-                return true;
-            }
         }
         // C2-H-116: dropped with roundtrip on or off.
         if (isset(self::RESERVED[$lower])) {
@@ -373,29 +372,13 @@ final class AttrWriter
      */
     public function filterValue(string $lower, string $value): string
     {
-        if (UrlPolicy::authoredValueFails($value)) {
-            return '';
-        }
-        if (isset(Tables::URL_LIST_ATTRIBUTES[$lower])) {
-            $sep = Tables::URL_LIST_ATTRIBUTES[$lower] ? '/[\s,]+/' : '/\s+/';
-            // C2-H-161: one character class run, linear; authored URL list values only.
-            foreach (preg_split($sep, $value, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $token) {
-                if (UrlPolicy::authoredValueFails($token)) {
-                    return '';
-                }
-                if (!UrlPolicy::passes($token, $this->o)) {
-                    // C2-H-161 applies the policy of C2-H-160, which reports the failed destination.
-                    $this->log->loss('destination-denied', 'error');
-
-                    return '';
-                }
-            }
-        }
-        if ($lower === 'style' && self::styleFails($value)) {
-            return '';
+        $verdict = $this->policy->verdict($lower, $value, $this->o);
+        if ($verdict === AttrValuePolicy::DENIED) {
+            // C2-H-161 applies the policy of C2-H-160, which reports the failed destination.
+            $this->log->loss('destination-denied', 'error');
         }
 
-        return $value;
+        return $verdict === AttrValuePolicy::KEPT ? $value : '';
     }
 
     /**

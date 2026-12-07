@@ -1,0 +1,262 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Conformance;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Import\HtmlImporter;
+use MarkupCarve\Carve\Import\HtmlParser;
+use MarkupCarve\Carve\Import\ImportInputError;
+use MarkupCarve\Carve\Import\ImportLimitError;
+use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\RenderError;
+use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Throwable;
+
+/**
+ * Shared import fixtures at the pinned spec commit. A known failure must keep failing until its cause is fixed.
+ *
+ * @phpstan-type JsonValue null|bool|int|float|string|array<string, JsonValue>|list<JsonValue>
+ */
+final class ImportFixturesTest extends TestCase
+{
+    /**
+     * Cases whose malformed input only the HTML5 parser (`Dom\HTMLDocument`, PHP 8.4) recovers as the fixture expects.
+     *
+     * @var array<string, true>
+     */
+    public const HTML5_PARSER = [
+        'test-html-23a2a755e6' => true,
+        'test-html-25b0fcc313' => true,
+        'test-html-3fca90befe' => true,
+        'test-html-47661dcf7e' => true,
+        'test-html-5e38168e5e' => true,
+        'test-html-706b38c8da' => true,
+        'test-html-7fc282e811' => true,
+        'test-html-8d92c11bd8' => true,
+        'test-html-9b4a1199cd' => true,
+        'test-html-a79a33640f' => true,
+        'test-html-ce2afc9af9' => true,
+    ];
+
+    /**
+     * Known failures that exhaust memory, so they cannot run in the suite.
+     *
+     * @var array<string, string>
+     */
+    public const CRASHES = [];
+
+    /**
+     * Expected results a ruling corrected after the pinned spec commit (markup-carve/carve#7764), until the pin moves.
+     *
+     * @var array<string, array<string, mixed>>
+     */
+    public const CORRECTED = [
+        'test-commonmark-b60e13ef95' => [
+            'tree' => [
+                'astVersion' => '2.0',
+                'type' => 'document',
+                'children' => [
+                    [
+                        'type' => 'paragraph',
+                        'children' => [
+                            ['type' => 'text', 'value' => 'x '],
+                            ['type' => 'raw_inline', 'format' => 'html', 'value' => '<!--carve-hub-raw-0-->'],
+                        ],
+                    ],
+                    ['type' => 'raw_block', 'format' => 'html', 'value' => "<div>y</div>\n"],
+                ],
+            ],
+            'carve' => "x `<!--carve-hub-raw-0-->`{=html}\n\n```=html\n<div>y</div>\n```\n",
+            'losses' => [],
+        ],
+    ];
+
+    /**
+     * @return array<string, array{0: array<string, JsonValue>, 1: string}>
+     */
+    public static function cases(): array
+    {
+        $out = [];
+        $manifest = Corpus::file('conformance/import/manifest.json');
+        foreach ($manifest['formats'] as $format => $entry) {
+            $from = $entry['from'] ?? $format;
+            foreach ($entry['files'] as $file) {
+                $data = Corpus::file('conformance/import/' . $file);
+                foreach ($data['cases'] as $case) {
+                    if (isset(self::CRASHES[$case['id']])) {
+                        continue;
+                    }
+                    $out[$case['id']] = [$case, $from];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<string, JsonValue> $case
+     * @param string $from
+     */
+    #[DataProvider('cases')]
+    public function testFixture(array $case, string $from): void
+    {
+        if (isset(self::HTML5_PARSER[$case['id']]) && !HtmlParser::html5()) {
+            $this->markTestSkipped('the libxml parser recovers this input differently');
+        }
+        $mismatches = $this->mismatches($case, $from);
+        $html5Only = in_array($case['id'], ['ticket-carve-7681', 'ticket-carve-7683'], true);
+        if (isset(ImportFixtureKnownFails::BY_FORMAT[$case['format']][$case['id']]) && (!$html5Only || !HtmlParser::html5())) {
+            $this->assertNotSame([], $mismatches, $case['id'] . ' passes now: remove its expected failure');
+
+            return;
+        }
+        $this->assertSame([], $mismatches, $case['id'] . ': ' . json_encode($mismatches));
+    }
+
+    public function testKnownFailuresBelongToThePinnedManifest(): void
+    {
+        $manifest = Corpus::file('conformance/import/manifest.json');
+        $this->assertSame([], array_diff(array_keys(ImportFixtureKnownFails::BY_FORMAT), array_keys($manifest['formats'])));
+        $cases = self::cases();
+        foreach ($manifest['formats'] as $format => $entry) {
+            $known = array_keys(ImportFixtureKnownFails::BY_FORMAT[$format] ?? []);
+            $this->assertSame([], array_diff($known, $entry['expectedFails']['php']), $format);
+            $this->assertSame([], array_diff($known, array_keys($cases)), $format);
+        }
+    }
+
+    /**
+     * @param array<string, JsonValue> $case
+     * @param string $from
+     *
+     * @return array<string>
+     */
+    private function mismatches(array $case, string $from): array
+    {
+        $expected = self::CORRECTED[$case['id']] ?? $case['expected'];
+        $input = self::input($case);
+        try {
+            $result = $from === 'html'
+                ? HtmlImporter::refuseStrictLosses(HtmlImporter::import($input, $case['options']), $case['options'])
+                : Carve::importDocument($input, ...Opts::import(['from' => $from] + $case['options']));
+        } catch (Throwable $error) {
+            return $this->refusalMismatches($expected, $error);
+        }
+        if (isset($expected['refusal'])) {
+            return ['expected refusal ' . $expected['refusal']];
+        }
+        $out = [];
+        if (isset($expected['tree'])) {
+            $tree = Corpus::withoutPositions($result->document);
+            foreach (['srcByteLength', 'extensions', 'data'] as $field) {
+                if (!array_key_exists($field, $expected['tree'])) {
+                    unset($tree[$field]);
+                }
+            }
+            if (Corpus::sorted($expected['tree']) !== Corpus::sorted($tree)) {
+                $out[] = 'tree differs: got ' . json_encode($tree);
+            }
+        }
+        if (isset($expected['carve']) && $expected['carve'] !== $result->source) {
+            $out[] = 'carve differs: got ' . json_encode($result->source);
+        }
+
+        return [...$out, ...$this->lossMismatches($expected, $result->diagnostics)];
+    }
+
+    /**
+     * `inputParts` carries an input too large to inline: each part's text repeated, in order.
+     *
+     * @param array<string, JsonValue> $case
+     */
+    private static function input(array $case): string
+    {
+        if (!isset($case['inputParts'])) {
+            return $case['input'];
+        }
+
+        return implode('', array_map(static fn (array $part): string => str_repeat($part['text'], $part['repeat']), $case['inputParts']));
+    }
+
+    /**
+     * @param array<string, JsonValue> $expected
+     * @param \Throwable $error
+     *
+     * @return array<string>
+     */
+    private function refusalMismatches(array $expected, Throwable $error): array
+    {
+        $classes = [
+            'import-input-invalid' => ImportInputError::class,
+            'import-limit' => ImportLimitError::class,
+            'option-invalid' => OptionError::class,
+            'render-loss' => RenderError::class,
+        ];
+        $class = $classes[$expected['refusal'] ?? ''] ?? null;
+        if ($class !== null && $error instanceof $class) {
+            return $error instanceof RenderError && isset($expected['losses'])
+                ? $this->lossMismatches($expected, $error->diagnostics)
+                : [];
+        }
+
+        return ['threw ' . $error::class . ': ' . $error->getMessage()];
+    }
+
+    /**
+     * @param array<string, JsonValue> $expected
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $actual
+     *
+     * @return array<string>
+     */
+    private function lossMismatches(array $expected, array $actual): array
+    {
+        $actual = array_values(array_filter($actual, static fn (Diagnostic $d): bool => $d->channel !== 'import-assessment'));
+        $used = [];
+        $out = [];
+        foreach ($expected['losses'] as $loss) {
+            $found = false;
+            foreach ($actual as $index => $diagnostic) {
+                if (!isset($used[$index]) && $this->lossMatches($loss, $diagnostic)) {
+                    $used[$index] = true;
+                    $found = true;
+
+                    break;
+                }
+            }
+            if (!$found) {
+                $out[] = 'missing loss ' . json_encode($loss);
+            }
+        }
+        if (($expected['lossesComplete'] ?? false) && count($used) !== count($actual)) {
+            $out[] = 'extra losses: ' . json_encode(array_map(static fn (Diagnostic $d): array => $d->toArray(), $actual));
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array{code: string, path?: string, range?: array{startOffset: int, endOffset: int}} $loss
+     * @param \MarkupCarve\Carve\Diagnostics\Diagnostic $diagnostic
+     */
+    private function lossMatches(array $loss, Diagnostic $diagnostic): bool
+    {
+        if ($loss['code'] !== $diagnostic->code) {
+            return false;
+        }
+        if (isset($loss['path']) && $loss['path'] !== $diagnostic->path) {
+            return false;
+        }
+
+        return !isset($loss['range']) || $loss['range'] === [
+            'startOffset' => $diagnostic->startOffset,
+            'endOffset' => $diagnostic->endOffset,
+        ];
+    }
+}

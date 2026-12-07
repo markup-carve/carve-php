@@ -59,7 +59,13 @@ trait ParseSessionContainers
         $this->stripI = -1;
         // The end of the space run at the line position, kept across containers so deep nesting reads it once.
         $spaces = -1;
-        for ($k = 1; $k < $n; $k++) {
+        $from = 1;
+        if ($this->virtual && $this->region !== null) {
+            $owner = $from = $this->region->host;
+            $from++;
+            $this->virtualPrefix();
+        }
+        for ($k = $from; $k < $n; $k++) {
             $f = $this->stack[$k];
             $kind = $f->kind;
             if ($kind === Frame::LIST || $kind === Frame::DLIST) {

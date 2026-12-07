@@ -109,9 +109,12 @@ final readonly class TypedParse
                 scope: $scope,
                 symbols: $this->options->symbols,
             );
-            (new BlockParser($sink))->parse($source);
+            $parser = new BlockParser($sink);
+            $parser->parse($source);
             $doc = $sink->root;
             assert($doc !== null);
+            (new PlusEventStore())->remember($doc, $parser->plusEvents);
+            unset($parser);
             // A use reads `{{`, as an include does.
             $snippets = $sink->hasSnippetDefinition || str_contains($source, '{{');
             $entries = array_map(

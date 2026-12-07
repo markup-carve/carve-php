@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Html;
+
+use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Options;
+
+/**
+ * The name and value tests the attribute writer applies to authored attributes (C2-H-116, C2-H-161, C2-H-162).
+ *
+ * @internal
+ */
+final class AttrValuePolicy
+{
+    /**
+     * The value verdicts of `verdict()`: written, blanked, or blanked as a denied destination.
+     *
+     * @var int
+     */
+    public const KEPT = 0;
+
+    /**
+     * @var int
+     */
+    public const BLANKED = 1;
+
+    /**
+     * @var int
+     */
+    public const DENIED = 2;
+
+    /**
+     * Whether the writer blanks an authored value: under the URL policy of `$o`, or without one only by the default tests.
+     *
+     * @param string $lower
+     * @param string $value
+     * @param \MarkupCarve\Carve\Options|null $o
+     *
+     * @return bool
+     */
+    public function blanksValue(string $lower, string $value, ?Options $o = null): bool
+    {
+        return $this->verdict($lower, $value, $o) !== self::KEPT;
+    }
+
+    /**
+     * C2-H-161, C2-H-116: an authored name the writer never writes, whatever its value.
+     *
+     * @param string $lower
+     *
+     * @return bool
+     */
+    public function omitsName(string $lower): bool
+    {
+        return $this->blockedName($lower) || isset(AttrWriter::RESERVED[$lower]);
+    }
+
+    public function blockedName(string $lower): bool
+    {
+        if (in_array($lower, Tables::URL_DROPPED_ATTRIBUTES['name'], true)) {
+            return true;
+        }
+        foreach (Tables::URL_DROPPED_ATTRIBUTES['prefix'] as $prefix) {
+            if (str_starts_with($lower, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function verdict(string $lower, string $value, ?Options $o): int
+    {
+        if (UrlPolicy::authoredValueFails($value)) {
+            return self::BLANKED;
+        }
+        if (isset(Tables::URL_LIST_ATTRIBUTES[$lower])) {
+            $sep = Tables::URL_LIST_ATTRIBUTES[$lower] ? '/[\s,]+/' : '/\s+/';
+            // C2-H-161: one character class run, linear; authored URL list values only.
+            foreach (preg_split($sep, $value, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $token) {
+                if (UrlPolicy::authoredValueFails($token)) {
+                    return self::BLANKED;
+                }
+                if ($o !== null && !UrlPolicy::passes($token, $o)) {
+                    return self::DENIED;
+                }
+            }
+        }
+
+        return $lower === 'style' && AttrWriter::styleFails($value) ? self::BLANKED : self::KEPT;
+    }
+}

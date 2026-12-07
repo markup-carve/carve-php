@@ -14,4 +14,5 @@ enum ImportFormat: string
     case Markdown = 'markdown';
     case Gfm = 'gfm';
     case Djot = 'djot';
+    case Bbcode = 'bbcode';
 }

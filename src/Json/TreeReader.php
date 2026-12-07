@@ -8,6 +8,7 @@ use JsonException;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Merge\SemanticTree;
 use MarkupCarve\Carve\Node;
 use stdClass;
 
@@ -412,10 +413,12 @@ final class TreeReader
         $annotationIds = [];
         $acceptedTabs = [];
         $resourceReferences = 0;
+        $headers = new HeaderReferences();
         while ($nodes !== []) {
             [$node, $path, $blocks, $inlines, $qualified, $unqualified] = self::popFrame($nodes, $paths, $counters);
             self::checkNode($node, $path, $declared);
             self::checkBounds($node, $path, $resourceReferences);
+            $headers->add($node, $path);
             self::checkAnnotationIds($node, $path, $annotationIds);
             $type = is_string($node->type ?? null) ? $node->type : '';
             if ($standardTabs) {
@@ -449,6 +452,7 @@ final class TreeReader
             }
             self::pushNodes($node, $path, [$blocks, $inlines, $qualified, $unqualified], $nodes, $paths, $counters);
         }
+        $headers->check();
     }
 
     /**
@@ -754,7 +758,7 @@ final class TreeReader
         } elseif ($type === 'table') {
             self::groupOrder($node, $path);
         } elseif (in_array($type, ['table_head', 'table_body', 'table_foot'], true)) {
-            self::rowspans($node, $path);
+            (new TableSpanCheck())->check($node, $path);
         } elseif ($type === 'autolink' && isset($node->text) && $node->text === ($node->href ?? null)) {
             // C2-A-058: a default has one encoding.
             throw new TreeError('autolink-default-text', $path . '/text');
@@ -841,19 +845,6 @@ final class TreeReader
             $mode = $child instanceof stdClass && ($child->type ?? null) === 'snippet_use' ? $child->mode ?? null : false;
             if ($mode !== false && $mode !== ($blocks ? 'block' : 'inline')) {
                 throw new TreeError('snippet-use-mode-mismatch', $path . '/' . $i . '/mode');
-            }
-        }
-    }
-
-    private static function rowspans(stdClass $group, string $path): void
-    {
-        $rows = $group->children ?? [];
-        $count = count($rows);
-        foreach ($rows as $r => $row) {
-            foreach ($row->children ?? [] as $c => $cell) {
-                if (($cell->rowspan ?? 1) > $count - $r) {
-                    throw new TreeError('table-rowspan-group', $path . '/children/' . $r . '/children/' . $c);
-                }
             }
         }
     }
@@ -1031,7 +1022,7 @@ final class TreeReader
         while ($stack !== []) {
             [$value, $path] = array_pop($stack);
             if ($value instanceof stdClass) {
-                if (isset($value->type) && is_string($value->type)) {
+                if (isset($value->type) && is_string($value->type) && (new SemanticTree())->isNode($value->type)) {
                     throw new TreeError($reason, $path);
                 }
                 $value = get_object_vars($value);

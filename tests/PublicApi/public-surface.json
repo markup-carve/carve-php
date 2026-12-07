@@ -4295,22 +4295,29 @@
         "backing": null,
         "constants": [
             "const NODE_TYPES = {\"block\":[\"frontmatter\",\"admonition\",\"block_extension\",\"block_quote\",\"code_block\",\"comment\",\"definition_list\",\"directive\",\"div\",\"figure_group\",\"heading\",\"include\",\"leaf_extension\",\"line_block\",\"list\",\"paragraph\",\"raw_block\",\"section\",\"snippet_use\",\"table\",\"thematic_break\",\"footnote\",\"link_reference_definition\",\"abbreviation_def\",\"snippet_definition\",\"citation_definition\"],\"inline\":[\"abbreviation\",\"autolink\",\"caption_number\",\"citation_group\",\"code\",\"comment\",\"critic_comment\",\"delete\",\"emphasis\",\"footnote_ref\",\"hard_break\",\"highlight\",\"image\",\"inline_extension\",\"inline_footnote\",\"insert\",\"link\",\"literal_inline\",\"math\",\"mention\",\"non_breaking_space\",\"raw_inline\",\"ruby\",\"small_caps\",\"smart_punctuation\",\"snippet_use\",\"soft_break\",\"span\",\"strike\",\"strong\",\"subscript\",\"superscript\",\"symbol\",\"tag\",\"text\",\"underline\",\"xref\"]}",
-            "const SPEC_VERSION = {\"version\":\"0.2\",\"commit\":\"a37b640d82f6c969dcd328216a08f867a0b02314\"}"
+            "const SPEC_VERSION = {\"version\":\"0.2\",\"commit\":\"cfa4c34de47fff409f003b683f9432e86ad856d9\"}"
         ],
         "methods": [
             "static applyPatch(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, array $patch, ?string $fingerprint = NULL, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\Ast\\Generated\\Document",
+            "static applyReversibleTreePatch(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, MarkupCarve\\Carve\\ReversiblePatch\\ReversibleTreePatch $patch, MarkupCarve\\Carve\\ReversiblePatch\\PatchDirection $direction, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\Ast\\Generated\\Document",
+            "static applySourcePatch(string $source, MarkupCarve\\Carve\\SourcePatch\\SourcePatch $patch): string",
+            "static assessTablePreservation(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, MarkupCarve\\Carve\\Preservation\\TableTarget $target, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Preservation\\TablePreservationOptions $run = NULL): MarkupCarve\\Carve\\Preservation\\TablePreservationReport",
             "static createEditorSession(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Ast\\Generated\\Document $priorTree = NULL): MarkupCarve\\Carve\\Ast\\EditorSession",
+            "static createReversibleTreePatch(MarkupCarve\\Carve\\Ast\\Generated\\Document $before, MarkupCarve\\Carve\\Ast\\Generated\\Document $after, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\ReversiblePatch\\ReversibleTreePatch",
+            "static createSourcePatch(MarkupCarve\\Carve\\SourcePatch\\SourceSnapshot $snapshot, MarkupCarve\\Carve\\Ast\\Generated\\Document $targetTree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\SourcePatch\\SourcePatchResult",
             "static decodeTree(string $json, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?array $annotations = NULL): MarkupCarve\\Carve\\Ast\\Generated\\Document",
             "static diffTree(MarkupCarve\\Carve\\Ast\\Generated\\Document $a, MarkupCarve\\Carve\\Ast\\Generated\\Document $b): array",
             "static encodeEnvelope(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree): string",
             "static encodeTree(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree): string",
             "static format(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?array $layout = NULL): string",
+            "static formatSourcePatch(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\SourcePatch\\SourcePatchResult",
             "static formatWithDiagnostics(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?array $layout = NULL): MarkupCarve\\Carve\\Writer\\WriteResult",
             "static headingId(string $text, MarkupCarve\\Carve\\Generated\\Option\\HeadingIds $mode = MarkupCarve\\Carve\\Generated\\Option\\HeadingIds::KeepCase): ?string",
             "static importDocument(string $input, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpImport $host = NULL): MarkupCarve\\Carve\\Import\\ImportResult",
             "static importHtml(string $html, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpImport $host = NULL): MarkupCarve\\Carve\\Import\\ImportResult",
             "static includeDependencies(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): array",
             "static lint(MarkupCarve\\Carve\\PreparedLint|string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): array",
+            "static mergeTree(MarkupCarve\\Carve\\Ast\\Generated\\Document $base, MarkupCarve\\Carve\\Ast\\Generated\\Document $ours, MarkupCarve\\Carve\\Ast\\Generated\\Document $theirs, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\Merge\\MergeResult",
             "static migrateTree(string $json, ?string $source = NULL): array",
             "static parse(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, bool $positions = true): MarkupCarve\\Carve\\Ast\\Generated\\Document",
             "static parseWithDiagnostics(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, bool $positions = true): MarkupCarve\\Carve\\ParseResult",
@@ -4323,9 +4330,11 @@
             "static renderView(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\RenderView",
             "static renderWithDiagnostics(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\RenderResult",
             "static renderWithDocumentTransforms(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, array $transforms, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\RenderResult",
+            "static renderWithTablePreservation(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $sourceOrTree, MarkupCarve\\Carve\\Preservation\\TableTarget $target, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Preservation\\TablePreservationOptions $run = NULL): MarkupCarve\\Carve\\Preservation\\TablePreservationOutput",
             "static safeCodeFence(string $content, string $marker = '`'): string",
             "static selectIncludeRegion(string $source, string $name, string $mode): array",
             "static sourceFingerprint(string $source): string",
+            "static summarizeTreeChanges(MarkupCarve\\Carve\\Ast\\Generated\\Document $before, MarkupCarve\\Carve\\Ast\\Generated\\Document $after, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): array",
             "static supportsIncrementalParagraphReuse(): bool",
             "static tableGrid(MarkupCarve\\Carve\\Ast\\Node $table): array",
             "static toHtml(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): string",
@@ -5267,6 +5276,7 @@
         "traits": [],
         "backing": "string",
         "constants": [
+            "case Bbcode = \"bbcode\"",
             "case Djot = \"djot\"",
             "case Gfm = \"gfm\"",
             "case Html = \"html\"",
@@ -5668,6 +5678,25 @@
             "readonly string $idPrefix"
         ]
     },
+    "MarkupCarve\\Carve\\Import\\Bbcode\\BbcodeInputTooLargeError": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": "MarkupCarve\\Carve\\Import\\ImportInputError",
+        "interfaces": [
+            "MarkupCarve\\Carve\\CarveException",
+            "Stringable",
+            "Throwable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(int $length)"
+        ],
+        "properties": []
+    },
     "MarkupCarve\\Carve\\Import\\ImportInputError": {
         "kind": "class",
         "modifiers": [],
@@ -5867,6 +5896,124 @@
             "readonly string $reason"
         ]
     },
+    "MarkupCarve\\Carve\\Merge\\ConflictReason": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case BothChanged = \"both-changed\"",
+            "case ConcurrentSequenceEdit = \"concurrent-sequence-edit\"",
+            "case DeleteEdit = \"delete-edit\"",
+            "case IdentityCollision = \"identity-collision\"",
+            "case ResultInvalid = \"result-invalid\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\Merge\\MergeConflict": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "JsonSerializable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $path, MarkupCarve\\Carve\\Merge\\ConflictReason $reason, ?string $baseNodeId = NULL, ?string $oursPath = NULL, ?string $theirsPath = NULL)",
+            "jsonSerialize(): array"
+        ],
+        "properties": [
+            "readonly ?string $baseNodeId",
+            "readonly ?string $oursPath",
+            "readonly ?string $theirsPath",
+            "readonly MarkupCarve\\Carve\\Merge\\ConflictReason $reason",
+            "readonly string $path"
+        ]
+    },
+    "MarkupCarve\\Carve\\Merge\\MergeError": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": "UnexpectedValueException",
+        "interfaces": [
+            "MarkupCarve\\Carve\\CarveException",
+            "Stringable",
+            "Throwable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Merge\\MergeResult": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "JsonSerializable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(?MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, array $conflicts = array (\n))",
+            "jsonSerialize(): array"
+        ],
+        "properties": [
+            "readonly ?MarkupCarve\\Carve\\Ast\\Generated\\Document $tree",
+            "readonly MarkupCarve\\Carve\\Merge\\MergeStatus $status",
+            "readonly array $conflicts"
+        ]
+    },
+    "MarkupCarve\\Carve\\Merge\\MergeStatus": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Conflicted = \"conflicted\"",
+            "case Merged = \"merged\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
     "MarkupCarve\\Carve\\OptionError": {
         "kind": "class",
         "modifiers": [
@@ -6003,6 +6150,207 @@
             "readonly string $source"
         ]
     },
+    "MarkupCarve\\Carve\\Preservation\\CarvePreservationError": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": "RuntimeException",
+        "interfaces": [
+            "MarkupCarve\\Carve\\CarveException",
+            "Stringable",
+            "Throwable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(MarkupCarve\\Carve\\Preservation\\TablePreservationReport $report)"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\Preservation\\TablePreservationReport $report"
+        ]
+    },
+    "MarkupCarve\\Carve\\Preservation\\TableField": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Attributes = \"attributes\"",
+            "case CaptionAssociation = \"caption-association\"",
+            "case CaptionShort = \"caption-short\"",
+            "case CellAlignment = \"cell-alignment\"",
+            "case CellBlocks = \"cell-blocks\"",
+            "case CellSpan = \"cell-span\"",
+            "case ColumnWidth = \"column-width\"",
+            "case GroupPartition = \"group-partition\"",
+            "case HeaderAssociation = \"header-association\"",
+            "case HeaderRole = \"header-role\"",
+            "case RowOrder = \"row-order\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\Preservation\\TableFinding": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [
+            "const CODE = \"table-field-degraded\""
+        ],
+        "methods": [
+            "__construct(string $path, MarkupCarve\\Carve\\Preservation\\TableField $field, MarkupCarve\\Carve\\Preservation\\TableReason $reason)",
+            "toArray(): array"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\Preservation\\TableField $field",
+            "readonly MarkupCarve\\Carve\\Preservation\\TableReason $reason",
+            "readonly string $path"
+        ]
+    },
+    "MarkupCarve\\Carve\\Preservation\\TablePreservationOptions": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(int $maxDiagnostics = 100, bool $strictPreservation = false, ?bool $useColors = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $render = NULL)",
+            "toArray(): array"
+        ],
+        "properties": [
+            "readonly ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $render",
+            "readonly ?bool $useColors",
+            "readonly bool $strictPreservation",
+            "readonly int $maxDiagnostics"
+        ]
+    },
+    "MarkupCarve\\Carve\\Preservation\\TablePreservationOutput": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $output, array $diagnostics, MarkupCarve\\Carve\\Preservation\\TablePreservationReport $preservation)"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\Preservation\\TablePreservationReport $preservation",
+            "readonly array $diagnostics",
+            "readonly string $output"
+        ]
+    },
+    "MarkupCarve\\Carve\\Preservation\\TablePreservationReport": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [
+            "const ASSESSMENT = \"table-structure-v2\"",
+            "const UNCHECKED = [\"non-table-semantics\",\"assets\",\"renderer-extensions\",\"host-processing\"]"
+        ],
+        "methods": [
+            "__construct(MarkupCarve\\Carve\\Preservation\\TableTarget $target, array $diagnostics, int $totalDiagnostics, int $maxDiagnostics)",
+            "checked(): array",
+            "toArray(): array"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\Preservation\\TableTarget $target",
+            "readonly array $diagnostics",
+            "readonly bool $complete",
+            "readonly bool $truncated",
+            "readonly int $maxDiagnostics",
+            "readonly int $totalDiagnostics"
+        ]
+    },
+    "MarkupCarve\\Carve\\Preservation\\TableReason": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Conditional = \"conditional\"",
+            "case Flattened = \"flattened\"",
+            "case Omitted = \"omitted\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\Preservation\\TableTarget": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Ansi = \"ansi\"",
+            "case Html = \"html\"",
+            "case Markdown = \"markdown\"",
+            "case Plain = \"plain\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
     "MarkupCarve\\Carve\\ProseMirror\\ProseMirrorRenderer": {
         "kind": "class",
         "modifiers": [
@@ -6103,6 +6451,359 @@
         ],
         "properties": [
             "readonly string $json"
+        ]
+    },
+    "MarkupCarve\\Carve\\ReversiblePatch\\CarveReversiblePatchError": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": "UnexpectedValueException",
+        "interfaces": [
+            "MarkupCarve\\Carve\\CarveException",
+            "Stringable",
+            "Throwable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $path, MarkupCarve\\Carve\\ReversiblePatch\\ReversiblePatchReason $reason)"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\ReversiblePatch\\ReversiblePatchReason $reason",
+            "readonly string $path"
+        ]
+    },
+    "MarkupCarve\\Carve\\ReversiblePatch\\PatchDirection": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Forward = \"forward\"",
+            "case Inverse = \"inverse\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\ReversiblePatch\\ReversiblePatchReason": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case InvalidPatch = \"invalid-patch\"",
+            "case ReplayRefused = \"replay-refused\"",
+            "case ResultFingerprintMismatch = \"result-fingerprint-mismatch\"",
+            "case StaleInput = \"stale-input\"",
+            "case UnsupportedVersion = \"unsupported-version\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\ReversiblePatch\\ReversibleTreePatch": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [
+            "JsonSerializable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [
+            "const FINGERPRINT = \"/^sha256:[0-9a-f]{64}$/D\"",
+            "const VERSION = 2"
+        ],
+        "methods": [
+            "__construct(array $forward, array $inverse, string $beforeFingerprint, string $afterFingerprint, int $version = self::VERSION)",
+            "jsonSerialize(): array",
+            "operations(MarkupCarve\\Carve\\ReversiblePatch\\PatchDirection $direction): array",
+            "toArray(): array"
+        ],
+        "properties": [
+            "readonly array $forward",
+            "readonly array $inverse",
+            "readonly int $version",
+            "readonly string $afterFingerprint",
+            "readonly string $beforeFingerprint"
+        ]
+    },
+    "MarkupCarve\\Carve\\ReversiblePatch\\ReversibleTreePatchReader": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct()",
+            "fromArray(array $data): MarkupCarve\\Carve\\ReversiblePatch\\ReversibleTreePatch",
+            "fromJson(string $json): MarkupCarve\\Carve\\ReversiblePatch\\ReversibleTreePatch"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\ReversiblePatch\\TreeChange": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [
+            "JsonSerializable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(MarkupCarve\\Carve\\ReversiblePatch\\TreeChangeKind $kind, string $path, ?string $nodeType = NULL, ?string $beforePath = NULL, ?string $afterPath = NULL, ?string $field = NULL)",
+            "jsonSerialize(): array",
+            "toArray(): array"
+        ],
+        "properties": [
+            "readonly ?string $afterPath",
+            "readonly ?string $beforePath",
+            "readonly ?string $field",
+            "readonly ?string $nodeType",
+            "readonly MarkupCarve\\Carve\\ReversiblePatch\\TreeChangeKind $kind",
+            "readonly string $path"
+        ]
+    },
+    "MarkupCarve\\Carve\\ReversiblePatch\\TreeChangeKind": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Added = \"added\"",
+            "case Changed = \"changed\"",
+            "case Moved = \"moved\"",
+            "case Removed = \"removed\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\SourcePatch\\SourceEdit": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "JsonSerializable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(int $startByte, int $endByte, string $replacement)",
+            "jsonSerialize(): array"
+        ],
+        "properties": [
+            "readonly int $endByte",
+            "readonly int $startByte",
+            "readonly string $replacement"
+        ]
+    },
+    "MarkupCarve\\Carve\\SourcePatch\\SourcePatch": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "JsonSerializable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(int $version, string $sourceFingerprint, int $sourceBytes, string $targetTreeFingerprint, array $edits)",
+            "jsonSerialize(): array"
+        ],
+        "properties": [
+            "readonly array $edits",
+            "readonly int $sourceBytes",
+            "readonly int $version",
+            "readonly string $sourceFingerprint",
+            "readonly string $targetTreeFingerprint"
+        ]
+    },
+    "MarkupCarve\\Carve\\SourcePatch\\SourcePatchDiagnostic": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "JsonSerializable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $code, string $path, string $message, ?int $startByte = NULL, ?int $endByte = NULL)",
+            "jsonSerialize(): array"
+        ],
+        "properties": [
+            "readonly ?int $endByte",
+            "readonly ?int $startByte",
+            "readonly string $code",
+            "readonly string $message",
+            "readonly string $path"
+        ]
+    },
+    "MarkupCarve\\Carve\\SourcePatch\\SourcePatchError": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": "UnexpectedValueException",
+        "interfaces": [
+            "MarkupCarve\\Carve\\CarveException",
+            "Stringable",
+            "Throwable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $path, string $reason)"
+        ],
+        "properties": [
+            "readonly string $path",
+            "readonly string $reason"
+        ]
+    },
+    "MarkupCarve\\Carve\\SourcePatch\\SourcePatchReader": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "read(array $data): MarkupCarve\\Carve\\SourcePatch\\SourcePatch"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\SourcePatch\\SourcePatchResult": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "JsonSerializable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(MarkupCarve\\Carve\\SourcePatch\\SourcePatchStatus $status, ?MarkupCarve\\Carve\\SourcePatch\\SourcePatch $patch, array $diagnostics)",
+            "jsonSerialize(): array"
+        ],
+        "properties": [
+            "readonly ?MarkupCarve\\Carve\\SourcePatch\\SourcePatch $patch",
+            "readonly MarkupCarve\\Carve\\SourcePatch\\SourcePatchStatus $status",
+            "readonly array $diagnostics"
+        ]
+    },
+    "MarkupCarve\\Carve\\SourcePatch\\SourcePatchStatus": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Ready = \"ready\"",
+            "case Unresolved = \"unresolved\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\SourcePatch\\SourceSnapshot": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $source, MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, array $layout)"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\Ast\\Generated\\Document $tree",
+            "readonly array $layout",
+            "readonly string $source"
         ]
     },
     "MarkupCarve\\Carve\\Writer\\CarveWriteError": {

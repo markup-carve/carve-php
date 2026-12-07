@@ -23,6 +23,7 @@ use MarkupCarve\Carve\Import\Hub\MarkdownDialect;
 use MarkupCarve\Carve\Import\Hub\MarkdownHtml;
 use MarkupCarve\Carve\Import\Hub\NoteKeys;
 use MarkupCarve\Carve\Import\Hub\NoteParagraphs;
+use MarkupCarve\Carve\Import\Hub\RawPlaceholders;
 use MarkupCarve\Carve\Import\Hub\Sink;
 use MarkupCarve\Carve\OptionError;
 
@@ -106,7 +107,7 @@ final class HubImporter
         if ($format === ImportFormat::Djot && str_contains($input, "\r")) {
             $input = (string)preg_replace('/\r(?!\n)/', "\n", $input);
         }
-        $sink = new Sink();
+        $sink = new Sink($input);
         $fixups = [];
         $assessments = [];
         $carrierState = ['fields' => [], 'hasRaw' => true, 'lists' => []];
@@ -271,7 +272,7 @@ final class HubImporter
         $comments = $format === ImportFormat::Gfm && !$carriersOnly && str_contains($input, '<!--');
         $children = array_merge(
             $lead,
-            $carriersOnly || ($sink->raw === [] && !$comments)
+            $carriersOnly || ($sink->raw->isEmpty() && !$comments)
                 ? $children : self::restoreRaw($children, $sink->raw, $format === ImportFormat::Gfm),
         );
         if ($comments) {
@@ -405,7 +406,7 @@ final class HubImporter
         [$package, $class] = match ($format) {
             ImportFormat::Markdown, ImportFormat::Gfm => self::COMMONMARK,
             ImportFormat::Djot => self::DJOT,
-            ImportFormat::Html => ['', ''],
+            ImportFormat::Html, ImportFormat::Bbcode => ['', ''],
         };
         if ($class !== '' && !class_exists($class)) {
             throw new ImportInputError($format->value . ' import requires the ' . $package . ' package: composer require ' . $package);
@@ -602,7 +603,7 @@ final class HubImporter
      *
      * @return array<mixed>
      */
-    private static function commentEmptyBodies(array $nodes, array $types): array
+    public static function commentEmptyBodies(array $nodes, array $types = self::EMPTY_BODIES): array
     {
         foreach ($nodes as $i => $node) {
             if (!is_array($node) || !is_array($node['children'] ?? null)) {
@@ -624,12 +625,12 @@ final class HubImporter
      * in a tight list item reaches the tree as inline raw content, and stays inline.
      *
      * @param array<mixed> $nodes
-     * @param array<array{format: string, value: string}> $raw
+     * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      * @param bool $gfm carve#7096: a GFM comment block becomes a Carve comment.
      *
      * @return array<mixed>
      */
-    private static function restoreRaw(array $nodes, array $raw, bool $gfm = false): array
+    private static function restoreRaw(array $nodes, RawPlaceholders $raw, bool $gfm = false): array
     {
         foreach ($nodes as $i => $node) {
             if (!is_array($node)) {
@@ -638,12 +639,8 @@ final class HubImporter
             $value = $node['value'] ?? null;
             $type = $node['type'] ?? null;
             $kept = null;
-            if (
-                ($type === 'raw_block' || $type === 'raw_inline')
-                && is_string($value)
-                && preg_match(Sink::RAW_PLACEHOLDER, $type === 'raw_inline' ? $value . "\n" : $value, $m) === 1
-            ) {
-                $kept = $raw[(int)$m[1]] ?? null;
+            if (($type === 'raw_block' || $type === 'raw_inline') && is_string($value)) {
+                $kept = $raw->fromComment($value, $type === 'raw_block');
             }
             $comment = $gfm ? GfmComments::native($node, $kept) : null;
             if ($comment !== null) {
@@ -668,12 +665,12 @@ final class HubImporter
     /**
      * @param array<mixed> $node
      * @param array<mixed> $children
-     * @param array<array{format: string, value: string}> $raw
+     * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      * @param bool $gfm
      *
      * @return array<mixed>
      */
-    private static function restoredChildren(array $node, array $children, array $raw, bool $gfm): array
+    private static function restoredChildren(array $node, array $children, RawPlaceholders $raw, bool $gfm): array
     {
         $type = $node['type'] ?? null;
         $children = $type === 'list_item' ? self::splitBlockPlaceholders($children, $raw, $gfm) : $children;
@@ -692,12 +689,12 @@ final class HubImporter
      * (CommonMark 4.6) reaches the tree inside the paragraph. Its placeholder splits the paragraph again, as 0.1 wrote it.
      *
      * @param array<mixed> $children
-     * @param array<array{format: string, value: string}> $raw
+     * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      * @param bool $gfm A GFM line comment stays in the paragraph (carve#7096).
      *
      * @return array<mixed>
      */
-    private static function splitBlockPlaceholders(array $children, array $raw, bool $gfm = false): array
+    private static function splitBlockPlaceholders(array $children, RawPlaceholders $raw, bool $gfm = false): array
     {
         $result = [];
         foreach ($children as $child) {
@@ -736,11 +733,11 @@ final class HubImporter
 
     /**
      * @param string $placeholder
-     * @param array<array{format: string, value: string}> $raw
+     * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      */
-    private static function lineComment(string $placeholder, array $raw): bool
+    private static function lineComment(string $placeholder, RawPlaceholders $raw): bool
     {
-        $kept = preg_match(Sink::RAW_PLACEHOLDER, $placeholder, $m) === 1 ? $raw[(int)$m[1]] ?? null : null;
+        $kept = $raw->fromComment($placeholder, true);
 
         return (GfmComments::native(['type' => 'raw_block'], $kept)['form'] ?? null) === 'line';
     }
@@ -749,18 +746,18 @@ final class HubImporter
      * The block placeholder an inline raw node holds, with its line ending.
      *
      * @param mixed $node
-     * @param array<mixed> $raw
+     * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      *
      * @return string|null
      */
-    private static function blockPlaceholder(mixed $node, array $raw): ?string
+    private static function blockPlaceholder(mixed $node, RawPlaceholders $raw): ?string
     {
         if (!is_array($node) || ($node['type'] ?? null) !== 'raw_inline' || !is_string($node['value'] ?? null)) {
             return null;
         }
         $value = $node['value'] . "\n";
 
-        return preg_match(Sink::RAW_PLACEHOLDER, $value, $m) === 1 && isset($raw[(int)$m[1]]) ? $value : null;
+        return $raw->fromComment($value, true) !== null ? $value : null;
     }
 
     /**
@@ -795,7 +792,7 @@ final class HubImporter
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private static function withoutHtmlRanges(array $diagnostics, ImportFormat $format): array
+    public static function withoutHtmlRanges(array $diagnostics, ImportFormat $format): array
     {
         // Djot itself reads a line break in an attribute value as a space.
         $authored = $format !== ImportFormat::Djot;

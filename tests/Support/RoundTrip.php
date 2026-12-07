@@ -210,20 +210,22 @@ final class RoundTrip
     {
         [$uses, $notes, $headings] = self::firstUses($children);
         [$blocks, $defs, $footnotes] = $this->partition($children, $uses, $notes);
-        $merged = [];
+        [$merged, $shared] = [[], []];
         foreach ($defs as $key => $def) {
-            if (isset($def['lang']) || isset($def['dir'])) {
-                unset($defs[$key]['lang'], $defs[$key]['dir']);
-                $this->losses[] = 'gap: lang or dir of a link definition';
+            if (isset($def['dir'])) {
+                unset($defs[$key]['dir'], $def['dir']);
+                $this->losses[] = 'gap: dir of a link definition';
             }
-            if (isset($def['attrs'])) {
-                $merged[$key] = $def['attrs'];
-                unset($defs[$key]['attrs']);
-                $this->losses[] = 'C2-H-195 row 14 attributes of a link definition';
-            }
+            $given = array_intersect_key($def, ['attrs' => true, 'lang' => true]);
             if (self::toHeading((string)$key, $def, $headings)) {
+                // C2-H-225: no definition is rebuilt, so the carrier attributes stay on each use.
+                if ($given !== []) {
+                    $merged[$key] = $given;
+                }
                 unset($defs[$key]);
                 $this->losses[] = 'C2-H-195 row 13 definition to the heading its key finds';
+            } elseif ($given !== []) {
+                $shared[$key] = $given;
             }
         }
         uksort($defs, static fn ($a, $b): int => $uses[$a] <=> $uses[$b]);
@@ -233,7 +235,78 @@ final class RoundTrip
             $this->losses[] = 'C2-H-193 C2-H-194 place of a definition';
         }
 
-        return $merged === [] ? $out : self::mergeAttrs($out, $merged);
+        $out = $merged === [] ? $out : self::mergeAttrs($out, $merged);
+
+        return $shared === [] ? $out : $this->withoutShared($out, $shared);
+    }
+
+    /**
+     * C2-H-195 row 14: an id, a language, a class or a key of a use that its definition also gives comes back on the
+     * definition alone (C2-H-225).
+     *
+     * @param array<mixed> $value
+     * @param array<string, array<string, mixed>> $shared
+     *
+     * @return array<mixed>
+     */
+    private function withoutShared(array $value, array $shared): array
+    {
+        $type = $value['type'] ?? '';
+        if (in_array($type, ['link', 'image'], true) && isset($value['key'], $shared[$value['key']])) {
+            $kept = self::ownOf($value, $shared[$value['key']]);
+            if ($kept !== $value) {
+                $this->losses[] = 'C2-H-195 row 14 attribute a use and its definition both give';
+            }
+            $value = $kept;
+        }
+        foreach ($value as $key => $item) {
+            if (is_array($item)) {
+                $value[$key] = $this->withoutShared($item, $shared);
+            }
+        }
+
+        return $value;
+    }
+
+    /**
+     * @param array<mixed> $use
+     * @param array<string, mixed> $given
+     *
+     * @return array<mixed>
+     */
+    private static function ownOf(array $use, array $given): array
+    {
+        if (isset($given['lang'], $use['lang']) && $use['lang'] === $given['lang']) {
+            unset($use['lang']);
+        }
+        $attrs = $use['attrs'] ?? [];
+        $defined = $given['attrs'] ?? [];
+        if (isset($attrs['id'], $defined['id']) && $attrs['id'] === $defined['id']) {
+            unset($attrs['id']);
+        }
+        $classes = array_values(array_diff($attrs['classes'] ?? [], $defined['classes'] ?? []));
+        unset($attrs['classes']);
+        if ($classes !== []) {
+            $attrs['classes'] = $classes;
+        }
+        $keys = array_values(array_filter($attrs['keyValues'] ?? [], static function (array $pair) use ($defined): bool {
+            foreach ($defined['keyValues'] ?? [] as [$name, $value]) {
+                if (strtolower($name) === strtolower($pair[0]) && $value === $pair[1]) {
+                    return false;
+                }
+            }
+
+            return true;
+        }));
+        unset($attrs['keyValues'], $use['attrs']);
+        if ($keys !== []) {
+            $attrs['keyValues'] = $keys;
+        }
+        if ($attrs !== []) {
+            $use['attrs'] = $attrs;
+        }
+
+        return $use;
     }
 
     /**
@@ -344,7 +417,15 @@ final class RoundTrip
     {
         $type = $value['type'] ?? '';
         if (in_array($type, ['link', 'image'], true) && isset($value['key'], $merged[$value['key']])) {
-            $value['attrs'] = array_merge_recursive($merged[$value['key']], $value['attrs'] ?? []);
+            $given = $merged[$value['key']];
+            $attrs = self::mergedAttrs($given['attrs'] ?? [], $value['attrs'] ?? []);
+            unset($value['attrs']);
+            if ($attrs !== []) {
+                $value['attrs'] = $attrs;
+            }
+            if (!isset($value['lang']) && isset($given['lang'])) {
+                $value['lang'] = $given['lang'];
+            }
         }
         foreach ($value as $key => $item) {
             if (is_array($item)) {
@@ -353,6 +434,29 @@ final class RoundTrip
         }
 
         return $value;
+    }
+
+    /**
+     * C2-H-141: the definition's attributes first, the use's id and keys win, a class both give once (C2-H-009).
+     *
+     * @param array<string, mixed> $defined
+     * @param array<string, mixed> $own
+     *
+     * @return array<string, mixed>
+     */
+    private static function mergedAttrs(array $defined, array $own): array
+    {
+        $names = array_map(static fn (array $pair): string => strtolower($pair[0]), $own['keyValues'] ?? []);
+        $keys = [
+            ...array_filter($defined['keyValues'] ?? [], static fn (array $pair): bool => !in_array(strtolower($pair[0]), $names, true)),
+            ...$own['keyValues'] ?? [],
+        ];
+        $classes = array_values(array_unique([...$defined['classes'] ?? [], ...$own['classes'] ?? []]));
+        $id = $own['id'] ?? $defined['id'] ?? null;
+
+        $attrs = ['id' => $id, 'classes' => $classes, 'keyValues' => array_values($keys)];
+
+        return array_filter($attrs, static fn ($v): bool => $v !== null && $v !== []);
     }
 
     /**

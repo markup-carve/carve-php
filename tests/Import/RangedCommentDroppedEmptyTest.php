@@ -103,4 +103,17 @@ final class RangedCommentDroppedEmptyTest extends TestCase
             $this->assertSame([], $result->codes());
         }
     }
+
+    public function testRangedCommentInsideAnInlineFootnoteImports(): void
+    {
+        // carve-php#6687: probing the empty note reference read the footnote's ranged comment before the walk reached it.
+        $html = '<p><span class="comment-start" data-comment-id="1">n</span><a role="doc-noteref" href="#fn1"></a>'
+            . '<span class="comment-end" data-comment-id="1"></span>y</p><section role="doc-endnotes"><ol>'
+            . '<li id="fn1" data-carve-inline-footnote><p>b <span class="comment-start" data-comment-id="2">m</span>c'
+            . '<span class="comment-end" data-comment-id="2"></span></p></li></ol></section>';
+        $result = Carve::importHtml($html);
+
+        $this->assertSame("{#n#}^[b {#m#}c]y\n", $result->source);
+        $this->assertSame(['import-structure-repaired', 'import-structure-repaired'], $result->codes());
+    }
 }

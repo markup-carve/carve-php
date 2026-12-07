@@ -42,6 +42,15 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static treeFingerprint(Document $tree): string`: The fingerprint of a tree: `sha256:` and the SHA-256 of `encodeTree($tree)`.
 - `static diffTree(Document $a, Document $b): array`: The JSON Patch (RFC 6902) that turns the encoded tree `$a` into the encoded tree `$b`, with RFC 6901 paths. Object values are `stdClass`, as `json_decode()` gives them.
 - `static applyPatch(Document $tree, array $patch, ?string $fingerprint = null, ?Options $options = null): Document`: Applies a JSON Patch to the encoded tree and decodes the result; `$tree` is not changed.
+- `static mergeTree(Document $base, Document $ours, Document $theirs, ?Options $options = null): MergeResult`: C2-T-063: merges two revisions of a common tree; the result holds a tree without positions, or the conflicts.
+- `static createReversibleTreePatch(Document $before, Document $after, ?Options $options = null): ReversibleTreePatch`: C2-T-070: a version 2 patch with the forward and inverse operation lists and the fingerprints of both complete trees; both replays are verified before it is returned. `$options`: `extensions`.
+- `static applyReversibleTreePatch(Document $tree, ReversibleTreePatch $patch, PatchDirection $direction, ?Options $options = null): Document`: C2-T-071, C2-T-072: replays one direction of a reversible patch. The input must have the endpoint fingerprint of that direction and the result must have the other one. `$options`: `extensions`.
+- `static summarizeTreeChanges(Document $before, Document $after, ?Options $options = null): array`: C2-T-073: the semantic changes from `$before` to `$after` in later-tree document order. Positions alone give no record; a move needs a shared `carve.identity` id or an unambiguous structural match. `$options`: `extensions`.
+- `static createSourcePatch(SourceSnapshot $snapshot, Document $targetTree, ?Options $options = null): SourcePatchResult`: C2-T-066, C2-T-067: a version 2 patch from one `parseWithLayout()` snapshot to the target tree, or the diagnostics that refused it. The patch reads back as the target; it is never partial. `$options`: `extensions`.
+- `static applySourcePatch(string $source, SourcePatch $patch): string`: C2-T-068: checks the fingerprint, byte count and edits of a version 2 patch, then applies every edit or none.
+- `static formatSourcePatch(string $source, ?Options $options = null): SourcePatchResult`: C2-T-069: the exact output of `format()` as a source patch, or the writer losses. `$options`: `alignTables`, `normalize` and `extensions`.
+- `static assessTablePreservation(Document $tree, TableTarget $target, ?Options $options = null, ?TablePreservationOptions $run = null): TablePreservationReport`: C2-T-074: which table fields `$target` loses; `$options` are those of the target renderer. The report keeps at most `maxDiagnostics` findings and counts all of them.
+- `static renderWithTablePreservation(Document|string $sourceOrTree, TableTarget $target, ?Options $options = null, ?TablePreservationOptions $run = null): TablePreservationOutput`: C2-T-075: assesses the tree of the source, or the supplied tree, then renders the same input with the target renderer; the output and diagnostics are those of `renderWithDiagnostics()` or the export.
 - `static encodeTree(Document $tree): string`: C2-A-012: the bare tree as JSON.
 - `static encodeEnvelope(Document $tree): string`: C2-A-012, C2-A-013: the tree in its envelope, for a storage or process boundary.
 - `static decodeTree(string $json, ?Options $options = null, ?array $annotations = null): Document`: C2-A-188: reads the JSON of a 2.0 tree or envelope.
@@ -139,6 +148,12 @@ Class. PHP host render switches outside the normative options table.
 Fields: `bool $xhtml`, `bool $stripAuthoredStyle`.
 
 - `toArray(): array`
+
+### `MarkupCarve\Carve\Preservation\TablePreservationOptions`
+
+Class. The switches of a table preservation run that are no render option (C2-T-074, C2-T-075).
+
+Fields: `int $maxDiagnostics`, `bool $strictPreservation`, `?bool $useColors`, `?PhpRender $render`.
 
 ### `MarkupCarve\Carve\Generated\Option\Platform`
 
@@ -1926,6 +1941,205 @@ Fields: `string $code`, `string $severity`, `string $channel`, `string $message`
 
 - `toArray(): array`
 
+### `MarkupCarve\Carve\Merge\MergeResult`
+
+Class. The result of `Carve::mergeTree()` (C2-T-063): a merged tree without positions, or the conflicts and no tree.
+
+Fields: `MergeStatus $status`, `?Document $tree`, `array $conflicts`.
+
+- `jsonSerialize(): array`
+
+### `MarkupCarve\Carve\Merge\MergeConflict`
+
+Class. One conflict of `Carve::mergeTree()` (C2-T-064): an RFC 6901 pointer into the base tree and its reason.
+
+Fields: `string $path`, `ConflictReason $reason`, `?string $baseNodeId`, `?string $oursPath`, `?string $theirsPath`.
+
+- `jsonSerialize(): array`
+
+### `MarkupCarve\Carve\Merge\MergeStatus`
+
+Enum.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Merge\ConflictReason`
+
+Enum. C2-T-064: why a three-way merge could not combine two changes.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\SourcePatch\SourceSnapshot`
+
+Class. A source with the tree and source-layout record of one `Carve::parseWithLayout()` call (C2-T-066).
+
+Fields: `string $source`, `Document $tree`, `array $layout`.
+
+### `MarkupCarve\Carve\SourcePatch\SourcePatch`
+
+Class. A version 2 source patch (C2-T-066, C2-T-068): SHA-256 fingerprints of the source and target tree, and ordered UTF-8 byte edits.
+
+Fields: `int $version`, `string $sourceFingerprint`, `int $sourceBytes`, `string $targetTreeFingerprint`, `array $edits`.
+
+- `jsonSerialize(): array`
+
+### `MarkupCarve\Carve\SourcePatch\SourcePatchReader`
+
+Class. Reads a version 2 source patch from its decoded JSON, as `json_decode($json, true)` gives it (C2-T-068).
+
+- `read(array $data): SourcePatch`
+
+### `MarkupCarve\Carve\SourcePatch\SourceEdit`
+
+Class. One byte range `[startByte, endByte)` of a UTF-8 source and its replacement text (C2-T-068).
+
+Fields: `int $startByte`, `int $endByte`, `string $replacement`.
+
+- `jsonSerialize(): array`
+
+### `MarkupCarve\Carve\SourcePatch\SourcePatchResult`
+
+Class. A ready patch, or no patch and the diagnostics that refused it (C2-T-066, C2-T-067).
+
+Fields: `SourcePatchStatus $status`, `?SourcePatch $patch`, `array $diagnostics`.
+
+- `jsonSerialize(): array`
+
+### `MarkupCarve\Carve\SourcePatch\SourcePatchStatus`
+
+Enum.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Preservation\TablePreservationReport`
+
+Class. C2-T-074: the table preservation report of one target. It is never complete: the matrix covers table structure only.
+
+Fields: `bool $complete`, `bool $truncated`, `TableTarget $target`, `array $diagnostics`, `int $totalDiagnostics`, `int $maxDiagnostics`.
+
+- `checked(): array`
+- `toArray(): array`: The report as JSON-ready data, in the field order of carve-js.
+
+### `MarkupCarve\Carve\Preservation\TablePreservationOutput`
+
+Class. C2-T-075: the output and diagnostics of the target renderer, with the table report of the same tree.
+
+Fields: `string $output`, `array $diagnostics`, `TablePreservationReport $preservation`.
+
+### `MarkupCarve\Carve\Preservation\TableFinding`
+
+Class. One degraded table field: a JSON pointer into the assessed tree, the field and the reason.
+
+Fields: `string $path`, `TableField $field`, `TableReason $reason`.
+
+- `toArray(): array`
+
+### `MarkupCarve\Carve\Preservation\TableTarget`
+
+Enum. C2-T-074: the four targets of the table preservation matrix.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Preservation\TableField`
+
+Enum. C2-T-074: the table fields the matrix checks, in report order.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Preservation\TableReason`
+
+Enum. C2-T-074: how a target degrades a table field.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\SourcePatch\SourcePatchDiagnostic`
+
+Class. A writer or parse diagnostic of a source patch result, with its byte range where it has one (C2-T-067).
+
+Fields: `string $code`, `string $path`, `string $message`, `?int $startByte`, `?int $endByte`.
+
+- `jsonSerialize(): array`
+
+### `MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatch`
+
+Class. A version 2 reversible tree patch (C2-T-070): both RFC 6902 operation lists and the fingerprints of both complete endpoints. Construction checks the shape (C2-T-071, C2-T-072), so a value of this class can always be replayed.
+
+Fields: `array $forward`, `array $inverse`, `string $beforeFingerprint`, `string $afterFingerprint`, `int $version`.
+
+- `toArray(): array`
+- `jsonSerialize(): array`
+- `operations(PatchDirection $direction): array`
+
+### `MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatchReader`
+
+Class. Reads a reversible tree patch back from its serialized form or from the members of `toArray()`.
+
+- `fromJson(string $json): ReversibleTreePatch`: Reads a serialized patch, as `json_encode()` of a patch gives it.
+- `fromArray(array $data): ReversibleTreePatch`: Reads a patch held as an array with the members of `toArray()`.
+
+### `MarkupCarve\Carve\ReversiblePatch\PatchDirection`
+
+Enum. The replay direction of a reversible tree patch (C2-T-071).
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\ReversiblePatch\TreeChange`
+
+Class. One semantic change between two trees (C2-T-073). `path` points into the later tree, or into the earlier tree for a removal; `field` names the changed schema field of a `changed` record.
+
+Fields: `TreeChangeKind $kind`, `string $path`, `?string $nodeType`, `?string $beforePath`, `?string $afterPath`, `?string $field`.
+
+- `toArray(): array`
+- `jsonSerialize(): array`
+
+### `MarkupCarve\Carve\ReversiblePatch\TreeChangeKind`
+
+Enum. The kind of a semantic tree change (C2-T-073).
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\ReversiblePatch\ReversiblePatchReason`
+
+Enum. Why a reversible tree patch was refused (C2-T-072).
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
 ## Errors
 
 ### `MarkupCarve\Carve\CarveException`
@@ -1966,6 +2180,28 @@ Class. A patch that cannot be applied: `path` points into the patch or the resul
 
 Fields: `string $path`, `string $reason`.
 
+### `MarkupCarve\Carve\Merge\MergeError`
+
+Class. `CarveMergeError`: a merge that cannot produce a result at all (C2-T-063).
+
+### `MarkupCarve\Carve\ReversiblePatch\CarveReversiblePatchError`
+
+Class. A malformed, stale or failed reversible tree patch (C2-T-072); `path` is a JSON pointer into the patch, or into the replayed tree under `/result`.
+
+Fields: `string $path`, `ReversiblePatchReason $reason`.
+
+### `MarkupCarve\Carve\SourcePatch\SourcePatchError`
+
+Class. `CarveSourcePatchError`: a patch that does not apply to the source, with the RFC 6901 pointer into the patch.
+
+Fields: `string $path`, `string $reason`.
+
+### `MarkupCarve\Carve\Preservation\CarvePreservationError`
+
+Class. C2-T-074: `strictPreservation` refused a report with findings; the report rides on the error.
+
+Fields: `TablePreservationReport $report`.
+
 ### `MarkupCarve\Carve\Layout\LayoutError`
 
 Class. A source-layout record a reader refuses (C2-L-008, C2-L-058); `pointer` names the field inside the record.
@@ -1981,6 +2217,10 @@ Class. C2-M-006: an input the importer refuses; the command line reports it as `
 Class. A caller's HTML node or depth budget was exceeded before an import result could be returned.
 
 Fields: `string $limit`.
+
+### `MarkupCarve\Carve\Import\Bbcode\BbcodeInputTooLargeError`
+
+Class. C2-T-079: a BBCode input past the byte limit, refused before any tree is made.
 
 ### `MarkupCarve\Carve\Ast\EditorChangeError`
 

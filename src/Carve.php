@@ -29,9 +29,21 @@ use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Layout\LayoutReader;
 use MarkupCarve\Carve\Layout\TreeSlots;
+use MarkupCarve\Carve\Merge\MergeResult;
 use MarkupCarve\Carve\Output\WriterRegistry;
+use MarkupCarve\Carve\Preservation\TablePreservationOptions;
+use MarkupCarve\Carve\Preservation\TablePreservationOutput;
+use MarkupCarve\Carve\Preservation\TablePreservationReport;
+use MarkupCarve\Carve\Preservation\TableTarget;
 use MarkupCarve\Carve\Resolve\TypedPlainText;
 use MarkupCarve\Carve\Resolve\TypedTableGrid;
+use MarkupCarve\Carve\ReversiblePatch\PatchDirection;
+use MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatch;
+use MarkupCarve\Carve\SourcePatch\PatchApplier;
+use MarkupCarve\Carve\SourcePatch\SourcePatch;
+use MarkupCarve\Carve\SourcePatch\SourcePatcher;
+use MarkupCarve\Carve\SourcePatch\SourcePatchResult;
+use MarkupCarve\Carve\SourcePatch\SourceSnapshot;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\WriteResult;
 
@@ -464,6 +476,110 @@ final class Carve
             $patch,
             $fingerprint,
             static fn (string $json): Document => TreeReader::document($json, $reader),
+        );
+    }
+
+    /**
+     * C2-T-063: merges two revisions of a common tree; the result holds a tree without positions, or the conflicts.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $base
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $ours
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $theirs
+     * @param \MarkupCarve\Carve\Generated\Options|null $options `extensions`, as for `decodeTree()`.
+     */
+    public static function mergeTree(Document $base, Document $ours, Document $theirs, ?TypedOptions $options = null): MergeResult
+    {
+        return (new TreeChanges())->merge($base, $ours, $theirs, $options);
+    }
+
+    /**
+     * C2-T-070: a version 2 patch with the forward and inverse operation lists and the fingerprints of both complete
+     * trees; both replays are verified before it is returned. `$options`: `extensions`.
+     */
+    public static function createReversibleTreePatch(Document $before, Document $after, ?TypedOptions $options = null): ReversibleTreePatch
+    {
+        return (new TreeChanges())->patcher($options, $before, $after)->create($before, $after);
+    }
+
+    /**
+     * C2-T-071, C2-T-072: replays one direction of a reversible patch. The input must have the endpoint fingerprint of
+     * that direction and the result must have the other one. `$options`: `extensions`.
+     */
+    public static function applyReversibleTreePatch(
+        Document $tree,
+        ReversibleTreePatch $patch,
+        PatchDirection $direction,
+        ?TypedOptions $options = null,
+    ): Document {
+        return (new TreeChanges())->patcher($options, $tree)->apply($tree, $patch, $direction);
+    }
+
+    /**
+     * C2-T-073: the semantic changes from `$before` to `$after` in later-tree document order. Positions alone give no
+     * record; a move needs a shared `carve.identity` id or an unambiguous structural match. `$options`: `extensions`.
+     *
+     * @return array<\MarkupCarve\Carve\ReversiblePatch\TreeChange>
+     */
+    public static function summarizeTreeChanges(Document $before, Document $after, ?TypedOptions $options = null): array
+    {
+        return (new TreeChanges())->summary($before, $after, $options);
+    }
+
+    /**
+     * C2-T-066, C2-T-067: a version 2 patch from one `parseWithLayout()` snapshot to the target tree, or the diagnostics
+     * that refused it. The patch reads back as the target; it is never partial. `$options`: `extensions`.
+     */
+    public static function createSourcePatch(
+        SourceSnapshot $snapshot,
+        Document $targetTree,
+        ?TypedOptions $options = null,
+    ): SourcePatchResult {
+        return (new SourcePatcher())->create($snapshot, $targetTree, (new TreeChanges())->only($options, ['extensions']));
+    }
+
+    /**
+     * C2-T-068: checks the fingerprint, byte count and edits of a version 2 patch, then applies every edit or none.
+     */
+    public static function applySourcePatch(string $source, SourcePatch $patch): string
+    {
+        return (new PatchApplier())->apply($source, $patch);
+    }
+
+    /**
+     * C2-T-069: the exact output of `format()` as a source patch, or the writer losses. `$options`: `alignTables`,
+     * `normalize` and `extensions`.
+     */
+    public static function formatSourcePatch(string $source, ?TypedOptions $options = null): SourcePatchResult
+    {
+        return (new SourcePatcher())->format($source, (new TreeChanges())->only($options, ['alignTables', 'normalize', 'extensions']));
+    }
+
+    /**
+     * C2-T-074: which table fields `$target` loses; `$options` are those of the target renderer. The report keeps at
+     * most `maxDiagnostics` findings and counts all of them.
+     */
+    public static function assessTablePreservation(
+        Document $tree,
+        TableTarget $target,
+        ?TypedOptions $options = null,
+        ?TablePreservationOptions $run = null,
+    ): TablePreservationReport {
+        return (new TreeChanges())->tablePreservation($target, $options, $run)->assess(TypedSources::internal($tree));
+    }
+
+    /**
+     * C2-T-075: assesses the tree of the source, or the supplied tree, then renders the same input with the target
+     * renderer; the output and diagnostics are those of `renderWithDiagnostics()` or the export.
+     */
+    public static function renderWithTablePreservation(
+        Document|string $sourceOrTree,
+        TableTarget $target,
+        ?TypedOptions $options = null,
+        ?TablePreservationOptions $run = null,
+    ): TablePreservationOutput {
+        return Engine::renderWithTablePreservation(
+            TypedSources::input($sourceOrTree),
+            (new TreeChanges())->tablePreservation($target, $options, $run),
         );
     }
 
