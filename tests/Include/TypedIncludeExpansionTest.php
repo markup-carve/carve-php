@@ -1,0 +1,147 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Include;
+
+use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Block\TypedParse;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Generated\Option\Includes;
+use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Json\TypedSources;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Includes expand on the typed parse; each expanded file is a definition scope of its own (C2-N-053, C2-N-055).
+ */
+final class TypedIncludeExpansionTest extends TestCase
+{
+    public function testTypedParseTakesAnIncludeResolver(): void
+    {
+        $parse = new TypedParse(self::options([])->toInternalFor(['parse', 'resolve']));
+
+        self::assertTrue($parse->takes());
+        self::assertFalse($parse->takesLayout());
+    }
+
+    public function testSelectedLinesCountInTheIncludedFile(): void
+    {
+        $doc = Carve::parse("{{ a.crv @lines:3-4 }}\n", self::options(['a.crv' => "skip\n\n> q\n^ Cap\n"]));
+        $quote = self::include($doc, 0)->children[0] ?? null;
+
+        self::assertInstanceOf(BlockQuote::class, $quote);
+        self::assertSame('a.crv', $quote->pos?->file);
+        self::assertSame(6, $quote->pos->startOffset);
+        // C2-N-069: the caption lies in the included file too.
+        self::assertSame('a.crv', $quote->caption?->pos?->file);
+        self::assertSame(10, $quote->caption->pos->startOffset);
+    }
+
+    public function testTheEngineFallbackAlsoPlacesCaptionsInTheFile(): void
+    {
+        // A section include still takes the engine parse, whose expander now moves caption ranges as well.
+        $doc = Carve::parse("{{ a.crv #s }}\n", self::options(['a.crv' => "\u{FEFF}x\n\n{#s}\n> q\n^ Cap\n"]));
+        $quote = self::include($doc, 0)->children[0] ?? null;
+
+        self::assertInstanceOf(BlockQuote::class, $quote);
+        self::assertSame('a.crv', $quote->caption?->pos?->file);
+        self::assertSame(15, $quote->caption->pos->startOffset);
+    }
+
+    public function testAReferenceResolvesInItsOwnIncludeFirst(): void
+    {
+        $doc = Carve::parse(
+            "[x]\n\n{{ a.crv }}\n\n[x]: /main\n",
+            self::options(['a.crv' => "[x]\n\n[x]: /inner\n"]),
+        );
+        $outer = $doc->children[0];
+        $inner = self::include($doc, 1)->children[0] ?? null;
+
+        self::assertInstanceOf(Paragraph::class, $outer);
+        self::assertInstanceOf(Paragraph::class, $inner);
+        self::assertInstanceOf(Link::class, $outer->children[0]);
+        self::assertInstanceOf(Link::class, $inner->children[0]);
+        self::assertSame('/main', $outer->children[0]->href);
+        self::assertSame('/inner', $inner->children[0]->href);
+    }
+
+    public function testAClampedShiftReportsInTheIncludedFile(): void
+    {
+        $result = Carve::parseWithDiagnostics("{{ a.crv @shift:5 }}\n", self::options(['a.crv' => "### Deep\n"]));
+        $heading = self::include($result->tree, 0)->children[0] ?? null;
+
+        self::assertInstanceOf(Heading::class, $heading);
+        self::assertSame(6, $heading->level);
+        self::assertCount(1, $result->diagnostics);
+        self::assertSame('include-heading-clamp', $result->diagnostics[0]->code);
+        self::assertSame('a.crv', $result->diagnostics[0]->file);
+        self::assertSame([['range' => ['startOffset' => 0, 'endOffset' => 20]]], $result->diagnostics[0]->includedBy);
+    }
+
+    public function testADuplicateIdAfterAByteOrderMarkRangesInTheFile(): void
+    {
+        $result = Carve::parseWithDiagnostics("{{ a.crv }}\n", self::options(['a.crv' => "\u{FEFF}{#d}\n# A\n\n{#d}\n# B\n"]));
+
+        self::assertCount(1, $result->diagnostics);
+        self::assertSame('duplicate-id', $result->diagnostics[0]->code);
+        self::assertSame([14, 16], [$result->diagnostics[0]->startOffset, $result->diagnostics[0]->endOffset]);
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: array<string, string>}>
+     */
+    public static function engineShapes(): array
+    {
+        return [
+            'nested include' => ["{{ b.crv }}\n", ['b.crv' => "# B\n\n{{ a.crv }}\n", 'a.crv' => "# A\n\nx[^1]\n\n[^1]: n\n"]],
+            'cycle' => ["{{ c.crv }}\n", ['c.crv' => "{{ c.crv }}\n"]],
+            'missing file' => ["> {{ none.crv }}\n", []],
+            'code include' => ["{{ a.js @code:js @lines:2-2 }}\n", ['a.js' => "one\ntwo\n"]],
+            'footnotes across files' => ["x[^n] {{ a.crv }}\n\n{{ a.crv }}\n\n[^n]: main\n", ['a.crv' => "y[^n]\n\n[^n]: inner\n"]],
+            'heading ids across files' => ["# A\n\n{{ a.crv }}\n", ['a.crv' => "# A\n\n[A]\n"]],
+            'section falls back' => ["{{ a.crv #s }}\n", ['a.crv' => "{#s}\n# S\n\nx\n\n# T\n"]],
+        ];
+    }
+
+    /**
+     * @param string $source
+     * @param array<string, string> $files
+     */
+    #[DataProvider('engineShapes')]
+    public function testTypedParseMatchesTheEngineParse(string $source, array $files): void
+    {
+        $options = self::options($files);
+        $typed = Carve::parseWithDiagnostics($source, $options);
+        $engine = Engine::parseWithDiagnostics($source, $options);
+
+        self::assertSame(Carve::encodeTree(TypedSources::typed($engine->tree, $source)), Carve::encodeTree($typed->tree));
+        self::assertEquals($engine->diagnostics, $typed->diagnostics);
+    }
+
+    private static function include(Document $doc, int $at): IncludeNode
+    {
+        $node = $doc->children[$at];
+        self::assertInstanceOf(IncludeNode::class, $node);
+
+        return $node;
+    }
+
+    /**
+     * @param array<string, string> $files
+     */
+    private static function options(array $files): Options
+    {
+        return new Options(includes: new Includes(
+            resolver: static fn (array $request): array => isset($files[$request['path']])
+                ? ['text' => $files[$request['path']], 'id' => $request['path']] : ['error' => 'not_found'],
+        ));
+    }
+}

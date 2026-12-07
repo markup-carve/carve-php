@@ -13,8 +13,12 @@ use MarkupCarve\Carve\Block\Frame;
  */
 final readonly class TypedAuthoredId
 {
-    public function __construct(public Frame $frame, public string $id, public ?ByteRange $range)
-    {
+    public function __construct(
+        public Frame $frame,
+        public string $id,
+        public ?ByteRange $range,
+        public ?TypedFindingOrigin $origin = null,
+    ) {
     }
 
     public function order(): int

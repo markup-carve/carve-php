@@ -20,12 +20,14 @@ final readonly class ParseOrigin
      * @param \MarkupCarve\Carve\Generated\Option\HeadingIds|null $headingIds
      * @param bool $includes
      * @param bool $snippets False only when the parse saw no snippet definition or use.
+     * @param array<string, string> $includeSources The text of each expanded include file, by id.
      */
     public function __construct(
         public ?string $source,
         public ?HeadingIds $headingIds,
         public bool $includes = false,
         public bool $snippets = true,
+        public array $includeSources = [],
     ) {
     }
 }

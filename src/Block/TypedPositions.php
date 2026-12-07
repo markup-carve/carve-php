@@ -45,18 +45,33 @@ final class TypedPositions
 
     private int $lineTo;
 
-    public function __construct(private string $source)
+    /**
+     * @param string $source The whole file the offsets count in.
+     * @param int $delta Added to every offset: where the parsed text starts in `$source` (an include selection, a BOM).
+     * @param string|null $file The include id of an expanded file.
+     */
+    public function __construct(private string $source, private int $delta = 0, private ?string $file = null)
     {
         $this->ascii = preg_match('/[\x80-\xFF]/', $source) === 0;
         $this->lineTo = $this->nextLineStart(0);
     }
 
+    /**
+     * The offset in the parsed text of an offset a built position holds.
+     */
+    public function local(int $offset): int
+    {
+        return $offset - $this->delta;
+    }
+
     public function typedPosition(int $start, int $end): Position
     {
+        $start += $this->delta;
+        $end += $this->delta;
         if (!$this->ascii || $end < $start) {
             $this->encoder ??= TreeEncoder::positions($this->source);
 
-            return $this->encoder->typedPosition($start, $end);
+            return $this->encoder->typedPosition($start, $end, $this->file);
         }
         if ($start < $this->lineFrom || $start >= $this->lineTo) {
             $this->seek($start);
@@ -67,7 +82,7 @@ final class TypedPositions
             $this->seek($end);
         }
 
-        return new Position($startLine, $this->line + 1, $startColumn, $end - $this->lineFrom + 1, $start, $end);
+        return new Position($startLine, $this->line + 1, $startColumn, $end - $this->lineFrom + 1, $start, $end, $this->file);
     }
 
     /**

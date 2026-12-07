@@ -508,10 +508,32 @@ final class Expander
                 $node->start += $delta;
                 $node->end += $delta;
             }
-            foreach ($node->children ?? [] as $child) {
-                $stack[] = $child;
+            $attrs = $node->f['attrs'] ?? null;
+            if ($attrs instanceof Attrs && $attrs->idRange !== null) {
+                $attrs->idRange = [$attrs->idRange[0] + $delta, $attrs->idRange[1] + $delta];
+            }
+            array_push($stack, ...$this->inside($node));
+        }
+    }
+
+    /**
+     * The nodes a node holds: its children and the nodes in its fields that the included file holds, such as a caption
+     * or a title (C2-N-069). A caption copied from the directive has no range and stays the including file's.
+     *
+     * @return array<\MarkupCarve\Carve\Node>
+     */
+    private function inside(Node $node): array
+    {
+        $out = $node->children ?? [];
+        foreach ($node->f as $value) {
+            foreach ($value instanceof Node ? [$value] : (is_array($value) && array_is_list($value) ? $value : []) as $item) {
+                if ($item instanceof Node && $item->start >= 0) {
+                    $out[] = $item;
+                }
             }
         }
+
+        return $out;
     }
 
     /**
@@ -526,9 +548,7 @@ final class Expander
             $node = array_pop($stack);
             $node->file = $file;
             $node->includeChain = $chain;
-            foreach ($node->children ?? [] as $child) {
-                $stack[] = $child;
-            }
+            array_push($stack, ...$this->inside($node));
         }
     }
 }

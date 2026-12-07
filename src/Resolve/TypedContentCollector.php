@@ -56,6 +56,13 @@ final class TypedContentCollector
     public array $innerNotes = [];
 
     /**
+     * The contents of each footnote definition, by object id: those of an included file resolve in its scope.
+     *
+     * @var array<int, list<\MarkupCarve\Carve\Resolve\TypedContent>>
+     */
+    public array $byFootnote = [];
+
+    /**
      * @var list<\MarkupCarve\Carve\Node>
      */
     private array $maths = [];
@@ -65,7 +72,7 @@ final class TypedContentCollector
      */
     private array $refs = [];
 
-    public function __construct(private TypedLeafFactory $leaves)
+    public function __construct(private TypedLeafFactory $leaves, private TypedDefinitions $scope)
     {
     }
 
@@ -97,6 +104,23 @@ final class TypedContentCollector
         if ($frame->kind === Frame::SNIPPET_DEF) {
             return;
         }
+        $leaves = $this->leaves;
+        $this->leaves = $item->leaves ?? $leaves;
+        $from = count($out);
+        $this->visitBuilder($item, $out);
+        if ($frame->kind === Frame::FOOTNOTE) {
+            $this->byFootnote[spl_object_id($item)] = array_slice($out, $from);
+        }
+        $this->leaves = $leaves;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Block\TypedFrameBuilder $item
+     * @param list<\MarkupCarve\Carve\Resolve\TypedContent> $out
+     */
+    private function visitBuilder(TypedFrameBuilder $item, array &$out): void
+    {
+        $frame = $item->frame;
         $hard = $item->hardBreaks ? Scanner::HARD_BREAKS : 0;
         if ($item->inline) {
             $item->paired = $this->add($out, $item, $frame->spans, $hard, false, false);
@@ -107,10 +131,19 @@ final class TypedContentCollector
         } elseif ($frame->title !== null && $frame->kind === Frame::DIV) {
             $this->add($out, $item, $frame->title, 0);
         }
+        if ($item->expansion !== null) {
+            $scope = $this->scope;
+            $this->scope = $item->expansion->scope;
+            foreach ($item->expansion->children as $child) {
+                $this->visit($child, $out);
+            }
+            $this->scope = $scope;
+        }
         foreach ($item->children as $child) {
             $this->visit($child, $out);
         }
-        if ($item->caption !== null) {
+        // C2-N-074: the caption of an expanded include is not walked.
+        if ($item->caption !== null && $item->expansion === null) {
             $this->add($out, $item, $item->caption->spans, $hard | Scanner::CAPTION, true);
         }
     }
@@ -172,7 +205,7 @@ final class TypedContentCollector
         $this->maths = [];
         $this->refs = [];
         $this->index($nodes, $notes);
-        $content = new TypedContent($nodes, $owner, $caption, $notes, $this->maths, $this->refs);
+        $content = new TypedContent($nodes, $owner, $caption, $notes, $this->maths, $this->refs, $this->scope);
         $out[] = $content;
         $this->byOwner[spl_object_id($owner)][] = $content;
 

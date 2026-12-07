@@ -300,6 +300,38 @@ final class TypedNodePaths
         }
     }
 
+    /**
+     * Document order of two pointers: a node before the nodes inside it, its title first, then its children, then its
+     * other slots.
+     */
+    public function compare(string $left, string $right): int
+    {
+        $a = explode('/', $left);
+        $b = explode('/', $right);
+        $count = min(count($a), count($b));
+        for ($at = 1; $at < $count; $at++) {
+            if ($a[$at] === $b[$at]) {
+                continue;
+            }
+            if (ctype_digit($a[$at]) && ctype_digit($b[$at])) {
+                return (int)$a[$at] <=> (int)$b[$at];
+            }
+
+            return [$this->slotRank($a[$at]), $a[$at]] <=> [$this->slotRank($b[$at]), $b[$at]];
+        }
+
+        return count($a) <=> count($b);
+    }
+
+    private function slotRank(string $slot): int
+    {
+        return match ($slot) {
+            'title' => 0,
+            'children' => 1,
+            default => 2,
+        };
+    }
+
     private function escape(string|int $part): string
     {
         return is_int($part) ? (string)$part : str_replace(['~', '/'], ['~0', '~1'], $part);

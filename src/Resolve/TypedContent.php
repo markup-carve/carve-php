@@ -22,6 +22,7 @@ final readonly class TypedContent
      *     footnote, in document order.
      * @param list<\MarkupCarve\Carve\Node> $maths Math nodes with a number prefix, in document order.
      * @param list<\MarkupCarve\Carve\Node> $refs Keyed links, images, cross-references and abbreviations, in
+     * @param \MarkupCarve\Carve\Resolve\TypedDefinitions|null $scope
      *     document order.
      */
     public function __construct(
@@ -31,6 +32,7 @@ final readonly class TypedContent
         public array $notes = [],
         public array $maths = [],
         public array $refs = [],
+        public ?TypedDefinitions $scope = null,
     ) {
     }
 

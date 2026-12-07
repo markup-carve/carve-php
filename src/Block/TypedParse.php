@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\TypedDiagnostic;
 use MarkupCarve\Carve\Extension\ClaimScan;
+use MarkupCarve\Carve\Include\TypedExpander;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Layout\LayoutFacts;
 use MarkupCarve\Carve\Layout\TypedLayoutBuilder;
@@ -27,15 +28,24 @@ final readonly class TypedParse
     }
 
     /**
-     * Includes, and extensions that can claim a node of the source, take the engine parse. Without the source only a
-     * parse with no extension is taken.
+     * Extensions that can claim a node of the source take the engine parse; without the source only a parse with no
+     * extension is taken. Includes are expanded here only with no extension, whose claims in an included file the
+     * scan of the source does not see, and fall back on a shape `TypedIncludeFallback` refuses.
      */
     public function takes(?string $source = null): bool
     {
         $extensions = $this->options->extensions;
         $unclaimed = $extensions === [] || ($source !== null && (new ClaimScan($extensions))->unclaimed($source));
 
-        return $unclaimed && $this->options->includeResolver === null;
+        return $unclaimed && ($extensions === [] || $this->options->includeResolver === null);
+    }
+
+    /**
+     * The source layout of expanded includes is the engine's still.
+     */
+    public function takesLayout(?string $source = null): bool
+    {
+        return $this->takes($source) && $this->options->includeResolver === null;
     }
 
     /**
@@ -74,7 +84,17 @@ final readonly class TypedParse
         $gc = gc_enabled();
         gc_disable();
         try {
-            $sink = new TypedTreeSink($source, $positions, $this->options->headingIds, layout: $layout, ownLines: $ownLines);
+            $includes = $this->options->includeResolver !== null;
+            $expander = $includes ? new TypedExpander($this->options, $positions, $this->options->headingIds) : null;
+            $sink = new TypedTreeSink(
+                $source,
+                $positions,
+                $this->options->headingIds,
+                $includes,
+                $layout,
+                $ownLines,
+                $expander,
+            );
             (new BlockParser($sink))->parse($source);
             $doc = $sink->root;
             assert($doc !== null);
@@ -90,7 +110,14 @@ final readonly class TypedParse
             }
         }
         [$entries, $suppressed] = Cap::apply($entries, $this->options, false);
-        TypedSources::remember($doc, $positions ? $source : null, $this->options->headingIds, snippets: $snippets);
+        TypedSources::remember(
+            $doc,
+            $positions ? $source : null,
+            $this->options->headingIds,
+            $includes,
+            $snippets,
+            $expander->sources ?? [],
+        );
 
         return new ParseResult($doc, $entries, $suppressed);
     }

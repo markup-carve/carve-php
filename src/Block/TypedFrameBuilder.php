@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Block;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Include\TypedExpansion;
 
 /**
  * Children accumulated while a block frame is open. The public node is made at close.
@@ -26,6 +27,16 @@ final class TypedFrameBuilder
     private array $starts = [];
 
     public ?Frame $caption = null;
+
+    /**
+     * The blocks an include directive expanded to (C2-N-001).
+     */
+    public ?TypedExpansion $expansion = null;
+
+    /**
+     * The factory of the included file this subtree was parsed from; null keeps the enclosing one.
+     */
+    public ?TypedLeafFactory $leaves = null;
 
     public ?string $generatedId = null;
 
