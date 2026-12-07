@@ -350,8 +350,18 @@ final class TableGrid
                 $o = null;
                 if ($span === 'colspan') {
                     $o = $owner[$r][$c - 1] ?? null;
+                    if ($o !== null && ($this->rowIndex[$o] !== $r || $ends[$o][0] !== $r)) {
+                        $o = null;
+                    }
                 } elseif ($span === 'rowspan') {
                     $o = $owner[$r - 1][$c] ?? null;
+                    if (
+                        $o !== null && ($r === 0 || $this->rows[$r - 1][1] !== $this->rows[$r][1]
+                        || $this->column[$o] !== $c || $ends[$o][1] !== $c
+                        || self::count($cells[$o], 'colspan') > 1)
+                    ) {
+                        $o = null;
+                    }
                 }
                 if ($o === null) {
                     $o = $id;

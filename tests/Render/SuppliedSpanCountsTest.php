@@ -12,6 +12,59 @@ use PHPUnit\Framework\Attributes\DataProvider;
  */
 final class SuppliedSpanCountsTest extends RenderTestCase
 {
+    public function testMarksWithoutEligibleNeighborsDoNotJoin(): void
+    {
+        $cell = static fn (?string $text, ?string $span = null): array => [
+            'type' => 'table_cell',
+            'header' => false,
+            'children' => $text === null ? [] : [['type' => 'cell_paragraph', 'children' => [self::t($text)]]],
+        ] + ($span === null ? [] : ['span' => $span]);
+        $row = static fn (array ...$cells): array => ['type' => 'table_row', 'children' => $cells];
+        $group = static fn (string $type, array ...$rows): array => ['type' => $type, 'children' => $rows];
+        $table = static fn (array ...$groups): array => [
+            'type' => 'table',
+            'columns' => [['type' => 'table_column'], ['type' => 'table_column']],
+            'children' => $groups,
+        ];
+        $cases = [
+            [
+                $table(
+                    $group('table_head', $row($cell('h'), $cell('i'))),
+                    $group('table_body', $row($cell(null, 'rowspan'), $cell('b'))),
+                ),
+                "<table>\n  <thead>\n    <tr><td>h</td><td>i</td></tr>\n  </thead>\n"
+                . "  <tbody>\n    <tr><td>b</td></tr>\n  </tbody>\n</table>",
+            ],
+            [
+                $table($group(
+                    'table_body',
+                    $row($cell('a'), $cell('b')),
+                    $row($cell(null, 'rowspan'), $cell(null, 'colspan')),
+                )),
+                "<table>\n  <tbody>\n    <tr><td rowspan=\"2\">a</td><td>b</td></tr>\n    <tr></tr>\n  </tbody>\n</table>",
+            ],
+            [
+                $table($group(
+                    'table_body',
+                    $row($cell('a'), $cell(null, 'colspan')),
+                    $row($cell(null, 'rowspan'), $cell('b')),
+                )),
+                "<table>\n  <tbody>\n    <tr><td colspan=\"2\">a</td></tr>\n    <tr><td>b</td></tr>\n  </tbody>\n</table>",
+            ],
+            [
+                $table($group(
+                    'table_body',
+                    $row($cell('a') + ['colspan' => 2]),
+                    $row($cell(null, 'rowspan'), $cell('b')),
+                )),
+                "<table>\n  <tbody>\n    <tr><td colspan=\"2\">a</td></tr>\n    <tr><td>b</td></tr>\n  </tbody>\n</table>",
+            ],
+        ];
+        foreach ($cases as [$tree, $expected]) {
+            $this->assertSame($expected, self::html(self::doc($tree)));
+        }
+    }
+
     /**
      * @return array<string, array{0: array<array<array<string, mixed>>>, 1: int, 2: string}>
      */
