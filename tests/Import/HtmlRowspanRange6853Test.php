@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\TestCase;
+
+final class HtmlRowspanRange6853Test extends TestCase
+{
+    public function testBodyRowAfterInferredHeadOwnsItsRepair(): void
+    {
+        $html = '<table><tr><th>head</th></tr><tr><td rowspan="3">body</td></tr></table>';
+        $result = Carve::importHtml($html);
+        $repairs = [];
+        foreach ($result->diagnostics as $entry) {
+            if ($entry->code === 'import-structure-repaired') {
+                $repairs[] = $entry;
+            }
+        }
+        self::assertCount(1, $repairs);
+        $rowStart = strpos($html, '<tr>', strpos($html, '</tr>') + 5);
+        self::assertSame($rowStart, $repairs[0]->startOffset);
+        self::assertSame(strpos($html, '</tr>', $rowStart) + 5, $repairs[0]->endOffset);
+    }
+}
