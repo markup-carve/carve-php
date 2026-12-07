@@ -55,8 +55,7 @@ final class LinkTickPlan
         }
         [$start, $length] = $this->runs[0] ?? [-1, 0];
         if (
-            $start < 0 || ($start > 0 && ($this->flat[$start - 1] ?? '') !== "\n")
-            || $length < 3 || !isset($this->owners[$start + 1])
+            $start < 0 || $length < 3 || !isset($this->owners[$start + 1])
         ) {
             return null;
         }
