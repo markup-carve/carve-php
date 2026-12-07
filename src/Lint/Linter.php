@@ -263,7 +263,7 @@ final class Linter
                 $rawRefs[] = $entry;
             }
         }
-        $entries = DataRules::enabled() ? self::layoutEntries((array)($parsed->layout['nodes'] ?? [])) : [];
+        $entries = DataRulePlan::enabled() ? self::layoutEntries((array)($parsed->layout['nodes'] ?? [])) : [];
         unset($parsed);
         $snippets = Snippets::findings($document, $source, $options);
         $snippetNotes = self::snippetNotes($document, $source);
