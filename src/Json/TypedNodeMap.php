@@ -21,6 +21,13 @@ use SplObjectStorage;
 final class TypedNodeMap
 {
     /**
+     * The members of a packed position, in the order `TreeDecoder` packs them.
+     *
+     * @var array<string>
+     */
+    private const POS_KEYS = ['endColumn', 'endLine', 'endOffset', 'startColumn', 'startLine', 'startOffset'];
+
+    /**
      * @var \SplObjectStorage<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Node>
      */
     private SplObjectStorage $engine;
@@ -143,6 +150,7 @@ final class TypedNodeMap
      */
     private function graft(TypedNode $typed, Node $engine, bool $place): void
     {
+        $this->packPosition($engine);
         $this->keepFacts($typed, $engine);
         foreach (get_object_vars($typed) as $field => $value) {
             if ($field === 'children' && is_array($value) && $engine->children !== null) {
@@ -194,6 +202,30 @@ final class TypedNodeMap
                 $this->graft($item, $engine[$at], $place);
             }
         }
+    }
+
+    /**
+     * A readonly position converts in constructor order, which the decoder keeps as a layout fact; the engine's own
+     * nodes hold it packed, and a layout record would write it as a member of the node's entry.
+     */
+    private function packPosition(Node $engine): void
+    {
+        $pos = $engine->layout['pos'] ?? null;
+        if (!is_array($pos) || $engine->treePos !== '') {
+            return;
+        }
+        $packed = [];
+        foreach (self::POS_KEYS as $key) {
+            if (!is_int($pos[$key] ?? null)) {
+                return;
+            }
+            $packed[] = $pos[$key];
+        }
+        if (count($pos) !== count($packed)) {
+            return;
+        }
+        unset($engine->layout['pos']);
+        $engine->treePos = pack('q6', ...$packed);
     }
 
     /**
