@@ -93,18 +93,53 @@ final class SequencePlan
         if (self::monotone($order)) {
             return [];
         }
+        $lengths = self::increasingSuffixLengths($order);
+        $remaining = max($lengths);
+        $last = -1;
         $result = [];
-        foreach ($order as $index) {
-            if (isset($deleting[$index])) {
+        foreach ($order as $at => $index) {
+            if ($index > $last && $lengths[$at] >= $remaining) {
+                $last = $index;
+                $remaining--;
+
                 continue;
             }
-            $without = array_values(array_filter($order, static fn (int $at): bool => $at !== $index));
-            if (self::monotone($without)) {
+            if (!isset($deleting[$index])) {
                 $result[] = $index;
             }
         }
 
         return $result;
+    }
+
+    /**
+     * Longest increasing subsequence starting at each position, in O(n log n).
+     *
+     * @param array<int> $order
+     *
+     * @return array<int>
+     */
+    private static function increasingSuffixLengths(array $order): array
+    {
+        $tails = [];
+        $lengths = [];
+        for ($at = count($order) - 1; $at >= 0; $at--) {
+            $value = -$order[$at];
+            $low = 0;
+            $high = count($tails);
+            while ($low < $high) {
+                $mid = intdiv($low + $high, 2);
+                if ($tails[$mid] < $value) {
+                    $low = $mid + 1;
+                } else {
+                    $high = $mid;
+                }
+            }
+            $tails[$low] = $value;
+            $lengths[$at] = $low + 1;
+        }
+
+        return $lengths;
     }
 
     /**

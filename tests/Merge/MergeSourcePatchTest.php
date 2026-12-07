@@ -77,6 +77,7 @@ final class MergeSourcePatchTest extends TestCase
             'moved then deleted' => ["A\n\nB\n\nC\n", "B\n\nC\n\nA\n", "B\n\nC\n"],
             'deleted then moved' => ["A\n\nB\n\nC\n", "B\n\nC\n", "B\n\nC\n\nA\n"],
             'two siblings' => ["A\n\nB\n", "B\n\nA\n", "B\n"],
+            'two moves with one deletion' => ["A\n\nB\n\nC\n\nD\n\nE\n", "C\n\nA\n\nB\n\nE\n\nD\n", "A\n\nB\n\nD\n\nE\n"],
         ];
     }
 
@@ -86,7 +87,7 @@ final class MergeSourcePatchTest extends TestCase
         $result = Carve::mergeTree(Carve::parse($base), Carve::parse($ours), Carve::parse($theirs));
         $this->assertSame(MergeStatus::Conflicted, $result->status);
         $this->assertNull($result->tree);
-        $this->assertSame('/children/0', $result->conflicts[0]->path);
+        $this->assertSame(str_contains($base, "E\n") ? '/children/2' : '/children/0', $result->conflicts[0]->path);
         $this->assertSame(ConflictReason::DeleteEdit, $result->conflicts[0]->reason);
     }
 
