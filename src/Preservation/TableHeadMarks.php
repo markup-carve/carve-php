@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Preservation;
 
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Resolve\TableGrid;
 
 /**
  * C2-B-213: the alignment each column takes from the head, and the alignments a Markdown table writes.
@@ -14,29 +15,38 @@ use MarkupCarve\Carve\Node;
 final class TableHeadMarks
 {
     /**
-     * The mark of the last head cell that starts in each column and has one.
-     *
-     * @param \MarkupCarve\Carve\Node $table
-     * @param string $field `align` or `valign`.
-     *
-     * @return array<int, string>
+     * @param array<int, string> $align The `align` mark of the last head cell that starts in each column and has one.
+     * @param array<int, string> $valign The same for `valign`.
      */
-    public static function of(Node $table, string $field): array
+    private function __construct(
+        public readonly array $align,
+        public readonly array $valign,
+    ) {
+    }
+
+    public static function of(Node $table): self
     {
-        $marks = [];
-        foreach ($table->children ?? [] as $group) {
+        $grid = TableGrid::of($table, false);
+        $align = [];
+        $valign = [];
+        foreach ($grid->rows as [$row, $group]) {
             if ($group->type !== 'table_head') {
                 continue;
             }
-            $covered = new ColumnCover();
-            foreach ($group->children ?? [] as $row) {
-                if ($row->type === 'table_row') {
-                    $marks = self::row($row, $field, $covered) + $marks;
+            foreach ($row->children ?? [] as $cell) {
+                $column = $grid->column[spl_object_id($cell)] ?? 0;
+                $mark = $cell->f['align'] ?? null;
+                if (is_string($mark)) {
+                    $align[$column] = $mark;
+                }
+                $mark = $cell->f['valign'] ?? null;
+                if (is_string($mark)) {
+                    $valign[$column] = $mark;
                 }
             }
         }
 
-        return $marks;
+        return new self($align, $valign);
     }
 
     /**
@@ -47,10 +57,10 @@ final class TableHeadMarks
      *
      * @return array<int, string>
      */
-    public static function markdownAlignments(Node $table): array
+    public function markdownAlignments(Node $table): array
     {
         $rows = self::rows($table);
-        $alignments = self::columnAlignments($table);
+        $alignments = $this->columnAlignments($table);
         if ($rows !== [] && TableCells::fullHeader($rows[0])) {
             return $alignments;
         }
@@ -95,9 +105,9 @@ final class TableHeadMarks
      *
      * @return array<int, string>
      */
-    private static function columnAlignments(Node $table): array
+    private function columnAlignments(Node $table): array
     {
-        $fromHead = self::of($table, 'align');
+        $fromHead = $this->align;
         $alignments = [];
         $columns = $table->f['columns'] ?? [];
         foreach (is_array($columns) ? $columns : [] as $at => $column) {
@@ -109,39 +119,5 @@ final class TableHeadMarks
         }
 
         return $alignments;
-    }
-
-    /**
-     * The marks of one head row, by column.
-     *
-     * @param \MarkupCarve\Carve\Node $row
-     * @param string $field
-     * @param \MarkupCarve\Carve\Preservation\ColumnCover $covered
-     *
-     * @return array<int, string>
-     */
-    private static function row(Node $row, string $field, ColumnCover $covered): array
-    {
-        $marks = [];
-        $cells = $row->children ?? [];
-        $marked = false;
-        foreach ($cells as $cell) {
-            $marked = $marked || isset($cell->f['span']);
-        }
-        $column = 0;
-        foreach ($cells as $cell) {
-            $column = $marked ? $column : $covered->nextFree($column);
-            $mark = $cell->f[$field] ?? null;
-            if (is_string($mark)) {
-                $marks[$column] = $mark;
-            }
-            $colspan = is_int($cell->f['colspan'] ?? null) ? $cell->f['colspan'] : 1;
-            if (!$marked) {
-                $covered->cover($column, $colspan, (is_int($cell->f['rowspan'] ?? null) ? $cell->f['rowspan'] : 1) - 1);
-            }
-            $column += $marked ? 1 : $colspan;
-        }
-
-        return $marks;
     }
 }

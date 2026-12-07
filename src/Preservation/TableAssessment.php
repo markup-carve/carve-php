@@ -60,13 +60,12 @@ final class TableAssessment
         }
         $this->alignFallback = [];
         $this->valignFallback = [];
-        $this->groups($table, $path);
-        $headAligns = TableHeadMarks::of($table, 'align');
-        $headValigns = TableHeadMarks::of($table, 'valign');
+        $heads = TableHeadMarks::of($table);
+        $this->groups($table, $path, $heads);
         $columns = $table->f['columns'] ?? [];
         foreach (is_array($columns) ? $columns : [] as $at => $column) {
             if ($column instanceof Node) {
-                $this->column($column, $path . '/columns/' . $at, (int)$at, $headAligns[$at] ?? null, $headValigns[$at] ?? null);
+                $this->column($column, $path . '/columns/' . $at, (int)$at, $heads->align[$at] ?? null, $heads->valign[$at] ?? null);
             }
         }
         $this->findings->finishTable();
@@ -88,10 +87,10 @@ final class TableAssessment
         }
     }
 
-    private function groups(Node $table, string $path): void
+    private function groups(Node $table, string $path, TableHeadMarks $heads): void
     {
         $groups = array_values(array_filter($table->children ?? [], static fn (Node $group): bool => $group->type !== 'comment'));
-        $aligns = TableHeadMarks::markdownAlignments($table);
+        $aligns = $heads->markdownAlignments($table);
         $rowsSeen = 0;
         foreach ($table->children ?? [] as $at => $group) {
             if ($group->type === 'comment') {
