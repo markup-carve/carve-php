@@ -136,6 +136,24 @@ final class MergePlanner
     }
 
     /**
+     * Records the order conflict of shared siblings or an insertion gap displaced by a move (C2-T-064).
+     */
+    private function sequenceConflict(SequencePlan $plan, string $path): bool
+    {
+        if ($plan->orderConflict()) {
+            $this->conflict($path, ConflictReason::ConcurrentSequenceEdit);
+
+            return true;
+        }
+        $displaced = $plan->displacedGaps();
+        foreach ($displaced as $gap) {
+            $this->conflict($this->json->pointer($path, $gap), ConflictReason::ConcurrentSequenceEdit);
+        }
+
+        return $displaced !== [];
+    }
+
+    /**
      * @param array<array-key, Json> $base
      * @param array<array-key, Json> $ours
      * @param array<array-key, Json> $theirs
@@ -154,9 +172,7 @@ final class MergePlanner
             return $base;
         }
         $plan = new SequencePlan($this->json, $base, $ours, $theirs);
-        if ($plan->orderConflict()) {
-            $this->conflict($path, ConflictReason::ConcurrentSequenceEdit);
-
+        if ($this->sequenceConflict($plan, $path)) {
             return $base;
         }
         if ($this->insertionCollision($path, $plan->oursGaps, $plan->theirsGaps)) {

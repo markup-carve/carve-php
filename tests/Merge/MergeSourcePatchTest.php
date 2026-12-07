@@ -87,7 +87,51 @@ final class MergeSourcePatchTest extends TestCase
             'competing moves' => ["a\n\nb\n\nc\n", "b\n\na\n\nc\n", "a\n\nc\n\nb\n", null],
             'ambiguous duplicates' => ["a\n\na\n", "b\n\na\n", "a\n\nc\n", null],
             'duplicate beside an edit' => ["a\n", "a\n\na\n", "A\n", null],
+            'move keeps both insertion anchors' => [
+                "a\n\nb\n\nc\n\nd\n",
+                "d\n\na\n\nb\n\nc\n",
+                "a\n\nb\n\nx\n\nc\n\nd\n",
+                "d\n\na\n\nb\n\nx\n\nc\n",
+            ],
+            'move beside a deletion' => ["a\n\nb\n\nc\n", "a\n\nc\n", "a\n\nb\n\nx\n\nc\n", "a\n\nx\n\nc\n"],
+            'move and insert on one side' => ["a\n\nb\n\nc\n", "c\n\na\n\nb\n", "c\n\ny\n\na\n\nb\n", "c\n\ny\n\na\n\nb\n"],
         ];
+    }
+
+    /**
+     * carve#7777: a move by one side that separates the anchors of the other side's insertion.
+     *
+     * @return array<string, array{string, string, string, array<string>}>
+     */
+    public static function displacedInsertions(): array
+    {
+        return [
+            'right anchor moved away' => ["a\n\nb\n\nc\n", "c\n\na\n\nb\n", "a\n\nb\n\nx\n\nc\n", ['/children/2']],
+            'mirror' => ["a\n\nb\n\nc\n", "a\n\nb\n\nx\n\nc\n", "c\n\na\n\nb\n", ['/children/2']],
+            'start edge' => ["a\n\nb\n\nc\n", "b\n\nc\n\na\n", "x\n\na\n\nb\n\nc\n", ['/children/0']],
+            'end edge' => ["a\n\nb\n\nc\n", "c\n\na\n\nb\n", "a\n\nb\n\nc\n\nx\n", ['/children/3']],
+            'node moved into the gap' => ["a\n\nb\n\nc\n\nd\n", "a\n\nb\n\nd\n\nc\n", "a\n\nb\n\nx\n\nc\n\nd\n", ['/children/2']],
+            'two gaps' => ["a\n\nb\n", "x\n\na\n\ny\n\nb\n", "b\n\na\n", ['/children/0', '/children/1']],
+            'list items' => ["- a\n- b\n- c\n", "- c\n- a\n- b\n", "- a\n- b\n- x\n- c\n", ['/children/0/children/2']],
+        ];
+    }
+
+    /**
+     * @param string $base
+     * @param string $ours
+     * @param string $theirs
+     * @param array<string> $paths
+     */
+    #[DataProvider('displacedInsertions')]
+    public function testAMoveAcrossAnInsertionGapConflicts(string $base, string $ours, string $theirs, array $paths): void
+    {
+        $result = Carve::mergeTree(Carve::parse($base), Carve::parse($ours), Carve::parse($theirs));
+        $this->assertSame(MergeStatus::Conflicted, $result->status);
+        $this->assertNull($result->tree);
+        $this->assertSame($paths, array_map(static fn ($conflict): string => $conflict->path, $result->conflicts));
+        foreach ($result->conflicts as $conflict) {
+            $this->assertSame(ConflictReason::ConcurrentSequenceEdit, $conflict->reason);
+        }
     }
 
     #[DataProvider('sequences')]
