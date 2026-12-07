@@ -241,7 +241,7 @@ final class Options
         $row = $this->rendererOptions === [] ? null : Standard::row($extension->name);
         $renderer = $this->rendererOptions[$extension->name] ?? ($row === null ? null : $this->rendererOptions[$row] ?? null);
         if ($renderer instanceof StandardRenderer) {
-            if ($extension->quotes !== null && !self::plain($renderer)) {
+            if ($extension->quotes !== null && ($renderer->mode !== null || $renderer->locale !== null)) {
                 $bundle = $renderer->locale === null ? SmartQuotes::bundle() : SmartQuotes::bundle($renderer->locale);
                 $this->quotes = self::quotesOf($bundle->definitions()[0]);
 
@@ -595,7 +595,7 @@ final class Options
     {
         $registered = [];
         foreach ($renderers as $name => $renderer) {
-            if (!$renderer instanceof StandardRenderer || !self::plain($renderer)) {
+            if (!$renderer instanceof StandardRenderer || $renderer->mode !== null || $renderer->locale !== null) {
                 continue;
             }
             foreach (Standard::definitions($name) ?? [] as $definition) {
@@ -606,14 +606,6 @@ final class Options
         }
 
         return $registered;
-    }
-
-    /**
-     * Whether `$renderer` is the bare `'standard'`, without a mode or locale.
-     */
-    private static function plain(StandardRenderer $renderer): bool
-    {
-        return $renderer->mode === null && $renderer->locale === null;
     }
 
     /**

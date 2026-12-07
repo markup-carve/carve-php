@@ -17,6 +17,20 @@ use Normalizer;
 final class Slug
 {
     /**
+     * C2-H-131: the policies that lower the slug.
+     *
+     * @var array<\MarkupCarve\Carve\Generated\Option\HeadingIds>
+     */
+    private const LOWERED = [HeadingIds::Lower, HeadingIds::AsciiLower, HeadingIds::AsciiStrictLower];
+
+    /**
+     * C2-H-131: the policies that transliterate the slug to ASCII.
+     *
+     * @var array<\MarkupCarve\Carve\Generated\Option\HeadingIds>
+     */
+    private const TRANSLITERATED = [HeadingIds::Ascii, HeadingIds::AsciiLower, HeadingIds::AsciiStrict, HeadingIds::AsciiStrictLower];
+
+    /**
      * @param string $plain The plain text of the heading (C2-H-143).
      * @param \MarkupCarve\Carve\Generated\Option\HeadingIds $policy C2-H-131.
      *
@@ -28,7 +42,7 @@ final class Slug
         if (preg_match('/[\x80-\xff]/', $plain) !== 1) {
             // ASCII: NFC, the removed and the reversed characters (all outside ASCII) change nothing.
             $slug = self::hyphenate($plain);
-            if (self::lowers($policy)) {
+            if (in_array($policy, self::LOWERED, true)) {
                 $slug = strtolower($slug);
             }
 
@@ -41,13 +55,13 @@ final class Slug
         // C2-H-145
         $text = strtr($text, Tables::SLUG_REVERSED);
         $slug = self::hyphenate($text);
-        if (self::transliterates($policy)) {
+        if (in_array($policy, self::TRANSLITERATED, true)) {
             $transliterated = self::ascii($slug);
             $slug = $policy === HeadingIds::AsciiStrict || $policy === HeadingIds::AsciiStrictLower
                 ? trim((string)preg_replace('/[^A-Za-z0-9]+/u', '-', $transliterated), '-')
                 : self::hyphenate($transliterated);
         }
-        if (self::lowers($policy)) {
+        if (in_array($policy, self::LOWERED, true)) {
             $slug = self::lower($slug);
         }
         // C2-H-148
@@ -57,22 +71,6 @@ final class Slug
 
         // C2-H-148: anchored, one character, constant time.
         return Chars::inRanges(Chars::at($slug, 0), Tables::UNICODE_NUMBER_RANGES) ? 's-' . $slug : $slug;
-    }
-
-    private static function lowers(HeadingIds $policy): bool
-    {
-        return match ($policy) {
-            HeadingIds::Lower, HeadingIds::AsciiLower, HeadingIds::AsciiStrictLower => true,
-            default => false,
-        };
-    }
-
-    private static function transliterates(HeadingIds $policy): bool
-    {
-        return match ($policy) {
-            HeadingIds::Ascii, HeadingIds::AsciiLower, HeadingIds::AsciiStrict, HeadingIds::AsciiStrictLower => true,
-            default => false,
-        };
     }
 
     /**

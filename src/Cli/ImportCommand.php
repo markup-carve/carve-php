@@ -33,6 +33,13 @@ use RuntimeException;
 final class ImportCommand
 {
     /**
+     * The formats `math`, `highlight` and `abbreviations` apply to.
+     *
+     * @var array<\MarkupCarve\Carve\Generated\Option\ImportFormat>
+     */
+    private const MARKDOWN_FORMATS = [ImportFormat::Markdown, ImportFormat::Gfm];
+
+    /**
      * The switches of `import` and the option each turns on.
      *
      * @var array<string, string>
@@ -153,11 +160,6 @@ final class ImportCommand
         return self::finish($result, $options, $display, [$from, $html], $output, $report, $out, $err);
     }
 
-    private static function markdownFamily(ImportFormat $format): bool
-    {
-        return $format === ImportFormat::Markdown || $format === ImportFormat::Gfm;
-    }
-
     /**
      * @param string $input
      * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $from
@@ -175,7 +177,7 @@ final class ImportCommand
         if (!is_bool($math)) {
             throw new OptionError('option math: not a boolean');
         }
-        if (array_key_exists('math', $options) && !self::markdownFamily($from)) {
+        if (array_key_exists('math', $options) && !in_array($from, self::MARKDOWN_FORMATS, true)) {
             throw new OptionError('option math: Markdown or GFM only');
         }
         unset($options['math']);
@@ -183,7 +185,7 @@ final class ImportCommand
         if (!is_bool($highlight)) {
             throw new OptionError('option highlight: not a boolean');
         }
-        if (array_key_exists('highlight', $options) && !self::markdownFamily($from)) {
+        if (array_key_exists('highlight', $options) && !in_array($from, self::MARKDOWN_FORMATS, true)) {
             throw new OptionError('option highlight: Markdown or GFM only');
         }
         unset($options['highlight']);
@@ -191,7 +193,7 @@ final class ImportCommand
         if (!is_bool($abbreviations)) {
             throw new OptionError('option abbreviations: not a boolean');
         }
-        if ($abbreviations && !self::markdownFamily($from)) {
+        if ($abbreviations && !in_array($from, self::MARKDOWN_FORMATS, true)) {
             throw new OptionError('option abbreviations: Markdown or GFM only');
         }
         unset($options['abbreviations']);
