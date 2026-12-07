@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * Chooses tick repairs around a source-backed link.
  *
@@ -12,6 +15,8 @@ namespace MarkupCarve\Carve\Writer;
  */
 final class LinkTickPlan
 {
+    private NodeRead $read;
+
     /**
      * @param \MarkupCarve\Carve\Writer\Context $context
      * @param array<int, array{int, int}> $runs
@@ -22,6 +27,7 @@ final class LinkTickPlan
         private readonly array $runs,
         private readonly array $owners,
     ) {
+        $this->read = new NodeRead();
     }
 
     public function reportedOnly(): bool
@@ -69,14 +75,13 @@ final class LinkTickPlan
     private function linkOpeningRun(?array $nodes): int
     {
         foreach ($nodes ?? [] as $node) {
-            if (!is_array($node)) {
+            if (!$node instanceof Node && !is_array($node)) {
                 continue;
             }
-            if (Kinds::name($node) === 'link') {
+            if ($this->read->is($node, NodeType::Link)) {
                 return $this->linkTextRun($node);
             }
-            $children = $node['children'] ?? null;
-            $nested = $this->linkOpeningRun(is_array($children) ? $children : null);
+            $nested = $this->linkOpeningRun($this->read->children($node));
             if ($nested > 0) {
                 return $nested;
             }
@@ -86,15 +91,13 @@ final class LinkTickPlan
     }
 
     /**
-     * @param array<DecodedValue> $link
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $link
      */
-    private function linkTextRun(array $link): int
+    private function linkTextRun(Node|array $link): int
     {
-        $children = $link['children'] ?? null;
-        $first = is_array($children) ? $children[0] ?? null : null;
-        $value = is_array($first) && Kinds::name($first) === 'text' ? $first['value'] ?? '' : '';
+        $first = $this->read->childList($link)[0] ?? null;
 
-        return is_string($value) ? strspn($value, '`') : 0;
+        return $this->read->is($first, NodeType::Text) ? strspn($this->read->value($first), '`') : 0;
     }
 
     /**
@@ -103,14 +106,13 @@ final class LinkTickPlan
     private function tickBeforeLink(?array $nodes): bool
     {
         foreach ($nodes ?? [] as $node) {
-            if (!is_array($node)) {
+            if (!$node instanceof Node && !is_array($node)) {
                 continue;
             }
-            if (Kinds::name($node) === 'link') {
+            if ($this->read->is($node, NodeType::Link)) {
                 return false;
             }
-            $value = $node['value'] ?? null;
-            if (Kinds::name($node) === 'text' && is_string($value) && str_contains($value, '`')) {
+            if ($this->read->is($node, NodeType::Text) && str_contains($this->read->value($node), '`')) {
                 return true;
             }
         }
