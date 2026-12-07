@@ -28,6 +28,7 @@ final class PublicSurface
         'MarkupCarve\Carve\Ast\BlockNode' => 'tree',
         'MarkupCarve\Carve\Ast\InlineNode' => 'tree',
         'MarkupCarve\Carve\Ast\BlockContent' => 'tree',
+        'MarkupCarve\Carve\Ast\Attributed' => 'tree',
         'MarkupCarve\Carve\Ast\InlineContent' => 'tree',
         'MarkupCarve\Carve\Ast\NodeType' => 'tree',
         'MarkupCarve\Carve\Ast\NodeWalker' => 'tree',

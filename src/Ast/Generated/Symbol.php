@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Ast\Generated;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\InlineNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -19,7 +20,7 @@ use MarkupCarve\Carve\Ast\Value\Position;
 /**
  * Readonly AST type generated from the pinned 0.2 schema.
  */
-final readonly class Symbol extends InlineNode
+final readonly class Symbol extends InlineNode implements Attributed
 {
     public string $name;
 
@@ -90,6 +91,16 @@ final readonly class Symbol extends InlineNode
     public function type(): NodeType
     {
         return NodeType::Symbol;
+    }
+
+    public function attributes(): ?Attributes
+    {
+        return $this->attrs;
+    }
+
+    public function nodeData(): ?NodeData
+    {
+        return $this->data;
     }
 
     public function withName(string $name): self

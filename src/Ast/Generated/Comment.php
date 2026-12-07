@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Ast\Generated;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
@@ -21,7 +22,7 @@ use MarkupCarve\Carve\Ast\Value\Position;
 /**
  * Readonly AST type generated from the pinned 0.2 schema.
  */
-final readonly class Comment extends Node implements BlockContent, InlineContent
+final readonly class Comment extends Node implements BlockContent, InlineContent, Attributed
 {
     public string $form;
 
@@ -106,6 +107,16 @@ final readonly class Comment extends Node implements BlockContent, InlineContent
     public function type(): NodeType
     {
         return NodeType::Comment;
+    }
+
+    public function attributes(): ?Attributes
+    {
+        return $this->attrs;
+    }
+
+    public function nodeData(): ?NodeData
+    {
+        return $this->data;
     }
 
     public function withForm(string $form): self

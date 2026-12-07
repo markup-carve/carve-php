@@ -19,8 +19,10 @@ use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ReplayedViewTransform;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\Profile;
+use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -71,7 +73,10 @@ final class ReadonlyTransforms
         $host?->apply($this->opts);
         $all = $this->transforms($transforms);
         $renderer = new TypedHtmlRenderer($this->opts, true);
-        if ($all === null || !$renderer->supports() || $this->opts->headingShift !== 0 || $this->opts->includeResolver !== null) {
+        if (
+            $all === null || !$renderer->supports() || $this->opts->headingShift !== 0 || $this->opts->includeResolver !== null
+            || $this->omitsHeadings()
+        ) {
             return null;
         }
         $ownLines = null;
@@ -97,6 +102,16 @@ final class ReadonlyTransforms
         [$entries, $suppressed] = Cap::apply($entries, $this->opts, true);
 
         return new RenderResult($html, $entries, $suppressed);
+    }
+
+    /**
+     * C2-H-177: a heading use a transform froze keeps its authored spelling under a profile without headings, which the
+     * engine renderer writes.
+     */
+    private function omitsHeadings(): bool
+    {
+        return $this->opts->profile !== RenderProfile::Full
+            && !(new Profile($this->opts->profile, new RenderLog()))->allowsBlockType('heading');
     }
 
     /**

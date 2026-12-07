@@ -65,6 +65,7 @@ final class ApiGenerator
         $this->files['src/Ast/InlineNode.php'] = $this->emitBase('InlineNode', 'Node');
         $this->files['src/Ast/BlockContent.php'] = $this->emitContent('BlockContent');
         $this->files['src/Ast/InlineContent.php'] = $this->emitContent('InlineContent');
+        $this->files['src/Ast/Attributed.php'] = $this->emitAttributed();
         $this->files['src/Ast/Value/JsonValue.php'] = $this->emitJsonValue();
         $this->files['src/Ast/Value/DataValue.php'] = $this->emitDataValue();
         $this->files['src/Ast/Value/NodeSlots.php'] = $this->emitNodeSlots();
@@ -221,6 +222,17 @@ final class ApiGenerator
             . "abstract readonly class $name$extends$implements\n{" . $method . "}\n";
     }
 
+    private function emitAttributed(): string
+    {
+        return $this->header('MarkupCarve\\Carve\\Ast') . "use MarkupCarve\\Carve\\Ast\\Value\\Attributes;\n"
+            . "use MarkupCarve\\Carve\\Ast\\Value\\NodeData;\n\n"
+            . "/**\n * A node kind with authored attributes and namespaced data.\n */\n"
+            . "interface Attributed\n{\n    public function attributes(): ?Attributes;\n\n"
+            . "    public function nodeData(): ?NodeData;\n\n"
+            . "    /**\n     * @return static\n     */\n    public function withAttrs(?Attributes \$attrs): self;\n\n"
+            . "    /**\n     * @return static\n     */\n    public function withData(?NodeData \$data): self;\n}\n";
+    }
+
     private function emitContent(string $name): string
     {
         return $this->header('MarkupCarve\\Carve\\Ast') . $this->pendingSurfaceDoc()
@@ -342,6 +354,10 @@ PHP
         $fields = $this->fields($schema, $name, $typeBody !== null);
         $this->classFields["\\$namespace\\$name"] = $fields;
         $extends = $base === null ? '' : " extends $base";
+        $attributed = $typeBody !== null && $this->attributed($fields);
+        if ($attributed) {
+            $interfaces .= ($interfaces === '' ? ' implements ' : ', ') . '\\MarkupCarve\\Carve\\Ast\\Attributed';
+        }
         if ($namespace === 'MarkupCarve\\Carve\\Ast\\Value'
             && in_array($name, ['CarveAnnotation', 'CarveSource', 'CarveStyleRoot', 'CarveStyleNode'], true)) {
             $interfaces = ' implements DataValue';
@@ -408,6 +424,10 @@ PHP
         if ($typeBody !== null) {
             $code .= "\n    public function type(): \\MarkupCarve\\Carve\\Ast\\NodeType\n    {\n        $typeBody\n    }\n";
         }
+        if ($attributed) {
+            $code .= "\n    public function attributes(): ?Attributes\n    {\n        return \$this->attrs;\n    }\n"
+                . "\n    public function nodeData(): ?NodeData\n    {\n        return \$this->data;\n    }\n";
+        }
         foreach ($fields as $field) {
             $code .= $this->withMethod($fields, $field);
         }
@@ -423,6 +443,19 @@ PHP
             $code .= $this->validationMethod($field);
         }
         return $code . "}\n";
+    }
+
+    /**
+     * A node kind with authored attributes and namespaced data, which the `Attributed` edits reach.
+     *
+     * @param list<array{name: string, php: string, doc: ?string, arg: string, checks: list<string>}> $fields
+     */
+    private function attributed(array $fields): bool
+    {
+        $types = array_column($fields, 'php', 'name');
+
+        return preg_match('~^\?(?:\\\\.*\\\\)?Attributes$~', $types['attrs'] ?? '') === 1
+            && preg_match('~^\?(?:\\\\.*\\\\)?NodeData$~', $types['data'] ?? '') === 1;
     }
 
     /**

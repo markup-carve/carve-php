@@ -171,12 +171,6 @@ parameters:
 			path: ../../src/Extension/Citations.php
 
 		-
-			message: '#^Parameter \#1 \$title of static method MarkupCarve\\Carve\\Extension\\NavTree\:\:copiedTitle\(\) expects array\<MarkupCarve\\Carve\\Node\>, array given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Extension/NavTree.php
-
-		-
 			message: '#^Parameter \#4 \$ancestors of static method MarkupCarve\\Carve\\Extension\\NavTree\:\:rewrite\(\) expects array\<MarkupCarve\\Carve\\Node\>, array given\.$#'
 			identifier: argument.type
 			count: 1

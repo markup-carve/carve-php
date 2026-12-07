@@ -20,6 +20,7 @@ use MarkupCarve\Carve\Html\Typed\ReadonlyDiff;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Html\Typed\ReadonlyRenderView;
 use MarkupCarve\Carve\Html\Typed\ReadonlyTransforms;
+use MarkupCarve\Carve\Html\Typed\RegisteredTransforms;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Include\IncludeRegion;
 use MarkupCarve\Carve\Include\RegionMode;
@@ -160,6 +161,10 @@ final class Carve
      */
     public static function toHtml(string $source, ?TypedOptions $options = null, ?PhpRender $host = null): string
     {
+        if ((new RegisteredTransforms())->apply($options)) {
+            return (new RegisteredTransforms())->html($source, $options, $host);
+        }
+
         return (new ReadonlyHtml())->ofSource($source, $options, false, $host)->html
             ?? Engine::toHtml($source, $options ?? [], $host);
     }
@@ -170,6 +175,9 @@ final class Carve
      */
     public static function render(Document|string $input, ?TypedOptions $options = null, ?PhpRender $host = null): string
     {
+        if ((new RegisteredTransforms())->apply($options)) {
+            return (new RegisteredTransforms())->html($input, $options, $host);
+        }
         $html = $input instanceof Document
             ? (new ReadonlyHtml())->html($input, $options, $host)
             : (new ReadonlyHtml())->ofSource($input, $options, false, $host)?->html;
@@ -185,6 +193,9 @@ final class Carve
         ?TypedOptions $options = null,
         ?PhpRender $host = null,
     ): RenderResult {
+        if ((new RegisteredTransforms())->apply($options)) {
+            return (new RegisteredTransforms())->result($input, $options, $host);
+        }
         if (is_string($input)) {
             return (new ReadonlyHtml())->ofSource($input, $options, true, $host)
                 ?? Engine::renderWithDiagnostics($input, $options ?? [], $host);

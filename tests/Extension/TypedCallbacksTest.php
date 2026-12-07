@@ -232,7 +232,8 @@ final class TypedCallbacksTest extends TestCase
                     $definition->name,
                 );
                 self::assertTrue(
-                    $definition->documentTransform === null || $definition->documentTransform instanceof EngineViewTransform,
+                    $definition->documentTransform === null || $definition->documentTransform instanceof EngineViewTransform
+                        || str_starts_with($definition->documentTransform::class, 'MarkupCarve\\Carve\\Extension\\View\\'),
                     $definition->name,
                 );
             }

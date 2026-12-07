@@ -20,9 +20,15 @@ final readonly class ChildListRewriter
      * @param list<\MarkupCarve\Carve\Ast\ChildSlot> $skip Slots the rewriter neither edits nor enters.
      * @param array<string, list<string>> $slotOrder Declared slot names per extension name; the walk visits slots in
      *   this order, then any undeclared ones in stored order.
+     * @param (\Closure(\MarkupCarve\Carve\Ast\Node): bool)|null $enter Whether the rewriter enters a node the edit
+     *   returned; a node it does not enter keeps its lists as they are.
      */
-    public function __construct(private \Closure $edit, private array $skip = [], private array $slotOrder = [])
-    {
+    public function __construct(
+        private \Closure $edit,
+        private array $skip = [],
+        private array $slotOrder = [],
+        private ?\Closure $enter = null,
+    ) {
         $skipped = [];
         foreach ($skip as $slot) {
             $skipped[$slot->value] = true;
@@ -43,7 +49,7 @@ final readonly class ChildListRewriter
 
         return $order === $this->slotOrder
             ? $this->rewriteDocument($document)
-            : (new self($this->edit, $this->skip, $order))->rewriteDocument($document);
+            : (new self($this->edit, $this->skip, $order, $this->enter))->rewriteDocument($document);
     }
 
     public function skips(ChildSlot $slot): bool
@@ -66,7 +72,7 @@ final readonly class ChildListRewriter
             return $items;
         }
         $edited = ($this->edit)(array_map($this->node(...), $items), $slot);
-        $rewritten = array_map($this->rewrite(...), $edited);
+        $rewritten = array_map($this->descend(...), $edited);
         if ($rewritten === $items) {
             return $items;
         }
@@ -103,7 +109,12 @@ final readonly class ChildListRewriter
             return $node;
         }
 
-        return $this->typed($this->rewrite($node), $type);
+        return $this->typed($this->descend($node), $type);
+    }
+
+    private function descend(Node $node): Node
+    {
+        return $this->enter === null || ($this->enter)($node) ? $this->rewrite($node) : $node;
     }
 
     private function slots(?\MarkupCarve\Carve\Ast\Value\NodeSlots $slots, ChildSlot $slot, string $extension): ?\MarkupCarve\Carve\Ast\Value\NodeSlots

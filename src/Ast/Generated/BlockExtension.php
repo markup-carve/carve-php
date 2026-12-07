@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Ast\Generated;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\BlockNode;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -25,7 +26,7 @@ use OutOfBoundsException;
 /**
  * Readonly AST type generated from the pinned 0.2 schema.
  */
-final readonly class BlockExtension extends BlockNode
+final readonly class BlockExtension extends BlockNode implements Attributed
 {
     /**
      * @var array<class-string, true>
@@ -297,6 +298,16 @@ final readonly class BlockExtension extends BlockNode
     public function type(): NodeType
     {
         return NodeType::BlockExtension;
+    }
+
+    public function attributes(): ?Attributes
+    {
+        return $this->attrs;
+    }
+
+    public function nodeData(): ?NodeData
+    {
+        return $this->data;
     }
 
     /**

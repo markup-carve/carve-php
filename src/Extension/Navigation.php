@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use InvalidArgumentException;
-use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Extension\View\Autolinks;
+use MarkupCarve\Carve\Extension\View\CrossReferenceForm;
+use MarkupCarve\Carve\Extension\View\ExternalLinks;
+use MarkupCarve\Carve\Extension\View\HeadingNumbers;
+use MarkupCarve\Carve\Extension\View\HeadingPermalinks;
+use MarkupCarve\Carve\Extension\View\HeadingReference;
+use MarkupCarve\Carve\Extension\View\LinkPolicyTransform;
 
 /**
  * Provisional. The navigation extensions: each factory returns one `ExtensionDefinition` with a document transform
@@ -24,11 +28,6 @@ final class Navigation
      * @var string
      */
     public const NUMBERS = 'carve.headingNumbers';
-
-    /**
-     * @var array<string>
-     */
-    private const NOT_LINKED = ['link', 'autolink', 'image', 'xref', 'code', 'raw_inline', 'math', 'literal_inline'];
 
     /**
      * Adds a link to its own id to each heading that has one. The anchor is a core link, so no renderer is needed.
@@ -52,51 +51,16 @@ final class Navigation
         bool $showOnHover = false,
         bool $copyToClipboard = false,
     ): ExtensionDefinition {
-        $run = static function (Node $view) use ($symbol, $cssClass, $ariaLabel, $levels, $prepend, $showOnHover, $copyToClipboard): Node {
-            NavTree::declare($view, self::PERMALINKS);
-            NavTree::freezeReferences($view, self::PERMALINKS);
-            $texts = NavTree::headingTexts($view);
-            $anchor = static function () use ($symbol, $cssClass, $ariaLabel, $showOnHover, $copyToClipboard): Node {
-                return self::anchor($symbol, $cssClass, $ariaLabel, $showOnHover, $copyToClipboard);
-            };
-            NavTree::visit($view, static function (Node $node) use ($levels, $prepend, $anchor): void {
-                if ($node->type !== 'heading' || !in_array($node->f['level'] ?? 0, $levels, true)) {
-                    return;
-                }
-                $id = NavTree::headingId($node);
-                if ($id === null) {
-                    return;
-                }
-                NavTree::pinId($node);
-                $link = $anchor();
-                $target = $link->type === 'link' ? $link : ($link->children[0] ?? $link);
-                $target->f['href'] = '#' . $id;
-                $space = NavTree::chrome(NavTree::text(' '), self::PERMALINKS);
-                NavTree::chrome($link, self::PERMALINKS);
-                $node->children = $prepend ? [$link, $space, ...($node->children ?? [])] : [...($node->children ?? []), $space, $link];
-            }, true);
-            NavTree::freezeCrossReferences($view, $texts, self::PERMALINKS);
-
-            return $view;
-        };
-
-        return new ExtensionDefinition(self::PERMALINKS, '1', documentTransform: new EngineViewTransform($run));
-    }
-
-    private static function anchor(string $symbol, string $cssClass, string $ariaLabel, bool $showOnHover, bool $copyToClipboard): Node
-    {
-        $pairs = [['aria-label', $ariaLabel]];
-        if ($copyToClipboard) {
-            $pairs[] = ['data-permalink-copy', ''];
-        }
-        $anchor = NavTree::link('', [NavTree::text($symbol)], Apparatus::attrs(classes: [$cssClass], pairs: $pairs));
-        if (!$showOnHover) {
-            return $anchor;
-        }
-        $wrapper = new Node('span', [$anchor]);
-        $wrapper->f['attrs'] = Apparatus::attrs(classes: ['permalink-wrapper', 'permalink-hover']);
-
-        return $wrapper;
+        return new ExtensionDefinition(self::PERMALINKS, '1', documentTransform: new HeadingPermalinks(
+            self::PERMALINKS,
+            $symbol,
+            $cssClass,
+            $ariaLabel,
+            $levels,
+            $prepend,
+            $showOnHover,
+            $copyToClipboard,
+        ));
     }
 
     /**
@@ -116,102 +80,9 @@ final class Navigation
         string $label = 'Section',
         string $crossref = 'number-title',
     ): ExtensionDefinition {
-        $run = static function (Node $view) use ($minLevel, $label, $crossref): Node {
-            NavTree::declare($view, self::NUMBERS);
-            NavTree::freezeReferences($view, self::NUMBERS);
-            $sources = [];
-            $texts = NavTree::headingTexts($view, $sources);
-            $byId = self::number($view, $minLevel, $crossref === 'number-title' ? [$texts, $sources] : null);
-            $numbered = null;
-            $titles = NavTree::titleCopies($texts, self::NUMBERS);
-            if ($crossref !== 'title' && $byId !== []) {
-                $numbered = static function (Node $node, string $key) use ($byId, $label, $crossref, $titles): ?array {
-                    $target = $byId[$key] ?? null;
-                    if ($target === null) {
-                        return null;
-                    }
-                    $children = $crossref === 'number'
-                        ? [NavTree::text($label . ' ' . $target['number'])]
-                        : [NavTree::text($label . ' ' . $target['number'] . ' - '), ...$titles('n:' . $key, $target['title'])];
+        $transform = new HeadingNumbers(self::NUMBERS, $minLevel, $label, CrossReferenceForm::of($crossref), $crossref === 'number-title');
 
-                    return [NavTree::crossReferenceLink($node, $key, $children, self::NUMBERS)];
-                };
-            }
-            NavTree::freezeCrossReferences($view, $texts, self::NUMBERS, $numbered, $titles);
-
-            return $view;
-        };
-
-        return new ExtensionDefinition(self::NUMBERS, '1', documentTransform: new EngineViewTransform($run));
-    }
-
-    /**
-     * Writes the section numbers and returns the number and title of each heading id.
-     *
-     * @param \MarkupCarve\Carve\Node $view
-     * @param int $minLevel
-     * @param array{array<string, array<\MarkupCarve\Carve\Node>>, array<string, int>}|null $texts The heading texts and
-     *   the heading each was read from, which a title of the same heading reuses; null derives no titles.
-     *
-     * @return array<string, array{number: string, title: array<\MarkupCarve\Carve\Node>}>
-     */
-    private static function number(Node $view, int $minLevel, ?array $texts): array
-    {
-        $levels = [];
-        $numbers = [];
-        $byId = [];
-        // carve#6531: only the headings a section wraps (C2-H-026), numbered by depth, not level.
-        foreach ($view->children ?? [] as $node) {
-            if ($node->type !== 'heading') {
-                continue;
-            }
-            $level = $node->f['level'] ?? 1;
-            $level = is_int($level) ? $level : 1;
-            if (in_array('unnumbered', NavTree::attrs($node)->classes ?? [], true) || $level < $minLevel) {
-                continue;
-            }
-            $closed = null;
-            while ($levels !== [] && (int)end($levels) > $level) {
-                array_pop($levels);
-                $closed = array_pop($numbers);
-            }
-            if ($levels !== [] && $levels[count($levels) - 1] === $level) {
-                $numbers[count($numbers) - 1]++;
-            } else {
-                $levels[] = $level;
-                $numbers[] = $closed === null ? 1 : $closed + 1;
-            }
-            $number = implode('.', $numbers);
-            $id = NavTree::headingId($node);
-            if ($id !== null && !isset($byId[$id])) {
-                $byId[$id] = ['number' => $number, 'title' => $texts === null ? [] : self::title($node, $id, $texts)];
-            }
-            NavTree::pinId($node);
-            $span = new Node('span', [NavTree::text($number)]);
-            $span->f['attrs'] = Apparatus::attrs(classes: ['section-number']);
-            $space = NavTree::chrome(NavTree::text(' '), self::NUMBERS);
-            $node->children = [NavTree::chrome($span, self::NUMBERS), $space, ...($node->children ?? [])];
-        }
-
-        return $byId;
-    }
-
-    /**
-     * The title of a heading, taken from the heading texts when they were read from this heading.
-     *
-     * @param \MarkupCarve\Carve\Node $heading
-     * @param string $id
-     * @param array{array<string, array<\MarkupCarve\Carve\Node>>, array<string, int>} $texts
-     *
-     * @return array<\MarkupCarve\Carve\Node>
-     */
-    private static function title(Node $heading, string $id, array $texts): array
-    {
-        if (($texts[1][$id] ?? null) === spl_object_id($heading)) {
-            return $texts[0][$id];
-        }
-
-        return NavTree::derivedInlines($heading->children ?? []);
+        return new ExtensionDefinition(self::NUMBERS, '1', documentTransform: $transform);
     }
 
     /**
@@ -221,20 +92,10 @@ final class Navigation
     public static function headingReference(string $cssClass = 'heading-ref'): ExtensionDefinition
     {
         $classes = array_values(array_filter(explode(' ', $cssClass), static fn (string $c): bool => $c !== ''));
-        $run = static function (Node $view) use ($classes): Node {
-            foreach (NavTree::headingReferences($view) as $link) {
-                $attrs = NavTree::attrs($link);
-                $attrs = $attrs === null ? new Attrs() : clone $attrs;
-                $own = $attrs->classes;
-                $added = array_values(array_filter($classes, static fn (string $c): bool => !in_array($c, $own, true)));
-                $attrs->classes = [...$own, ...$added];
-                $link->f['attrs'] = $attrs;
-            }
 
-            return $view;
-        };
+        $transform = new HeadingReference('carve.headingReference', $classes);
 
-        return new ExtensionDefinition('carve.headingReference', '1', documentTransform: new EngineViewTransform($run));
+        return new ExtensionDefinition('carve.headingReference', '1', documentTransform: $transform);
     }
 
     /**
@@ -263,32 +124,8 @@ final class Navigation
         if ($nofollow && !in_array('nofollow', $rels, true)) {
             $rels[] = 'nofollow';
         }
-        $run = static function (Node $view) use ($target, $rels, $hosts): Node {
-            NavTree::rewrite($view, static function (Node $node) use ($target, $rels, $hosts): ?array {
-                $href = $node->f['href'] ?? null;
-                $linkish = $node->type === 'link' || $node->type === 'autolink';
-                if (!$linkish || !is_string($href) || preg_match('~^https?://~iu', $href) !== 1) {
-                    return null;
-                }
-                $host = $hosts === [] ? null : parse_url($href, PHP_URL_HOST);
-                if ($hosts !== [] && (!is_string($host) || isset($hosts[strtolower($host)]))) {
-                    return null;
-                }
-                $link = $node->type === 'autolink' ? LinkPolicy::asLink($node) : $node;
-                if ($target === '') {
-                    NavTree::removePair($link, 'target');
-                } else {
-                    NavTree::setPair($link, 'target', $target);
-                }
-                NavTree::setPair($link, 'rel', implode(' ', $rels));
 
-                return $node === $link ? null : [$link];
-            }, true);
-
-            return $view;
-        };
-
-        return new ExtensionDefinition('carve.externalLinks', '1', documentTransform: new EngineViewTransform($run));
+        return new ExtensionDefinition('carve.externalLinks', '1', documentTransform: new ExternalLinks($target, $rels, $hosts));
     }
 
     /**
@@ -326,9 +163,8 @@ final class Navigation
             $allowInternal,
             $baseHost,
         );
-        $run = static fn (Node $view): Node => $policy->apply($view, $rel);
 
-        return new ExtensionDefinition('carve.linkPolicy', '1', documentTransform: new EngineViewTransform($run));
+        return new ExtensionDefinition('carve.linkPolicy', '1', documentTransform: new LinkPolicyTransform($policy, array_values($rel)));
     }
 
     /**
@@ -341,28 +177,9 @@ final class Navigation
      */
     public static function autolink(array $allowedSchemes = ['https', 'http', 'mailto']): ExtensionDefinition
     {
-        $pattern = LinkPolicy::autolinkPattern($allowedSchemes);
-        $run = static function (Node $view) use ($pattern): Node {
-            if ($pattern === null) {
-                return $view;
-            }
-            NavTree::rewrite($view, static function (Node $node, array $ancestors) use ($pattern): ?array {
-                if ($node->type !== 'text') {
-                    return null;
-                }
-                foreach ($ancestors as $above) {
-                    if (in_array($above->type, self::NOT_LINKED, true)) {
-                        return null;
-                    }
-                }
+        $transform = new Autolinks(LinkPolicy::autolinkPattern($allowedSchemes));
 
-                return LinkPolicy::linked(PlainText::str($node->f['value'] ?? ''), $pattern);
-            }, true);
-
-            return $view;
-        };
-
-        return new ExtensionDefinition('carve.autolink', '1', documentTransform: new EngineViewTransform($run));
+        return new ExtensionDefinition('carve.autolink', '1', documentTransform: $transform);
     }
 
     /**
