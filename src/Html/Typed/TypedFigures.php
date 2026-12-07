@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\Caption;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
@@ -137,6 +138,8 @@ final class TypedFigures
 
     /**
      * C2-H-064: the panels of a figure group, each a figure, and the group's caption.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     public function figureGroup(FigureGroup $node, int $depth): string
     {
@@ -152,6 +155,8 @@ final class TypedFigures
                     [$this->r->table($child, $depth + 2)],
                     $depth + 1,
                 ),
+                // A claimed fence panel writes the panel figure the engine path places.
+                $child instanceof BlockExtension => throw new UnsupportedNode(),
                 default => $this->r->block($child, $depth + 1),
             };
             if ($html !== null) {

@@ -135,9 +135,9 @@ final class TypedHtmlRenderer
         $this->degrade = null;
         $this->aw = new AttrWriter($this->o, $this->log);
         $this->inline = new TypedInlineRenderer($this->o, $this->aw, $this->log, $this->resolution);
-        $this->inline->extensionRenderer = $this->o->extensions === [] && $this->o->rendered === []
-            ? null : new TypedExtensionRenderer($this, $this->inline, $this->aw, $this->log);
         $this->figures = new TypedFigures($this, $this->inline, $this->aw);
+        $this->inline->extensionRenderer = $this->o->extensions === [] && $this->o->rendered === []
+            ? null : new TypedExtensionRenderer($this, $this->inline, $this->aw, $this->log, $this->figures);
         $this->tables = new TypedTableRenderer($this, $this->figures, $this->inline, $this->aw);
         $this->tasks = new TypedTaskItems($this, $this->inline, $this->aw);
         $this->includes = new TypedIncludes($this);

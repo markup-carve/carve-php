@@ -72,7 +72,7 @@ final class HtmlRenderer
     /**
      * @var array<string>
      */
-    private const RENDERER_KEYS = ['data-line-start', 'data-highlight', 'alt', 'inline'];
+    public const RENDERER_KEYS = ['data-line-start', 'data-highlight', 'alt', 'inline'];
 
     /**
      * Blocks that never render at their place (C2-H-019, C2-H-070, C2-H-071).

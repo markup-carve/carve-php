@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
@@ -13,6 +14,7 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Html\AttrWriter;
+use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use Throwable;
@@ -35,17 +37,16 @@ final class TypedExtensionRenderer
         private readonly TypedInlineRenderer $inline,
         private readonly AttrWriter $aw,
         private readonly RenderLog $log,
+        private readonly TypedFigures $figures,
     ) {
         $this->view = new TypedExtensionView($r->o->rendered);
     }
 
-    /**
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
-     */
     public function block(BlockExtension $node, int $depth): ?string
     {
-        if ($this->view->captionedFence($node) !== null) {
-            throw new UnsupportedNode();
+        $fence = $this->view->captionedFence($node);
+        if ($fence !== null) {
+            return $this->captioned($node, $fence, $depth);
         }
         $html = $this->rendered($node, $depth);
         if ($html !== null) {
@@ -62,6 +63,35 @@ final class TypedExtensionRenderer
         $blocks = $this->r->blocks($fallback, $depth);
 
         return $blocks === [] ? null : implode("\n", $blocks);
+    }
+
+    /**
+     * `HtmlRenderer::captionedExtension()`: the claimed fence of a caption renders inside the figure with the line options
+     * of the extension node, the figure keeps the rest; without a renderer the fence is a captioned code block.
+     */
+    private function captioned(BlockExtension $node, CodeBlock $fence, int $depth): string
+    {
+        $attrs = $this->inline->attrsOf($node->attrs);
+        [$outer, $kept] = $attrs === null ? [null, null] : HtmlRenderer::splitLineOptions($attrs, HtmlRenderer::RENDERER_KEYS);
+        $inner = $node->withAttrs($this->inline->attributesOf($kept))->withFallback([$fence->withCaption(null)])
+            ->withLang(null)->withDir(null)->withPos($this->r->ownPosition($fence->pos));
+        $html = $this->rendered($inner, $depth + 1, true);
+        $caption = $fence->caption;
+        if ($html === null || $caption === null) {
+            $core = $fence->withAttrs($node->attrs)->withPos($node->pos)->withLang($node->lang ?? $fence->lang)
+                ->withDir($node->dir ?? $fence->dir);
+
+            return $this->figures->captioned($core, $depth);
+        }
+        $line = $this->r->line($node->pos);
+        $open = '<figure' . $this->aw->build([], null, $outer, $node->lang, sourceLine: $line, dir: $node->dir) . '>';
+
+        return $this->r->container(
+            $open,
+            '</figure>',
+            [$this->r->pad($depth + 1) . $html, $this->figures->caption('figcaption', $caption, $depth + 1)],
+            $depth,
+        );
     }
 
     /**
@@ -88,7 +118,7 @@ final class TypedExtensionRenderer
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    private function rendered(BlockExtension|InlineExtension $node, int $depth): ?string
+    private function rendered(BlockExtension|InlineExtension $node, int $depth, bool $captioned = false): ?string
     {
         $renderer = $this->view->renderer($node);
         if ($renderer === null) {
@@ -96,7 +126,7 @@ final class TypedExtensionRenderer
         }
         try {
             // C2-X-034: trusted host code; its HTML is written unchanged.
-            return $renderer->render($node, $this->host($depth));
+            return $renderer->render($node, $this->host($depth, $captioned));
         } catch (UnsupportedNode $refused) {
             throw $refused;
         } catch (Throwable) {
@@ -104,7 +134,7 @@ final class TypedExtensionRenderer
         }
     }
 
-    private function host(int $depth): RenderHost
+    private function host(int $depth, bool $captioned): RenderHost
     {
         $o = $this->r->o;
 
@@ -123,7 +153,7 @@ final class TypedExtensionRenderer
             $depth,
             static fn (string $url): bool => UrlPolicy::passes($url, $o),
             $o->stripAuthoredStyle,
-            false,
+            $captioned,
             $o->idPrefix,
         );
     }

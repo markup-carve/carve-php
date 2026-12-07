@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\Caption;
 use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
@@ -135,6 +136,11 @@ final class TypedXrefs
 
     private function captionOf(object $node): ?Caption
     {
+        if ($node instanceof BlockExtension) {
+            // `ClaimedFence::caption()`: the caption of the claimed fence names the extension node.
+            return $this->extensionView?->captionedFence($node)?->caption;
+        }
+
         return $node instanceof Paragraph || $node instanceof CodeBlock || $node instanceof BlockQuote || $node instanceof Table
             || $node instanceof FigureGroup ? $node->caption : null;
     }
