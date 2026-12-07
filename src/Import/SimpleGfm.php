@@ -50,7 +50,7 @@ final class SimpleGfm
         $document = ['type' => 'document', 'astVersion' => '2.0', 'children' => TreeEncoder::decoded($parsed)['children']];
         $json = json_encode($document, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
-        return new ImportResult(TreeReader::read($json), $document, $diagnostics, $source);
+        return new ImportResult(TreeReader::document($json), $document, $diagnostics, $source);
     }
 
     /**

@@ -6315,7 +6315,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(MarkupCarve\\Carve\\Ast\\Generated\\Document|MarkupCarve\\Carve\\Node|null $tree, array $document, array $diagnostics, string $source, int $suppressedDiagnostics = 0, ?string $documentJson = NULL, bool $hasRefusingLoss = false, bool $hasUnallowedLoss = false)",
+            "__construct(?MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, array $document, array $diagnostics, string $source, int $suppressedDiagnostics = 0, ?string $documentJson = NULL, bool $hasRefusingLoss = false, bool $hasUnallowedLoss = false)",
             "__get(string $name): MarkupCarve\\Carve\\Ast\\Generated\\Document|array|null",
             "__isset(string $name): bool",
             "__serialize(): array",

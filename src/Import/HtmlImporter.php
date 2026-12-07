@@ -6,20 +6,22 @@ namespace MarkupCarve\Carve\Import;
 
 use Closure;
 use JsonException;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Generated\Option\Adapter;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Html\Typed\TypedViewResolver;
 use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TreeReader;
-use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\RenderError;
-use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Writer\HeapPages;
 use MarkupCarve\Carve\Writer\Kinds;
 use MarkupCarve\Carve\Writer\Writer;
@@ -237,7 +239,7 @@ final class HtmlImporter
         $losses->append((new AutolinkLosses($context->autolink))->find($document));
         $diagnostics = array_merge($diagnostics, $losses->all());
         unset($written);
-        // The array and the Node tree are never held together: the tree is read from the JSON text alone.
+        // The arrays and the tree are never held together: the tree is read from the JSON text alone.
         $json = self::encode($document);
         self::assess($assess, $json, $diagnostics);
         unset($document);
@@ -555,10 +557,8 @@ final class HtmlImporter
      * @param array<string, mixed> $document
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError
-     *
-     * @return \MarkupCarve\Carve\Node
      */
-    private static function read(array $document): Node
+    private static function read(array $document): Document
     {
         if (TreeDepth::exceeds($document)) {
             throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
@@ -586,10 +586,10 @@ final class HtmlImporter
      * @throws \MarkupCarve\Carve\Import\ImportInputError
      * @throws \MarkupCarve\Carve\Json\TreeError
      */
-    private static function readJson(string $json): Node
+    private static function readJson(string $json): Document
     {
         try {
-            return TreeReader::read($json);
+            return TreeReader::document($json);
         } catch (TreeError $e) {
             if (
                 $e->reason === 'depth'
@@ -786,17 +786,12 @@ final class HtmlImporter
             $context->referenceAttrs->strip($probe);
         }
         $probe = self::read(['type' => 'document', 'astVersion' => '2.0', 'children' => $probe]);
-        Resolver::resolve($probe, null, Options::from([]));
+        $resolution = (new TypedViewResolver(Options::from([])))->resolve($probe);
         $found = [];
-        $pending = [$probe];
-        while ($pending !== []) {
-            $node = array_pop($pending);
-            $key = $node->f['key'] ?? null;
-            if ($node->type === 'link' && is_string($key) && isset($context->anchorKeys[$key]) && !array_key_exists($key, $found)) {
-                $found[$key] = $node->f['href'] ?? null;
-            }
-            foreach (array_reverse(self::slots($node)) as $child) {
-                $pending[] = $child;
+        foreach ((new NodeWalker($probe))->walk() as $node) {
+            $key = $node instanceof Link ? $node->key : null;
+            if ($key !== null && isset($context->anchorKeys[$key]) && !array_key_exists($key, $found)) {
+                $found[$key] = $resolution->destination($node);
             }
         }
 
@@ -804,28 +799,5 @@ final class HtmlImporter
             || ($found[J::str($d, 'key')] ?? null) !== $d['href']));
 
         return Destinations::spellAnchors($children, $kept, $context);
-    }
-
-    /**
-     * The child nodes of every slot of a node, in document order.
-     *
-     * @return array<\MarkupCarve\Carve\Node>
-     */
-    private static function slots(Node $node): array
-    {
-        $out = $node->children ?? [];
-        foreach ($node->f as $value) {
-            if ($value instanceof Node) {
-                $out[] = $value;
-            } elseif (is_array($value)) {
-                foreach ($value as $item) {
-                    if ($item instanceof Node) {
-                        $out[] = $item;
-                    }
-                }
-            }
-        }
-
-        return $out;
     }
 }

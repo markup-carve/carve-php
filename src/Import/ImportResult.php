@@ -8,8 +8,6 @@ use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Json\TreeReader;
-use MarkupCarve\Carve\Json\TypedTree;
-use MarkupCarve\Carve\Node;
 
 /**
  * C2-M-001: the tree of an import, its canonical Carve source and the diagnostics record.
@@ -27,11 +25,6 @@ final class ImportResult
      * The document, read back by the tree reader (C2-A-188). It is built on its first read.
      */
     public readonly Document $tree;
-
-    /**
-     * The engine tree `tree` is built from, until it is.
-     */
-    private ?Node $internalTree = null;
 
     /**
      * The document in JSON form, without positions. An importer result decodes it on its first read, so the import
@@ -52,9 +45,8 @@ final class ImportResult
     private ?string $treeJson = null;
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|\MarkupCarve\Carve\Node|null $tree The document, read back by the tree
-     *   reader (C2-A-188). Internal: an engine tree, or null to read it from `$documentJson` on the first read of
-     *   `tree` (carve-php#5965).
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $tree The document, read back by the tree reader (C2-A-188).
+     *   Internal: null reads it from `$documentJson` on the first read of `tree` (carve-php#5965).
      * @param array<string, mixed> $document The document in JSON form, without positions.
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics The importer's entries, then the writer's.
      * @param string $source The canonical source (C2-M-074).
@@ -67,7 +59,7 @@ final class ImportResult
      * @throws \InvalidArgumentException
      */
     public function __construct(
-        Document|Node|null $tree,
+        ?Document $tree,
         array $document,
         public readonly array $diagnostics,
         public readonly string $source,
@@ -76,11 +68,8 @@ final class ImportResult
         public readonly bool $hasRefusingLoss = false,
         public readonly bool $hasUnallowedLoss = false,
     ) {
-        if ($tree instanceof Document) {
+        if ($tree !== null) {
             $this->tree = $tree;
-        } elseif ($tree !== null) {
-            $this->internalTree = $tree;
-            unset($this->tree);
         } elseif ($documentJson !== null) {
             $this->treeJson = $documentJson;
             unset($this->tree);
@@ -114,8 +103,9 @@ final class ImportResult
      */
     public function __get(string $name): Document|array|null
     {
-        if ($name === 'tree' && ($this->treeJson !== null || $this->internalTree !== null)) {
-            $this->tree = $this->typedTree();
+        if ($name === 'tree' && $this->treeJson !== null) {
+            $this->tree = TreeReader::document($this->treeJson);
+            $this->treeJson = null;
 
             return $this->tree;
         }
@@ -132,22 +122,10 @@ final class ImportResult
         return $this->document;
     }
 
-    /**
-     * The readonly tree, built from the engine tree as it is released, so a large import never holds both in full.
-     */
-    private function typedTree(): Document
-    {
-        $internal = $this->internalTree ?? TreeReader::read((string)$this->treeJson);
-        $this->internalTree = null;
-        $this->treeJson = null;
-
-        return TypedTree::consumeInternal($internal);
-    }
-
     public function __isset(string $name): bool
     {
         return ($name === 'document' && $this->documentJson !== null)
-            || ($name === 'tree' && ($this->treeJson !== null || $this->internalTree !== null));
+            || ($name === 'tree' && $this->treeJson !== null);
     }
 
     /**
