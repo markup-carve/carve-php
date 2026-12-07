@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Block;
 
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\TypedDiagnostic;
 use MarkupCarve\Carve\Extension\ClaimScan;
+use MarkupCarve\Carve\Extension\TypedClaimFallback;
+use MarkupCarve\Carve\Extension\TypedClaims;
 use MarkupCarve\Carve\Include\TypedExpander;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Layout\LayoutDecoder;
@@ -44,6 +47,18 @@ final readonly class TypedParse
         $unclaimed = $extensions === [] || ($source !== null && (new ClaimScan($extensions, $this->transformsRun))->unclaimed($source));
 
         return $unclaimed && ($extensions === [] || $this->options->includeResolver === null);
+    }
+
+    /**
+     * A source an extension may claim, which the typed claim pass reads (`parse()` throws `TypedClaimFallback` where
+     * it cannot). Includes and the inline options of an extension take the engine parse.
+     */
+    public function takesClaimed(string $source): bool
+    {
+        $extensions = $this->options->extensions;
+
+        return $extensions !== [] && $this->options->includeResolver === null
+            && (new ClaimScan($extensions, $this->transformsRun))->inert();
     }
 
     /**
@@ -124,6 +139,8 @@ final readonly class TypedParse
                 static fn (TypedDiagnostic $entry): Diagnostic => $entry->toPublic(),
                 $sink->findings->finish($doc),
             );
+            $claimed = $this->claimed($source, $doc, $sink, $entries !== []);
+            $doc = $claimed ?? $doc;
         } finally {
             if ($gc) {
                 gc_enable();
@@ -137,8 +154,28 @@ final readonly class TypedParse
             $includes,
             $snippets,
             $expander->sources ?? [],
+            $claimed === null ? null : [],
         );
 
         return new ParseResult($doc, $entries, $suppressed);
+    }
+
+    /**
+     * C2-X-005: the tree after the claim pass, or null when no extension can claim a node of the source. A finding
+     * holds a path of the tree before the claims, which the engine pass writes after them.
+     *
+     * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
+     */
+    private function claimed(string $source, Document $doc, TypedTreeSink $sink, bool $findings): ?Document
+    {
+        $extensions = $this->options->extensions;
+        if ($extensions === [] || (new ClaimScan($extensions, $this->transformsRun))->unclaimed($source)) {
+            return null;
+        }
+        if ($findings || $this->options->includeResolver !== null) {
+            throw new TypedClaimFallback();
+        }
+
+        return (new TypedClaims($extensions, $sink->leaves()->sourceNames, $sink->ownLinkKeys))->apply($doc);
     }
 }

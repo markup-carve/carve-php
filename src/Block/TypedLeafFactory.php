@@ -48,6 +48,7 @@ use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\Scanner;
 use MarkupCarve\Carve\Layout\LayoutFacts;
 use MarkupCarve\Carve\Utf8;
+use WeakMap;
 
 /**
  * Creates closed leaf nodes directly from block frames. The frame remains the mutable parse builder.
@@ -61,6 +62,13 @@ final class TypedLeafFactory
     private TypedInlineFactory $inlines;
 
     private TypedTableFactory $tables;
+
+    /**
+     * The source name of each named div (`::: tab` is `tab`), which a claim matches on (C2-X-007).
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Div, string>
+     */
+    public WeakMap $sourceNames;
 
     /**
      * @param string $source
@@ -81,6 +89,7 @@ final class TypedLeafFactory
         $this->positions = $withPositions ? $positions ?? new TypedPositions($source) : null;
         $this->inlines = new TypedInlineFactory($source, $this->positions, $findings, $layout, $ownLines);
         $this->tables = new TypedTableFactory($this->positions, $this->inlines, $findings, $layout);
+        $this->sourceNames = new WeakMap();
     }
 
     public function useContext(InlineContext $context): void
@@ -511,6 +520,15 @@ final class TypedLeafFactory
         );
     }
 
+    private function named(Div $div, string $name): Div
+    {
+        if ($name !== '') {
+            $this->sourceNames[$div] = $name;
+        }
+
+        return $div;
+    }
+
     /**
      * Close a basic fenced container after its children have become readonly.
      *
@@ -541,14 +559,14 @@ final class TypedLeafFactory
         }
 
         return match ($kind) {
-            NodeType::Div => new Div(
+            NodeType::Div => $this->named(new Div(
                 children: $blocks,
                 title: $title,
                 groupLabel: $frame->label === null ? null : Utf8::repairIfNeeded($frame->label),
                 attrs: $attrs->finishTyped(),
                 pos: $this->position($frame),
                 lang: $attrs->lang,
-            ),
+            ), $frame->nameClass),
             NodeType::BlockQuote => new BlockQuote(
                 children: $blocks,
                 attrs: $attrs->finishTyped(),
