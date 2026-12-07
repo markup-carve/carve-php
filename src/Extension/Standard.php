@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Extension\View\CodeCalloutsTransform;
+use MarkupCarve\Carve\Extension\View\GlossaryTransform;
 use MarkupCarve\Carve\Generated\Option\RenderMode;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Node;
@@ -219,7 +220,7 @@ final class Standard
                 Glossary::GLOSSARY,
                 '1',
                 ['body'],
-                documentTransform: new EngineViewTransform(Glossary::transform(...)),
+                documentTransform: new GlossaryTransform(),
             ),
         ];
     }
