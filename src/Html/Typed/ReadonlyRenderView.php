@@ -15,7 +15,6 @@ use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
 use MarkupCarve\Carve\Ast\Generated\Math;
-use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Block\TypedParse;
@@ -44,13 +43,6 @@ use MarkupCarve\Carve\Writer\ReadonlyInput;
 final class ReadonlyRenderView
 {
     /**
-     * The inline kinds whose copies the engine numbers again over the whole expanded tree.
-     *
-     * @var list<class-string<\MarkupCarve\Carve\Ast\Node>>
-     */
-    private const NUMBERED = [FootnoteRef::class, InlineFootnote::class, CitationGroup::class, Math::class, CaptionNumber::class];
-
-    /**
      * @return string|null The view as JSON, or null for the engine path.
      */
     public function of(Document $input, ?TypedOptions $options, ?PhpRender $host): ?string
@@ -62,7 +54,8 @@ final class ReadonlyRenderView
         }
 
         // A tree is resolved again: its view has the stages of the resolution alone.
-        return $this->tooLong($origin->source, $opts) ? null : $this->json($input->withStages(Resolver::STAGES), $opts, $origin->source);
+        return $this->tooLong($origin->source, $opts)
+            ? null : $this->json($input->withStages(Resolver::STAGES), $opts, $origin->source, $origin->snippets);
     }
 
     /**
@@ -88,7 +81,7 @@ final class ReadonlyRenderView
             return null;
         }
 
-        return $this->json($tree, $opts, $source);
+        return $this->json($tree, $opts, $source, TypedSources::origin($tree)->snippets ?? true);
     }
 
     /**
@@ -113,28 +106,33 @@ final class ReadonlyRenderView
         return $opts->extensions === [] && $opts->rendered === [];
     }
 
-    private function json(Document $doc, Options $opts, ?string $source): ?string
+    /**
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Options $opts
+     * @param string|null $source
+     * @param bool $snippets False when the parse saw no snippet definition or use.
+     */
+    private function json(Document $doc, Options $opts, ?string $source, bool $snippets): ?string
     {
-        // A use is spelled with `{{`: without a shift a source without one is its own view.
-        if ($opts->headingShift === 0 && $source !== null && !str_contains($source, '{{')) {
+        // A use is spelled with `{{`: without a shift a tree with none is its own view.
+        $snippets = $snippets && ($source === null || str_contains($source, '{{'));
+        if ($opts->headingShift === 0 && !$snippets) {
             return TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($doc));
         }
-        $scan = $this->scan($doc, $opts->headingShift);
-        if ($scan === null || ($scan->used && !$this->expandable($scan))) {
-            return null;
-        }
-        $origins = null;
-        if ($scan->used) {
-            $origins = new TypedViewOrigins();
+        $origins = $snippets ? new TypedViewOrigins() : null;
+        if ($origins !== null) {
             $refs = new TypedMarkdownCopyRefs($doc, $opts);
-            $snippets = new TypedMarkdownSnippets($doc, $refs);
-            $refs->targets = new TypedMarkdownTargets($snippets, $doc);
-            $doc = $snippets->expandWithOrigins($doc, $origins);
+            $expander = new TypedMarkdownSnippets($doc, $refs);
+            $refs->targets = new TypedMarkdownTargets($expander, $doc);
+            $expanded = $expander->expandWithOrigins($doc, $origins);
+            if ($expanded !== $doc && !$this->expandable($expander)) {
+                return null;
+            }
+            $doc = $expanded;
         }
         $overlay = new TypedViewOverlay($origins);
-        // A heading holds no use here, so the expanded tree keeps each heading the walk found.
-        foreach ($opts->headingShift === 0 ? [] : $scan->headings as $heading) {
-            $overlay->replace($heading, [$heading->withLevel($heading->level + $opts->headingShift)]);
+        if ($opts->headingShift !== 0 && !$this->shifted($doc, $opts->headingShift, $overlay)) {
+            return null;
         }
         $input = new ReadonlyInput(jsonObjects: true, overlay: $overlay->isEmpty() ? null : $overlay);
 
@@ -142,41 +140,41 @@ final class ReadonlyRenderView
     }
 
     /**
-     * One walk of the tree, or null where a heading shift meets an extension's slots, which the engine path shifts.
-     */
-    private function scan(Document $doc, int $shift): ?TypedViewScan
-    {
-        $used = false;
-        $headings = [];
-        $definitions = [];
-        foreach ((new NodeWalker($doc))->walk() as $node) {
-            if ($node instanceof SnippetUse) {
-                $used = true;
-            } elseif ($node instanceof Heading) {
-                $headings[] = $node;
-            } elseif ($node instanceof SnippetDefinition) {
-                $definitions[] = $node;
-            } elseif ($shift !== 0 && $this->isExtension($node)) {
-                return null;
-            }
-        }
-
-        return new TypedViewScan($used, $headings, $definitions);
-    }
-
-    /**
      * Whether the readonly expansion gives the engine's view: no use in a heading (its copy is the text of the
      * generated id) and no definition whose copies take numbers again (notes, citations, equations, captions).
      */
-    private function expandable(TypedViewScan $scan): bool
+    private function expandable(TypedMarkdownSnippets $expander): bool
     {
-        foreach ($scan->headings as $heading) {
-            if ($this->holds($heading, [SnippetUse::class])) {
-                return false;
+        if ($expander->headingCopies) {
+            return false;
+        }
+        foreach ($expander->definitions() as $definition) {
+            foreach ((new NodeWalker($definition))->walk() as $node) {
+                if ($this->numbered($node)) {
+                    return false;
+                }
             }
         }
-        foreach ($scan->definitions as $definition) {
-            if ($this->holds($definition, self::NUMBERED)) {
+
+        return true;
+    }
+
+    private function numbered(object $node): bool
+    {
+        return $node instanceof FootnoteRef || $node instanceof InlineFootnote || $node instanceof CitationGroup
+            || $node instanceof Math || $node instanceof CaptionNumber;
+    }
+
+    /**
+     * C2-H-208: every heading of the view one shift up, or false where a heading shift meets an extension's slots,
+     * which the engine path shifts.
+     */
+    private function shifted(Document $doc, int $shift, TypedViewOverlay $overlay): bool
+    {
+        foreach ((new NodeWalker($doc))->walk() as $node) {
+            if ($node instanceof Heading) {
+                $overlay->replace($node, [$node->withLevel($node->level + $shift)]);
+            } elseif ($this->isExtension($node)) {
                 return false;
             }
         }
@@ -187,23 +185,6 @@ final class ReadonlyRenderView
     private function isExtension(object $node): bool
     {
         return $node instanceof BlockExtension || $node instanceof LeafExtension || $node instanceof InlineExtension;
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Heading|\MarkupCarve\Carve\Ast\Generated\SnippetDefinition $node
-     * @param array<class-string<\MarkupCarve\Carve\Ast\Node>> $kinds
-     */
-    private function holds(Heading|SnippetDefinition $node, array $kinds): bool
-    {
-        foreach ((new NodeWalker($node))->walk() as $inner) {
-            foreach ($kinds as $kind) {
-                if ($inner instanceof $kind) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
     }
 
     private function options(?TypedOptions $options, ?PhpRender $host): Options

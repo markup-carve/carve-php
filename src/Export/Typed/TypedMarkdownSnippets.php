@@ -129,6 +129,16 @@ final class TypedMarkdownSnippets
     }
 
     /**
+     * The first definition of each name, in document order.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Generated\SnippetDefinition>
+     */
+    public function definitions(): array
+    {
+        return array_values($this->registry);
+    }
+
+    /**
      * Expands as `expand()` and marks each placed copy with its origin in `$origins` (C2-T-054).
      */
     public function expandWithOrigins(Document $doc, TypedViewOrigins $origins): Document
