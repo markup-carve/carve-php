@@ -51,6 +51,14 @@ final class SuppliedSpanCountsTest extends RenderTestCase
                 )),
                 "<table>\n  <tbody>\n    <tr><td colspan=\"2\">a</td></tr>\n    <tr><td>b</td></tr>\n  </tbody>\n</table>",
             ],
+            [
+                $table($group(
+                    'table_body',
+                    $row($cell('a') + ['colspan' => 2]),
+                    $row($cell(null, 'rowspan'), $cell('b')),
+                )),
+                "<table>\n  <tbody>\n    <tr><td colspan=\"2\">a</td></tr>\n    <tr><td>b</td></tr>\n  </tbody>\n</table>",
+            ],
         ];
         foreach ($cases as [$tree, $expected]) {
             $this->assertSame($expected, self::html(self::doc($tree)));

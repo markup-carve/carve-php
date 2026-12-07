@@ -357,7 +357,8 @@ final class TableGrid
                     $o = $owner[$r - 1][$c] ?? null;
                     if (
                         $o !== null && ($r === 0 || $this->rows[$r - 1][1] !== $this->rows[$r][1]
-                        || $this->column[$o] !== $c || $ends[$o][1] !== $c)
+                        || $this->column[$o] !== $c || $ends[$o][1] !== $c
+                        || self::count($cells[$o], 'colspan') > 1)
                     ) {
                         $o = null;
                     }
