@@ -53,7 +53,7 @@ trait WriteCandidateAndSourceRules
         if ($known !== null && ($known[1] === $round || !$known[2])) {
             return $known[0] === $treePrint;
         }
-        $read = $round ? $this->compare->read($source, $options, $keep) : $this->compare->read($source);
+        $read = $round ? $this->compare->read($source, $options, $keep) : $this->compare->unpositioned($source);
         $print = $this->compare->print($read);
         if ($this->readPrints !== null) {
             $this->keepReadPrint($source, [$print, $round, $this->hasTableCell($read)]);

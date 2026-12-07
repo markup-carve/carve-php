@@ -81,6 +81,7 @@ final class ReadbackPrint
     }
 
     /**
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param array<string, true> $stop The node types below which no part is kept.
      *
      * @return array{string, array<string, string>}
@@ -219,7 +220,8 @@ final class ReadbackPrint
             return;
         }
         // Scalars, value objects, JSON payloads and lists that join text: the array form, hashed as the array tree is.
-        TreeEquality::feed($this->context, $this->stream, $this->arrays->value($value), $spanMarks, $this->whole ? PHP_INT_MAX : self::CHUNK);
+        $chunk = $this->whole ? PHP_INT_MAX : self::CHUNK;
+        TreeEquality::feed($this->context, $this->stream, $this->arrays->value($value), $spanMarks, $chunk);
     }
 
     /**

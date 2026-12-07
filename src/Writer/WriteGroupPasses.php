@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -362,8 +361,8 @@ trait WriteGroupPasses
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $own
      * @param string $wanted
-     * @param array{string, \MarkupCarve\Carve\Ast\Generated\Document|null, bool}|null $plain The source, read-back and fit of the form without
-     *   escapes; null where `$own` is not empty.
+     * @param array{string, \MarkupCarve\Carve\Ast\Generated\Document|null, bool}|null $plain The source, read-back
+     *   and fit of the form without escapes; null where `$own` is not empty.
      */
     private function procedureForm(
         array $tree,
@@ -478,6 +477,7 @@ trait WriteGroupPasses
         if ($asked === [] || ($seed !== $localOwn && Text::treePairOpeners($tree, $seed) === [])) {
             return new WriteResult($bare, []);
         }
+
         return $this->pairRounds($tree, $layout, $options, $localOwn, $wanted, $plain, $this->compare->read($plain, $options));
     }
 

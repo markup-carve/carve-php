@@ -108,7 +108,7 @@ trait WriteGroupReadback
         if ($this->compare->memoActive() && !isset($options['extensions'])) {
             $read = $this->compare->tree($this->compare->read($result->source, $options));
         } elseif (!isset($options['extensions'])) {
-            $read = $this->compare->tree($this->compare->read($result->source));
+            $read = $this->compare->tree($this->compare->unpositioned($result->source));
         } else {
             $read = TreeEncoder::decodedForWriter(Engine::parse($result->source, ['extensions' => $options['extensions']]), kinds: true);
         }
@@ -452,7 +452,7 @@ trait WriteGroupReadback
             $read = TreeEncoder::decodedForWriter(Engine::parse($result->source, ['extensions' => $options['extensions']]), kinds: true);
             $equal = TreeEquality::equal($tree, $read);
         } else {
-            $equal = $this->compare->equal($this->compare->read($result->source), $tree);
+            $equal = $this->compare->equal($this->compare->unpositioned($result->source), $tree);
         }
         if ($equal) {
             return $result;
@@ -542,7 +542,7 @@ trait WriteGroupReadback
         HeapPages::release();
         $read = (isset($options['extensions'])
             ? TreeEncoder::decodedForWriter(Engine::parse($source, ['extensions' => $options['extensions']]), kinds: true)
-            : $this->compare->tree($this->compare->read($source)))['children'] ?? [];
+            : $this->compare->tree($this->compare->unpositioned($source)))['children'] ?? [];
         HeapPages::release();
 
         return $read === $children || TreeEquality::same($read, $children);

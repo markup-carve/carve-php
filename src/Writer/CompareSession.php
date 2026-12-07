@@ -17,7 +17,6 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Options;
@@ -352,13 +351,23 @@ final class CompareSession
     private function parse(string $source, array $options, ?ReadbackScope $scope): Document
     {
         if ($options === []) {
-            $this->parseOptions ??= TypedOptions::defaults()->toInternalFor(['parse', 'resolve']);
+            $this->parseOptions ??= Options::from([], ['parse', 'resolve']);
 
             return (new TypedParse($this->parseOptions))->parse($source, true, scope: $scope)->tree;
         }
         $parsed = $scope === null ? Engine::parse($source, $options) : Engine::parseInScope($source, $options, $scope);
 
         return TypedTree::fromInternal($parsed, $source);
+    }
+
+    /**
+     * The typed parse of a source without positions, for a comparison that reads none; not kept.
+     */
+    public function unpositioned(string $source): Document
+    {
+        $this->parseOptions ??= Options::from([], ['parse', 'resolve']);
+
+        return (new TypedParse($this->parseOptions))->parse($source, false)->tree;
     }
 
     /**
@@ -536,6 +545,7 @@ final class CompareSession
     }
 
     /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param array<string, true> $attached
      */
     private function noteAttached(Node $node, array &$attached): void
@@ -624,6 +634,7 @@ final class CompareSession
     }
 
     /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param array{source: string, text: array<int, int>, paths: array<int, string>} $text
      * @param array<string, int> $actual
      * @param array<string, array<int, true>> $openers
