@@ -361,6 +361,7 @@ trait RepairPlannerRules3
     /**
      * The bracketed nodes of a read-back by start offset, keyed `type end`, and the end offsets of its links.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<string, mixed> $read
      *
      * @return array{array<int, array<string, true>>, array<int, true>}

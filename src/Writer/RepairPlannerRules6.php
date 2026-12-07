@@ -99,6 +99,7 @@ trait RepairPlannerRules6
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed>|null $read
      * @param int $count
      *
@@ -127,6 +128,7 @@ trait RepairPlannerRules6
      * the same order as a construct of the tree. A different construct gives its kind before the trials of that round
      * are tested.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $expected
      * @param array<mixed> $actual
      */
@@ -158,6 +160,7 @@ trait RepairPlannerRules6
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $root
      *
      * @return array<array<mixed>>
@@ -308,6 +311,7 @@ trait RepairPlannerRules6
      *     nodes: array<int, array{string, string, int, int}>,
      *     ranges?: array<string, array{int, int}>
      * } $candidate
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $actual
      * @param bool $sourceBacked
      *
@@ -410,6 +414,7 @@ trait RepairPlannerRules6
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $node
      * @param string|null $parent The `type:start` key of the nearest positioned ancestor.
      * @param array<string, int> $ends The end of each positioned node, by its `type:start` key.
@@ -459,7 +464,8 @@ trait RepairPlannerRules6
         while ($step < 14) {
             $case = $step++;
             if ($case === 1 && $this->nodeRead->is($node, NodeType::InlineFootnote)) {
-                $openers = self::priorNoteOpeners(self::lastText($this->nodeRead, self::nodeAt($this->tree, $prior), $prior), $this->escapes);
+                $last = self::lastText($this->nodeRead, self::nodeAt($this->tree, $prior), $prior);
+                $openers = self::priorNoteOpeners($last, $this->escapes);
                 if ($openers !== []) {
                     return [...$openers, ...self::loneNoteBrackets($this->nodeRead, $node, $path, $this->escapes)];
                 }
@@ -518,6 +524,7 @@ trait RepairPlannerRules6
      * Brackets left open by the text of a note need the case-five escape before a trial can show whether an earlier
      * text note opener was swallowing this note. Bracketed child nodes have their own independent pair stack.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $node
      * @param string $path
      * @param array<string, array<int, true>> $escapes
@@ -533,6 +540,7 @@ trait RepairPlannerRules6
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $children
      * @param string $path
      * @param array<array{string, int}> $open

@@ -123,6 +123,7 @@ trait RepairPlannerRules2
     /**
      * The local escapes with every potential opener of a reported kind in its leaf.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $tree
      * @param array<string, array<int, true>> $reported
      * @param array<string, array<int, true>> $localEscapes
@@ -151,7 +152,8 @@ trait RepairPlannerRules2
             }
             $leaf = $leafPaths[$path] ?? self::leafOfTree($nodeRead, $tree, $path);
             foreach ($positions as $at => $_) {
-                self::expandReportedKind($nodeRead, 
+                self::expandReportedKind(
+                    $nodeRead,
                     $tree,
                     $path,
                     $value,
@@ -170,6 +172,7 @@ trait RepairPlannerRules2
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $tree
      * @param string $leaf
      * @param int $at
@@ -181,7 +184,8 @@ trait RepairPlannerRules2
      * @param array<string, array<string, true>> $done
      * @param array<string, bool> $escapedHash
      */
-    private static function expandReportedKind(NodeRead $nodeRead, 
+    private static function expandReportedKind(
+        NodeRead $nodeRead,
         array $tree,
         string $path,
         string $value,
@@ -226,6 +230,7 @@ trait RepairPlannerRules2
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $tree
      * @param array<string> $texts
      * @param string $leaf
@@ -233,8 +238,15 @@ trait RepairPlannerRules2
      * @param array<string, array<int, true>> $expanded
      * @param array<string, array<string, true>> $done
      */
-    private static function expandKindInLeaf(NodeRead $nodeRead, array $tree, array $texts, string $leaf, string $kind, array &$expanded, array &$done): void
-    {
+    private static function expandKindInLeaf(
+        NodeRead $nodeRead,
+        array $tree,
+        array $texts,
+        string $leaf,
+        string $kind,
+        array &$expanded,
+        array &$done,
+    ): void {
         if (isset($done[$leaf][$kind])) {
             return;
         }
@@ -255,6 +267,7 @@ trait RepairPlannerRules2
      * C2-W-088: the line kind `#`: each line of the leaf that starts with `#`, in a text that starts the leaf or follows
      * a break, or behind a line feed of a text.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $tree
      * @param array<string> $texts
      * @param array<string, array<int, true>> $expanded
@@ -282,6 +295,7 @@ trait RepairPlannerRules2
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $tree
      * @param array<string> $texts
      * @param array<string, array<int, true>> $escapes
@@ -319,6 +333,7 @@ trait RepairPlannerRules2
     /**
      * Whether every local text escape is on one of the characters being checked.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $tree
      * @param array<string, array<int, true>> $escapes
      * @param string $characters

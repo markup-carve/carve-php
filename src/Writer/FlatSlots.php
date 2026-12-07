@@ -115,6 +115,7 @@ final class FlatSlots
 
     /**
      * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      */
     private function __construct(public array $tree, private readonly NodeRead $nodeRead)
     {
@@ -124,6 +125,7 @@ final class FlatSlots
      * The tree with the text of the blocks of each caption and cell that source cannot hold in their place, or null
      * where there is none.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<string, mixed> $tree
      */
     public static function of(NodeRead $nodeRead, array $tree): ?self
@@ -320,6 +322,7 @@ final class FlatSlots
     /**
      * Whether the writer writes nothing for `$nodes` but blanks.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<array<mixed>> $nodes
      */
     private static function areBlank(NodeRead $nodeRead, array $nodes): bool
@@ -334,6 +337,7 @@ final class FlatSlots
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $node
      */
     private static function isBlank(NodeRead $nodeRead, array $node): bool
@@ -353,6 +357,7 @@ final class FlatSlots
     /**
      * Whether source can hold the blocks of the slot as they are. C2-B-146: a caption line needs content.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $slot
      */
     private static function isSpelled(NodeRead $nodeRead, array $slot): bool
@@ -367,7 +372,8 @@ final class FlatSlots
             return $type === NodeType::CellParagraph;
         }
 
-        return $type === NodeType::Paragraph && !$nodeRead->has($block, 'caption') && !self::areBlank($nodeRead, self::nodes($nodeRead->children($block)));
+        return $type === NodeType::Paragraph && !$nodeRead->has($block, 'caption')
+            && !self::areBlank($nodeRead, self::nodes($nodeRead->children($block)));
     }
 
     /**
@@ -539,6 +545,7 @@ final class FlatSlots
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $node
      * @param string $path
      *
@@ -615,7 +622,8 @@ final class FlatSlots
             if ($value === null) {
                 $text = null;
                 if (isset(Node::INLINE_PARENTS[$item->type->value ?? ''])) {
-                    $item->children = $this->asParsed(self::items($this->nodeRead->children($item->node), $item->path . '/children'), $inCell);
+                    $items = self::items($this->nodeRead->children($item->node), $item->path . '/children');
+                    $item->children = $this->asParsed($items, $inCell);
                 }
                 $out[] = $item;
             } elseif ($text === null) {
@@ -694,6 +702,7 @@ final class FlatSlots
     /**
      * The only paragraph below `$block` and its path, or null.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $block
      * @param string $path
      *

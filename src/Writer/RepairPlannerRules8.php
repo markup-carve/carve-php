@@ -254,6 +254,7 @@ trait RepairPlannerRules8
      * `textOrder()` with `leafOfTree()` of each text, found in the same walk: a lookup per text costs a deep tree its
      * depth squared.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $node
      * @param string $path
      * @param string $leaf The leaf block `$node` stands in, or its own path where it is no inline container.
@@ -276,6 +277,7 @@ trait RepairPlannerRules8
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $node
      * @param string $path
      * @param array<string, int> $order
@@ -293,6 +295,7 @@ trait RepairPlannerRules8
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $expected
      * @param array<mixed>|null $actual
      * @param string $path
@@ -321,6 +324,7 @@ trait RepairPlannerRules8
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $expected
      * @param array<mixed>|null $actual
      */

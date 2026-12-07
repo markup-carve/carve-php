@@ -283,6 +283,7 @@ trait RepairPlannerRules7
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $tree
      * @param string $path
      */
@@ -313,6 +314,7 @@ trait RepairPlannerRules7
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed>|null $node
      * @param string $path
      *
@@ -360,6 +362,7 @@ trait RepairPlannerRules7
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $tree
      * @param string $path
      * @param array<string, array<int, true>> $escapes
@@ -418,6 +421,7 @@ trait RepairPlannerRules7
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $node
      */
     private static function closer(NodeRead $nodeRead, array $node): string
@@ -432,6 +436,7 @@ trait RepairPlannerRules7
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $node
      * @param string $mark
      * @param string $path
@@ -473,6 +478,7 @@ trait RepairPlannerRules7
      *     paths: array<int, string>,
      *     nodes: array<int, array{string, string, int, int}>
      * } $candidate
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $actual
      *
      * @return array{array<string, array{int, int}>, array<int, int>}
@@ -512,6 +518,7 @@ trait RepairPlannerRules7
      *     paths: array<int, string>,
      *     nodes: array<int, array{string, string, int, int}>
      * } $candidate
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $actual
      * @param array{array<string, array{int, int}>, array<int, int>}|null $index `acrossIndex()`, built on first use.
      * @param string $path
@@ -519,8 +526,14 @@ trait RepairPlannerRules7
      *
      * @return array<array{string, int}>
      */
-    private static function acrossCloser(NodeRead $nodeRead, array $candidate, array $actual, ?array &$index, string $path, array $escapes): array
-    {
+    private static function acrossCloser(
+        NodeRead $nodeRead,
+        array $candidate,
+        array $actual,
+        ?array &$index,
+        string $path,
+        array $escapes,
+    ): array {
         [$spans, $endsByStart] = $index ??= self::acrossIndex($nodeRead, $candidate, $actual);
         $span = $spans[RepairTrace::packPath($path)] ?? null;
         if ($span === null) {

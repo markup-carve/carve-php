@@ -316,7 +316,8 @@ trait WriteUnspelledGroupChecks
         }
         if (
             !$type instanceof NodeType || !isset(self::PLAIN[$type->value])
-            || (($this->nodeRead->has($child, 'attrs') || $this->nodeRead->has($child, 'caption') || $this->nodeRead->has($child, 'longDescription') || $this->nodeRead->has($child, 'key'))
+            || (($this->nodeRead->has($child, 'attrs') || $this->nodeRead->has($child, 'caption')
+                || $this->nodeRead->has($child, 'longDescription') || $this->nodeRead->has($child, 'key'))
             && $this->notPlainNode($child))
         ) {
             return self::SHAPE_TYPE;

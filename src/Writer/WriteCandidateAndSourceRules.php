@@ -244,7 +244,7 @@ trait WriteCandidateAndSourceRules
     {
         $type = ($this->nodeRead->kind($node));
         if ($type === NodeType::Text) {
-            return [false, $this->nodeRead->string($node, 'value') !== null && strpbrk($this->nodeRead->string($node, 'value'), '/*{') !== false];
+            return [false, strpbrk($this->nodeRead->value($node), '/*{') !== false];
         }
         $paired = isset(self::PAIRED_CLOSERS[$type->value ?? '']);
         $marked = false;

@@ -28,6 +28,7 @@ use MarkupCarve\Carve\Resolve\Walk;
 final class ReferenceHrefLosses
 {
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<string, mixed> $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      * @param array<string, mixed> $options
@@ -53,6 +54,7 @@ final class ReferenceHrefLosses
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<string, mixed> $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      * @param array<string, mixed> $options
@@ -61,7 +63,8 @@ final class ReferenceHrefLosses
      * @param list<array{string, string, string, string|null, int, int}> $links
      * @param bool $hasHeading
      */
-    private static function withLosses(NodeRead $nodeRead, 
+    private static function withLosses(
+        NodeRead $nodeRead,
         array $tree,
         WriteResult $written,
         array $options,
@@ -113,6 +116,7 @@ final class ReferenceHrefLosses
     /**
      * The common successful case needs only values, not every reference path or another parse.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $node
      * @param array<string, string> $definitions
      */
@@ -161,6 +165,7 @@ final class ReferenceHrefLosses
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $value
      * @param string $path
      * @param list<array{string, string, string, string|null, int, int}> $links
@@ -200,6 +205,7 @@ final class ReferenceHrefLosses
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<string, mixed> $tree
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      */
@@ -225,6 +231,7 @@ final class ReferenceHrefLosses
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<string, mixed> $tree
      *
      * @return array<string, string>
@@ -306,6 +313,7 @@ final class ReferenceHrefLosses
     /**
      * A plain heading with its current generated ID resolves without another parse of the written document.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<string, mixed> $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      *
@@ -353,6 +361,7 @@ final class ReferenceHrefLosses
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param mixed $children
      */
     private static function simpleText(NodeRead $nodeRead, mixed $children): ?string

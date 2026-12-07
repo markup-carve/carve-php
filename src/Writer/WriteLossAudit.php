@@ -297,7 +297,9 @@ trait WriteLossAudit
                 }
             }
             // C2-W-117: an atom that hosts no attribute block reports one of its fields (`Inline::loseAtomAttributes()`).
-            if ($this->nodeRead->has($node, 'dir') && !(isset(Inline::NO_HOSTS[$type->value]) && ($this->nodeRead->has($node, 'attrs') || $this->nodeRead->has($node, 'lang')))) {
+            $hostsDir = isset(Inline::NO_HOSTS[$type->value])
+                && ($this->nodeRead->has($node, 'attrs') || $this->nodeRead->has($node, 'lang'));
+            if ($this->nodeRead->has($node, 'dir') && !$hostsDir) {
                 $w->lose($here, $type->value, 'dir');
             }
             foreach ($node as $field => $value) {
@@ -430,7 +432,8 @@ trait WriteLossAudit
     private function unreadReferenceChildWasOmitted(array $child, string $path, array $lost): bool
     {
         return ($lost[$path] ?? false)
-            || ($this->nodeRead->is($child, NodeType::Text) && ($this->nodeRead->string($child, 'value')) === '' && isset($lost[$path . '/value']));
+            || ($this->nodeRead->is($child, NodeType::Text) && $this->nodeRead->string($child, 'value') === ''
+                && isset($lost[$path . '/value']));
     }
 
     /**
@@ -476,7 +479,8 @@ trait WriteLossAudit
      */
     private function hasCollapsedReference(array $node): bool
     {
-        if ($this->nodeRead->is($node, NodeType::Link) && in_array($this->nodeRead->string($node, 'refForm'), ['collapsed', 'shortcut'], true)) {
+        $refForm = $this->nodeRead->string($node, 'refForm');
+        if ($this->nodeRead->is($node, NodeType::Link) && in_array($refForm, ['collapsed', 'shortcut'], true)) {
             return true;
         }
         foreach ($this->nodeRead->childList($node) as $child) {

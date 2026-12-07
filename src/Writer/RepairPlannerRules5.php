@@ -72,6 +72,7 @@ trait RepairPlannerRules5
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $node
      *
      * @return array<int, array<mixed>>
@@ -110,6 +111,7 @@ trait RepairPlannerRules5
     /**
      * Find the leaf block of a text path without constructing a repair planner.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $tree
      * @param string $path
      */
@@ -133,6 +135,7 @@ trait RepairPlannerRules5
      * The `type` of the node at each prefix of `path` that ends before a `/`, by the prefix length, as `nodeAt()` reads
      * it; empty for a path that does not start with a single `/`.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $tree
      * @param string $path
      *
@@ -180,6 +183,7 @@ trait RepairPlannerRules5
      *
      * @param array<string, mixed> $tree
      * @param array<string, array<int, true>> $escapes
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      */
     public static function settlesKinds(array $tree, array $escapes, NodeRead $nodeRead = new NodeRead()): bool
     {
@@ -223,6 +227,7 @@ trait RepairPlannerRules5
     /**
      * The value and leaf block of each text, by path, and the leaf blocks that hold another node than text and breaks.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $node
      * @param string $path
      * @param string $leaf
@@ -230,8 +235,15 @@ trait RepairPlannerRules5
      * @param array<string, string> $leaves
      * @param array<string, true> $mixed
      */
-    private static function kindTexts(NodeRead $nodeRead, array $node, string $path, string $leaf, array &$values, array &$leaves, array &$mixed): void
-    {
+    private static function kindTexts(
+        NodeRead $nodeRead,
+        array $node,
+        string $path,
+        string $leaf,
+        array &$values,
+        array &$leaves,
+        array &$mixed,
+    ): void {
         $type = $nodeRead->kind($node);
         if ($type === NodeType::Text) {
             $values[$path] = $nodeRead->value($node);
@@ -314,6 +326,7 @@ trait RepairPlannerRules5
      * The character beside each text of a leaf block, before and after it, as carve-js `edge()` reads the flattened
      * leaves: null at a line edge, `!` beside other markup, `\` before a written hard break (C2-I-047).
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $tree
      * @param string $leaf
      *
@@ -365,6 +378,7 @@ trait RepairPlannerRules5
      * The leaves of inline content in source order: each text by path and value, each break, and the markup before
      * and after the content of every other node.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $nodes
      * @param bool $bare
      * @param string $path

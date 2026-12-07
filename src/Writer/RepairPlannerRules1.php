@@ -79,6 +79,7 @@ trait RepairPlannerRules1
      * lengthen that span's closing run, so the procedure takes that backslash in every case, before its first round
      * (carve-js `escapeGluedBacktick`).
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $node
      * @param string $path
      * @param array<string, array<int, true>> $out
@@ -112,6 +113,7 @@ trait RepairPlannerRules1
      * the cell then pairs its backtick runs otherwise than the tree, the parse reports the backtick kind, so every
      * backtick that starts a run in the text of the cell takes a backslash (carve-js `escapeBacktickKind`).
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $block
      * @param string $path
      * @param array<string, array<int, true>> $out
@@ -137,6 +139,7 @@ trait RepairPlannerRules1
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $node
      * @param string $path
      * @param array{

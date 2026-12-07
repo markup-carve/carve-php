@@ -434,7 +434,12 @@ trait WriteReferenceAndAttributeChecks
                 return false;
             }
             if ($type === NodeType::Image) {
-                $node = ['type' => NodeType::Link, 'key' => $this->nodeRead->string($node, 'key'), 'refForm' => 'full', 'href' => $this->nodeRead->string($node, 'src') ?? ''];
+                $node = [
+                    'type' => NodeType::Link,
+                    'key' => $this->nodeRead->string($node, 'key'),
+                    'refForm' => 'full',
+                    'href' => $this->nodeRead->string($node, 'src') ?? '',
+                ];
             }
             $node['children'] = [
                 ['type' => NodeType::Text, 'value' => 'x'],

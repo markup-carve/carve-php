@@ -182,7 +182,7 @@ trait RepairPlannerRules4
     {
         $children = self::childrenOf($this->nodeRead, $node);
         $first = $children[0] ?? null;
-        $value = $this->nodeRead->is($first, NodeType::Text) && $this->nodeRead->string($first, 'value') !== null ? rtrim($this->nodeRead->string($first, 'value'), " \t") : '';
+        $value = $this->nodeRead->is($first, NodeType::Text) ? rtrim($this->nodeRead->value($first), " \t") : '';
         if ($value !== '' && $value[0] === '{' && isset($children[1]) && !isset($this->escapes[$path . '/children/0'][0])) {
             // C2-I-028, C2-W-125 case one: lines that are all attribute blocks above line comments only move the
             // comment, so the first brace alone takes the backslash.
@@ -405,6 +405,7 @@ trait RepairPlannerRules4
      * The last sibling that is, or holds below it, link or span text starting with a caret, the bracket of which forms
      * `[^`; -1 for none. One inside an inline footnote opens nothing there (C2-I-089), so it does not count.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<int, array<mixed>> $siblings
      */
     private static function lastCaretPair(NodeRead $nodeRead, array $siblings): int
@@ -422,6 +423,7 @@ trait RepairPlannerRules4
      * C2-W-125, case eight: whether a text `^[` of the tree stands before a sibling that holds a caret pair, which the
      * span of that `^[` keeps ordinary (C2-I-089). Escaping the bracket of that `^[` would let the caret pair open.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $node
      */
     public static function hasTextNoteBeforeCaretPair(NodeRead $nodeRead, array $node): bool
@@ -441,6 +443,7 @@ trait RepairPlannerRules4
     /**
      * `hasTextNoteBeforeCaretPair()` for the children of `$node` only.
      *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $node
      */
     private static function textNoteBeforeCaretPair(NodeRead $nodeRead, array $node): bool
@@ -460,6 +463,7 @@ trait RepairPlannerRules4
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $node
      */
     private static function holdsCaretPair(NodeRead $nodeRead, array $node): bool
@@ -504,7 +508,12 @@ trait RepairPlannerRules4
                     continue;
                 }
                 $hashRound = $kind === '{#'
-                    && ($escapedHash[$leaf] ??= self::hasEscapedHash($this->nodeRead, $this->tree, $this->leafTexts()[$leaf] ?? [], $this->escapes));
+                    && ($escapedHash[$leaf] ??= self::hasEscapedHash(
+                        $this->nodeRead,
+                        $this->tree,
+                        $this->leafTexts()[$leaf] ?? [],
+                        $this->escapes,
+                    ));
                 foreach ($hashRound ? ['{#', '#'] : [$kind] as $roundKind) {
                     $this->escapeKindInLeaf($leaf, $roundKind, $escapedHash);
                 }

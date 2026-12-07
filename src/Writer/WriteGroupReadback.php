@@ -189,7 +189,8 @@ trait WriteGroupReadback
         $type = $this->nodeRead->kind($node);
         $attrs = is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
         if (
-            !isset(self::PLAIN[$type->value ?? '']) || isset($attrs['id']) || $this->nodeRead->has($node, 'caption') || $this->nodeRead->has($node, 'longDescription')
+            !isset(self::PLAIN[$type->value ?? '']) || isset($attrs['id']) || $this->nodeRead->has($node, 'caption')
+            || $this->nodeRead->has($node, 'longDescription')
             || ($this->nodeRead->has($node, 'key') && ($this->nodeRead->string($node, 'namespace')) === 'footnote')
         ) {
             return false;
