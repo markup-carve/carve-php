@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -30,5 +31,23 @@ final class LinkBacktickRuns6713Test extends TestCase
         self::assertSame($expected, $result->source);
         self::assertSame([], $result->diagnostics);
         self::assertSame($expected, Carve::formatWithDiagnostics($expected)->source);
+    }
+
+    public function testSuppliedTreeKeepsItsBulkCandidate(): void
+    {
+        $blocks = [
+            [
+                'type' => 'paragraph',
+                'children' => [
+                    ['type' => 'text', 'value' => '``'],
+                    ['type' => 'link', 'href' => '', 'children' => [['type' => 'text', 'value' => '``b']]],
+                ],
+            ],
+        ];
+
+        $result = Writer::writeBlocksWithDiagnostics($blocks);
+
+        self::assertSame("\\``[\\``b]()\n", $result->source);
+        self::assertSame([], $result->diagnostics);
     }
 }

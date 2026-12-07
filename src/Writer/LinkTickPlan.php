@@ -22,6 +22,9 @@ final class LinkTickPlan
 
     public function reportedOnly(): bool
     {
+        if ($this->context->writerState?->authoredSource !== true) {
+            return false;
+        }
         $nodes = $this->context->leafNodes;
         $linkRun = $this->linkOpeningRun($nodes);
         if ($linkRun === 0) {
