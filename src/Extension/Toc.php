@@ -102,8 +102,8 @@ final class Toc
             self::TOC,
             '1',
             ['list'],
-            renderer: self::renderToc(...),
-            buildTimeRenderer: self::renderToc(...),
+            renderer: new EngineRenderer(self::renderToc(...)),
+            buildTimeRenderer: new EngineRenderer(self::renderToc(...)),
             documentTransform: $run,
         );
     }
@@ -142,8 +142,8 @@ final class Toc
             self::PLACEMENT,
             '1',
             ['title', 'body', 'list'],
-            renderer: self::renderPlacement(...),
-            buildTimeRenderer: self::renderPlacement(...),
+            renderer: new EngineRenderer(self::renderPlacement(...)),
+            buildTimeRenderer: new EngineRenderer(self::renderPlacement(...)),
             documentTransform: $run,
         );
     }

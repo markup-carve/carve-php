@@ -15,7 +15,6 @@ use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Walk;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use Throwable;
-use UnexpectedValueException;
 
 /**
  * Inline nodes to HTML (C2-H-072 to C2-H-101).
@@ -1302,13 +1301,7 @@ final class InlineRenderer
             $renderer = $this->o->rendered[Walk::key($node)] ?? null;
             if ($renderer !== null) {
                 try {
-                    /** @var mixed $html */
-                    $html = $renderer($node, ($this->host)());
-                    if (!is_string($html)) {
-                        throw new UnexpectedValueException('renderer returned a value that is not a string');
-                    }
-
-                    return $html;
+                    return ($this->host)()->renderNode($renderer, $node);
                 } catch (Throwable $error) {
                     $this->log->rendererFailed($node, $error);
                 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\Claim;
@@ -105,19 +106,17 @@ final class PhpFix16Test extends TestCase
             'media.embed',
             '1',
             matcher: ['form' => 'inline', 'name' => 'embed'],
-            transform: static function (Claim $claim): Node {
-                $node = new Node('inline_extension', []);
-                $node->f = [
-                    'name' => 'media.embed',
-                    'version' => '1',
-                    'props' => [],
-                    'slots' => [],
-                    'fallback' => $claim->node->children ?? [],
-                ];
+            transform: static function (Claim $claim): InlineExtension {
+                $core = $claim->typedNode();
 
-                return $node;
+                return new InlineExtension(
+                    children: [],
+                    name: 'media.embed',
+                    version: '1',
+                    fallback: $core instanceof InlineExtension ? $core->children : [],
+                );
             },
-            renderer: static fn (Node $node, RenderHost $host): string => '<b>handled</b>',
+            renderer: static fn (InlineExtension $node, RenderHost $host): string => '<b>handled</b>',
         );
     }
 }

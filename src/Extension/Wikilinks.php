@@ -54,7 +54,7 @@ final class Wikilinks
         $definition = Standard::definitions('carve.wiki')[0] ?? null;
         assert($definition instanceof ExtensionDefinition);
 
-        return new Bundle([$definition->withRenderer($link)->withBuildTimeRenderer($link)]);
+        return new Bundle([$definition->withRenderer(new EngineRenderer($link))->withBuildTimeRenderer(new EngineRenderer($link))]);
     }
 
     public static function slug(string $page): string

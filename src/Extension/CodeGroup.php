@@ -70,9 +70,9 @@ final class CodeGroup
                 '1',
                 ['panels'],
                 matcher: ['form' => 'div', 'name' => 'code-group'],
-                transform: self::transform(...),
-                renderer: $mode === 'aria' ? $group->renderAria(...) : $group->renderCss(...),
-                buildTimeRenderer: $group->renderStatic(...),
+                transform: new EngineTransform(self::transform(...)),
+                renderer: new EngineRenderer($mode === 'aria' ? $group->renderAria(...) : $group->renderCss(...)),
+                buildTimeRenderer: new EngineRenderer($group->renderStatic(...)),
             ),
         ]);
     }
@@ -188,7 +188,7 @@ final class CodeGroup
         if ($claim->form !== 'div') {
             return null;
         }
-        $body = $claim->node->children ?? [];
+        $body = $claim->engineNode->children ?? [];
         $panels = array_values(array_filter($body, static fn (Node $n): bool => $n->type !== 'comment'));
         // Like tabs (C2-X-040): other blocks keep the div, so no authored content is dropped.
         if ($panels === [] || array_filter($panels, static fn (Node $n): bool => $n->type !== 'code_block') !== []) {

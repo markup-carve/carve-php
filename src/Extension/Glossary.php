@@ -42,11 +42,11 @@ final class Glossary
             '1',
             ['text'],
             matcher: ['form' => 'inline', 'name' => 'term'],
-            transform: static function (Claim $claim): ?Node {
+            transform: new EngineTransform(static function (Claim $claim): ?Node {
                 if ($claim->form !== 'inline') {
                     return null;
                 }
-                $children = $claim->node->children ?? [];
+                $children = $claim->engineNode->children ?? [];
                 $node = new Node('inline_extension', []);
                 $node->f['name'] = self::TERM;
                 $node->f['version'] = '1';
@@ -56,9 +56,9 @@ final class Glossary
                 $node->f['fallback'] = Apparatus::coreInlines($children);
 
                 return $node;
-            },
-            renderer: self::renderTerm(...),
-            buildTimeRenderer: self::renderTerm(...),
+            }),
+            renderer: new EngineRenderer(self::renderTerm(...)),
+            buildTimeRenderer: new EngineRenderer(self::renderTerm(...)),
         );
     }
 

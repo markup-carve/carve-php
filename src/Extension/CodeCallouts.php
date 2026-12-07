@@ -43,13 +43,18 @@ final class CodeCallouts
         // Both channels write the same self-contained HTML (C2-X-052).
         return new Bundle(
             [
-                new ExtensionDefinition(self::CODE, '1', renderer: self::renderCode(...), buildTimeRenderer: self::renderCode(...)),
+                new ExtensionDefinition(
+                    self::CODE,
+                    '1',
+                    renderer: new EngineRenderer(self::renderCode(...)),
+                    buildTimeRenderer: new EngineRenderer(self::renderCode(...)),
+                ),
                 new ExtensionDefinition(
                     self::LIST,
                     '1',
                     ['lines'],
-                    renderer: self::renderList(...),
-                    buildTimeRenderer: self::renderList(...),
+                    renderer: new EngineRenderer(self::renderList(...)),
+                    buildTimeRenderer: new EngineRenderer(self::renderList(...)),
                 ),
             ],
             [new DocumentTransform('carve.codeCallouts', self::transform(...))],

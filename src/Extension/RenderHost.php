@@ -101,6 +101,20 @@ final class RenderHost
     }
 
     /**
+     * @internal The HTML of a renderer for an engine node: a built-in reads the node itself, a host renderer its readonly
+     *   form through helpers that hand each node back to the engine.
+     */
+    public function renderNode(NodeRenderer $renderer, Node $node): string
+    {
+        if ($renderer instanceof EngineRenderer) {
+            return $renderer->renderEngine($node, $this);
+        }
+        $map = $this->typedMap();
+
+        return $renderer->render($map->typed($node), $this->forTyped($map));
+    }
+
+    /**
      * C2-H-128: whether a URL passes the URL policy of the render.
      */
     public function isUrlAllowed(string $url): bool

@@ -60,7 +60,7 @@ final class Citations
         if (!in_array($mode, self::MODES, true)) {
             throw new InvalidArgumentException('citations: unknown mode ' . $mode);
         }
-        $render = static fn (Node $node, RenderHost $host): string => self::render($node, $host, $mode);
+        $render = new EngineRenderer(static fn (Node $node, RenderHost $host): string => self::render($node, $host, $mode));
 
         return new Bundle(
             [
@@ -88,8 +88,8 @@ final class Citations
                 $cite->version,
                 matcher: $cite->matcher,
                 transform: $cite->transform,
-                renderer: $render,
-                buildTimeRenderer: $render,
+                renderer: new EngineRenderer($render),
+                buildTimeRenderer: new EngineRenderer($render),
                 documentTransform: static fn (Node $view): Node => self::transform($view, $mode, null),
             ),
             Apparatus::directiveDefinition(self::REFERENCES, Apparatus::body(...)),
@@ -101,7 +101,12 @@ final class Citations
      */
     public static function citeDefinition(): ExtensionDefinition
     {
-        return new ExtensionDefinition(self::CITE, '1', matcher: ['form' => 'inline', 'name' => 'cite'], transform: self::claim(...));
+        return new ExtensionDefinition(
+            self::CITE,
+            '1',
+            matcher: ['form' => 'inline', 'name' => 'cite'],
+            transform: new EngineTransform(self::claim(...)),
+        );
     }
 
     /**
@@ -112,7 +117,7 @@ final class Citations
         if ($claim->form !== 'inline') {
             return null;
         }
-        $text = PlainText::of($claim->node->children ?? []);
+        $text = PlainText::of($claim->engineNode->children ?? []);
         $keys = self::keys($text);
         if ($keys === []) {
             return null;

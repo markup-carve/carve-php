@@ -20,8 +20,10 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
    `MarkupCarve\Carve\Ast\Generated`. Read fields as properties (`$heading->level`, `$node->attrs?->id`), test kinds
    with `instanceof` or `$node->type()`, and walk every slot with `NodeWalker`.
 4. **Edits.** Nodes are readonly. Change a tree with `with...()` copies, rebuilding the path to the root.
-5. **Extensions.** Callbacks receive readonly nodes. A transform reads its claimed node with `Claim::typedNode()`.
-   Register the standard extensions through their bundles; their render and transform methods are internal.
+5. **Extensions.** Callbacks receive readonly nodes. Renderers implement `NodeRenderer` and matcher transforms
+   `ClaimTransform`, or are closures of the same shape; one that declares the 0.2.0 engine node no longer works. A
+   transform reads its claimed node with `Claim::typedNode()` and returns a readonly node or null. Register the
+   standard extensions through their bundles; their render and transform methods are internal.
 6. **Exporters and writers.** `export()` and `write()` take a `Document` and `?Options`; ANSI colors are a
    constructor switch, `new AnsiExporter(useColors: false)`. A host `OutputWriter` implements
    `write(Document $tree, ?Options $options = null): string`.

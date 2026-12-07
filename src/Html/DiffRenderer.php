@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Extension\ClosureRenderer;
+use MarkupCarve\Carve\Extension\NodeRenderer;
+use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Extension\TypedCallbacks;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Json\TypedNodeMap;
@@ -433,9 +437,11 @@ final class DiffRenderer
         $renderers = $options['renderers'] ?? [];
         if (is_array($renderers)) {
             foreach ($renderers as $name => $renderer) {
-                if ($renderer instanceof Closure) {
-                    $renderer = TypedCallbacks::renderer($renderer);
-                    $renderers[$name] = static fn (Node $node, mixed $host): mixed => self::escapeHost($renderer($node, $host));
+                $inner = $renderer instanceof Closure ? new ClosureRenderer($renderer) : $renderer;
+                if ($inner instanceof NodeRenderer) {
+                    $renderers[$name] = static fn (TypedNode $node, RenderHost $host): string => self::escapeHtml(
+                        $inner->render($node, $host),
+                    );
                 }
             }
             $options['renderers'] = $renderers;
@@ -446,8 +452,12 @@ final class DiffRenderer
 
     private static function escapeHost(mixed $value): mixed
     {
-        return is_string($value) ? str_replace("\u{00A0}", '&nbsp;', htmlspecialchars($value, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8'))
-            : $value;
+        return is_string($value) ? self::escapeHtml($value) : $value;
+    }
+
+    private static function escapeHtml(string $value): string
+    {
+        return str_replace("\u{00A0}", '&nbsp;', htmlspecialchars($value, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8'));
     }
 
     private static function withoutNotes(string $html): string

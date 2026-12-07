@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Extension;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\EngineTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Spoiler;
 use MarkupCarve\Carve\Node;
@@ -73,6 +74,7 @@ final class RefusedTransformTest extends TestCase
 
             return $node;
         };
+        // The readonly model refuses this fallback when it is built; only an engine transform can return it.
         $transform = static function (Claim $claim) use ($text): Node {
             $inner = new Node('inline_extension', []);
             $inner->f = ['name' => 'shop.inner', 'version' => '1', 'props' => [], 'slots' => [], 'fallback' => [$text('y')]];
@@ -84,7 +86,12 @@ final class RefusedTransformTest extends TestCase
 
         return [
             new ExtensionDefinition('shop.inner', '1'),
-            new ExtensionDefinition('shop.product', '1', matcher: ['form' => 'inline', 'name' => 'product'], transform: $transform),
+            new ExtensionDefinition(
+                'shop.product',
+                '1',
+                matcher: ['form' => 'inline', 'name' => 'product'],
+                transform: new EngineTransform($transform),
+            ),
         ];
     }
 

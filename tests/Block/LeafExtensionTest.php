@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\Exports;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\EngineTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -195,17 +196,17 @@ final class LeafExtensionTest extends TestCase
             'test.leaf',
             '1',
             matcher: ['form' => 'leaf', 'name' => 'a'],
-            transform: static function (Claim $claim): ?Node {
+            transform: new EngineTransform(static function (Claim $claim): ?Node {
                 if ($claim->form !== 'leaf') {
                     return null;
                 }
-                $core = new Node('leaf_extension', $claim->node->children ?? []);
+                $core = new Node('leaf_extension', $claim->engineNode->children ?? []);
                 $core->f['name'] = $claim->name;
                 $node = new Node('block_extension', []);
                 $node->f = ['name' => 'test.leaf', 'version' => '1', 'fallback' => [$core]];
 
                 return $node;
-            },
+            }),
         );
     }
 

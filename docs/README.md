@@ -303,6 +303,11 @@ assert(Carve::render($source, $options) === '<iframe src="https://example.com/v/
 assert(Carve::format($source, $options) === $source);
 ```
 
+The transform and the renderers may also be objects: a transform implements `ClaimTransform`
+(`transform(Claim $claim): ?Node`) and a renderer `NodeRenderer` (`render(Node $node, RenderHost $host): string`), the
+same contracts the closures above follow. Both work on readonly nodes only; a transform returns null to leave the
+core node in place.
+
 A renderer receives a `RenderHost`: child lists, plain text, escaping, `attributes()` for the authored attributes
 of a node, collision-free generated ids, the `labels`, the `profile` and the render `mode` (C2-X-033). In
 `mode: static` the engine uses the definition's `buildTimeRenderer`, and writes the fallback when there is none

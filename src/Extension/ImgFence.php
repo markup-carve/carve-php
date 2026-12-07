@@ -19,7 +19,7 @@ final class ImgFence
     {
         return new Bundle(array_map(
             static fn (string $language): ExtensionDefinition => self::definition($language)
-                ->withRenderer(self::render(...))->withBuildTimeRenderer(self::render(...)),
+                ->withRenderer(new EngineRenderer(self::render(...)))->withBuildTimeRenderer(new EngineRenderer(self::render(...))),
             ['img', 'image'],
         ));
     }
@@ -86,7 +86,7 @@ final class ImgFence
             'carve.imgFence.' . $language,
             '1',
             matcher: ['form' => 'fence', 'name' => $language],
-            transform: self::transform(...),
+            transform: new EngineTransform(self::transform(...)),
         );
     }
 
@@ -95,7 +95,7 @@ final class ImgFence
      */
     public static function transform(Claim $claim): ?Node
     {
-        $source = $claim->node->f['value'] ?? null;
+        $source = $claim->engineNode->f['value'] ?? null;
         if (!is_string($source)) {
             return null;
         }
@@ -104,7 +104,7 @@ final class ImgFence
         $node->f['version'] = '1';
         $node->f['props'] = ['language' => $claim->name];
         $node->f['payload'] = [['format' => 'image/svg+xml', 'value' => $source]];
-        $node->f['fallback'] = [FencedRender::bareFallback($claim->node)];
+        $node->f['fallback'] = [FencedRender::bareFallback($claim->engineNode)];
 
         return $node;
     }

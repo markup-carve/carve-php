@@ -265,8 +265,8 @@ enum Name: string
         // ImgFence::definition() carries no renderer; the bundle only knows the default languages.
         return array_values(array_map(
             static fn (string $language): ExtensionDefinition => ImgFence::definition($language)
-                ->withRenderer(ImgFence::render(...))
-                ->withBuildTimeRenderer(ImgFence::render(...)),
+                ->withRenderer(new EngineRenderer(ImgFence::render(...)))
+                ->withBuildTimeRenderer(new EngineRenderer(ImgFence::render(...))),
             $languages,
         ));
     }
@@ -326,7 +326,7 @@ enum Name: string
             '1',
             [],
             matcher: ['form' => 'fence', 'name' => $language],
-            transform: static function (Claim $claim) use ($name): Node {
+            transform: new EngineTransform(static function (Claim $claim) use ($name): Node {
                 $node = new Node('block_extension', []);
                 $node->f = [
                     'name' => $name,
@@ -337,14 +337,14 @@ enum Name: string
                 ];
 
                 return $node;
-            },
-            renderer: static function (Node $node, RenderHost $host) use ($class): string {
+            }),
+            renderer: new EngineRenderer(static function (Node $node, RenderHost $host) use ($class): string {
                 $props = $node->f['props'] ?? [];
                 $body = is_array($props) ? ($props['body'] ?? '') : '';
 
                 return '<pre class="' . RenderHost::escapeAttribute($class) . '">'
                     . RenderHost::escapeText(is_string($body) ? $body : '') . '</pre>';
-            },
+            }),
         );
     }
 }

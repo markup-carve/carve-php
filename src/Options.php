@@ -6,7 +6,9 @@ namespace MarkupCarve\Carve;
 
 use Closure;
 use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Extension\ClosureRenderer;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\NodeRenderer;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Extension\TypedCallbacks;
@@ -68,13 +70,13 @@ final class Options
     public array $extensions = [];
 
     /**
-     * @var array<string, \Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Extension\RenderHost): string> The
-     *   registered renderers by name and version (C2-X-033).
+     * @var array<string, \MarkupCarve\Carve\Extension\NodeRenderer> The registered renderers by name and version
+     *   (C2-X-033).
      */
     public array $rendered = [];
 
     /**
-     * @var array<string, \Closure|\MarkupCarve\Carve\Generated\Option\StandardRenderer>
+     * @var array<string, \MarkupCarve\Carve\Extension\NodeRenderer|\MarkupCarve\Carve\Generated\Option\StandardRenderer>
      */
     private array $rendererOptions = [];
 
@@ -252,7 +254,7 @@ final class Options
                 : Standard::renderer($extension->name, $this->mode, $renderer->mode);
         }
         $renderer ??= $this->mode === RenderMode::Static ? $extension->buildTimeRenderer : $extension->renderer;
-        if ($renderer instanceof Closure) {
+        if ($renderer !== null) {
             $this->rendered[$extension->name . "\0" . $extension->version] = $renderer;
         }
     }
@@ -559,7 +561,12 @@ final class Options
                 throw new OptionError('option renderers: invalid renderer name');
             }
             if ($renderer instanceof Closure) {
-                $validated[$name] = TypedCallbacks::renderer($renderer);
+                $validated[$name] = new ClosureRenderer($renderer);
+
+                continue;
+            }
+            if ($renderer instanceof NodeRenderer) {
+                $validated[$name] = $renderer;
 
                 continue;
             }
@@ -587,7 +594,7 @@ final class Options
     /**
      * C2-X-072: a row that registers others, as `carve.glossary` does `carve.term`, gives each its standard renderer.
      *
-     * @param array<string, \Closure|\MarkupCarve\Carve\Generated\Option\StandardRenderer> $renderers
+     * @param array<string, \MarkupCarve\Carve\Extension\NodeRenderer|\MarkupCarve\Carve\Generated\Option\StandardRenderer> $renderers
      *
      * @return array<string, \MarkupCarve\Carve\Generated\Option\StandardRenderer>
      */

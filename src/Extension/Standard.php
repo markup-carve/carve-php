@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use Closure;
 use MarkupCarve\Carve\Generated\Option\RenderMode;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
@@ -120,7 +119,7 @@ final class Standard
                 'carve.wiki',
                 '1',
                 matcher: ['form' => 'inline', 'name' => 'wiki'],
-                transform: self::inline(...),
+                transform: new EngineTransform(self::inline(...)),
             ),
         ];
     }
@@ -349,15 +348,11 @@ final class Standard
         return null;
     }
 
-    public static function renderer(string $name, RenderMode $mode, string $tabsMode = 'css'): ?Closure
+    public static function renderer(string $name, RenderMode $mode, string $tabsMode = 'css'): ?NodeRenderer
     {
-        $direct = match ($name) {
-            'carve.tabs' => $mode === RenderMode::Static ? Tabs::renderStatic(...)
-                : ($tabsMode === 'aria' ? Tabs::renderAria(...) : Tabs::render(...)),
-            default => null,
-        };
-        if ($direct !== null) {
-            return $direct;
+        if ($name === 'carve.tabs') {
+            return new EngineRenderer($mode === RenderMode::Static ? Tabs::renderStatic(...)
+                : ($tabsMode === 'aria' ? Tabs::renderAria(...) : Tabs::render(...)));
         }
         foreach (self::rendererBundle($name, $tabsMode)?->definitions() ?? [] as $definition) {
             if ($definition->name === $name) {
@@ -483,7 +478,7 @@ final class Standard
         $node->f['name'] = 'carve.' . $claim->name;
         $node->f['version'] = '1';
         $text = new Node('text');
-        $plain = PlainText::of($claim->node->children ?? []);
+        $plain = PlainText::of($claim->engineNode->children ?? []);
         $bar = $claim->name === 'wiki' ? strpos($plain, '|') : false;
         $node->f['props'] = ['target' => $bar === false ? $plain : substr($plain, 0, $bar)];
         $text->f['value'] = $bar === false ? $plain : substr($plain, $bar + 1);

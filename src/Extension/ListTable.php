@@ -33,9 +33,9 @@ final class ListTable
                 '1',
                 ['rows', 'caption'],
                 matcher: ['form' => 'div', 'name' => 'list-table'],
-                transform: self::transform(...),
-                renderer: self::render(...),
-                buildTimeRenderer: self::render(...),
+                transform: new EngineTransform(self::transform(...)),
+                renderer: new EngineRenderer(self::render(...)),
+                buildTimeRenderer: new EngineRenderer(self::render(...)),
             ),
         ]);
     }
@@ -48,7 +48,7 @@ final class ListTable
         if ($claim->form !== 'div') {
             return null;
         }
-        $body = $claim->node->children ?? [];
+        $body = $claim->engineNode->children ?? [];
         $list = self::tableList($body);
         if ($list === null) {
             return null;
@@ -56,9 +56,9 @@ final class ListTable
         $node = new Node('block_extension', []);
         $node->f['name'] = 'carve.listTable';
         $node->f['version'] = '1';
-        $node->f['slots'] = ['rows' => [$list], 'caption' => PlainText::nodes($claim->node->f['title'] ?? [])];
+        $node->f['slots'] = ['rows' => [$list], 'caption' => PlainText::nodes($claim->engineNode->f['title'] ?? [])];
         $node->f['fallback'] = array_map(Extensions::copy(...), $body);
-        $label = $claim->node->f['groupLabel'] ?? null;
+        $label = $claim->engineNode->f['groupLabel'] ?? null;
         if (is_string($label)) {
             $node->f['props'] = ['label' => $label];
         }

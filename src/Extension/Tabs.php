@@ -29,9 +29,9 @@ final class Tabs
             '1',
             ['tabs'],
             matcher: ['form' => 'div', 'name' => 'tabs'],
-            transform: self::transform(...),
-            renderer: $renderer ? ($mode === 'aria' ? self::renderAria(...) : self::render(...)) : null,
-            buildTimeRenderer: $renderer ? self::renderStatic(...) : null,
+            transform: new EngineTransform(self::transform(...)),
+            renderer: $renderer ? new EngineRenderer($mode === 'aria' ? self::renderAria(...) : self::render(...)) : null,
+            buildTimeRenderer: $renderer ? new EngineRenderer(self::renderStatic(...)) : null,
         );
 
         return [$tab, $tabs];
@@ -48,7 +48,7 @@ final class Tabs
      */
     public static function transform(Claim $claim): ?Node
     {
-        $body = $claim->node->children ?? [];
+        $body = $claim->engineNode->children ?? [];
         if ($claim->form !== 'div' || $body === []) {
             return null;
         }
@@ -75,7 +75,7 @@ final class Tabs
         $node->f['version'] = '1';
         $node->f['slots'] = ['tabs' => $tabs];
         $node->f['fallback'] = $fallback;
-        $attrs = Extensions::remainingAttrs($claim->node);
+        $attrs = Extensions::remainingAttrs($claim->engineNode);
         if ($attrs !== null) {
             $node->f['attrs'] = $attrs;
         }
