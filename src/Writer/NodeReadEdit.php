@@ -129,6 +129,14 @@ trait NodeReadEdit
     }
 
     /**
+     * @return array{type: \MarkupCarve\Carve\Ast\NodeType, format: string, value: string}
+     */
+    public function rawInline(string $format, string $value): array
+    {
+        return ['type' => NodeType::RawInline, 'format' => $format, 'value' => $value];
+    }
+
+    /**
      * A paragraph, or the paragraph of a table cell.
      *
      * @param array<DecodedValue> $children

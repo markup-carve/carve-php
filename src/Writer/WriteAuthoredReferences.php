@@ -57,7 +57,8 @@ trait WriteAuthoredReferences
         }
         $flat = FlatSlots::of($this->nodeRead, $tree);
         if ($flat !== null) {
-            $written = $this->writeWithDiagnostics($flat->tree, $flat->layout($layout), $options, $readsSupplied);
+            $flatTree = $this->nodeRead->withChildren($tree, $flat->children);
+            $written = $this->writeWithDiagnostics($flatTree, $flat->layout($layout), $options, $readsSupplied);
 
             return new WriteResult($written->source, EntryOrder::sort($tree, $flat->losses($written->diagnostics)));
         }

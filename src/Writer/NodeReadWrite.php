@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
  * Field reads of `NodeRead` for the writer's orchestration and repair.
@@ -74,5 +76,81 @@ trait NodeReadWrite
         $pos = $node !== null && property_exists($node, 'pos') ? $node->pos : null;
 
         return $pos instanceof Position ? [$pos->startOffset, $pos->endOffset] : null;
+    }
+
+    /**
+     * The named block lists of an extension's `slots`, empty where it has none.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     *
+     * @return array<string, array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>>>
+     */
+    public function slots(Node|array $node): array
+    {
+        if ($node instanceof Node) {
+            $slots = property_exists($node, 'slots') ? $node->slots : null;
+
+            return $slots instanceof NodeSlots ? $slots->items : [];
+        }
+        $out = [];
+        foreach (is_array($node['slots'] ?? null) ? $node['slots'] : [] as $name => $blocks) {
+            $list = [];
+            foreach (is_array($blocks) ? $blocks : [] as $at => $block) {
+                if ($block instanceof Node || is_array($block)) {
+                    $list[(int)$at] = $block;
+                }
+            }
+            $out[(string)$name] = $list;
+        }
+
+        return $out;
+    }
+
+    /**
+     * A copy of an extension with `$slots`.
+     *
+     * @phpstan-return (
+     *     $node is array<string, DecodedValue>
+     *     ? array<string, DecodedValue>
+     *     : ($node is array ? array<DecodedValue> : \MarkupCarve\Carve\Ast\Node)
+     * )
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param array<string, array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>>> $slots
+     *
+     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>
+     */
+    public function withSlots(Node|array $node, array $slots): Node|array
+    {
+        if (is_array($node)) {
+            return $this->with($node, ['slots' => $slots]);
+        }
+        $items = [];
+        foreach ($slots as $name => $blocks) {
+            $items[$name] = [];
+            foreach ($this->readonlyFields(array_values($blocks)) as $block) {
+                if ($block instanceof Node) {
+                    $items[$name][] = $block;
+                }
+            }
+        }
+
+        return $this->with($node, ['slots' => new NodeSlots($items)]);
+    }
+
+    /**
+     * `TreeEquality::equal()` of two nodes of the same form.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $a
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $b
+     */
+    public function equal(Node|array $a, Node|array $b): bool
+    {
+        $arrays = new ReadonlyInput(kinds: true);
+
+        return TreeEquality::equal(
+            $a instanceof Node ? $arrays->subtree($a) : $a,
+            $b instanceof Node ? $arrays->subtree($b) : $b,
+        );
     }
 }

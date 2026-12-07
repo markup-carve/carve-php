@@ -31,6 +31,21 @@ trait NodeReadInline
     }
 
     /**
+     * Whether the children of a node of `$kind` are inline nodes (carve-js `isInlineParent`).
+     */
+    public function holdsInlines(?NodeType $kind): bool
+    {
+        return match ($kind) {
+            NodeType::Paragraph, NodeType::Heading, NodeType::DefinitionTerm, NodeType::CellParagraph, NodeType::Line,
+            NodeType::CitationDefinition, NodeType::Emphasis, NodeType::Strong, NodeType::Underline, NodeType::Strike,
+            NodeType::Highlight, NodeType::Superscript, NodeType::Subscript, NodeType::Insert, NodeType::Delete,
+            NodeType::Span, NodeType::Link, NodeType::InlineFootnote, NodeType::InlineExtension, NodeType::LeafExtension,
+            NodeType::SmallCaps => true,
+            default => false,
+        };
+    }
+
+    /**
      * Whether the node is a text with its value and no other field.
      *
      * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
