@@ -65,9 +65,11 @@ final class Whitespace
             if ($child['type'] === 'text' && $last >= 0 && $out[$last]['type'] === 'text') {
                 $out[$last]['value'] = J::str($out[$last], 'value') . J::str($child, 'value');
                 $origin = $out[$last]['_htmlSource'] ?? null;
+                $end = $child['_htmlSource'] ?? null;
                 if ($origin instanceof InlineSource) {
-                    $end = $child['_htmlSource'] ?? null;
                     $out[$last]['_htmlSource'] = $origin->withLast($end instanceof InlineSource ? $end->last : null);
+                } elseif ($end instanceof InlineSource && $end->last !== null) {
+                    $out[$last]['_htmlSource'] = new InlineSource(null, $end->last);
                 }
 
                 continue;

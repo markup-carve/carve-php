@@ -11,7 +11,7 @@ namespace MarkupCarve\Carve\Import;
  */
 final readonly class InlineSource
 {
-    public function __construct(public HtmlNode $first, public ?HtmlNode $last)
+    public function __construct(public ?HtmlNode $first, public ?HtmlNode $last)
     {
     }
 
