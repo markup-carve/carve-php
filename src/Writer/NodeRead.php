@@ -30,12 +30,13 @@ final class NodeRead
      */
     public function kind(Node|array|null $node): ?NodeType
     {
-        if ($node instanceof Node) {
-            return $node->type();
-        }
-        $type = $node['type'] ?? null;
+        if (is_array($node)) {
+            $type = $node['type'] ?? null;
 
-        return $type instanceof NodeType ? $type : null;
+            return $type instanceof NodeType ? $type : null;
+        }
+
+        return $node?->type();
     }
 
     /**
@@ -65,7 +66,7 @@ final class NodeRead
      */
     public function children(Node|array|null $node): ?array
     {
-        $children = $this->raw($node, 'children');
+        $children = is_array($node) ? $node['children'] ?? null : $this->raw($node, 'children');
         if (!is_array($children)) {
             return null;
         }
@@ -142,7 +143,7 @@ final class NodeRead
      */
     public function string(Node|array|null $node, string $field): ?string
     {
-        $value = $this->raw($node, $field);
+        $value = is_array($node) ? $node[$field] ?? null : $this->raw($node, $field);
 
         return is_string($value) ? $value : null;
     }
@@ -153,7 +154,7 @@ final class NodeRead
      */
     public function int(Node|array|null $node, string $field): ?int
     {
-        $value = $this->raw($node, $field);
+        $value = is_array($node) ? $node[$field] ?? null : $this->raw($node, $field);
 
         return is_int($value) ? $value : null;
     }
@@ -164,7 +165,7 @@ final class NodeRead
      */
     public function bool(Node|array|null $node, string $field): ?bool
     {
-        $value = $this->raw($node, $field);
+        $value = is_array($node) ? $node[$field] ?? null : $this->raw($node, $field);
 
         return is_bool($value) ? $value : null;
     }

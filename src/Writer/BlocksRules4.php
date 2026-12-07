@@ -22,7 +22,7 @@ trait BlocksRules4
      *
      * @return int
      */
-    private static function longestBareRun(array $lines, string $char): int
+    private function longestBareRun(array $lines, string $char): int
     {
         $longest = 0;
         foreach ($lines as $line) {
@@ -50,18 +50,19 @@ trait BlocksRules4
     {
         $this->attributeLine($node, $path, $prefix);
         $lines = $this->valueLines($node, $path);
-        $run = str_repeat('`', max(3, self::longestBareRun($lines, '`') + 1));
+        $run = str_repeat('`', max(3, $this->longestBareRun($lines, '`') + 1));
         $info = $this->fenceInfo($node, $path);
         $inner = $this->bodyPrefix($prefix, $lines);
         $this->w->emit($prefix, $run . $info);
         $this->verbatim($lines, $inner);
         if (!isset($this->w->openFences[$path])) {
             $this->w->emit($inner, $run);
-        } elseif (self::endsInBlankLine($lines)) {
+        } elseif ($this->endsInBlankLine($lines)) {
             $this->w->lose($path, Kinds::name($node), 'value');
         }
-        if ($withCaption && ($node['type'] ?? null) === NodeType::CodeBlock) {
-            $this->caption($node['caption'] ?? null, $path . '/caption', $prefix);
+        $read = $this->w->read;
+        if ($withCaption && $read->is($node, NodeType::CodeBlock)) {
+            $this->caption($read->node($node, 'caption'), $path . '/caption', $prefix);
         }
     }
 
@@ -73,23 +74,25 @@ trait BlocksRules4
      */
     private function fenceInfo(array $node, string $path): string
     {
-        if (($node['type'] ?? null) === NodeType::RawBlock) {
-            return '=' . Inline::str($node, 'format');
+        $read = $this->w->read;
+        if ($read->is($node, NodeType::RawBlock)) {
+            return '=' . ($read->string($node, 'format') ?? '');
         }
-        $syntax = Inline::str($node, 'syntax');
+        $syntax = $read->string($node, 'syntax') ?? '';
         // C2-B-122: the parser reads only a run of language-word characters as the syntax.
         if (strspn($syntax, Tables::CHARS_LANGUAGE_WORD) !== strlen($syntax)) {
             $this->w->lose($path, 'code_block', 'syntax');
             $syntax = '';
         }
         $title = null;
-        if (is_array($node['title'] ?? null)) {
+        $parts = $read->nodes($node, 'title');
+        if ($parts !== null) {
             $title = '';
-            foreach ($node['title'] as $part) {
-                if (!is_array($part) || ($part['type'] ?? null) !== NodeType::Text) {
+            foreach ($parts as $part) {
+                if (!is_array($part) || !$read->is($part, NodeType::Text)) {
                     $this->w->lose($path, 'code_block', 'title');
                 }
-                $title .= is_array($part) ? Inline::str($part, 'value') : '';
+                $title .= is_array($part) ? $read->value($part) : '';
             }
             if (str_contains($title, '`')) {
                 $this->w->lose($path, 'code_block', 'title');
@@ -155,10 +158,10 @@ trait BlocksRules4
         } elseif ($title !== null) {
             $out .= ' "' . $spelled . '"';
         }
-        if (!is_string($node['groupLabel'] ?? null)) {
+        $label = $this->w->read->string($node, 'groupLabel');
+        if ($label === null) {
             return $out;
         }
-        $label = $node['groupLabel'];
         if (str_contains($label, ']') || str_contains($label, "\n")) {
             $this->w->lose($path, $type, 'groupLabel');
 
@@ -179,9 +182,10 @@ trait BlocksRules4
      */
     private function comment(array $node, string $path, string $prefix): void
     {
-        $value = Inline::str($node, 'value');
+        $read = $this->w->read;
+        $value = $read->value($node);
         $this->attributeLine($node, $path, $prefix);
-        $form = $node['form'] ?? 'line';
+        $form = $read->form($node) ?? 'line';
         if ($form !== 'block') {
             if (str_contains($value, "\n")) {
                 $this->w->lose($path, 'comment', 'value');
@@ -201,13 +205,13 @@ trait BlocksRules4
             return;
         }
         $lines = $value === '' ? [] : explode("\n", $value);
-        $run = str_repeat('%', max(3, self::longestBareRun($lines, '%') + 1));
+        $run = str_repeat('%', max(3, $this->longestBareRun($lines, '%') + 1));
         $inner = $this->bodyPrefix($prefix, $lines);
         $this->w->emit($prefix, $run);
         $this->verbatim($lines, $inner);
         if (!isset($this->w->openFences[$path])) {
             $this->w->emit($inner, $run);
-        } elseif (self::endsInBlankLine($lines)) {
+        } elseif ($this->endsInBlankLine($lines)) {
             $this->w->lose($path, 'comment', 'value');
         }
     }
@@ -219,7 +223,7 @@ trait BlocksRules4
      *
      * @return bool
      */
-    private static function endsInBlankLine(array $lines): bool
+    private function endsInBlankLine(array $lines): bool
     {
         return $lines !== [] && trim((string)end($lines), " \t") === '';
     }
@@ -235,7 +239,8 @@ trait BlocksRules4
      */
     private function frontmatter(array $node, string $path, string $prefix): void
     {
-        $format = Inline::str($node, 'format');
+        $read = $this->w->read;
+        $format = $read->string($node, 'format') ?? '';
         if ($format !== 'yaml' && preg_match('/^[A-Za-z0-9]+$/', $format) !== 1) {
             // C2-W-124: the node would read back as another type.
             $this->w->lose($path, 'frontmatter', null);
@@ -245,7 +250,7 @@ trait BlocksRules4
             $this->w->lose($path, 'frontmatter', 'value');
         }
         // C2-B-232: only the first child of the document may use the bare opener; a later block names its format.
-        $leading = $path === '/children/0' && !is_array($node['attrs'] ?? null);
+        $leading = $path === '/children/0' && !$read->has($node, 'attrs');
         $this->attributeLine($node, $path, $prefix);
         $this->w->emit($prefix, $format === 'yaml' && $leading ? '---' : '---' . $format);
         foreach ($lines as $line) {
@@ -266,14 +271,16 @@ trait BlocksRules4
     private function includeBlock(array $node, string $path, string $prefix): void
     {
         $this->attributeLine($node, $path, $prefix);
+        $read = $this->w->read;
         $include = new Node('include');
         $include->f = $node;
-        if (Inline::str($node, 'path') === '' || str_contains(Inline::str($node, 'path'), "\n")) {
+        $includePath = $read->string($node, 'path') ?? '';
+        if ($includePath === '' || str_contains($includePath, "\n")) {
             $this->w->lose($path, 'include', 'path');
         }
         $spelling = $this->w->fact($path, 'optionSpelling');
         $this->w->emit($prefix, HtmlRenderer::includeText($include, is_array($spelling) ? $spelling : null));
-        $this->caption($node['caption'] ?? null, $path . '/caption', $prefix);
+        $this->caption($read->node($node, 'caption'), $path . '/caption', $prefix);
     }
 
     /**
@@ -288,8 +295,9 @@ trait BlocksRules4
     private function linkDefinition(array $node, string $path, string $prefix): void
     {
         $this->attributeLine($node, $path, $prefix);
+        $read = $this->w->read;
         $lost = $this->blankKey($node, $path);
-        $href = Inline::str($node, 'href');
+        $href = $read->string($node, 'href') ?? '';
         $written = '';
         $n = strlen($href);
         for ($i = 0; $i < $n; $i++) {
@@ -302,16 +310,16 @@ trait BlocksRules4
             $lost = true;
             $this->w->lose($path, 'link_reference_definition', 'href');
         }
-        $title = is_string($node['tooltip'] ?? null) ? ' ' . BraceBlock::quoted($node['tooltip']) : '';
+        $tooltipText = $read->string($node, 'tooltip');
+        $title = $tooltipText !== null ? ' ' . BraceBlock::quoted($tooltipText) : '';
         $sep = $written === '' && $title === '' ? '' : ' ';
-        $key = Inline::str($node, 'key');
+        $key = $read->string($node, 'key') ?? '';
         // C2-I-078: a label that starts with a caret opens a footnote definition; the space folds away.
         $label = (str_starts_with($key, '^') ? ' ' : '') . Inline::definitionLabel($key);
         $line = '[' . $label . ']:' . $sep . $written . $title;
-        $tooltip = $node['tooltip'] ?? null;
         $plain = preg_match(self::PLAIN_KEY, $key) === 1
             && preg_match('~^[A-Za-z0-9/._:?#@!$&+,;=-]+$~', $href) === 1
-            && ($tooltip === null || (is_string($tooltip) && preg_match(self::PLAIN_TEXT, $tooltip) === 1));
+            && (!$read->has($node, 'tooltip') || ($tooltipText !== null && preg_match(self::PLAIN_TEXT, $tooltipText) === 1));
         if (!$lost && !$plain) {
             $this->readDefinitionBack($node, $path, $line);
         }
@@ -330,11 +338,13 @@ trait BlocksRules4
      */
     private function readDefinitionBack(array $node, string $path, string $line): void
     {
-        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
-        $kind = $type === null ? Inline::str($node, 'type') : $type->value;
-        $read = $this->w->compare->tree($this->w->compare->read($line . "\n"))['children'] ?? [];
-        $block = is_array($read) && count($read) === 1 && is_array($read[0] ?? null) ? $read[0] : null;
-        if ($block === null || $type === null || ($block['type'] ?? null) !== $type) {
+        $nodeRead = $this->w->read;
+        $type = $nodeRead->kind($node);
+        $kind = $type === null ? $nodeRead->string($node, 'type') ?? '' : $type->value;
+        $tree = $this->w->compare->tree($this->w->compare->read($line . "\n"));
+        $read = $nodeRead->children($tree) ?? [];
+        $block = count($read) === 1 && is_array($read[0] ?? null) ? $read[0] : null;
+        if ($block === null || $type === null || !$nodeRead->is($block, $type)) {
             $this->w->lose($path, $kind, null);
 
             return;
@@ -366,7 +376,7 @@ trait BlocksRules4
      */
     private function blankKey(array $node, string $path): bool
     {
-        if (trim(Inline::str($node, 'key'), " \t\n") !== '') {
+        if (trim($this->w->read->string($node, 'key') ?? '', " \t\n") !== '') {
             return false;
         }
         $this->w->lose($path, Kinds::name($node), 'key');
@@ -386,9 +396,10 @@ trait BlocksRules4
     private function abbreviationDefinition(array $node, string $path, string $prefix): void
     {
         $this->attributeLine($node, $path, $prefix);
-        $raw = Inline::str($node, 'expansion');
+        $read = $this->w->read;
+        $raw = $read->string($node, 'expansion') ?? '';
         $expansion = rtrim(str_replace("\n", ' ', $raw), " \t");
-        $key = Inline::str($node, 'key');
+        $key = $read->string($node, 'key') ?? '';
         $line = '*[' . $key . ']: ' . $expansion;
         if ($expansion !== $raw || $expansion === '') {
             $this->w->lose($path, 'abbreviation_def', 'expansion');
@@ -410,20 +421,20 @@ trait BlocksRules4
      */
     private function snippetDefinition(array $node, string $path, string $prefix): void
     {
+        $read = $this->w->read;
         $block = BraceBlock::of($node);
-        $marker = '{$' . Inline::str($node, 'name') . ($block === '' ? '' : ' ' . substr($block, 1, -1)) . '}: ';
-        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $marker = '{$' . ($read->name($node) ?? '') . ($block === '' ? '' : ' ' . substr($block, 1, -1)) . '}: ';
+        $children = $read->childList($node);
         $broken = false;
-        $node['children'] = self::spacedBreaks($children, $broken);
+        $node['children'] = $this->spacedBreaks($children, $broken);
         if ($broken) {
             $this->w->lose($path, 'snippet_definition', null);
         }
         unset($node['attrs'], $node['lang'], $node['dir']);
         // C2-B-236: the value keeps the spaces behind the one space of the marker, which go on the marker line as written.
-        $spaced = $node['children'];
+        $spaced = $read->childList($node);
         $first = $spaced[0] ?? null;
-        $value = is_array($first) && ($first['type'] ?? null) === NodeType::Text && is_string($first['value'] ?? null)
-            ? $first['value'] : '';
+        $value = is_array($first) && $read->is($first, NodeType::Text) ? $read->value($first) : '';
         $lead = strspn($value, " \t");
         if ($lead > 0 && ($lead < strlen($value) || count($spaced) > 1)) {
             $marker .= substr($value, 0, $lead);
@@ -446,14 +457,13 @@ trait BlocksRules4
      *
      * @return array<mixed>
      */
-    private static function spacedBreaks(array $nodes, bool &$broken): array
+    private function spacedBreaks(array $nodes, bool &$broken): array
     {
         foreach ($nodes as $at => $node) {
             if (!is_array($node)) {
                 continue;
             }
-            $type = $node['type'] ?? null;
-            if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
+            if ($this->w->read->isAny($node, [NodeType::SoftBreak, NodeType::HardBreak])) {
                 $nodes[$at] = ['type' => NodeType::Text, 'value' => ' '];
                 $broken = true;
 
@@ -461,7 +471,7 @@ trait BlocksRules4
             }
             foreach ($node as $key => $value) {
                 if ($key !== 'attrs' && $key !== 'data' && is_array($value) && array_is_list($value) && is_array($value[0] ?? null)) {
-                    $node[$key] = self::spacedBreaks($value, $broken);
+                    $node[$key] = $this->spacedBreaks($value, $broken);
                 }
             }
             $nodes[$at] = $node;
@@ -487,23 +497,22 @@ trait BlocksRules4
         // C2-B-229: a body opened on the marker line of another body has its content column behind its own marker.
         $behind = $this->leadIndent($prefix);
         $this->w->lead = ($this->w->lead ?? $prefix) . $mark;
-        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $read = $this->w->read;
+        $children = $read->childList($node);
+        $first = $children[0] ?? null;
         // A footnote still takes its first description list behind its full marker-line lead.
-        if (
-            ($node['type'] ?? null) !== NodeType::ListItem && is_array($children[0] ?? null)
-            && ($children[0]['type'] ?? null) === NodeType::DefinitionList
-        ) {
+        if (!$read->is($node, NodeType::ListItem) && is_array($first) && $read->is($first, NodeType::DefinitionList)) {
             $width = mb_strlen($mark, 'UTF-8');
         }
         $priorOwner = $this->bodyOwner;
-        $this->bodyOwner = ($node['type'] ?? null) === NodeType::DefinitionDescription ? 'description' : 'body';
+        $this->bodyOwner = $read->is($node, NodeType::DefinitionDescription) ? 'description' : 'body';
         try {
             $this->blocks(
                 $children,
                 $path . '/children',
                 $prefix . str_repeat(' ', $behind + $width),
                 $tight,
-                $behind === 0 || ($node['type'] ?? null) !== NodeType::ListItem || !isset($node['task'])
+                $behind === 0 || !$read->is($node, NodeType::ListItem) || !$read->has($node, 'task')
                     ? null : $prefix . str_repeat(' ', $behind + $width),
             );
         } finally {
@@ -527,7 +536,7 @@ trait BlocksRules4
     private function footnote(array $node, string $path, string $prefix): void
     {
         $this->attributeLine($node, $path, $prefix);
-        $key = Inline::str($node, 'key');
+        $key = $this->w->read->string($node, 'key') ?? '';
         $mark = '[^' . Inline::definitionLabel($key) . ']: ';
         if (!$this->blankKey($node, $path) && preg_match(self::PLAIN_KEY, $key) !== 1) {
             $this->readDefinitionBack($node, $path, $mark . 'x');
@@ -557,13 +566,14 @@ trait BlocksRules4
      */
     private function listBlock(array $node, string $path, string $prefix): void
     {
-        $items = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $read = $this->w->read;
+        $items = $read->childList($node);
         if ($items === []) {
             $this->w->lose($path, 'list', null);
 
             return;
         }
-        [$markers, $start] = Lists::markers($node, $this->w, $path);
+        [$markers, $start] = $this->lists()->markers($node, $path);
         if ($this->w->prewritten === $path) {
             $this->w->prewritten = null;
         } else {
@@ -573,7 +583,7 @@ trait BlocksRules4
                 $this->w->emit($this->attributePrefix($path, $prefix), $block);
             }
         }
-        $tight = ($node['spacing'] ?? 'tight') !== 'loose';
+        $tight = ($read->string($node, 'spacing') ?? 'tight') !== 'loose';
         if (!$tight && count($items) === 1) {
             $this->w->lose($path, 'list', 'spacing');
         }

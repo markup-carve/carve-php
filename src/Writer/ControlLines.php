@@ -41,6 +41,13 @@ final class ControlLines
      */
     private const BUDGET = 16;
 
+    private NodeRead $read;
+
+    private function __construct()
+    {
+        $this->read = new NodeRead();
+    }
+
     /**
      * The source of a layout record; none where it holds the bytes of a base64 input (C2-L-056).
      *
@@ -70,18 +77,31 @@ final class ControlLines
         if (!str_contains($written, 'carve-lint-disable-next-line')) {
             return $written;
         }
+
+        return (new self())->keep($written, $original, $extensions);
+    }
+
+    /**
+     * @param string $written
+     * @param string|null $original
+     * @param array<mixed> $extensions
+     *
+     * @return string
+     */
+    private function keep(string $written, ?string $original, array $extensions): string
+    {
         $live = [];
-        $tree = self::parsed($written, $extensions);
+        $tree = $this->parsed($written, $extensions);
         if ($original === null) {
-            $live = array_fill(0, count(self::controls($tree)), true);
+            $live = array_fill(0, count($this->controls($tree)), true);
         } else {
             $authored = explode("\n", $original);
-            foreach (self::controls(self::parsed($original, $extensions)) as $comment) {
-                $live[] = self::suppressesBelow($comment, $authored);
+            foreach ($this->controls($this->parsed($original, $extensions)) as $comment) {
+                $live[] = $this->suppressesBelow($comment, $authored);
             }
         }
 
-        return self::restoreBlanks(self::dropBlanks($written, $tree, $live, $extensions), $tree, $live, $extensions);
+        return $this->restoreBlanks($this->dropBlanks($written, $tree, $live, $extensions), $tree, $live, $extensions);
     }
 
     /**
@@ -94,30 +114,30 @@ final class ControlLines
      *
      * @return string
      */
-    private static function dropBlanks(string $written, array $tree, array $live, array $extensions): string
+    private function dropBlanks(string $written, array $tree, array $live, array $extensions): string
     {
         $lines = explode("\n", $written);
         $below = [];
-        foreach (self::controls($tree) as $index => $comment) {
-            $end = self::endLine($comment);
+        foreach ($this->controls($tree) as $index => $comment) {
+            $end = $this->read->endLine($comment);
             if (($live[$index] ?? false) && is_int($end)) {
                 $below[$end] = true;
             }
         }
         $spans = array_values(array_filter(
-            self::blanksBelowControls($lines),
+            $this->blanksBelowControls($lines),
             static fn (array $span): bool => isset($below[$span[0]]),
         ));
         if ($spans === []) {
             return $written;
         }
         $budget = self::BUDGET * strlen($written);
-        $holds = static function (string $candidate) use (&$budget, $tree, $live, $extensions): bool {
+        $holds = function (string $candidate) use (&$budget, $tree, $live, $extensions): bool {
             $budget -= strlen($candidate);
 
-            return self::sameControls($candidate, $tree, $live, $extensions);
+            return $this->sameControls($candidate, $tree, $live, $extensions);
         };
-        $all = self::without($lines, $spans);
+        $all = $this->without($lines, $spans);
         if ($holds($all)) {
             return $all;
         }
@@ -126,12 +146,12 @@ final class ControlLines
             if ($budget <= 0) {
                 break;
             }
-            if ($holds(self::without($lines, [...$taken, $span]))) {
+            if ($holds($this->without($lines, [...$taken, $span]))) {
                 $taken[] = $span;
             }
         }
 
-        return self::without($lines, $taken);
+        return $this->without($lines, $taken);
     }
 
     /**
@@ -144,16 +164,16 @@ final class ControlLines
      *
      * @return string
      */
-    private static function restoreBlanks(string $written, array $tree, array $live, array $extensions): string
+    private function restoreBlanks(string $written, array $tree, array $live, array $extensions): string
     {
         if (!in_array(false, $live, true)) {
             return $written;
         }
         $lines = explode("\n", $written);
         $at = [];
-        foreach (self::controls(self::parsed($written, $extensions)) as $index => $comment) {
-            $end = self::endLine($comment);
-            if (($live[$index] ?? true) === false && is_int($end) && self::suppressesBelow($comment, $lines)) {
+        foreach ($this->controls($this->parsed($written, $extensions)) as $index => $comment) {
+            $end = $this->read->endLine($comment);
+            if (($live[$index] ?? true) === false && is_int($end) && $this->suppressesBelow($comment, $lines)) {
                 $at[$end] = true;
             }
         }
@@ -171,7 +191,7 @@ final class ControlLines
         }
         $candidate = implode("\n", $out);
 
-        return self::sameControls($candidate, $tree, $live, $extensions) ? $candidate : $written;
+        return $this->sameControls($candidate, $tree, $live, $extensions) ? $candidate : $written;
     }
 
     /**
@@ -184,19 +204,19 @@ final class ControlLines
      *
      * @return bool
      */
-    private static function sameControls(string $candidate, array $tree, array $live, array $extensions): bool
+    private function sameControls(string $candidate, array $tree, array $live, array $extensions): bool
     {
-        $parsed = self::parsed($candidate, $extensions);
+        $parsed = $this->parsed($candidate, $extensions);
         if (!TreeEquality::equal($parsed['children'] ?? [], $tree['children'] ?? [])) {
             return false;
         }
         $lines = explode("\n", $candidate);
-        $controls = self::controls($parsed);
+        $controls = $this->controls($parsed);
         if (count($controls) !== count($live)) {
             return false;
         }
         foreach ($controls as $index => $comment) {
-            if (!($live[$index] ?? false) && self::suppressesBelow($comment, $lines)) {
+            if (!($live[$index] ?? false) && $this->suppressesBelow($comment, $lines)) {
                 return false;
             }
         }
@@ -211,7 +231,7 @@ final class ControlLines
      *
      * @return array<int, array{int, int}>
      */
-    private static function blanksBelowControls(array $lines): array
+    private function blanksBelowControls(array $lines): array
     {
         $spans = [];
         $count = count($lines);
@@ -238,7 +258,7 @@ final class ControlLines
      *
      * @return string
      */
-    private static function without(array $lines, array $spans): string
+    private function without(array $lines, array $spans): string
     {
         $dropped = [];
         foreach ($spans as [$from, $to]) {
@@ -264,7 +284,7 @@ final class ControlLines
      *
      * @return array<string, mixed>
      */
-    private static function parsed(string $source, array $extensions): array
+    private function parsed(string $source, array $extensions): array
     {
         $options = $extensions === [] ? [] : ['extensions' => $extensions];
 
@@ -279,14 +299,15 @@ final class ControlLines
      *
      * @return array<int, array<string, mixed>>
      */
-    private static function controls(mixed $node, array $found = []): array
+    private function controls(mixed $node, array $found = []): array
     {
         if (!is_array($node)) {
             return $found;
         }
         if (
-            ($node['type'] ?? null) === NodeType::Comment && ($node['form'] ?? null) === 'line' && is_string($node['value'] ?? null)
-            && preg_match(self::CONTROL_VALUE, $node['value']) === 1
+            $this->read->is($node, NodeType::Comment) && $this->read->form($node) === 'line'
+            && $this->read->string($node, 'value') !== null
+            && preg_match(self::CONTROL_VALUE, $this->read->value($node)) === 1
         ) {
             $found[] = $node;
         }
@@ -296,24 +317,11 @@ final class ControlLines
         }
         foreach ($keys as $key) {
             if ($key !== 'pos') {
-                $found = self::controls($node[$key], $found);
+                $found = $this->controls($node[$key], $found);
             }
         }
 
         return $found;
-    }
-
-    /**
-     * @param array<string, mixed> $comment
-     *
-     * @return int|null
-     */
-    private static function endLine(array $comment): ?int
-    {
-        $pos = $comment['pos'] ?? null;
-        $end = is_array($pos) ? ($pos['endLine'] ?? null) : null;
-
-        return is_int($end) ? $end : null;
     }
 
     /**
@@ -324,9 +332,9 @@ final class ControlLines
      *
      * @return bool
      */
-    private static function suppressesBelow(array $comment, array $lines): bool
+    private function suppressesBelow(array $comment, array $lines): bool
     {
-        $end = self::endLine($comment);
+        $end = $this->read->endLine($comment);
         if (!is_int($end)) {
             return true;
         }

@@ -39,6 +39,20 @@ final class NodeReadTest extends TestCase
         [^n]: Note.
 
         | a | b |
+
+        ::: chart [Sales] "T"
+        body
+        :::
+
+        * a
+        * b
+
+        5) five
+
+        ``` php
+        x
+        ```
+        ^ Caption {.c #i}
         CRV;
 
     public function testArrayAndReadonlyFormsAgree(): void
@@ -75,6 +89,15 @@ final class NodeReadTest extends TestCase
             $this->assertSame($read->bool($node, $field), $read->bool($array, $field), $field);
             $this->assertSame($read->has($node, $field), $read->has($array, $field), $field);
         }
+        $methods = [
+            'markerKind', 'markerDelimiter', 'markerChar', 'markerStart', 'markerStyle', 'taskMark', 'isTask', 'classes',
+            'hasId', 'sourceForm', 'sourceName', 'sourceBody', 'sourceTitle', 'sourceGroupLabel', 'endLine',
+        ];
+        foreach ($methods as $method) {
+            $this->assertSame($read->{$method}($node), $read->{$method}($array), $method);
+        }
+        $this->assertSame($read->node($node, 'caption') === null, $read->node($array, 'caption') === null);
+        $this->assertSame($read->nodes($node, 'title') === null, $read->nodes($array, 'title') === null);
         $children = $read->children($node);
         $arrayChildren = $read->children($array);
         $this->assertSame($children === null, $arrayChildren === null);

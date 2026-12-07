@@ -42,12 +42,17 @@ trait BlocksRules5
         $head = $marker . BraceBlock::of($node);
         // C2-W-025, C2-B-040: an uppercase marker with a dot takes two spaces.
         $gap = strlen($marker) >= 2 && str_ends_with($marker, '.') && ctype_upper($marker[0]) ? '  ' : ' ';
-        $task = is_array($node['task'] ?? null) ? $node['task'] : null;
-        $box = $task === null ? '' : '[' . (is_string($task['mark'] ?? null) ? $task['mark'] : ' ') . '] ';
-        $this->w->boxLead = $task === null ? ($this->w->lead ?? $prefix) . $head . $gap : null;
+        $task = $this->w->read->isTask($node);
+        $box = $task ? '[' . ($this->w->read->taskMark($node) ?? ' ') . '] ' : '';
+        $this->w->boxLead = !$task ? ($this->w->lead ?? $prefix) . $head . $gap : null;
         // C2-B-043: a bare dot right behind a bare dot opens no list, so a list first in this body takes numbers.
-        $this->w->bareDotLead = $marker === '.' && $task === null ? ($this->w->lead ?? $prefix) . $head . $gap : null;
+        $this->w->bareDotLead = $marker === '.' && !$task ? ($this->w->lead ?? $prefix) . $head . $gap : null;
         $this->body($node, $path, $prefix, $head . $gap . $box, strlen($marker) + strlen($gap), $tight);
+    }
+
+    private function lists(): Lists
+    {
+        return $this->lists ??= new Lists($this->w);
     }
 
     /**
@@ -61,15 +66,16 @@ trait BlocksRules5
      */
     private function definitionList(array $node, string $path, string $prefix): void
     {
-        $entries = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $read = $this->w->read;
+        $entries = $read->childList($node);
         if ($entries === []) {
             $this->w->lose($path, 'definition_list', null);
 
             return;
         }
         $first = array_values(array_filter($entries, static fn ($e): bool => is_array($e)
-            && ($e['type'] ?? null) !== NodeType::Comment))[0] ?? null;
-        if (($first['type'] ?? null) !== NodeType::DefinitionTerm) {
+            && !$read->is($e, NodeType::Comment)))[0] ?? null;
+        if (!is_array($first) || !$read->is($first, NodeType::DefinitionTerm)) {
             // C2-W-117: a list that opens with a description reads back as a paragraph.
             $this->w->lose($path, 'definition_list', null);
         }
@@ -99,13 +105,14 @@ trait BlocksRules5
         if (is_string($node['type'] ?? null)) {
             $node = (new Kinds())->decoded($node);
         }
+        $read = $this->w->read;
         $longest = 0;
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $at => $child) {
+        foreach ($read->childList($node) as $at => $child) {
             if (!is_array($child)) {
                 continue;
             }
-            if (($child['type'] ?? null) === NodeType::BlockExtension) {
-                $longest = max($longest, self::extensionRun($child));
+            if ($read->is($child, NodeType::BlockExtension)) {
+                $longest = max($longest, $this->extensionRun($child));
 
                 continue;
             }
@@ -123,17 +130,18 @@ trait BlocksRules5
      *
      * @return int
      */
-    private static function extensionRun(array $node): int
+    private function extensionRun(array $node): int
     {
-        $source = is_array($node['source'] ?? null) ? $node['source'] : [];
+        $read = $this->w->read;
+        $body = $read->sourceBody($node);
         if (
-            ($source['form'] ?? '') !== 'div' || !is_string($source['body'] ?? null)
-            || ExtensionSource::titlePart('div', $source['title'] ?? null) === null
+            $read->sourceForm($node) !== 'div' || $body === null
+            || ExtensionSource::titlePart('div', $read->sourceTitle($node)) === null
         ) {
             return 0;
         }
 
-        return strlen(self::sourceRun('div', self::sourceLines('div', $source['body'])));
+        return strlen($this->sourceRun('div', $this->sourceLines('div', $body)));
     }
 
     /**
@@ -144,7 +152,7 @@ trait BlocksRules5
      */
     private function hasColonRun(array $node, string $path): bool
     {
-        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        $type = $this->w->read->kind($node);
         if ($type === NodeType::BlockQuote) {
             return $this->w->fact($path, 'fenced') === true;
         }
@@ -202,7 +210,7 @@ trait BlocksRules5
     private function blockQuote(array $node, string $path, string $prefix): void
     {
         $this->attributeLine($node, $path, $prefix);
-        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $children = $this->w->read->childList($node);
         if ($this->w->fact($path, 'fenced') === true) {
             $this->fenced($node, $path, $prefix, ' >', false, fn () => $this->blocks($children, $path . '/children', $prefix));
         } elseif ($children === []) {
@@ -215,7 +223,7 @@ trait BlocksRules5
                 $this->w->emit($prefix, '');
             }
         }
-        $this->caption($node['caption'] ?? null, $path . '/caption', $prefix);
+        $this->caption($this->w->read->node($node, 'caption'), $path . '/caption', $prefix);
     }
 
     /**
@@ -229,13 +237,14 @@ trait BlocksRules5
     private function titleTail(array $node, string $path): string
     {
         $title = null;
-        if (is_array($node['title'] ?? null)) {
-            $c = $this->context($node['title'], false);
+        $inlines = $this->w->read->nodes($node, 'title');
+        if ($inlines !== null) {
+            $c = $this->context($inlines, false);
             $c->blockLines = false;
             $outer = $this->w->takeSmartRun();
-            $title = $this->inline->content($node['title'], $path . '/title', $c, 0x22);
+            $title = $this->inline->content($inlines, $path . '/title', $c, 0x22);
             if ($this->w->takeSmartRun()) {
-                SmartReadBack::leafReadBack($this->w, $node['title'], $title, $path, 'title');
+                SmartReadBack::leafReadBack($this->w, $inlines, $title, $path, 'title');
             }
             $this->w->smartRun = $outer;
         }
@@ -276,7 +285,7 @@ trait BlocksRules5
      */
     private function divName(array $node): ?string
     {
-        $first = self::classes($node)[0] ?? null;
+        $first = $this->w->read->classes($node)[0] ?? null;
         if ($first === null || !BraceBlock::isName($first)) {
             return null;
         }
@@ -306,12 +315,12 @@ trait BlocksRules5
      */
     private function usesHardBreakOpener(array $node, string $path): bool
     {
-        $classes = self::classes($node);
-        if (end($classes) !== 'hardbreaks' || isset($node['title']) || isset($node['groupLabel'])) {
+        $classes = $this->w->read->classes($node);
+        if (end($classes) !== 'hardbreaks' || $this->w->read->has($node, 'title') || $this->w->read->has($node, 'groupLabel')) {
             return false;
         }
 
-        return $this->w->fact($path, 'hardBreakOpener') !== false && !self::softBreakBelow($node);
+        return $this->w->fact($path, 'hardBreakOpener') !== false && !$this->softBreakBelow($node);
     }
 
     /**
@@ -321,10 +330,10 @@ trait BlocksRules5
      *
      * @return bool
      */
-    private static function softBreakBelow(array $node): bool
+    private function softBreakBelow(array $node): bool
     {
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
-            if (is_array($child) && (($child['type'] ?? null) === NodeType::SoftBreak || self::softBreakBelow($child))) {
+        foreach ($this->w->read->childList($node) as $child) {
+            if (is_array($child) && ($this->w->read->is($child, NodeType::SoftBreak) || $this->softBreakBelow($child))) {
                 return true;
             }
         }
@@ -341,8 +350,8 @@ trait BlocksRules5
      */
     private function div(array $node, string $path, string $prefix): void
     {
-        $classes = self::classes($node);
-        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $classes = $this->w->read->classes($node);
+        $children = $this->w->read->childList($node);
         if ($this->usesHardBreakOpener($node, $path)) {
             $this->attributeLine($node, $path, $prefix, ['skipClasses' => [count($classes) - 1]]);
             $this->fenced($node, $path, $prefix, ' \\', true, function () use ($children, $path, $prefix): void {
@@ -373,11 +382,12 @@ trait BlocksRules5
     private function namedDiv(array $node, string $path, string $prefix): void
     {
         $this->attributeLine($node, $path, $prefix);
-        if (isset($node['tocTarget'])) {
+        $read = $this->w->read;
+        if ($read->has($node, 'tocTarget')) {
             $this->w->lose($path, 'directive', 'tocTarget');
         }
-        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
-        $opener = ' ' . Inline::str($node, 'kind') . $this->titleTail($node, $path);
+        $children = $read->childList($node);
+        $opener = ' ' . ($read->string($node, 'kind') ?? '') . $this->titleTail($node, $path);
         $this->fenced($node, $path, $prefix, $opener, true, fn () => $this->blocks($children, $path . '/children', $prefix));
     }
 
@@ -396,12 +406,13 @@ trait BlocksRules5
             $this->w->lose($path, 'figure_group', null);
         }
         $this->attributeLine($node, $path, $prefix);
-        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $read = $this->w->read;
+        $children = $read->childList($node);
         $count = count($children);
         $after = 0;
         while (
-            self::hasCaption($node) && $after < $count && is_array($children[$count - 1 - $after])
-            && ($children[$count - 1 - $after]['type'] ?? null) === NodeType::Comment
+            $this->hasCaption($node) && $after < $count && is_array($children[$count - 1 - $after])
+            && $read->is($children[$count - 1 - $after], NodeType::Comment)
         ) {
             $after++;
         }
@@ -419,7 +430,7 @@ trait BlocksRules5
                 $this->comment($children[$at], $path . '/children/' . $at, $prefix);
             }
         }
-        $this->caption($node['caption'] ?? null, $path . '/caption', $prefix);
+        $this->caption($this->w->read->node($node, 'caption'), $path . '/caption', $prefix);
     }
 
     /**
@@ -434,21 +445,22 @@ trait BlocksRules5
      */
     private function captionedCode(array $nodes, int $at, string $path, string $prefix): int
     {
+        $read = $this->w->read;
         $node = is_array($nodes[$at]) ? $nodes[$at] : [];
-        if (($node['type'] ?? null) === NodeType::CodeBlock) {
+        if ($read->is($node, NodeType::CodeBlock)) {
             $this->codeBlock($node, $path . '/' . $at, $prefix, false);
         } elseif (!$this->blockExtension($node, $path . '/' . $at, $prefix, false)) {
             return $at;
         }
         $last = $at;
         for (
-            $next = $nodes[$last + 1] ?? null; is_array($next) && ($next['type'] ?? null) === NodeType::Comment
-            && ($next['form'] ?? '') === 'line'; $next = $nodes[$last + 1] ?? null
+            $next = $nodes[$last + 1] ?? null; is_array($next) && $read->is($next, NodeType::Comment)
+            && $read->form($next) === 'line'; $next = $nodes[$last + 1] ?? null
         ) {
             $last++;
             $this->comment($next, $path . '/' . $last, $prefix);
         }
-        $this->caption(self::writtenCaption($node), $path . '/' . $at . '/caption', $prefix);
+        $this->caption($this->writtenCaption($node), $path . '/' . $at . '/caption', $prefix);
 
         return $last;
     }
@@ -465,20 +477,21 @@ trait BlocksRules5
     private function lineBlock(array $node, string $path, string $prefix): void
     {
         $this->attributeLine($node, $path, $prefix);
-        $lines = is_array($node['children'] ?? null) ? $node['children'] : [];
-        $this->fenced($node, $path, $prefix, ' |', false, function () use ($lines, $path, $prefix): void {
+        $read = $this->w->read;
+        $lines = $read->childList($node);
+        $this->fenced($node, $path, $prefix, ' |', false, function () use ($read, $lines, $path, $prefix): void {
             $this->bareBreaks = true;
             foreach ($lines as $at => $line) {
-                if (is_array($line) && ($line['type'] ?? null) === NodeType::Comment) {
+                if (is_array($line) && $read->is($line, NodeType::Comment)) {
                     $this->comment($line, $path . '/children/' . $at, $prefix);
 
                     continue;
                 }
-                $inlines = is_array($line) && is_array($line['children'] ?? null) ? $line['children'] : [];
+                $inlines = is_array($line) ? $read->childList($line) : [];
                 $lazy = $this->takeLazyComments($inlines, $path . '/children/' . $at . '/children/');
                 // C2-W-151: text of only spaces and tabs at the end of the line is dropped, so a hard break before it ends the line.
                 $blanks = [];
-                while ($inlines !== [] && self::blankText(end($inlines))) {
+                while ($inlines !== [] && $this->blankText(end($inlines))) {
                     array_pop($inlines);
                     $blanks[] = $path . '/children/' . $at . '/children/' . count($inlines);
                 }
@@ -497,7 +510,7 @@ trait BlocksRules5
                         $this->w->lose('', 'document', null);
                     }
                 }
-                $text = self::endContent($text, $inlines, $c);
+                $text = $this->endContent($text, $inlines, $c);
                 if ($this->w->takeSmartRun()) {
                     SmartReadBack::leafReadBack($this->w, $inlines, $text, $path . '/children/' . $at, 'line');
                 }
@@ -528,8 +541,9 @@ trait BlocksRules5
      */
     private function takeLazyComments(array &$inlines, string $path): array
     {
-        $isLine = static fn (mixed $node): bool => is_array($node) && ($node['type'] ?? null) === NodeType::Comment
-            && ($node['form'] ?? '') === 'line';
+        $read = $this->w->read;
+        $isLine = static fn (mixed $node): bool => is_array($node) && $read->is($node, NodeType::Comment)
+            && $read->form($node) === 'line';
         $lazy = [];
         for ($last = end($inlines); is_array($last) && $isLine($last); $last = end($inlines)) {
             $lazy[$path . (count($inlines) - 1)] = $last;
@@ -561,7 +575,7 @@ trait BlocksRules5
 
             return;
         }
-        $value = Inline::str($node, 'value');
+        $value = $this->w->read->value($node);
         if (str_contains($value, "\n")) {
             $this->w->lose($path, 'comment', 'value');
             $value = str_replace("\n", ' ', $value);
@@ -578,10 +592,10 @@ trait BlocksRules5
      *
      * @return bool
      */
-    private static function onlyBlankText(array $children): bool
+    private function onlyBlankText(array $children): bool
     {
         foreach ($children as $child) {
-            if (!self::blankText($child)) {
+            if (!$this->blankText($child)) {
                 return false;
             }
         }

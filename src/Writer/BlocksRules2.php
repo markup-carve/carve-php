@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Snippet\Syntax;
 
 /**
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
  * @internal
  */
 trait BlocksRules2
@@ -64,18 +67,19 @@ trait BlocksRules2
      *
      * @return bool
      */
-    private static function opensWithTypedLead(array $node): bool
+    private function opensWithTypedLead(array $node): bool
     {
-        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $read = $this->w->read;
+        $children = $read->childList($node);
         $first = $children[0] ?? null;
         $next = $children[1] ?? null;
         if (
-            !is_array($first) || ($first['type'] ?? null) !== NodeType::SmartPunctuation || ($first['source'] ?? null) !== '---'
-            || !is_array($next) || ($next['type'] ?? null) !== NodeType::Text
+            !is_array($first) || !$read->is($first, NodeType::SmartPunctuation) || $read->source($first) !== '---'
+            || !is_array($next) || !$read->is($next, NodeType::Text)
         ) {
             return false;
         }
-        $line = '---' . Inline::str($next, 'value');
+        $line = '---' . $read->value($next);
         $line = substr($line, 0, strcspn($line, "\n"));
 
         return LineShapes::typedFrontmatter($line, 0, strlen($line)) !== null;
@@ -85,13 +89,12 @@ trait BlocksRules2
      * @param array<mixed> $before
      * @param array<mixed> $after
      */
-    private static function adjacentOrdered(array $before, array $after): bool
+    private function adjacentOrdered(array $before, array $after): bool
     {
-        $left = is_array($before['marker'] ?? null) ? $before['marker'] : [];
-        $right = is_array($after['marker'] ?? null) ? $after['marker'] : [];
+        $read = $this->w->read;
 
-        return ($left['kind'] ?? null) === 'ordered' && ($right['kind'] ?? null) === 'ordered'
-            && ($left['delimiter'] ?? null) === ($right['delimiter'] ?? null);
+        return $read->markerKind($before) === 'ordered' && $read->markerKind($after) === 'ordered'
+            && $read->markerDelimiter($before) === $read->markerDelimiter($after);
     }
 
     /**
@@ -122,7 +125,7 @@ trait BlocksRules2
      */
     private function isReadIntoContainer(array $before, array $node): bool
     {
-        if (!self::isCommentLine($node) || self::isRegionMarker($node)) {
+        if (!$this->isCommentLine($node) || $this->isRegionMarker($node)) {
             return false;
         }
         if ($this->isOpenContainer($before)) {
@@ -131,7 +134,7 @@ trait BlocksRules2
         }
 
         // So is every later comment line of the run.
-        return self::isCommentLine($before) && $this->reaching !== null && $this->isOpenContainer($this->reaching);
+        return $this->isCommentLine($before) && $this->reaching !== null && $this->isOpenContainer($this->reaching);
     }
 
     /**
@@ -145,11 +148,12 @@ trait BlocksRules2
      */
     private function commentBlankLines(array $before, array $node, bool $openFence = false): int
     {
-        if (($before['type'] ?? null) === NodeType::CodeBlock && self::hasCaption($before) && ($node['form'] ?? '') === 'line') {
+        $read = $this->w->read;
+        if ($read->is($before, NodeType::CodeBlock) && $this->hasCaption($before) && $read->form($node) === 'line') {
             return 0;
         }
-        if (self::isCommentLine($node) && $this->isOpenContainer($before)) {
-            if (self::isRegionMarker($node)) {
+        if ($this->isCommentLine($node) && $this->isOpenContainer($before)) {
+            if ($this->isRegionMarker($node)) {
                 // A region marker closes the container, so it follows a closed block directly, as at top level; a fence
                 // the container ends with keeps its closer and one blank line (C2-W-034, C2-W-123).
                 return $this->takesLineBelow($before) || $this->lastFence($before) !== null ? 1 : 0;
@@ -171,8 +175,9 @@ trait BlocksRules2
      */
     private function takesLineBelow(array $node): bool
     {
-        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
-        if (in_array($type, self::KINDS_PARAGRAPH_HEADING_DEFINITION_TERM_TABLE, true) || self::hasCaption($node)) {
+        $read = $this->w->read;
+        $type = $read->kind($node);
+        if (in_array($type, self::KINDS_PARAGRAPH_HEADING_DEFINITION_TERM_TABLE, true) || $this->hasCaption($node)) {
             return true;
         }
         if (!in_array($type, self::LAZY, true)) {
@@ -181,7 +186,7 @@ trait BlocksRules2
         if ($type === NodeType::BlockQuote) {
             return true;
         }
-        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $children = $read->childList($node);
         $last = end($children);
 
         return is_array($last) && $this->takesLineBelow($last);
@@ -194,34 +199,35 @@ trait BlocksRules2
      *
      * @return bool
      */
-    private static function hasCaption(array $node): bool
+    private function hasCaption(array $node): bool
     {
-        $caption = self::writtenCaption($node);
+        $caption = $this->writtenCaption($node);
 
-        return is_array($caption) && is_array($caption['children'] ?? null) && $caption['children'] !== [];
+        return $caption !== null && $this->w->read->childList($caption) !== [];
     }
 
     /**
      * @param array<mixed> $node
      *
-     * @return array<mixed>|null
+     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null
      */
-    private static function writtenCaption(array $node): ?array
+    private function writtenCaption(array $node): Node|array|null
     {
-        if (is_array($node['caption'] ?? null)) {
-            return $node['caption'];
+        $read = $this->w->read;
+        $caption = $read->node($node, 'caption');
+        if ($caption !== null) {
+            return $caption;
         }
-        $fallback = $node['fallback'] ?? null;
-        $source = is_array($node['source'] ?? null) ? $node['source'] : [];
+        $fallback = $read->nodes($node, 'fallback');
         if (
-            ($node['type'] ?? null) !== NodeType::BlockExtension || ($source['form'] ?? null) !== 'fence'
-            || !is_array($fallback) || count($fallback) !== 1 || !is_array($fallback[0] ?? null)
-            || ($fallback[0]['type'] ?? null) !== NodeType::CodeBlock
+            !$read->is($node, NodeType::BlockExtension) || $read->sourceForm($node) !== 'fence'
+            || $fallback === null || count($fallback) !== 1 || !is_array($fallback[0] ?? null)
+            || !$read->is($fallback[0], NodeType::CodeBlock)
         ) {
             return null;
         }
 
-        return is_array($fallback[0]['caption'] ?? null) ? $fallback[0]['caption'] : null;
+        return $read->node($fallback[0], 'caption');
     }
 
     /**
@@ -231,7 +237,7 @@ trait BlocksRules2
      */
     private function isOpenContainer(array $node): bool
     {
-        return in_array($node['type'] ?? null, self::OPEN, true);
+        return $this->w->read->isAny($node, self::OPEN);
     }
 
     /**
@@ -242,7 +248,7 @@ trait BlocksRules2
     private function holdsTerminalFence(array $node): bool
     {
         return $this->isOpenContainer($node)
-            || in_array($node['type'] ?? null, self::KINDS_BLOCK_QUOTE_DIV_AND_4, true);
+            || $this->w->read->isAny($node, self::KINDS_BLOCK_QUOTE_DIV_AND_4);
     }
 
     /**
@@ -254,19 +260,20 @@ trait BlocksRules2
      */
     private function lastFence(array $node): ?array
     {
+        $read = $this->w->read;
         $at = $node;
         while ($this->holdsTerminalFence($at)) {
-            $children = is_array($at['children'] ?? null) ? $at['children'] : [];
+            $children = $read->childList($at);
             $last = end($children);
             if (!is_array($last)) {
                 return null;
             }
             $at = $last;
         }
-        $type = $at['type'] ?? null;
+        $type = $read->kind($at);
 
         return $type === NodeType::CodeBlock || $type === NodeType::RawBlock || ($type === NodeType::Comment
-            && ($at['form'] ?? '') === 'block') ? $at : null;
+            && $read->form($at) === 'block') ? $at : null;
     }
 
     /**
@@ -281,7 +288,7 @@ trait BlocksRules2
     private function markFenceBeforeComment(array $node, string $path, ?array $next): void
     {
         if (
-            $next === null || !self::isCommentLine($next) || self::isRegionMarker($next) || !$this->isOpenContainer($node)
+            $next === null || !$this->isCommentLine($next) || $this->isRegionMarker($next) || !$this->isOpenContainer($node)
             || $this->lastFence($node) === null
         ) {
             return;
@@ -291,7 +298,7 @@ trait BlocksRules2
             if ($this->hasColonRun($at, $path)) {
                 $this->w->openFences[$path] = true;
             }
-            $children = is_array($at['children'] ?? null) ? $at['children'] : [];
+            $children = $this->w->read->childList($at);
             $path .= '/children/' . (count($children) - 1);
             $last = end($children);
             if (!is_array($last)) {
@@ -312,12 +319,12 @@ trait BlocksRules2
      */
     private function followingAttributes(array $node, string $path): string
     {
-        $type = $node['type'] ?? null;
+        $type = $this->w->read->kind($node);
         if ($type === NodeType::ListNode) {
-            return $this->listAttributes($node, Lists::markers($node, $this->w, $path)[1]);
+            return $this->listAttributes($node, $this->lists()->markers($node, $path)[1]);
         }
         if ($type === NodeType::Div) {
-            $classes = self::classes($node);
+            $classes = $this->w->read->classes($node);
             if ($this->usesHardBreakOpener($node, $path)) {
                 return BraceBlock::of($node, ['skipClasses' => [count($classes) - 1]]);
             }
@@ -347,28 +354,16 @@ trait BlocksRules2
      */
     private function isNestedList(array $before, array $node, int $at, string $path): bool
     {
-        if ($at !== 1 || ($node['type'] ?? null) !== NodeType::ListNode || ($before['type'] ?? null) !== NodeType::Paragraph) {
+        $read = $this->w->read;
+        if ($at !== 1 || !$read->is($node, NodeType::ListNode) || !$read->is($before, NodeType::Paragraph)) {
             return false;
         }
-        $marker = is_array($node['marker'] ?? null) ? $node['marker'] : [];
         // C2-W-126, C2-B-015: only a bullet or a first marker with the value 1 opens a list below a paragraph.
-        if (($marker['kind'] ?? '') === 'ordered' && ($marker['start'] ?? 1) !== 1) {
+        if (($read->markerKind($node) ?? '') === 'ordered' && ($read->markerStart($node) ?? 1) !== 1) {
             return false;
         }
 
-        return $this->listAttributes($node, Lists::markers($node, $this->w, $path . '/' . $at)[1]) === '';
-    }
-
-    /**
-     * @param array<mixed> $node
-     *
-     * @return array<string>
-     */
-    private static function classes(array $node): array
-    {
-        $attrs = is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
-
-        return is_array($attrs['classes'] ?? null) ? array_values(array_filter($attrs['classes'], 'is_string')) : [];
+        return $this->listAttributes($node, $this->lists()->markers($node, $path . '/' . $at)[1]) === '';
     }
 
     /**
@@ -380,7 +375,7 @@ trait BlocksRules2
      */
     public function block(array $node, string $path, string $prefix): void
     {
-        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        $type = $this->w->read->kind($node);
         $this->w->starts[] = [count($this->w->lines), $path, $type->value ?? ''];
         if ($type !== null && isset(self::LEAF_KINDS[$type->value])) {
             $this->leafBlock($type, $node, $path, $prefix);
@@ -410,11 +405,22 @@ trait BlocksRules2
             NodeType::LinkReferenceDefinition => $this->linkDefinition($node, $path, $prefix),
             NodeType::AbbreviationDef => $this->abbreviationDefinition($node, $path, $prefix),
             NodeType::SnippetDefinition => $this->snippetDefinition($node, $path, $prefix),
-            NodeType::SnippetUse => $this->w->emit($prefix, Syntax::spelling(Inline::str($node, 'name'))),
+            NodeType::SnippetUse => $this->snippetUseLine($node, $prefix),
             NodeType::DefinitionTerm => $this->textLeaf($node, $path, $prefix, ':: ', '   '),
             NodeType::Table => $this->table($node, $path, $prefix),
             default => null,
         };
+    }
+
+    /**
+     * @param array<DecodedValue> $node
+     * @param string $prefix
+     *
+     * @return void
+     */
+    private function snippetUseLine(array $node, string $prefix): void
+    {
+        $this->w->emit($prefix, Syntax::spelling($this->w->read->name($node) ?? ''));
     }
 
     /**
@@ -477,13 +483,14 @@ trait BlocksRules2
      */
     public function checkAttrs(array $node, string $path): void
     {
+        $read = $this->w->read;
         $type = Kinds::name($node);
-        foreach (self::classes($node) as $class) {
+        foreach ($read->classes($node) as $class) {
             if (strpbrk($class, " \t\n") !== false || $class === '') {
                 $this->w->lose($path, $type, 'attrs');
             }
         }
-        if (isset($node['dir'])) {
+        if ($read->has($node, 'dir')) {
             $this->w->lose($path, $type, 'dir');
         }
     }
@@ -557,23 +564,24 @@ trait BlocksRules2
     private function paragraph(array $node, string $path, string $prefix): void
     {
         // C2-W-159: a paragraph whose only child is an inline use reads as a block use, so it is written as one.
-        $children = $node['children'] ?? null;
+        $read = $this->w->read;
+        $children = $read->children($node);
         if (
-            is_array($children) && count($children) === 1 && is_array($children[0])
-                && ($children[0]['type'] ?? null) === NodeType::SnippetUse
-            && !isset($node['attrs']) && !isset($node['caption'])
+            $children !== null && count($children) === 1 && is_array($children[0])
+                && $read->is($children[0], NodeType::SnippetUse)
+            && !$read->has($node, 'attrs') && !$read->has($node, 'caption')
         ) {
             $this->w->lose($path, 'paragraph', null);
-            $this->w->emit($prefix, Syntax::spelling(Inline::str($children[0], 'name')));
+            $this->snippetUseLine($children[0], $prefix);
 
             return;
         }
         $text = $this->textLeaf($node, $path, $prefix, '', '');
-        $role = is_string($node['role'] ?? null) ? $node['role'] : null;
-        if ($text !== null && self::readRole($text, $node) !== $role) {
+        $role = $read->string($node, 'role');
+        if ($text !== null && $this->readRole($text, $node) !== $role) {
             $this->w->lose($path, 'paragraph', 'role', $role !== null);
         }
-        $this->caption($node['caption'] ?? null, $path . '/caption', $prefix);
+        $this->caption($read->node($node, 'caption'), $path . '/caption', $prefix);
     }
 
     /**
@@ -616,12 +624,12 @@ trait BlocksRules2
      *
      * @return bool
      */
-    private static function metadataLead(array $children, string $path, string $text): bool
+    private function metadataLead(array $children, string $path, string $text): bool
     {
         $first = $children[0] ?? null;
         if (
-            !is_array($first) || ($first['type'] ?? null) !== NodeType::SmartPunctuation || ($first['source'] ?? null) !== '---'
-            || preg_match('#^/children/\d+$#', $path) !== 1
+            !is_array($first) || !$this->w->read->is($first, NodeType::SmartPunctuation)
+            || $this->w->read->source($first) !== '---' || preg_match('#^/children/\d+$#', $path) !== 1
         ) {
             return false;
         }
