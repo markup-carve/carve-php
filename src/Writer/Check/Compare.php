@@ -3465,7 +3465,7 @@ final class Compare
             $outerStop = $c->stopNode;
             $c->stopNode = null;
             self::compareInlines($c, $e->children(), $a->children(), $e);
-            if ($c->stopNode !== null && $c->w->kindRounds && $e->type === 'paragraph') {
+            if ($c->stopNode !== null && $c->w->kindRounds) {
                 Unheld::report($c, $a);
             }
             $c->stopNode = $outerStop ?? $c->stopNode;

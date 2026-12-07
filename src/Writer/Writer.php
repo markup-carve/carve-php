@@ -7716,6 +7716,7 @@ final class Writer
         $tree = TreeEncoder::decodedForWriter($parsed->tree);
         $parseDiagnostics = EntryOrder::sort($tree, $parseDiagnostics);
         $writeLayout = $layout ?? $parsed->layout;
+        $tickPaths = str_contains($source, '\\`') ? self::wrappedHeadingLinkTickPaths($tree) : [];
         // The read-back parser may need the same memory as the initial parse.
         // Release its object tree before the writer begins that repair work.
         unset($parsed);
@@ -7729,11 +7730,222 @@ final class Writer
         self::$parsedSource = $source;
         try {
             $written = self::writeWithDiagnostics($tree, $writeLayout, $options);
+            if ($tickPaths !== [] && $written->diagnostics === []) {
+                $quick = rtrim($written->source, "\n") === rtrim($source, "\n")
+                    ? self::quickWrappedLinkTick($written, $tree, $writeLayout, $tickPaths) : null;
+                if ($quick !== null) {
+                    $written = $quick;
+                } else {
+                    $canonicalLayout = $writeLayout;
+                    unset($canonicalLayout['source']);
+                    $canonical = self::writeWithDiagnostics($tree, $canonicalLayout, $options);
+                    $written = self::recoverWrappedLinkTick($written, $canonical, $tree, $writeLayout, $options, $tickPaths);
+                }
+            }
 
             return new WriteResult($written->source, [...$parseDiagnostics, ...$written->diagnostics]);
         } finally {
             self::$parsedSource = null;
         }
+    }
+
+    /**
+     * A literal mark on both sides of a heading link can make its escaped tick pair with a later bare tick.
+     * The authored source shortcut cannot see the code kind that the heading's read-back round reports.
+     *
+     * @param array<mixed> $tree
+     *
+     * @return array<string, string> The mark wrapping a link, by heading path.
+     */
+    private static function wrappedHeadingLinkTickPaths(array $tree): array
+    {
+        $paths = [];
+        foreach (self::leafPaths($tree, '') as $path => $leaf) {
+            if (($leaf['type'] ?? null) !== 'heading') {
+                continue;
+            }
+            $inlines = $leaf['children'] ?? [];
+            if (!is_array($inlines)) {
+                continue;
+            }
+            foreach ($inlines as $at => $inline) {
+                if (!is_array($inline) || ($inline['type'] ?? null) !== 'link') {
+                    continue;
+                }
+                $mark = self::wrappedLinkTickAt($inlines, $at, $inline);
+                if ($mark !== null) {
+                    $paths[$path] = $mark;
+                }
+            }
+        }
+
+        return $paths;
+    }
+
+    /**
+     * @param array<mixed> $inlines
+     * @param int $at
+     * @param array<mixed> $link
+     */
+    private static function wrappedLinkTickAt(array $inlines, int $at, array $link): ?string
+    {
+        $previous = $inlines[$at - 1] ?? null;
+        $following = $inlines[$at + 1] ?? null;
+        $before = is_array($previous) ? ($previous['value'] ?? null) : null;
+        $after = is_array($following) ? ($following['value'] ?? null) : null;
+        if (!is_string($before) || !is_string($after)) {
+            return null;
+        }
+        $mark = substr($before, -1);
+        if (
+            $mark === '' || !ctype_punct($mark) || $mark === '\\' || $mark === '`'
+            || !str_starts_with($after, $mark) || !str_contains($after, '`')
+        ) {
+            return null;
+        }
+
+        return self::linkHasLiteralTick($link) ? $mark : null;
+    }
+
+    /**
+     * @param array<mixed> $link
+     */
+    private static function linkHasLiteralTick(array $link): bool
+    {
+        foreach (is_array($link['children'] ?? null) ? $link['children'] : [] as $child) {
+            $value = is_array($child) ? ($child['value'] ?? null) : null;
+            if (
+                is_array($child) && ($child['type'] ?? null) === 'text'
+                && is_string($value) && str_contains($value, '`')
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The common authored spelling has its unheld closer as the final text tick of the heading. Escaping that
+     * literal tick changes no other inline or block; unusual spellings still use the kind rounds below.
+     *
+     * @param \MarkupCarve\Carve\Writer\WriteResult $authored
+     * @param array<mixed> $tree
+     * @param array<mixed> $layout
+     * @param array<string, string> $paths
+     */
+    private static function quickWrappedLinkTick(
+        WriteResult $authored,
+        array $tree,
+        array $layout,
+        array $paths,
+    ): ?WriteResult {
+        $spans = self::blockSpans($layout);
+        $taken = [];
+        foreach ($paths as $path => $_mark) {
+            if (!isset($spans[$path])) {
+                return null;
+            }
+            $heading = self::nodeAt($tree, $path);
+            $inlines = $heading['children'] ?? null;
+            $last = is_array($inlines) ? end($inlines) : null;
+            if (
+                !is_array($last) || ($last['type'] ?? null) !== 'text'
+                || !is_string($last['value'] ?? null) || !str_ends_with($last['value'], '`')
+            ) {
+                return null;
+            }
+            [$start, $end] = $spans[$path];
+            $block = substr($authored->source, $start, $end - $start);
+            $at = strrpos($block, '`');
+            if ($at === false || $at !== strlen($block) - 1) {
+                return null;
+            }
+            $before = $at;
+            while ($before > 0 && $block[$before - 1] === '\\') {
+                $before--;
+            }
+            $taken[$path] = (($at - $before) & 1) === 0
+                ? substr_replace($block, '\\`', $at, 1) : $block;
+        }
+        $trial = self::withBlocks($authored->source, $spans, $taken);
+
+        return new WriteResult($trial, []);
+    }
+
+    /**
+     * Keep an authored fallback for other blocks while taking the corrected leaf from the kind rounds.
+     *
+     * @param \MarkupCarve\Carve\Writer\WriteResult $authored
+     * @param \MarkupCarve\Carve\Writer\WriteResult $candidate
+     * @param array<mixed> $tree
+     * @param array<mixed> $layout
+     * @param array<string, mixed> $options
+     * @param array<string, string> $paths
+     */
+    private static function recoverWrappedLinkTick(
+        WriteResult $authored,
+        WriteResult $candidate,
+        array $tree,
+        array $layout,
+        array $options,
+        array $paths,
+    ): WriteResult {
+        $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
+        $from = self::blockSpans(Carve::parseWithLayout($candidate->source, $parseOptions)->layout);
+        $to = self::blockSpans(Carve::parseWithLayout($authored->source, $parseOptions)->layout);
+        $taken = [];
+        foreach ($paths as $path => $mark) {
+            if (!isset($from[$path], $to[$path])) {
+                return $authored;
+            }
+            $block = substr($candidate->source, $from[$path][0], $from[$path][1] - $from[$path][0]);
+            if ($mark === '/') {
+                $authoredBlock = substr($authored->source, $to[$path][0], $to[$path][1] - $to[$path][0]);
+                $block = self::takeTickEscapes($authoredBlock, $block);
+                if ($block === null) {
+                    return $authored;
+                }
+            }
+            $taken[$path] = $block;
+        }
+        $trial = self::withBlocks($authored->source, $to, $taken);
+        $wanted = self::trimmedPrint($tree, $layout, $options);
+
+        return self::readsBack($trial, $wanted, $options) ? new WriteResult($trial, []) : $authored;
+    }
+
+    /**
+     * Copy only the candidate's new tick backslashes into an authored heading, retaining its other escapes.
+     */
+    private static function takeTickEscapes(string $authored, string $candidate): ?string
+    {
+        $out = '';
+        $start = 0;
+        $authoredAt = 0;
+        $candidateAt = 0;
+        while (($authoredAt = strpos($authored, '`', $authoredAt)) !== false) {
+            $candidateAt = strpos($candidate, '`', $candidateAt);
+            if ($candidateAt === false) {
+                return null;
+            }
+            $before = $authoredAt;
+            while ($before > 0 && $authored[$before - 1] === '\\') {
+                $before--;
+            }
+            $other = $candidateAt;
+            while ($other > 0 && $candidate[$other - 1] === '\\') {
+                $other--;
+            }
+            if ((($authoredAt - $before) & 1) === 0 && (($candidateAt - $other) & 1) === 1) {
+                $out .= substr($authored, $start, $authoredAt - $start) . '\\';
+                $start = $authoredAt;
+            }
+            $authoredAt++;
+            $candidateAt++;
+        }
+
+        return strpos($candidate, '`', $candidateAt) === false ? $out . substr($authored, $start) : null;
     }
 
     /**
