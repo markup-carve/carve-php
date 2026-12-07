@@ -45,7 +45,7 @@ final class NodeRead
      */
     public function is(Node|array|null $node, NodeType $kind): bool
     {
-        return $this->kind($node) === $kind;
+        return is_array($node) ? ($node['type'] ?? null) === $kind : $node?->type() === $kind;
     }
 
     /**
@@ -54,7 +54,9 @@ final class NodeRead
      */
     public function isAny(Node|array|null $node, array $kinds): bool
     {
-        return in_array($this->kind($node), $kinds, true);
+        $kind = is_array($node) ? $node['type'] ?? null : $node?->type();
+
+        return $kind instanceof NodeType && in_array($kind, $kinds, true);
     }
 
     /**
@@ -94,7 +96,9 @@ final class NodeRead
      */
     public function value(Node|array|null $node): string
     {
-        return $this->string($node, 'value') ?? '';
+        $value = is_array($node) ? $node['value'] ?? null : $this->raw($node, 'value');
+
+        return is_string($value) ? $value : '';
     }
 
     /**
