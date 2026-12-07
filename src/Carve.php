@@ -32,6 +32,7 @@ use MarkupCarve\Carve\Html\DiffRenderer;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Html\Profile;
+use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Import\Bbcode\BbcodeImporter;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HubImporter;
@@ -72,6 +73,7 @@ use MarkupCarve\Carve\ReversiblePatch\ReversiblePatcher;
 use MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatch;
 use MarkupCarve\Carve\ReversiblePatch\TreeChangeSummary;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
+use MarkupCarve\Carve\Snippet\Placement;
 use MarkupCarve\Carve\SourcePatch\PatchApplier;
 use MarkupCarve\Carve\SourcePatch\SourcePatch;
 use MarkupCarve\Carve\SourcePatch\SourcePatcher;
@@ -315,23 +317,11 @@ final class Carve
         [$html, $log] = HtmlRenderer::renderWithLog($doc, $opts, $source, $facts, true, $shiftAbove, true);
         $entries = $findings->finish($findingsRoot);
         array_push($entries, ...$transformEntries);
-        $losses = new Findings();
-        foreach ($log->entries as $entry) {
-            [$start, $end] = self::renderLossRange($source, $entry);
-            $losses->add(
-                $entry['code'],
-                $entry['node'],
-                $entry['file'] ?? $entry['node']?->file,
-                $start,
-                $end,
-                $entry['message'],
-            );
-        }
-        foreach ($losses->finish($doc) as $i => $loss) {
+        foreach (self::renderLosses($doc, $log, $source)->finish($doc) as $i => $loss) {
             $entry = $log->entries[$i];
             $severity = $opts->strictLosses ? 'error' : $entry['severity'];
             $path = $entry['code'] === HeadingShift::CODE ? $shiftPath : $loss->path;
-            if ($source === null && $path !== null && $entry['field'] !== null) {
+            if ($path !== null && $entry['field'] !== null) {
                 $path .= '/' . str_replace(['~', '/'], ['~0', '~1'], $entry['field']);
             }
             $entries[] = new Diagnostic(
@@ -497,15 +487,38 @@ final class Carve
     }
 
     /**
+     * The render losses of `$log`, each noted at its node; a loss on a node the snippet expansion placed is noted at the
+     * authored node it stands for (C2-A-173).
+     *
+     * @param \MarkupCarve\Carve\Node $doc
+     * @param \MarkupCarve\Carve\Html\RenderLog $log
      * @param string|null $source
-     * @param array{code: string, node: \MarkupCarve\Carve\Node|null, slots: array<string, string|int>} $entry
+     *
+     * @return \MarkupCarve\Carve\Diagnostics\Findings
+     */
+    private static function renderLosses(Node $doc, RenderLog $log, ?string $source): Findings
+    {
+        $losses = new Findings();
+        foreach ($log->entries as $entry) {
+            $node = $entry['node'] === null ? null : Placement::standIn($entry['node']);
+            [$start, $end] = self::renderLossRange($source, $entry, $node);
+            $losses->add($entry['code'], $node, $entry['file'] ?? $node?->file, $start, $end, $entry['message']);
+        }
+
+        return $losses;
+    }
+
+    /**
+     * @param string|null $source
+     * @param array{code: string, slots: array<string, string|int>} $entry
+     * @param \MarkupCarve\Carve\Node|null $node The node the loss is located at.
      *
      * @return array{int, int}
      */
-    private static function renderLossRange(?string $source, array $entry): array
+    private static function renderLossRange(?string $source, array $entry, ?Node $node): array
     {
-        $node = $entry['node'];
-        if ($source === null || $node === null || $node->start < 0) {
+        // C2-N-063: a node of an included file is ranged in that file, by its own position, not by a search of the source.
+        if ($source === null || $node === null || $node->start < 0 || $node->file !== null) {
             return [-1, -1];
         }
         $start = $node->start;

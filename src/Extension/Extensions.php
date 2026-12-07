@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Walk;
+use MarkupCarve\Carve\Snippet\Placement;
 use MarkupCarve\Carve\Writer\ExtensionSource;
 
 /**
@@ -90,14 +91,15 @@ final class Extensions
      */
     public static function copy(Node $node): Node
     {
-        $ids = [];
-        $origins = [];
-        $out = self::copyNode($node, $ids, $origins);
-        foreach ($origins as $copy) {
-            $origin = $copy->layout['snippetOriginScope'];
-            if (is_int($origin) && isset($ids[$origin])) {
-                $copy->layout['snippetOriginScope'] = $ids[$origin];
+        $copies = [];
+        $linked = [];
+        $out = self::copyNode($node, $copies, $linked);
+        foreach ($linked as $copy) {
+            $origin = $copy->layout['snippetOriginScope'] ?? null;
+            if (is_int($origin) && isset($copies[$origin])) {
+                $copy->layout['snippetOriginScope'] = spl_object_id($copies[$origin]);
             }
+            Placement::remap($copy, $copies);
         }
 
         return $out;
@@ -105,25 +107,25 @@ final class Extensions
 
     /**
      * @param \MarkupCarve\Carve\Node $node
-     * @param array<int, int> $ids
-     * @param array<\MarkupCarve\Carve\Node> $origins
+     * @param array<int, \MarkupCarve\Carve\Node> $copies The copy of each node, by the object id of the node.
+     * @param array<\MarkupCarve\Carve\Node> $linked The copies that link to another node of the tree.
      *
      * @return \MarkupCarve\Carve\Node
      */
-    private static function copyNode(Node $node, array &$ids, array &$origins): Node
+    private static function copyNode(Node $node, array &$copies, array &$linked): Node
     {
         $out = clone $node;
-        $ids[spl_object_id($node)] = spl_object_id($out);
-        if (is_int($out->layout['snippetOriginScope'] ?? null)) {
-            $origins[] = $out;
+        $copies[spl_object_id($node)] = $out;
+        if (is_int($out->layout['snippetOriginScope'] ?? null) || Placement::isLinked($out)) {
+            $linked[] = $out;
         }
         if ($node->children !== null) {
             foreach ($node->children as $i => $child) {
-                $out->children[$i] = self::copyNode($child, $ids, $origins);
+                $out->children[$i] = self::copyNode($child, $copies, $linked);
             }
         }
         foreach ($node->f as $key => $value) {
-            $out->f[$key] = self::copyValue($value, $ids, $origins);
+            $out->f[$key] = self::copyValue($value, $copies, $linked);
         }
 
         return $out;
@@ -151,8 +153,8 @@ final class Extensions
                 return false;
             }
         }
-        $own = get_object_vars($a);
-        $other = get_object_vars($b);
+        $own = Placement::withoutLinks(get_object_vars($a));
+        $other = Placement::withoutLinks(get_object_vars($b));
         unset($own['children'], $own['f'], $other['children'], $other['f']);
 
         return $own === $other;
@@ -203,22 +205,22 @@ final class Extensions
 
     /**
      * @param mixed $value
-     * @param array<int, int> $ids
-     * @param array<\MarkupCarve\Carve\Node> $origins
+     * @param array<int, \MarkupCarve\Carve\Node> $copies
+     * @param array<\MarkupCarve\Carve\Node> $linked
      *
      * @return mixed
      */
-    private static function copyValue(mixed $value, array &$ids, array &$origins): mixed
+    private static function copyValue(mixed $value, array &$copies, array &$linked): mixed
     {
         if ($value instanceof Node) {
-            return self::copyNode($value, $ids, $origins);
+            return self::copyNode($value, $copies, $linked);
         }
         if ($value instanceof Attrs) {
             return clone $value;
         }
         if (is_array($value)) {
             foreach ($value as $key => $item) {
-                $value[$key] = self::copyValue($item, $ids, $origins);
+                $value[$key] = self::copyValue($item, $copies, $linked);
             }
         }
 

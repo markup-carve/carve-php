@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Diagnostics;
 
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Snippet\Placement;
 use SplObjectStorage;
 
 /**
@@ -62,6 +63,7 @@ final class Findings
         $out = [];
         foreach ($this->notes as [$code, $node, $file, $start, $end, $message]) {
             [$severity, $channel] = Tables::DIAGNOSTICS[$code];
+            $node = $node === null ? null : Placement::standIn($node);
             if ($start < 0 && $node !== null && $node->start >= 0) {
                 $start = $node->start;
                 $end = $node->end;
@@ -151,15 +153,20 @@ final class Findings
     {
         /** @var \SplObjectStorage<\MarkupCarve\Carve\Node, string> $paths */
         $paths = new SplObjectStorage();
+        $placed = isset($doc->layout[Placement::PLACED]);
         $stack = [[$doc, '']];
         while ($stack !== []) {
             [$node, $path] = array_pop($stack);
             $paths[$node] = $path;
-            foreach ($node->children ?? [] as $i => $child) {
-                $stack[] = [$child, $path . '/children/' . $i];
+            if ($placed && $node->children !== null) {
+                self::pushPathList($node->children, $path . '/children', $stack);
+            } else {
+                foreach ($node->children ?? [] as $i => $child) {
+                    $stack[] = [$child, $path . '/children/' . $i];
+                }
             }
             foreach ($node->f as $key => $value) {
-                self::pushPathValues($value, $path . '/' . $key, $stack);
+                self::pushPathValues($value, $path . '/' . $key, $stack, $placed);
             }
         }
 
@@ -170,8 +177,9 @@ final class Findings
      * @param mixed $value
      * @param string $path
      * @param array<array{0: \MarkupCarve\Carve\Node, 1: string}> $stack
+     * @param bool $placed Whether a list may hold nodes placed in place of a snippet use.
      */
-    private static function pushPathValues(mixed $value, string $path, array &$stack): void
+    private static function pushPathValues(mixed $value, string $path, array &$stack, bool $placed): void
     {
         if ($value instanceof Node) {
             $stack[] = [$value, $path];
@@ -181,10 +189,38 @@ final class Findings
         if (!is_array($value)) {
             return;
         }
+        if ($placed && $value !== [] && array_is_list($value) && $value[0] instanceof Node) {
+            self::pushPathList($value, $path, $stack);
+
+            return;
+        }
         foreach ($value as $key => $item) {
             if ($item instanceof Node || is_array($item)) {
-                self::pushPathValues($item, $path . '/' . $key, $stack);
+                self::pushPathValues($item, $path . '/' . $key, $stack, $placed);
             }
+        }
+    }
+
+    /**
+     * C2-A-173: a list walked as authored. The nodes placed in place of one snippet use take one index, which goes to
+     * the use; a finding on a placed node is located at the authored node it stands for, so they need no path.
+     *
+     * @param array<\MarkupCarve\Carve\Node> $list
+     * @param string $path
+     * @param array<array{0: \MarkupCarve\Carve\Node, 1: string}> $stack
+     */
+    private static function pushPathList(array $list, string $path, array &$stack): void
+    {
+        $at = 0;
+        $last = null;
+        foreach ($list as $node) {
+            $replaced = $node->layout[Placement::REPLACES] ?? null;
+            if (!$replaced instanceof Node) {
+                $stack[] = [$node, $path . '/' . $at++];
+            } elseif ($replaced !== $last) {
+                $stack[] = [$replaced, $path . '/' . $at++];
+            }
+            $last = $replaced;
         }
     }
 }
