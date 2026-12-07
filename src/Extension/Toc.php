@@ -8,6 +8,7 @@ use Closure;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Extension\View\TableOfContents;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
@@ -57,7 +58,7 @@ final class Toc
      * @param bool $ordered
      * @param string $cssClass
      * @param bool $bottom
-     * @param array<string, mixed> $props
+     * @param array<string, bool|string> $props
      *
      * @return \MarkupCarve\Carve\Extension\ExtensionDefinition
      */
@@ -69,36 +70,7 @@ final class Toc
         bool $bottom,
         array $props,
     ): ExtensionDefinition {
-        $run = static function (Node $view) use ($minLevel, $maxLevel, $ordered, $cssClass, $bottom, $props): Node {
-            $entries = [];
-            foreach ($view->children ?? [] as $node) {
-                $level = $node->f['level'] ?? 0;
-                if ($node->type !== 'heading' || $level < $minLevel || $level > $maxLevel) {
-                    continue;
-                }
-                $found = self::entry($node);
-                if ($found !== null) {
-                    $entries[] = $found;
-                }
-            }
-            $list = self::entryList($entries, $ordered);
-            if ($list === null) {
-                return $view;
-            }
-            NavTree::declare($view, self::TOC, ['list']);
-            $toc = new Node('block_extension', []);
-            $toc->f['name'] = self::TOC;
-            $toc->f['version'] = '1';
-            $toc->f['attrs'] = Apparatus::attrs(classes: [$cssClass]);
-            $toc->f['slots'] = ['list' => [$list]];
-            $toc->f['fallback'] = [Extensions::copy($list)];
-            if ($props !== []) {
-                $toc->f['props'] = $props;
-            }
-            $view->children = $bottom ? [...($view->children ?? []), $toc] : [$toc, ...($view->children ?? [])];
-
-            return $view;
-        };
+        $run = new TableOfContents($minLevel, $maxLevel, $ordered, $cssClass, $bottom, $props);
 
         return new ExtensionDefinition(
             self::TOC,
@@ -106,7 +78,7 @@ final class Toc
             ['list'],
             renderer: new ClosureRenderer(self::renderToc(...)),
             buildTimeRenderer: new ClosureRenderer(self::renderToc(...)),
-            documentTransform: new EngineViewTransform($run),
+            documentTransform: $run,
         );
     }
 
