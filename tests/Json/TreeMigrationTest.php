@@ -52,6 +52,16 @@ final class TreeMigrationTest extends TestCase
         }
     }
 
+    public function testCurrentMinorEnvelopeKeepsItsVersion(): void
+    {
+        $document = ['type' => 'document', 'astVersion' => '3.1', 'children' => [], 'id' => 'root'];
+        $result = Carve::migrateTree(Opts::json(['astVersion' => '3.1', 'document' => $document]));
+        self::assertSame($document, $result->document);
+        self::assertSame([], $result->diagnostics);
+        self::assertSame('3.1', self::at($result->envelope ?? [], ['astVersion']));
+        self::assertSame('root', Carve::decodeTree((string)json_encode($result->envelope))->id);
+    }
+
     public function testEnvelopeAndSpellingLayout(): void
     {
         $input = [

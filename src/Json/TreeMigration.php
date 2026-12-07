@@ -78,7 +78,7 @@ final class TreeMigration
         }
         $envelopeValue = null;
         if ($envelope) {
-            $envelopeValue = ['astVersion' => AstVersion::CURRENT, 'document' => $document];
+            $envelopeValue = ['astVersion' => $document['astVersion'] ?? AstVersion::CURRENT, 'document' => $document];
             if (isset($original['vocabulary'])) {
                 $envelopeValue['vocabulary'] = $original['vocabulary'];
             }
