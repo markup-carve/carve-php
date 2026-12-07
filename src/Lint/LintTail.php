@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Generated\Option\RuleState;
@@ -20,19 +21,19 @@ trait LintTail
  * A leaf block starts its first line's text, and each break ends where the next line's text starts.
  *
  * @param string $type
- * @param array{startLine: int, endLine: int, startOffset: int, endOffset: int} $pos
+ * @param \MarkupCarve\Carve\Ast\Value\Position $pos
  * @param \MarkupCarve\Carve\Lint\Context $c
  *
  * @return void
  */
-    private static function markContent(string $type, array $pos, Context $c): void
+    private static function markContent(string $type, Position $pos, Context $c): void
     {
         $break = $type === 'soft_break' || $type === 'hard_break';
         if (!$break && !isset(self::CONTENT_TYPES[$type])) {
             return;
         }
-        $line = $c->lines[($break ? $pos['endLine'] : $pos['startLine']) - 1] ?? null;
-        $at = $break ? $pos['endOffset'] : $pos['startOffset'];
+        $line = $c->lines[($break ? $pos->endLine : $pos->startLine) - 1] ?? null;
+        $at = $break ? $pos->endOffset : $pos->startOffset;
         // A caption's paragraph starts behind the caption's own marker, which stays part of the line's text.
         if ($line !== null && ($line->content === null || $at < $line->content)) {
             $line->content = $at;

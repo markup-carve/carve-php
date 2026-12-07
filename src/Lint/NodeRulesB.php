@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
@@ -63,23 +68,23 @@ final class NodeRulesB
     ];
 
     /**
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Lint\Context $c
      *
      * @return void
      */
-    public static function commentInLabel(array $node, string $path, Context $c): void
+    public static function commentInLabel(Node $node, string $path, Context $c): void
     {
-        $pos = Support::pos($node, $c);
-        if (($node['type'] ?? null) !== 'comment' || ($node['form'] ?? null) !== 'line' || $pos === null) {
+        $pos = Support::pos($node);
+        if (!$node instanceof Comment || $node->form !== 'line' || $pos === null) {
             return;
         }
         $parent = Support::parent($path);
         if ($parent !== null && ($c->nodeTypes[$parent] ?? null) === 'inline_footnote') {
             return;
         }
-        $line = $c->lines[$pos['startLine'] - 1] ?? null;
+        $line = $c->lines[$pos->startLine - 1] ?? null;
         $range = Support::bounds($node);
         if ($line === null || $range === null) {
             return;
@@ -117,15 +122,15 @@ final class NodeRulesB
      * C2-I-059: a braced opener left as text in a bare strong or emphasis, reported when a braced closer of its mark in
      * the same content would pair with it. A port of the carve-js scan (`lint/structure.ts`).
      *
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Lint\Context $c
      *
      * @return void
      */
-    public static function bracedSpanAsText(array $node, string $path, Context $c): void
+    public static function bracedSpanAsText(Node $node, string $path, Context $c): void
     {
-        if (($node['type'] ?? null) !== 'text') {
+        if (!$node instanceof Text) {
             return;
         }
         $parent = Support::parent($path);
@@ -242,7 +247,7 @@ final class NodeRulesB
      *
      * @phpstan-param OpenerScan $scan
      *
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param int $scope
      * @param bool $bare Whether the parent is a bare strong or emphasis.
@@ -251,10 +256,9 @@ final class NodeRulesB
      *
      * @return void
      */
-    private static function collectOpeners(array $node, string $path, int $scope, bool $bare, array &$scan, Context $c): void
+    private static function collectOpeners(Node $node, string $path, int $scope, bool $bare, array &$scan, Context $c): void
     {
-        $type = $node['type'] ?? null;
-        $type = is_string($type) ? $type : '';
+        $type = $node->type()->value;
         $range = Support::bounds($node);
         if (isset(self::OPENER_LEAVES[$type]) || $range === null) {
             return;
@@ -294,7 +298,7 @@ final class NodeRulesB
      *
      * @phpstan-param OpenerScan $scan
      *
-     * @param array<int, array<string, mixed>> $kids
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $kids
      * @param array{0: int, 1: int} $range
      * @param int $scope
      * @param array $scan
@@ -448,15 +452,15 @@ final class NodeRulesB
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Lint\Context $c
      *
      * @return void
      */
-    public static function nonDescriptiveLink(array $node, string $path, Context $c): void
+    public static function nonDescriptiveLink(Node $node, string $path, Context $c): void
     {
-        if (($node['type'] ?? null) !== 'link' || !is_string($node['href'] ?? null)) {
+        if (!$node instanceof Link || $node->href === null) {
             return;
         }
         if (self::linkHasImage($node)) {
@@ -472,15 +476,29 @@ final class NodeRulesB
     }
 
     /**
-     * @param array<mixed> $node
+     * An image anywhere in a node's fields: its children, title, slots and payloads.
      */
-    private static function linkHasImage(array $node): bool
+    private static function linkHasImage(object $value): bool
     {
-        if (($node['type'] ?? null) === 'image') {
+        if ($value instanceof Image) {
             return true;
         }
-        foreach ($node as $value) {
-            if (is_array($value) && self::linkHasImage($value)) {
+        foreach ((array)$value as $field) {
+            if (is_object($field) ? self::linkHasImage($field) : is_array($field) && self::listHasImage($field)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<mixed> $values
+     */
+    private static function listHasImage(array $values): bool
+    {
+        foreach ($values as $item) {
+            if (is_object($item) ? self::linkHasImage($item) : is_array($item) && self::listHasImage($item)) {
                 return true;
             }
         }
@@ -498,10 +516,7 @@ final class NodeRulesB
         return in_array($text, ['here', 'click here', 'read more'], true);
     }
 
-    /**
-     * @param array<string, mixed> $node
-     */
-    private static function specificAriaLabel(array $node): bool
+    private static function specificAriaLabel(Node $node): bool
     {
         foreach (Support::keyValues($node) as [$key, $value]) {
             $folded = self::foldLinkText($value);
@@ -529,8 +544,7 @@ final class NodeRulesB
     {
         $prefixes = [];
         foreach ($c->footnoteDefinitions as [$node, $path]) {
-            $key = Support::str($node, 'key');
-            if ($key !== null && !isset($c->usedFootnotes[$key])) {
+            if (!isset($c->usedFootnotes[$node->key])) {
                 $prefixes[] = $path . '/';
             }
         }

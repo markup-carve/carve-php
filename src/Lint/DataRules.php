@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Lint;
 
 use Closure;
 use Generator;
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
@@ -206,8 +208,16 @@ final class DataRules
      */
     private ?array $idExtensions = null;
 
+    private NodeJson $json;
+
+    /**
+     * @var array<string, list<string>> The parts of each dotted field path `field()` has read.
+     */
+    private array $pathParts = [];
+
     private function __construct(private Context $context)
     {
+        $this->json = new NodeJson();
     }
 
     public static function enabled(): bool
@@ -533,7 +543,7 @@ final class DataRules
 
     /**
      * @param list<array{0: string, 1: string, 2: mixed}> $terms
-     * @param array<mixed>|null $node
+     * @param \MarkupCarve\Carve\Ast\Node|null $node
      * @param string|null $lineBody
      * @param string|null $lineText
      * @param int $end
@@ -542,7 +552,7 @@ final class DataRules
      */
     public static function earlyPasses(
         array $terms,
-        ?array $node,
+        ?Node $node,
         string $source,
         int $start,
         int $end,
@@ -550,11 +560,12 @@ final class DataRules
         ?string $lineBody = null,
     ): bool {
         $text = null;
+        $json = new NodeJson();
         foreach ($terms as [$op, $path, $literal]) {
             if ($path !== 'text' && $path !== 'body' && $node === null) {
                 continue;
             }
-            $value = self::earlyValue($path, $node, $source, $start, $end, $lineText, $lineBody, $text);
+            $value = self::earlyValue($json, $path, $node, $source, $start, $end, $lineText, $lineBody, $text);
             $pass = match ($op) {
                 'has' => $value !== null,
                 'eq' => $value === $literal,
@@ -572,12 +583,10 @@ final class DataRules
         return true;
     }
 
-    /**
-     * @phpstan-param array<mixed>|null $node
-     */
     private static function earlyValue(
+        NodeJson $json,
         string $path,
-        ?array $node,
+        ?Node $node,
         string $source,
         int $start,
         int $end,
@@ -593,18 +602,13 @@ final class DataRules
         }
         $value = $node;
         foreach (explode('.', $path) as $part) {
-            if (!is_array($value)) {
+            $value = $json->part($value, $part);
+            if ($value === null) {
                 return null;
             }
-            $index = ctype_digit($part) || (str_starts_with($part, '-') && ctype_digit(substr($part, 1)))
-                ? (int)$part : $part;
-            if (is_int($index) && $index < 0 && array_is_list($value)) {
-                $index += count($value);
-            }
-            $value = $value[$index] ?? null;
         }
 
-        return $value;
+        return $json->value($value);
     }
 
     /**
@@ -825,64 +829,30 @@ final class DataRules
     }
 
     /**
-     * @param array<mixed> $source
-     * @param list<string> $parts
-     * @param array<string, mixed> $target
-     */
-    private static function copyField(array $source, array $parts, array &$target): void
-    {
-        $last = count($parts) - 1;
-        $into = &$target;
-        foreach ($parts as $depth => $key) {
-            // A negative index counts from the end of a list, as `field` reads it (`children.-1`). The copy keeps the
-            // real index, so the copied list keeps its length.
-            $at = str_starts_with($key, '-') && ctype_digit(substr($key, 1)) && array_is_list($source)
-                ? count($source) + (int)$key : $key;
-            if (!array_key_exists($at, $source)) {
-                return;
-            }
-            if ($depth === $last) {
-                $into[$at] = $source[$at];
-
-                return;
-            }
-            if (!is_array($source[$at])) {
-                return;
-            }
-            if (!is_array($into[$at] ?? null)) {
-                $into[$at] = [];
-            }
-            $source = $source[$at];
-            $into = &$into[$at];
-        }
-    }
-
-    /**
-     * @param array<string, mixed> $node
+     * The fields of a node the active rules name, copied in AST JSON form; nothing else of the node is converted.
      *
      * @return array<string, mixed>
      */
-    public static function nodeData(array $node): array
+    private function nodeData(Node $node): array
     {
-        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+        $type = $node->type()->value;
         $plan = self::$nodePlans[$type] ?? self::nodePlan($type);
         $out = [];
         foreach ($plan as [$children, $parts]) {
             if ($children) {
                 $out['children'] = [];
-                foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+                $list = $this->json->part($node, 'children');
+                foreach (is_array($list) ? $list : [] as $child) {
                     $item = [];
-                    if (is_array($child)) {
-                        foreach (self::$itemPlans[$type] as $itemParts) {
-                            self::copyField($child, $itemParts, $item);
-                        }
+                    foreach (self::$itemPlans[$type] as $itemParts) {
+                        $this->json->copy($child, $itemParts, $item);
                     }
                     $out['children'][] = $item;
                 }
 
                 continue;
             }
-            self::copyField($node, $parts, $out);
+            $this->json->copy($node, $parts, $out);
         }
 
         return $out;
@@ -1317,13 +1287,13 @@ final class DataRules
         $this->lookupRecords['id'] = $model->ids;
         $inlineFootnoteKeys = [];
         foreach ($this->lookupRecords['inline'] as $inlineRecord) {
-            if (($inlineRecord->type ?? null) === 'footnote_ref' && is_string($inlineRecord->nodeSource['key'] ?? null)) {
-                $inlineFootnoteKeys[$inlineRecord->nodeSource['key']] = true;
+            if (($inlineRecord->nodeSource ?? null) instanceof FootnoteRef) {
+                $inlineFootnoteKeys[$inlineRecord->nodeSource->key] = true;
             }
         }
         $state->absentRule['unused-footnote-definition'] = true;
         foreach ($context->footnoteDefinitions as [$definition]) {
-            if (!is_string($definition['key'] ?? null) || !isset($inlineFootnoteKeys[$definition['key']])) {
+            if (!isset($inlineFootnoteKeys[$definition->key])) {
                 $state->absentRule['unused-footnote-definition'] = false;
 
                 break;
@@ -1490,14 +1460,13 @@ final class DataRules
     }
 
     /**
-     * @phpstan-param array<string, mixed> $node
      * @phpstan-param array<string, array<string, true>|null> $typedBlockParents
      * @phpstan-param TypedRules $typedRules
      */
     public static function typedBlockAccepts(
         string $type,
         string $parentType,
-        array $node,
+        Node $node,
         int $start,
         int $end,
         array $typedRules,
@@ -1509,7 +1478,7 @@ final class DataRules
             if ($parents !== null && !isset($parents[$parentType])) {
                 continue;
             }
-            if ($rule['id'] === 'block-opener-overindented' && !isset($node['attrs'])) {
+            if ($rule['id'] === 'block-opener-overindented' && DataModel::field($node, 'attrs') === null) {
                 $feed = $start > 0 ? strrpos($context->source, "\n", $start - 1 - strlen($context->source)) : false;
                 $lineStart = $feed === false ? 0 : $feed + 1;
                 if (str_ends_with(substr($context->source, $lineStart, $start - $lineStart), '> ')) {
@@ -1535,13 +1504,12 @@ final class DataRules
 
     /**
      * @phpstan-param GenericBlocks $genericBlocks
-     * @phpstan-param array<string, mixed> $node
      */
     public static function genericBlockAccepts(
         string $type,
         string $parentType,
         string $itemOwnerType,
-        array $node,
+        Node $node,
         int $index,
         array $genericBlocks,
     ): bool {
@@ -1555,7 +1523,7 @@ final class DataRules
                 }
                 if (
                     $filter['id'] === 'list-item-block-overindented' && $type === 'paragraph'
-                    && !isset($node['attrs']) && !DataModel::imageLine($node)
+                    && DataModel::field($node, 'attrs') === null && !DataModel::imageLine($node)
                 ) {
                     continue;
                 }
@@ -1603,12 +1571,7 @@ final class DataRules
         $footnoteKeys = [];
         $duplicateFootnoteKey = false;
         foreach ($context->footnoteDefinitions as [$definition]) {
-            $key = $definition['key'] ?? null;
-            if (!is_string($key)) {
-                $duplicateFootnoteKey = true;
-
-                break;
-            }
+            $key = $definition->key;
             if (isset($footnoteKeys[$key])) {
                 $duplicateFootnoteKey = true;
             }
@@ -1809,7 +1772,7 @@ final class DataRules
     {
         return $rule['early'] === [] || self::earlyPasses(
             $rule['early'],
-            is_array($record->nodeSource ?? null) ? $record->nodeSource : null,
+            ($record->nodeSource ?? null) instanceof Node ? $record->nodeSource : null,
             $context->source,
             $record->start,
             $record->end,
@@ -2267,22 +2230,20 @@ final class DataRules
     /**
      * The part of a node the rules read: its kind, position and attributes, and the node fields the active rules name.
      *
-     * @param array<string, mixed> $node
-     *
      * @return array<string, mixed>
      */
-    private function compactNode(array $node): array
+    private function compactNode(Node $node): array
     {
-        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+        $type = $node->type()->value;
         $compact = [
             'type' => $type,
-            'form' => $node['form'] ?? null,
-            'pos' => is_int($node['pos'] ?? null) ? $this->context->position($node['pos']) : $node['pos'] ?? null,
-            'attrs' => $node['attrs'] ?? null,
+            'form' => $this->json->value($this->json->part($node, 'form')),
+            'pos' => $this->json->value($this->json->part($node, 'pos')),
+            'attrs' => $this->json->value($this->json->part($node, 'attrs')),
             'imageLine' => DataModel::imageLine($node),
         ];
         if (isset($this->context->dataNodeTypes[$type]) || isset($this->context->dataNodeTypes['*'])) {
-            foreach (self::nodeData($node) as $field => $value) {
+            foreach ($this->nodeData($node) as $field => $value) {
                 $compact[$field] = $value;
             }
         }
@@ -2297,14 +2258,19 @@ final class DataRules
 
             return $record->$path ?? null;
         }
-        static $parts = [];
-        $segments = $parts[$path] ??= explode('.', $path);
+        $segments = $this->pathParts[$path] ??= explode('.', $path);
         // A named field can be read from the source tree. Building the whole projected `node` for one scalar field
         // copies every field named by every rule for this type, even when the current rule only needs one path.
         $direct = $segments[0] === 'node' && isset($record->nodeSource);
         $value = $direct ? $record->nodeSource : $record;
+        $tree = false;
         foreach ($direct ? array_slice($segments, 1) : $segments as $part) {
-            if ($value instanceof stdClass) {
+            if ($value instanceof Node) {
+                $tree = true;
+            }
+            if ($tree) {
+                $value = $this->json->part($value, $part);
+            } elseif ($value instanceof stdClass) {
                 $this->loadField($value, $part, true);
                 $value = $value->$part ?? null;
             } elseif (is_object($value)) {
@@ -2316,7 +2282,7 @@ final class DataRules
             }
         }
 
-        return $value;
+        return $tree || $value instanceof Node ? $this->json->value($value) : $value;
     }
 
     private function loadField(stdClass $record, string $part, bool $nested): void
@@ -2369,8 +2335,9 @@ final class DataRules
 
     private function loadNode(stdClass $record, string $part, bool $nested): void
     {
-        if (isset($record->nodeSource) && $record->node === null) {
-            $record->node = $this->compactNode($record->nodeSource);
+        $source = $record->nodeSource ?? null;
+        if ($source instanceof Node && $record->node === null) {
+            $record->node = $this->compactNode($source);
         }
     }
 
@@ -2426,14 +2393,7 @@ final class DataRules
      */
     private function fieldArrayPart(array $value, string $part): mixed
     {
-        $index = ctype_digit($part) || (str_starts_with($part, '-') && ctype_digit(substr($part, 1)))
-            ? (int)$part : $part;
-        if (is_int($index) && $index < 0 && array_is_list($value)) {
-            $index += count($value);
-        }
-        $found = $value[$index] ?? null;
-
-        return $index === 'pos' && is_int($found) ? $this->context->position($found) : $found;
+        return $this->json->part($value, $part);
     }
 
     private function blockScalar(stdClass $record, string $field): void

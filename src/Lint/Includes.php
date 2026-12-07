@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Include\Selection;
+use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
@@ -72,12 +73,9 @@ final class Includes
         if ($used !== []) {
             $visit->references->useFootnotes(SnippetFootnotes::used($parsed->tree));
         }
-        $tree = json_decode(Engine::encodeTree($parsed->tree), true, 4096, JSON_THROW_ON_ERROR);
-        if (is_array($tree)) {
-            $root = Support::node($tree);
-            $visit->walkReferences($root, '', '', '', [self::scope(Support::kids($root), '')]);
-            $visit->walk($root, '');
-        }
+        $tree = self::encoded(json_decode(Engine::encodeTree($parsed->tree), true, 4096, JSON_THROW_ON_ERROR));
+        $visit->walkReferences($tree, '', '', '', [self::scope(self::kids($tree), '')]);
+        $visit->walk($tree, '');
         // C2-N-086: an entry of the expanded parse counts only inside the part of its file that was linted.
         $visit->out = [...array_filter($parsed->diagnostics, $visit->inLintedPart(...)), ...$visit->out];
         $own = array_filter($own, $visit->references->kept(...));
@@ -147,7 +145,7 @@ final class Includes
         $inner = [$file, $inclusion, $scopes];
         if (($node['type'] ?? null) === 'include' && is_array($node['children'] ?? null)) {
             $innerFile = is_string($node['file'] ?? null) ? $node['file'] : $file;
-            $inner = [$innerFile, $path, [...$scopes, self::scope(Support::kids($node), $innerFile)]];
+            $inner = [$innerFile, $path, [...$scopes, self::scope(self::kids($node), $innerFile)]];
         }
         foreach ($node as $key => $value) {
             if ($key === 'pos' || $key === 'attrs' || !is_array($value)) {
@@ -155,14 +153,14 @@ final class Includes
             }
             [$underFile, $underInclusion, $underScopes] = $key === 'children' ? $inner : [$file, $inclusion, $scopes];
             if (is_string($value['type'] ?? null)) {
-                $this->walkReferences(Support::node($value), $path . '/' . $key, $underFile, $underInclusion, $underScopes, $belowSnippet);
+                $this->walkReferences(self::encoded($value), $path . '/' . $key, $underFile, $underInclusion, $underScopes, $belowSnippet);
 
                 continue;
             }
             foreach ($value as $i => $child) {
                 if (is_int($i) && is_array($child) && is_string($child['type'] ?? null)) {
                     $this->walkReferences(
-                        Support::node($child),
+                        self::encoded($child),
                         $path . '/' . $key . '/' . $i,
                         $underFile,
                         $underInclusion,
@@ -265,13 +263,13 @@ final class Includes
             }
             [$under, $underFile] = $key === 'children' ? [$inner, $innerFile] : [$chain, $in];
             if (is_string($value['type'] ?? null)) {
-                $this->walk(Support::node($value), $path . '/' . $key, $under, $underFile);
+                $this->walk(self::encoded($value), $path . '/' . $key, $under, $underFile);
 
                 continue;
             }
             foreach ($value as $i => $child) {
                 if (is_int($i) && is_array($child) && is_string($child['type'] ?? null)) {
-                    $this->walk(Support::node($child), $path . '/' . $key . '/' . $i, $under, $underFile);
+                    $this->walk(self::encoded($child), $path . '/' . $key . '/' . $i, $under, $underFile);
                 }
             }
         }
@@ -314,8 +312,8 @@ final class Includes
         }
         $options = is_array($node['options'] ?? null) ? $node['options'] : [];
         if (isset($options['code'])) {
-            foreach (Support::kids($node) as $i => $child) {
-                foreach (Linter::lintPayload($text, $child, '/children/' . $i, $this->options) as $entry) {
+            foreach (self::kids($node) as $i => $child) {
+                foreach (Linter::lintPayload($text, TypedTree::fromEncoded($child), '/children/' . $i, $this->options) as $entry) {
                     $this->keep($node, $text, [$text, 0, null, null], $entry, $path, $chain);
                 }
             }
@@ -392,8 +390,8 @@ final class Includes
     {
         $first = null;
         $last = null;
-        foreach (Support::kids($node) as $child) {
-            $pos = Support::pos($child);
+        foreach (self::kids($node) as $child) {
+            $pos = self::pos($child);
             $type = $child['type'] ?? '';
             $definition = in_array(
                 $type,
@@ -420,13 +418,11 @@ final class Includes
      */
     private static function sectionPaths(array $node, string $text): array
     {
-        $tree = json_decode(Engine::encodeTree(Engine::parse($text)), true, 4096, JSON_THROW_ON_ERROR);
+        $tree = self::encoded(json_decode(Engine::encodeTree(Engine::parse($text)), true, 4096, JSON_THROW_ON_ERROR));
         $places = [];
-        if (is_array($tree)) {
-            self::places(Support::node($tree), '', $places);
-        }
+        self::places($tree, '', $places);
         $paths = [];
-        foreach (Support::kids($node) as $i => $child) {
+        foreach (self::kids($node) as $i => $child) {
             $key = self::placeKey($child);
             if ($key !== null && isset($places[$key])) {
                 $paths[$places[$key]] = '/children/' . $i;
@@ -454,13 +450,13 @@ final class Includes
                 continue;
             }
             if (is_string($value['type'] ?? null)) {
-                self::places(Support::node($value), $path . '/' . $slot, $places);
+                self::places(self::encoded($value), $path . '/' . $slot, $places);
 
                 continue;
             }
             foreach ($value as $i => $child) {
                 if (is_int($i) && is_array($child) && is_string($child['type'] ?? null)) {
-                    self::places(Support::node($child), $path . '/' . $slot . '/' . $i, $places);
+                    self::places(self::encoded($child), $path . '/' . $slot . '/' . $i, $places);
                 }
             }
         }
@@ -473,7 +469,7 @@ final class Includes
      */
     private static function placeKey(array $node): ?string
     {
-        $pos = Support::pos($node);
+        $pos = self::pos($node);
         $type = $node['type'] ?? null;
 
         return $pos === null || !is_string($type) ? null : $type . "\0" . $pos['startOffset'] . "\0" . $pos['endOffset'];
@@ -545,5 +541,57 @@ final class Includes
             $file,
             includedBy: $chain,
         );
+    }
+
+    /**
+     * The child nodes of an encoded node.
+     *
+     * @param array<string, mixed> $node
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function kids(array $node): array
+    {
+        $out = [];
+        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $i => $kid) {
+            if (is_int($i) && is_array($kid)) {
+                $out[$i] = self::encoded($kid);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The lines and offsets of an encoded node.
+     *
+     * @param array<string, mixed> $node
+     *
+     * @return array{startLine: int, endLine: int, startOffset: int, endOffset: int}|null
+     */
+    private static function pos(array $node): ?array
+    {
+        $pos = $node['pos'] ?? null;
+        if (!is_array($pos) || !is_int($pos['startLine'] ?? null) || !is_int($pos['endLine'] ?? null)) {
+            return null;
+        }
+
+        /** @var array{startLine: int, endLine: int, startOffset: int, endOffset: int} $pos */
+        return $pos;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function encoded(mixed $value): array
+    {
+        // A numeric string key is an int key in PHP, so a key-by-key copy would return the same array.
+
+        if (!is_array($value)) {
+            return [];
+        }
+
+        /** @var array<string, mixed> $value */
+        return $value;
     }
 }

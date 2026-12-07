@@ -5932,12 +5932,12 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(MarkupCarve\\Carve\\ParsedLayout $parsed, string $source, MarkupCarve\\Carve\\Generated\\Options $options)",
+            "__construct(MarkupCarve\\Carve\\LayoutResult $parsed, string $source, MarkupCarve\\Carve\\Generated\\Options $options)",
             "document(): MarkupCarve\\Carve\\Ast\\Generated\\Document"
         ],
         "properties": [
             "readonly MarkupCarve\\Carve\\Generated\\Options $options",
-            "readonly MarkupCarve\\Carve\\ParsedLayout $parsed",
+            "readonly MarkupCarve\\Carve\\LayoutResult $parsed",
             "readonly string $source"
         ]
     },

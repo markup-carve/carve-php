@@ -255,10 +255,7 @@ final class SourceFacts
     {
         $facts = [];
         if (isset(self::CONTENT_COLUMN[$kind->value])) {
-            $this->measure->register($path, [
-                'type' => $kind->value,
-                'pos' => ['startOffset' => $start, 'endOffset' => $end],
-            ], $quotes, '');
+            $this->measure->registerSpan($path, $kind, $start, $end, $quotes);
             $content = $this->measure->contentColumn($path);
             if ($content !== null) {
                 $facts['contentColumn'] = $content;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\Node;
+
 /**
  * One node of the lint walk, in source walk order, for the data rule model. Declared fields take well under half
  * the memory of the same fields in an array, and the walk holds one per node.
@@ -13,7 +15,7 @@ namespace MarkupCarve\Carve\Lint;
 final class WalkedNode
 {
     /**
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $parent
      * @param int $index
@@ -24,7 +26,7 @@ final class WalkedNode
      * @param int $endLine
      */
     public function __construct(
-        public array $node,
+        public Node $node,
         public string $path,
         public string $parent,
         public int $index,

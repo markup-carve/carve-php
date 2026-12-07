@@ -4,7 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
+use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
@@ -38,88 +45,89 @@ final class Snippets
     /**
      * The findings of the snippet rules on `$document`, as arguments of Context::report().
      *
-     * @param \MarkupCarve\Carve\Node $document
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $document
      * @param string $source
      * @param array<string, mixed> $options
      *
      * @return array<array{0: string, 1: int, 2: int, 3: string, 4: array<string, string>}>
      */
-    public static function findings(Node $document, string $source, array $options = []): array
+    public static function findings(Document $document, string $source, array $options = []): array
     {
         if (!str_contains($source, '{$') && !str_contains($source, '{{')) {
             return [];
         }
         $out = [];
-        $registry = Expander::registry($document);
-        $used = $registry === [] ? [] : self::usedNames($document);
-        foreach ($document->children ?? [] as $index => $child) {
-            if ($child->kind === NodeType::SnippetDefinition) {
-                $name = is_string($child->f['name'] ?? null) ? $child->f['name'] : '';
-                if ($child->start >= 0 && !isset($used[$name]) && ($registry[$name][0] ?? null) === $child) {
-                    $end = $child->start + 2 + strlen($name);
-                    $out[] = ['unused-snippet', $child->start + 1, $end, '/children/' . $index, ['name' => $name]];
+        $tree = new SnippetTree($document);
+        $registry = $tree->registry();
+        $used = $registry === [] ? [] : $tree->usedNames();
+        foreach ($document->children as $index => $child) {
+            if ($child instanceof SnippetDefinition) {
+                $start = $child->pos?->startOffset;
+                $name = $child->name;
+                if ($start !== null && !isset($used[$name]) && ($registry[$name] ?? null) === $child) {
+                    $out[] = ['unused-snippet', $start + 1, $start + 2 + strlen($name), '/children/' . $index, ['name' => $name]];
                 }
 
                 continue;
             }
-            if ($child->kind === NodeType::Paragraph) {
-                $range = self::definitionId($child, $source);
+            if ($child instanceof Paragraph && $child->pos !== null) {
+                $range = self::definitionId($child->pos, $source);
                 if ($range !== null) {
                     $out[] = ['snippet-definition-id', $range[0], $range[1], '/children/' . $index, []];
                 }
             }
         }
         if (($options['headingIds'] ?? HeadingIds::KeepCase->value) !== HeadingIds::Off->value && str_contains($source, '{{')) {
-            self::headingIds($document, '', $out);
+            self::headingIds($tree, $document, '', $out);
         }
 
         return $out;
     }
 
     /**
-     * @param \MarkupCarve\Carve\Node $node
+     * @param \MarkupCarve\Carve\Lint\SnippetTree $tree
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param array<array{0: string, 1: int, 2: int, 3: string, 4: array<string, string>}> $out
      */
-    private static function headingIds(Node $node, string $path, array &$out): void
+    private static function headingIds(SnippetTree $tree, AstNode $node, string $path, array &$out): void
     {
-        if ($node->kind === NodeType::Heading && !self::hasId($node)) {
-            $use = self::firstHeadingSnippetUse($node);
-            if ($use !== null) {
-                $name = $use->f['name'] ?? null;
-                if (is_string($name)) {
-                    $out[] = ['snippet-in-heading-id', $use->start, $use->end, $path, ['name' => $name]];
-                }
+        if ($node instanceof Heading && !$tree->hasId($node)) {
+            $use = $tree->firstHeadingUse($node);
+            if ($use !== null && $use->pos !== null) {
+                $out[] = ['snippet-in-heading-id', $use->pos->startOffset, $use->pos->endOffset, $path, ['name' => $use->name]];
             }
         }
-        foreach ($node->children ?? [] as $index => $child) {
-            self::headingIds($child, $path . '/children/' . $index, $out);
+        foreach (Support::kids($node) as $index => $child) {
+            self::headingIds($tree, $child, $path . '/children/' . $index, $out);
         }
-        foreach ($node->f as $key => $value) {
-            if ($value instanceof Node) {
-                self::headingIds($value, $path . '/' . $key, $out);
+        foreach ((array)$node as $key => $value) {
+            if ($key === 'children') {
+                continue;
+            }
+            if ($value instanceof AstNode) {
+                self::headingIds($tree, $value, $path . '/' . $key, $out);
             } elseif (is_array($value) && array_is_list($value)) {
-                self::headingList($value, $path . '/' . $key, $out);
-            } elseif ($key === 'slots' && is_array($value)) {
-                foreach ($value as $name => $slot) {
-                    if (is_array($slot)) {
-                        self::headingList($slot, $path . '/slots/' . $name, $out);
-                    }
+                self::headingList($tree, $value, $path . '/' . $key, $out);
+            } elseif ($value instanceof NodeSlots) {
+                foreach ($value->items as $name => $slot) {
+                    self::headingList($tree, $slot, $path . '/slots/' . $name, $out);
                 }
             }
         }
     }
 
     /**
+     * @param \MarkupCarve\Carve\Lint\SnippetTree $tree
      * @param array<mixed> $nodes
      * @param string $path
      * @param array<array{0: string, 1: int, 2: int, 3: string, 4: array<string, string>}> $out
      */
-    private static function headingList(array $nodes, string $path, array &$out): void
+    private static function headingList(SnippetTree $tree, array $nodes, string $path, array &$out): void
     {
         foreach ($nodes as $index => $child) {
-            if ($child instanceof Node) {
-                self::headingIds($child, $path . '/' . $index, $out);
+            if ($child instanceof AstNode) {
+                self::headingIds($tree, $child, $path . '/' . $index, $out);
             }
         }
     }
@@ -185,22 +193,22 @@ final class Snippets
      * C2-B-236: the marker range of a top-level paragraph whose first line a marker with an id, or an id in the
      * attribute lines above it, made text, or null.
      *
-     * @param \MarkupCarve\Carve\Node $paragraph
+     * @param \MarkupCarve\Carve\Ast\Value\Position $paragraph
      * @param string $source
      *
      * @return array{0: int, 1: int}|null
      */
-    private static function definitionId(Node $paragraph, string $source): ?array
+    private static function definitionId(Position $paragraph, string $source): ?array
     {
-        $start = $paragraph->start;
-        if ($start < 0 || ($start > 0 && $source[$start - 1] !== "\n") || ($source[$start] ?? '') !== '{') {
+        $start = $paragraph->startOffset;
+        if (($start > 0 && $source[$start - 1] !== "\n") || ($source[$start] ?? '') !== '{') {
             return null;
         }
         $lineAttrs = new Attrs();
         $end = self::lineEnd($source, $start);
         while (substr($source, $start, 2) !== '{$' && LineShapes::attributeLine($source, $start, $end, $lineAttrs)) {
             $next = strpos($source, "\n", $start);
-            if ($next === false || $next + 1 >= $paragraph->end) {
+            if ($next === false || $next + 1 >= $paragraph->endOffset) {
                 return null;
             }
             $start = $next + 1;

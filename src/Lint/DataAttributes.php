@@ -4,7 +4,16 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\TableBody;
+use MarkupCarve\Carve\Ast\Generated\TableCell;
+use MarkupCarve\Carve\Ast\Generated\TableFoot;
+use MarkupCarve\Carve\Ast\Generated\TableHead;
+use MarkupCarve\Carve\Ast\Generated\TableRow;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Generated\Tables;
 use stdClass;
@@ -49,12 +58,12 @@ final class DataAttributes
         $semantic = null;
         $out = [];
         foreach ($c->attributed as [$node, $path, $parent, $pos]) {
-            $start = $pos['startOffset'];
-            $end = $pos['endOffset'];
+            $start = $pos->startOffset;
+            $end = $pos->endOffset;
             $reader->parts = [];
             $opener = $start;
             $parentType = $c->nodeTypes[$parent] ?? 'document';
-            $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+            $type = $node->type()->value;
             if (isset(DataModel::INLINE_PARENTS[$parentType]) || preg_match('~/title/\d+$~', $path) === 1) {
                 $reader->inlineParts($node, $start, $end);
             } elseif (isset(self::MARKER_OWNERS[$type])) {
@@ -77,20 +86,18 @@ final class DataAttributes
     /**
      * C2-I-036: the run of glued blocks that ends at the end of an inline node; it starts behind the node's content.
      *
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param int $end
      * @param int $start
      */
-    private function inlineParts(array $node, int $start, int $end): void
+    private function inlineParts(Node $node, int $start, int $end): void
     {
         if ($end <= $start || ($this->source[$end - 1] ?? '') !== '}') {
             return;
         }
-        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $children = Support::kids($node);
         $last = $children === [] ? null : $children[count($children) - 1];
-        $lastPos = is_array($last) ? $last['pos'] ?? null : null;
-        $lastEnd = is_int($lastPos) ? $lastPos & 0xFFFFFFFF
-            : (is_array($lastPos) && is_int($lastPos['endOffset'] ?? null) ? $lastPos['endOffset'] : 0);
+        $lastEnd = $last === null ? 0 : Support::bounds($last)[1] ?? 0;
         $from = max($start + 1, $lastEnd);
         for ($at = strpos($this->source, '{', $from); $at !== false && $at < $end; $at = strpos($this->source, '{', $at + 1)) {
             if ($this->run($at, $end, false) === $end) {
@@ -123,21 +130,21 @@ final class DataAttributes
      * C2-B-090, C2-B-091, C2-B-102: the attribute lines at the start of a block, read behind the prefixes of its
      * quotes. Returns where the block's own text starts.
      *
-     * @param array<string, int> $pos
+     * @param \MarkupCarve\Carve\Ast\Value\Position $pos
      * @param \MarkupCarve\Carve\Lint\Context $c
      * @param string $path
      * @param int $start
      */
-    private function lineParts(array $pos, int $start, string $path, Context $c): int
+    private function lineParts(Position $pos, int $start, string $path, Context $c): int
     {
         $from = $start;
         $marks = null;
-        for ($number = $pos['startLine']; $number <= $pos['endLine']; $number++) {
+        for ($number = $pos->startLine; $number <= $pos->endLine; $number++) {
             $line = $c->lines[$number - 1] ?? null;
             if ($line === null) {
                 break;
             }
-            if ($number > $pos['startLine']) {
+            if ($number > $pos->startLine) {
                 $marks ??= self::quoteDepth($path, $c);
                 $from = self::quotedStart($line, $marks);
             }
@@ -400,46 +407,46 @@ final class DataAttributes
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param int $opener
      * @param int $end
      * @param int $start
      * @param \MarkupCarve\Carve\Lint\Context $c
      * @param string $path
      */
-    private static function owner(array $node, string $path, Context $c, int $start, int $end, int $opener): stdClass
+    private static function owner(Node $node, string $path, Context $c, int $start, int $end, int $opener): stdClass
     {
-        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
-        $table = $type === 'table';
-        [$align, $valign] = $table ? self::overlaps($node) : ['', ''];
+        $type = $node->type()->value;
+        $table = $node instanceof Table ? $node : null;
+        [$align, $valign] = $table !== null ? self::overlaps($table) : ['', ''];
 
         return (object)[
-            'type' => $type === 'comment' && ($node['form'] ?? null) === 'block' ? 'comment_block' : $type,
+            'type' => $node instanceof Comment && $node->form === 'block' ? 'comment_block' : $type,
             'start' => $start,
             'end' => $end,
             'opener_start' => $opener,
             'node' => $node,
-            'format' => $table ? ($c->layout->sourceFormat($path) ?? '') : '',
-            'columns' => $table && is_array($node['columns'] ?? null) ? count($node['columns']) : 0,
-            'head_rows' => $table ? self::groupRows($node, 'table_head') : 0,
-            'body_rows' => $table ? self::groupRows($node, 'table_body') : 0,
-            'foot_rows' => $table ? self::groupRows($node, 'table_foot') : 0,
+            'format' => $table !== null ? ($c->layout->sourceFormat($path) ?? '') : '',
+            'columns' => $table !== null ? count($table->columns) : 0,
+            'head_rows' => $table !== null ? self::groupRows($table, TableHead::class) : 0,
+            'body_rows' => $table !== null ? self::groupRows($table, TableBody::class) : 0,
+            'foot_rows' => $table !== null ? self::groupRows($table, TableFoot::class) : 0,
             'align_overlap' => $align,
             'valign_overlap' => $valign,
         ];
     }
 
     /**
-     * @param array<string, mixed> $node
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\Generated\Table $table
+     * @param class-string $group
      */
-    private static function groupRows(array $node, string $type): int
+    private static function groupRows(Table $table, string $group): int
     {
         $rows = 0;
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $group) {
-            if (is_array($group) && ($group['type'] ?? null) === $type) {
-                foreach (is_array($group['children'] ?? null) ? $group['children'] : [] as $row) {
-                    $rows += is_array($row) && ($row['type'] ?? null) === 'table_row' ? 1 : 0;
+        foreach ($table->children as $child) {
+            if ($child instanceof $group) {
+                foreach (Support::kids($child) as $row) {
+                    $rows += $row instanceof TableRow ? 1 : 0;
                 }
             }
         }
@@ -450,25 +457,22 @@ final class DataAttributes
     /**
      * C2-B-213: the columns where `aligns` or `valigns` and a mark of the first head row set the same axis.
      *
-     * @param array<string, mixed> $node
-     *
      * @return array{0: string, 1: string}
      */
-    private static function overlaps(array $node): array
+    private static function overlaps(Table $table): array
     {
-        $first = self::firstHeadRow($node);
+        $first = self::firstHeadRow($table);
         $align = [];
         $valign = [];
         if ($first !== null) {
-            $cells = is_array($first['children'] ?? null) ? $first['children'] : [];
-            foreach (is_array($node['columns'] ?? null) ? $node['columns'] : [] as $at => $column) {
-                $cell = $cells[$at] ?? null;
-                if (!is_array($cell) || !is_array($column)) {
+            foreach ($table->columns as $at => $column) {
+                $cell = $first->children[$at] ?? null;
+                if (!$cell instanceof TableCell) {
                     continue;
                 }
-                if (isset($column['align'], $cell['align'])) {
+                if ($column->align !== null && $cell->align !== null) {
                     $align[] = $at + 1;
-                } elseif (isset($column['valign'], $cell['valign'])) {
+                } elseif ($column->valign !== null && $cell->valign !== null) {
                     $valign[] = $at + 1;
                 }
             }
@@ -479,17 +483,13 @@ final class DataAttributes
 
     /**
      * The first row of the first head group of a table.
-     *
-     * @param array<string, mixed> $node
-     *
-     * @return array<string, mixed>|null
      */
-    private static function firstHeadRow(array $node): ?array
+    private static function firstHeadRow(Table $table): ?TableRow
     {
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $group) {
-            if (is_array($group) && ($group['type'] ?? null) === 'table_head') {
-                foreach (is_array($group['children'] ?? null) ? $group['children'] : [] as $row) {
-                    if (is_array($row) && ($row['type'] ?? null) === 'table_row') {
+        foreach ($table->children as $group) {
+            if ($group instanceof TableHead) {
+                foreach ($group->children as $row) {
+                    if ($row instanceof TableRow) {
                         return $row;
                     }
                 }
@@ -506,18 +506,15 @@ final class DataAttributes
      *
      * @param list<\stdClass> $parts
      * @param \stdClass $owner
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param array<array{0: string, 1: string|null}> $semantic
      * @param string $path
      */
-    private static function finish(array $parts, stdClass $owner, array $node, array $semantic, string $path): void
+    private static function finish(array $parts, stdClass $owner, Node $node, array $semantic, string $path): void
     {
         $kept = [];
-        $attrs = $node['attrs'] ?? null;
-        foreach (is_array($attrs) && is_array($attrs['keyValues'] ?? null) ? $attrs['keyValues'] : [] as $pair) {
-            if (is_array($pair) && is_string($pair[0] ?? null)) {
-                $kept[$pair[0]] = true;
-            }
+        foreach (Support::keyValues($node) as [$key]) {
+            $kept[$key] = true;
         }
         $span = $owner->type === NodeType::Span->value;
         $quote = $span && self::quoteOutermost($semantic, $kept);

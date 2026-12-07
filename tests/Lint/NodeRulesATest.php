@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
+use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Lint\Context;
 use MarkupCarve\Carve\Lint\Linter;
@@ -750,9 +751,9 @@ final class NodeRulesATest extends TestCase
     public function testCollectFragment(): void
     {
         $c = new Context('[x](#no)', [], Linter::catalog());
-        $link = ['type' => 'link', 'href' => '#no'];
+        $link = new Link([], '#no');
         NodeRulesA::collectFragment($link, '/children/0/children/0', $c);
-        NodeRulesA::collectFragment(['type' => 'link', 'href' => '/u'], '/children/0/children/1', $c);
+        NodeRulesA::collectFragment(new Link([], '/u'), '/children/0/children/1', $c);
         $this->assertSame([[$link, '/children/0/children/0']], $c->fragmentLinks);
     }
 
