@@ -27,28 +27,11 @@ final class TypedResolution
 {
     /**
      * @param \WeakMap<\MarkupCarve\Carve\Ast\Node, int|string|\MarkupCarve\Carve\Html\Typed\TypedReference>|null $results
-     *   Null reads the parse's results.
+     *   The results of a changed view; null reads those the parse wrote into the nodes.
      * @param bool $parseIds The `parseIds` option keeps the parse's heading ids.
      */
-    private function __construct(private readonly ?WeakMap $results, private readonly bool $parseIds = false)
+    public function __construct(private readonly ?WeakMap $results = null, private readonly bool $parseIds = false)
     {
-    }
-
-    /**
-     * The results the parse wrote into the nodes.
-     */
-    public static function ofParse(): self
-    {
-        return new self(null);
-    }
-
-    /**
-     * @param \WeakMap<\MarkupCarve\Carve\Ast\Node, int|string|\MarkupCarve\Carve\Html\Typed\TypedReference> $results
-     * @param bool $parseIds
-     */
-    public static function ofView(WeakMap $results, bool $parseIds): self
-    {
-        return new self($results, $parseIds);
     }
 
     public function changed(): bool

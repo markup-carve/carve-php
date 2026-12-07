@@ -567,7 +567,9 @@ final class TypedInlineRenderer
      */
     public function notes(): TypedNotes
     {
-        return $this->notes ??= new TypedNotes($this->document ?? throw new UnsupportedNode(), $this->headingIds, $this->snippetNodes, $this->resolution);
+        $doc = $this->document ?? throw new UnsupportedNode();
+
+        return $this->notes ??= new TypedNotes($doc, $this->headingIds, $this->snippetNodes, $this->resolution);
     }
 
     /**

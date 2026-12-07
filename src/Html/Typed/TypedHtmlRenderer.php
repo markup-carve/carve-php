@@ -121,7 +121,7 @@ final class TypedHtmlRenderer
      */
     public function __construct(public readonly Options $o, private readonly bool $transformsRun = false)
     {
-        $this->resolution = TypedResolution::ofParse();
+        $this->resolution = new TypedResolution();
         $this->start();
     }
 
@@ -192,7 +192,7 @@ final class TypedHtmlRenderer
         if (!$this->supports()) {
             return null;
         }
-        $resolution ??= TypedResolution::ofParse();
+        $resolution ??= new TypedResolution();
         if ($this->used || $resolution->changed()) {
             $this->resolution = $resolution;
             $this->start();

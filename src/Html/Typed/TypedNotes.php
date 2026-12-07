@@ -92,7 +92,7 @@ final class TypedNotes
         bool $snippets = true,
         ?TypedResolution $resolution = null,
     ) {
-        $this->resolution = $resolution ?? TypedResolution::ofParse();
+        $this->resolution = $resolution ?? new TypedResolution();
         foreach ($doc->children as $child) {
             if ($child instanceof Footnote) {
                 $this->definitions[$child->key] ??= $child;

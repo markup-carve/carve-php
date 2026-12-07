@@ -58,7 +58,7 @@ final class TypedXrefs
      */
     public function __construct(Document $doc, private Options $o, private TypedPlainText $written, ?TypedResolution $resolution = null)
     {
-        $this->resolution = $resolution ?? TypedResolution::ofParse();
+        $this->resolution = $resolution ?? new TypedResolution();
         $this->labels = new TypedPlainText(false, $o->smartTypography ? $o->quotes : null, $o->symbols, $this->resolution);
         $this->scan($doc->children);
     }

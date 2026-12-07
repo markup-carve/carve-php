@@ -46,6 +46,9 @@ final class TypedViewResolver
 {
     use TypedChildren;
 
+    /**
+     * @var string
+     */
     private const SHORTCUT = 'shortcut';
 
     /**
@@ -150,7 +153,6 @@ final class TypedViewResolver
     }
 
     /**
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode A view the engine path resolves: one that holds a node
      *   object twice, a kind the readonly renderer does not write, a claimed fence's caption, or a table whose column
      *   alignment no longer follows its head.
      */
@@ -160,7 +162,7 @@ final class TypedViewResolver
         $this->noteNumbers = new WeakMap();
         $this->seen = new WeakMap();
         $this->headings = new WeakMap();
-        $this->resolution = TypedResolution::ofView($this->results, $this->o->parseIds);
+        $this->resolution = new TypedResolution($this->results, $this->o->parseIds);
         $quotes = $this->o->smartTypography ? $this->o->quotes : null;
         // Results not derived yet read as unresolved, as the engine clears them before it resolves again.
         $this->plain = new TypedPlainText(false, $quotes, resolution: $this->resolution);
@@ -198,8 +200,6 @@ final class TypedViewResolver
      *
      * @param array<object> $nodes
      * @param list<\MarkupCarve\Carve\Ast\Generated\Heading> $headings
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function collect(array $nodes, array &$headings): void
     {
@@ -349,8 +349,7 @@ final class TypedViewResolver
     }
 
     /**
-     * C2-H-022 to C2-H-025: generated ids in that order, then (C2-I-084, C2-H-095) the targets of heading text and
-     * cross-references.
+     * C2-H-022 to C2-H-025: generated ids in that order, then the targets of heading text and ids.
      *
      * @param list<\MarkupCarve\Carve\Ast\BlockContent> $ranges
      */
@@ -371,6 +370,16 @@ final class TypedViewResolver
                 }
             }
         }
+        $this->headingTargets($ranges);
+    }
+
+    /**
+     * C2-I-084, C2-H-095: the first heading in that order is the target of its text and of its id.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\BlockContent> $ranges
+     */
+    private function headingTargets(array $ranges): void
+    {
         foreach ($ranges as $block) {
             foreach ($this->headings[$block] ?? [] as $heading) {
                 $id = $heading->attrs->id ?? $this->resolution->headingId($heading);
@@ -489,10 +498,16 @@ final class TypedViewResolver
     private function panelTargets(FigureGroup $group): void
     {
         foreach ($group->children as $child) {
-            if (($child instanceof Table || $child instanceof Paragraph || $child instanceof CodeBlock || $child instanceof BlockQuote) && $this->isPanel($child)) {
-                $this->target($child->attrs?->id);
+            if ($this->isPanel($child)) {
+                $this->target($this->panelId($child));
             }
         }
+    }
+
+    private function panelId(object $panel): ?string
+    {
+        return $panel instanceof Table || $panel instanceof Paragraph || $panel instanceof CodeBlock || $panel instanceof BlockQuote
+            ? $panel->attrs?->id : null;
     }
 
     private function target(?string $id): void

@@ -126,6 +126,7 @@ trait TypedChildren
      * C2-X-032: the attributes and child nodes of a view node; an extension node no renderer claims is walked through
      * its fallback.
      *
+     * @param object $node
      * @param bool $claimed An extension is registered, so an extension node may be claimed.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
