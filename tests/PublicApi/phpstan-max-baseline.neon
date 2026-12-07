@@ -1886,18 +1886,6 @@ parameters:
 			path: ../../src/Writer/Check/Unheld.php
 
 		-
-			message: '#^Method MarkupCarve\\Carve\\Writer\\ControlLines\:\:controls\(\) should return array\<int, array\<string, mixed\>\> but returns array\<int, array\<mixed\>\>\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Writer/ControlLines.php
-
-		-
-			message: '#^Parameter \#2 \$found of static method MarkupCarve\\Carve\\Writer\\ControlLines\:\:controls\(\) expects array\<int, array\<string, mixed\>\>, array\<int, array\<mixed\>\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/ControlLines.php
-
-		-
 			message: '#^Method MarkupCarve\\Carve\\Writer\\LineEndBlanks\:\:trimmed\(\) should return array\<string, mixed\> but returns array\<mixed\>\.$#'
 			identifier: return.type
 			count: 1

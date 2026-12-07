@@ -113,6 +113,8 @@ final class Blocks
 
     private ?TableWriter $tables = null;
 
+    private ?Lists $lists = null;
+
     private string $bodyOwner = 'body';
 
     private int $blockDepth = 0;

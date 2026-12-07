@@ -35,6 +35,13 @@ final class LineEndBlanks
      */
     private const KEEPING_FIELDS = ['attrs', 'data', 'lang', 'dir', 'metadata'];
 
+    private NodeRead $read;
+
+    private function __construct()
+    {
+        $this->read = new NodeRead();
+    }
+
     /**
      * Drops the spaces and tabs at the end of each text node that stands before a soft break or at the end of the
      * content of a line holder, and the text nodes that hold nothing else. A table the writer writes delimited keeps
@@ -50,7 +57,7 @@ final class LineEndBlanks
     {
         $removed = [];
 
-        return self::node($tree, '', $formats, $removed) ?? $tree;
+        return (new self())->node($tree, '', $formats, $removed) ?? $tree;
     }
 
     /**
@@ -64,7 +71,7 @@ final class LineEndBlanks
      */
     public static function below(array $node, string $path, array &$removed): array
     {
-        return self::node($node, $path, [], $removed) ?? $node;
+        return (new self())->node($node, $path, [], $removed) ?? $node;
     }
 
     /**
@@ -106,10 +113,11 @@ final class LineEndBlanks
         if ($layout === null || $removed === [] || !is_array($layout['nodes'] ?? null)) {
             return $layout;
         }
+        $self = new self();
         $nodes = [];
         foreach ($layout['nodes'] as $entry) {
             if (is_array($entry) && is_string($entry['path'] ?? null)) {
-                $path = self::remapPath($entry['path'], $removed);
+                $path = $self->remapPath($entry['path'], $removed);
                 if ($path === null) {
                     continue;
                 }
@@ -128,7 +136,7 @@ final class LineEndBlanks
      *
      * @return string|null
      */
-    private static function remapPath(string $path, array $removed): ?string
+    private function remapPath(string $path, array $removed): ?string
     {
         $original = '';
         $moved = '';
@@ -156,9 +164,9 @@ final class LineEndBlanks
      *
      * @return array<mixed>|null Null when nothing changed, so an unchanged part is not copied.
      */
-    private static function node(array $node, string $path, array $formats, array &$removed): ?array
+    private function node(array $node, string $path, array $formats, array &$removed): ?array
     {
-        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        $type = $this->read->kind($node);
         if ($type === NodeType::Text) {
             return null;
         }
@@ -169,8 +177,8 @@ final class LineEndBlanks
                 continue;
             }
             $slot = $path . '/' . $key;
-            if (($value['type'] ?? null) instanceof NodeType) {
-                $changed = self::node($value, $slot, $formats, $removed);
+            if ($this->read->kind($value) !== null) {
+                $changed = $this->node($value, $slot, $formats, $removed);
                 if ($changed !== null) {
                     $node[$key] = $changed;
                     $any = true;
@@ -178,12 +186,12 @@ final class LineEndBlanks
 
                 continue;
             }
-            if (!array_is_list($value) || !is_array($value[0]) || !(($value[0]['type'] ?? null) instanceof NodeType)) {
+            if (!array_is_list($value) || !is_array($value[0]) || $this->read->kind($value[0]) === null) {
                 continue;
             }
             $changed = $type === NodeType::Table && $key === 'children'
-                ? self::cells($node, $value, $slot, $path, $formats, $removed)
-                : self::list($value, $slot, $holder && $key === 'children', $formats, $removed);
+                ? $this->cells($node, $value, $slot, $path, $formats, $removed)
+                : $this->list($value, $slot, $holder && $key === 'children', $formats, $removed);
             if ($changed !== null) {
                 $node[$key] = $changed;
                 $any = true;
@@ -203,7 +211,7 @@ final class LineEndBlanks
      *
      * @return array<mixed>|null Null when nothing changed, so an unchanged part is not copied.
      */
-    private static function cells(array $table, array $groups, string $slot, string $path, array $formats, array &$removed): ?array
+    private function cells(array $table, array $groups, string $slot, string $path, array $formats, array &$removed): ?array
     {
         $format = $formats[$path] ?? null;
         $spans = SpanMarks::of($table, $path) !== null;
@@ -211,7 +219,7 @@ final class LineEndBlanks
             return null;
         }
         $cells = [];
-        $trimmed = self::list($groups, $slot, false, $formats, $cells);
+        $trimmed = $this->list($groups, $slot, false, $formats, $cells);
         if ($trimmed === null) {
             return null;
         }
@@ -231,16 +239,16 @@ final class LineEndBlanks
      * @param mixed $after
      * @param bool $atLineEnd
      */
-    private static function kept(array $text, mixed $after, bool $atLineEnd): ?string
+    private function kept(array $text, mixed $after, bool $atLineEnd): ?string
     {
         if (array_intersect_key($text, array_flip(self::KEEPING_FIELDS)) !== []) {
             return null;
         }
-        $endsLine = $after === null ? $atLineEnd : is_array($after) && ($after['type'] ?? null) === NodeType::SoftBreak;
+        $endsLine = $after === null ? $atLineEnd : is_array($after) && $this->read->is($after, NodeType::SoftBreak);
         if (!$endsLine) {
             return null;
         }
-        $value = is_string($text['value'] ?? null) ? $text['value'] : '';
+        $value = $this->read->value($text);
         $kept = rtrim($value, " \t");
 
         return $kept === $value ? null : $kept;
@@ -257,7 +265,7 @@ final class LineEndBlanks
      *
      * @return array<mixed>|null Null when nothing changed, so an unchanged part is not copied.
      */
-    private static function list(array $nodes, string $slot, bool $atLineEnd, array $formats, array &$removed): ?array
+    private function list(array $nodes, string $slot, bool $atLineEnd, array $formats, array &$removed): ?array
     {
         $next = null;
         $dropped = [];
@@ -269,8 +277,8 @@ final class LineEndBlanks
             if (!is_array($child)) {
                 continue;
             }
-            if (($child['type'] ?? null) !== NodeType::Text) {
-                $changed = self::node($child, $slot . '/' . $i, $formats, $removed);
+            if (!$this->read->is($child, NodeType::Text)) {
+                $changed = $this->node($child, $slot . '/' . $i, $formats, $removed);
                 if ($changed !== null) {
                     $nodes[$i] = $changed;
                     $any = true;
@@ -278,7 +286,7 @@ final class LineEndBlanks
 
                 continue;
             }
-            $kept = self::kept($child, $after, $atLineEnd);
+            $kept = $this->kept($child, $after, $atLineEnd);
             if ($kept === null) {
                 continue;
             }
