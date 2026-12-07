@@ -1865,7 +1865,11 @@ final class DataRules
             return;
         }
         $base = $this->textBase($text, $record);
-        self::matchAll(self::pattern($pattern), $value, $matches);
+        if ($pattern === AttributeBlockScanner::SOURCE) {
+            $matches = (new AttributeBlockScanner($value))->matchAll();
+        } else {
+            self::matchAll(self::pattern($pattern), $value, $matches);
+        }
         $predicateGroups = $this->groups;
         $predicateBase = $this->base;
         foreach ($matches as $match) {
