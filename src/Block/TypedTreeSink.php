@@ -96,6 +96,8 @@ final class TypedTreeSink implements Sink
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines
      * @param \MarkupCarve\Carve\Include\TypedExpander|null $expander Expands the includes before resolution.
      * @param \MarkupCarve\Carve\Include\TypedIncludedSource|null $included Set for the parse of an included file.
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope The link keys and abbreviations of an outer document,
+     *   in place of the source's own (a writer read-back of one group).
      */
     public function __construct(
         private string $source,

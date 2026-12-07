@@ -102,7 +102,7 @@ final readonly class TypedParse
                 $layout,
                 $ownLines,
                 $expander,
-                $scope,
+                scope: $scope,
             );
             (new BlockParser($sink))->parse($source);
             $doc = $sink->root;
