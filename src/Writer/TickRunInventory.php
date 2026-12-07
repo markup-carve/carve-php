@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+/**
+ * Finds tick runs and their text owners before repair planning.
+ *
+ * @internal
+ */
 final class TickRunInventory
 {
     /**

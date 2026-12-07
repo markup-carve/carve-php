@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+/**
+ * Chooses tick repairs around a source-backed link.
+ *
+ * @internal
+ */
 final class LinkTickPlan
 {
     /**
