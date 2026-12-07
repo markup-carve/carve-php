@@ -457,12 +457,6 @@ parameters:
 			path: ../../src/Include/FileResolver.php
 
 		-
-			message: '#^Method MarkupCarve\\Carve\\Include\\IncludeResolver@anonymous/Include/FileResolver\.php\:30\:\:resolve\(\) should return array\{error\: string, id\?\: string\}\|array\{text\: string, id\: string\} but returns mixed\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Include/FileResolver.php
-
-		-
 			message: '#^Parameter \#1 \$haystack of function str_starts_with expects string, mixed given\.$#'
 			identifier: argument.type
 			count: 3

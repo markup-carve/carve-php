@@ -2452,7 +2452,7 @@ Fields: `string $name`, `string $value`.
 Class.
 
 - `static forRoot(string $root, bool $allowAbsolute = true): IncludeResolver`: The file resolver of C2-N-012 for an absolute root, as an `IncludeResolver`. `allowAbsolute` defaults to true; false rejects an absolute include path before reading it.
-- `static closure(string $root, bool $allowAbsolute = true): Closure`
+- `static closure(string $root, bool $allowAbsolute = true): Closure`: The same resolver in the array form the engine's array options read.
 
 ## Output writers
 

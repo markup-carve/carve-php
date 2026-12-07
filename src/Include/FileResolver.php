@@ -30,6 +30,9 @@ final class FileResolver
         return new class ($read) implements IncludeResolver {
             private ResolverBridge $bridge;
 
+            /**
+             * @param \Closure(array<string, string|int|array<string, string|int|bool|array<int, string>>>): array<string, string> $read
+             */
             public function __construct(private Closure $read)
             {
                 $this->bridge = new ResolverBridge();
@@ -44,6 +47,13 @@ final class FileResolver
         };
     }
 
+    /**
+     * The same resolver in the array form the engine's array options read.
+     *
+     * @throws \MarkupCarve\Carve\OptionError For a relative or unavailable root.
+     *
+     * @return \Closure(array<string, string|int|array<string, string|int|bool|array<int, string>>>): array<string, string>
+     */
     public static function closure(string $root, bool $allowAbsolute = true): Closure
     {
         if (!str_starts_with($root, '/')) {

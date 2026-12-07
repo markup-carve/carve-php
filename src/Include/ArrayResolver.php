@@ -28,6 +28,8 @@ final readonly class ArrayResolver
      */
     public function resolve(array $request): array
     {
-        return $this->bridge->answer(($this->resolver)($this->bridge->request($request)));
+        $response = ($this->resolver)($this->bridge->request($request));
+
+        return $response instanceof IncludeResponse ? $this->bridge->answer($response) : ['error' => IncludeFailure::Unreadable->value];
     }
 }
