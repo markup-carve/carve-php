@@ -29,13 +29,13 @@ final readonly class HeadingReference implements ScopedViewTransform
 
     public function transform(Document $view): Document
     {
-        return $this->transformIn($view, null);
+        return $this->transformIn($view, null, new ViewTypography());
     }
 
-    public function transformIn(Document $view, ?IncludeScope $scope): Document
+    public function transformIn(Document $view, ?IncludeScope $scope, ViewTypography $typography): Document
     {
         $links = new SplObjectStorage();
-        foreach ((new HeadingTitles($this->owner, $scope))->headingReferences($view) as $link) {
+        foreach ((new HeadingTitles($this->owner, $scope, $typography))->headingReferences($view) as $link) {
             $links[$link] = true;
         }
         if ($links->count() === 0) {

@@ -19,7 +19,6 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Extension\IndexTerms;
-use MarkupCarve\Carve\Extension\ViewTransform;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Resolve\Slug;
@@ -30,7 +29,7 @@ use MarkupCarve\Carve\Resolve\Slug;
  *
  * @internal
  */
-final readonly class IndexTransform implements ViewTransform
+final readonly class IndexTransform implements ScopedViewTransform
 {
     /**
      * @var int
@@ -54,18 +53,23 @@ final readonly class IndexTransform implements ViewTransform
 
     public function transform(Document $view): Document
     {
+        return $this->transformIn($view, null, new ViewTypography());
+    }
+
+    public function transformIn(Document $view, ?IncludeScope $scope, ViewTypography $typography): Document
+    {
         $entries = new IndexEntries();
-        $view = $this->marked($view, $entries);
+        $view = $this->marked($view, $entries, $typography->plain());
         if ($entries->isEmpty()) {
             return $view;
         }
         $budget = new IndexBudget(max(self::BUDGET_BYTES, self::BUDGET_FACTOR * ($view->srcByteLength ?? 0)));
         $claimed = false;
-        $view = $this->apparatus->walk($view, function (Node $node) use ($entries, $budget, &$claimed): Node|false|null {
+        $view = $this->apparatus->walk($view, function (Node $node) use ($entries, $budget, $typography, &$claimed): Node|false|null {
             if (!$node instanceof Directive || $node->kind !== 'index') {
                 return null;
             }
-            $list = $this->indexList($entries, $budget);
+            $list = $this->indexList($entries, $budget, $typography);
             if ($list === null) {
                 return false;
             }
@@ -81,10 +85,9 @@ final readonly class IndexTransform implements ViewTransform
     /**
      * Gives each counted marker its id. A marker in a note is not counted: the note may render elsewhere or not at all.
      */
-    private function marked(Document $view, IndexEntries $entries): Document
+    private function marked(Document $view, IndexEntries $entries, TypedPlainText $plain): Document
     {
         $pool = $this->apparatus->ids($view);
-        $plain = new TypedPlainText(false, null);
 
         return $this->apparatus->walk($view, function (Node $node) use ($entries, $pool, $plain): Node|false|null {
             if ($node instanceof Footnote || $node instanceof InlineFootnote) {
@@ -102,15 +105,15 @@ final readonly class IndexTransform implements ViewTransform
         });
     }
 
-    private function indexList(IndexEntries $entries, IndexBudget $budget): ?ListNode
+    private function indexList(IndexEntries $entries, IndexBudget $budget, ViewTypography $typography): ?ListNode
     {
-        $plain = new TypedPlainText(false, null);
+        $plain = $typography->plain();
         $items = [];
         foreach ($entries->sorted() as $entry) {
             if (!$budget->spend(strlen($plain->of($entry->display)) + 10)) {
                 break;
             }
-            $items[] = new ListItem([new Paragraph($this->line($entry, $budget))]);
+            $items[] = new ListItem([new Paragraph($this->line($entry, $budget, $typography->written()))]);
             if ($budget->spent()) {
                 break;
             }
@@ -127,9 +130,9 @@ final readonly class IndexTransform implements ViewTransform
      *
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>
      */
-    private function line(IndexEntry $entry, IndexBudget $budget): array
+    private function line(IndexEntry $entry, IndexBudget $budget, TypedPlainText $written): array
     {
-        $label = $this->backrefLabel . ' ' . (new TypedPlainText(false, null))->of($entry->display);
+        $label = $this->backrefLabel . ' ' . $written->of($entry->display);
         $line = [...$this->edit->copies($entry->display), $this->edit->text(' ')];
         $total = count($entry->ids);
         foreach ($entry->ids as $at => $id) {

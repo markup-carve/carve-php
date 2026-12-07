@@ -13,7 +13,6 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Extension\Glossary;
-use MarkupCarve\Carve\Extension\ViewTransform;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Resolve\Slug;
@@ -25,13 +24,11 @@ use Normalizer;
  *
  * @internal
  */
-final readonly class GlossaryTransform implements ViewTransform
+final readonly class GlossaryTransform implements ScopedViewTransform
 {
     private const JSON = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
 
     private ViewApparatus $apparatus;
-
-    private TypedPlainText $plain;
 
     private ViewEdit $edit;
 
@@ -39,22 +36,34 @@ final readonly class GlossaryTransform implements ViewTransform
     {
         $this->edit = new ViewEdit();
         $this->apparatus = new ViewApparatus();
-        $this->plain = new TypedPlainText(false, null);
     }
 
     public function transform(Document $view): Document
     {
-        $entries = $this->entries($view);
-        $view = $this->apparatus->walk($view, function (Node $node) use ($entries): ?Node {
+        return $this->transformIn($view, null, new ViewTypography());
+    }
+
+    public function transformIn(Document $view, ?IncludeScope $scope, ViewTypography $typography): Document
+    {
+        $plain = $typography->plain();
+        $entries = $this->entries($view, $plain);
+        // The walk of `ViewApparatus::walk()`, with the walk itself to rewrite a term before it is replaced.
+        $view = ViewRewrite::document($view, function (Node $node, int $depth, ViewRewrite $walk) use ($entries, $plain): ?Node {
+            if ($node instanceof DefinitionTerm) {
+                // A term keeps its generated id when a use inside it links and so copies it.
+                $linked = $walk->descend($node);
+
+                return $linked instanceof DefinitionTerm ? $entries->renamed($node, $linked) : null;
+            }
             if (!$node instanceof InlineExtension || $node->name !== Glossary::TERM) {
                 return null;
             }
-            $target = $entries->target($this->key($this->plain->of($this->edit->inlines($node->slots->items['text'] ?? []))));
+            $target = $entries->target($this->key($plain->of($this->edit->inlines($node->slots->items['text'] ?? []))));
 
             $props = $target === null ? null : new JsonValue((string)json_encode(['href' => '#' . $target], self::JSON));
 
             return $props === null ? null : $node->withProps($props);
-        });
+        }, false, false);
         $claimed = false;
         $view = $this->apparatus->walk($view, function (Node $node) use ($entries, &$claimed): ?Node {
             if (!$this->isGlossary($node)) {
@@ -89,17 +98,17 @@ final readonly class GlossaryTransform implements ViewTransform
     /**
      * The entries of every glossary in document order.
      */
-    private function entries(Document $view): GlossaryEntries
+    private function entries(Document $view, TypedPlainText $plain): GlossaryEntries
     {
         $entries = new GlossaryEntries($this->apparatus->ids($view));
-        $this->apparatus->walk($view, function (Node $node) use ($entries): null {
+        $this->apparatus->walk($view, function (Node $node) use ($entries, $plain): null {
             if (!$this->isGlossary($node)) {
                 return null;
             }
             foreach ($node->children as $list) {
                 foreach ($list instanceof DefinitionList ? $list->children : [] as $term) {
                     if ($term instanceof DefinitionTerm) {
-                        $text = $this->plain->of($term->children);
+                        $text = $plain->of($term->children);
                         $entries->add($term, Slug::of($text, HeadingIds::KeepCase), $this->key($text));
                     }
                 }

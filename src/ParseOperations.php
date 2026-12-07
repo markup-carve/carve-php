@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Extension\ReplayedViewTransform;
 use MarkupCarve\Carve\Extension\View\ScopedViewTransform;
+use MarkupCarve\Carve\Extension\View\ViewTypography;
 use MarkupCarve\Carve\Extension\ViewTransform;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
@@ -482,7 +483,7 @@ trait ParseOperations
             }
             $candidate = Extensions::copy($view);
             try {
-                $changed = self::engineRun($transform->transform)($candidate);
+                $changed = self::engineRun($transform->transform, new ViewTypography($opts->smartTypography, $opts->quotes))($candidate);
                 // An engine-view transform may rewrite a node's `type`; read it, not the kind set before the run.
                 if ($changed->type !== NodeType::Document->value) {
                     throw new UnexpectedValueException('document transform did not return a document');
@@ -527,13 +528,13 @@ trait ParseOperations
      *
      * @return \Closure(\MarkupCarve\Carve\Node): \MarkupCarve\Carve\Node
      */
-    private static function engineRun(ViewTransform $transform): Closure
+    private static function engineRun(ViewTransform $transform, ViewTypography $typography): Closure
     {
         if ($transform instanceof EngineViewTransform) {
             return $transform->engine;
         }
 
-        return static function (Node $view) use ($transform): Node {
+        return static function (Node $view) use ($transform, $typography): Node {
             $main = $view->layout['transformSource'] ?? null;
             $map = new TypedNodeMap(is_string($main) ? ['' => $main] + $view->includeSources : []);
             // A replay pairs the view the readonly path handed the host with this one, which has the same shape.
@@ -547,7 +548,7 @@ trait ParseOperations
                 throw new UnexpectedValueException('document transform did not get a document');
             }
             $result = $transform instanceof ScopedViewTransform
-                ? $transform->transformIn($typed, new EngineIncludeScope($map))
+                ? $transform->transformIn($typed, new EngineIncludeScope($map), $typography)
                 : $transform->transform($typed);
             $engine = $map->engineOf($result);
             if ($engine !== $view) {

@@ -18,6 +18,8 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ReplayedViewTransform;
+use MarkupCarve\Carve\Extension\View\ScopedViewTransform;
+use MarkupCarve\Carve\Extension\View\ViewTypography;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
@@ -278,7 +280,9 @@ final class ReadonlyTransforms
     {
         $this->ran = true;
         try {
-            $result = $transform->transform->transform($view);
+            $result = $transform->transform instanceof ScopedViewTransform
+                ? $transform->transform->transformIn($view, null, new ViewTypography($this->opts->smartTypography, $this->opts->quotes))
+                : $transform->transform->transform($view);
         } catch (Throwable $thrown) {
             $this->replayed[$at] = new DocumentTransform($transform->name, new ReplayedViewTransform($view, $thrown));
 

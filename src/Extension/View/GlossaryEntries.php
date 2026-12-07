@@ -55,6 +55,18 @@ final class GlossaryEntries
         return $this->ids->offsetExists($term) ? $this->ids[$term] : null;
     }
 
+    /**
+     * The copy of a term, which takes over the generated id of the term it copies.
+     */
+    public function renamed(DefinitionTerm $term, DefinitionTerm $copy): DefinitionTerm
+    {
+        if ($copy !== $term && $this->ids->offsetExists($term)) {
+            $this->ids[$copy] = $this->ids[$term];
+        }
+
+        return $copy;
+    }
+
     public function target(string $key): ?string
     {
         return $this->targets[$key] ?? null;

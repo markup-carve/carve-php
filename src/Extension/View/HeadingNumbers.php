@@ -32,12 +32,12 @@ final readonly class HeadingNumbers implements ScopedViewTransform
 
     public function transform(Document $view): Document
     {
-        return $this->transformIn($view, null);
+        return $this->transformIn($view, null, new ViewTypography());
     }
 
-    public function transformIn(Document $view, ?IncludeScope $scope): Document
+    public function transformIn(Document $view, ?IncludeScope $scope, ViewTypography $typography): Document
     {
-        $titles = new HeadingTitles($this->owner, $scope);
+        $titles = new HeadingTitles($this->owner, $scope, $typography);
         $view = $titles->freezeReferences($this->edit->declared($view, $this->owner));
         $titles->read($view);
         $numbering = new SectionNumbering($this->minLevel, $titles, $this->titled);
