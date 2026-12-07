@@ -1,0 +1,156 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Extension\View;
+
+use MarkupCarve\Carve\Ast\Generated\Directive;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Footnote;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\ListItem;
+use MarkupCarve\Carve\Ast\Generated\ListNode;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Superscript;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
+use MarkupCarve\Carve\Extension\IndexTerms;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
+use MarkupCarve\Carve\Html\Typed\TypedPlainText;
+use MarkupCarve\Carve\Resolve\Slug;
+
+/**
+ * `IndexTerms::bundle()`: each counted `carve.indexTerm` marker takes an id, and each `::: index` directive becomes
+ * `carve.index` with the sorted terms and back-links to their uses, within an output budget.
+ *
+ * @internal
+ */
+final readonly class IndexTransform implements ScopedViewTransform
+{
+    /**
+     * @var int
+     */
+    private const BUDGET_BYTES = 1000000;
+
+    /**
+     * @var int
+     */
+    private const BUDGET_FACTOR = 8;
+
+    private ViewApparatus $apparatus;
+
+    private ViewEdit $edit;
+
+    public function __construct(private string $backrefLabel)
+    {
+        $this->apparatus = new ViewApparatus();
+        $this->edit = new ViewEdit();
+    }
+
+    public function transform(Document $view): Document
+    {
+        return $this->transformIn($view, null, new ViewTypography());
+    }
+
+    public function transformIn(Document $view, ?IncludeScope $scope, ViewTypography $typography): Document
+    {
+        $entries = new IndexEntries();
+        $view = $this->marked($view, $entries, $typography->plain());
+        if ($entries->isEmpty()) {
+            return $view;
+        }
+        $budget = new IndexBudget(max(self::BUDGET_BYTES, self::BUDGET_FACTOR * ($view->srcByteLength ?? 0)));
+        $claimed = false;
+        $view = $this->apparatus->walk($view, function (Node $node) use ($entries, $budget, $typography, &$claimed): Node|false|null {
+            if (!$node instanceof Directive || $node->kind !== 'index') {
+                return null;
+            }
+            $list = $this->indexList($entries, $budget, $typography);
+            if ($list === null) {
+                return false;
+            }
+            $claimed = true;
+            $body = $this->edit->copies([$node])[0]->withChildren([...$this->edit->copies($node->children), $list]);
+
+            return $this->apparatus->claimDirective(IndexTerms::INDEX, $node, [$body]);
+        });
+
+        return $claimed ? $this->apparatus->declared($view, IndexTerms::INDEX) : $view;
+    }
+
+    /**
+     * Gives each counted marker its id. A marker in a note is not counted: the note may render elsewhere or not at all.
+     */
+    private function marked(Document $view, IndexEntries $entries, TypedPlainText $plain): Document
+    {
+        $pool = $this->apparatus->ids($view);
+
+        return $this->apparatus->walk($view, function (Node $node) use ($entries, $pool, $plain): Node|false|null {
+            if ($node instanceof Footnote || $node instanceof InlineFootnote) {
+                return false;
+            }
+            if (!$node instanceof InlineExtension || $node->name !== IndexTerms::MARKER) {
+                return null;
+            }
+            $term = $this->edit->inlines($node->slots->items['term'] ?? []);
+            $slug = Slug::of($plain->of($term), HeadingIds::Lower);
+            $id = $pool->fresh('idx-' . $slug . '-' . ($entries->uses($slug) + 1));
+            $entries->add($slug, $id, $entries->uses($slug) === 0 ? $this->apparatus->coreInlines($term) : []);
+
+            return $node->withProps(new JsonValue((string)json_encode(['id' => $id], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
+        });
+    }
+
+    private function indexList(IndexEntries $entries, IndexBudget $budget, ViewTypography $typography): ?ListNode
+    {
+        $plain = $typography->plain();
+        $items = [];
+        foreach ($entries->sorted() as $entry) {
+            if (!$budget->spend(strlen($plain->of($entry->display)) + 10)) {
+                break;
+            }
+            $items[] = new ListItem([new Paragraph($this->line($entry, $budget, $typography->written()))]);
+            if ($budget->spent()) {
+                break;
+            }
+        }
+        if ($items === []) {
+            return null;
+        }
+
+        return new ListNode($items, new ListNodeMarkerBullet('bullet', '-'), 'tight', new Attributes(classes: ['index']));
+    }
+
+    /**
+     * One line of the index: the term and a back-link per use, drawn from the budget until it runs out.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    private function line(IndexEntry $entry, IndexBudget $budget, TypedPlainText $written): array
+    {
+        $label = $this->backrefLabel . ' ' . $written->of($entry->display);
+        $line = [...$this->edit->copies($entry->display), $this->edit->text(' ')];
+        $total = count($entry->ids);
+        foreach ($entry->ids as $at => $id) {
+            if (!$budget->spend(strlen($id) + strlen($label) + 80)) {
+                break;
+            }
+            if ($at > 0) {
+                $line[] = $this->edit->text(' ');
+            }
+            // The back-link is named by what it visibly says, the term and its number among several.
+            $children = [$this->edit->text('↩')];
+            if ($total > 1) {
+                $children[] = new Superscript([$this->edit->text((string)($at + 1))]);
+            }
+            $name = $total === 1 ? $label : $label . ' ' . ($at + 1);
+            $line[] = new Link($children, '#' . $id, attrs: new Attributes(classes: ['index-backref'], keyValues: [['aria-label', $name]]));
+        }
+
+        return $line;
+    }
+}

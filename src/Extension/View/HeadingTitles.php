@@ -16,7 +16,6 @@ use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use SplObjectStorage;
 
 /**
@@ -55,8 +54,11 @@ final class HeadingTitles
 
     private ViewEdit $edit;
 
-    public function __construct(private readonly string $owner, private readonly ?IncludeScope $scope = null)
-    {
+    public function __construct(
+        private readonly string $owner,
+        private readonly ?IncludeScope $scope = null,
+        private readonly ViewTypography $typography = new ViewTypography(),
+    ) {
         $this->edit = new ViewEdit();
     }
 
@@ -297,7 +299,7 @@ final class HeadingTitles
      */
     private function copiedTitle(array $title): array
     {
-        $plain = new TypedPlainText(false, null);
+        $plain = $this->typography->plain();
 
         return ViewRewrite::inlines($this->edit->copies($title), function (Node $node) use ($plain): ?array {
             if (!$node instanceof Xref || !$this->isTitleXref($node) || !isset($this->texts[$node->key])) {

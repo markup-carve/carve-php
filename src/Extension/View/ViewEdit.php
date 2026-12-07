@@ -6,12 +6,14 @@ namespace MarkupCarve\Carve\Extension\View;
 
 use LogicException;
 use MarkupCarve\Carve\Ast\Attributed;
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\Generated\Autolink;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
@@ -270,6 +272,44 @@ final readonly class ViewEdit
         $out = [];
         foreach ($items as $item) {
             $out[] = $item instanceof Node ? $item : throw new LogicException('A child list holds a value that is not a node');
+        }
+
+        return $out;
+    }
+
+    /**
+     * The values of a list as block content.
+     *
+     * @param array<object> $items
+     *
+     * @throws \LogicException A value that is no block.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\BlockContent>
+     */
+    public function blocks(array $items): array
+    {
+        $out = [];
+        foreach ($items as $item) {
+            $out[] = $item instanceof BlockContent ? $item : throw new LogicException('A block list holds a value that is no block');
+        }
+
+        return $out;
+    }
+
+    /**
+     * The values of a list as inline content.
+     *
+     * @param array<object> $items
+     *
+     * @throws \LogicException A value that is no inline.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    public function inlines(array $items): array
+    {
+        $out = [];
+        foreach ($items as $item) {
+            $out[] = $item instanceof InlineContent ? $item : throw new LogicException('An inline list holds a value that is no inline');
         }
 
         return $out;
