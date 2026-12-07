@@ -63,9 +63,8 @@ final class TypedExports
     {
         $origin = TypedSources::origin($tree);
         $selected = $options?->toSelectedArray() ?? [];
-        // The export resolves the tree again with its own options, whose heading ids are the default ones.
         $other = array_diff(array_keys($selected), $read);
-        if ($origin === null || $origin->headingIds !== Options::from([])->headingIds || $other !== []) {
+        if ($origin === null || $other !== []) {
             return null;
         }
 
