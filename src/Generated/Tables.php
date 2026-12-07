@@ -5730,7 +5730,7 @@ final class Tables
     /** the specification and the carve commit spec/PINNED names */
     public const SPEC_VERSION = [
         'version' => '0.2',
-        'commit' => 'cfa4c34de47fff409f003b683f9432e86ad856d9',
+        'commit' => 'fe371cff043868a78d49126fc30dafdd86d26273',
     ];
 
     /** ast-schema.json: the children of document (block) and of paragraph (inline) */
@@ -6905,6 +6905,9 @@ final class Tables
         'deprecated-loose-attribute' => [
             'The loose attribute was removed in 0.2 and is a plain attribute here. A list is loose when a blank line stands between two of its items.',
         ],
+        'deprecated-semantic-name-form' => [
+            'The 0.1 spelling :${name}[...] is an inline extension in 0.2 and renders as a span with the class ext-${name}. Write the span key: [...]{${name}}.',
+        ],
         'deprecated-separator-row' => [
             'The separator row was removed in 0.2 and is a row of dashes here. Mark the header cells with the header mark and delete this row.',
         ],
@@ -8060,6 +8063,11 @@ final class Tables
             'status' => 'new',
         ],
         'deprecated-loose-attribute' => [
+            'severity' => 'warning',
+            'default' => 'upgrade',
+            'status' => 'new',
+        ],
+        'deprecated-semantic-name-form' => [
             'severity' => 'warning',
             'default' => 'upgrade',
             'status' => 'new',

@@ -57,16 +57,15 @@ final class Fixer
     {
         $edits = [];
         $headings = [];
-        $plus = null;
+        $specials = new FixSpecials($source, $fixable);
         foreach (Engine::lint($source, $options) as $entry) {
             if ($entry->code === 'snippet-in-heading-id' && $entry->file === null) {
                 $headings[$entry->startOffset] = true;
             }
-            if ($entry->code === 'plus-attach') {
-                $plus ??= (new PlusAttachFix())->edits($source);
-                $edit = $entry->file === null ? $plus[$entry->startOffset] ?? null : null;
-                if ($edit !== null && isset($fixable['plus-attach'])) {
-                    $edits[] = [...$edit, 'plus-attach'];
+            if ($entry->code === 'plus-attach' || $entry->code === 'deprecated-semantic-name-form') {
+                $edit = $specials->edit($entry);
+                if ($edit !== null) {
+                    $edits[] = $edit;
                 }
 
                 continue;

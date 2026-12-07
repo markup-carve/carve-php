@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
 
 /**
  * The node rules; the case order is that of carve-js `NODE_RULES`, which decides the order of findings at one offset.
@@ -20,6 +21,7 @@ enum NodeRule: string
     case CommentInLabel = 'comment-in-reference-label';
     case BracedSpanAsText = 'braced-span-opener-as-text';
     case NonDescriptiveLink = 'non-descriptive-link-text';
+    case DeprecatedSemanticName = 'deprecated-semantic-name-form';
 
     /**
      * The rules over a node type, in rule order.
@@ -48,6 +50,7 @@ enum NodeRule: string
             self::CommentInLabel => ['comment'],
             self::BracedSpanAsText => ['text'],
             self::NonDescriptiveLink => ['link'],
+            self::DeprecatedSemanticName => [NodeType::InlineExtension->value],
         };
     }
 
@@ -61,6 +64,7 @@ enum NodeRule: string
             self::CommentInLabel => NodeRulesB::commentInLabel($node, $path, $c),
             self::BracedSpanAsText => NodeRulesB::bracedSpanAsText($node, $path, $c),
             self::NonDescriptiveLink => NodeRulesB::nonDescriptiveLink($node, $path, $c),
+            self::DeprecatedSemanticName => (new SemanticNameForm())->check($node, $path, $c),
         };
     }
 }
