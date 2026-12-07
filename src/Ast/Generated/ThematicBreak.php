@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Ast\Generated;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\BlockNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -19,7 +20,7 @@ use MarkupCarve\Carve\Ast\Value\Position;
 /**
  * Readonly AST type generated from the pinned 0.2 schema.
  */
-final readonly class ThematicBreak extends BlockNode
+final readonly class ThematicBreak extends BlockNode implements Attributed
 {
     public ?Attributes $attrs;
 
@@ -85,6 +86,16 @@ final readonly class ThematicBreak extends BlockNode
     public function type(): NodeType
     {
         return NodeType::ThematicBreak;
+    }
+
+    public function attributes(): ?Attributes
+    {
+        return $this->attrs;
+    }
+
+    public function nodeData(): ?NodeData
+    {
+        return $this->data;
     }
 
     public function withAttrs(?Attributes $attrs): self

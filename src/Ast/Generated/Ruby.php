@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Ast\Generated;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\InlineNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -19,7 +20,7 @@ use MarkupCarve\Carve\Ast\Value\Position;
 /**
  * Readonly AST type generated from the pinned 0.2 schema.
  */
-final readonly class Ruby extends InlineNode
+final readonly class Ruby extends InlineNode implements Attributed
 {
     /**
      * @var list<\MarkupCarve\Carve\Ast\Generated\RubyPair>
@@ -97,6 +98,16 @@ final readonly class Ruby extends InlineNode
     public function type(): NodeType
     {
         return NodeType::Ruby;
+    }
+
+    public function attributes(): ?Attributes
+    {
+        return $this->attrs;
+    }
+
+    public function nodeData(): ?NodeData
+    {
+        return $this->data;
     }
 
     /**

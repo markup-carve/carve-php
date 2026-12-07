@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Ast\Generated;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\InlineNode;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -21,7 +22,7 @@ use OutOfBoundsException;
 /**
  * Readonly AST type generated from the pinned 0.2 schema.
  */
-final readonly class Link extends InlineNode
+final readonly class Link extends InlineNode implements Attributed
 {
     /**
      * @var array<class-string, true>
@@ -247,6 +248,16 @@ final readonly class Link extends InlineNode
     public function type(): NodeType
     {
         return NodeType::Link;
+    }
+
+    public function attributes(): ?Attributes
+    {
+        return $this->attrs;
+    }
+
+    public function nodeData(): ?NodeData
+    {
+        return $this->data;
     }
 
     /**
