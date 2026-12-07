@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -59,12 +60,12 @@ trait TableWriterRules4
      *
      * @param string $path
      * @param int $below
-     * @param array<mixed> $cell
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $cell
      * @param int $covers
      *
      * @return array<array{0: int, 1: int}>
      */
-    private function registerWraps(string $path, int $below, array $cell, int $covers): array
+    private function registerWraps(string $path, int $below, Node|array $cell, int $covers): array
     {
         $wraps = $this->w->fact($path, 'wraps');
         if (!is_array($wraps)) {
@@ -112,13 +113,13 @@ trait TableWriterRules4
     /**
      * The node of `$cell` at the absolute `$at`, a chain of `children` steps, or null where it names none.
      *
-     * @param array<mixed> $cell
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $cell
      * @param string $path The path of the cell.
      * @param string $at
      *
-     * @return array<mixed>|null
+     * @return \MarkupCarve\Carve\Ast\Node|array<mixed>|null
      */
-    private function nodeAt(array $cell, string $path, string $at): ?array
+    private function nodeAt(Node|array $cell, string $path, string $at): Node|array|null
     {
         if (!str_starts_with($at, $path . '/')) {
             return null;
@@ -129,7 +130,7 @@ trait TableWriterRules4
         for ($k = 0; $k < $count; $k += 2) {
             $index = $steps[$k + 1] ?? '';
             $node = $steps[$k] === 'children' && ctype_digit($index) ? $this->w->read->childList($node)[(int)$index] ?? null : null;
-            if (!is_array($node)) {
+            if ($node === null) {
                 return null;
             }
         }
@@ -138,13 +139,13 @@ trait TableWriterRules4
     }
 
     /**
-     * @param array<mixed> $cell
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $cell
      * @param string $path
      * @param string $at
      *
      * @return bool
      */
-    private function startsFragment(array $cell, string $path, string $at): bool
+    private function startsFragment(Node|array $cell, string $path, string $at): bool
     {
         $lead = $path . '/children/0/children/';
         if (!str_starts_with($at, $lead) || !ctype_digit(substr($at, strlen($lead)))) {

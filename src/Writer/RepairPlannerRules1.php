@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TreeEquality;
 
@@ -80,20 +81,17 @@ trait RepairPlannerRules1
      * (carve-js `escapeGluedBacktick`).
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      * @param array<string, array<int, true>> $out
      *
      * @return array<string, array<int, true>>
      */
-    public static function gluedTicks(NodeRead $nodeRead, array $node, string $path = '', array $out = []): array
+    public static function gluedTicks(NodeRead $nodeRead, Node|array $node, string $path = '', array $out = []): array
     {
         $children = $nodeRead->childList($node);
         $before = null;
         foreach ($children as $at => $child) {
-            if (!is_array($child)) {
-                continue;
-            }
             $value = $nodeRead->string($child, 'value');
             if ($nodeRead->is($child, NodeType::Text) && is_string($value) && Inline::gluesTick($value, $before)) {
                 $out[$path . '/children/' . $at][0] = true;
@@ -114,13 +112,13 @@ trait RepairPlannerRules1
      * backtick that starts a run in the text of the cell takes a backslash (carve-js `escapeBacktickKind`).
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $block
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $block
      * @param string $path
      * @param array<string, array<int, true>> $out
      *
      * @return array<string, array<int, true>>
      */
-    private static function cellTickKind(NodeRead $nodeRead, array $block, string $path, array $out): array
+    private static function cellTickKind(NodeRead $nodeRead, Node|array $block, string $path, array $out): array
     {
         $bare = ['text' => '', 'fromText' => [], 'leaves' => [], 'spans' => [], 'glued' => false];
         self::flattenTicks($nodeRead, $block, $path, $bare);
@@ -140,7 +138,7 @@ trait RepairPlannerRules1
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $path
      * @param array{
      *     text: string,
@@ -150,13 +148,10 @@ trait RepairPlannerRules1
      *     glued: bool
      * } $bare
      */
-    private static function flattenTicks(NodeRead $nodeRead, array $node, string $path, array &$bare): void
+    private static function flattenTicks(NodeRead $nodeRead, Node|array $node, string $path, array &$bare): void
     {
         $before = null;
         foreach ($nodeRead->childList($node) as $at => $child) {
-            if (!is_array($child)) {
-                continue;
-            }
             $type = $nodeRead->kind($child);
             $value = $nodeRead->string($child, 'value');
             if ($type === NodeType::Text && is_string($value)) {
