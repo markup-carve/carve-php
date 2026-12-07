@@ -316,7 +316,9 @@ final class TypedDegrade
             $node instanceof ThematicBreak => '---',
             $node instanceof CodeBlock, $node instanceof RawBlock => rtrim($node->value, "\n"),
             $node instanceof LineBlock, $node instanceof ListItem, $node instanceof DefinitionDescription,
-            $node instanceof FigureGroup, $node instanceof Caption, $node instanceof TableCell => $this->joined($node->children),
+            $node instanceof FigureGroup, $node instanceof Caption, $node instanceof TableCell,
+            $node instanceof DefinitionList => $this->joined($node->children),
+            $node instanceof IncludeNode => (new TypedIncludeText())->text($node),
             default => throw new UnsupportedNode(),
         };
     }
@@ -436,7 +438,7 @@ final class TypedDegrade
     private function captionOf(object $node): ?Caption
     {
         return $node instanceof Paragraph || $node instanceof CodeBlock || $node instanceof BlockQuote
-            || $node instanceof Table || $node instanceof FigureGroup ? $node->caption : null;
+            || $node instanceof Table || $node instanceof FigureGroup || $node instanceof IncludeNode ? $node->caption : null;
     }
 
     /**

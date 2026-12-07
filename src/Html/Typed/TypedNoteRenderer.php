@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Directive;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\RawBlock;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
@@ -122,15 +124,21 @@ final class TypedNoteRenderer
     private function noteBlocks(array $children, int $depth, string $back): array
     {
         $visible = array_values(array_filter($children, $this->r->visible(...)));
-        $last = $visible === [] ? null : $visible[count($visible) - 1];
+        $last = $this->host($visible);
         $hosted = $last instanceof Paragraph && $this->r->writesParagraph($last);
+        // A block the profile degrades is written as paragraphs, so the last of them takes the backlinks.
+        $degraded = $last !== null && !$hosted && $this->r->degrade?->degrades($last) === true;
         $lines = [];
         foreach ($visible as $block) {
             $html = match (true) {
-                $hosted && $block === $last => $this->backlinkParagraph($last, $depth + 1, $back),
+                $hosted && $last instanceof Paragraph && $block === $last => $this->backlinkParagraph($last, $depth + 1, $back),
                 $block instanceof Paragraph && $block->caption === null => $this->r->paragraph($block, $depth + 1, false),
                 default => $this->r->block($block, $depth + 1),
             };
+            if ($block === $last && $degraded && $html !== null && str_ends_with($html, '</p>')) {
+                $html = substr($html, 0, -4) . $back . '</p>';
+                $hosted = true;
+            }
             if ($html !== null) {
                 $lines[] = $html;
             }
@@ -140,6 +148,30 @@ final class TypedNoteRenderer
         }
 
         return $lines;
+    }
+
+    /**
+     * NoteRenderer::host(): the last block that writes something. A raw block of another format writes nothing
+     * (C2-H-054) unless the profile degrades it into a paragraph, which an empty block does not write.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $visible
+     */
+    private function host(array $visible): ?BlockContent
+    {
+        for ($i = count($visible) - 1; $i >= 0; $i--) {
+            $block = $visible[$i];
+            if (!$block instanceof RawBlock) {
+                return $block;
+            }
+            $renders = $this->r->degrade?->degrades($block) === true
+                ? rtrim($block->value, "\n") !== ''
+                : $block->format === 'html';
+            if ($renders) {
+                return $block;
+            }
+        }
+
+        return null;
     }
 
     /**
