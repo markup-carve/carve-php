@@ -24,7 +24,7 @@ final readonly class TableLine
     /**
      * The line with each segment padded to the width of its column (C2-W-118).
      *
-     * @param array<int, int> $widths
+     * @param array<int> $widths
      */
     public function padded(array $widths): self
     {
