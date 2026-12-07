@@ -6317,16 +6317,16 @@
         "constants": [],
         "methods": [
             "__construct(?MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, array $document, array $diagnostics, string $source, int $suppressedDiagnostics = 0, ?string $documentJson = NULL, bool $hasRefusingLoss = false, bool $hasUnallowedLoss = false)",
-            "__get(string $name): MarkupCarve\\Carve\\Ast\\Generated\\Document|array|null",
+            "__get(string $name): ?MarkupCarve\\Carve\\Ast\\Generated\\Document",
             "__isset(string $name): bool",
             "__serialize(): array",
             "__unserialize(array $data): void",
-            "codes(): array"
+            "codes(): array",
+            "treeArray(): array"
         ],
         "properties": [
             "readonly MarkupCarve\\Carve\\Ast\\Generated\\Document $tree",
             "readonly array $diagnostics",
-            "readonly array $document",
             "readonly bool $hasRefusingLoss",
             "readonly bool $hasUnallowedLoss",
             "readonly int $suppressedDiagnostics",

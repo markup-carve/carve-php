@@ -42,7 +42,7 @@ final class HtmlAnchorImage7343Test extends TestCase
     public function testListImageHasAnImageRoleParagraph(): void
     {
         $result = Carve::importHtml('<ul><li><a><img src="i.png" alt="a"></a></li></ul>');
-        $paragraph = $result->document['children'][0]['children'][0]['children'][0];
+        $paragraph = $result->treeArray()['children'][0]['children'][0]['children'][0];
         self::assertSame('image', $paragraph['role'] ?? null);
         self::assertSame('image', $paragraph['children'][0]['type']);
     }

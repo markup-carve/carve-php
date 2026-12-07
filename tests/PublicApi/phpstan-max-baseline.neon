@@ -297,18 +297,6 @@ parameters:
 			path: ../../src/Import/HubImporter.php
 
 		-
-			message: '#^Method MarkupCarve\\Carve\\Import\\ImportResult\:\:__get\(\) should return array\<string, mixed\>\|MarkupCarve\\Carve\\Ast\\Generated\\Document\|null but returns array\<mixed\>\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Import/ImportResult.php
-
-		-
-			message: '#^Property MarkupCarve\\Carve\\Import\\ImportResult\:\:\$document \(array\<string, mixed\>\) does not accept array\<mixed\>\.$#'
-			identifier: assign.propertyType
-			count: 2
-			path: ../../src/Import/ImportResult.php
-
-		-
 			message: '#^Parameter \#5 \$droppedNodes of static method MarkupCarve\\Carve\\Import\\Whitespace\:\:breaks\(\) expects array\<int, true\>\|null, array\<true\> given\.$#'
 			identifier: argument.type
 			count: 1

@@ -127,7 +127,7 @@ final class LeafExtensionTest extends TestCase
     public function testImportsADivWithAnExtClassAndInlineContentAsALeaf(): void
     {
         $result = Engine::importDocument('<div class="ext-a wide">x <strong>y</strong></div>', ['from' => 'html']);
-        $node = $result->document['children'][0] ?? null;
+        $node = $result->treeArray()['children'][0] ?? null;
         self::assertIsArray($node);
         self::assertSame('leaf_extension', $node['type'] ?? null);
         self::assertSame('a', $node['name'] ?? null);
@@ -136,7 +136,7 @@ final class LeafExtensionTest extends TestCase
         $div = Engine::importDocument(
             '<div class="ext-a"><p>x</p></div>',
             ['from' => 'html'],
-        )->document['children'][0] ?? null;
+        )->treeArray()['children'][0] ?? null;
         self::assertIsArray($div);
         self::assertSame('div', $div['type'] ?? null);
     }

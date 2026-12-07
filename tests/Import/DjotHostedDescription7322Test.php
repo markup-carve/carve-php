@@ -35,7 +35,7 @@ final class DjotHostedDescription7322Test extends TestCase
     public function testHostedDescriptionsKeepTwoBlocks(string $input): void
     {
         $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
-        $description = self::description($result->document);
+        $description = self::description($result->treeArray());
 
         self::assertSame(['raw_block', 'paragraph'], array_column($description['children'], 'type'));
     }

@@ -2085,9 +2085,10 @@ Fields: `string $source`, `array $diagnostics`.
 
 Class. C2-M-001: the tree of an import, its canonical Carve source and the diagnostics record.
 
-Fields: `Document $tree`, `array $document`, `array $diagnostics`, `string $source`, `int $suppressedDiagnostics`, `bool $hasRefusingLoss`, `bool $hasUnallowedLoss`.
+Fields: `Document $tree`, `array $diagnostics`, `string $source`, `int $suppressedDiagnostics`, `bool $hasRefusingLoss`, `bool $hasUnallowedLoss`.
 
 - `codes(): array`
+- `treeArray(): array`: Decode the imported tree as a JSON-shaped array for legacy array consumers.
 
 ### `MarkupCarve\Carve\Diagnostics\Diagnostic`
 

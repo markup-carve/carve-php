@@ -39,7 +39,7 @@ final class Next2HtmlCasesTest extends TestCase
             self::assertSame($case['expected']['carve'], $result->source, $case['id'] . ' source');
             self::assertSame(
                 Corpus::sorted($case['expected']['children']),
-                Corpus::sorted($result->document['children']),
+                Corpus::sorted($result->treeArray()['children']),
                 $case['id'] . ' tree',
             );
             foreach ($case['expected']['diagnostics'] ?? [] as $code) {

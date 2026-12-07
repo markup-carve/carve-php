@@ -74,7 +74,7 @@ final class MathLineEdgeWhitespace7186Test extends TestCase
     {
         $result = Carve::importDocument("<p><span class=\"math display\">\\[{$formula}\\]</span></p>", ...Opts::import(['from' => 'html']));
 
-        $this->assertSame($value, $result->document['children'][0]['children'][0]['value']);
+        $this->assertSame($value, $result->treeArray()['children'][0]['children'][0]['value']);
         $this->assertSame($reported ? ['import-whitespace-normalized'] : [], $result->codes());
         $this->assertReadsBack($result->source, $result->tree);
     }
@@ -83,7 +83,7 @@ final class MathLineEdgeWhitespace7186Test extends TestCase
     {
         $result = Carve::importDocument("<p><span class=\"math display\">\\[ a\nb \\]</span></p>", ...Opts::import(['from' => 'html']));
 
-        $this->assertSame(" a\nb ", $result->document['children'][0]['children'][0]['value']);
+        $this->assertSame(" a\nb ", $result->treeArray()['children'][0]['children'][0]['value']);
         $this->assertSame([], $result->diagnostics);
     }
 

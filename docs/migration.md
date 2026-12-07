@@ -303,8 +303,7 @@ render option and `parse()` throws `OptionError` for it.
 
 ### Results and errors
 
-- `ParseResult`, `LayoutResult` and `ImportResult` hold a readonly `Document` in `tree`. `ImportResult->document` is
-  still the JSON array.
+- `ParseResult`, `LayoutResult` and `ImportResult` hold a readonly `Document` in `tree`. Use `ImportResult->treeArray()` when a JSON-shaped array is needed; the result has no `document` field.
 - `RenderView` is new: `renderView()` returns it, with the view's JSON in `$json`. A view carries transient fields,
   such as the `origin` of a snippet copy, so it is not a `Document`.
 - `PatchError` names the failing tree path in `$path`; 0.2.0 called it `$pointer`.

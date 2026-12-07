@@ -27,12 +27,11 @@ final class ImportResult
     public readonly Document $tree;
 
     /**
-     * The document in JSON form, without positions. An importer result decodes it on its first read, so the import
-     * never holds it next to `tree` unasked.
+     * Internal JSON form, decoded only when an array consumer asks for it.
      *
      * @var array<string, mixed>
      */
-    public readonly array $document;
+    private readonly array $decodedTree;
 
     /**
      * The JSON text `document` is decoded from, until it is.
@@ -77,13 +76,13 @@ final class ImportResult
             throw new InvalidArgumentException('An import result without a tree needs its JSON text');
         }
         if ($documentJson === null) {
-            $this->document = $document;
+            $this->decodedTree = $document;
 
             return;
         }
         $this->documentJson = $documentJson;
         // Unset while uninitialized, the property sends its first read to `__get()`.
-        unset($this->document);
+        unset($this->decodedTree);
     }
 
     /**
@@ -99,9 +98,9 @@ final class ImportResult
      *
      * @throws \MarkupCarve\Carve\Json\TreeError ! A lazily read tree the reader refuses: an engine defect.
      *
-     * @return \MarkupCarve\Carve\Ast\Generated\Document|array<string, mixed>|null
+     * @return \MarkupCarve\Carve\Ast\Generated\Document|null
      */
-    public function __get(string $name): Document|array|null
+    public function __get(string $name): ?Document
     {
         if ($name === 'tree' && $this->treeJson !== null) {
             $this->tree = TreeReader::document($this->treeJson);
@@ -109,27 +108,43 @@ final class ImportResult
 
             return $this->tree;
         }
-        if ($name !== 'document' || $this->documentJson === null) {
-            // As PHP reports a read of an undeclared property.
-            trigger_error('Undefined property: ' . self::class . '::$' . $name, E_USER_WARNING);
+        // As PHP reports a read of an undeclared property.
+        trigger_error('Undefined property: ' . self::class . '::$' . $name, E_USER_WARNING);
 
-            return null;
+        return null;
+    }
+
+    /**
+     * Decode the imported tree as a JSON-shaped array for legacy array consumers.
+     *
+     * @return array<string, mixed>
+     */
+    public function treeArray(): array
+    {
+        if ($this->documentJson !== null) {
+            $decoded = json_decode($this->documentJson, true, self::JSON_DEPTH, JSON_THROW_ON_ERROR);
+            $tree = [];
+            if (is_array($decoded)) {
+                foreach ($decoded as $key => $value) {
+                    if (is_string($key)) {
+                        $tree[$key] = $value;
+                    }
+                }
+            }
+            $this->decodedTree = $tree;
+            $this->documentJson = null;
         }
-        $document = json_decode($this->documentJson, true, self::JSON_DEPTH, JSON_THROW_ON_ERROR);
-        $this->document = is_array($document) ? $document : [];
-        $this->documentJson = null;
 
-        return $this->document;
+        return $this->decodedTree;
     }
 
     public function __isset(string $name): bool
     {
-        return ($name === 'document' && $this->documentJson !== null)
-            || ($name === 'tree' && $this->treeJson !== null);
+        return $name === 'tree' && $this->treeJson !== null;
     }
 
     /**
-     * The fields as before the lazy `document`, decoded: `unserialize()` restores no unset property.
+     * The fields with the optional decoded tree array: `unserialize()` restores no unset property.
      *
      * @return array<string, mixed>
      */
@@ -137,7 +152,7 @@ final class ImportResult
     {
         return [
             'tree' => $this->tree,
-            'document' => $this->document,
+            'treeArray' => $this->treeArray(),
             'diagnostics' => $this->diagnostics,
             'source' => $this->source,
             'suppressedDiagnostics' => $this->suppressedDiagnostics,
@@ -151,21 +166,36 @@ final class ImportResult
      */
     public function __unserialize(array $data): void
     {
-        $tree = $data['tree'] ?? null;
+        $data += [
+            'tree' => null,
+            'diagnostics' => [],
+            'source' => '',
+            'suppressedDiagnostics' => 0,
+            'hasRefusingLoss' => false,
+            'hasUnallowedLoss' => false,
+        ];
+        $tree = $data['tree'];
         $this->tree = $tree instanceof Document ? $tree : new Document([], '2.0');
         // A payload of a result serialized before `__serialize()` holds the undecoded JSON as a private field.
         $json = $data["\0" . self::class . "\0documentJson"] ?? null;
-        $document = $data['document'] ?? (is_string($json) ? json_decode($json, true, self::JSON_DEPTH, JSON_THROW_ON_ERROR) : []);
-        $this->document = is_array($document) ? $document : [];
-        $diagnostics = $data['diagnostics'] ?? [];
-        $this->diagnostics = is_array($diagnostics)
-            ? array_filter($diagnostics, static fn (mixed $d): bool => $d instanceof Diagnostic)
-            : [];
-        $source = $data['source'] ?? '';
+        $treeArray = $data['treeArray'] ?? $data['document']
+            ?? (is_string($json) ? json_decode($json, true, self::JSON_DEPTH, JSON_THROW_ON_ERROR) : []);
+        $decoded = [];
+        if (is_array($treeArray)) {
+            foreach ($treeArray as $key => $value) {
+                if (is_string($key)) {
+                    $decoded[$key] = $value;
+                }
+            }
+        }
+        $this->decodedTree = $decoded;
+        $diagnostics = $data['diagnostics'];
+        $this->diagnostics = array_filter((array)$diagnostics, static fn (mixed $d): bool => $d instanceof Diagnostic);
+        $source = $data['source'];
         $this->source = is_string($source) ? $source : '';
-        $suppressed = $data['suppressedDiagnostics'] ?? 0;
+        $suppressed = $data['suppressedDiagnostics'];
         $this->suppressedDiagnostics = is_int($suppressed) ? $suppressed : 0;
-        $this->hasRefusingLoss = ($data['hasRefusingLoss'] ?? false) === true;
-        $this->hasUnallowedLoss = ($data['hasUnallowedLoss'] ?? false) === true;
+        $this->hasRefusingLoss = $data['hasRefusingLoss'] === true;
+        $this->hasUnallowedLoss = $data['hasUnallowedLoss'] === true;
     }
 }

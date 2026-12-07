@@ -55,7 +55,7 @@ final class ImportCorpusTest extends TestCase
             $this->markTestSkipped(self::LEGACY_DIFFERS[$example['id']]);
         }
         $result = HtmlImporter::import($example['html'], $example['options']);
-        $this->assertSame(Corpus::sorted($example['expected']['children']), Corpus::sorted($result->document['children']));
+        $this->assertSame(Corpus::sorted($example['expected']['children']), Corpus::sorted($result->treeArray()['children']));
         foreach ($example['expected']['diagnostics'] ?? [] as $code) {
             $this->assertContains($code, $result->codes());
         }
@@ -78,11 +78,15 @@ final class ImportCorpusTest extends TestCase
         $html5 = HtmlImporter::import($example['html'], $example['options']);
         $legacy = HtmlImporter::import($example['html'], $example['options'], true);
         if (isset(self::LEGACY_DIFFERS[$example['id']])) {
-            $this->assertNotSame(Corpus::sorted($html5->document), Corpus::sorted($legacy->document), self::LEGACY_DIFFERS[$example['id']]);
+            $this->assertNotSame(
+                Corpus::sorted($html5->treeArray()),
+                Corpus::sorted($legacy->treeArray()),
+                self::LEGACY_DIFFERS[$example['id']],
+            );
 
             return;
         }
-        $this->assertSame(Corpus::sorted($html5->document), Corpus::sorted($legacy->document));
+        $this->assertSame(Corpus::sorted($html5->treeArray()), Corpus::sorted($legacy->treeArray()));
         $this->assertSame($html5->codes(), $legacy->codes());
     }
 

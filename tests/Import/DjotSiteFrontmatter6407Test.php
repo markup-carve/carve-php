@@ -78,7 +78,7 @@ final class DjotSiteFrontmatter6407Test extends TestCase
      */
     private static function types(ImportResult $result): array
     {
-        $children = $result->document['children'] ?? null;
+        $children = $result->treeArray()['children'] ?? null;
         self::assertIsArray($children);
 
         return array_map(

@@ -61,7 +61,7 @@ final class EditorAdapterTest extends TestCase
         }
         $result = HtmlImporter::import($case['html'], $case['options']);
         if (isset($expected['children'])) {
-            $this->assertSame(Corpus::sorted($expected['children']), Corpus::sorted($result->document['children']));
+            $this->assertSame(Corpus::sorted($expected['children']), Corpus::sorted($result->treeArray()['children']));
         }
         foreach ($expected['diagnostics'] ?? [] as $code) {
             $this->assertContains(is_array($code) ? $code['code'] : $code, $result->codes());

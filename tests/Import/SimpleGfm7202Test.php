@@ -86,7 +86,7 @@ final class SimpleGfm7202Test extends TestCase
         $direct = Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
         $hub = Carve::importDocument($input, ...Opts::import(['from' => 'gfm', 'strictLosses' => false]));
         self::assertSame($hub->source, $direct->source, $input);
-        self::assertEquals($hub->document, $direct->document, $input);
+        self::assertEquals($hub->treeArray(), $direct->treeArray(), $input);
         self::assertEquals($hub->diagnostics, $direct->diagnostics, $input);
     }
 }

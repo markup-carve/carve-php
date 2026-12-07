@@ -26,7 +26,7 @@ final class ImportClausesTest extends TestCase
      */
     private static function children(string $html, array $options = []): array
     {
-        return Corpus::sorted(HtmlImporter::import($html, $options)->document['children']);
+        return Corpus::sorted(HtmlImporter::import($html, $options)->treeArray()['children']);
     }
 
     /**
@@ -67,14 +67,14 @@ final class ImportClausesTest extends TestCase
     {
         $result = HtmlImporter::import('<body class="x"><p>a</p></body>');
         $this->assertSame(['import-attribute-dropped'], $result->codes());
-        $this->assertSame([self::para('a')], $result->document['children']);
+        $this->assertSame([self::para('a')], $result->treeArray()['children']);
     }
 
     public function testC2M004DocumentLanguageAndDirection(): void
     {
         $result = HtmlImporter::import('<!-- c --><html lang="de" dir="rtl"><body lang="fr" data-x="1"><p>a</p></body></html>');
-        $this->assertSame('fr', $result->document['lang']);
-        $this->assertSame('rtl', $result->document['dir']);
+        $this->assertSame('fr', $result->treeArray()['lang']);
+        $this->assertSame('rtl', $result->treeArray()['dir']);
         $this->assertContains('import-attribute-dropped', $result->codes());
     }
 
@@ -173,7 +173,7 @@ final class ImportClausesTest extends TestCase
         $result = HtmlImporter::import('<em><p class="c">x</p></em>');
         $span = ['type' => 'span', 'children' => [['type' => 'text', 'value' => 'x']], 'attrs' => ['classes' => ['c']]];
         $paragraph = ['type' => 'paragraph', 'children' => [['type' => 'emphasis', 'children' => [$span]]]];
-        $this->assertSame([$paragraph], $result->document['children']);
+        $this->assertSame([$paragraph], $result->treeArray()['children']);
         $this->assertContains('import-element-mapped', $result->codes());
     }
 
@@ -188,7 +188,7 @@ final class ImportClausesTest extends TestCase
                     ['type' => 'text', 'value' => 'a'], ['type' => 'hard_break'], ['type' => 'text', 'value' => 'b'],
                 ],
             ],
-        ], $result->document['children']);
+        ], $result->treeArray()['children']);
         $this->assertContains('import-whitespace-normalized', $result->codes());
         $this->assertSame('hint', $result->diagnostics[0]->severity->value);
     }
@@ -204,7 +204,7 @@ final class ImportClausesTest extends TestCase
     public function testC2M030CodeBlockValueEndsWithALineFeed(): void
     {
         $result = HtmlImporter::import('<pre><code class="language-php x" data-k="1">a <b>b</b></code></pre>');
-        $this->assertSame([['type' => 'code_block', 'value' => "a b\n", 'syntax' => 'php']], $result->document['children']);
+        $this->assertSame([['type' => 'code_block', 'value' => "a b\n", 'syntax' => 'php']], $result->treeArray()['children']);
         $this->assertSame(['import-attribute-dropped'], $result->codes());
     }
 
@@ -215,13 +215,13 @@ final class ImportClausesTest extends TestCase
     {
         foreach (['1234567890', '-3', '99999999999999999999'] as $start) {
             $result = HtmlImporter::import('<ol start="' . $start . '"><li>a</li></ol>');
-            $marker = $result->document['children'][0]['marker'];
+            $marker = $result->treeArray()['children'][0]['marker'];
             $this->assertSame(['kind' => 'ordered', 'style' => '1', 'delimiter' => '.'], $marker, $start);
             $this->assertSame(['import-attribute-dropped'], $result->codes(), $start);
         }
         $edge = HtmlImporter::import('<ol start="999999999"><li>a</li></ol><ol start="0"><li>b</li></ol>');
-        $this->assertSame(999999999, $edge->document['children'][0]['marker']['start']);
-        $this->assertSame(0, $edge->document['children'][1]['marker']['start']);
+        $this->assertSame(999999999, $edge->treeArray()['children'][0]['marker']['start']);
+        $this->assertSame(0, $edge->treeArray()['children'][1]['marker']['start']);
         $this->assertSame([], $edge->codes());
     }
 
@@ -229,7 +229,7 @@ final class ImportClausesTest extends TestCase
     {
         $result = HtmlImporter::import('<ul><li data-task-state="?"><input type="checkbox"> a</li><li data-task-state="z">'
             . '<input type="checkbox" checked> b</li></ul>');
-        $items = $result->document['children'][0]['children'];
+        $items = $result->treeArray()['children'][0]['children'];
         $this->assertSame('?', $items[0]['task']['mark']);
         $this->assertSame('x', $items[1]['task']['mark']);
         $this->assertSame([self::para('a')], $items[0]['children']);
@@ -245,7 +245,7 @@ final class ImportClausesTest extends TestCase
     public function testC2M039RowSpanZeroAndPastTheGroup(): void
     {
         $result = HtmlImporter::import('<table><tr><td rowspan="0">a</td><td rowspan="3">b</td></tr><tr><td>c</td></tr></table>');
-        $row = $result->document['children'][0]['children'][0]['children'][0]['children'];
+        $row = $result->treeArray()['children'][0]['children'][0]['children'][0]['children'];
         $this->assertSame(2, $row[0]['rowspan']);
         $this->assertSame(2, $row[1]['rowspan']);
         // C2-W-145: the clamped row span is written with its mark.
@@ -294,7 +294,7 @@ final class ImportClausesTest extends TestCase
                     ['type' => 'text', 'value' => '字'],
                 ],
             ],
-        ], $result->document['children']);
+        ], $result->treeArray()['children']);
         // C2-A-159: ruby has no source spelling, so the writer's loss follows the importer's (C2-M-074).
         $this->assertSame(['import-structure-repaired', 'structure-unspellable'], $result->codes());
     }
@@ -302,7 +302,7 @@ final class ImportClausesTest extends TestCase
     public function testC2M049MathWithoutTexIsItsText(): void
     {
         $result = HtmlImporter::import('<p><math><mi>x</mi></math></p>');
-        $this->assertSame([self::para('x')], $result->document['children']);
+        $this->assertSame([self::para('x')], $result->treeArray()['children']);
         $this->assertSame(['import-element-mapped'], $result->codes());
     }
 
@@ -324,7 +324,7 @@ final class ImportClausesTest extends TestCase
             $this->markTestSkipped('libxml cuts the attribute name `data-ü` to `data-`, so the fallback keeps a key');
         }
         $result = HtmlImporter::import('<p data-ü="1">a</p>');
-        $this->assertSame([self::para('a')], $result->document['children']);
+        $this->assertSame([self::para('a')], $result->treeArray()['children']);
         $this->assertSame(['import-attribute-dropped'], $result->codes());
     }
 
@@ -332,7 +332,7 @@ final class ImportClausesTest extends TestCase
     {
         $result = HtmlImporter::import('<p>x<sup><a href="#fn1" role="doc-noteref">1</a></sup></p><section role="doc-endnotes"><ol>'
             . '<li id="fn1"><p>N <a href="#fnref1" role="doc-backlink">↩</a></p></li><li><p>M</p></li></ol></section>');
-        $children = $result->document['children'];
+        $children = $result->treeArray()['children'];
         $this->assertSame(['type' => 'footnote_ref', 'key' => '1', 'namespace' => 'footnote'], $children[0]['children'][1]);
         $this->assertSame(['type' => 'footnote', 'key' => '1', 'namespace' => 'footnote', 'children' => [self::para('N')]], $children[1]);
         $this->assertSame(['import-structure-repaired'], $result->codes());
@@ -353,21 +353,21 @@ final class ImportClausesTest extends TestCase
             ['rawHtml' => true],
         );
         $off = HtmlImporter::import('<video src="/v"></video><input type="text">');
-        $this->assertSame([], $off->document['children']);
+        $this->assertSame([], $off->treeArray()['children']);
         $this->assertSame(['import-element-dropped', 'import-element-dropped'], $off->codes());
     }
 
     public function testC2M069EmptyInlineNodeWithAttributesIsDroppedAndReported(): void
     {
         $result = HtmlImporter::import('<p>a<em class="c"></em></p>');
-        $this->assertSame([self::para('a')], $result->document['children']);
+        $this->assertSame([self::para('a')], $result->treeArray()['children']);
         $this->assertSame(['import-structure-repaired'], $result->codes());
     }
 
     public function testC2M070ListWithoutItemsIsDropped(): void
     {
         $result = HtmlImporter::import('<ul></ul><dl></dl>');
-        $this->assertSame([], $result->document['children']);
+        $this->assertSame([], $result->treeArray()['children']);
         $this->assertSame(['import-structure-repaired', 'import-structure-repaired'], $result->codes());
     }
 

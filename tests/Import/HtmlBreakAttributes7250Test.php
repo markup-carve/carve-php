@@ -155,7 +155,7 @@ final class HtmlBreakAttributes7250Test extends TestCase
      */
     private static function children(ImportResult $result): array
     {
-        $document = $result->document;
+        $document = $result->treeArray();
         self::assertIsArray($document);
 
         return $document['children'];
