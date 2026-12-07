@@ -49,4 +49,24 @@ final class WriterUnheldLeaf6832Test extends TestCase
 
         self::assertSame($expected, Carve::format($source));
     }
+
+    public function testOtherCodeSpanKeepsItsAuthoredFallback(): void
+    {
+        $source = "``a[\\`a]()a`\n\n= _[\\`a]()_ a`\n";
+        $expected = "``a[\\`a]()a`\n\n= _[\\`a]()_ a\\`\n";
+        $written = Carve::formatWithDiagnostics($source);
+
+        self::assertSame([], $written->diagnostics);
+        self::assertSame($expected, $written->source);
+    }
+
+    public function testLongAuthoredFallbackKeepsTheCorrectedHeading(): void
+    {
+        $source = str_repeat("[a *[a][]*[x]: /u\n", 122) . "\n= _[\\`a]()_ a`\n";
+        $expected = str_replace("_ a`\n", "_ a\\`\n", $source);
+        $written = Carve::formatWithDiagnostics($source);
+
+        self::assertSame([], $written->diagnostics);
+        self::assertSame($expected, $written->source);
+    }
 }

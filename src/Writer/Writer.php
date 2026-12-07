@@ -7716,7 +7716,10 @@ final class Writer
         $tree = TreeEncoder::decodedForWriter($parsed->tree);
         $parseDiagnostics = EntryOrder::sort($tree, $parseDiagnostics);
         $writeLayout = $layout ?? $parsed->layout;
-        if (str_contains($source, '\\`') && self::hasWrappedLinkTick($tree)) {
+        $tickPaths = str_contains($source, '\\`') ? self::wrappedLinkTickPaths($tree) : [];
+        $authoredLayout = null;
+        if ($tickPaths !== []) {
+            $authoredLayout = $writeLayout;
             unset($writeLayout['source']);
         }
         // The read-back parser may need the same memory as the initial parse.
@@ -7732,6 +7735,12 @@ final class Writer
         self::$parsedSource = $source;
         try {
             $written = self::writeWithDiagnostics($tree, $writeLayout, $options);
+            if ($authoredLayout !== null && self::onlyRefused($written)) {
+                $written = self::withAuthoredBlock($written, $tree, $authoredLayout, $options);
+            }
+            if ($authoredLayout !== null && $written->diagnostics !== []) {
+                $written = self::recoverWrappedLinkTick($written, $tree, $authoredLayout, $options, $tickPaths);
+            }
 
             return new WriteResult($written->source, [...$parseDiagnostics, ...$written->diagnostics]);
         } finally {
@@ -7744,10 +7753,13 @@ final class Writer
      * The authored source shortcut cannot see the code kind that the leaf's read-back round reports.
      *
      * @param array<mixed> $tree
+     *
+     * @return list<string>
      */
-    private static function hasWrappedLinkTick(array $tree): bool
+    private static function wrappedLinkTickPaths(array $tree): array
     {
-        foreach (self::leafPaths($tree, '') as $leaf) {
+        $paths = [];
+        foreach (self::leafPaths($tree, '') as $path => $leaf) {
             $inlines = $leaf['children'] ?? [];
             if (!is_array($inlines)) {
                 continue;
@@ -7765,12 +7777,48 @@ final class Writer
                 }
                 $mark = substr($before, -1);
                 if ($mark !== '' && str_contains('_*', $mark) && str_starts_with($after, $mark) && str_contains($after, '`')) {
-                    return true;
+                    $paths[] = $path;
                 }
             }
         }
 
-        return false;
+        return $paths;
+    }
+
+    /**
+     * Keep an authored fallback for other blocks while taking the corrected leaf from the kind rounds.
+     *
+     * @param \MarkupCarve\Carve\Writer\WriteResult $candidate
+     * @param array<mixed> $tree
+     * @param array<mixed> $layout
+     * @param array<string, mixed> $options
+     * @param list<string> $paths
+     */
+    private static function recoverWrappedLinkTick(
+        WriteResult $candidate,
+        array $tree,
+        array $layout,
+        array $options,
+        array $paths,
+    ): WriteResult {
+        $authored = self::writeWithDiagnostics($tree, $layout, $options);
+        if ($authored->diagnostics !== []) {
+            return $candidate;
+        }
+        $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
+        $from = self::blockSpans(Carve::parseWithLayout($candidate->source, $parseOptions)->layout);
+        $to = self::blockSpans(Carve::parseWithLayout($authored->source, $parseOptions)->layout);
+        $taken = [];
+        foreach ($paths as $path) {
+            if (!isset($from[$path], $to[$path])) {
+                return $candidate;
+            }
+            $taken[$path] = substr($candidate->source, $from[$path][0], $from[$path][1] - $from[$path][0]);
+        }
+        $trial = self::withBlocks($authored->source, $to, $taken);
+        $wanted = self::trimmedPrint($tree, $layout, $options);
+
+        return self::readsBack($trial, $wanted, $options) ? new WriteResult($trial, []) : $candidate;
     }
 
     /**
