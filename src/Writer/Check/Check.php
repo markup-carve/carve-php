@@ -111,6 +111,12 @@ final class Check
     public array $codeTrials = [];
 
     /**
+     * @var array<int, \MarkupCarve\Carve\Writer\Check\Escape> The code trials behind a node's closer, which close a
+     *   code span the parse opened in the node's content.
+     */
+    public array $codeClosers = [];
+
+    /**
      * @var array<int, \MarkupCarve\Carve\Writer\Check\Escape>
      */
     public array $closers = [];
@@ -144,6 +150,12 @@ final class Check
      * @var array<int, \MarkupCarve\Carve\Writer\Check\Escape>
      */
     public array $behind = [];
+
+    /**
+     * @var list<\MarkupCarve\Carve\Writer\Check\Escape>|null The escapes the round asked for before C2-W-088 added
+     *   every potential opener of the reported kinds; null where it added none.
+     */
+    public ?array $beforeKinds = null;
 
     /**
      * @var array<int, \MarkupCarve\Carve\Writer\Check\Escape>

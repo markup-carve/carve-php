@@ -393,24 +393,28 @@ final class TypeRatchet
             return [];
         }
         $decoded = json_decode((string)file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
-        $methods = is_array($decoded) ? ($decoded['public.static_methods'] ?? []) : [];
-        if (!is_array($methods)) {
-            throw new RuntimeException('Invalid type ratchet allowances');
-        }
-        $rise = 0;
-        foreach (array_keys($methods) as $name) {
-            if ($this->newPublicStatic($root, (string)$name, $baseRef)) {
-                $rise++;
+        $allowed = [];
+        foreach (['source.static_methods', 'public.static_methods'] as $scope) {
+            $methods = is_array($decoded) ? ($decoded[$scope] ?? []) : [];
+            if (!is_array($methods)) {
+                throw new RuntimeException('Invalid type ratchet allowances');
             }
+            $rise = 0;
+            foreach (array_keys($methods) as $name) {
+                if ($this->newAllowedStatic($root, (string)$name, $baseRef, $scope === 'public.static_methods')) {
+                    $rise++;
+                }
+            }
+            $allowed[$scope] = $rise;
         }
 
-        return ['public.static_methods' => $rise];
+        return $allowed;
     }
 
     /**
      * @throws \RuntimeException
      */
-    private function newPublicStatic(string $root, string $name, string $baseRef): bool
+    private function newAllowedStatic(string $root, string $name, string $baseRef, bool $public): bool
     {
         [$className, $method] = explode('::', $name, 2) + ['', ''];
         if (!class_exists($className) || !method_exists($className, $method)) {
@@ -418,8 +422,8 @@ final class TypeRatchet
         }
         $reflection = new ReflectionMethod($className, $method);
         $file = $reflection->getFileName();
-        if (!$reflection->isPublic() || !$reflection->isStatic() || $file === false) {
-            throw new RuntimeException("Type ratchet allowance is not a public static method: $name");
+        if (($public && !$reflection->isPublic()) || !$reflection->isStatic() || $file === false) {
+            throw new RuntimeException("Type ratchet allowance is not an eligible static method: $name");
         }
         $relative = substr($file, strlen($root) + 1);
         $base = (string)shell_exec('git -C ' . escapeshellarg($root) . ' show ' . escapeshellarg("$baseRef:$relative") . ' 2>/dev/null');

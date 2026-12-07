@@ -47,7 +47,14 @@ trait RoundRules1
         self::keepCodeTrial($check);
         self::dropLineDuplicates($check);
         if ($w->kindRounds) {
+            $beforeKinds = $check->escapes;
             self::escapeReportedKinds($w, $check, $group);
+            $added = array_slice($check->escapes, count($beforeKinds));
+            // C2-W-088 (carve-js#6360): a bulk backtick candidate keeps what the round asked for before the kinds; the
+            // closing run of a code span the parse holds is no reported opener.
+            $check->beforeKinds = Escape::allTicks($added)
+                ? array_values(array_filter($beforeKinds, static fn (Escape $escape): bool => !Check::has($check->codeClosers, $escape)))
+                : null;
         }
         Compare::extendChains($check);
         self::extendForms($w, $check, $group);

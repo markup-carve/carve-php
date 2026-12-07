@@ -15,4 +15,20 @@ final class Escape
     public function __construct(public readonly Node $node, public readonly int $at)
     {
     }
+
+    /**
+     * Whether `$escapes` holds escapes and each is of a backtick.
+     *
+     * @param array<\MarkupCarve\Carve\Writer\Check\Escape> $escapes
+     */
+    public static function allTicks(array $escapes): bool
+    {
+        foreach ($escapes as $escape) {
+            if (($escape->node->value ?? '')[$escape->at] !== '`') {
+                return false;
+            }
+        }
+
+        return $escapes !== [];
+    }
 }

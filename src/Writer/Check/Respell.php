@@ -106,7 +106,7 @@ final class Respell
                 $escape = $c->escapes[$at];
                 $attempt->escapes[] = $escape;
                 if (self::isTrial($c, $step, $escape)) {
-                    self::addTrial($c, $step, $escape);
+                    self::addTrial($c, $step, $escape, $e);
                 }
             }
             // A deferred escape can leave another opener for the next round.
@@ -197,7 +197,7 @@ final class Respell
     /**
      * Records the escape a step asked for as a trial, with what the round needs to know of it.
      */
-    private static function addTrial(Check $c, string $step, Escape $escape): void
+    private static function addTrial(Check $c, string $step, Escape $escape, Node $e): void
     {
         $c->trials[] = $escape;
         if ($step === 'contentStart') {
@@ -205,6 +205,10 @@ final class Respell
         }
         if (self::stopsCodeSpan($step, $escape)) {
             Check::add($c->codeTrials, $escape);
+            // C2-W-088: a run behind the node's closer closes a code span opened in the content; it opens none.
+            if ($step === 'escapeAcrossCloser' && !in_array($escape->node, Compare::textsBelow($e, true), true)) {
+                Check::add($c->codeClosers, $escape);
+            }
         }
     }
 
