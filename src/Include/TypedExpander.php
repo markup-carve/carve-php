@@ -549,7 +549,14 @@ final class TypedExpander
     ): TypedTreeSink {
         $positions = new TypedPositions($file->text, $delta, $file->id);
         $included = new TypedIncludedSource($abbreviations, $linkKeys, $origin, $positions, $scope, $standalone);
-        $sink = new TypedTreeSink($source, $this->positions, $this->headingIds, true, included: $included);
+        $sink = new TypedTreeSink(
+            $source,
+            $this->positions,
+            $this->headingIds,
+            true,
+            included: $included,
+            symbols: $this->options->symbols,
+        );
         (new BlockParser($sink))->parse($source, $fileStart);
 
         return $sink;

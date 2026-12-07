@@ -132,6 +132,25 @@ final class TypedRenderViewTest extends TestCase
         );
     }
 
+    /**
+     * C2-H-150, C2-B-208: render-time `symbols` decide the caption sequences, which a parse numbered with none.
+     */
+    public function testRenderSymbolsNumberCaptionsAgain(): void
+    {
+        $source = "| a |\n^ :foo: # One\n\n| b |\n^ :bar: # Two\n";
+        $options = Opts::of(['symbols' => ['foo' => 'bar', 'bar' => 'bar']]);
+        $doc = Carve::parse($source);
+
+        self::assertNull((new ReadonlyRenderView())->of($doc, $options, null));
+        self::assertSame(Engine::render(TypedSources::input($doc), $options ?? []), Carve::render($doc, $options));
+        self::assertSame(Engine::render($source, $options ?? []), Carve::render($source, $options));
+        self::assertSame(
+            TreeEncoder::renderViewJson(Engine::renderView($source, $options ?? []), $source),
+            Carve::renderView($source, $options)->json,
+        );
+        self::assertNotNull((new ReadonlyRenderView())->ofSource($source, $options, null));
+    }
+
     public function testAUseInAHeadingTakesTheEnginePath(): void
     {
         $doc = Carve::parse("# H {{ \$missing }}\n");

@@ -45,7 +45,7 @@ final class ReadonlyRenderView
     {
         $opts = $this->options($options, $host);
         $origin = TypedSources::origin($input);
-        if ($origin?->headingIds === null || $opts->headingIds !== $origin->headingIds || !$this->takes($opts)) {
+        if ($origin?->headingIds === null || $opts->headingIds !== $origin->headingIds || !$this->takes($opts) || $opts->symbols !== []) {
             return null;
         }
 
@@ -89,7 +89,7 @@ final class ReadonlyRenderView
             return false;
         }
 
-        return $opts->headingIds === $origin->headingIds && $opts->headingShift === 0 && $this->takes($opts)
+        return $opts->headingIds === $origin->headingIds && $opts->headingShift === 0 && $this->takes($opts) && $opts->symbols === []
             && !$this->tooLong($origin->source, $opts) && $this->resolved($input, $origin->source);
     }
 
