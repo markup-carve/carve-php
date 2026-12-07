@@ -146,8 +146,8 @@ final class Linter
     }
 
     /**
-     * The typed parse with positions and the source-layout record; a source the typed parse does not take goes through
-     * the engine parse, as `Carve::parseWithLayout()` does.
+     * The typed parse with positions and the source-layout record; options the typed parse does not take (extensions)
+     * go through the engine parse, as `Carve::parseWithLayout()` does.
      *
      * @param string $source
      * @param array<string, mixed> $options
@@ -156,7 +156,7 @@ final class Linter
     {
         $parseOptions = array_intersect_key($options, ['extensions' => true, 'headingIds' => true]);
         $parse = new TypedParse(Options::from($parseOptions, ['parse', 'resolve']));
-        if ($parse->takes($source)) {
+        if ($parse->takes()) {
             return $parse->withLayout($source);
         }
         $parsed = Engine::parseWithLayout($source, $parseOptions);
