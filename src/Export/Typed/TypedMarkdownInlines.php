@@ -102,12 +102,12 @@ final class TypedMarkdownInlines
     /**
      * The profile of the export, unless it admits everything.
      */
-    public ?TypedMarkdownProfile $profile = null;
+    public ?TypedExportProfile $profile = null;
 
     public function __construct(
         private TypedMarkdownRun $run,
         private TypedMarkdownLeaves $leaves,
-        private TypedMarkdownExporters $exporters,
+        private TypedExporters $exporters,
     ) {
         $this->nodes = $run->nodes;
         $this->underscores = new TypedMarkdownUnderscores($run->nodes);

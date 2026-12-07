@@ -15,24 +15,23 @@ use ReflectionFunction;
 use TypeError;
 
 /**
- * Exporter::extensionOutput() for the readonly Markdown export: a registered extension's Markdown exporter gets the
+ * Exporter::extensionOutput() for the readonly exports: a registered extension's exporter for the target gets the
  * readonly node and a host whose fallback is the core output (C2-X-036).
  *
  * @internal
  */
-final class TypedMarkdownExporters
+final class TypedExporters
 {
-    /**
-     * @var string
-     */
-    private const TARGET = 'markdown';
-
     /**
      * @var array<string, \MarkupCarve\Carve\Extension\ExtensionDefinition>
      */
     private array $definitions = [];
 
-    public function __construct(Options $o)
+    /**
+     * @param \MarkupCarve\Carve\Options $o
+     * @param string $target `markdown`, `plain` or `ansi`.
+     */
+    public function __construct(Options $o, private string $target)
     {
         foreach ($o->extensions as $definition) {
             $this->definitions[$definition->name] = $definition;
@@ -52,9 +51,9 @@ final class TypedMarkdownExporters
         if (!$this->has($node)) {
             return $fallback();
         }
-        $exporter = $this->typedSource($this->definitions[$node->name]->exporters[self::TARGET]) ?? throw new UnsupportedNode();
+        $exporter = $this->typedSource($this->definitions[$node->name]->exporters[$this->target]) ?? throw new UnsupportedNode();
 
-        return $this->call($exporter, $node, new ExportHost(self::TARGET, $fallback));
+        return $this->call($exporter, $node, new ExportHost($this->target, $fallback));
     }
 
     /**
@@ -88,6 +87,6 @@ final class TypedMarkdownExporters
     {
         $definition = $this->definitions[$node->name] ?? null;
 
-        return $definition !== null && $definition->version === $node->version && isset($definition->exporters[self::TARGET]);
+        return $definition !== null && $definition->version === $node->version && isset($definition->exporters[$this->target]);
     }
 }

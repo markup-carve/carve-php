@@ -67,7 +67,6 @@ use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeSlotOrder;
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Export\Markdown;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\Typed\TypedIncludeText;
@@ -75,12 +74,12 @@ use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Options;
 
 /**
- * Html\Profile for the Markdown export of a readonly document (C2-H-160 to C2-H-178): which blocks and inlines a
- * profile admits, and the plain text of what it degrades.
+ * Html\Profile for the exports of a readonly document (C2-H-160 to C2-H-178): which blocks and inlines a profile
+ * admits, and the plain text of what it degrades.
  *
  * @internal
  */
-final class TypedMarkdownProfile
+final class TypedExportProfile
 {
     /**
      * @var array<string, true>|null
@@ -117,9 +116,9 @@ final class TypedMarkdownProfile
         public readonly RenderProfile $name,
         private Options $o,
         Document $doc,
-        private TypedMarkdownLeaves $leaves,
+        private TypedXrefText $xrefs,
         private TypedMarkdownNodes $nodes,
-        private TypedMarkdownLosses $losses,
+        private TypedExportLosses $losses,
     ) {
         $spec = Tables::PROFILES[$name->value];
         if (isset($spec['allowed_block'])) {
@@ -183,32 +182,27 @@ final class TypedMarkdownProfile
     }
 
     /**
-     * Markdown::block() under the profile: the degraded paragraphs of a block it does not admit, nothing for a silent
-     * block, or null for a block the export writes.
+     * Text::block() and Markdown::block() under the profile: the lines of each degraded paragraph of a block it does
+     * not admit, no paragraph for a silent block, or null for a block the export writes.
+     *
+     * @return array<array<string>>|null
      */
-    public function block(Node $node): ?string
+    public function block(Node $node): ?array
     {
         if (!$this->allowsBlock($node)) {
             if (!$this->visible($node)) {
                 $this->reportSilent($node);
 
-                return '';
+                return [];
             }
             $this->degraded($node);
-            $paragraphs = [];
-            foreach ($this->degradedParagraphs($node) as $lines) {
-                $paragraphs[] = implode("\\\n", array_map(
-                    static fn (string $line): string => Markdown::paragraphText(Markdown::escapeText($line)),
-                    $lines,
-                ));
-            }
 
-            return $paragraphs === [] ? '' : implode("\n\n", $paragraphs) . "\n\n";
+            return $this->degradedParagraphs($node);
         }
         if ($node instanceof Paragraph && !$this->visible($node)) {
             $this->reportSilent($node);
 
-            return '';
+            return [];
         }
 
         return null;
@@ -359,7 +353,7 @@ final class TypedMarkdownProfile
             $node instanceof SmartPunctuation => $this->written->of([$node]),
             $node instanceof Autolink => $node->text ?? $node->href,
             $node instanceof Code, $node instanceof LiteralInline, $node instanceof Math, $node instanceof RawInline => $node->value,
-            $node instanceof Xref => $node->href === null ? '</#' . $node->key . '>' : $this->leaves->xrefText($node->key) ?? $node->key,
+            $node instanceof Xref => $node->href === null ? '</#' . $node->key . '>' : $this->xrefs->xrefText($node->key) ?? $node->key,
             $node instanceof InlineExtension => $this->childrenText($this->extensionView($node)),
             default => $this->childrenText($this->nodes->children($node) ?? []),
         };

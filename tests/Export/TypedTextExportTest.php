@@ -5,14 +5,24 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Export;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Export\AnsiExporter;
+use MarkupCarve\Carve\Export\CarveExportError;
+use MarkupCarve\Carve\Export\ExportHost;
 use MarkupCarve\Carve\Export\Exports;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Export\Typed\TypedExports;
 use MarkupCarve\Carve\Export\Typed\TypedTextExport;
+use MarkupCarve\Carve\Export\Typed\TypedTextTarget;
+use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Generated\Option\UrlPolicy;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options as EngineOptions;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -22,8 +32,7 @@ use Throwable;
 final class TypedTextExportTest extends TestCase
 {
     /**
-     * Every clause case and example the readonly export takes writes the bytes of the engine export, which records
-     * no loss for it.
+     * Every clause case and example writes the bytes and the losses of the engine export.
      */
     public function testCorpusInputsMatchTheEngineExport(): void
     {
@@ -37,18 +46,26 @@ final class TypedTextExportTest extends TestCase
             } catch (Throwable) {
                 continue;
             }
-            foreach (['plain', 'ansi'] as $target) {
-                $text = (new TypedTextExport(EngineOptions::from([]), $target === 'ansi'))->export($doc);
-                if ($text === null) {
-                    continue;
-                }
+            foreach (TypedTextTarget::cases() as $target) {
+                $typed = (new TypedExports())->text($doc, null, $target);
+                self::assertNotNull($typed, $target->value . ' ' . $id);
                 $taken++;
-                $engine = Exports::run($target, TypedSources::internal($doc), []);
-                self::assertSame($engine->output, $text, $target . ' ' . $id);
-                self::assertSame([], $engine->diagnostics, $target . ' ' . $id);
+                $engine = Exports::run($target->value, TypedSources::internal($doc), []);
+                self::assertSame($engine->output, $typed->output, $target->value . ' ' . $id);
+                self::assertEquals($engine->diagnostics, $typed->diagnostics, $target->value . ' ' . $id);
             }
         }
         self::assertGreaterThan(3000, $taken);
+    }
+
+    /**
+     * One run writes the document as the engine's Text does.
+     */
+    public function testOneRunWritesTheText(): void
+    {
+        $doc = Carve::parse("Some *strong* text.\n");
+
+        self::assertSame("Some strong text.\n", (new TypedTextExport(EngineOptions::from([]), TypedTextTarget::Plain))->export($doc));
     }
 
     /**
@@ -73,8 +90,8 @@ final class TypedTextExportTest extends TestCase
         $doc = Carve::parse($source);
         $selected = $options?->toSelectedArray() ?? [];
 
-        $plain = (new TypedExports())->text($doc, $options, false);
-        $ansi = (new TypedExports())->text($doc, $options, true);
+        $plain = (new TypedExports())->text($doc, $options, TypedTextTarget::Plain);
+        $ansi = (new TypedExports())->text($doc, $options, TypedTextTarget::Ansi);
 
         self::assertNotNull($plain);
         self::assertNotNull($ansi);
@@ -88,17 +105,34 @@ final class TypedTextExportTest extends TestCase
     }
 
     /**
-     * A node the export records a loss for, or an option it does not read, keeps the engine path, with its losses and
-     * errors.
+     * A node the export records a loss for is written with the loss, and an option the text exports do not read is
+     * refused, as the engine path does.
      */
-    public function testWhatTheReadonlyExportDoesNotWriteTakesTheEnginePath(): void
+    public function testLossesAndRefusedOptionsMatchTheEnginePath(): void
     {
         $raw = Carve::parse("```=html\n<b>x</b>\n```\n");
 
-        self::assertNull((new TypedExports())->text($raw, null, false));
+        $plain = (new TypedExports())->text($raw, null, TypedTextTarget::Plain);
+        self::assertNotNull($plain);
+        self::assertSame(['raw-format-dropped'], $plain->codes());
+        self::assertEquals(Exports::run('plain', TypedSources::internal($raw), [])->diagnostics, $plain->diagnostics);
         self::assertSame(['raw-format-dropped'], (new PlainTextExporter())->export($raw)->codes());
-        self::assertNull((new TypedExports())->text($raw, new Options(headingShift: 1), false));
-        self::assertNotNull((new TypedExports())->text($raw, null, true));
+        self::assertNotNull((new TypedExports())->text($raw, null, TypedTextTarget::Ansi));
+
+        $this->expectException(OptionError::class);
+        $this->expectExceptionMessage('option headingShift: not read by the plain export');
+        (new TypedExports())->text($raw, new Options(headingShift: 1), TypedTextTarget::Plain);
+    }
+
+    /**
+     * A tree of `decodeTree()` has no parse, and the engine path resolves it again.
+     */
+    public function testATreeWithoutAParseTakesTheEnginePath(): void
+    {
+        $doc = Carve::decodeTree(Carve::encodeTree(Carve::parse("Some text.\n")));
+
+        self::assertNull((new TypedExports())->text($doc, null, TypedTextTarget::Plain));
+        self::assertSame("Some text.\n", (new PlainTextExporter())->write($doc));
     }
 
     /**
@@ -109,10 +143,86 @@ final class TypedTextExportTest extends TestCase
         foreach (HeadingIds::cases() as $mode) {
             $doc = Carve::parse("# Héllo\n\nSee </#Hello> and [Héllo][].\n", new Options(headingIds: $mode));
 
-            $typed = (new TypedExports())->text($doc, null, false);
+            $typed = (new TypedExports())->text($doc, null, TypedTextTarget::Plain);
 
             self::assertNotNull($typed, $mode->value);
             self::assertSame(Exports::run('plain', TypedSources::internal($doc), [])->output, $typed->output, $mode->value);
         }
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Options|null}>
+     */
+    public static function engineCases(): array
+    {
+        $abbr = "The HTML spec and HTML again.\n\n*[HTML]: Hyper Text Markup Language\n\nA [SQL]{abbr=\"Structured\"} term.\n";
+        $mixed = "::: note \"A *strong* title\"\nBody `raw`{=html} and {>>a comment<<} here.\n:::\n\n"
+            . "| a |  |\n|---|---|\n| wide ||\n\n{{missing.crv}}\n\n[x](javascript:alert) and [y](https://e.com)\n";
+        $snippet = "{{> greet}}\n\n::: snippet greet\nHello *there*.\n:::\n";
+
+        return [
+            'abbreviations' => [$abbr, null],
+            'losses' => [$mixed, null],
+            'url policy and cap' => [$mixed, new Options(urlPolicy: new UrlPolicy(allow: ['https']), maxLosses: 1)],
+            'snippet' => [$snippet, null],
+            'article profile' => [$mixed, new Options(profile: RenderProfile::Article)],
+            'comment profile' => [$mixed . $abbr, new Options(profile: RenderProfile::Comment)],
+            'minimal profile' => [$mixed, new Options(profile: RenderProfile::Minimal)],
+        ];
+    }
+
+    #[DataProvider('engineCases')]
+    public function testOutputAndLossesMatchTheEnginePath(string $source, ?Options $options): void
+    {
+        $doc = Carve::parse($source);
+        foreach (TypedTextTarget::cases() as $target) {
+            $typed = (new TypedExports())->text($doc, $options, $target);
+            $engine = Exports::run($target->value, TypedSources::internal($doc), $options?->toSelectedArray() ?? []);
+
+            self::assertNotNull($typed);
+            self::assertSame($engine->output, $typed->output, $target->value);
+            self::assertEquals($engine->diagnostics, $typed->diagnostics, $target->value);
+            self::assertSame($engine->suppressedDiagnostics, $typed->suppressedDiagnostics, $target->value);
+        }
+    }
+
+    /**
+     * Under `strictLosses` a loss is the export error, with the losses of the engine path.
+     */
+    public function testStrictLossesThrowsTheExportError(): void
+    {
+        $doc = Carve::parse("Some `raw`{=html} text.\n");
+
+        try {
+            (new TypedExports())->text($doc, new Options(strictLosses: true), TypedTextTarget::Plain);
+            self::fail('no export error');
+        } catch (CarveExportError $error) {
+            self::assertSame(['raw-format-dropped'], array_map(static fn ($d): string => $d->code, $error->diagnostics));
+        }
+    }
+
+    /**
+     * A registered extension's plain and ANSI exporters get the readonly node and the core output as the fallback.
+     */
+    public function testAnExtensionExporterReadsTheReadonlyNode(): void
+    {
+        $transform = static function (Claim $claim): Node {
+            $node = new Node('inline_extension', []);
+            $node->f = ['name' => 'x.wiki', 'version' => '1', 'props' => [], 'slots' => [], 'fallback' => $claim->node->children ?? []];
+
+            return $node;
+        };
+        $definition = (new ExtensionDefinition('x.wiki', '1', matcher: ['form' => 'inline', 'name' => 'wiki'], transform: $transform))
+            ->withExporter('plain', static fn (InlineExtension $node, ExportHost $host): string => '[[' . $host->fallback() . ']]')
+            ->withExporter('ansi', static fn (InlineExtension $node, ExportHost $host): string => $host->target);
+        $options = new Options(extensions: [$definition]);
+        $doc = Carve::parse("See :wiki[the *page*].\n", $options);
+
+        self::assertSame("See [[the page]].\n", (new PlainTextExporter())->write($doc, $options));
+        self::assertSame("See ansi.\n", (new AnsiExporter(false))->write($doc, $options));
+        self::assertSame(
+            Exports::run('plain', TypedSources::internal($doc), ['extensions' => [$definition]])->output,
+            (new TypedExports())->text($doc, $options, TypedTextTarget::Plain)?->output,
+        );
     }
 }
