@@ -49,8 +49,13 @@ final class LineEndBlanks
     public static function trimmed(Node|array $tree, array $formats = [], array &$removed = []): Node|array
     {
         $removed = [];
+        $trimmed = (new self())->node($tree, '', $formats, $removed);
+        if (!is_array($trimmed)) {
+            return $trimmed ?? $tree;
+        }
 
-        return (new self())->node($tree, '', $formats, $removed) ?? $tree;
+        // The fields of a node are named, so this keeps every one of them.
+        return array_filter($trimmed, is_string(...), ARRAY_FILTER_USE_KEY);
     }
 
     /**
@@ -164,7 +169,7 @@ final class LineEndBlanks
         $holder = self::holdsLines($type);
         $any = false;
         foreach (is_array($node) ? $node : $this->read->fieldValues($node) as $key => $value) {
-            if ($value === [] || (!is_array($value) && !$value instanceof Node)) {
+            if (!is_string($key) || $value === [] || (!is_array($value) && !$value instanceof Node)) {
                 continue;
             }
             $slot = $path . '/' . $key;

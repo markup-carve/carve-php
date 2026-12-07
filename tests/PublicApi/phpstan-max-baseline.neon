@@ -1810,12 +1810,6 @@ parameters:
 			path: ../../src/Writer/Check/Unheld.php
 
 		-
-			message: '#^Method MarkupCarve\\Carve\\Writer\\LineEndBlanks\:\:trimmed\(\) should return array\<string, mixed\> but returns array\<mixed\>\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Writer/LineEndBlanks.php
-
-		-
 			message: '#^Binary operation "\<\<" between mixed and 32 results in an error\.$#'
 			identifier: binaryOp.invalid
 			count: 1
