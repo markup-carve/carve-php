@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 
@@ -26,23 +27,24 @@ trait RepairPlannerRules7
     private function contentConstruct(string $path, array $node): array
     {
         $children = is_array($node['children'] ?? null) ? array_values($node['children']) : [];
-        if ($children === [] || !in_array($node['type'] ?? '', self::INLINE_CONTAINERS, true)) {
+        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        if ($children === [] || $type === null || !in_array($type->value, self::INLINE_CONTAINERS, true)) {
             return [];
         }
-        $word = ['type' => 'text', 'value' => 'x'];
+        $word = ['type' => NodeType::Text, 'value' => 'x'];
         $flat = [];
         $kept = [];
         foreach ($children as $index => $child) {
-            $break = is_array($child) && ($child['type'] ?? '') === 'soft_break';
-            $flat[] = $break ? ['type' => 'text', 'value' => ' '] : $child;
+            $break = is_array($child) && ($child['type'] ?? null) === NodeType::SoftBreak;
+            $flat[] = $break ? ['type' => NodeType::Text, 'value' => ' '] : $child;
             if (!$break) {
                 $kept[$index] = true;
             }
         }
         $all = array_fill_keys(array_keys($children), true);
-        $first = is_array($children[0]) ? ($children[0]['type'] ?? '') : '';
+        $first = is_array($children[0]) ? ($children[0]['type'] ?? null) : null;
         $variants = [[[$word, ...$children], 1, $all], [[$word, ...$flat], 1, $kept]];
-        if ($first !== 'soft_break' && $first !== 'hard_break') {
+        if ($first !== NodeType::SoftBreak && $first !== NodeType::HardBreak) {
             array_unshift($variants, [$children, 0, $all]);
         }
         foreach ($variants as [$inlines, $shift, $mapped]) {
@@ -69,11 +71,15 @@ trait RepairPlannerRules7
     {
         $prefix = $path . '/children/';
         $inside = '/children/0/children/';
-        $probe = new self(['type' => 'document', 'children' => [['type' => 'paragraph', 'children' => $inlines]]], null, $this->options);
+        $probe = new self(
+            ['type' => NodeType::Document, 'children' => [['type' => NodeType::Paragraph, 'children' => $inlines]]],
+            null,
+            $this->options,
+        );
         $probe->parent = $this;
         $probe->kindRounds = false;
         $type = self::nodeAt($this->tree, $path)['type'] ?? null;
-        $probe->probed = is_string($type) ? $type : null;
+        $probe->probed = $type instanceof NodeType ? $type->value : null;
         $probe->escapes = self::moveEscapes($this->escapes, $prefix, $inside, $shift, $mapped);
         if (!$probe->rememberedRounds($inlines)) {
             return null;
@@ -317,7 +323,7 @@ trait RepairPlannerRules7
         if ($node === null) {
             return null;
         }
-        if (($node['type'] ?? '') === 'text') {
+        if (($node['type'] ?? null) === NodeType::Text) {
             return [$path, is_string($node['value'] ?? null) ? $node['value'] : ''];
         }
         foreach (array_reverse(is_array($node['children'] ?? null) ? $node['children'] : [], true) as $index => $child) {
@@ -365,7 +371,7 @@ trait RepairPlannerRules7
         $node = self::nodeAt($tree, $path);
         $value = $node['value'] ?? null;
 
-        return ($node['type'] ?? '') === 'text' && is_string($value) && $value !== ''
+        return ($node['type'] ?? null) === NodeType::Text && is_string($value) && $value !== ''
             && Text::isPunct($value[0]) && !isset($escapes[$path][0]) ? [$path, 0] : null;
     }
 
@@ -416,10 +422,11 @@ trait RepairPlannerRules7
      */
     private static function closer(array $node): string
     {
-        return match ($node['type'] ?? '') {
-            'superscript' => '^', 'subscript' => ',', 'emphasis' => '/', 'strong' => '*',
-            'underline' => '_', 'strike' => '~', 'highlight' => '=', 'insert' => '+', 'delete' => '-',
-            'link', 'span', 'inline_footnote', 'inline_extension' => ']',
+        return match ($node['type'] ?? null) {
+            NodeType::Superscript => '^', NodeType::Subscript => ',', NodeType::Emphasis => '/', NodeType::Strong => '*',
+            NodeType::Underline => '_', NodeType::Strike => '~', NodeType::Highlight => '=', NodeType::Insert => '+',
+            NodeType::Delete => '-',
+            NodeType::Link, NodeType::Span, NodeType::InlineFootnote, NodeType::InlineExtension => ']',
             default => '',
         };
     }
@@ -437,7 +444,7 @@ trait RepairPlannerRules7
         if ($mark === '') {
             return null;
         }
-        if (($node['type'] ?? '') === 'text') {
+        if (($node['type'] ?? null) === NodeType::Text) {
             $value = is_string($node['value'] ?? null) ? $node['value'] : '';
             for ($at = 0, $length = strlen($value); $at < $length; $at++) {
                 if ($value[$at] === $mark && !isset($escapes[$path][$at])) {
@@ -585,7 +592,7 @@ trait RepairPlannerRules7
         if (!$this->charge($source)) {
             return [];
         }
-        $read = TreeEncoder::decodedWithOffsets(Engine::parse($source, $this->parseOptions()), $source);
+        $read = TreeEncoder::decodedWithOffsets(Engine::parse($source, $this->parseOptions()), $source, kinds: true);
 
         return $this->probeOpeners($candidate, $read, $path, $end, $first, self::closer($node));
     }

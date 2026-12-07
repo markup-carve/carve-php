@@ -4,11 +4,28 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * @internal
  */
 trait BlocksRules1
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_CODE_BLOCK_BLOCK_EXTENSION = [NodeType::CodeBlock, NodeType::BlockExtension];
+
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_LIST_DEFINITION_LIST = [NodeType::ListNode, NodeType::DefinitionList];
+
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_LIST_FOOTNOTE_DEFINITION_LIST = [NodeType::ListNode, NodeType::Footnote, NodeType::DefinitionList];
+
     public function __construct(private State $w)
     {
         $this->inline = new Inline($w);
@@ -88,8 +105,8 @@ trait BlocksRules1
                 $next = $nodes[$at + 1] ?? null;
                 $this->markFenceBeforeComment($node, $path . '/' . $at, is_array($next) ? $next : null);
                 $written = count($this->w->lines);
-                $this->w->afterDescriptions = is_array($before) && ($before['type'] ?? '') === 'definition_list';
-                if (in_array($node['type'] ?? '', ['code_block', 'block_extension'], true) && self::hasCaption($node)) {
+                $this->w->afterDescriptions = is_array($before) && ($before['type'] ?? null) === NodeType::DefinitionList;
+                if (in_array($node['type'] ?? null, self::KINDS_CODE_BLOCK_BLOCK_EXTENSION, true) && self::hasCaption($node)) {
                     $at = $this->captionedCode($nodes, $at, $path, $prefix);
                 } else {
                     $this->sibling($node, $path, $at, $prefix);
@@ -123,7 +140,7 @@ trait BlocksRules1
                 continue;
             }
             $before = $node;
-            if (($node['type'] ?? '') !== 'comment') {
+            if (($node['type'] ?? null) !== NodeType::Comment) {
                 $list = $node;
             }
         }
@@ -178,7 +195,7 @@ trait BlocksRules1
      */
     private static function joinsGroup(?array $before, array $node): bool
     {
-        return ($node['type'] ?? '') === 'paragraph' && ($before['type'] ?? '') === 'definition_list';
+        return ($node['type'] ?? null) === NodeType::Paragraph && ($before['type'] ?? null) === NodeType::DefinitionList;
     }
 
     /**
@@ -258,7 +275,7 @@ trait BlocksRules1
             if (is_array($node) && $this->ownAttributes($node, $path . '/' . $current) !== '') {
                 return $marks + [$current => true];
             }
-            if (!in_array($container['type'] ?? '', ['list', 'definition_list'], true)) {
+            if (!in_array($container['type'] ?? null, self::KINDS_LIST_DEFINITION_LIST, true)) {
                 return [];
             }
             $marks[$current] = false;
@@ -354,7 +371,7 @@ trait BlocksRules1
      */
     private function ownAttributes(array $node, string $path): string
     {
-        return ($node['type'] ?? '') === 'list'
+        return ($node['type'] ?? null) === NodeType::ListNode
             ? $this->listAttributes($node, Lists::markers($node, $this->w, $path)[1])
             : BraceBlock::of($node);
     }
@@ -459,7 +476,7 @@ trait BlocksRules1
      */
     private static function isCommentLine(?array $node): bool
     {
-        return $node !== null && ($node['type'] ?? '') === 'comment' && ($node['form'] ?? '') !== 'block';
+        return $node !== null && ($node['type'] ?? null) === NodeType::Comment && ($node['form'] ?? '') !== 'block';
     }
 
     /**
@@ -473,13 +490,13 @@ trait BlocksRules1
      */
     private function blankLinesBetween(array $before, ?array $list, array $node, bool $nested, string $path): int
     {
-        if (($node['type'] ?? '') === 'comment') {
+        if (($node['type'] ?? null) === NodeType::Comment) {
             return $this->blankLinesBeforeComment($before, $node, $path);
         }
         if ($list !== null && Lists::sameKind($list, $node)) {
             return 3;
         }
-        if ($list !== null && ($node['type'] ?? null) === 'list' && self::adjacentOrdered($list, $node)) {
+        if ($list !== null && ($node['type'] ?? null) === NodeType::ListNode && self::adjacentOrdered($list, $node)) {
             // The next list's attribute line would be a lazy line of the open paragraph above it (C2-B-024).
             return $this->takesLineBelow($list)
                 && $this->listAttributes($node, Lists::markers($node, $this->w, $path)[1]) !== '' ? 1 : 0;
@@ -505,8 +522,8 @@ trait BlocksRules1
      */
     private function directBelowContainer(array $before, array $node, string $path): bool
     {
-        return in_array($before['type'] ?? '', ['list', 'footnote', 'definition_list'], true)
-            && ($node['type'] ?? '') === 'paragraph'
+        return in_array($before['type'] ?? null, self::KINDS_LIST_FOOTNOTE_DEFINITION_LIST, true)
+            && ($node['type'] ?? null) === NodeType::Paragraph
             && preg_match('#^/children/\d+$#', $path) === 1 && BraceBlock::of($node) === ''
             && $this->listEnd($before) === 'closed' && self::opensWithTypedLead($node);
     }
@@ -523,8 +540,8 @@ trait BlocksRules1
      */
     private function indentedAbove(array $before, array $node, string $path): bool
     {
-        return in_array($before['type'] ?? '', ['list', 'definition_list'], true)
-            && ($node['type'] ?? '') === 'paragraph'
+        return in_array($before['type'] ?? null, self::KINDS_LIST_DEFINITION_LIST, true)
+            && ($node['type'] ?? null) === NodeType::Paragraph
             && preg_match('#^/children/\d+$#', $path) === 1 && BraceBlock::of($node) === ''
             && $this->listEnd($before) === 'lazy' && self::opensWithTypedLead($node);
     }
@@ -541,20 +558,29 @@ trait BlocksRules1
      */
     private function listEnd(array $node): string
     {
-        $type = $node['type'] ?? '';
-        if (in_array($type, self::LIST_LIKE, true)) {
+        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        if ($type !== null && in_array($type, self::LIST_LIKE, true)) {
             $children = is_array($node['children'] ?? null) ? array_values($node['children']) : [];
             if ($children === []) {
-                return $type === 'block_quote' ? 'closed' : 'unknown';
+                return $type === NodeType::BlockQuote ? 'closed' : 'unknown';
             }
 
             return $this->containerEnd($type, $children);
         }
-        if ($type === 'paragraph' || ($type === 'comment' && ($node['form'] ?? '') === 'line')) {
+        if ($type === NodeType::Paragraph || ($type === NodeType::Comment && ($node['form'] ?? '') === 'line')) {
             return 'lazy';
         }
 
-        return in_array($type, ['code_block', 'raw_block', 'div', 'admonition', 'directive', 'line_block', 'table', 'heading'], true)
+        return in_array($type, [
+            NodeType::CodeBlock,
+            NodeType::RawBlock,
+            NodeType::Div,
+            NodeType::Admonition,
+            NodeType::Directive,
+            NodeType::LineBlock,
+            NodeType::Table,
+            NodeType::Heading,
+        ], true)
             ? 'closed' : 'unknown';
     }
 
@@ -562,19 +588,19 @@ trait BlocksRules1
      * `listEnd()` of a container with these children: the last block that is no comment line decides, unless a blank
      * line stands before or among the comment lines after it.
      *
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType $type
      * @param array<int, mixed> $children
      *
      * @return string
      */
-    private function containerEnd(string $type, array $children): string
+    private function containerEnd(NodeType $type, array $children): string
     {
         $last = count($children) - 1;
         while ($last >= 0 && is_array($children[$last]) && self::isCommentLine($children[$last])) {
             $last--;
         }
         if ($last < 0) {
-            return $type === 'list' ? 'lazy' : 'closed';
+            return $type === NodeType::ListNode ? 'lazy' : 'closed';
         }
         $count = count($children);
         for ($next = $last + 1; $next < $count; $next++) {

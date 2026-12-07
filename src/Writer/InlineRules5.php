@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -11,6 +12,11 @@ use MarkupCarve\Carve\Inline\Chars;
  */
 trait InlineRules5
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_MENTION_TAG = [NodeType::Mention, NodeType::Tag];
+
     /**
      * C2-W-125 case six: the glued backtick takes its backslash in every write of the rounds, their trials too
      * (carve-js `escapeGluedBacktick`). The trace records that its write placed this or a text prefix.
@@ -90,8 +96,9 @@ trait InlineRules5
         $prefix = '';
         // C2-W-125 case six: a name character behind a mention or a tag would lengthen its name.
         if (
-            is_array($before) && in_array($before['type'] ?? '', ['mention', 'tag'], true) && $value !== ''
-            && str_contains('_-.', $value[0]) && self::lengthens(self::str($before, $before['type'] === 'tag' ? 'name' : 'target'), $value)
+            is_array($before) && in_array($before['type'] ?? null, self::KINDS_MENTION_TAG, true) && $value !== ''
+            && str_contains('_-.', $value[0])
+                && self::lengthens(self::str($before, $before['type'] === NodeType::Tag ? 'name' : 'target'), $value)
         ) {
             $prefix = '\\' . $value[0];
             $value = substr($value, 1);
@@ -100,7 +107,7 @@ trait InlineRules5
             $c->lineStart = false;
         }
         // C2-I-117: `+-` needs its exact run, so a `+` or `-` behind it takes the backslash.
-        $plusMinus = is_array($before) && ($before['type'] ?? '') === 'smart_punctuation' && ($before['source'] ?? '') === '+-';
+        $plusMinus = is_array($before) && ($before['type'] ?? null) === NodeType::SmartPunctuation && ($before['source'] ?? '') === '+-';
         if ($plusMinus && $value !== '' && str_contains('+-', $value[0])) {
             $prefix .= '\\' . $value[0];
             $value = substr($value, 1);
@@ -129,12 +136,12 @@ trait InlineRules5
             return true;
         }
 
-        return match ($before['type'] ?? '') {
+        return match ($before['type'] ?? null) {
             // C2-I-066: the bracket of an inline extension is no link text, so no tail follows it.
-            'footnote_ref', 'inline_extension' => false,
+            NodeType::FootnoteRef, NodeType::InlineExtension => false,
             // Bare, a bracket inside the note pairs with its closer, and the tail makes a link of that pair.
-            'inline_footnote' => self::holds($before, '['),
-            'link', 'image' => !is_string($before['key'] ?? null) || ($before['refForm'] ?? 'full') === 'shortcut',
+            NodeType::InlineFootnote => self::holds($before, '['),
+            NodeType::Link, NodeType::Image => !is_string($before['key'] ?? null) || ($before['refForm'] ?? 'full') === 'shortcut',
             default => true,
         };
     }
@@ -192,7 +199,7 @@ trait InlineRules5
 
     /**
      * @param array<mixed> $node
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
@@ -200,22 +207,22 @@ trait InlineRules5
      *
      * @return string|null
      */
-    private function own(array $node, string $type, string $path, Context $c, int $next, mixed $before): ?string
+    private function own(array $node, ?NodeType $type, string $path, Context $c, int $next, mixed $before): ?string
     {
-        if ($type === 'ruby') {
+        if ($type === NodeType::Ruby) {
             return $this->ruby($node, $path, $c, $before);
         }
-        if ($type === 'soft_break') {
+        if ($type === NodeType::SoftBreak) {
             $c->runLog[] = new RunEntry($path, "\n", 1, [], '');
         }
-        if (isset(self::PAIRED[$type])) {
+        if ($type !== null && isset(self::PAIRED[$type->value])) {
             return $this->paired($node, $type, $path, $c, $next);
         }
-        if (isset(self::BRACED[$type])) {
-            return $this->braced($node, self::BRACED[$type], $path, $c);
+        if ($type !== null && isset(self::BRACED[$type->value])) {
+            return $this->braced($node, self::BRACED[$type->value], $path, $c);
         }
         // The most common node with content, ahead of the field spellings it is none of.
-        if ($type === 'link') {
+        if ($type === NodeType::Link) {
             return $this->link($node, $path, $c);
         }
 
@@ -226,59 +233,59 @@ trait InlineRules5
      * C2-W-116: the nodes whose one spelling is made of their fields.
      *
      * @param array<mixed> $node
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next First character written behind the node, -1 at the end of the content.
      *
      * @return string|null
      */
-    private function spelledFromFields(array $node, string $type, string $path, Context $c, int $next): ?string
+    private function spelledFromFields(array $node, ?NodeType $type, string $path, Context $c, int $next): ?string
     {
-        if ($type === 'soft_break' || $type === 'hard_break') {
+        if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
             $this->loseBreakInLine($type, $path, $c, $next);
         }
 
         return match ($type) {
-            'soft_break' => "\n",
-            'hard_break' => $c->bareBreaks && !$c->lineStart ? "\n" : "\\\n",
-            'footnote_ref' => $this->footnoteRef(self::str($node, 'key'), $path, $c),
-            'symbol' => $this->sigil($type, $path, $next, ':' . self::str($node, 'name') . ':'),
-            'tag' => $this->sigil($type, $path, $next, '#' . self::str($node, 'name')),
-            'non_breaking_space' => $this->noBreakSpace($path, $c, $next),
-            'smart_punctuation' => $this->smart($node, $path),
+            NodeType::SoftBreak => "\n",
+            NodeType::HardBreak => $c->bareBreaks && !$c->lineStart ? "\n" : "\\\n",
+            NodeType::FootnoteRef => $this->footnoteRef(self::str($node, 'key'), $path, $c),
+            NodeType::Symbol => $this->sigil(NodeType::Symbol, $path, $next, ':' . self::str($node, 'name') . ':'),
+            NodeType::Tag => $this->sigil(NodeType::Tag, $path, $next, '#' . self::str($node, 'name')),
+            NodeType::NonBreakingSpace => $this->noBreakSpace($path, $c, $next),
+            NodeType::SmartPunctuation => $this->smart($node, $path),
             // C2-W-116: the mark of a caption number (C2-B-150); its number is a resolution result.
-            'caption_number' => '#',
-            'mention' => $this->sigil($type, $path, $next, $this->mention($node, $path)),
-            'xref' => $this->xref($node, $path),
-            'abbreviation' => $this->abbreviation($node, $path),
+            NodeType::CaptionNumber => '#',
+            NodeType::Mention => $this->sigil(NodeType::Mention, $path, $next, $this->mention($node, $path)),
+            NodeType::Xref => $this->xref($node, $path),
+            NodeType::Abbreviation => $this->abbreviation($node, $path),
             default => self::atom($node),
         };
     }
 
     /**
      * @param array<mixed> $node
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
      *
      * @return string|null
      */
-    private function spelledWithContent(array $node, string $type, string $path, Context $c, int $next): ?string
+    private function spelledWithContent(array $node, ?NodeType $type, string $path, Context $c, int $next): ?string
     {
         return match ($type) {
-            'link' => $this->link($node, $path, $c),
-            'image' => $this->image($node, $path, $c),
-            'span' => $this->bracketed('[', $node, $path, $c),
-            'inline_footnote' => $this->bracketed('^[', $node, $path, $c),
-            'code' => $this->spanValue($node, $path, $c, ''),
-            'literal_inline' => $this->spanValue($node, $path, $c, '!'),
-            'math' => $this->spanValue($node, $path, $c, ($node['display'] ?? false) === true ? '$$' : '$'),
-            'raw_inline' => $this->spanValue($node, $path, $c, '') . '{=' . self::str($node, 'format') . '}',
-            'autolink' => $this->autolink($node, $path),
-            'comment' => $this->comment($node, $path, $c),
-            'critic_comment' => $this->criticComment($node, $path, $c),
+            NodeType::Link => $this->link($node, $path, $c),
+            NodeType::Image => $this->image($node, $path, $c),
+            NodeType::Span => $this->bracketed('[', $node, $path, $c),
+            NodeType::InlineFootnote => $this->bracketed('^[', $node, $path, $c),
+            NodeType::Code => $this->spanValue($node, $path, $c, ''),
+            NodeType::LiteralInline => $this->spanValue($node, $path, $c, '!'),
+            NodeType::Math => $this->spanValue($node, $path, $c, ($node['display'] ?? false) === true ? '$$' : '$'),
+            NodeType::RawInline => $this->spanValue($node, $path, $c, '') . '{=' . self::str($node, 'format') . '}',
+            NodeType::Autolink => $this->autolink($node, $path),
+            NodeType::Comment => $this->comment($node, $path, $c),
+            NodeType::CriticComment => $this->criticComment($node, $path, $c),
             default => $this->extensionOrCitation($node, $type, $path, $c, $next),
         };
     }
@@ -307,11 +314,12 @@ trait InlineRules5
             $c->last = 0;
             if (
                 $k === 0 && is_array($before) && is_array($base[0] ?? null)
-                && self::str($before, 'type') === self::str($base[0], 'type')
+                && ($before['type'] ?? null) instanceof NodeType
+                && $before['type'] === ($base[0]['type'] ?? null)
                 && ($before['children'] ?? []) !== []
-                && isset(self::PAIRED[self::str($before, 'type')])
+                && isset(self::PAIRED[$before['type']->value])
             ) {
-                $c->last = ord(self::PAIRED[self::str($before, 'type')]);
+                $c->last = ord(self::PAIRED[$before['type']->value]);
             }
             $out .= $this->content($base, $path . '/pairs/' . $k . '/base', $c, 0x28) . '(';
             $c->last = 0;
@@ -325,20 +333,20 @@ trait InlineRules5
 
     /**
      * @param array<mixed> $node
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
      *
      * @return string|null
      */
-    private function extensionOrCitation(array $node, string $type, string $path, Context $c, int $next): ?string
+    private function extensionOrCitation(array $node, ?NodeType $type, string $path, Context $c, int $next): ?string
     {
-        if ($type === 'inline_extension') {
+        if ($type === NodeType::InlineExtension) {
             return $this->extension($node, $path, $c, $next);
         }
 
-        return $type === 'citation_group' ? $this->citations($node, $path) : null;
+        return $type === NodeType::CitationGroup ? $this->citations($node, $path) : null;
     }
 
     /**
@@ -371,7 +379,7 @@ trait InlineRules5
      *
      * @param mixed $form
      * @param array<mixed> $children
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType $type
      * @param bool $inside
      * @param string $inner
      * @param array{int, int} $around The characters before and after the pair.
@@ -381,14 +389,14 @@ trait InlineRules5
     private function bareForm(
         mixed $form,
         array $children,
-        string $type,
+        NodeType $type,
         bool $inside,
         string $inner,
         array $around,
         string $path,
         Context $c,
     ): bool {
-        $mark = self::PAIRED[$type];
+        $mark = self::PAIRED[$type->value] ?? '';
         if (is_bool($form)) {
             if ($form) {
                 return false;
@@ -411,23 +419,23 @@ trait InlineRules5
      * C2-W-069, C2-W-070: emphasis and strong, bare where that reads back and braced otherwise.
      *
      * @param array<mixed> $node
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType $type
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
      *
      * @return string
      */
-    private function paired(array $node, string $type, string $path, Context $c, int $next): string
+    private function paired(array $node, NodeType $type, string $path, Context $c, int $next): string
     {
-        $mark = self::PAIRED[$type];
+        $mark = (string)self::bareMark($type->value);
         // The attached attribute block immediately follows this closer; the next sibling follows the block.
         if (isset($node['attrs']) && BraceBlock::of($node) !== '') {
             $next = 0x7B;
         }
         $children = is_array($node['children'] ?? null) ? $node['children'] : [];
         if ($children === []) {
-            $this->w->lose($path, $type, null);
+            $this->w->lose($path, $type->value, null);
 
             return '';
         }
@@ -436,12 +444,12 @@ trait InlineRules5
         $c->lineStart = false;
         $open = $c->open;
         $marks = $c->marks;
-        $c->open[$type] = ($c->open[$type] ?? 0) + 1;
+        $c->open[$type->value] = ($c->open[$type->value] ?? 0) + 1;
         $c->marks .= $mark;
         $spanTexts = $c->spanTexts;
         // Only the escape decisions read the facts, and a traced write spells its texts bare.
         if ($c->writerState?->repairTrace === null) {
-            $braced = isset($open[$type])
+            $braced = isset($open[$type->value])
                 || $this->bracedAlways($node, $prev, $next, $path . '/children', $this->bracedPaired, $c->bareBreaks);
             // A span not braced whatever its texts is written bare; where it still takes the braced form, the
             // read-back reports a closer its texts left bare (C2-W-069, C2-W-125).
@@ -454,7 +462,7 @@ trait InlineRules5
         $c->marks = $marks;
         $visibleInner = $this->w->repairTrace?->decode($inner)['source'] ?? $inner;
         $form = $node[self::BRACED_FORM] ?? null;
-        $bare = $this->bareForm($form, $children, $type, isset($open[$type]), $visibleInner, [$prev, $next], $path, $c);
+        $bare = $this->bareForm($form, $children, $type, isset($open[$type->value]), $visibleInner, [$prev, $next], $path, $c);
         if ($bare) {
             if ($this->w->plan !== null) {
                 $this->w->planForms[$path] = false;
@@ -493,7 +501,7 @@ trait InlineRules5
     ): void {
         $last = count($children) - 1;
         foreach ($children as $k => $child) {
-            if (is_array($child) && ($child['type'] ?? '') === 'text') {
+            if (is_array($child) && ($child['type'] ?? null) === NodeType::Text) {
                 $c->spanTexts[$path . '/' . $k] = [$mark, $k < $last, $k > 0, $braced, $next, array_slice($children, $k + 1)];
             }
         }

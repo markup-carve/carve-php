@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * Internal engine type.
  *
@@ -62,7 +64,7 @@ final class PlanReason
                 if (isset($plan->opaqueBlocks[$nodePath])) {
                     continue;
                 }
-                if (($node['type'] ?? null) === 'text' && !isset($plan->covered[$nodePath])) {
+                if (($node['type'] ?? null) === NodeType::Text && !isset($plan->covered[$nodePath])) {
                     return true;
                 }
                 foreach ($node as $slot => $value) {

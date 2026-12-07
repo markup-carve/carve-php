@@ -14,6 +14,11 @@ use MarkupCarve\Carve\Ast\NodeType;
 trait KindsRules2
 {
     /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_CODE_LITERAL_INLINE_MATH = [NodeType::Code, NodeType::LiteralInline, NodeType::Math];
+
+    /**
      * Where each text leaf of a group stands in its written source, as a byte offset, with the escapes it was written with.
      *
      * @param \MarkupCarve\Carve\Writer\Check\Check $check
@@ -80,7 +85,7 @@ trait KindsRules2
         $pending = $nodes;
         while (($node = array_pop($pending)) !== null) {
             if (
-                in_array($node->kind, [NodeType::Code, NodeType::LiteralInline, NodeType::Math], true)
+                in_array($node->kind, self::KINDS_CODE_LITERAL_INLINE_MATH, true)
                 && $node->start !== null
             ) {
                 $ranges[] = [$node->start, $node->end ?? $node->start];

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Writer\Kinds;
 
 /**
  * A node of a tree the comparison reads, as an object: the comparison keys what it asks for by node identity, as
@@ -66,6 +67,9 @@ final class Node
     public function __construct(public string $type, public string $path, public array $fields)
     {
         $this->kind = NodeType::tryFrom($type);
+        if (is_string($fields['type'] ?? null) && $this->kind !== null) {
+            $this->fields['type'] = $this->kind;
+        }
         $this->value = is_string($fields['value'] ?? null) ? $fields['value'] : null;
         $pos = TreeEncoder::offsets($fields['pos'] ?? null);
         if ($pos !== null) {
@@ -83,11 +87,17 @@ final class Node
      */
     public static function mirror(array $node, string $path = '', bool $reuseWrittenTree = false, bool $readback = false): self
     {
+        if (is_string($node['type'] ?? null)) {
+            $node = (new Kinds())->decoded($node);
+        }
         $fields = [];
         $slots = [];
         foreach ($node as $name => $field) {
             $name = (string)$name;
-            if (is_array($field) && !array_is_list($field) && is_string($field['type'] ?? null) && $name !== 'attrs') {
+            if (
+                is_array($field) && !array_is_list($field) && $name !== 'attrs'
+                && (($field['type'] ?? null) instanceof NodeType || is_string($field['type'] ?? null))
+            ) {
                 // A single node, as a caption: a slot of one, at the path of the field.
                 $childPath = $readback ? ($name === 'caption' ? "{$path}/caption" : '') : "{$path}/{$name}";
                 $slots[$name] = [self::mirror($field, $childPath, $reuseWrittenTree, $readback)];
@@ -107,7 +117,7 @@ final class Node
             }
             $fields[$name] = $field;
         }
-        $mirror = new self(is_string($node['type'] ?? null) ? $node['type'] : '', $path, $fields);
+        $mirror = new self(Kinds::name($node), $path, $fields);
         $mirror->slots = self::packedSlots($slots);
         if ($reuseWrittenTree) {
             $mirror->writtenTree = $node;
@@ -128,12 +138,15 @@ final class Node
      */
     public static function mirrorConsumed(array &$node, string $path = ''): self
     {
-        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+        $type = Kinds::name($node);
         $fields = [];
         $slots = [];
         foreach (array_keys($node) as $name) {
             $field = &$node[$name];
-            if (is_array($field) && !array_is_list($field) && is_string($field['type'] ?? null) && $name !== 'attrs') {
+            if (
+                is_array($field) && !array_is_list($field) && $name !== 'attrs'
+                && (($field['type'] ?? null) instanceof NodeType || is_string($field['type'] ?? null))
+            ) {
                 $childPath = $name === 'caption' ? "{$path}/caption" : '';
                 $slots[(string)$name] = [self::mirrorConsumed($field, $childPath)];
             } elseif (is_array($field) && self::isNodeList($field)) {
@@ -164,7 +177,7 @@ final class Node
      */
     public static function text(string $value): self
     {
-        return new self('text', '', ['type' => 'text', 'value' => $value]);
+        return new self(NodeType::Text->value, '', ['type' => NodeType::Text, 'value' => $value]);
     }
 
     /**
@@ -175,7 +188,7 @@ final class Node
      */
     public static function of(NodeType $type, array $children): self
     {
-        $node = new self($type->value, '', ['type' => $type->value]);
+        $node = new self($type->value, '', ['type' => $type]);
         $node->slots = self::packedSlots(['children' => $children]);
 
         return $node;
@@ -190,7 +203,7 @@ final class Node
             return false;
         }
         foreach ($field as $item) {
-            if (!is_array($item) || !is_string($item['type'] ?? null)) {
+            if (!is_array($item) || !(($item['type'] ?? null) instanceof NodeType || is_string($item['type'] ?? null))) {
                 return false;
             }
         }
@@ -293,7 +306,7 @@ final class Node
     {
         if ($this->readback) {
             $fields = $this->fields;
-            $fields['type'] = $this->type;
+            $fields['type'] = $this->kind ?? $this->type;
             if ($this->value !== null) {
                 $fields['value'] = $this->value;
             }

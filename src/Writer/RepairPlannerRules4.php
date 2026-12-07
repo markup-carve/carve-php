@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
 
@@ -12,6 +13,16 @@ use MarkupCarve\Carve\Block\LineShapes;
  */
 trait RepairPlannerRules4
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_SOFT_BREAK_HARD_BREAK = [NodeType::SoftBreak, NodeType::HardBreak];
+
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_LINK_SPAN_INLINE_EXTENSION = [NodeType::Link, NodeType::Span, NodeType::InlineExtension];
+
     /**
      * @param-out array{
      *     equal: bool,
@@ -171,14 +182,14 @@ trait RepairPlannerRules4
     {
         $children = self::childrenOf($node);
         $first = $children[0] ?? null;
-        $value = ($first['type'] ?? '') === 'text' && is_string($first['value'] ?? null) ? rtrim($first['value'], " \t") : '';
+        $value = ($first['type'] ?? null) === NodeType::Text && is_string($first['value'] ?? null) ? rtrim($first['value'], " \t") : '';
         if ($value !== '' && $value[0] === '{' && isset($children[1]) && !isset($this->escapes[$path . '/children/0'][0])) {
             // C2-I-028, C2-W-125 case one: lines that are all attribute blocks above line comments only move the
             // comment, so the first brace alone takes the backslash.
             if (Text::attributeLinesAboveComment($children)) {
                 return $this->addEscape($path . '/children/0', 0);
             }
-            $break = in_array($children[1]['type'] ?? '', ['soft_break', 'hard_break'], true);
+            $break = in_array($children[1]['type'] ?? null, self::KINDS_SOFT_BREAK_HARD_BREAK, true);
             if ($break && LineShapes::attributeLine($value, 0, strlen($value), new Attrs())) {
                 return $this->escapeLineBraces($children, $path);
             }
@@ -202,11 +213,11 @@ trait RepairPlannerRules4
         $added = false;
         $start = true;
         foreach ($children as $i => $child) {
-            $type = $child['type'] ?? '';
-            if ($start && $type === 'text' && str_starts_with(is_string($child['value'] ?? null) ? $child['value'] : '', '{')) {
+            $type = $child['type'] ?? null;
+            if ($start && $type === NodeType::Text && str_starts_with(is_string($child['value'] ?? null) ? $child['value'] : '', '{')) {
                 $added = $this->addEscape($path . '/children/' . $i, 0) || $added;
             }
-            $start = $type === 'soft_break' || $type === 'hard_break';
+            $start = $type === NodeType::SoftBreak || $type === NodeType::HardBreak;
         }
 
         return $added;
@@ -283,7 +294,8 @@ trait RepairPlannerRules4
             return $value[$at - 1] === '^' && !isset($this->escapes[$parent . $i][$at - 1]);
         }
         $before = $siblings[$i - 1] ?? null;
-        $prior = is_array($before) && ($before['type'] ?? '') === 'text' && is_string($before['value'] ?? null) ? $before['value'] : '';
+        $prior = is_array($before) && ($before['type'] ?? null) === NodeType::Text && is_string($before['value'] ?? null)
+            ? $before['value'] : '';
 
         return str_ends_with($prior, '^') && !isset($this->escapes[$parent . ($i - 1)][strlen($prior) - 1]);
     }
@@ -301,7 +313,7 @@ trait RepairPlannerRules4
     {
         foreach ($siblings as $k => $text) {
             $value = $text['value'] ?? null;
-            if ($k < $i || $k >= $last || ($text['type'] ?? '') !== 'text' || !is_string($value)) {
+            if ($k < $i || $k >= $last || ($text['type'] ?? null) !== NodeType::Text || !is_string($value)) {
                 continue;
             }
             for ($at = strpos($value, '^[', $k === $i ? $from : 0); $at !== false; $at = strpos($value, '^[', $at + 2)) {
@@ -328,12 +340,12 @@ trait RepairPlannerRules4
     {
         foreach ($siblings as $k => $node) {
             // A caret pair inside an inline footnote opens nothing (C2-I-089), so a note's content stays as it is.
-            if ($k <= $i || !in_array($node['type'] ?? '', ['link', 'span', 'inline_extension'], true)) {
+            if ($k <= $i || !in_array($node['type'] ?? null, self::KINDS_LINK_SPAN_INLINE_EXTENSION, true)) {
                 continue;
             }
             $depth = 0;
             foreach (self::childrenOf($node) as $j => $child) {
-                $value = ($child['type'] ?? '') === 'text' && is_string($child['value'] ?? null) ? $child['value'] : '';
+                $value = ($child['type'] ?? null) === NodeType::Text && is_string($child['value'] ?? null) ? $child['value'] : '';
                 $path = $parent . $k . '/children/' . $j;
                 $n = strlen($value);
                 for ($at = strcspn($value, '[]'); $at < $n; $at += 1 + strcspn($value, '[]', $at + 1)) {
@@ -368,7 +380,7 @@ trait RepairPlannerRules4
         $depth = 0;
         foreach ($siblings as $k => $text) {
             $value = $text['value'] ?? null;
-            if ($k < $i || ($text['type'] ?? '') !== 'text' || !is_string($value)) {
+            if ($k < $i || ($text['type'] ?? null) !== NodeType::Text || !is_string($value)) {
                 continue;
             }
             $escaped = $this->escapes[$parent . $k] ?? [];
@@ -436,7 +448,7 @@ trait RepairPlannerRules4
         $children = self::childrenOf($node);
         $prior = '';
         foreach ($children as $k => $child) {
-            $value = ($child['type'] ?? '') === 'text' && is_string($child['value'] ?? null) ? $child['value'] : null;
+            $value = ($child['type'] ?? null) === NodeType::Text && is_string($child['value'] ?? null) ? $child['value'] : null;
             if ($value !== null && (str_contains($value, '^[') || (str_ends_with($prior, '^') && str_starts_with($value, '[')))) {
                 // The first such text has the most siblings behind it.
                 return $k < self::lastCaretPair($children);
@@ -452,15 +464,15 @@ trait RepairPlannerRules4
      */
     private static function holdsCaretPair(array $node): bool
     {
-        $type = $node['type'] ?? '';
+        $type = $node['type'] ?? null;
         $first = self::childrenOf($node)[0] ?? null;
         if (
-            ($type === 'link' || $type === 'span') && is_array($first) && ($first['type'] ?? '') === 'text'
+            ($type === NodeType::Link || $type === NodeType::Span) && is_array($first) && ($first['type'] ?? null) === NodeType::Text
             && str_starts_with(is_string($first['value'] ?? null) ? $first['value'] : '', '^')
         ) {
             return true;
         }
-        if ($type === 'inline_footnote') {
+        if ($type === NodeType::InlineFootnote) {
             return false;
         }
         foreach (self::childrenOf($node) as $child) {
@@ -552,7 +564,7 @@ trait RepairPlannerRules4
             $closer = is_array($prior) ? self::closer($prior) : '';
             $value = is_array($text) && is_string($text['value'] ?? null) ? $text['value'] : '';
             if (
-                $closer !== '' && is_array($text) && ($text['type'] ?? '') === 'text'
+                $closer !== '' && is_array($text) && ($text['type'] ?? null) === NodeType::Text
                 && str_starts_with($value, $closer)
             ) {
                 $behind[$path][0] = true;

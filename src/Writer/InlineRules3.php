@@ -4,11 +4,33 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * @internal
  */
 trait InlineRules3
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE = [
+        NodeType::Code,
+        NodeType::Math,
+        NodeType::LiteralInline,
+        NodeType::RawInline,
+    ];
+
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_SPAN_RAW_INLINE_COMMENT_CRITIC_COMMENT = [
+        NodeType::Span,
+        NodeType::RawInline,
+        NodeType::Comment,
+        NodeType::CriticComment,
+    ];
+
     /**
      * @param array<mixed> $node
      *
@@ -16,18 +38,18 @@ trait InlineRules3
      */
     private function simpleSpanSpelling(array $node): ?string
     {
-        $type = self::str($node, 'type');
-        if (!in_array($type, ['code', 'math', 'literal_inline', 'raw_inline'], true)) {
+        $type = $node['type'] ?? null;
+        if (!in_array($type, self::KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE, true)) {
             return null;
         }
         $prefix = match ($type) {
-            'math' => ($node['display'] ?? false) === true ? '$$' : '$',
-            'literal_inline' => '!',
+            NodeType::Math => ($node['display'] ?? false) === true ? '$$' : '$',
+            NodeType::LiteralInline => '!',
             default => '',
         };
 
         return $prefix . $this->w->text->codeSpan(self::str($node, 'value'))
-            . ($type === 'raw_inline' ? '{=' . self::str($node, 'format') . '}' : '');
+            . ($type === NodeType::RawInline ? '{=' . self::str($node, 'format') . '}' : '');
     }
 
     /**
@@ -41,8 +63,8 @@ trait InlineRules3
         $prior = $nodes[$at - 2] ?? null;
         $break = $nodes[$at - 1] ?? null;
 
-        return is_array($break) && ($break['type'] ?? '') === 'soft_break'
-            && is_array($prior) && ($prior['type'] ?? '') === 'comment' && ($prior['form'] ?? '') === 'line';
+        return is_array($break) && ($break['type'] ?? null) === NodeType::SoftBreak
+            && is_array($prior) && ($prior['type'] ?? null) === NodeType::Comment && ($prior['form'] ?? '') === 'line';
     }
 
     /**
@@ -73,20 +95,24 @@ trait InlineRules3
     ): string {
         $node = (array)$nodes[$at];
         $following = $nodes[$at + 1] ?? null;
-        $followingType = is_array($following) && is_string($following['type'] ?? null) ? $following['type'] : '';
-        $c->beforeSoftBreak = $followingType === 'soft_break';
-        $c->beforeHardBreak = $followingType === 'hard_break';
+        $followingType = Kinds::of($following);
+        $c->beforeSoftBreak = $followingType === NodeType::SoftBreak;
+        $c->beforeHardBreak = $followingType === NodeType::HardBreak;
         $after = is_array($following) ? $first ?? self::first($following, $c) : $next;
         // C2-W-069, left to right: of two glued spans of one kind, the later one takes the braced form. An empty span
         // writes nothing, so nothing glues to it.
-        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
-        if ($type === 'text') {
+        $type = (($node['type'] ?? null) instanceof NodeType ? $node['type'] : null);
+        if ($type === NodeType::Text) {
             $c->lineTail = $this->followingLineTail($following);
         }
-        if (isset(self::PAIRED[$type]) && $followingType === $type && ($following['children'] ?? []) !== []) {
+        if (
+            isset(self::PAIRED[$type->value ?? '']) && $followingType === $type && is_array($following)
+            && ($following['children'] ?? []) !== []
+        ) {
             $after = 0x7B;
         }
-        $retry = $type === 'text' && isset(self::PAIRED[$followingType]) && str_ends_with(self::str($node, 'value'), '{');
+        $retry = $type === NodeType::Text && isset(self::PAIRED[$followingType->value ?? ''])
+            && str_ends_with(self::str($node, 'value'), '{');
         $snapshot = null;
         if ($retry) {
             // The replay never reads the run log; a shared one would be copied in full on the next append.
@@ -137,10 +163,10 @@ trait InlineRules3
      * more content, splits the line. The bare line ending is the nearest form (C2-W-117). A break before a soft break
      * leaves an empty line, which `BlankLines` reports.
      */
-    private function loseBreakInLine(string $type, string $path, Context $c, int $next): void
+    private function loseBreakInLine(NodeType $type, string $path, Context $c, int $next): void
     {
         if ($c->inLineBlock && !$c->inCell && $next !== -1 && !$c->beforeSoftBreak) {
-            $this->w->lose($path, $type, null);
+            $this->w->lose($path, $type->value, null);
         }
     }
 
@@ -199,7 +225,7 @@ trait InlineRules3
         if (!is_array($node)) {
             return null;
         }
-        if (($node['type'] ?? '') === 'text') {
+        if (($node['type'] ?? null) === NodeType::Text) {
             return self::str($node, 'value');
         }
 
@@ -215,7 +241,7 @@ trait InlineRules3
      */
     private static function isBracedComment(mixed $node): bool
     {
-        return is_array($node) && ($node['type'] ?? '') === 'comment' && ($node['form'] ?? '') === 'braced';
+        return is_array($node) && ($node['type'] ?? null) === NodeType::Comment && ($node['form'] ?? '') === 'braced';
     }
 
     /**
@@ -231,7 +257,7 @@ trait InlineRules3
             $k++;
         }
 
-        return is_array($nodes[$k] ?? null) && ($nodes[$k]['type'] ?? '') === 'text';
+        return is_array($nodes[$k] ?? null) && ($nodes[$k]['type'] ?? null) === NodeType::Text;
     }
 
     /**
@@ -263,7 +289,13 @@ trait InlineRules3
      * @param string $path
      * @param int $next The first character written behind the content.
      *
-     * @return array{flat: string, at: array<string, int>, types: array<int, string>, nodes: array<int, array<mixed>>, next: int}|null
+     * @return array{
+     *     flat: string,
+     *     at: array<string, int>,
+     *     types: array<int, \MarkupCarve\Carve\Ast\NodeType|null>,
+     *     nodes: array<int, array<mixed>>,
+     *     next: int
+     * }|null
      */
     private static function siblingFlat(array $nodes, string $path, int $next): ?array
     {
@@ -271,7 +303,7 @@ trait InlineRules3
         $marks = false;
         foreach ($nodes as $node) {
             if (
-                is_array($node) && ($node['type'] ?? null) === 'text' && is_string($node['value'] ?? null)
+                is_array($node) && ($node['type'] ?? null) === NodeType::Text && is_string($node['value'] ?? null)
                 && strpbrk($node['value'], '/*') !== false
             ) {
                 $marks = true;
@@ -288,13 +320,13 @@ trait InlineRules3
         $held = [];
         $marks = false;
         foreach ($nodes as $k => $node) {
-            $type = is_array($node) ? self::str($node, 'type') : '';
-            if ($type === 'text') {
-                $value = self::str($node, 'value');
+            $type = is_array($node) && ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+            if ($type === NodeType::Text) {
+                $value = self::str((array)$node, 'value');
                 $marks = $marks || strpbrk($value, '/*') !== false;
                 $at[$path . '/' . $k] = strlen($flat);
                 $flat .= $value;
-            } elseif ($type === 'soft_break' || $type === 'hard_break') {
+            } elseif ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
                 $flat .= "\n";
             } else {
                 $types[strlen($flat)] = $type;
@@ -340,11 +372,11 @@ trait InlineRules3
     private static function flatten(array $nodes, string $path, Context $c): void
     {
         foreach ($nodes as $at => $node) {
-            $type = is_array($node) ? self::str($node, 'type') : '';
-            if ($type === 'text') {
+            $type = is_array($node) && ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+            if ($type === NodeType::Text) {
                 $c->flatAt[$path . '/' . $at] = strlen((string)$c->flat);
-                $c->flat .= self::str($node, 'value');
-            } elseif ($type === 'soft_break' || $type === 'hard_break') {
+                $c->flat .= self::str((array)$node, 'value');
+            } elseif ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
                 $c->flat .= "\n";
             } else {
                 $c->flatTypes[strlen((string)$c->flat)] = $type;
@@ -358,7 +390,8 @@ trait InlineRules3
                     $c->flatNodes[$offset] = $node;
                 }
                 $c->flatBraces[$offset] = $atom === null && (!is_array($node) || isset($node['attrs'])
-                    || in_array($type, ['span', 'raw_inline', 'comment', 'critic_comment'], true) || !isset(self::FIRST[$type]));
+                    || in_array($type, self::KINDS_SPAN_RAW_INLINE_COMMENT_CRITIC_COMMENT, true)
+                    || !isset(self::FIRST[$type->value ?? '']));
                 $c->flat .= "\0";
             }
         }
@@ -417,11 +450,12 @@ trait InlineRules3
      */
     public static function openText(array $node, string $mark): string
     {
-        $type = self::str($node, 'type');
-        if ($type === 'text') {
+        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        if ($type === NodeType::Text) {
             return self::str($node, 'value') . "\0";
         }
-        if (in_array($type, self::BARRIERS, true) || (self::BRACED[$type] ?? self::PAIRED[$type] ?? '') === $mark) {
+        $name = $type->value ?? '';
+        if (in_array($type, self::BARRIERS, true) || (self::BRACED[$name] ?? self::PAIRED[$name] ?? '') === $mark) {
             return '';
         }
         $out = '';
@@ -463,8 +497,8 @@ trait InlineRules3
      */
     private static function spellsBareMark(array $node, string $mark): bool
     {
-        $type = self::str($node, 'type');
-        if ((self::PAIRED[$type] ?? '') === $mark) {
+        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        if ((self::PAIRED[$type->value ?? ''] ?? '') === $mark) {
             return true;
         }
         if (in_array($type, self::BARRIERS, true)) {
@@ -531,9 +565,9 @@ trait InlineRules3
         $value = '';
         $end = $at;
         $last = [];
-        for ($span = $nodes[$end] ?? null; is_array($span) && ($span['type'] ?? '') === 'code'; $span = $nodes[$end] ?? null) {
+        for ($span = $nodes[$end] ?? null; is_array($span) && ($span['type'] ?? null) === NodeType::Code; $span = $nodes[$end] ?? null) {
             if ($end > $at) {
-                $this->w->lose($path . '/' . $end, 'code', null);
+                $this->w->lose($path . '/' . $end, NodeType::Code->value, null);
             }
             $value .= self::str($span, 'value');
             $last = $span;

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use LogicException;
+use MarkupCarve\Carve\Ast\NodeType;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -294,7 +295,7 @@ trait WriteKindAndLegacyChecks
         if (
             $parsed !== null && $this->simpleBracedSource($parsed) && $result->diagnostics === []
             && is_array($children) && count($children) === 1
-            && is_array($children[0]) && ($children[0]['type'] ?? null) === 'paragraph'
+            && is_array($children[0]) && ($children[0]['type'] ?? null) === NodeType::Paragraph
             && $this->onlyAddedBraceEscapes($parsed, $result->source)
         ) {
             // The local planner added only backslashes to text braces before braced-only marks. Bare ^ and ,

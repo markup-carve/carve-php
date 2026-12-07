@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -35,9 +36,12 @@ trait WriteAuthoredReferences
         array $options = [],
         bool $readsSupplied = true,
     ): WriteResult {
+        if (is_string($tree['type'] ?? null)) {
+            $tree = (new Kinds())->tree($tree);
+        }
         // A minimal empty document has no nodes or root fields to audit, and needs only C2-W-022's final line feed.
         if (
-            $layout === null && $options === [] && count($tree) === 3 && ($tree['type'] ?? null) === 'document'
+            $layout === null && $options === [] && count($tree) === 3 && ($tree['type'] ?? null) === NodeType::Document
             && ($tree['astVersion'] ?? null) === '2.0' && ($tree['children'] ?? null) === []
         ) {
             return new WriteResult("\n", []);
@@ -152,7 +156,7 @@ trait WriteAuthoredReferences
      */
     private function withFinalLineFeed(array $tree, WriteResult $written): WriteResult
     {
-        return ($tree['type'] ?? null) === 'document' && $written->source === ''
+        return ($tree['type'] ?? null) === NodeType::Document && $written->source === ''
             ? new WriteResult("\n", $written->diagnostics) : $written;
     }
 
@@ -204,7 +208,7 @@ trait WriteAuthoredReferences
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
         $parsed = Engine::parseWithLayout($written->source, $parseOptions);
         // The offsets give the line prefixes the written blocks spell; equality ignores them.
-        $read = TreeEncoder::decodedWithOffsets($parsed->tree, $written->source);
+        $read = TreeEncoder::decodedWithOffsets($parsed->tree, $written->source, kinds: true);
         $from = $this->blockSpans($layout);
         $to = $this->blockSpans($parsed->layout);
         $print = $this->trimmedPrint($tree, $layout, $options);
@@ -475,7 +479,7 @@ trait WriteAuthoredReferences
                 continue;
             }
             $type = $node['type'] ?? null;
-            if ($type === 'soft_break' || $type === 'hard_break') {
+            if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
                 $breaks[] = $node;
             }
             foreach (is_array($node['children'] ?? null) ? $this->lineBreaks($node['children']) : [] as $below) {
@@ -546,7 +550,7 @@ trait WriteAuthoredReferences
                 continue;
             }
             $at = $path . '/children/' . $k;
-            if (is_string($child['type'] ?? null) && isset(TreeNode::INLINE_PARENTS[$child['type']])) {
+            if (($child['type'] ?? null) instanceof NodeType && isset(TreeNode::INLINE_PARENTS[$child['type']->value])) {
                 $leaves[$at] = $child;
             } else {
                 $leaves += $this->leafPaths($child, $at);
@@ -613,11 +617,11 @@ trait WriteAuthoredReferences
                 if ($node === null) {
                     break;
                 }
-                $inCell = $inCell || ($node['type'] ?? null) === 'table_cell';
+                $inCell = $inCell || ($node['type'] ?? null) === NodeType::TableCell;
             }
             $type = $node['type'] ?? null;
-            if (($type === 'link' || $type === 'image') && isset($node['key'])) {
-                $texts[$path] = [Inline::verbatimReference($raw, $inCell), $type === 'image'];
+            if (($type === NodeType::Link || $type === NodeType::Image) && isset($node['key'])) {
+                $texts[$path] = [Inline::verbatimReference($raw, $inCell), $type === NodeType::Image];
             }
         }
 

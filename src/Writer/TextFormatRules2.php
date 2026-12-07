@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Lint\PairRanges;
 
@@ -182,7 +183,7 @@ trait TextFormatRules2
         $type = $node['type'] ?? null;
         $value = $node['value'] ?? null;
         $verbatim = in_array($type, self::TICK_ATOMS, true);
-        if ($type === 'text' || $verbatim) {
+        if ($type === NodeType::Text || $verbatim) {
             $source = !$verbatim ? (is_string($value) ? $value : '') : Inline::codeSpan(is_string($value) ? $value : '`');
             if (preg_match_all('/`+/', $source, $matches)) {
                 foreach ($matches[0] as $run) {
@@ -284,7 +285,7 @@ trait TextFormatRules2
     {
         foreach ($c->flatNodes as $node) {
             $type = $node['type'] ?? null;
-            if (is_string($type) && !isset(self::WHOLE[$type]) && Inline::holds($node, '`')) {
+            if ($type instanceof NodeType && !isset(self::WHOLE[$type->value]) && Inline::holds($node, '`')) {
                 return true;
             }
         }
@@ -363,12 +364,12 @@ trait TextFormatRules2
                 foreach ([...$list, null] as $at => $child) {
                     $type = is_array($child) ? ($child['type'] ?? null) : null;
                     $childPath = $path . '/' . $key . '/' . $at;
-                    if ($type === 'text' && is_string($child['value'] ?? null)) {
+                    if ($type === NodeType::Text && is_string($child['value'] ?? null)) {
                         $run[] = self::spelledEntry($childPath, $child['value'], $escapes[$childPath] ?? []);
 
                         continue;
                     }
-                    if ($type === 'soft_break') {
+                    if ($type === NodeType::SoftBreak) {
                         $run[] = new RunEntry($childPath, "\n", 1, [], '');
 
                         continue;

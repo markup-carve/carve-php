@@ -565,7 +565,7 @@ trait CompareRules5
         $inlines = $read?->kind === NodeType::Paragraph ? array_map(static fn (Node $n): array => $n->toArray(), $read->children()) : [];
         $first = $inlines[0] ?? null;
         $value = is_string($first['value'] ?? null) ? $first['value'] : '';
-        if (($first['type'] ?? null) !== 'text' || !str_starts_with($value, self::LEAD)) {
+        if (($first['type'] ?? null) !== NodeType::Text || !str_starts_with($value, self::LEAD)) {
             return [$node->toArray()];
         }
         if ($value === self::LEAD) {

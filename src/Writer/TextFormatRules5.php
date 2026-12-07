@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\IncludeShape;
 use MarkupCarve\Carve\Block\LineShapes;
@@ -16,6 +17,16 @@ use MarkupCarve\Carve\Node;
  */
 trait TextFormatRules5
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_IMAGE_COMMENT_SOFT_BREAK_HARD_BREAK = [
+        NodeType::Image,
+        NodeType::Comment,
+        NodeType::SoftBreak,
+        NodeType::HardBreak,
+    ];
+
     /**
      * C2-W-146: `unattached-caption` reads a line without its line comment, so a comment alone behind the caret and its
      * blanks is no content the rule reports (carve-js#5201).
@@ -30,7 +41,7 @@ trait TextFormatRules5
             return false;
         }
         $at = $c->here + 1 + strspn($c->flat, " \t", $c->here + 1);
-        $node = ($c->flat[$at] ?? '') === "\0" && ($c->flatTypes[$at] ?? '') === 'comment' ? $c->flatNodes[$at] ?? null : null;
+        $node = ($c->flat[$at] ?? '') === "\0" && ($c->flatTypes[$at] ?? null) === NodeType::Comment ? $c->flatNodes[$at] ?? null : null;
 
         return is_array($node) && ($node['form'] ?? null) === 'line';
     }
@@ -171,7 +182,7 @@ trait TextFormatRules5
         if ($node === null) {
             return null;
         }
-        $spelled = self::nodeSpelling($node, $c->flatTypes[$i] ?? '', $c->flatFirst[$i] ?? -1);
+        $spelled = self::nodeSpelling($node, $c->flatTypes[$i] ?? null, $c->flatFirst[$i] ?? -1);
 
         // The brace block follows the node's spelling on its line.
         return $spelled === null || !isset($node['attrs']) ? $spelled : $spelled . BraceBlock::of($node);
@@ -181,27 +192,27 @@ trait TextFormatRules5
      * The spelling of a node on its line without its brace block, as `nodeOnLine()` reads it.
      *
      * @param array<mixed> $node
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param int $first
      *
      * @return string|null
      */
-    protected static function nodeSpelling(array $node, string $type, int $first): ?string
+    protected static function nodeSpelling(array $node, ?NodeType $type, int $first): ?string
     {
-        if (in_array($type, self::TICK_ATOMS, true)) {
-            return $type === 'raw_inline' ? null : self::verbatimSpelling($node, $type);
+        if ($type !== null && in_array($type, self::TICK_ATOMS, true)) {
+            return $type === NodeType::RawInline ? null : self::verbatimSpelling($node, $type);
         }
         if ($first <= 0 || $first >= 0x80) {
             return null;
         }
         // C2-B-166: a line comment ends its line, and a row line keeps it as the row's comment.
-        if ($type === 'comment' && ($node['form'] ?? '') === 'line') {
+        if ($type === NodeType::Comment && ($node['form'] ?? '') === 'line') {
             // As Inline::comment() writes it: trailing blanks dropped, line feeds as spaces.
             $value = is_string($node['value'] ?? null) ? str_replace("\n", ' ', rtrim($node['value'], " \t")) : '';
 
             return ' %%' . ($value !== '' ? ' ' . $value : '') . "\n";
         }
-        if (Inline::spanMark($type) !== null) {
+        if (Inline::spanMark($type->value ?? '') !== null) {
             $inner = self::spanText(array_diff_key($node, ['attrs' => true]));
             if ($inner !== null) {
                 return chr($first) . $inner . 'x';
@@ -227,8 +238,8 @@ trait TextFormatRules5
      */
     protected static function tickOnLine(array $node): ?bool
     {
-        $type = $node['type'] ?? '';
-        if ($type === 'soft_break' || $type === 'hard_break') {
+        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
             return null;
         }
         if (in_array($type, self::TICK_ATOMS, true)) {
@@ -288,11 +299,11 @@ trait TextFormatRules5
      * The spelling of a code span, math or literal node; null for a raw node, whose format follows the span.
      *
      * @param array<mixed> $node
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType $type
      *
      * @return string|null
      */
-    protected static function verbatimSpelling(array $node, string $type): ?string
+    protected static function verbatimSpelling(array $node, NodeType $type): ?string
     {
         $code = $node['value'] ?? null;
         if (!is_string($code)) {
@@ -301,10 +312,10 @@ trait TextFormatRules5
         $format = $node['format'] ?? null;
 
         return match ($type) {
-            'math' => (($node['display'] ?? false) === true ? '$$' : '$'),
-            'literal_inline' => '!',
+            NodeType::Math => (($node['display'] ?? false) === true ? '$$' : '$'),
+            NodeType::LiteralInline => '!',
             default => '',
-        } . Inline::codeSpan($code) . ($type === 'raw_inline' && is_string($format) ? '{=' . $format . '}' : '');
+        } . Inline::codeSpan($code) . ($type === NodeType::RawInline && is_string($format) ? '{=' . $format . '}' : '');
     }
 
     /**
@@ -366,10 +377,10 @@ trait TextFormatRules5
             if ($ch === ' ' || $ch === "\t" || $ch === "\n") {
                 continue;
             }
-            $type = $ch === "\0" ? $c->flatTypes[$k] ?? '' : '';
-            $display = $type === 'math'
+            $type = $ch === "\0" ? $c->flatTypes[$k] ?? null : null;
+            $display = $type === NodeType::Math
                 && (($c->flatNodes[$k]['display'] ?? false) === true || str_starts_with($c->flatAtoms[$k] ?? '', '$$'));
-            if (!$display && !in_array($type, ['image', 'comment', 'soft_break', 'hard_break'], true)) {
+            if (!$display && !in_array($type, self::KINDS_IMAGE_COMMENT_SOFT_BREAK_HARD_BREAK, true)) {
                 return false;
             }
         }
@@ -399,17 +410,17 @@ trait TextFormatRules5
         $count = count($nodes);
         for ($at = 0; $at < $count; $at++) {
             $node = $nodes[$at];
-            $type = is_array($node) ? ($node['type'] ?? '') : '';
-            if ($type === 'text' && is_string($node['value'] ?? null)) {
+            $type = is_array($node) ? ($node['type'] ?? null) : null;
+            if ($type === NodeType::Text && is_string($node['value'] ?? null)) {
                 $line .= $node['value'];
-            } elseif ($type === 'soft_break' || $type === 'hard_break') {
+            } elseif ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
                 $text = rtrim($line, " \t");
                 if ($text === '' || $text[0] !== '{' || !LineShapes::attributeLine($text, 0, strlen($text), new Attrs())) {
                     return false;
                 }
                 $lines++;
                 $line = '';
-            } elseif ($type === 'comment' && ($node['form'] ?? '') === 'line' && $line === '' && $lines > 0) {
+            } elseif ($type === NodeType::Comment && ($node['form'] ?? '') === 'line' && $line === '' && $lines > 0) {
                 return self::onlyLineComments($nodes, $at);
             } else {
                 return false;
@@ -430,10 +441,10 @@ trait TextFormatRules5
         $count = count($nodes);
         for ($start = true; $at < $count; $at++) {
             $node = $nodes[$at];
-            $type = is_array($node) ? ($node['type'] ?? '') : '';
-            if ($type === 'soft_break' || $type === 'hard_break') {
+            $type = is_array($node) ? ($node['type'] ?? null) : null;
+            if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
                 $start = true;
-            } elseif ($start && $type === 'comment' && ($node['form'] ?? '') === 'line') {
+            } elseif ($start && $type === NodeType::Comment && ($node['form'] ?? '') === 'line') {
                 $start = false;
             } else {
                 return false;

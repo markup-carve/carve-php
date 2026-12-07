@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * @internal
  */
@@ -278,13 +280,13 @@ trait TableWriterRules1
     {
         $bodies = array_values(array_filter(
             is_array($node['children'] ?? null) ? $node['children'] : [],
-            static fn (mixed $group): bool => is_array($group) && ($group['type'] ?? '') === 'table_body',
+            static fn (mixed $group): bool => is_array($group) && ($group['type'] ?? null) === NodeType::TableBody,
         ));
         $facts = [];
         foreach ($bodies as $body) {
             $rows = array_values(array_filter(
                 is_array($body['children'] ?? null) ? $body['children'] : [],
-                static fn (mixed $row): bool => is_array($row) && ($row['type'] ?? '') === 'table_row',
+                static fn (mixed $row): bool => is_array($row) && ($row['type'] ?? null) === NodeType::TableRow,
             ));
             $headers = self::leadingHeaderRows($rows);
             $facts[] = [
@@ -305,12 +307,12 @@ trait TableWriterRules1
     {
         $count = 0;
         foreach ($rows as $row) {
-            if (!is_array($row) || ($row['type'] ?? '') !== 'table_row') {
+            if (!is_array($row) || ($row['type'] ?? null) !== NodeType::TableRow) {
                 continue;
             }
             $cells = array_values(array_filter(
                 is_array($row['children'] ?? null) ? $row['children'] : [],
-                static fn (mixed $cell): bool => is_array($cell) && ($cell['type'] ?? '') === 'table_cell',
+                static fn (mixed $cell): bool => is_array($cell) && ($cell['type'] ?? null) === NodeType::TableCell,
             ));
             // C2-W-136: a span mark has no header mark of its own, so it neither makes nor breaks a header row.
             $isHeader = static fn (array $cell): bool => ($cell['header'] ?? false) === true;
@@ -467,16 +469,19 @@ trait TableWriterRules1
     {
         $groups = [];
         foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $group) {
-            if (!is_array($group) || !in_array($group['type'] ?? '', self::GROUPS, true)) {
+            if (
+                !is_array($group) || !(($group['type'] ?? null) instanceof NodeType)
+                || !in_array($group['type']->value, self::GROUPS, true)
+            ) {
                 continue;
             }
             $rows = [];
             foreach (is_array($group['children'] ?? null) ? $group['children'] : [] as $row) {
-                if (is_array($row) && ($row['type'] ?? '') === 'table_row') {
+                if (is_array($row) && ($row['type'] ?? null) === NodeType::TableRow) {
                     $rows[] = $row;
                 }
             }
-            $groups[] = [(string)$group['type'], $rows];
+            $groups[] = [$group['type']->value, $rows];
         }
 
         return $groups;

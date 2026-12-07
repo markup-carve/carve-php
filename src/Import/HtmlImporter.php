@@ -17,6 +17,7 @@ use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Writer\HeapPages;
+use MarkupCarve\Carve\Writer\Kinds;
 use MarkupCarve\Carve\Writer\Writer;
 use MarkupCarve\Carve\Writer\WriteResult;
 use WeakMap;
@@ -218,14 +219,18 @@ final class HtmlImporter
         }
         $diagnostics = $context->diagnostics;
         // C2-M-074: the writer's loss entries follow the importer's.
-        $written = Writer::writeWithDiagnostics($document, readsSupplied: self::readsBack($html, $document, $context));
+        $readsSupplied = self::readsBack($html, $document, $context);
+        // The writer reads node kinds as cases; converted in place, the long tree is not copied.
+        unset($children);
+        (new Kinds())->convert($document);
+        $written = Writer::writeWithDiagnostics($document, readsSupplied: $readsSupplied);
         $source = $written->source;
         $diagnostics = array_merge($diagnostics, self::writerLosses($written, $document, $context->abbreviations));
         unset($written);
         // The array and the Node tree are never held together: the tree is read from the JSON text alone.
         $json = self::encode($document);
         self::assess($assess, $json, $diagnostics);
-        unset($document, $children);
+        unset($document);
         $tree = null;
         if ($checksTree) {
             // Return the pages the arrays held, so the tree's nodes can take them.

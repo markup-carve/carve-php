@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -108,7 +109,7 @@ trait WriteGroupReadback
             $read = $this->compare->read($result->source, $options);
         } else {
             $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
-            $read = TreeEncoder::decodedForWriter(Engine::parse($result->source, $parseOptions));
+            $read = TreeEncoder::decodedForWriter(Engine::parse($result->source, $parseOptions), kinds: true);
         }
 
         return TreeEquality::same($read, $trimmed) ? $result : null;
@@ -184,10 +185,10 @@ trait WriteGroupReadback
      */
     private function plain(array $node): bool
     {
-        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
         $attrs = is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
         if (
-            !isset(self::PLAIN[$type]) || isset($attrs['id']) || isset($node['caption']) || isset($node['longDescription'])
+            !isset(self::PLAIN[$type->value ?? '']) || isset($attrs['id']) || isset($node['caption']) || isset($node['longDescription'])
             || (isset($node['key']) && ($node['namespace'] ?? null) === 'footnote')
         ) {
             return false;
@@ -269,7 +270,7 @@ trait WriteGroupReadback
         $map = [$child => 0];
         if (str_contains(json_encode($children[$child] ?? null) ?: '', '"key"')) {
             foreach ($children as $i => $node) {
-                if (is_int($i) && is_array($node) && ($node['type'] ?? null) === 'link_reference_definition' && $i !== $child) {
+                if (is_int($i) && is_array($node) && ($node['type'] ?? null) === NodeType::LinkReferenceDefinition && $i !== $child) {
                     $map[$i] = count($map);
                 }
             }
@@ -443,11 +444,11 @@ trait WriteGroupReadback
     {
         // The legacy `doc` input has no 2.0 read-back tree to compare. Its nearest source keeps the reports that
         // the local write already made, without an extra refusal from a comparison across AST versions.
-        if (($tree['type'] ?? null) !== 'document' || ($tree['astVersion'] ?? null) !== '2.0') {
+        if (($tree['type'] ?? null) !== NodeType::Document || ($tree['astVersion'] ?? null) !== '2.0') {
             return $result;
         }
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
-        $read = TreeEncoder::decodedForWriter(Engine::parse($result->source, $parseOptions));
+        $read = TreeEncoder::decodedForWriter(Engine::parse($result->source, $parseOptions), kinds: true);
         if (TreeEquality::equal($tree, $read)) {
             return $result;
         }
@@ -475,17 +476,17 @@ trait WriteGroupReadback
      */
     private function comparableShape(array $tree): bool
     {
-        if (($tree['type'] ?? null) !== 'document' || ($tree['astVersion'] ?? null) !== '2.0') {
+        if (($tree['type'] ?? null) !== NodeType::Document || ($tree['astVersion'] ?? null) !== '2.0') {
             return false;
         }
         $pending = [$tree];
         while (($node = array_pop($pending)) !== null) {
             $type = $node['type'] ?? null;
             if (
-                ($type === 'inline_extension' && (
+                ($type === NodeType::InlineExtension && (
                     !is_string($node['name'] ?? null) || str_contains($node['name'], '.')
                     || isset($node['source']) || isset($node['version']) || isset($node['fallback'])
-                )) || $type === 'block_extension' || is_array($node['data'] ?? null)
+                )) || $type === NodeType::BlockExtension || is_array($node['data'] ?? null)
                 || isset($node['colspan']) || isset($node['rowspan'])
             ) {
                 return false;
@@ -535,7 +536,7 @@ trait WriteGroupReadback
         }
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
         HeapPages::release();
-        $read = TreeEncoder::decodedForWriter(Engine::parse($source, $parseOptions))['children'] ?? [];
+        $read = TreeEncoder::decodedForWriter(Engine::parse($source, $parseOptions), kinds: true)['children'] ?? [];
         HeapPages::release();
 
         return $read === $children || TreeEquality::same($read, $children);
@@ -576,7 +577,7 @@ trait WriteGroupReadback
         $paragraph = $blocks[0] ?? null;
         if (
             count($blocks) !== 1 || !is_array($paragraph) || count($paragraph) !== 2
-            || ($paragraph['type'] ?? null) !== 'paragraph' || !is_array($paragraph['children'] ?? null)
+            || ($paragraph['type'] ?? null) !== NodeType::Paragraph || !is_array($paragraph['children'] ?? null)
             || !array_is_list($paragraph['children']) || count($paragraph['children']) % 2 !== 1
         ) {
             return false;
@@ -584,7 +585,7 @@ trait WriteGroupReadback
         $at = 0;
         foreach ($paragraph['children'] as $index => $node) {
             if ($index % 2 === 1) {
-                if ($node !== ['type' => 'soft_break'] || ($source[$at] ?? '') !== "\n") {
+                if ($node !== ['type' => NodeType::SoftBreak] || ($source[$at] ?? '') !== "\n") {
                     return false;
                 }
                 $at++;
@@ -593,7 +594,7 @@ trait WriteGroupReadback
             }
             $value = is_array($node) ? $node['value'] ?? null : null;
             if (
-                !is_string($value) || count($node) !== 2 || ($node['type'] ?? null) !== 'text' || !$this->plainWords($value)
+                !is_string($value) || count($node) !== 2 || ($node['type'] ?? null) !== NodeType::Text || !$this->plainWords($value)
                 || $at + strlen($value) >= strlen($source) || substr_compare($source, $value, $at, strlen($value)) !== 0
             ) {
                 return false;

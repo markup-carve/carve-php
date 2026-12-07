@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Node;
@@ -57,9 +58,9 @@ trait BlocksRules4
         if (!isset($this->w->openFences[$path])) {
             $this->w->emit($inner, $run);
         } elseif (self::endsInBlankLine($lines)) {
-            $this->w->lose($path, Inline::str($node, 'type'), 'value');
+            $this->w->lose($path, Kinds::name($node), 'value');
         }
-        if ($withCaption && ($node['type'] ?? '') === 'code_block') {
+        if ($withCaption && ($node['type'] ?? null) === NodeType::CodeBlock) {
             $this->caption($node['caption'] ?? null, $path . '/caption', $prefix);
         }
     }
@@ -72,7 +73,7 @@ trait BlocksRules4
      */
     private function fenceInfo(array $node, string $path): string
     {
-        if (($node['type'] ?? '') === 'raw_block') {
+        if (($node['type'] ?? null) === NodeType::RawBlock) {
             return '=' . Inline::str($node, 'format');
         }
         $syntax = Inline::str($node, 'syntax');
@@ -85,7 +86,7 @@ trait BlocksRules4
         if (is_array($node['title'] ?? null)) {
             $title = '';
             foreach ($node['title'] as $part) {
-                if (!is_array($part) || ($part['type'] ?? '') !== 'text') {
+                if (!is_array($part) || ($part['type'] ?? null) !== NodeType::Text) {
                     $this->w->lose($path, 'code_block', 'title');
                 }
                 $title .= is_array($part) ? Inline::str($part, 'value') : '';
@@ -148,7 +149,7 @@ trait BlocksRules4
     private function openerTail(array $node, string $path, ?string $title, string $spelled): string
     {
         $out = '';
-        $type = Inline::str($node, 'type');
+        $type = Kinds::name($node);
         if ($title !== null && str_contains($title, "\n")) {
             $this->w->lose($path, $type, 'title');
         } elseif ($title !== null) {
@@ -329,25 +330,26 @@ trait BlocksRules4
      */
     private function readDefinitionBack(array $node, string $path, string $line): void
     {
-        $type = Inline::str($node, 'type');
+        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        $kind = $type === null ? Inline::str($node, 'type') : $type->value;
         $read = $this->w->compare->read($line . "\n")['children'] ?? [];
         $block = is_array($read) && count($read) === 1 && is_array($read[0] ?? null) ? $read[0] : null;
-        if ($block === null || ($block['type'] ?? null) !== $type) {
-            $this->w->lose($path, $type, null);
+        if ($block === null || $type === null || ($block['type'] ?? null) !== $type) {
+            $this->w->lose($path, $kind, null);
 
             return;
         }
         $skip = ['type' => true, 'attrs' => true, 'pos' => true, 'children' => true];
         foreach ($node as $name => $value) {
             if (!isset($skip[$name]) && ($block[$name] ?? null) !== $value) {
-                $this->w->lose($path, $type, (string)$name);
+                $this->w->lose($path, $kind, (string)$name);
 
                 return;
             }
         }
         foreach (array_keys($block) as $name) {
             if (!isset($skip[$name]) && !array_key_exists($name, $node)) {
-                $this->w->lose($path, $type, (string)$name);
+                $this->w->lose($path, $kind, (string)$name);
 
                 return;
             }
@@ -367,7 +369,7 @@ trait BlocksRules4
         if (trim(Inline::str($node, 'key'), " \t\n") !== '') {
             return false;
         }
-        $this->w->lose($path, Inline::str($node, 'type'), 'key');
+        $this->w->lose($path, Kinds::name($node), 'key');
 
         return true;
     }
@@ -420,7 +422,8 @@ trait BlocksRules4
         // C2-B-236: the value keeps the spaces behind the one space of the marker, which go on the marker line as written.
         $spaced = $node['children'];
         $first = $spaced[0] ?? null;
-        $value = is_array($first) && ($first['type'] ?? null) === 'text' && is_string($first['value'] ?? null) ? $first['value'] : '';
+        $value = is_array($first) && ($first['type'] ?? null) === NodeType::Text && is_string($first['value'] ?? null)
+            ? $first['value'] : '';
         $lead = strspn($value, " \t");
         if ($lead > 0 && ($lead < strlen($value) || count($spaced) > 1)) {
             $marker .= substr($value, 0, $lead);
@@ -450,8 +453,8 @@ trait BlocksRules4
                 continue;
             }
             $type = $node['type'] ?? null;
-            if ($type === 'soft_break' || $type === 'hard_break') {
-                $nodes[$at] = ['type' => 'text', 'value' => ' '];
+            if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
+                $nodes[$at] = ['type' => NodeType::Text, 'value' => ' '];
                 $broken = true;
 
                 continue;
@@ -487,20 +490,20 @@ trait BlocksRules4
         $children = is_array($node['children'] ?? null) ? $node['children'] : [];
         // A footnote still takes its first description list behind its full marker-line lead.
         if (
-            ($node['type'] ?? '') !== 'list_item' && is_array($children[0] ?? null)
-            && ($children[0]['type'] ?? null) === 'definition_list'
+            ($node['type'] ?? null) !== NodeType::ListItem && is_array($children[0] ?? null)
+            && ($children[0]['type'] ?? null) === NodeType::DefinitionList
         ) {
             $width = mb_strlen($mark, 'UTF-8');
         }
         $priorOwner = $this->bodyOwner;
-        $this->bodyOwner = ($node['type'] ?? '') === 'definition_description' ? 'description' : 'body';
+        $this->bodyOwner = ($node['type'] ?? null) === NodeType::DefinitionDescription ? 'description' : 'body';
         try {
             $this->blocks(
                 $children,
                 $path . '/children',
                 $prefix . str_repeat(' ', $behind + $width),
                 $tight,
-                $behind === 0 || ($node['type'] ?? '') !== 'list_item' || !isset($node['task'])
+                $behind === 0 || ($node['type'] ?? null) !== NodeType::ListItem || !isset($node['task'])
                     ? null : $prefix . str_repeat(' ', $behind + $width),
             );
         } finally {
@@ -510,7 +513,7 @@ trait BlocksRules4
             return;
         }
         // C2-W-057: an empty body has no spelling.
-        $this->w->lose($path, Inline::str($node, 'type'), null);
+        $this->w->lose($path, Kinds::name($node), null);
         $this->w->emit($prefix, '');
     }
 

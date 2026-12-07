@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
 
@@ -21,7 +22,7 @@ trait RepairPlannerRules5
         $pending = [['', $this->tree]];
         while ($pending !== []) {
             [$path, $node] = array_pop($pending);
-            if (!in_array($node['type'] ?? '', self::BRACKETED, true)) {
+            if (!in_array($node['type'] ?? null, self::BRACKETED, true)) {
                 foreach (self::childrenOf($node) as $index => $child) {
                     $pending[] = [$path . '/children/' . $index, $child];
                 }
@@ -35,10 +36,10 @@ trait RepairPlannerRules5
             }
             while ($content !== []) {
                 [$at, $child] = array_pop($content);
-                $type = $child['type'] ?? '';
+                $type = $child['type'] ?? null;
                 if (in_array($type, self::BRACKETED, true)) {
                     $pending[] = [$at, $child];
-                } elseif ($type === 'text') {
+                } elseif ($type === NodeType::Text) {
                     $this->pairBrackets($at, is_string($child['value'] ?? null) ? $child['value'] : '', $open);
                 } else {
                     foreach (array_reverse(self::childrenOf($child), true) as $index => $inner) {
@@ -120,7 +121,7 @@ trait RepairPlannerRules5
         while (($cut = strrpos($path, '/children/')) !== false) {
             $path = substr($path, 0, $cut);
             $type = array_key_exists($cut, $types) ? $types[$cut] : (self::nodeAt($tree, $path)['type'] ?? null);
-            if (!in_array($type, self::INLINE_CONTAINERS, true)) {
+            if (!$type instanceof NodeType || !in_array($type->value, self::INLINE_CONTAINERS, true)) {
                 return $path;
             }
         }
@@ -182,6 +183,9 @@ trait RepairPlannerRules5
      */
     public static function settlesKinds(array $tree, array $escapes): bool
     {
+        if (is_string($tree['type'] ?? null)) {
+            $tree = (new Kinds())->tree($tree);
+        }
         $values = [];
         $leaves = [];
         $mixed = [];
@@ -229,13 +233,13 @@ trait RepairPlannerRules5
     private static function kindTexts(array $node, string $path, string $leaf, array &$values, array &$leaves, array &$mixed): void
     {
         $type = $node['type'] ?? null;
-        if ($type === 'text') {
+        if ($type === NodeType::Text) {
             $values[$path] = is_string($node['value'] ?? null) ? $node['value'] : '';
             $leaves[$path] = $leaf;
-        } elseif ($leaf !== '' && $type !== 'soft_break' && $type !== 'hard_break') {
+        } elseif ($leaf !== '' && $type !== NodeType::SoftBreak && $type !== NodeType::HardBreak) {
             $mixed[$leaf] = true;
         }
-        $inner = in_array($type, self::INLINE_CONTAINERS, true) ? $leaf : $path;
+        $inner = $type instanceof NodeType && in_array($type->value, self::INLINE_CONTAINERS, true) ? $leaf : $path;
         foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $index => $child) {
             if (is_array($child)) {
                 self::kindTexts($child, $path . '/children/' . $index, $inner, $values, $leaves, $mixed);
@@ -319,7 +323,8 @@ trait RepairPlannerRules5
     {
         $node = self::nodeAt($tree, $leaf) ?? [];
         // C2-W-080: in a line block a hard break is the bare line ending.
-        $bare = ($node['type'] ?? null) === 'line_block' || in_array('line_block', self::typesAlong($tree, $leaf), true);
+        $bare = ($node['type'] ?? null) === NodeType::LineBlock
+            || in_array(NodeType::LineBlock, self::typesAlong($tree, $leaf), true);
         $items = [];
         self::flattenLeaf(self::childrenOf($node), $leaf, $bare, $items);
         $edges = [];
@@ -373,10 +378,10 @@ trait RepairPlannerRules5
             }
             $type = $node['type'] ?? null;
             $at = $path . '/children/' . $index;
-            if ($type === 'text') {
+            if ($type === NodeType::Text) {
                 $items[] = ['text', $at, is_string($node['value'] ?? null) ? $node['value'] : '', false];
-            } elseif ($type === 'soft_break' || $type === 'hard_break') {
-                $items[] = ['break', $at, '', $type === 'hard_break' && !$bare];
+            } elseif ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
+                $items[] = ['break', $at, '', $type === NodeType::HardBreak && !$bare];
             } else {
                 $items[] = ['markup', $at, '', false];
                 self::flattenLeaf(self::childrenOf($node), $at, $bare, $items);

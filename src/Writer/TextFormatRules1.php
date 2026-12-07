@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
@@ -438,19 +439,19 @@ trait TextFormatRules1
             }
             $type = $node['type'] ?? null;
             $value = $node['value'] ?? null;
-            if ($type === 'text' && is_string($value)) {
+            if ($type === NodeType::Text && is_string($value)) {
                 self::shieldTicks($value, strlen($flat), $flat !== '' && $flat[-1] === "\1", $shielded);
                 for ($i = strpos($value, '`'); $i !== false; $i = strpos($value, '`', $i + 1)) {
                     $owners[strlen($flat) + $i] = [$path . '/' . $k, $i];
                 }
                 $flat .= $value;
-            } elseif ($type === 'soft_break' || $type === 'hard_break') {
+            } elseif ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
                 $flat .= "\n";
-            } elseif (is_string($type) && isset(self::PLAN_SPANS[$type]) && is_array($node['children'] ?? null)) {
+            } elseif ($type instanceof NodeType && isset(self::PLAN_SPANS[$type->value]) && is_array($node['children'] ?? null)) {
                 if (!self::planSpan($node, $node['children'], $path . '/' . $k, $flat, $owners, $atoms, $shielded, $atomSpans, $tails)) {
                     return false;
                 }
-            } elseif ($type === 'image' && $atoms) {
+            } elseif ($type === NodeType::Image && $atoms) {
                 if (!self::appendPlannedImage($node, $flat, $tails)) {
                     return false;
                 }
@@ -554,7 +555,10 @@ trait TextFormatRules1
     {
         $href = $node['href'] ?? null;
         $tooltip = $node['tooltip'] ?? '';
-        if (!is_string($href) || !is_string($tooltip) || !str_contains($href . $tooltip, '`') || ($node['type'] ?? null) !== 'link') {
+        if (
+            !is_string($href) || !is_string($tooltip) || !str_contains($href . $tooltip, '`')
+            || ($node['type'] ?? null) !== NodeType::Link
+        ) {
             return null;
         }
 
@@ -651,7 +655,7 @@ trait TextFormatRules1
     protected static function plannedAtom(array $node): ?string
     {
         $type = $node['type'] ?? null;
-        if (!is_string($type) || !in_array($type, self::TICK_ATOMS, true) || isset($node['attrs'])) {
+        if (!$type instanceof NodeType || !in_array($type, self::TICK_ATOMS, true) || isset($node['attrs'])) {
             return null;
         }
 

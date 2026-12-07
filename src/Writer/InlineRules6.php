@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -11,6 +12,16 @@ use MarkupCarve\Carve\Inline\Chars;
  */
 trait InlineRules6
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_SOFT_BREAK_HARD_BREAK_AND_2 = [
+        NodeType::SoftBreak,
+        NodeType::HardBreak,
+        NodeType::NonBreakingSpace,
+        NodeType::Comment,
+    ];
+
     /**
      * Whether the visible child beside a transparent comment allows the bare opener or closer.
      *
@@ -27,10 +38,10 @@ trait InlineRules6
             return true;
         }
         $visible = self::visibleChildPastComments($children, $leading);
-        if ($visible === null || in_array($visible['type'] ?? '', ['soft_break', 'hard_break', 'non_breaking_space', 'comment'], true)) {
+        if ($visible === null || in_array($visible['type'] ?? null, self::KINDS_SOFT_BREAK_HARD_BREAK_AND_2, true)) {
             return false;
         }
-        if (($visible['type'] ?? '') !== 'text') {
+        if (($visible['type'] ?? null) !== NodeType::Text) {
             return true;
         }
         $value = self::str($visible, 'value');
@@ -68,10 +79,10 @@ trait InlineRules6
         array $braced = [],
         bool $bareBreaks = false,
     ): bool {
-        $type = self::str($node, 'type');
-        $mark = self::PAIRED[$type] ?? null;
+        $type = Kinds::of($node);
+        $mark = self::PAIRED[$type->value ?? ''] ?? null;
         $children = is_array($node['children'] ?? null) ? $node['children'] : [];
-        if ($mark === null || $children === []) {
+        if ($type === null || $mark === null || $children === []) {
             return false;
         }
         $code = ord($mark);
@@ -80,8 +91,8 @@ trait InlineRules6
         }
         $first = $children[0];
         $last = $children[count($children) - 1];
-        $head = is_array($first) && self::str($first, 'type') === 'text' ? self::str($first, 'value') : '';
-        $tail = is_array($last) && self::str($last, 'type') === 'text' ? self::str($last, 'value') : '';
+        $head = is_array($first) && ($first['type'] ?? null) === NodeType::Text ? self::str($first, 'value') : '';
+        $tail = is_array($last) && ($last['type'] ?? null) === NodeType::Text ? self::str($last, 'value') : '';
         if ($head !== '') {
             $code = Chars::at($head, 0);
             if ($head[0] === $mark || Chars::isSpace($code) || Chars::isGlue($code)) {
@@ -174,17 +185,17 @@ trait InlineRules6
      * C2-W-070: the content holds its own kind.
      *
      * @param array<mixed> $nodes
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType $type
      *
      * @return bool
      */
-    private static function holdsKind(array $nodes, string $type): bool
+    private static function holdsKind(array $nodes, NodeType $type): bool
     {
         foreach ($nodes as $node) {
             if (!is_array($node)) {
                 continue;
             }
-            if (($node['type'] ?? '') === $type || (is_array($node['children'] ?? null) && self::holdsKind($node['children'], $type))) {
+            if (($node['type'] ?? null) === $type || (is_array($node['children'] ?? null) && self::holdsKind($node['children'], $type))) {
                 return true;
             }
         }
@@ -228,8 +239,8 @@ trait InlineRules6
             if (!is_array($node)) {
                 continue;
             }
-            $type = self::str($node, 'type');
-            if ($type === 'text') {
+            $type = Kinds::of($node);
+            if ($type === NodeType::Text) {
                 $value = self::str($node, 'value');
                 $n = strlen($value);
                 $later = false;
@@ -255,7 +266,7 @@ trait InlineRules6
                 return true;
             } elseif (!in_array($type, self::BARRIERS, true) && is_array($node['children'] ?? null)) {
                 $at = $path . '/' . $k . '/children';
-                $wordsInside = $words && !isset(self::BRACED[$type]) && !isset($braced[$path . '/' . $k]);
+                $wordsInside = $words && !isset(self::BRACED[$type->value ?? '']) && !isset($braced[$path . '/' . $k]);
                 $inner = self::nestedEdge($siblingsHold, $type);
                 if ($this->holdsMark($node['children'], $mark, $wordsInside, $at, $braced, true, $bareBreaks, $inner)) {
                     return true;
@@ -290,11 +301,11 @@ trait InlineRules6
      * the edges read as before.
      *
      * @param bool $siblingsHold
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      *
      * @return int
      */
-    private static function nestedEdge(bool $siblingsHold, string $type): int
+    private static function nestedEdge(bool $siblingsHold, ?NodeType $type): int
     {
         return $siblingsHold ? 0x20 : self::pairEdge($type);
     }
@@ -308,7 +319,7 @@ trait InlineRules6
     private static function textsHold(array $nodes, string $mark): bool
     {
         foreach ($nodes as $node) {
-            if (is_array($node) && ($node['type'] ?? null) === 'text' && str_contains(self::str($node, 'value'), $mark)) {
+            if (is_array($node) && ($node['type'] ?? null) === NodeType::Text && str_contains(self::str($node, 'value'), $mark)) {
                 return true;
             }
         }
@@ -319,9 +330,11 @@ trait InlineRules6
     /**
      * The delimiter beside the edges of the content of a node of `$type`, a space for a node that is no pair.
      */
-    private static function pairEdge(string $type): int
+    private static function pairEdge(?NodeType $type): int
     {
-        return isset(self::PAIRED[$type]) ? ord(self::PAIRED[$type]) : 0x20;
+        $name = $type->value ?? '';
+
+        return isset(self::PAIRED[$name]) ? ord(self::PAIRED[$name]) : 0x20;
     }
 
     /**
@@ -365,11 +378,11 @@ trait InlineRules6
 
         // A smart punctuation node writes its source character directly beside the preceding text. Treat that
         // character as the flank of a trailing pair mark when choosing the form before the repair rounds.
-        if (is_array($next) && ($next['type'] ?? null) === 'smart_punctuation' && is_string($next['source'] ?? null)) {
+        if (is_array($next) && ($next['type'] ?? null) === NodeType::SmartPunctuation && is_string($next['source'] ?? null)) {
             return Chars::at($next['source'], 0);
         }
 
-        return is_array($next) && ($next['type'] ?? null) === 'hard_break' ? 0x5C : 0x20;
+        return is_array($next) && ($next['type'] ?? null) === NodeType::HardBreak ? 0x5C : 0x20;
     }
 
     /**
@@ -384,7 +397,7 @@ trait InlineRules6
     {
         $children = is_array($node['children'] ?? null) ? $node['children'] : [];
         if ($children === []) {
-            $this->w->lose($path, self::str($node, 'type'), null);
+            $this->w->lose($path, Kinds::name($node), null);
 
             return '';
         }
@@ -471,7 +484,7 @@ trait InlineRules6
     {
         $first = $children[0] ?? null;
 
-        return is_array($first) && ($first['type'] ?? null) === 'text' && is_string($first['value'] ?? null)
+        return is_array($first) && ($first['type'] ?? null) === NodeType::Text && is_string($first['value'] ?? null)
             && str_starts_with($first['value'], '^');
     }
 

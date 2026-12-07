@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * The block nodes as Carve source: the layout of C2-W-017 to C2-W-034 and the canonical forms of C2-W-035 to C2-W-060.
  * A block writes its lines behind `prefix`, the prefix of its containers.
@@ -47,21 +49,30 @@ final class Blocks
     private const PLAIN_TEXT = '~^[A-Za-z0-9 ._,:;!?-]*$~';
 
     /**
-     * @var array<string>
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
-    private const LAZY = ['list', 'list_item', 'block_quote', 'definition_list', 'definition_description', 'footnote'];
+    private const LAZY = [
+        NodeType::ListNode, NodeType::ListItem, NodeType::BlockQuote, NodeType::DefinitionList,
+        NodeType::DefinitionDescription, NodeType::Footnote,
+    ];
 
     /**
-     * @var array<string>
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
-    private const OPEN = ['list', 'list_item', 'definition_list', 'definition_description', 'footnote'];
+    private const OPEN = [
+        NodeType::ListNode, NodeType::ListItem, NodeType::DefinitionList, NodeType::DefinitionDescription,
+        NodeType::Footnote,
+    ];
 
     /**
      * C2-W-154: the containers whose last block decides how a column-0 line directly below them reads.
      *
-     * @var array<string>
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
-    private const LIST_LIKE = ['list', 'list_item', 'block_quote', 'footnote', 'definition_list', 'definition_description'];
+    private const LIST_LIKE = [
+        NodeType::ListNode, NodeType::ListItem, NodeType::BlockQuote, NodeType::Footnote, NodeType::DefinitionList,
+        NodeType::DefinitionDescription,
+    ];
 
     private Inline $inline;
 

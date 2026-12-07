@@ -80,6 +80,7 @@ trait CompareRules1
     private static function skipped(array $node, string $name, bool $spanMarks): bool
     {
         $type = $node['type'] ?? null;
+        $type = $type instanceof NodeType ? $type->value : $type;
         if (!is_string($type) || !isset(Tables::AST_RESULTS[$type])) {
             return false;
         }

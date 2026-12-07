@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
 
@@ -144,14 +145,15 @@ trait InlineRules8
                 default => '[' . (str_starts_with($key, '^') || str_starts_with($key, '@') ? ' ' : '') . self::labelText($key, $c) . ']',
             };
         }
+        $kind = Kinds::name($node);
         // C2-I-067: a destination holds no whitespace, so the bracket pair reads back as text.
         if (strpbrk($href, " \t\n") !== false) {
-            $this->w->lose($path, self::str($node, 'type'), null);
+            $this->w->lose($path, $kind, null);
         }
         $tooltip = $node['tooltip'] ?? null;
         // C2-I-069: the tail stays on one line; a title with a line break folds to spaces and only that field is lost.
         if (is_string($tooltip) && preg_match('/\r\n?|\n/', $tooltip)) {
-            $this->w->lose($path, self::str($node, 'type'), 'tooltip');
+            $this->w->lose($path, $kind, 'tooltip');
             $tooltip = (string)preg_replace('/\r\n?|\n/', ' ', $tooltip);
         }
         $title = is_string($tooltip) ? ' ' . BraceBlock::quoted($tooltip, $c->inCell, $c->tickedTitles) : '';
@@ -257,7 +259,7 @@ trait InlineRules8
     {
         $tail = self::textTail($node);
 
-        return $tail !== null && $this->holdsMark([['type' => 'text', 'value' => $tail]], $mark, $words);
+        return $tail !== null && $this->holdsMark([['type' => NodeType::Text, 'value' => $tail]], $mark, $words);
     }
 
     /**
@@ -269,8 +271,8 @@ trait InlineRules8
      */
     private static function textTail(array $node): ?string
     {
-        $type = $node['type'] ?? '';
-        $href = $type === 'image' ? ($node['src'] ?? null) : ($type === 'link' ? ($node['href'] ?? null) : null);
+        $type = $node['type'] ?? null;
+        $href = $type === NodeType::Image ? ($node['src'] ?? null) : ($type === NodeType::Link ? ($node['href'] ?? null) : null);
         if (!is_string($href) || is_string($node['key'] ?? null) || strpbrk($href, " \t\n") === false) {
             return null;
         }
@@ -361,6 +363,7 @@ trait InlineRules8
      */
     private function spanValue(array $node, string $path, Context $c, string $prefix): string
     {
+        $kind = Kinds::name($node);
         $value = $this->cellValue($node, $path, $c, self::str($node, 'value'), true);
         $spelling = $prefix . $this->w->text->codeSpan($value);
         if ($c->inLineBlock && !$c->inCell && str_contains($value, "\n")) {
@@ -369,13 +372,13 @@ trait InlineRules8
         $break = strpos($spelling, "\n");
         $firstLine = $break === false ? $spelling : substr($spelling, 0, $break);
         if ($c->lineStart && strspn($firstLine, '`') >= 3 && $this->w->text->opensBlock($firstLine, $c, true)) {
-            $this->w->lose($path, self::str($node, 'type'), 'value');
+            $this->w->lose($path, $kind, 'value');
         }
         if ($value === '') {
             // C2-W-116: an empty run pair reads back as text.
-            $this->w->lose($path, self::str($node, 'type'), null);
+            $this->w->lose($path, $kind, null);
         } elseif (str_starts_with($value, ' `') || str_ends_with($value, '` ') || self::losesLineEdges($value)) {
-            $this->w->lose($path, self::str($node, 'type'), 'value');
+            $this->w->lose($path, $kind, 'value');
         }
 
         return $spelling;
@@ -397,16 +400,17 @@ trait InlineRules8
         if (!str_contains($value, "\n")) {
             return $value;
         }
+        $kind = Kinds::name($node);
         if (!$c->inCell) {
             if ($c->inLineBlock) {
                 // C2-W-124: the line ending ends the line, so the node reads back as text.
-                $this->w->lose($path, self::str($node, 'type'), null);
+                $this->w->lose($path, $kind, null);
 
                 return $value;
             }
             if (str_contains($value, "\r\n") || (!$span && self::losesLineEdges($value))) {
                 // The reader drops the CR of a line ending and, in a comment, the spaces and tabs around it.
-                $this->w->lose($path, self::str($node, 'type'), 'value');
+                $this->w->lose($path, $kind, 'value');
             }
             if (!$span) {
                 return $value;
@@ -416,7 +420,7 @@ trait InlineRules8
             foreach ($lines as $at => $line) {
                 if ($at === $last) {
                     if (!$this->spellableFinalSpanLine($line, $c)) {
-                        $this->w->lose($path, self::str($node, 'type'), 'value');
+                        $this->w->lose($path, $kind, 'value');
 
                         break;
                     }
@@ -424,7 +428,7 @@ trait InlineRules8
                     continue;
                 }
                 if ($this->w->text->opensBlock($line, $c)) {
-                    $this->w->lose($path, self::str($node, 'type'), 'value');
+                    $this->w->lose($path, $kind, 'value');
 
                     break;
                 }
@@ -432,7 +436,7 @@ trait InlineRules8
 
             return $value;
         }
-        $this->w->lose($path, self::str($node, 'type'), 'value');
+        $this->w->lose($path, $kind, 'value');
 
         return str_replace("\n", ' ', $value);
     }
@@ -467,21 +471,21 @@ trait InlineRules8
      * text's value has no spelling either. A text the name takes whole is reported at its owner by the read-back.
      *
      * @param array<mixed> $node
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param string $path
      * @param int $at
      * @param mixed $following The node after the tag or mention.
      *
      * @return void
      */
-    private function loseLengtheningText(array $node, string $type, string $path, int $at, mixed $following): void
+    private function loseLengtheningText(array $node, ?NodeType $type, string $path, int $at, mixed $following): void
     {
         $field = match ($type) {
-            'tag' => 'name',
-            'mention' => 'target',
+            NodeType::Tag => 'name',
+            NodeType::Mention => 'target',
             default => null,
         };
-        if ($field === null || !is_array($following) || ($following['type'] ?? null) !== 'text') {
+        if ($field === null || !is_array($following) || ($following['type'] ?? null) !== NodeType::Text) {
             return;
         }
         if (!$this->w->lostAt($path . '/' . $at . '/' . $field)) {
@@ -515,22 +519,22 @@ trait InlineRules8
      * C2-I-090: a sigil after a letter or number starts no form, so the node reads back as text. C2-I-092: a letter or
      * digit behind a mention or a tag lengthens its name, and no backslash keeps it out (C2-W-125 case six).
      *
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType $type
      * @param string $path
      * @param int $next
      * @param string $out
      *
      * @return string
      */
-    private function sigil(string $type, string $path, int $next, string $out): string
+    private function sigil(NodeType $type, string $path, int $next, string $out): string
     {
         if (Chars::isWord($this->visibleLast)) {
-            $this->w->lose($path, $type, null);
-        } elseif ($type !== 'symbol' && $next >= 0 && $next < 0x80 && Chars::isWord($next)) {
-            $this->w->lose($path, $type, $type === 'tag' ? 'name' : 'target');
-        } elseif ($type !== 'symbol' && Text::endsNoName($next)) {
+            $this->w->lose($path, $type->value, null);
+        } elseif ($type !== NodeType::Symbol && $next >= 0 && $next < 0x80 && Chars::isWord($next)) {
+            $this->w->lose($path, $type->value, $type === NodeType::Tag ? 'name' : 'target');
+        } elseif ($type !== NodeType::Symbol && Text::endsNoName($next)) {
             // C2-W-117: no backslash keeps a letter, number or mark outside ASCII from the name.
-            $this->w->lose($path, $type, null);
+            $this->w->lose($path, $type->value, null);
         }
 
         return $out;

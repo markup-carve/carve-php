@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
@@ -14,6 +15,11 @@ use MarkupCarve\Carve\Inline\Scanner;
  */
 trait TextFormatRules3
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_EMPHASIS_STRONG = [NodeType::Emphasis, NodeType::Strong];
+
     /**
      * @param array<int, array{int, int}> $closerCounts
      * @param array<int, true> $labelSizes
@@ -83,12 +89,12 @@ trait TextFormatRules3
         $out = [];
         foreach ($c->flatTypes as $at => $type) {
             $node = $c->flatNodes[$at] ?? null;
-            if ($type !== 'link' || !is_array($node) || isset($node['key']) || !is_string($node['href'] ?? null)) {
+            if ($type !== NodeType::Link || !is_array($node) || isset($node['key']) || !is_string($node['href'] ?? null)) {
                 continue;
             }
             $text = '';
             foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
-                if (!is_array($child) || ($child['type'] ?? null) !== 'text' || !is_string($child['value'] ?? null)) {
+                if (!is_array($child) || ($child['type'] ?? null) !== NodeType::Text || !is_string($child['value'] ?? null)) {
                     continue 2;
                 }
                 $text .= $child['value'];
@@ -133,7 +139,7 @@ trait TextFormatRules3
             $node = $c->flatNodes[$at] ?? null;
             if (
                 isset($c->flatAtoms[$at]) || (is_array($node) && !isset($node['attrs'])
-                && ((isset(self::SEALED[$type]) && !self::openComment($node)) || !Inline::holds($node, ']')))
+                && (($type !== null && isset(self::SEALED[$type->value]) && !self::openComment($node)) || !Inline::holds($node, ']')))
             ) {
                 $out[$at] = true;
             }
@@ -150,7 +156,7 @@ trait TextFormatRules3
      */
     protected static function openComment(array $node): bool
     {
-        return ($node['type'] ?? null) === 'comment' && ($node['form'] ?? null) === 'line';
+        return ($node['type'] ?? null) === NodeType::Comment && ($node['form'] ?? null) === 'line';
     }
 
     /**
@@ -215,7 +221,7 @@ trait TextFormatRules3
     protected static function mayOpenBlock(string $next, mixed $node): bool
     {
         if ($next === '') {
-            return !is_array($node) || !in_array($node['type'] ?? null, ['emphasis', 'strong'], true);
+            return !is_array($node) || !in_array($node['type'] ?? null, self::KINDS_EMPHASIS_STRONG, true);
         }
 
         return str_contains(' }#.:', $next) || strspn($next, Tables::ATTR_KEY_FIRST) === 1;
@@ -340,19 +346,21 @@ trait TextFormatRules3
                 continue;
             }
             $written .= "\0";
-            $type = $c->flatTypes[$node] ?? '';
-            $held = Inline::strings($c->flatNodes[$node] ?? []);
-            $bare = ($flat[$k] ?? '') === '}' ? Inline::bareMark($type) : null;
-            $opened[self::openingCloser($c->flatNodes[$node] ?? [])] = $node;
+            $type = $c->flatTypes[$node] ?? null;
+            $typeName = $type->value ?? '';
+            $flatNode = $c->flatNodes[$node] ?? [];
+            $held = Inline::strings($flatNode);
+            $bare = ($flat[$k] ?? '') === '}' ? Inline::bareMark($typeName) : null;
+            $opened[self::openingCloser($flatNode)] = $node;
             foreach ($marks as $mark) {
                 $raw = $mark === '#' || $mark === '%';
-                $supplies = !Inline::known($type)
-                    || ($mark === '%' && $type === 'comment')
-                    || ($mark === '#' && $type === 'critic_comment')
+                $supplies = !Inline::known($typeName)
+                    || ($mark === '%' && $type === NodeType::Comment)
+                    || ($mark === '#' && $type === NodeType::CriticComment)
                     || ($raw && (str_contains($held, $mark . '}')
-                        || str_contains(BraceBlock::of($c->flatNodes[$node] ?? []), $mark . '}')))
-                    || (!$raw && $type !== 'critic_comment'
-                        && self::lastCloser(Inline::openText($c->flatNodes[$node] ?? [], $mark), $mark) >= 0);
+                        || str_contains(BraceBlock::of($flatNode), $mark . '}')))
+                    || (!$raw && $type !== NodeType::CriticComment
+                        && self::lastCloser(Inline::openText($flatNode, $mark), $mark) >= 0);
                 if ($supplies) {
                     $forced[$mark] = $node;
                 } elseif ($bare === $mark) {
@@ -396,11 +404,12 @@ trait TextFormatRules3
     protected static function openingCloser(array $node): string
     {
         $lead = is_array($node['children'] ?? null) ? $node['children'][0] ?? null : null;
-        if (!is_array($lead) || ($lead['type'] ?? null) !== 'text' || !is_string($lead['value'] ?? null)) {
+        if (!is_array($lead) || ($lead['type'] ?? null) !== NodeType::Text || !is_string($lead['value'] ?? null)) {
             return '';
         }
 
-        return str_starts_with($lead['value'], '}') ? (string)Inline::bareMark(Inline::str($node, 'type')) : '';
+        return str_starts_with($lead['value'], '}')
+            ? (string)Inline::bareMark(Kinds::name($node)) : '';
     }
 
     /**

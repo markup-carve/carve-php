@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * The read-back rounds of C2-W-088, including the ordered C2-W-125 trials.
  *
@@ -93,16 +95,21 @@ final class RepairPlanner
     ];
 
     /**
-     * @var array<string>
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
     private const INLINE_LEAF_TYPES = [
-        'paragraph', 'heading', 'definition_term', 'cell_paragraph', 'line', 'citation_definition',
+        NodeType::Paragraph,
+        NodeType::Heading,
+        NodeType::DefinitionTerm,
+        NodeType::CellParagraph,
+        NodeType::Line,
+        NodeType::CitationDefinition,
     ];
 
     /**
-     * @var array<string> The nodes whose content a `]` closes.
+     * @var array<\MarkupCarve\Carve\Ast\NodeType> The nodes whose content a `]` closes.
      */
-    private const BRACKETED = ['link', 'span', 'inline_footnote', 'inline_extension'];
+    private const BRACKETED = [NodeType::Link, NodeType::Span, NodeType::InlineFootnote, NodeType::InlineExtension];
 
     private int $limit;
 

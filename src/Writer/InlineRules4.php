@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Snippet\Syntax;
 
@@ -13,6 +14,37 @@ use MarkupCarve\Carve\Snippet\Syntax;
  */
 trait InlineRules4
 {
+    /**
+     * The kinds `atom()` spells, so a node of any other kind skips its arms.
+     *
+     * @var array<string, true>
+     */
+    private const ATOM_KINDS = [
+        NodeType::Symbol->value => true,
+        NodeType::Tag->value => true,
+        NodeType::Mention->value => true,
+        NodeType::SnippetUse->value => true,
+        NodeType::NonBreakingSpace->value => true,
+        NodeType::SmartPunctuation->value => true,
+        NodeType::Abbreviation->value => true,
+        NodeType::CaptionNumber->value => true,
+    ];
+
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_CODE_MATH = [NodeType::Code, NodeType::Math];
+
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_CODE_RAW_INLINE = [NodeType::Code, NodeType::RawInline];
+
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_CODE_LITERAL_INLINE_MATH = [NodeType::Code, NodeType::LiteralInline, NodeType::Math];
+
     /**
      * C2-W-112, C2-W-117, C2-W-124: a backtick run directly behind a code or math span with no attribute block joins its
      * closer. When the span behind opens with as many backticks as that closer, its own closer ends the joined span, so
@@ -24,14 +56,14 @@ trait InlineRules4
      * @param array<mixed> $nodes
      * @param int $at
      * @param string $path
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      *
      * @return void
      */
-    private function loseGluedRun(array $nodes, int $at, string $path, string $type): void
+    private function loseGluedRun(array $nodes, int $at, string $path, ?NodeType $type): void
     {
         $node = $nodes[$at] ?? null;
-        if (($type !== 'code' && $type !== 'math') || !is_array($node) || BraceBlock::of($node) !== '') {
+        if (($type !== NodeType::Code && $type !== NodeType::Math) || !is_array($node) || BraceBlock::of($node) !== '') {
             return;
         }
         $spans = $this->writtenSpans($nodes, $at);
@@ -39,7 +71,7 @@ trait InlineRules4
             return;
         }
         [$leader] = $spans;
-        if ($type === 'code') {
+        if ($type === NodeType::Code) {
             if (count($leader['nodes']) === 1 || $spans[1]['width'] === $leader['width']) {
                 // The leader's code spans are reported by `codeRun`; the raw span behind keeps the joined value.
                 $this->w->lose($path . '/' . $at, 'code', null);
@@ -78,8 +110,8 @@ trait InlineRules4
         $spans = [];
         $end = $at;
         while (is_array($nodes[$end] ?? null)) {
-            $type = self::str($nodes[$end], 'type');
-            $allowed = $end === $at ? ['code', 'math'] : ['code', 'raw_inline'];
+            $type = ($nodes[$end]['type'] ?? null) instanceof NodeType ? $nodes[$end]['type'] : null;
+            $allowed = $end === $at ? self::KINDS_CODE_MATH : self::KINDS_CODE_RAW_INLINE;
             if (!in_array($type, $allowed, true)) {
                 break;
             }
@@ -87,10 +119,13 @@ trait InlineRules4
             $members = [];
             do {
                 $value .= self::str($nodes[$end], 'value');
-                $members[$end] = $type;
-                $closed = $type === 'raw_inline' || BraceBlock::of($nodes[$end]) !== '';
+                $members[$end] = $type->value;
+                $closed = $type === NodeType::RawInline || BraceBlock::of($nodes[$end]) !== '';
                 $end++;
-            } while ($type === 'code' && !$closed && is_array($nodes[$end] ?? null) && self::str($nodes[$end], 'type') === 'code');
+            } while (
+                $type === NodeType::Code && !$closed && is_array($nodes[$end] ?? null)
+                && ($nodes[$end]['type'] ?? null) === NodeType::Code
+            );
             $spans[] = ['width' => $this->fenceWidth($value), 'nodes' => $members, 'closed' => $closed];
             if ($closed) {
                 break;
@@ -122,19 +157,19 @@ trait InlineRules4
      */
     public static function first(array $node, Context $c): int
     {
-        $type = self::str($node, 'type');
-        if ($type === 'ruby') {
+        $type = Kinds::of($node);
+        if ($type === NodeType::Ruby) {
             return self::firstRuby($node, $c);
         }
         $text = match ($type) {
-            'text' => self::str($node, 'value'),
-            'smart_punctuation' => self::str($node, 'source'),
-            'abbreviation' => self::str($node, 'key'),
+            NodeType::Text => self::str($node, 'value'),
+            NodeType::SmartPunctuation => self::str($node, 'source'),
+            NodeType::Abbreviation => self::str($node, 'key'),
             // C2-W-080: below a hard-break opener the break behind written text is the bare line ending; the line
             // start belongs to the node before it.
-            'hard_break' => $c->bareBreaks ? "\n" : '\\',
-            'comment' => ($node['form'] ?? '') === 'braced' ? '{' : ' ',
-            default => self::FIRST[$type] ?? '{',
+            NodeType::HardBreak => $c->bareBreaks ? "\n" : '\\',
+            NodeType::Comment => ($node['form'] ?? '') === 'braced' ? '{' : ' ',
+            default => self::FIRST[$type->value ?? ''] ?? '{',
         };
 
         return $text === '' ? -1 : Chars::at($text, 0);
@@ -194,15 +229,20 @@ trait InlineRules4
      */
     private static function atom(array $node): ?string
     {
-        return match (self::str($node, 'type')) {
-            'symbol' => ':' . self::str($node, 'name') . ':',
-            'tag' => '#' . self::str($node, 'name'),
-            'mention' => '@' . self::str($node, 'target'),
-            'snippet_use' => Syntax::spelling(self::str($node, 'name')),
-            'non_breaking_space' => '\\ ',
-            'smart_punctuation' => self::str($node, 'source'),
-            'abbreviation' => self::str($node, 'key'),
-            'caption_number' => '#',
+        $type = $node['type'] ?? null;
+        if (!$type instanceof NodeType || !isset(self::ATOM_KINDS[$type->value])) {
+            return null;
+        }
+
+        return match ($type) {
+            NodeType::Symbol => ':' . self::str($node, 'name') . ':',
+            NodeType::Tag => '#' . self::str($node, 'name'),
+            NodeType::Mention => '@' . self::str($node, 'target'),
+            NodeType::SnippetUse => Syntax::spelling(self::str($node, 'name')),
+            NodeType::NonBreakingSpace => '\\ ',
+            NodeType::SmartPunctuation => self::str($node, 'source'),
+            NodeType::Abbreviation => self::str($node, 'key'),
+            NodeType::CaptionNumber => '#',
             default => null,
         };
     }
@@ -238,8 +278,8 @@ trait InlineRules4
      */
     private function node(array $node, string $path, Context $c, int $next, mixed $before): string
     {
-        $type = self::str($node, 'type');
-        if ($type === 'text') {
+        $type = (($node['type'] ?? null) instanceof NodeType ? $node['type'] : null);
+        if ($type === NodeType::Text) {
             if (array_key_exists('dir', $node) || array_key_exists('metadata', $node)) {
                 $this->loseTextFields($node, $path);
             }
@@ -260,20 +300,21 @@ trait InlineRules4
             return $out;
         }
 
+        $name = Kinds::name($node);
         $out = $this->own($node, $type, $path, $c, $next, $before);
         // A traced write reports no losses, and a kind or pair round reported these in the first write of the leaf.
         if (!$this->rewrite && $this->w->repairTrace === null) {
-            $this->loseEmptyContent($node, $path, $type);
+            $this->loseEmptyContent($node, $path, $name);
         }
         if ($out === null) {
-            $this->w->lose($path, $type, null);
+            $this->w->lose($path, $name, null);
             $out = $this->children($node, $path, $c, $next, 'fallback');
         } else {
             $out .= $this->attributeBlock($node, $type, $path, $c);
         }
         $this->moved($c, $out);
 
-        return $this->w->repairTrace === null ? $out : $this->tracedNode($out, $path, $type);
+        return $this->w->repairTrace === null ? $out : $this->tracedNode($out, $path, $name);
     }
 
     /**
@@ -281,23 +322,23 @@ trait InlineRules4
      * an atom that hosts no attribute block leaves its attributes out.
      *
      * @param array<mixed> $node
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      */
-    private function attributeBlock(array $node, string $type, string $path, Context $c): string
+    private function attributeBlock(array $node, ?NodeType $type, string $path, Context $c): string
     {
-        if (isset(self::NO_HOSTS[$type])) {
+        if (isset(self::NO_HOSTS[$type->value ?? ''])) {
             self::loseAtomAttributes($this->w, $node, $path);
 
             return '';
         }
-        if ($type === 'ruby') {
+        if ($type === NodeType::Ruby) {
             return '';
         }
         $block = BraceBlock::of($node, ['pipes' => $c->inCell]);
 
-        return $type === 'span' && $block === '' ? '{}' : $block;
+        return $type === NodeType::Span && $block === '' ? '{}' : $block;
     }
 
     /**
@@ -311,7 +352,7 @@ trait InlineRules4
     {
         $field = isset($node['attrs']) ? 'attrs' : (isset($node['lang']) ? 'lang' : (isset($node['dir']) ? 'dir' : null));
         if ($field !== null) {
-            $w->lose($path, self::str($node, 'type'), $field);
+            $w->lose($path, Kinds::name($node), $field);
         }
     }
 
@@ -340,11 +381,11 @@ trait InlineRules4
         }
         $children = array_values($children);
         $lead = $children[0];
-        $leadType = is_array($lead) && is_string($lead['type'] ?? null) ? $lead['type'] : '';
+        $leadType = is_array($lead) && ($lead['type'] ?? null) instanceof NodeType ? $lead['type'] : null;
         // A first child that writes something of its own leaves the content nonempty (`emptyNested()`).
         if (
-            !is_array($lead) || ($leadType === 'text' ? ($lead['value'] ?? '') !== ''
-                : !isset(self::PAIRED[$leadType]) && !isset(self::BRACED[$leadType]))
+            !is_array($lead) || ($leadType === NodeType::Text ? ($lead['value'] ?? '') !== ''
+                : !isset(self::PAIRED[$leadType->value ?? '']) && !isset(self::BRACED[$leadType->value ?? '']))
         ) {
             $this->forgetEmptyAt($children, strlen($path));
             $only = false;
@@ -429,8 +470,11 @@ trait InlineRules4
             if (!is_array($child)) {
                 return null;
             }
-            $type = is_string($child['type'] ?? null) ? $child['type'] : '';
-            if ($type === 'text' ? ($child['value'] ?? '') !== '' : !isset(self::PAIRED[$type]) && !isset(self::BRACED[$type])) {
+            $type = ($child['type'] ?? null) instanceof NodeType ? $child['type'] : null;
+            if (
+                $type === NodeType::Text ? ($child['value'] ?? '') !== '' : !isset(self::PAIRED[$type->value ?? ''])
+                && !isset(self::BRACED[$type->value ?? ''])
+            ) {
                 return null;
             }
             if (($child['children'] ?? null) !== []) {
@@ -460,8 +504,8 @@ trait InlineRules4
             if (!is_array($child)) {
                 return false;
             }
-            $type = is_string($child['type'] ?? null) ? $child['type'] : '';
-            if ($type === 'text') {
+            $type = ($child['type'] ?? null) instanceof NodeType ? $child['type'] : null;
+            if ($type === NodeType::Text) {
                 if (($child['value'] ?? '') !== '') {
                     return false;
                 }
@@ -469,7 +513,7 @@ trait InlineRules4
                 continue;
             }
             // An empty link or span still writes its brackets.
-            if (!isset(self::PAIRED[$type]) && !isset(self::BRACED[$type])) {
+            if (!isset(self::PAIRED[$type->value ?? '']) && !isset(self::BRACED[$type->value ?? ''])) {
                 return false;
             }
             if (($child['children'] ?? null) !== []) {
@@ -583,6 +627,6 @@ trait InlineRules4
     public static function gluesTick(string $value, mixed $before): bool
     {
         return ($value[0] ?? '') === '`' && is_array($before) && !isset($before['attrs'])
-            && in_array($before['type'] ?? '', ['code', 'literal_inline', 'math'], true);
+            && in_array($before['type'] ?? null, self::KINDS_CODE_LITERAL_INLINE_MATH, true);
     }
 }

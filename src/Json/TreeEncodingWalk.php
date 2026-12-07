@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Json;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Node;
 use stdClass;
@@ -29,12 +30,13 @@ trait TreeEncodingWalk
                 $node->children = [];
             }
 
-            return $positions ? self::EMPTY_TABLE_CELL_FOR_LINT : self::EMPTY_TABLE_CELL_FOR_WRITER;
+            return $positions ? self::EMPTY_TABLE_CELL_FOR_LINT
+                : ($this->kinds ? self::EMPTY_TABLE_CELL_WITH_KINDS : self::EMPTY_TABLE_CELL_FOR_WRITER);
         }
         // Resolve nested nodes in document order while keeping the wire's field order.
         $title = isset($node->f['title']) ? $this->value($node->f['title'], $positions) : null;
         $children = $this->encodedChildren($node, $positions);
-        $out = ['type' => $node->type];
+        $out = ['type' => $this->kinds ? $node->kind ?? NodeType::from($node->type) : $node->type];
         foreach ($node->f as $key => $value) {
             // Most fields are strings, which go to the wire as they are.
             if (is_string($value) && !isset(self::WALKED_STRINGS[$key])) {

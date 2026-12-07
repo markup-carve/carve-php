@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * @internal
  */
@@ -22,12 +24,13 @@ trait BlocksRules6
     private static function loseLeadingBlank(array $children, string $path, State $w): void
     {
         $first = $children[0] ?? null;
-        $value = is_array($first) && ($first['type'] ?? '') === 'text' && is_string($first['value'] ?? null) ? $first['value'] : '';
+        $value = is_array($first) && ($first['type'] ?? null) === NodeType::Text
+            && is_string($first['value'] ?? null) ? $first['value'] : '';
         if (strspn($value, " \t") === 0) {
             return;
         }
         $after = $children[1] ?? null;
-        $endsLine = $after === null || (is_array($after) && ($after['type'] ?? '') === 'soft_break');
+        $endsLine = $after === null || (is_array($after) && ($after['type'] ?? null) === NodeType::SoftBreak);
         if (trim($value, " \t") !== '' || !$endsLine) {
             $w->lose($path . '/children/0', 'text', 'value');
         }
@@ -35,7 +38,8 @@ trait BlocksRules6
 
     private static function blankText(mixed $node): bool
     {
-        return is_array($node) && ($node['type'] ?? '') === 'text' && array_diff(array_keys($node), ['type', 'value', 'pos']) === []
+        return is_array($node) && ($node['type'] ?? null) === NodeType::Text
+            && array_diff(array_keys($node), ['type', 'value', 'pos']) === []
             && is_string($node['value'] ?? null) && trim($node['value'], " \t") === '';
     }
 
@@ -190,7 +194,7 @@ trait BlocksRules6
      */
     private function childrenOnly(array $node, string $path, string $prefix): void
     {
-        $this->w->lose($path, Inline::str($node, 'type'), null);
+        $this->w->lose($path, Kinds::name($node), null);
         if (is_array($node['fallback'] ?? null)) {
             $this->blocks($node['fallback'], $path . '/fallback', $prefix);
 

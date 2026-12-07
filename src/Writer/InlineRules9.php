@@ -4,11 +4,23 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * @internal
  */
 trait InlineRules9
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_SOFT_BREAK_HARD_BREAK = [NodeType::SoftBreak, NodeType::HardBreak];
+
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_SOFT_BREAK = [NodeType::SoftBreak];
+
     /**
      * C2-I-104, C2-I-105: a straight quote takes its direction from the character before it, and a single quote before
      * an ASCII digit or between two word characters is the apostrophe. A node beside it is no word character. A quote
@@ -24,7 +36,8 @@ trait InlineRules9
         $source = self::str($node, 'source');
         if ($source !== '"' && $source !== "'") {
             // C2-W-078: a run character beside the node can lengthen or change its run.
-            $afterRun = isset(self::SMART_RUN[$this->visibleLast]) && is_array($this->before) && self::isText($this->before);
+            $afterRun = isset(self::SMART_RUN[$this->visibleLast]) && is_array($this->before)
+                && ($this->before['type'] ?? null) === NodeType::Text;
             if ($afterRun || isset(self::SMART_RUN[$this->visibleNext])) {
                 $this->w->smartRun = true;
             }
@@ -32,13 +45,13 @@ trait InlineRules9
             return $source;
         }
         $prev = $this->before;
-        $prevType = is_array($prev) ? self::str($prev, 'type') : '';
+        $prevType = is_array($prev) ? $prev['type'] ?? null : null;
         // C2-I-104: the content of a node starts with nothing before it; behind another node the reader sees a quote
         // glyph, a no-break space, a line break, or what closes a quote as a letter does (`Finisher::NODE_END`).
         $before = match ($prevType) {
-            '', 'soft_break', 'hard_break', 'non_breaking_space' => -1,
-            'text' => $this->visibleLast,
-            'smart_punctuation' => in_array(self::str($prev, 'kind'), ['left_single_quote', 'left_double_quote'], true)
+            null, NodeType::SoftBreak, NodeType::HardBreak, NodeType::NonBreakingSpace => -1,
+            NodeType::Text => $this->visibleLast,
+            NodeType::SmartPunctuation => in_array(self::str($prev, 'kind'), ['left_single_quote', 'left_double_quote'], true)
                 ? 0x201C : 0x110000,
             default => 0x110000,
         };
@@ -243,10 +256,10 @@ trait InlineRules9
      */
     private function loseCommentBeforeCloser(array $node, string $path, bool $bareBreaks): void
     {
-        $ends = $bareBreaks ? ['soft_break', 'hard_break'] : ['soft_break'];
+        $ends = $bareBreaks ? self::KINDS_SOFT_BREAK_HARD_BREAK : self::KINDS_SOFT_BREAK;
         $children = is_array($node['children'] ?? null) ? array_values($node['children']) : [];
         foreach ($children as $at => $child) {
-            if (!is_array($child) || ($child['type'] ?? null) !== 'comment' || ($child['form'] ?? null) !== 'line') {
+            if (!is_array($child) || ($child['type'] ?? null) !== NodeType::Comment || ($child['form'] ?? null) !== 'line') {
                 continue;
             }
             $after = $children[$at + 1] ?? null;

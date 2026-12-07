@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TreeSink;
 use MarkupCarve\Carve\Inline\Chars;
@@ -118,13 +119,13 @@ final class SmartReadBack
             $key = $node['key'] ?? null;
             if (is_string($key)) {
                 $folded = Chars::fold($key);
-                $type = $node['type'] ?? '';
-                if ($type === 'abbreviation') {
+                $type = $node['type'] ?? null;
+                if ($type === NodeType::Abbreviation) {
                     $expansion = $node['expansion'] ?? '';
                     $ctx->abbreviations[$folded] ??= is_string($expansion) ? $expansion : '';
-                } elseif ($type === 'footnote_ref') {
+                } elseif ($type === NodeType::FootnoteRef) {
                     $ctx->footnoteKeys[$folded] = true;
-                } elseif ($type === 'link' || $type === 'image') {
+                } elseif ($type === NodeType::Link || $type === NodeType::Image) {
                     $ctx->linkKeys[$folded] = true;
                 }
             }
@@ -226,9 +227,9 @@ final class SmartReadBack
             if (!is_array($e)) {
                 continue;
             }
-            $type = is_string($e['type'] ?? null) ? $e['type'] : '';
+            $type = ($e['type'] ?? null) instanceof NodeType ? $e['type'] : null;
             $a = $read[$j] ?? null;
-            if ($type === 'text') {
+            if ($type === NodeType::Text) {
                 if (!self::compareText($e, $read, $j, $offset)) {
                     // A text cut short by a node of another type is that node's deviation, which the repair rounds
                     // judge (C2-W-088), as when the node stands first.
@@ -263,37 +264,37 @@ final class SmartReadBack
      * Returns false where the lists cannot be compared further.
      *
      * @param array<mixed> $e
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param \MarkupCarve\Carve\Node|null $a
      * @param string $at The path of `e`.
      * @param \MarkupCarve\Carve\Writer\State $w
      *
      * @return bool
      */
-    private static function compareNode(array $e, string $type, ?Node $a, string $at, State $w): bool
+    private static function compareNode(array $e, ?NodeType $type, ?Node $a, string $at, State $w): bool
     {
         // C2-A-068: a bare line break reads as a hard break only inside its hard-break container.
-        if ($a !== null && $type === 'hard_break' && $a->type === 'soft_break') {
+        if ($a !== null && $type === NodeType::HardBreak && $a->type === 'soft_break') {
             return true;
         }
-        if ($a === null || $a->type !== $type) {
+        if ($a === null || $type === null || $a->type !== $type->value) {
             // The leaf is read without the definitions of its document, so only a run can be judged here.
-            if ($type === 'smart_punctuation') {
-                $w->lose($at, $type, null);
+            if ($type === NodeType::SmartPunctuation) {
+                $w->lose($at, $type->value, null);
             }
 
             return false;
         }
-        $field = $type === 'smart_punctuation' ? self::differingField($e, $a->f) : null;
+        $field = $type === NodeType::SmartPunctuation ? self::differingField($e, $a->f) : null;
         if ($field !== null) {
-            $w->lose($at, $type, $field);
+            $w->lose($at, $type->value, $field);
         }
         // The children of an inline extension come from its registry, which the read-back does not apply.
-        if (!is_array($e['children'] ?? null) || $a->children === null || $type === 'inline_extension') {
+        if (!is_array($e['children'] ?? null) || $a->children === null || $type === NodeType::InlineExtension) {
             return true;
         }
 
-        return self::compareList(array_values($e['children']), $a->children, $at . '/children', $at, $type, $w);
+        return self::compareList(array_values($e['children']), $a->children, $at . '/children', $at, $type->value, $w);
     }
 
     /**

@@ -27,7 +27,7 @@ trait CompareRules6
             $before = $last === null ? null : self::plainTextValue($last);
             $value = self::plainTextValue($item);
             if ($before !== null && $value !== null) {
-                $out[count($out) - 1] = ['type' => 'text', 'value' => $before . $value];
+                $out[count($out) - 1] = ['type' => NodeType::Text, 'value' => $before . $value];
             } else {
                 $out[] = $item;
             }
@@ -45,7 +45,8 @@ trait CompareRules6
     {
         $value = $item['value'] ?? null;
 
-        return ($item['type'] ?? null) === 'text' && is_string($value) && array_diff(array_keys($item), ['type', 'value', 'pos']) === []
+        return ($item['type'] ?? null) === NodeType::Text && is_string($value)
+            && array_diff(array_keys($item), ['type', 'value', 'pos']) === []
             ? $value : null;
     }
 

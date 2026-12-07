@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TreeEncoder;
 
 /**
@@ -56,7 +57,7 @@ trait RepairPlannerRules3
         foreach ($siblings as $at => $sibling) {
             $path = $here[0] . '/' . $at;
             if (
-                is_int($at) && $at > $here[1] && is_array($sibling) && ($sibling['type'] ?? null) === 'text'
+                is_int($at) && $at > $here[1] && is_array($sibling) && ($sibling['type'] ?? null) === NodeType::Text
                 && is_string($sibling['value'] ?? null) && ($sibling['value'][$here[2]] ?? '') === $char
                 && !isset($this->escapes[$path][$here[2]])
             ) {
@@ -210,7 +211,7 @@ trait RepairPlannerRules3
         $children = self::childrenOf($this->tree);
         $first = $children[0] ?? null;
 
-        return count($children) === 1 && ((is_array($first) && ($first['type'] ?? null) === 'paragraph') || count($links) === 1);
+        return count($children) === 1 && ((is_array($first) && ($first['type'] ?? null) === NodeType::Paragraph) || count($links) === 1);
     }
 
     /**
@@ -370,10 +371,10 @@ trait RepairPlannerRules3
         while ($pending !== []) {
             $node = array_pop($pending);
             $type = $node['type'] ?? null;
-            if (is_string($type) && in_array($type, self::BRACKETED, true)) {
+            if ($type instanceof NodeType && in_array($type, self::BRACKETED, true)) {
                 [$start, $end] = TreeEncoder::offsets($node['pos'] ?? null) ?? [-1, -1];
-                $starts[$start][$type . ' ' . $end] = true;
-                if ($type === 'link') {
+                $starts[$start][$type->value . ' ' . $end] = true;
+                if ($type === NodeType::Link) {
                     $ends[$end] = true;
                 }
             }
@@ -413,8 +414,8 @@ trait RepairPlannerRules3
             $pending = [['', $this->tree, false]];
             while ($pending !== []) {
                 [$path, $node, $inside] = array_pop($pending);
-                $inside = $inside || ($node['type'] ?? null) === 'link';
-                if ($inside && ($node['type'] ?? null) === 'text') {
+                $inside = $inside || ($node['type'] ?? null) === NodeType::Link;
+                if ($inside && ($node['type'] ?? null) === NodeType::Text) {
                     $this->linkTexts[$path] = true;
                 }
                 foreach (self::childrenOf($node) as $index => $child) {
@@ -454,7 +455,7 @@ trait RepairPlannerRules3
     {
         $read = $this->readOf($source);
         $blocks = is_array($read['children'] ?? null) ? $read['children'] : [];
-        $this->singleParagraph = count($blocks) === 1 && is_array($blocks[0]) && ($blocks[0]['type'] ?? '') === 'paragraph';
+        $this->singleParagraph = count($blocks) === 1 && is_array($blocks[0]) && ($blocks[0]['type'] ?? null) === NodeType::Paragraph;
         [$print, $parts] = self::readPrints($read);
         if ($print === $this->treePrint) {
             return null;

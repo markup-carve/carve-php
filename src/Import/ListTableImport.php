@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use MarkupCarve\Carve\Writer\Kinds;
 use MarkupCarve\Carve\Writer\SpanMarks;
 
 /**
@@ -164,7 +165,7 @@ final class ListTableImport
             }
             $shallow[] = ['type' => $group['type'], 'children' => $rows];
         }
-        $marks = SpanMarks::of(['type' => 'table', 'children' => $shallow], '');
+        $marks = SpanMarks::of((new Kinds())->tree(['type' => 'table', 'children' => $shallow]), '');
         foreach ($marks->unspelled ?? [] as $ignored) {
             $context->report($node, 'import-structure-repaired', 'A row span that no span mark of a list table can spell dropped');
         }

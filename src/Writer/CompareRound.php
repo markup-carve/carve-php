@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
@@ -45,11 +46,11 @@ final class CompareRound
     private array $stops = [];
 
     /**
-     * @var array<int, string>
+     * @var array<int, \MarkupCarve\Carve\Ast\NodeType>
      */
     private const BLOCK_LISTS = [
-        'document', 'block_quote', 'list', 'list_item', 'div', 'admonition', 'description_list', 'description',
-        'footnote', 'table', 'table_row', 'figure', 'figure_group', 'section',
+        NodeType::Document, NodeType::BlockQuote, NodeType::ListNode, NodeType::ListItem, NodeType::Div, NodeType::Admonition,
+        NodeType::Footnote, NodeType::Table, NodeType::TableRow, NodeType::FigureGroup, NodeType::Section,
     ];
 
     /**
@@ -70,7 +71,7 @@ final class CompareRound
     /**
      * The type of the node whose content a probe compares: it owns the probe's paragraph (carve-js `probeRound`).
      */
-    private ?string $probed = null;
+    private ?NodeType $probed = null;
 
     /**
      * @var array<string, array<int, true>> The asks of `askFirst()`: the first character of a node that did not form.
@@ -113,7 +114,7 @@ final class CompareRound
      *     nodes?: array<int, array{string, string, int, int}>,
      *     ranges?: array<string, array{int, int}>
      * } $candidate
-     * @param string|null $probed
+     * @param \MarkupCarve\Carve\Ast\NodeType|string|null $probed
      * @param array<string, array<int, true>>|null $firsts Set to the asks for the first character of a node that did
      *   not form.
      * @param array<string, array<int, true>> $differs Set to the escapes of characters the read-back spelled
@@ -129,14 +130,14 @@ final class CompareRound
         array $actual,
         array $escapes,
         array $candidate = [],
-        ?string $probed = null,
+        NodeType|string|null $probed = null,
         ?array &$firsts = null,
         array &$differs = [],
         array &$keys = [],
         array &$stops = [],
     ): array {
         $comparison = new self($expected, $escapes);
-        $comparison->probed = $probed;
+        $comparison->probed = is_string($probed) ? NodeType::tryFrom($probed) : $probed;
         foreach ($candidate['ranges'] ?? [] as $path => [$start]) {
             $comparison->starts[$path] = $start;
         }
@@ -145,7 +146,7 @@ final class CompareRound
             $comparison->nodeEnds[$path] = $end;
         }
         $comparison->source = $candidate['source'] ?? null;
-        $comparison->children($expected, $actual, '', '');
+        $comparison->children($expected, $actual, '', null);
         $keys = [];
         foreach ($comparison->attributeKeys as [$path, $at]) {
             if (!isset($escapes[$path][$at])) {
@@ -162,10 +163,10 @@ final class CompareRound
     /**
      * @param array<mixed> $expected
      * @param array<mixed> $actual
-     * @param string $owner
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $owner
      * @param string $path
      */
-    private function children(array $expected, array $actual, string $path, string $owner): void
+    private function children(array $expected, array $actual, string $path, ?NodeType $owner): void
     {
         $want = is_array($expected['children'] ?? null) ? $expected['children'] : [];
         $have = is_array($actual['children'] ?? null) ? $actual['children'] : [];
@@ -182,11 +183,11 @@ final class CompareRound
                 continue;
             }
             $nodePath = $path . '/children/' . $i;
-            $type = is_string($node['type'] ?? null) ? $node['type'] : '';
-            $more = $type === 'text'
+            $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+            $more = $type === NodeType::Text
                 ? $this->matchText($node, $have, $nodePath, $owner, $i, $j, $vi, $aj, $i + 1 === $count ? $path : null, $want)
                 : $this->matchNode($node, $have, $nodePath, $type, $i, $j, $aj, $want, $path);
-            if (!$more && $type === 'text') {
+            if (!$more && $type === NodeType::Text) {
                 $this->keyBehindText($want, $have, $path, $nodePath, $i, $j, $aj);
             }
             if (!$more && !$this->resync($want, $have, $path, $i, $j)) {
@@ -209,7 +210,7 @@ final class CompareRound
      */
     private function recordStop(array $owner, string $path, int $index, int $count): void
     {
-        if ($index + 1 < $count && !in_array($owner['type'] ?? '', self::BLOCK_LISTS, true)) {
+        if ($index + 1 < $count && !in_array($owner['type'] ?? null, self::BLOCK_LISTS, true)) {
             $this->stops[] = [$path . '/children/', $index];
         }
     }
@@ -233,8 +234,8 @@ final class CompareRound
         $count = count($want);
         $children = RepairTrace::packPath($path . '/children/');
         for ($k = $i + 1, $next = $j; $k < $count; $k++) {
-            $type = is_array($want[$k]) ? ($want[$k]['type'] ?? '') : '';
-            if ($type === 'soft_break' || $type === 'hard_break') {
+            $type = is_array($want[$k]) ? ($want[$k]['type'] ?? null) : null;
+            if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
                 return false;
             }
             $start = $this->nodeStarts[$children . $k] ?? $this->starts[$path . '/children/' . $k] ?? null;
@@ -296,7 +297,7 @@ final class CompareRound
                 continue;
             }
             $at = $path . '/children/' . $index;
-            if (($child['type'] ?? '') === 'text') {
+            if (($child['type'] ?? null) === NodeType::Text) {
                 $value = is_string($child['value'] ?? null) ? $child['value'] : '';
                 if ($bracedOnly && !($value !== '' && $value[0] === '{' && Text::isPunct($value[1] ?? 'a'))) {
                     return;
@@ -345,8 +346,12 @@ final class CompareRound
     private function askAttributeKey(array $node, string $path, mixed $other, int $aj): bool
     {
         $first = is_array($node['children'] ?? null) ? $node['children'][0] ?? null : null;
-        $read = is_array($other) && ($other['type'] ?? '') === 'text' && is_string($other['value'] ?? null) ? $other['value'] : '';
-        if (!is_array($first) || ($first['type'] ?? '') !== 'text' || !is_string($first['value'] ?? null) || ($read[$aj] ?? '') !== '{') {
+        $read = is_array($other) && ($other['type'] ?? null) === NodeType::Text
+            && is_string($other['value'] ?? null) ? $other['value'] : '';
+        if (
+            !is_array($first) || ($first['type'] ?? null) !== NodeType::Text || !is_string($first['value'] ?? null)
+            || ($read[$aj] ?? '') !== '{'
+        ) {
             return false;
         }
         if (AttributeParser::read($read, $aj, strlen($read), new Attrs()) < 0) {
@@ -374,7 +379,7 @@ final class CompareRound
      * @param int $aj
      * @param int $j
      * @param int $i
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param string $path
      * @param array<mixed> $want The expected siblings.
      * @param string $parent The path of their parent.
@@ -383,7 +388,7 @@ final class CompareRound
         array $node,
         array $have,
         string $path,
-        string $type,
+        ?NodeType $type,
         int &$i,
         int &$j,
         int &$aj,
@@ -391,11 +396,11 @@ final class CompareRound
         string $parent = '',
     ): bool {
         $other = $have[$j] ?? null;
-        if (!is_array($other) || ($other['type'] ?? '') !== $type || $aj !== 0) {
+        if (!is_array($other) || ($other['type'] ?? null) !== $type || $aj !== 0) {
             $found = null;
             $limit = min(count($have), $j + 16);
             for ($next = $j + 1; $next < $limit; $next++) {
-                if (is_array($have[$next]) && ($have[$next]['type'] ?? '') === $type) {
+                if (is_array($have[$next]) && ($have[$next]['type'] ?? null) === $type) {
                     $found = $next;
 
                     break;
@@ -443,7 +448,7 @@ final class CompareRound
      * @param int $vi
      * @param int $j
      * @param int $i
-     * @param string $owner
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $owner
      * @param string $path
      * @param array<mixed> $want The expected siblings.
      */
@@ -451,7 +456,7 @@ final class CompareRound
         array $node,
         array $have,
         string $path,
-        string $owner,
+        ?NodeType $owner,
         int &$i,
         int &$j,
         int &$vi,
@@ -476,12 +481,12 @@ final class CompareRound
         if ($this->cut) {
             return false;
         }
-        if (($other['type'] ?? '') !== 'text') {
-            return $this->matchConstruct($value, $other, $path, $i, $j, $vi, $last !== null ? $owner : '');
+        if (($other['type'] ?? null) !== NodeType::Text) {
+            return $this->matchConstruct($value, $other, $path, $i, $j, $vi, $last !== null ? $owner : null);
         }
 
         $after = $want[$i + 1] ?? null;
-        $textNext = is_array($after) && ($after['type'] ?? '') === 'text';
+        $textNext = is_array($after) && ($after['type'] ?? null) === NodeType::Text;
 
         return $this->matchPlain($value, $other, $path, $i, $j, $vi, $aj, $last, $owner, $textNext);
     }
@@ -493,12 +498,12 @@ final class CompareRound
      * @param int $i
      * @param int $j
      * @param int $vi
-     * @param string $owner The type of the node whose content ends with this text, or ''.
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $owner The type of the node whose content ends with this text, or null.
      */
-    private function matchConstruct(string $value, array $other, string $path, int &$i, int &$j, int &$vi, string $owner = ''): bool
+    private function matchConstruct(string $value, array $other, string $path, int &$i, int &$j, int &$vi, ?NodeType $owner = null): bool
     {
         $at = $vi;
-        if (($value[$at] ?? '') === '{' && ($other['type'] ?? '') === 'smart_punctuation') {
+        if (($value[$at] ?? '') === '{' && ($other['type'] ?? null) === NodeType::SmartPunctuation) {
             $at += 2;
         }
         $this->askOpener($value, $other, $path, $at);
@@ -540,11 +545,11 @@ final class CompareRound
      */
     private function askOpener(string $value, array $other, string $path, int $at): void
     {
-        $type = $other['type'] ?? '';
+        $type = $other['type'] ?? null;
         $shifted = $at + strspn($value, " \t", $at) + match ($type) {
-            'image', 'literal_inline' => 1,
-            'math' => ($other['display'] ?? false) === true ? 2 : 1,
-            'smart_punctuation' => ($value[$at] ?? '') === '-' ? 1 : 0,
+            NodeType::Image, NodeType::LiteralInline => 1,
+            NodeType::Math => ($other['display'] ?? false) === true ? 2 : 1,
+            NodeType::SmartPunctuation =>($value[$at] ?? '') === '-' ? 1 : 0,
             default => 0,
         };
         if ($shifted !== $at && $shifted < strlen($value)) {
@@ -569,14 +574,14 @@ final class CompareRound
      */
     private function constructOpener(string $value, array $other, string $path, int $at): void
     {
-        $type = $other['type'] ?? '';
-        if ($type === 'inline_footnote' || $type === 'smart_punctuation') {
+        $type = $other['type'] ?? null;
+        if ($type === NodeType::InlineFootnote || $type === NodeType::SmartPunctuation) {
             return;
         }
         $at += strspn($value, " \t", $at);
         $at += match ($type) {
-            'image', 'literal_inline' => 1,
-            'math' => ($other['display'] ?? false) === true ? 2 : 1,
+            NodeType::Image, NodeType::LiteralInline => 1,
+            NodeType::Math =>($other['display'] ?? false) === true ? 2 : 1,
             default => 0,
         };
         if (isset($value[$at]) && Text::isPunct($value[$at]) && !isset($this->escapes[$path][$at])) {
@@ -588,7 +593,7 @@ final class CompareRound
      * @param string $value
      * @param array<mixed> $other
      * @param int $aj
-     * @param string $owner
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $owner
      * @param string|null $last
      * @param int $vi
      * @param int $j
@@ -605,7 +610,7 @@ final class CompareRound
         int &$vi,
         int &$aj,
         ?string $last = null,
-        string $owner = '',
+        ?NodeType $owner = null,
         bool $textNext = false,
     ): bool {
         $otherValue = is_string($other['value'] ?? null) ? $other['value'] : '';
@@ -651,7 +656,7 @@ final class CompareRound
      * close. The first bare closing mark in the content takes the backslash, else the end of its last text
      * (C2-W-093, C2-W-125; carve-js `afterTextNode`).
      */
-    private function contentEnd(string $path, string $type): void
+    private function contentEnd(string $path, ?NodeType $type): void
     {
         $node = $this->textAt($path);
         $mark = self::closer($type);
@@ -722,7 +727,7 @@ final class CompareRound
      */
     private function askMark(array $node, string $path, string $mark): bool
     {
-        if (($node['type'] ?? '') === 'text') {
+        if (($node['type'] ?? null) === NodeType::Text) {
             $value = is_string($node['value'] ?? null) ? $node['value'] : '';
             for ($at = strpos($value, $mark); $at !== false; $at = strpos($value, $mark, $at + 1)) {
                 if ($this->tryAsk($path, $at)) {
@@ -749,7 +754,7 @@ final class CompareRound
      */
     private static function lastText(array $node, string $path): ?array
     {
-        if (($node['type'] ?? '') === 'text') {
+        if (($node['type'] ?? null) === NodeType::Text) {
             return [$path, is_string($node['value'] ?? null) ? $node['value'] : ''];
         }
         foreach (array_reverse(is_array($node['children'] ?? null) ? $node['children'] : [], true) as $index => $child) {
@@ -810,7 +815,7 @@ final class CompareRound
                 return false;
             }
             $node = $node[$part];
-            if (($node['type'] ?? '') === 'table_cell') {
+            if (($node['type'] ?? null) === NodeType::TableCell) {
                 return true;
             }
         }
@@ -874,12 +879,13 @@ final class CompareRound
         return !str_contains(substr($this->source, $start, $end - $start), "\n") && $pos[1] - $pos[0] !== $end - $start;
     }
 
-    private static function closer(string $type): string
+    private static function closer(?NodeType $type): string
     {
         return match ($type) {
-            'superscript' => '^', 'subscript' => ',', 'emphasis' => '/', 'strong' => '*',
-            'underline' => '_', 'strike' => '~', 'highlight' => '=', 'insert' => '+', 'delete' => '-',
-            'link', 'span', 'inline_footnote', 'inline_extension' => ']',
+            NodeType::Superscript => '^', NodeType::Subscript => ',', NodeType::Emphasis => '/', NodeType::Strong => '*',
+            NodeType::Underline => '_', NodeType::Strike => '~', NodeType::Highlight => '=', NodeType::Insert => '+',
+            NodeType::Delete => '-',
+            NodeType::Link, NodeType::Span, NodeType::InlineFootnote, NodeType::InlineExtension => ']',
             default => '',
         };
     }

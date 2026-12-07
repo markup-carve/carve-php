@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
@@ -117,7 +118,7 @@ final class ReferenceHrefLosses
     private static function allLinksMatch(array $node, array $definitions): bool
     {
         if (
-            ($node['type'] ?? null) === 'link' && is_string($node['key'] ?? null)
+            ($node['type'] ?? null) === NodeType::Link && is_string($node['key'] ?? null)
             && is_string($node['href'] ?? null)
         ) {
             $key = Chars::fold($node['key']);
@@ -167,9 +168,9 @@ final class ReferenceHrefLosses
     private static function scan(array $value, string $path, array &$links, bool &$hasHeading): void
     {
         $type = $value['type'] ?? null;
-        if ($type === 'heading') {
+        if ($type === NodeType::Heading) {
             $hasHeading = true;
-        } elseif ($type === 'link' && is_string($value['key'] ?? null) && is_string($value['href'] ?? null)) {
+        } elseif ($type === NodeType::Link && is_string($value['key'] ?? null) && is_string($value['href'] ?? null)) {
             [$start, $end] = self::offsets($value['pos'] ?? null);
             $links[] = [
                 $path, $value['key'], $value['href'], is_string($value['refForm'] ?? null) ? $value['refForm'] : null,
@@ -208,7 +209,7 @@ final class ReferenceHrefLosses
             return false;
         }
         foreach ($children as $at => $child) {
-            if (!is_array($child) || ($child['type'] ?? null) !== 'link_reference_definition') {
+            if (!is_array($child) || ($child['type'] ?? null) !== NodeType::LinkReferenceDefinition) {
                 continue;
             }
             $path = '/children/' . $at;
@@ -236,7 +237,7 @@ final class ReferenceHrefLosses
         }
         foreach ($children as $child) {
             if (
-                is_array($child) && ($child['type'] ?? null) === 'link_reference_definition'
+                is_array($child) && ($child['type'] ?? null) === NodeType::LinkReferenceDefinition
                 && is_string($child['key'] ?? null) && is_string($child['href'] ?? null)
             ) {
                 $key = Chars::fold($child['key']);
@@ -325,12 +326,12 @@ final class ReferenceHrefLosses
                 return null;
             }
             $type = $child['type'] ?? null;
-            if ($type === 'paragraph' || $type === 'link_reference_definition') {
+            if ($type === NodeType::Paragraph || $type === NodeType::LinkReferenceDefinition) {
                 continue;
             }
             $attrs = $child['attrs'] ?? null;
             if (
-                $type !== 'heading' || (is_array($attrs) && isset($attrs['id']))
+                $type !== NodeType::Heading || (is_array($attrs) && isset($attrs['id']))
                 || !is_string($child['generatedId'] ?? null)
             ) {
                 return null;
@@ -360,7 +361,7 @@ final class ReferenceHrefLosses
         }
         $plain = '';
         foreach ($children as $child) {
-            if (!is_array($child) || ($child['type'] ?? null) !== 'text' || !is_string($child['value'] ?? null)) {
+            if (!is_array($child) || ($child['type'] ?? null) !== NodeType::Text || !is_string($child['value'] ?? null)) {
                 return null;
             }
             $plain .= $child['value'];

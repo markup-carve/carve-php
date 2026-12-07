@@ -13,6 +13,11 @@ use MarkupCarve\Carve\Ast\NodeType;
 trait CompareRules2
 {
     /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_LINK_IMAGE_SPAN_INLINE_FOOTNOTE = [NodeType::Link, NodeType::Image, NodeType::Span, NodeType::InlineFootnote];
+
+    /**
      * @param \MarkupCarve\Carve\Writer\Check\Node $node
      * @param \Closure(\MarkupCarve\Carve\Writer\Check\Node, int): bool $bare
      * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, int}> $open
@@ -390,7 +395,7 @@ trait CompareRules2
         if ($a->kind === NodeType::FootnoteRef) {
             return true;
         }
-        if (!in_array($a->kind, [NodeType::Link, NodeType::Image, NodeType::Span, NodeType::InlineFootnote], true)) {
+        if (!in_array($a->kind, self::KINDS_LINK_IMAGE_SPAN_INLINE_FOOTNOTE, true)) {
             return false;
         }
 

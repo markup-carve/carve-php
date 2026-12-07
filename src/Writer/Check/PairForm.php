@@ -16,6 +16,11 @@ use MarkupCarve\Carve\Ast\NodeType;
 final class PairForm
 {
     /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_SOFT_BREAK_HARD_BREAK_NON_BREAKING_SPACE = [NodeType::SoftBreak, NodeType::HardBreak, NodeType::NonBreakingSpace];
+
+    /**
      * @var array<string, string>
      */
     private const MARKS = ['emphasis' => '/', 'strong' => '*'];
@@ -84,7 +89,7 @@ final class PairForm
             return $value === '' || preg_match('/[ \t\n\x{A0}]$/u', $value) === 1;
         }
 
-        return in_array($last?->kind, [NodeType::SoftBreak, NodeType::HardBreak, NodeType::NonBreakingSpace], true);
+        return in_array($last?->kind, self::KINDS_SOFT_BREAK_HARD_BREAK_NON_BREAKING_SPACE, true);
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
@@ -11,6 +12,16 @@ use MarkupCarve\Carve\Json\TreeEquality;
  */
 trait RepairPlannerRules1
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_CODE_LITERAL_INLINE_MATH_RAW_INLINE = [
+        NodeType::Code,
+        NodeType::LiteralInline,
+        NodeType::Math,
+        NodeType::RawInline,
+    ];
+
     /**
      * @param array<string, mixed> $tree
      * @param array<mixed>|null $layout
@@ -27,6 +38,9 @@ trait RepairPlannerRules1
         ?string $treePrint = null,
         ?WriteSession $writer = null,
     ) {
+        if (is_string($tree['type'] ?? null)) {
+            $tree = $this->tree = (new Kinds())->tree($tree);
+        }
         $this->writer = $writer ?? new WriteSession();
         foreach ($seed as $path => $offsets) {
             $value = self::leafValue($tree, $path);
@@ -79,10 +93,10 @@ trait RepairPlannerRules1
                 continue;
             }
             $value = $child['value'] ?? null;
-            if (($child['type'] ?? '') === 'text' && is_string($value) && Inline::gluesTick($value, $before)) {
+            if (($child['type'] ?? null) === NodeType::Text && is_string($value) && Inline::gluesTick($value, $before)) {
                 $out[$path . '/children/' . $at][0] = true;
             }
-            if (($child['type'] ?? '') === 'cell_paragraph') {
+            if (($child['type'] ?? null) === NodeType::CellParagraph) {
                 $out = self::cellTickKind($child, $path . '/children/' . $at, $out);
             }
             $out = self::gluedTicks($child, $path . '/children/' . $at, $out);
@@ -139,18 +153,18 @@ trait RepairPlannerRules1
             if (!is_array($child)) {
                 continue;
             }
-            $type = $child['type'] ?? '';
+            $type = $child['type'] ?? null;
             $value = $child['value'] ?? null;
-            if ($type === 'text' && is_string($value)) {
+            if ($type === NodeType::Text && is_string($value)) {
                 $bare['glued'] = $bare['glued'] || Inline::gluesTick($value, $before);
                 $bare['leaves'][] = [$path . '/children/' . $at, $value];
                 $bare['fromText'] += array_fill(strlen($bare['text']), strlen($value), true);
                 $bare['text'] .= $value;
-            } elseif (in_array($type, ['code', 'literal_inline', 'math', 'raw_inline'], true) && is_string($value)) {
+            } elseif (in_array($type, self::KINDS_CODE_LITERAL_INLINE_MATH_RAW_INLINE, true) && is_string($value)) {
                 $spelled = Inline::codeSpan($value);
                 $bare['spans'][] = strlen($bare['text']) . ':' . (strlen($bare['text']) + strlen($spelled));
-                self::addBare($bare, $type === 'raw_inline' ? $spelled . "\x01" : $spelled);
-            } elseif ($type === 'soft_break' || $type === 'hard_break') {
+                self::addBare($bare, $type === NodeType::RawInline ? $spelled . "\x01" : $spelled);
+            } elseif ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
                 self::addBare($bare, "\n");
             } else {
                 self::addBare($bare, "\x01");

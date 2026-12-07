@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
 
@@ -199,11 +200,11 @@ trait TextFormatRules4
             return false;
         }
         $at = $c->here + $length;
-        while (($c->flatTypes[$at] ?? '') === 'comment' && ($c->flatNodes[$at]['form'] ?? '') === 'braced') {
+        while (($c->flatTypes[$at] ?? null) === NodeType::Comment && ($c->flatNodes[$at]['form'] ?? '') === 'braced') {
             $at++;
         }
 
-        return ($c->flatTypes[$at] ?? '') === 'inline_extension' && ($c->flatFirst[$at] ?? -1) === 0x3A;
+        return ($c->flatTypes[$at] ?? null) === NodeType::InlineExtension && ($c->flatFirst[$at] ?? -1) === 0x3A;
     }
 
     /**
@@ -260,7 +261,7 @@ trait TextFormatRules4
         }
 
         $type = $node['type'] ?? null;
-        if (is_string($type) && isset(self::SEALED[$type])) {
+        if ($type instanceof NodeType && isset(self::SEALED[$type->value])) {
             return false;
         }
         foreach ($node as $key => $value) {

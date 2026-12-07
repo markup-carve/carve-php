@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * The inline nodes as Carve source (C2-W-069 to C2-W-080, C2-W-116). A line break of the content is a line feed in the
  * string; the block that holds the content places the lines.
@@ -51,9 +53,16 @@ final class Inline
     /**
      * The nodes whose content stands between brackets, a barrier of the delimiter stack.
      *
-     * @var array<string>
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
-    private const BARRIERS = ['link', 'image', 'span', 'inline_footnote', 'inline_extension', 'citation_group'];
+    private const BARRIERS = [
+        NodeType::Link,
+        NodeType::Image,
+        NodeType::Span,
+        NodeType::InlineFootnote,
+        NodeType::InlineExtension,
+        NodeType::CitationGroup,
+    ];
 
     /**
      * How a text bracket pair reads (`pairForms()`): as text, as a construct, or as a construct only by the `[` or `{`

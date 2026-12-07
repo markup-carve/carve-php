@@ -19,6 +19,11 @@ use MarkupCarve\Carve\Writer\WriteSession;
  */
 final class TreeGroupWriter implements GroupWriter
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_CODE_LITERAL_INLINE_MATH = [NodeType::Code, NodeType::LiteralInline, NodeType::Math];
+
     private WriteSession $writer;
 
     private bool $injectedWriter;
@@ -245,7 +250,7 @@ final class TreeGroupWriter implements GroupWriter
     private static function placeTextEscapes(WriterState $w, Node $text, ?Node $before, ?Node $next, ?Node $after, int $flags): void
     {
         $value = $text->value ?? '';
-        $code = in_array($before?->kind, [NodeType::Code, NodeType::LiteralInline, NodeType::Math], true)
+        $code = in_array($before?->kind, self::KINDS_CODE_LITERAL_INLINE_MATH, true)
             && $before->field('attrs') === null;
         if ($code && str_starts_with($value, '`')) {
             self::placeEscape($w, $text, 0);
@@ -605,7 +610,7 @@ final class TreeGroupWriter implements GroupWriter
             }
         }
 
-        return [['type' => 'document', 'children' => $children], $escapes];
+        return [['type' => NodeType::Document, 'children' => $children], $escapes];
     }
 
     /**

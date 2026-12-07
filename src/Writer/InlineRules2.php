@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Node;
@@ -13,6 +14,21 @@ use MarkupCarve\Carve\Node;
  */
 trait InlineRules2
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE = [
+        NodeType::Code,
+        NodeType::Math,
+        NodeType::LiteralInline,
+        NodeType::RawInline,
+    ];
+
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_SOFT_BREAK_HARD_BREAK = [NodeType::SoftBreak, NodeType::HardBreak];
+
     /**
      * @param array<mixed> $node
      * @param mixed $following
@@ -31,9 +47,9 @@ trait InlineRules2
         Context $c,
         bool $traced,
     ): void {
-        $closer = self::PAIRED[self::str($node, 'type')];
+        $closer = ($node['type'] ?? null) instanceof NodeType ? self::PAIRED[$node['type']->value] ?? '' : '';
         if (
-            !$traced && is_array($following) && ($following['type'] ?? '') === 'text'
+            !$traced && is_array($following) && ($following['type'] ?? null) === NodeType::Text
             && str_starts_with(self::str($following, 'value'), $closer) && str_contains($part, '\\{' . $closer)
             && self::holdsBracedOpener($node, $closer)
             && self::keepsTextBehind(self::str($following, 'value'), $closer, $c)
@@ -122,7 +138,7 @@ trait InlineRules2
             $c->escapeFollowingPipeAt = $c->escapeFollowingPipeAt >= $length
                 ? $c->escapeFollowingPipeAt - $length : -1;
         }
-        if (($node['type'] ?? '') !== 'comment' || ($node['form'] ?? '') !== 'braced') {
+        if (($node['type'] ?? null) !== NodeType::Comment || ($node['form'] ?? '') !== 'braced') {
             $visible = $c->lineStart ? -1 : $c->last;
             $visibleNode = $node;
         }
@@ -136,7 +152,7 @@ trait InlineRules2
      * @param int $dots
      * @param int $hyphens
      * @param bool $traced
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param bool $text
      * @param mixed $following
      * @param int $next
@@ -155,7 +171,7 @@ trait InlineRules2
         string $path,
         Context $c,
         int $next,
-        string $type,
+        ?NodeType $type,
         bool $text,
         mixed $following,
         bool $traced,
@@ -170,7 +186,7 @@ trait InlineRules2
             // Neighbor fields stay on Context because every inline node reads them.
             // C2-W-099, C2-I-114: the hyphen and dot runs a text continues.
             $c->hyphensBefore = $text ? $hyphens : 0;
-            $c->hyphenAfter = $text && is_array($following) && isset($following['type']) && $following['type'] === 'text'
+            $c->hyphenAfter = $text && is_array($following) && isset($following['type']) && $following['type'] === NodeType::Text
                 && str_starts_with(self::str($following, 'value'), '-');
             $c->lastInContent = $text && $following === null;
             $c->dotsBefore = $text ? $dots : 0;
@@ -179,11 +195,12 @@ trait InlineRules2
                 $this->loseLoneEmptyText($nodes, $at, $path);
             }
         }
-        if (!$text && !isset(self::VERBATIM[$type])) {
+        $typeName = $type->value ?? '';
+        if (!$text && !isset(self::VERBATIM[$typeName])) {
             $c->escapeFollowingPipeAt = -1;
         }
         $c->lineCommentBefore = $text && $at > 1 && self::followsLineComment($nodes, $at);
-        $c->afterText = ($visibleNode['type'] ?? null) === 'text';
+        $c->afterText = Kinds::of($visibleNode) === NodeType::Text;
         $this->before = $visibleNode;
         $this->visibleLast = $visible;
         // The first character behind the node, which `listed()` reads too; past a braced comment it is searched.
@@ -196,14 +213,14 @@ trait InlineRules2
         $c->lineAfterSpanEnds = false;
         $c->lineAfterSpanPipeSource = -1;
         $c->lineAfterSpanPipeText = -1;
-        if (isset(self::VERBATIM[$type])) {
+        if (isset(self::VERBATIM[$typeName])) {
             $this->setFollowingTextLine($c, $nodes, $at, $type);
         }
         if ($c->inCell) {
             $this->prepareCellNode($nodes, $at, $path, $type, $c, $out);
         }
 
-        $this->spanAfterBang = $type === 'span' && $this->followsBareBang($node, $out);
+        $this->spanAfterBang = $type === NodeType::Span && $this->followsBareBang($node, $out);
 
         return $c->inCell ? null : $firstFollowing;
     }
@@ -220,11 +237,11 @@ trait InlineRules2
      * @param array<mixed> $nodes
      * @param int $at
      * @param string $path
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param string $out
      */
-    private function prepareCellNode(array $nodes, int $at, string $path, string $type, Context $c, string &$out): void
+    private function prepareCellNode(array $nodes, int $at, string $path, ?NodeType $type, Context $c, string &$out): void
     {
         $this->loseGluedRun($nodes, $at, $path, $type);
         if (isset($this->w->wrapStarts[$path . '/' . $at])) {
@@ -288,14 +305,14 @@ trait InlineRules2
         if (count($read) !== 1 || $read[0]->type !== 'paragraph') {
             // Later content opens another block, so the run is predicted from the spans alone.
             foreach ($firsts as $first) {
-                $this->loseGluedRun($nodes, $first, $path, self::str((array)$nodes[$first], 'type'));
+                $this->loseGluedRun($nodes, $first, $path, Kinds::of(((array)$nodes[$first])));
             }
 
             return;
         }
         $children = $read[0]->children ?? [];
         $c = 0;
-        $lead = '';
+        $lead = null;
         $count = count($offsets);
         for ($k = $glued; $k < $count; $k++) {
             $start = $offsets[$k];
@@ -303,11 +320,12 @@ trait InlineRules2
             $last = $lasts[$k];
             while (isset($children[$c]) && $base + $children[$c]->end - 2 <= $start) {
                 $c++;
-                $lead = '';
+                $lead = null;
             }
-            $type = self::str((array)$nodes[$first], 'type');
+            $type = Kinds::of(((array)$nodes[$first]));
+            $typeName = $type->value ?? '';
             $child = $children[$c] ?? null;
-            $field = $child === null ? (isset(self::VERBATIM[$type]) ? null : false) : self::taken(
+            $field = $child === null ? (isset(self::VERBATIM[$typeName]) ? null : false) : self::taken(
                 $type,
                 $child,
                 $start - $base + 2,
@@ -317,9 +335,9 @@ trait InlineRules2
             if ($field === false) {
                 continue;
             }
-            $this->w->lose($path . '/' . $first, $type, $field);
+            $this->w->lose($path . '/' . $first, $typeName, $field);
             for ($member = $first + 1; $member <= $last; $member++) {
-                $this->w->lose($path . '/' . $member, self::str((array)$nodes[$member], 'type'), null);
+                $this->w->lose($path . '/' . $member, Kinds::name((array)$nodes[$member]), null);
             }
         }
     }
@@ -358,7 +376,8 @@ trait InlineRules2
      */
     private static function escapedTick(array $nodes, int $last, string $out, int $at): bool
     {
-        if (isset(self::VERBATIM[self::str((array)($nodes[$last] ?? []), 'type')])) {
+        $lastType = ((array)($nodes[$last] ?? []))['type'] ?? null;
+        if ($lastType instanceof NodeType && isset(self::VERBATIM[$lastType->value])) {
             return false;
         }
         $run = 0;
@@ -373,35 +392,36 @@ trait InlineRules2
      * What a written part from `$start` to `$end` loses when the reader puts its start in `$child`: false for nothing,
      * else the field it loses, or null for the node. `$lead` is the type of the part the child starts with.
      *
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param \MarkupCarve\Carve\Node $child
      * @param int $start
      * @param int $end
-     * @param string $lead
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $lead
      *
      * @return string|false|null
      */
-    private static function taken(string $type, Node $child, int $start, int $end, string &$lead): string|false|null
+    private static function taken(?NodeType $type, Node $child, int $start, int $end, ?NodeType &$lead): string|false|null
     {
         $read = $child->start <= $start && isset(self::VERBATIM[$child->type]) ? $child->type : null;
+        $name = $type->value ?? '';
         if ($read !== null && $child->start === $start) {
             $lead = $type;
-            if ($child->end === $end && $read === $type) {
+            if ($child->end === $end && $read === $name) {
                 return false;
             }
 
-            return $read === $type ? 'value' : null;
+            return $read === $name ? 'value' : null;
         }
         if ($read !== null) {
             // A code run that ends in a raw span reads as that raw span.
-            if ($read === 'raw_inline' && $type === 'raw_inline' && $child->end === $end && $lead === 'code') {
+            if ($read === 'raw_inline' && $type === NodeType::RawInline && $child->end === $end && $lead === NodeType::Code) {
                 return false;
             }
 
-            return $type === 'text' ? 'value' : null;
+            return $type === NodeType::Text ? 'value' : null;
         }
 
-        return isset(self::VERBATIM[$type]) ? null : false;
+        return isset(self::VERBATIM[$name]) ? null : false;
     }
 
     /**
@@ -418,7 +438,7 @@ trait InlineRules2
     private function loseLoneEmptyText(array $nodes, int $at, string $path): void
     {
         $before = $nodes[$at - 1] ?? null;
-        if (is_array($before) && self::isText($before)) {
+        if (is_array($before) && ($before['type'] ?? null) === NodeType::Text) {
             return;
         }
         $run = self::emptyTextRun($nodes, $at);
@@ -457,18 +477,19 @@ trait InlineRules2
     private static function emptyTextRun(array $nodes, int $at): ?array
     {
         $node = $nodes[$at] ?? null;
-        if (!is_array($node) || !self::isText($node) || ($node['value'] ?? null) !== '') {
+        if (!is_array($node) || ($node['type'] ?? null) !== NodeType::Text || ($node['value'] ?? null) !== '') {
             return null;
         }
-        $empty = static fn (mixed $node): bool => is_array($node) && self::isText($node) && ($node['value'] ?? null) === '';
+        $empty = static fn (mixed $node): bool => is_array($node) && ($node['type'] ?? null) === NodeType::Text
+            && ($node['value'] ?? null) === '';
         $first = $at;
         $last = $at;
-        while (is_array($nodes[$first - 1] ?? null) && self::isText($nodes[$first - 1])) {
+        while (Kinds::of($nodes[$first - 1] ?? null) === NodeType::Text) {
             if (!$empty($nodes[--$first])) {
                 return null;
             }
         }
-        while (is_array($nodes[$last + 1] ?? null) && self::isText($nodes[$last + 1])) {
+        while (Kinds::of($nodes[$last + 1] ?? null) === NodeType::Text) {
             if (!$empty($nodes[++$last])) {
                 return null;
             }
@@ -486,8 +507,8 @@ trait InlineRules2
      */
     private function spanLineTail(array $node): ?string
     {
-        $type = self::str($node, 'type');
-        if (!in_array($type, ['code', 'math', 'literal_inline', 'raw_inline'], true)) {
+        $type = ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
+        if (!in_array($type, self::KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE, true)) {
             return null;
         }
         $value = self::str($node, 'value');
@@ -495,8 +516,8 @@ trait InlineRules2
             return null;
         }
         $prefix = match ($type) {
-            'math' => ($node['display'] ?? false) === true ? '$$' : '$',
-            'literal_inline' => '!',
+            NodeType::Math => ($node['display'] ?? false) === true ? '$$' : '$',
+            NodeType::LiteralInline => '!',
             default => '',
         };
         $spelled = $prefix . $this->w->text->codeSpan($value);
@@ -508,11 +529,11 @@ trait InlineRules2
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param array<mixed> $nodes
      * @param int $at
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      *
      * @return void
      */
-    private function setFollowingTextLine(Context $c, array $nodes, int $at, string $type): void
+    private function setFollowingTextLine(Context $c, array $nodes, int $at, ?NodeType $type): void
     {
         if (!self::multilineSpan($nodes[$at] ?? null, $type)) {
             return;
@@ -532,13 +553,13 @@ trait InlineRules2
         $probe->escapeFollowingPipeAt = -1;
         for ($i = $at + 1, $n = count($nodes); $i < $n; $i++) {
             $node = $nodes[$i];
-            $nextType = is_array($node) ? self::str($node, 'type') : '';
+            $nextType = Kinds::of($node);
             $spanSpelling = is_array($node) ? $this->simpleSpanSpelling($node) : null;
-            if (in_array($nextType, ['soft_break', 'hard_break'], true)) {
+            if (in_array($nextType, self::KINDS_SOFT_BREAK_HARD_BREAK, true)) {
                 break;
             }
-            if ($nextType === 'text') {
-                $value = self::str($node, 'value');
+            if ($nextType === NodeType::Text) {
+                $value = self::str((array)$node, 'value');
                 $break = strpos($value, "\n");
                 $fragment = $break === false ? $value : substr($value, 0, $break);
                 $spelled = $this->w->text->escape($fragment, $probe, $break === false ? -1 : 10);
@@ -569,9 +590,9 @@ trait InlineRules2
         }
     }
 
-    private static function multilineSpan(mixed $node, string $type): bool
+    private static function multilineSpan(mixed $node, ?NodeType $type): bool
     {
-        return is_array($node) && in_array($type, ['code', 'math', 'literal_inline', 'raw_inline'], true)
+        return is_array($node) && in_array($type, self::KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE, true)
             && str_contains(self::str($node, 'value'), "\n");
     }
 }

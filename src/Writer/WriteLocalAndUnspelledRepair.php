@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Writer\Check\Node;
 use MarkupCarve\Carve\Writer\Check\Passes;
 
@@ -16,6 +17,11 @@ use MarkupCarve\Carve\Writer\Check\Passes;
  */
 trait WriteLocalAndUnspelledRepair
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_RUBY_SMALL_CAPS = [NodeType::Ruby, NodeType::SmallCaps];
+
     /**
      * @phpstan-param BareRead|null $firstBare
      * @phpstan-param MarkedBare|null $markedBare
@@ -375,7 +381,7 @@ trait WriteLocalAndUnspelledRepair
             ? $this->unspelledSettled($tree, $layout, $options, $local[0], $local[1], $bare, $ranges)
             : [];
         $ranges ??= $children === [] ? [] : [[0, count($children) - 1, 0, strlen($bare), false]];
-        $document = Node::mirror(['type' => 'document', 'children' => $children], '', true);
+        $document = Node::mirror(['type' => NodeType::Document, 'children' => $children], '', true);
         $nodes = $document->children();
         [$linkKeys, $abbreviations, $foldedScope] = $this->passesScope($children);
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
@@ -512,7 +518,7 @@ trait WriteLocalAndUnspelledRepair
             foreach (explode('/', ltrim((string)$diagnostic->path, '/')) as $step) {
                 $node = is_array($node) ? ($node[ctype_digit($step) ? (int)$step : $step] ?? null) : null;
             }
-            if (!is_array($node) || !in_array($node['type'] ?? null, ['ruby', 'small_caps'], true)) {
+            if (!is_array($node) || !in_array($node['type'] ?? null, self::KINDS_RUBY_SMALL_CAPS, true)) {
                 return false;
             }
         }
@@ -611,7 +617,7 @@ trait WriteLocalAndUnspelledRepair
                 }
             }
             $blocks = array_slice($children, $range[0], $range[1] - $range[0] + 1);
-            if (Text::treePairOpeners(['type' => 'document', 'children' => $blocks], []) === []) {
+            if (Text::treePairOpeners(['type' => NodeType::Document, 'children' => $blocks], []) === []) {
                 $candidates[] = $range;
             }
         }
@@ -649,8 +655,8 @@ trait WriteLocalAndUnspelledRepair
 
         $blocks = array_slice($children, $first, $last - $first + 1);
 
-        return RepairPlanner::readPrints(['type' => 'document', 'children' => $blocks])[0]
-            === RepairPlanner::readPrints(['type' => 'document', 'children' => $alone['children'] ?? []])[0];
+        return RepairPlanner::readPrints(['type' => NodeType::Document, 'children' => $blocks])[0]
+            === RepairPlanner::readPrints(['type' => NodeType::Document, 'children' => $alone['children'] ?? []])[0];
     }
 
     /**

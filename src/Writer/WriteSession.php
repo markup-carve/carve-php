@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TreeDepth;
 
 /**
@@ -78,17 +79,20 @@ final class WriteSession
     private const PAIRED_CLOSERS = ['emphasis' => '/', 'strong' => '*'];
 
     /**
-     * @var array<string>
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
     private const PAIRED_INLINES = [
-        'superscript', 'subscript', 'emphasis', 'strong', 'underline', 'strike', 'highlight',
-        'insert', 'delete', 'link', 'span', 'inline_footnote', 'inline_extension',
+        NodeType::Superscript, NodeType::Subscript, NodeType::Emphasis, NodeType::Strong, NodeType::Underline,
+        NodeType::Strike, NodeType::Highlight, NodeType::Insert, NodeType::Delete, NodeType::Link, NodeType::Span,
+        NodeType::InlineFootnote, NodeType::InlineExtension,
     ];
 
     /**
-     * @var array<string>
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
-    private const BRACKETED_INLINES = ['link', 'image', 'span', 'inline_footnote', 'inline_extension'];
+    private const BRACKETED_INLINES = [
+        NodeType::Link, NodeType::Image, NodeType::Span, NodeType::InlineFootnote, NodeType::InlineExtension,
+    ];
 
     /**
      * The fields the writer does not spell as text.
