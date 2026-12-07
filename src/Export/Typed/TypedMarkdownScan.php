@@ -17,6 +17,8 @@ use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Export\MarkdownAutolinks;
 use MarkupCarve\Carve\Html\Typed\TypedChildren;
@@ -54,6 +56,11 @@ final class TypedMarkdownScan
      * Whether a footnote holds a heading, whose GFM slug follows those of the body.
      */
     public bool $headingInNote = false;
+
+    /**
+     * Whether the document holds a snippet use outside the definitions, which the export expands first.
+     */
+    public bool $snippetUses = false;
 
     public function __construct(private TypedMarkdownRun $run, private TypedMarkdownLeaves $leaves)
     {
@@ -104,6 +111,12 @@ final class TypedMarkdownScan
      */
     private function extensionKids(object $node): ?array
     {
+        if ($node instanceof SnippetUse || $node instanceof SnippetDefinition) {
+            // A definition writes nothing; its uses are expanded before the export reads the document.
+            $this->snippetUses = $this->snippetUses || $node instanceof SnippetUse;
+
+            return [];
+        }
         if ($node instanceof LeafExtension) {
             $this->run->nodes->extensions = true;
 

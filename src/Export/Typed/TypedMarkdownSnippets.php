@@ -1,0 +1,426 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Export\Typed;
+
+use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Generated\Admonition;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\Caption;
+use MarkupCarve\Carve\Ast\Generated\CellParagraph;
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
+use MarkupCarve\Carve\Ast\Generated\DefinitionList;
+use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Generated\Delete;
+use MarkupCarve\Carve\Ast\Generated\Directive;
+use MarkupCarve\Carve\Ast\Generated\Div;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Emphasis;
+use MarkupCarve\Carve\Ast\Generated\FigureGroup;
+use MarkupCarve\Carve\Ast\Generated\Footnote;
+use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\Highlight;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\Insert;
+use MarkupCarve\Carve\Ast\Generated\LeafExtension;
+use MarkupCarve\Carve\Ast\Generated\Line;
+use MarkupCarve\Carve\Ast\Generated\LineBlock;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\ListItem;
+use MarkupCarve\Carve\Ast\Generated\ListNode;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Section;
+use MarkupCarve\Carve\Ast\Generated\SmallCaps;
+use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Generated\SnippetUse;
+use MarkupCarve\Carve\Ast\Generated\Span;
+use MarkupCarve\Carve\Ast\Generated\Strike;
+use MarkupCarve\Carve\Ast\Generated\Strong;
+use MarkupCarve\Carve\Ast\Generated\Subscript;
+use MarkupCarve\Carve\Ast\Generated\Superscript;
+use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\TableBody;
+use MarkupCarve\Carve\Ast\Generated\TableCell;
+use MarkupCarve\Carve\Ast\Generated\TableFoot;
+use MarkupCarve\Carve\Ast\Generated\TableHead;
+use MarkupCarve\Carve\Ast\Generated\TableRow;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Generated\Underline;
+use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Snippet\Expander;
+use MarkupCarve\Carve\Snippet\Syntax;
+
+/**
+ * C2-N-090 to C2-N-094 for the Markdown export: the readonly document with each snippet use replaced by a copy of
+ * its definition, as the engine's expansion pass leaves the export's tree. A copy has no position and no authored id;
+ * its references resolve again (TypedMarkdownCopyRefs). The export reports none of the pass's findings.
+ *
+ * @internal
+ */
+final class TypedMarkdownSnippets
+{
+    /**
+     * The first definition of each name in document order.
+     *
+     * @var array<string, \MarkupCarve\Carve\Ast\Generated\SnippetDefinition>
+     */
+    private array $registry = [];
+
+    /**
+     * The definitions being copied, by object id.
+     *
+     * @var array<int, true>
+     */
+    private array $stack = [];
+
+    private int $depth;
+
+    private int $limit;
+
+    private int $left;
+
+    private int $total = 0;
+
+    private TypedMarkdownCopy $copier;
+
+    private bool $strip = false;
+
+    public function __construct(Document $doc, TypedMarkdownCopyRefs $refs)
+    {
+        $limits = Expander::$testLimits ?? [];
+        $this->depth = $limits['snippetDepth'] ?? Expander::DEPTH;
+        $this->limit = $limits['snippetNodes'] ?? Expander::NODES;
+        $this->left = Expander::budgetFor($doc->srcByteLength ?? 0);
+        $this->copier = new TypedMarkdownCopy($refs);
+        $this->register($doc->children);
+    }
+
+    public function expand(Document $doc): Document
+    {
+        return $doc->withChildren($this->blocks($doc->children));
+    }
+
+    /**
+     * The expanded document without its definitions, for the walks that do not know them: the cross-reference targets.
+     */
+    public function targets(Document $expanded): Document
+    {
+        $this->strip = true;
+        try {
+            return $expanded->withChildren($this->blocks($expanded->children));
+        } finally {
+            $this->strip = false;
+        }
+    }
+
+    /**
+     * Expander::registry(): definitions count where they stand, in containers and expanded includes too.
+     *
+     * @param array<object> $nodes
+     */
+    private function register(array $nodes): void
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof SnippetDefinition) {
+                $this->registry[$node->name] ??= $node;
+            } elseif (!$node instanceof InlineContent && !$node instanceof Paragraph && !$node instanceof Heading) {
+                $this->register($this->blockKids($node));
+            }
+        }
+    }
+
+    /**
+     * The block lists below a block that may hold a definition.
+     *
+     * @return array<object>
+     */
+    private function blockKids(object $node): array
+    {
+        return match (true) {
+            $node instanceof IncludeNode => $node->children ?? [],
+            $node instanceof BlockQuote, $node instanceof ListNode, $node instanceof ListItem, $node instanceof Div,
+            $node instanceof Admonition, $node instanceof Directive, $node instanceof Footnote, $node instanceof Section,
+            $node instanceof DefinitionList, $node instanceof DefinitionDescription, $node instanceof Table,
+            $node instanceof TableHead, $node instanceof TableBody, $node instanceof TableFoot, $node instanceof TableRow,
+            $node instanceof TableCell, $node instanceof FigureGroup, $node instanceof BlockExtension => $node->children,
+            default => [],
+        };
+    }
+
+    /**
+     * Expander::walkRange() over inline content: each use replaced by its copy; the same array where nothing changed.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $list
+     *
+     * @return array<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    private function inlines(array $list): array
+    {
+        $out = [];
+        $changed = false;
+        foreach ($list as $node) {
+            if ($node instanceof SnippetUse) {
+                array_push($out, ...$this->inlineUse($node));
+                $changed = true;
+
+                continue;
+            }
+            $walked = $this->inline($node);
+            $changed = $changed || $walked !== $node;
+            $out[] = $walked;
+        }
+
+        return $changed ? $out : $list;
+    }
+
+    /**
+     * Expander::walkRange() over blocks: a block use is the paragraph of its copy; a definition is not walked.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $list
+     *
+     * @return array<\MarkupCarve\Carve\Ast\BlockContent>
+     */
+    private function blocks(array $list): array
+    {
+        $out = [];
+        $changed = false;
+        foreach ($list as $node) {
+            if ($this->strip && $node instanceof SnippetDefinition) {
+                $changed = true;
+
+                continue;
+            }
+            $walked = $node instanceof SnippetUse ? $this->blockUse($node) : $this->block($node);
+            $changed = $changed || $walked !== $node;
+            $out[] = $walked;
+        }
+
+        return $changed ? $out : $list;
+    }
+
+    /**
+     * The lists of list items, terms and descriptions, table parts, cells and lines.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\Node> $list
+     *
+     * @return array<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function parts(array $list): array
+    {
+        $out = [];
+        $changed = false;
+        foreach ($list as $node) {
+            $walked = $node instanceof SnippetUse ? $this->blockUse($node) : $this->part($node);
+            $changed = $changed || $walked !== $node;
+            $out[] = $walked;
+        }
+
+        return $changed ? $out : $list;
+    }
+
+    private function inline(InlineContent $node): InlineContent
+    {
+        if (
+            $node instanceof Emphasis || $node instanceof Strong || $node instanceof Delete || $node instanceof Insert
+            || $node instanceof Highlight || $node instanceof Strike || $node instanceof Subscript
+            || $node instanceof Superscript || $node instanceof Underline || $node instanceof Span || $node instanceof SmallCaps
+            || $node instanceof Link || $node instanceof InlineFootnote || $node instanceof InlineExtension
+        ) {
+            $children = $this->inlines($node->children);
+
+            return $children === $node->children ? $node : $node->withChildren($children);
+        }
+
+        return $node;
+    }
+
+    private function block(BlockContent $node): BlockContent
+    {
+        return $node instanceof Node ? $this->blockNode($node) : $node;
+    }
+
+    private function blockNode(Node&BlockContent $node): Node&BlockContent
+    {
+        if ($node instanceof Paragraph) {
+            $children = $this->inlines($node->children);
+            $node = $children === $node->children ? $node : $node->withChildren($children);
+
+            return $node->caption === null ? $node : $node->withCaption($this->caption($node->caption));
+        }
+        if ($node instanceof Heading || $node instanceof LeafExtension) {
+            $children = $this->inlines($node->children);
+
+            return $children === $node->children ? $node : $node->withChildren($children);
+        }
+        if ($node instanceof Div || $node instanceof Admonition || $node instanceof Directive) {
+            $children = $this->blocks($node->children);
+            $node = $children === $node->children ? $node : $node->withChildren($children);
+            $title = $node->title === null ? null : $this->inlines($node->title);
+
+            return $title === $node->title ? $node : $node->withTitle($title);
+        }
+        if ($node instanceof BlockQuote || $node instanceof FigureGroup) {
+            $children = $this->blocks($node->children);
+            $node = $children === $node->children ? $node : $node->withChildren($children);
+
+            return $node->caption === null ? $node : $node->withCaption($this->caption($node->caption));
+        }
+        if ($node instanceof Footnote || $node instanceof Section || $node instanceof BlockExtension) {
+            $children = $this->blocks($node->children);
+
+            return $children === $node->children ? $node : $node->withChildren($children);
+        }
+
+        return $this->rareBlock($node);
+    }
+
+    private function rareBlock(Node&BlockContent $node): Node&BlockContent
+    {
+        if ($node instanceof IncludeNode) {
+            $children = $node->children === null ? null : $this->blocks($node->children);
+            $node = $children === $node->children ? $node : $node->withChildren($children);
+
+            return $node->caption === null ? $node : $node->withCaption($this->caption($node->caption));
+        }
+        if ($node instanceof CodeBlock) {
+            $title = $node->title === null ? null : $this->inlines($node->title);
+            $node = $title === $node->title ? $node : $node->withTitle($title);
+
+            return $node->caption === null ? $node : $node->withCaption($this->caption($node->caption));
+        }
+        if ($node instanceof Table) {
+            $children = $this->parts($node->children);
+            $node = $children === $node->children ? $node : $node->withChildren($children);
+
+            return $node->caption === null ? $node : $node->withCaption($this->caption($node->caption));
+        }
+        if ($node instanceof ListNode || $node instanceof DefinitionList || $node instanceof LineBlock) {
+            $children = $this->parts($node->children);
+
+            return $children === $node->children ? $node : $node->withChildren($children);
+        }
+
+        return $node;
+    }
+
+    private function part(Node $node): Node
+    {
+        if ($node instanceof ListItem || $node instanceof DefinitionDescription) {
+            $children = $this->blocks($node->children);
+
+            return $children === $node->children ? $node : $node->withChildren($children);
+        }
+        if ($node instanceof DefinitionTerm || $node instanceof Line || $node instanceof CellParagraph) {
+            $children = $this->inlines($node->children);
+
+            return $children === $node->children ? $node : $node->withChildren($children);
+        }
+        if (
+            $node instanceof TableHead || $node instanceof TableBody || $node instanceof TableFoot || $node instanceof TableRow
+            || $node instanceof TableCell
+        ) {
+            $children = $this->parts($node->children);
+
+            return $children === $node->children ? $node : $node->withChildren($children);
+        }
+
+        return $node instanceof BlockContent ? $this->blockNode($node) : $node;
+    }
+
+    private function caption(Caption $caption): Caption
+    {
+        $children = $this->blocks($caption->children);
+
+        return $children === $caption->children ? $caption : $caption->withChildren($children);
+    }
+
+    /**
+     * Expander::expandUse() for an inline use: the copy, in a span where the definition has attributes, or the
+     * spelling of a use that is not expanded.
+     *
+     * @return array<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    private function inlineUse(SnippetUse $use): array
+    {
+        $copy = $this->copy($use);
+        if ($copy === null) {
+            return [new Text(Syntax::spelling($use->name), pos: $use->pos)];
+        }
+        [$children, $attrs] = $copy;
+
+        return $attrs === null ? $children : [new Span($children, attrs: $attrs)];
+    }
+
+    /**
+     * Expander::expandUse() for a block use (C2-H-214): the paragraph of the copy at the use's line.
+     */
+    private function blockUse(SnippetUse $use): Paragraph
+    {
+        $copy = $this->copy($use);
+        if ($copy === null) {
+            return new Paragraph([new Text(Syntax::spelling($use->name), pos: $use->pos)], pos: $use->pos);
+        }
+
+        return new Paragraph($copy[0], attrs: $copy[1], pos: $use->pos);
+    }
+
+    /**
+     * The expanded copy of the definition a use names and the attributes of its wrapper, or null for a use that is
+     * unresolved, closes a cycle, passes the depth limit or does not fit the budgets (C2-N-093, C2-N-094).
+     *
+     * @return array{0: array<\MarkupCarve\Carve\Ast\InlineContent>, 1: \MarkupCarve\Carve\Ast\Value\Attributes|null}|null
+     */
+    private function copy(SnippetUse $use): ?array
+    {
+        $definition = $this->registry[$use->name] ?? null;
+        if ($definition === null || isset($this->stack[spl_object_id($definition)]) || count($this->stack) + 1 > $this->depth) {
+            return null;
+        }
+        $this->copier->reset();
+        $copy = [];
+        foreach ($definition->children as $child) {
+            $copy[] = $this->copier->inline($child);
+        }
+        $attrs = $definition->attrs === null ? null : new Attributes(null, $definition->attrs->classes, $definition->attrs->keyValues);
+        $inline = $use->mode !== 'block';
+        $wraps = !$inline || $attrs !== null;
+        $count = $this->copier->count + ($wraps ? 1 : 0);
+        $wrapper = $inline ? 'span' : 'paragraph';
+        $bytes = $this->copier->bytes + ($wraps ? strlen($wrapper) + TypedMarkdownCopy::attrsBytes($attrs) : 0);
+        if (!$this->admits($count, $bytes)) {
+            return null;
+        }
+        $id = spl_object_id($definition);
+        $this->stack[$id] = true;
+        try {
+            return [$this->inlines($copy), $attrs];
+        } finally {
+            unset($this->stack[$id]);
+        }
+    }
+
+    /**
+     * Expander::admits(): the node limit, then the derived-text budget of the render (C2-N-094, C2-H-201).
+     */
+    private function admits(int $count, int $bytes): bool
+    {
+        if ($this->total + $count > $this->limit) {
+            return false;
+        }
+        $cost = Expander::NODE_COST * $count + $bytes;
+        if ($cost > $this->left) {
+            return false;
+        }
+        $this->total += $count;
+        $this->left -= $cost;
+
+        return true;
+    }
+}

@@ -39,6 +39,7 @@ use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\RawBlock;
 use MarkupCarve\Carve\Ast\Generated\SmallCaps;
+use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\Span;
 use MarkupCarve\Carve\Ast\Generated\Strike;
 use MarkupCarve\Carve\Ast\Generated\Strong;
@@ -83,6 +84,11 @@ final class TypedMarkdownExport
 
     private TypedMarkdownCarriers $carriers;
 
+    /**
+     * The document the export reads: the caller's, or its copy with the snippet uses expanded.
+     */
+    private Document $doc;
+
     public function __construct(private Options $o)
     {
     }
@@ -94,13 +100,15 @@ final class TypedMarkdownExport
     {
         $output = $this->write($doc);
 
-        return $output === null ? null : $this->run->losses->finish($doc, $output, $this->o);
+        return $output === null ? null : $this->run->losses->finish($this->doc, $output, $this->o);
     }
 
-    private function write(Document $doc): ?string
+    private function write(Document $doc, ?Document $targets = null): ?string
     {
+        $this->doc = $doc;
         $this->run = new TypedMarkdownRun();
         $this->leaves = new TypedMarkdownLeaves($this->o, $this->run, $doc);
+        $this->leaves->targets = $targets;
         $this->inline = new TypedMarkdownInlines($this->run, $this->leaves);
         $this->carriers = new TypedMarkdownCarriers($this->o->roundtrip);
         $this->flattened = new TypedMarkdownFlattened($this, $this->inline, $this->run, $this->carriers);
@@ -108,6 +116,13 @@ final class TypedMarkdownExport
         try {
             $scan = new TypedMarkdownScan($this->run, $this->leaves);
             $scan->document($doc, $this->o->headingShift);
+            if ($scan->snippetUses) {
+                // C2-N-091: the export reads the tree its snippet uses expanded in.
+                $snippets = new TypedMarkdownSnippets($doc, new TypedMarkdownCopyRefs($doc));
+                $expanded = $snippets->expand($doc);
+
+                return $this->write($expanded, $snippets->targets($expanded));
+            }
             $this->admitted($doc, $scan);
             if ($scan->aboveSix !== null) {
                 $this->run->losses->record(
@@ -392,8 +407,8 @@ final class TypedMarkdownExport
             $node instanceof AbbreviationDef
                 => '*[' . Markdown::escapeHtml($node->key) . ']: ' . Markdown::escapeHtml($node->expansion) . "\n\n",
             $node instanceof LeafExtension => $this->leafExtension($node),
-            $node instanceof Footnote, $node instanceof Comment, $node instanceof Frontmatter => '',
-            // Snippets expand on the engine path.
+            $node instanceof Footnote, $node instanceof Comment, $node instanceof Frontmatter,
+            $node instanceof SnippetDefinition => '',
             default => throw new UnsupportedNode(),
         };
     }
