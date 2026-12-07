@@ -37,13 +37,13 @@ final class GfmDefinitionCarriers
      * Restores 0.1 roundtrip definition lists at each HTML host before the admonition carriers pair.
      *
      * @param \MarkupCarve\Carve\Import\HtmlNode $root
-     * @param array<array{format: string, value: string}> $raw
+     * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      * @param string $format
      * @param string $input
      *
      * @return array<string, array<string, mixed>> The carried attributes per list slot.
      */
-    public static function prepare(HtmlNode $root, array $raw, string $format, string $input): array
+    public static function prepare(HtmlNode $root, RawPlaceholders $raw, string $format, string $input): array
     {
         if ($format !== 'gfm' || !str_contains($input, '<!-- carve:')) {
             return [];
@@ -113,25 +113,22 @@ final class GfmDefinitionCarriers
 
     /**
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
-     * @param array<array{format: string, value: string}> $raw
+     * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      */
-    private static function rawComment(HtmlNode $node, array $raw): ?string
+    private static function rawComment(HtmlNode $node, RawPlaceholders $raw): ?string
     {
-        if (!$node->isComment() || preg_match('/^carve-hub-raw-(\d+)$/', $node->name, $m) !== 1) {
-            return null;
-        }
-        $kept = $raw[(int)$m[1]] ?? null;
+        $kept = $node->isComment() ? $raw->fromCommentData($node->name) : null;
 
         return $kept !== null && $kept['format'] === 'html' ? $kept['value'] : null;
     }
 
     /**
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
-     * @param array<array{format: string, value: string}> $raw
+     * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      *
      * @return array{depth: int, kind: string}|null
      */
-    private static function marker(HtmlNode $node, array $raw): ?array
+    private static function marker(HtmlNode $node, RawPlaceholders $raw): ?array
     {
         $value = self::rawComment($node, $raw);
         if ($value === null || preg_match(self::MARKER, $value, $m) !== 1) {
@@ -221,9 +218,9 @@ final class GfmDefinitionCarriers
      * between a term's fallback and the next marker has no slot in the list, so the set is not one 0.1 wrote.
      *
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
-     * @param array<array{format: string, value: string}> $raw
+     * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      */
-    private static function balanced(array $nodes, array $raw): bool
+    private static function balanced(array $nodes, RawPlaceholders $raw): bool
     {
         $lists = [];
         $found = false;
@@ -269,12 +266,12 @@ final class GfmDefinitionCarriers
      * Attribute carrier lines immediately before a list's first term travel with that list, as 0.1 read them.
      *
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $siblings
-     * @param array<array{format: string, value: string}> $raw
+     * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      * @param \MarkupCarve\Carve\Import\HtmlNode $list
      * @param string $token
      * @param array<string, array<string, mixed>> $attrs
      */
-    private static function takePreludes(array &$siblings, array $raw, HtmlNode $list, string $token, array &$attrs): void
+    private static function takePreludes(array &$siblings, RawPlaceholders $raw, HtmlNode $list, string $token, array &$attrs): void
     {
         $preludes = [];
         $at = count($siblings) - 1;
@@ -334,11 +331,11 @@ final class GfmDefinitionCarriers
      * Rebuilds one host's definition lists from balanced 0.1 roundtrip markers; an unbalanced set stays comments.
      *
      * @param \MarkupCarve\Carve\Import\HtmlNode $host
-     * @param array<array{format: string, value: string}> $raw
+     * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      * @param string $token
      * @param array<string, array<string, mixed>> $attrs
      */
-    private static function pairSiblings(HtmlNode $host, array $raw, string $token, array &$attrs): void
+    private static function pairSiblings(HtmlNode $host, RawPlaceholders $raw, string $token, array &$attrs): void
     {
         $nodes = $host->children;
         if (!self::balanced($nodes, $raw)) {
@@ -378,7 +375,7 @@ final class GfmDefinitionCarriers
      * @param int $depth
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      * @param int $at
-     * @param array<array{format: string, value: string}> $raw
+     * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $result
      * @param \MarkupCarve\Carve\Import\HtmlNode $host
      * @param string $token
@@ -391,7 +388,7 @@ final class GfmDefinitionCarriers
         int $depth,
         array $nodes,
         int $at,
-        array $raw,
+        RawPlaceholders $raw,
         array &$result,
         HtmlNode $host,
         string $token,

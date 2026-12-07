@@ -124,7 +124,7 @@ final class MarkdownHtml
         ?ReferenceMapInterface $references = null,
         array $footnoteLabels = [],
     ): array {
-        $sink = new Sink();
+        $sink = new Sink($input);
         $environment = self::environment(
             $input,
             $gfm,
@@ -140,7 +140,7 @@ final class MarkdownHtml
         return [
             $document,
             fn (): string => (new HtmlRenderer($environment))->renderDocument($document)
-                . implode('', array_column($sink->raw, 'value')),
+                . implode('', $sink->raw->values()),
         ];
     }
 
