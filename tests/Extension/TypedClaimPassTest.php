@@ -46,11 +46,23 @@ final class TypedClaimPassTest extends TestCase
     }
 
     /**
-     * A heading in a claimed body: the engine resolves its id after the claims, through the fallback.
+     * @return array<string, array{0: string}>
      */
-    public function testAHeadingInAClaimedNodeTakesTheEngineParse(): void
+    public static function resolvedAfterClaims(): array
     {
-        $source = "::: details\n# Inside\n:::\n\n# Inside\n";
+        return [
+            'heading' => ["::: details\n# Inside\n:::\n\n# Inside\n"],
+            'reference link defined later' => ["::: details\nA [link][foo].\n:::\n\n[foo]: /url\n"],
+            'reference link defined before' => ["[foo]: /url\n\n::: details\nA [link][foo].\n:::\n"],
+        ];
+    }
+
+    /**
+     * A heading or a reference in a claimed body: the engine resolves it after the claims, through the fallback only.
+     */
+    #[DataProvider('resolvedAfterClaims')]
+    public function testANodeResolvedAfterTheClaimsTakesTheEngineParse(string $source): void
+    {
         $options = new Options(extensions: ['carve.details']);
 
         try {

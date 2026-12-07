@@ -6,21 +6,28 @@ namespace MarkupCarve\Carve\Extension;
 
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
+use MarkupCarve\Carve\Ast\Generated\Abbreviation;
+use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\Caption;
 use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
+use MarkupCarve\Carve\Ast\Generated\Citation;
+use MarkupCarve\Carve\Ast\Generated\CitationDefinition;
 use MarkupCarve\Carve\Ast\Generated\CitationGroup;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\FigureGroup;
+use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Image;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Table;
@@ -200,7 +207,8 @@ final class TypedClaims
 
     /**
      * A core inline extension, which the engine lowers in a fallback, and the kinds `Resolver::listNode()` numbers,
-     * keys or records: the engine resolves them after the claims, through each extension node's fallback.
+     * keys or records (a reference link takes its href there): the engine resolves them after the claims, through each
+     * extension node's fallback only.
      */
     private function refused(Node $node): bool
     {
@@ -208,7 +216,10 @@ final class TypedClaims
             || $node instanceof Heading || $node instanceof Caption || $node instanceof CaptionNumber
             || $node instanceof FootnoteRef || $node instanceof InlineFootnote || $node instanceof CitationGroup
             || $node instanceof Xref || $node instanceof FigureGroup || $node instanceof Table || $node instanceof Comment
-            || $node instanceof Math && $node->numberPrefix !== null || $node instanceof Image && $node->longDescription !== null;
+            || $node instanceof Math && $node->numberPrefix !== null || $node instanceof Image && $node->longDescription !== null
+            || ($node instanceof Link || $node instanceof Image) && $node->key !== null
+            || $node instanceof Abbreviation || $node instanceof AbbreviationDef || $node instanceof Citation
+            || $node instanceof CitationDefinition || $node instanceof Footnote || $node instanceof LinkReferenceDefinition;
     }
 
     /**
