@@ -104,6 +104,8 @@ final class TypedHtmlRenderer
      */
     private bool $strict = false;
 
+    private bool $transformed = false;
+
     private TypedCodeBlocks $codeBlocks;
 
     private ?TypedPlainText $glyphs = null;
@@ -147,6 +149,7 @@ final class TypedHtmlRenderer
      * @param bool $lossless Give up on any loss, as under `strictLosses`, so the caller can report none.
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines The own lines of the captioned blocks of a source render.
      * @param bool $snippets False when the parse saw no snippet definition or use.
+     * @param bool $transformed A document transform changed the view: the heading ids are derived again.
      */
     public function render(
         Document $doc,
@@ -154,8 +157,9 @@ final class TypedHtmlRenderer
         bool $lossless = false,
         ?OwnLines $ownLines = null,
         bool $snippets = true,
+        bool $transformed = false,
     ): ?string {
-        $out = $this->renderLogged($doc, $includes, $lossless, $ownLines, $snippets);
+        $out = $this->renderLogged($doc, $includes, $lossless, $ownLines, $snippets, $transformed);
 
         return $out === null || ($this->strict && $out->losses !== []) ? null : $out->html;
     }
@@ -169,6 +173,7 @@ final class TypedHtmlRenderer
      * @param bool $lossless Losses are reported, so each one must name its node.
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines The own lines of the captioned blocks of a source render.
      * @param bool $snippets False when the parse saw no snippet definition or use.
+     * @param bool $transformed A document transform changed the view: the heading ids are derived again.
      */
     public function renderLogged(
         Document $doc,
@@ -176,6 +181,7 @@ final class TypedHtmlRenderer
         bool $lossless = false,
         ?OwnLines $ownLines = null,
         bool $snippets = true,
+        bool $transformed = false,
     ): ?TypedRendered {
         if (!$this->supports()) {
             return null;
@@ -191,6 +197,7 @@ final class TypedHtmlRenderer
         $this->ownLines = $ownLines;
         $this->strict = $lossless || $this->o->strictLosses;
         $this->log->tracking = $this->strict;
+        $this->transformed = $transformed;
         $gc = gc_enabled();
         gc_disable();
         try {
@@ -321,8 +328,8 @@ final class TypedHtmlRenderer
         $this->useProfile($doc);
         $this->inline->snippets = new TypedSnippets($doc, $this, $this->inline, $this->strict);
         $this->inline->plain->useText = $this->inline->snippets->text(...);
-        if ($this->snippetDefinitions && !$this->o->parseIds) {
-            $this->headingIds->derive($doc, $this->o->headingIds, $this->inline->snippets, $this->inline->plain);
+        if (($this->snippetDefinitions || $this->transformed) && !$this->o->parseIds) {
+            $this->headingIds->derive($doc, $this->o->headingIds, $this->inline->snippets, $this->inline->plain, $this->transformed);
         }
 
         return (new TypedDocumentWriter($this, $this->inline, $this->aw, $this->carriers, $this->log))->write($doc);

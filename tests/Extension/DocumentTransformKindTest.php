@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Extension;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\TestCase;
 
@@ -32,7 +33,10 @@ final class DocumentTransformKindTest extends TestCase
         };
         $result = Carve::renderWithDocumentTransforms(
             "First.\n\nSecond.\n",
-            [new DocumentTransform('retype', $retype), new DocumentTransform('probe', $probe)],
+            [
+                new DocumentTransform('retype', new EngineViewTransform($retype)),
+                new DocumentTransform('probe', new EngineViewTransform($probe)),
+            ],
         );
 
         self::assertSame([NodeType::Heading], $seen);
@@ -58,7 +62,7 @@ final class DocumentTransformKindTest extends TestCase
 
             return $view;
         };
-        $result = Carve::renderWithDocumentTransforms("First.\n", [new DocumentTransform('retype', $retype)]);
+        $result = Carve::renderWithDocumentTransforms("First.\n", [new DocumentTransform('retype', new EngineViewTransform($retype))]);
 
         self::assertSame(Carve::render("First.\n"), $result->html);
         self::assertSame(['extension-transform-failed'], array_map(static fn ($d): string => $d->code, $result->diagnostics));

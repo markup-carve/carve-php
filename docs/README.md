@@ -314,7 +314,8 @@ of a node, collision-free generated ids, the `labels`, the `profile` and the ren
 `mode: static` the engine uses the definition's `buildTimeRenderer`, and writes the fallback when there is none
 (C2-X-052). Document transforms (C2-X-053) run in order on a copy of the resolved tree: those of the registered
 definitions (`documentTransform`) in every render, then the `DocumentTransform` objects passed to
-`Carve::renderWithDocumentTransforms()`.
+`Carve::renderWithDocumentTransforms()`. A transform implements `ViewTransform` (`transform(Document $view):
+Document`) or is a closure of that shape; it returns the view it got, or a `with...()` copy of it.
 
 ### Standard extensions
 

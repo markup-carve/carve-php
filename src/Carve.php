@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\Typed\ReadonlyDiff;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Html\Typed\ReadonlyRenderView;
+use MarkupCarve\Carve\Html\Typed\ReadonlyTransforms;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Include\TypedDependencies;
 use MarkupCarve\Carve\Include\TypedIncludeFallback;
@@ -189,7 +190,8 @@ final class Carve
         ?TypedOptions $options = null,
         ?PhpRender $host = null,
     ): RenderResult {
-        return Engine::renderWithDocumentTransforms(TypedSources::input($input), $transforms, $options ?? [], $host);
+        return (new ReadonlyTransforms())->of($input, $transforms, $options, $host)
+            ?? Engine::renderWithDocumentTransforms(TypedSources::input($input), $transforms, $options ?? [], $host);
     }
 
     /**

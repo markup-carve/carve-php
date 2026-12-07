@@ -2168,6 +2168,12 @@ Class. The standard extensions `carve.tabs` and `carve.tab` (C2-X-039 to C2-X-04
 
 Class. A named host pass over a copy of the resolved render view (C2-X-053).
 
+### `MarkupCarve\Carve\Extension\ViewTransform`
+
+Interface. C2-X-053 to C2-X-055: a named host pass over the resolved render view; it returns the view, changed or not.
+
+- `transform(Document $view): Document`
+
 ### `MarkupCarve\Carve\Extension\Bundle`
 
 Class. Provisional (extensions.md). The registrations of one or more standard extensions: pass the bundle in the `extensions` option, and its transforms to `Engine::renderWithDocumentTransforms()` (C2-X-053).

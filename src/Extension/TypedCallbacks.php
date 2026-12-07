@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
 use ReflectionFunction;
@@ -14,10 +13,10 @@ use ReflectionType;
 use ReflectionUnionType;
 
 /**
- * Document transforms and the code-block renderer get readonly nodes (`MarkupCarve\Carve\Ast`): each is wrapped
- * once, when it is registered, in one the engine calls with its own nodes. Only a callback that declares the internal
- * engine node is kept as it is; the built-in extensions do. Renderers, transforms and exporters are typed by
- * `NodeRenderer`, `ClaimTransform` and `NodeExporter` instead.
+ * The code-block renderer gets readonly nodes (`MarkupCarve\Carve\Ast`): it is wrapped once, when it is registered,
+ * in one the engine calls with its own nodes. Only a callback that declares the internal engine node is kept as it is.
+ * Renderers, transforms, exporters and document transforms are typed by `NodeRenderer`, `ClaimTransform`,
+ * `NodeExporter` and `ViewTransform` instead.
  *
  * @internal
  */
@@ -41,35 +40,6 @@ final class TypedCallbacks
 
         return static function (Node $node, string $html, ?TypedNodeMap $map = null) use ($callback): mixed {
             return $callback(($map ?? new TypedNodeMap())->typed($node), $html);
-        };
-    }
-
-    /**
-     * A document transform: `(Document): Document`. The changed view is read back into engine nodes.
-     *
-     * @phpstan-return ($callback is null ? null : \Closure)
-     */
-    public static function documentTransform(?Closure $callback): ?Closure
-    {
-        if ($callback === null || !self::takesTypedNode($callback)) {
-            return $callback;
-        }
-
-        return static function (Node $view) use ($callback): mixed {
-            $main = $view->layout['transformSource'] ?? null;
-            $map = new TypedNodeMap(is_string($main) ? ['' => $main] + $view->includeSources : []);
-            $result = $callback($map->typed($view));
-            if (!$result instanceof Document) {
-                return $result;
-            }
-            $engine = $map->engineOf($result);
-            if ($engine !== $view) {
-                // The root facts a host cannot build: the included sources and the source of the view.
-                $engine->includeSources = $view->includeSources;
-                $engine->layout += $view->layout;
-            }
-
-            return $engine;
         };
     }
 

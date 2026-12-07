@@ -39,7 +39,7 @@ final class Transforms
             return $view;
         };
 
-        return new Bundle([], [new DocumentTransform('carve.defaultAttributes', $run)]);
+        return new Bundle([], [new DocumentTransform('carve.defaultAttributes', new EngineViewTransform($run))]);
     }
 
     /**
@@ -67,7 +67,7 @@ final class Transforms
             return $view;
         };
 
-        return new Bundle([], [new DocumentTransform('carve.tabNormalize', $run)]);
+        return new Bundle([], [new DocumentTransform('carve.tabNormalize', new EngineViewTransform($run))]);
     }
 
     /**
@@ -98,7 +98,7 @@ final class Transforms
             return $view;
         };
 
-        return new Bundle([], [new DocumentTransform('carve.inlineFootnotesToParentheses', $run)]);
+        return new Bundle([], [new DocumentTransform('carve.inlineFootnotesToParentheses', new EngineViewTransform($run))]);
     }
 
     /**

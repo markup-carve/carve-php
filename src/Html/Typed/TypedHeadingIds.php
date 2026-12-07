@@ -57,18 +57,19 @@ final class TypedHeadingIds
     }
 
     /**
-     * Derives the ids again in document order when a heading holds a use.
+     * Derives the ids again in document order when a heading holds a use or a document transform changed the view.
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
      * @param \MarkupCarve\Carve\Generated\Option\HeadingIds $mode The `headingIds` option.
      * @param \MarkupCarve\Carve\Html\Typed\TypedSnippets $snippets
      * @param \MarkupCarve\Carve\Html\Typed\TypedPlainText $plain Reads a use as the text of its copy.
+     * @param bool $transformed
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    public function derive(Document $doc, HeadingIds $mode, TypedSnippets $snippets, TypedPlainText $plain): void
+    public function derive(Document $doc, HeadingIds $mode, TypedSnippets $snippets, TypedPlainText $plain, bool $transformed = false): void
     {
-        if ($mode === HeadingIds::Off || !$snippets->retitles()) {
+        if ($mode === HeadingIds::Off || (!$transformed && !$snippets->retitles())) {
             return;
         }
         $this->scan($doc->children);

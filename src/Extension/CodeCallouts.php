@@ -57,7 +57,7 @@ final class CodeCallouts
                     buildTimeRenderer: new EngineRenderer(self::renderList(...)),
                 ),
             ],
-            [new DocumentTransform('carve.codeCallouts', self::transform(...))],
+            [new DocumentTransform('carve.codeCallouts', new EngineViewTransform(self::transform(...)))],
         );
     }
 

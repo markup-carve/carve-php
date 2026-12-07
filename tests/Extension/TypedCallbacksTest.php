@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineRenderer;
 use MarkupCarve\Carve\Extension\EngineTransform;
+use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Extension\Standard;
@@ -222,8 +223,11 @@ final class TypedCallbacksTest extends TestCase
                     self::assertTrue($renderer === null || $renderer instanceof EngineRenderer, $definition->name);
                 }
                 self::assertTrue($definition->transform === null || $definition->transform instanceof EngineTransform, $definition->name);
-                $callbacks = [$definition->documentTransform, ...array_values($definition->exporters)];
-                foreach (array_filter($callbacks) as $callback) {
+                self::assertTrue(
+                    $definition->documentTransform === null || $definition->documentTransform instanceof EngineViewTransform,
+                    $definition->name,
+                );
+                foreach ($definition->exporters as $callback) {
                     $scope = (new ReflectionFunction($callback))->getClosureScopeClass()?->getName();
                     self::assertNotSame(TypedCallbacks::class, $scope, $definition->name);
                 }

@@ -122,7 +122,7 @@ final class TypedCarriers
             return [['data-carve-explicit-id', null]];
         }
 
-        return $heading->generatedId !== null ? [['data-carve-generated-id', null]] : [];
+        return $this->headingIds->generated($heading) !== null ? [['data-carve-generated-id', null]] : [];
     }
 
     /**

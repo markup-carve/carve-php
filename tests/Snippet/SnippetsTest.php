@@ -8,6 +8,7 @@ use Closure;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Snippet\Expander;
@@ -290,13 +291,13 @@ final class SnippetsTest extends TestCase
 
     public function testC2N093ARefusedUseKeepsItsFindingThroughADocumentTransform(): void
     {
-        $noop = new DocumentTransform('noop', static fn (Node $view): Node => $view);
-        $fresh = new DocumentTransform('fresh', static function (Node $view): Node {
+        $noop = new DocumentTransform('noop', new EngineViewTransform(static fn (Node $view): Node => $view));
+        $fresh = new DocumentTransform('fresh', new EngineViewTransform(static function (Node $view): Node {
             $copy = new Node('document', $view->children);
             $copy->f = $view->f;
 
             return $copy;
-        });
+        }));
         foreach ([$noop, $fresh] as $transform) {
             $result = Engine::renderWithDocumentTransforms("A {{ \$missing }}\n", [$transform]);
             $this->assertSame(['snippet-unresolved'], self::codes($result->diagnostics), $transform->name);
@@ -376,7 +377,7 @@ final class SnippetsTest extends TestCase
 
     public function testC2N095ATransformThatEditsAnAuthoredDefinitionAddsNoSnippetNode(): void
     {
-        $edit = new DocumentTransform('edit', static function (Node $view): Node {
+        $edit = new DocumentTransform('edit', new EngineViewTransform(static function (Node $view): Node {
             $definition = $view->children[0] ?? null;
             if ($definition !== null && $definition->type === 'snippet_definition') {
                 $text = new Node('text');
@@ -386,7 +387,7 @@ final class SnippetsTest extends TestCase
             $view->children[] = self::paragraph('end');
 
             return $view;
-        });
+        }));
         $edited = Engine::renderWithDocumentTransforms("{\$x}: Hello\n\nA\n", [$edit], ['strictLosses' => true]);
         $this->assertSame([], self::codes($edited->diagnostics));
         $add = self::addDefinition('y');
@@ -539,16 +540,16 @@ final class SnippetsTest extends TestCase
 
     private static function append(string $text = 'end'): DocumentTransform
     {
-        return new DocumentTransform('append', static function (Node $view) use ($text): Node {
+        return new DocumentTransform('append', new EngineViewTransform(static function (Node $view) use ($text): Node {
             $view->children[] = self::paragraph($text);
 
             return $view;
-        });
+        }));
     }
 
     private static function addDefinition(string $name): DocumentTransform
     {
-        return new DocumentTransform('add', static function (Node $view) use ($name): Node {
+        return new DocumentTransform('add', new EngineViewTransform(static function (Node $view) use ($name): Node {
             $text = new Node('text');
             $text->f['value'] = 'Y';
             $definition = new Node('snippet_definition', [$text]);
@@ -556,7 +557,7 @@ final class SnippetsTest extends TestCase
             $view->children[] = $definition;
 
             return $view;
-        });
+        }));
     }
 
     /**
