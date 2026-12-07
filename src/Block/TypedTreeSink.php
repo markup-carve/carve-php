@@ -361,9 +361,12 @@ final class TypedTreeSink implements Sink
     {
         $frame = $builder->frame;
         if ($builder->inline) {
-            $children = $builder->paired === null
-                ? $leaves->plainInline($frame, $builder->hardBreaks)
-                : $leaves->freezeInline($builder->paired);
+            if ($builder->paired === null) {
+                $children = $leaves->plainInline($frame, $builder->hardBreaks);
+            } else {
+                $children = $leaves->drainInline($builder->paired);
+                $builder->paired = null;
+            }
             $node = $leaves->inlineParent($frame, $children, $builder->generatedId);
         } elseif ($builder->leaf) {
             $node = $leaves->withFollowers(

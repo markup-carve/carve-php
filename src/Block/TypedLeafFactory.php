@@ -111,13 +111,15 @@ final class TypedLeafFactory
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Node> $nodes
+     * Freezes paired builders and empties the list, releasing each builder once its node exists.
+     *
+     * @param array<\MarkupCarve\Carve\Node> $nodes
      *
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>
      */
-    public function freezeInline(array $nodes): array
+    public function drainInline(array &$nodes): array
     {
-        return $this->inlines->freeze($nodes);
+        return $this->inlines->drain($nodes);
     }
 
     public function create(Frame $frame): Node

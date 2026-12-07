@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Block;
 
 use MarkupCarve\Carve\Ast\Generated\TableCell;
+use MarkupCarve\Carve\Ast\Generated\TableColumn;
 use MarkupCarve\Carve\Ast\Generated\TableHead;
 use MarkupCarve\Carve\Ast\Generated\TableRow;
 
@@ -16,51 +17,59 @@ use MarkupCarve\Carve\Ast\Generated\TableRow;
 final class TypedTableAlignment
 {
     /**
-     * @param list<\MarkupCarve\Carve\Ast\Node> $groups
-     * @param list<\MarkupCarve\Carve\Ast\Generated\TableColumn> $columns
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Generated\TableColumn>
+     * @var array<int, string>
      */
-    public function resolve(array $groups, array $columns): array
+    private array $align = [];
+
+    /**
+     * @var array<int, string>
+     */
+    private array $valign = [];
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node> $groups
+     */
+    public function __construct(array $groups)
     {
-        $align = [];
-        $valign = [];
         foreach ($groups as $group) {
             if (!$group instanceof TableHead) {
                 continue;
             }
             foreach ($group->children as $row) {
                 if ($row instanceof TableRow) {
-                    $this->headRowMarks($row, $align, $valign);
+                    $this->headRowMarks($row);
                 }
             }
         }
-        foreach ($columns as $index => $column) {
-            $horizontal = $align[$index] ?? $column->align;
-            $vertical = $valign[$index] ?? $column->valign;
-            $columns[$index] = $column->withResolvedAlign($horizontal === 'none' ? null : $horizontal)
-                ->withResolvedValign($vertical);
-        }
-
-        return $columns;
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\TableRow $row
-     * @param array<int, string> $align
-     * @param array<int, string> $valign
+     * One column with its resolved alignment, built once: a wide table has a column per cell.
      */
-    private function headRowMarks(TableRow $row, array &$align, array &$valign): void
+    public function column(int $index, ?string $align, ?string $valign, ?float $width): TableColumn
+    {
+        $horizontal = $this->align[$index] ?? $align;
+
+        return new TableColumn(
+            align: $align,
+            valign: $valign,
+            width: $width,
+            resolvedAlign: $horizontal === 'none' ? null : $horizontal,
+            resolvedValign: $this->valign[$index] ?? $valign,
+        );
+    }
+
+    private function headRowMarks(TableRow $row): void
     {
         foreach ($row->children as $column => $cell) {
             if (!$cell instanceof TableCell || $cell->span !== null) {
                 continue;
             }
             if ($cell->align !== null) {
-                $align[$column] = $cell->align;
+                $this->align[$column] = $cell->align;
             }
             if ($cell->valign !== null) {
-                $valign[$column] = $cell->valign;
+                $this->valign[$column] = $cell->valign;
             }
         }
     }

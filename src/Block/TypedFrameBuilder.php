@@ -43,7 +43,7 @@ final class TypedFrameBuilder
     /**
      * The scanner's builders of this block's own inline content, once resolution has paired them.
      *
-     * @var list<\MarkupCarve\Carve\Node>|null
+     * @var array<\MarkupCarve\Carve\Node>|null
      */
     public ?array $paired = null;
 

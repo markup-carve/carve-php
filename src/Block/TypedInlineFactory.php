@@ -214,17 +214,17 @@ final class TypedInlineFactory
         $nodes = $this->paired[$key] ?? $this->parse($frame->spans, $mode);
         unset($this->paired[$key]);
 
-        return $this->freezer->freezeAll($nodes);
+        return $this->freezer->drain($nodes);
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Node> $nodes
+     * @param array<\MarkupCarve\Carve\Node> $nodes
      *
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>
      */
-    public function freeze(array $nodes): array
+    public function drain(array &$nodes): array
     {
-        return $this->freezer->freezeAll($nodes);
+        return $this->freezer->drain($nodes);
     }
 
     /**
