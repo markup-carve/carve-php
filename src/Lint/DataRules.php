@@ -210,6 +210,11 @@ final class DataRules
 
     private NodeJson $json;
 
+    /**
+     * @var array<string, list<string>> The parts of each dotted field path `field()` has read.
+     */
+    private array $pathParts = [];
+
     private function __construct(private Context $context)
     {
         $this->json = new NodeJson();
@@ -2253,8 +2258,7 @@ final class DataRules
 
             return $record->$path ?? null;
         }
-        static $parts = [];
-        $segments = $parts[$path] ??= explode('.', $path);
+        $segments = $this->pathParts[$path] ??= explode('.', $path);
         // A named field can be read from the source tree. Building the whole projected `node` for one scalar field
         // copies every field named by every rule for this type, even when the current rule only needs one path.
         $direct = $segments[0] === 'node' && isset($record->nodeSource);
@@ -2331,8 +2335,9 @@ final class DataRules
 
     private function loadNode(stdClass $record, string $part, bool $nested): void
     {
-        if (isset($record->nodeSource) && $record->node === null) {
-            $record->node = $this->compactNode($record->nodeSource);
+        $source = $record->nodeSource ?? null;
+        if ($source instanceof Node && $record->node === null) {
+            $record->node = $this->compactNode($source);
         }
     }
 

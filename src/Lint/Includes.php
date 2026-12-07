@@ -153,14 +153,14 @@ final class Includes
             }
             [$underFile, $underInclusion, $underScopes] = $key === 'children' ? $inner : [$file, $inclusion, $scopes];
             if (is_string($value['type'] ?? null)) {
-                $this->walkReferences($value, $path . '/' . $key, $underFile, $underInclusion, $underScopes, $belowSnippet);
+                $this->walkReferences(self::encoded($value), $path . '/' . $key, $underFile, $underInclusion, $underScopes, $belowSnippet);
 
                 continue;
             }
             foreach ($value as $i => $child) {
                 if (is_int($i) && is_array($child) && is_string($child['type'] ?? null)) {
                     $this->walkReferences(
-                        $child,
+                        self::encoded($child),
                         $path . '/' . $key . '/' . $i,
                         $underFile,
                         $underInclusion,
@@ -263,13 +263,13 @@ final class Includes
             }
             [$under, $underFile] = $key === 'children' ? [$inner, $innerFile] : [$chain, $in];
             if (is_string($value['type'] ?? null)) {
-                $this->walk($value, $path . '/' . $key, $under, $underFile);
+                $this->walk(self::encoded($value), $path . '/' . $key, $under, $underFile);
 
                 continue;
             }
             foreach ($value as $i => $child) {
                 if (is_int($i) && is_array($child) && is_string($child['type'] ?? null)) {
-                    $this->walk($child, $path . '/' . $key . '/' . $i, $under, $underFile);
+                    $this->walk(self::encoded($child), $path . '/' . $key . '/' . $i, $under, $underFile);
                 }
             }
         }
@@ -450,13 +450,13 @@ final class Includes
                 continue;
             }
             if (is_string($value['type'] ?? null)) {
-                self::places($value, $path . '/' . $slot, $places);
+                self::places(self::encoded($value), $path . '/' . $slot, $places);
 
                 continue;
             }
             foreach ($value as $i => $child) {
                 if (is_int($i) && is_array($child) && is_string($child['type'] ?? null)) {
-                    self::places($child, $path . '/' . $slot . '/' . $i, $places);
+                    self::places(self::encoded($child), $path . '/' . $slot . '/' . $i, $places);
                 }
             }
         }

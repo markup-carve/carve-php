@@ -30,7 +30,9 @@ final class Support
 
     public static function pos(Node $node): ?Position
     {
-        return property_exists($node, 'pos') ? $node->pos : null;
+        $pos = property_exists($node, 'pos') ? $node->pos : null;
+
+        return $pos instanceof Position ? $pos : null;
     }
 
     /**

@@ -1261,12 +1261,6 @@ parameters:
 			path: ../../src/Layout/LayoutReader.php
 
 		-
-			message: '#^Method MarkupCarve\\Carve\\Lint\\DataAttributes\:\:firstHeadRow\(\) should return array\<string, mixed\>\|null but returns array\<mixed\>\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Lint/DataAttributes.php
-
-		-
 			message: '#^Parameter \#1 \$a of static method MarkupCarve\\Carve\\Lint\\DataAttributes\:\:sameName\(\) expects string, mixed given\.$#'
 			identifier: argument.type
 			count: 1
@@ -1363,12 +1357,6 @@ parameters:
 			path: ../../src/Lint/DataModel.php
 
 		-
-			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Lint\\DataModel\:\:imageLine\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Lint/DataModel.php
-
-		-
 			message: '#^Parameter \#1 \$offset of method MarkupCarve\\Carve\\Lint\\Context\:\:lineOf\(\) expects int, mixed given\.$#'
 			identifier: argument.type
 			count: 2
@@ -1421,12 +1409,6 @@ parameters:
 			identifier: offsetAccess.invalidOffset
 			count: 7
 			path: ../../src/Lint/DataModel.php
-
-		-
-			message: '#^Argument of an invalid type mixed supplied for foreach, only iterables are supported\.$#'
-			identifier: foreach.nonIterable
-			count: 1
-			path: ../../src/Lint/DataRules.php
 
 		-
 			message: '#^Binary operation "\+" between mixed and \(float\|int\) results in an error\.$#'
@@ -1483,12 +1465,6 @@ parameters:
 			path: ../../src/Lint/DataRules.php
 
 		-
-			message: '#^Cannot access offset ''key'' on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: ../../src/Lint/DataRules.php
-
-		-
 			message: '#^Cannot access offset \(float\<\-1\.0, max\>\|int\<0, max\>\) on mixed\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
@@ -1503,13 +1479,13 @@ parameters:
 		-
 			message: '#^Cannot access offset 0 on mixed\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 5
+			count: 4
 			path: ../../src/Lint/DataRules.php
 
 		-
 			message: '#^Cannot access offset non\-falsy\-string on mixed\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 3
+			count: 2
 			path: ../../src/Lint/DataRules.php
 
 		-
@@ -1579,12 +1555,6 @@ parameters:
 			path: ../../src/Lint/DataRules.php
 
 		-
-			message: '#^Parameter \#1 \$array of function array_slice expects array, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Lint/DataRules.php
-
-		-
 			message: '#^Parameter \#1 \$haystack of function str_contains expects string, mixed given\.$#'
 			identifier: argument.type
 			count: 7
@@ -1610,12 +1580,6 @@ parameters:
 
 		-
 			message: '#^Parameter \#1 \$match of method MarkupCarve\\Carve\\Lint\\DataRules\:\:saveGroups\(\) expects array\<string, mixed\>, array\<array\<int, int\|string\|null\>\|string\|null\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Lint/DataRules.php
-
-		-
-			message: '#^Parameter \#1 \$node of method MarkupCarve\\Carve\\Lint\\DataRules\:\:compactNode\(\) expects array\<string, mixed\>, mixed given\.$#'
 			identifier: argument.type
 			count: 1
 			path: ../../src/Lint/DataRules.php
@@ -1672,18 +1636,6 @@ parameters:
 			message: '#^Parameter \#2 \$offset of function substr expects int, mixed given\.$#'
 			identifier: argument.type
 			count: 3
-			path: ../../src/Lint/DataRules.php
-
-		-
-			message: '#^Parameter \#2 \$part of method MarkupCarve\\Carve\\Lint\\DataRules\:\:fieldArrayPart\(\) expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Lint/DataRules.php
-
-		-
-			message: '#^Parameter \#2 \$part of method MarkupCarve\\Carve\\Lint\\DataRules\:\:loadField\(\) expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
 			path: ../../src/Lint/DataRules.php
 
 		-
@@ -1813,15 +1765,9 @@ parameters:
 			path: ../../src/Lint/DataRules.php
 
 		-
-			message: '#^Cannot access offset ''key'' on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 2
-			path: ../../src/Lint/DataRunState.php
-
-		-
 			message: '#^Possibly invalid array key type mixed\.$#'
 			identifier: offsetAccess.invalidOffset
-			count: 6
+			count: 5
 			path: ../../src/Lint/DataRunState.php
 
 		-
@@ -1853,18 +1799,6 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: ../../src/Lint/Linter.php
-
-		-
-			message: '#^Method MarkupCarve\\Carve\\Lint\\SnippetFootnotes\:\:children\(\) should return list\<array\{array\<string, mixed\>, string, bool\}\> but returns list\<array\{non\-empty\-array\<mixed\>, non\-falsy\-string, bool\}\>\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Lint/SnippetFootnotes.php
-
-		-
-			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Lint\\Support\:\:bounds\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Lint/SnippetFootnotes.php
 
 		-
 			message: '#^Property MarkupCarve\\Carve\\Options\:\:\$extensions \(array\<MarkupCarve\\Carve\\Extension\\ExtensionDefinition\>\) does not accept list\<mixed\>\.$#'
