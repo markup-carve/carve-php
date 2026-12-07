@@ -227,10 +227,14 @@ final class TypedTreeSink implements Sink
             throw new LogicException('Typed container closure is not implemented');
         }
         if ($frame->kind === Frame::DOCUMENT) {
-            if ($this->included !== null) {
-                $this->defer($builder, $this->included);
+            $included = $this->included;
+            if ($included !== null) {
+                $this->inherit($included);
+                if (!$included->standalone) {
+                    $this->open = $builder;
 
-                return;
+                    return;
+                }
             }
             $this->leaves->useContext($this->context);
             if ($this->hasInclude) {
@@ -281,14 +285,13 @@ final class TypedTreeSink implements Sink
     /**
      * An included file's inline pass also sees the definitions of the files that include it (C2-N-019).
      */
-    private function defer(TypedFrameBuilder $builder, TypedIncludedSource $included): void
+    private function inherit(TypedIncludedSource $included): void
     {
         $this->context->linkKeys += $included->linkKeys;
         foreach ($included->abbreviations as $key => $expansion) {
             $this->context->abbreviations[$key] ??= $expansion;
         }
         $this->leaves->useContext($this->context);
-        $this->open = $builder;
     }
 
     /**

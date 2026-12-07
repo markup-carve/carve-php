@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Block\TypedFrameBuilder;
@@ -198,16 +199,197 @@ final class TypedExpander
         $expansion = new TypedExpansion($file->id, $inner->scope, $inner->origin);
         if ($node->options?->code !== null) {
             $expansion->children = [$this->code($builder, $node, $selected, $offset + $file->bom, $file)];
+        } elseif ($node->section !== null) {
+            if (!$this->section($expansion, $node->section, $file, $inner, $site)) {
+                $this->failure(DiagnosticCode::IncludeSection, $builder, $node, $site);
+
+                return;
+            }
         } else {
-            $this->carve($expansion, $node, $file, $selected, $offset, $inner, $site);
+            $this->carve($expansion, $file, $selected, $offset, $inner, $site);
         }
         $builder->expansion = $expansion;
         $this->walk($expansion->children, $inner);
     }
 
+    /**
+     * C2-N-025 to C2-N-028: the blocks of the named section of the whole file, then every definition of the file
+     * outside them. Shapes whose blocks would appear twice, or whose file reports findings, take the engine parse.
+     *
+     * @throws \MarkupCarve\Carve\Include\TypedIncludeFallback
+     */
+    private function section(
+        TypedExpansion $expansion,
+        string $section,
+        TypedIncludedFile $file,
+        TypedIncludeSite $inner,
+        TypedIncludeSite $site,
+    ): bool {
+        $abbreviations = $this->abbreviations[$site->from ?? ''] ?? [];
+        $linkKeys = $this->linkKeys[$site->from ?? ''] ?? [];
+        $document = $this->wholeFile($file, $inner, $abbreviations, $linkKeys, false);
+        $this->abbreviations[$file->id] = $document->ownAbbreviations + $abbreviations;
+        $this->linkKeys[$file->id] = $document->ownLinkKeys + $linkKeys;
+        if ($document->findings->holdsFindings()) {
+            throw new TypedIncludeFallback('section of a file with findings');
+        }
+        $resolved = $this->wholeFile($file, $inner, $abbreviations, $linkKeys, true)->root;
+        $lookup = new TypedSectionLookup();
+        $path = $resolved === null ? null : $lookup->heading($resolved, $section);
+        $heading = $path !== null;
+        $path ??= $resolved === null ? null : $lookup->block($resolved, $section);
+        if ($path === null) {
+            return false;
+        }
+        $selected = $this->sectionBlocks($document->open->children ?? [], $path, $heading);
+        $children = [...$selected, ...$this->sectionDefinitions($document->open->children ?? [], $selected)];
+        foreach ($children as $child) {
+            if ($child instanceof TypedFrameBuilder) {
+                $child->leaves = $document->leaves();
+            }
+            $this->scopeDefinition($inner->scope, $child);
+        }
+        $expansion->children = $children;
+        $this->findings->adoptIds(new TypedIdSpan($document->findings, PHP_INT_MIN, PHP_INT_MAX, true));
+        $this->register($document);
+
+        return true;
+    }
+
+    /**
+     * The parse of a whole included file in its own definition scope; `$standalone` resolves and closes it.
+     *
+     * @param \MarkupCarve\Carve\Include\TypedIncludedFile $file
+     * @param \MarkupCarve\Carve\Include\TypedIncludeSite $inner
+     * @param array<string, string> $abbreviations
+     * @param array<string, true> $linkKeys
+     * @param bool $standalone
+     */
+    private function wholeFile(
+        TypedIncludedFile $file,
+        TypedIncludeSite $inner,
+        array $abbreviations,
+        array $linkKeys,
+        bool $standalone,
+    ): TypedTreeSink {
+        $scope = $inner->scope->inner();
+
+        return $this->parse($file->content, $file, $file->bom, $abbreviations, $linkKeys, true, $inner->origin, $scope, $standalone);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Block\TypedFrameBuilder|\MarkupCarve\Carve\Ast\Node> $list
+     * @param list<int> $path
+     * @param bool $heading A heading selects itself and the blocks up to the next heading of its level or above.
+     *
+     * @throws \MarkupCarve\Carve\Include\TypedIncludeFallback
+     *
+     * @return list<\MarkupCarve\Carve\Block\TypedFrameBuilder|\MarkupCarve\Carve\Ast\Node>
+     */
+    private function sectionBlocks(array $list, array $path, bool $heading): array
+    {
+        $index = (int)array_pop($path);
+        foreach ($path as $step) {
+            $item = $list[$step] ?? null;
+            if (!$item instanceof TypedFrameBuilder) {
+                throw new TypedIncludeFallback('section path');
+            }
+            $list = $item->children;
+        }
+        $target = $list[$index] ?? throw new TypedIncludeFallback('section path');
+        if (!$heading) {
+            return [$target];
+        }
+        if (!$target instanceof TypedFrameBuilder || $target->frame->kind !== Frame::HEADING) {
+            throw new TypedIncludeFallback('section path');
+        }
+        $out = [$target];
+        for ($at = $index + 1; isset($list[$at]); $at++) {
+            $item = $list[$at];
+            if (
+                $item instanceof TypedFrameBuilder && $item->frame->kind === Frame::HEADING
+                && $item->frame->level <= $target->frame->level
+            ) {
+                break;
+            }
+            $out[] = $item;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Every definition of the file outside the selected blocks, in document order.
+     *
+     * @param list<\MarkupCarve\Carve\Block\TypedFrameBuilder|\MarkupCarve\Carve\Ast\Node> $items
+     * @param list<\MarkupCarve\Carve\Block\TypedFrameBuilder|\MarkupCarve\Carve\Ast\Node> $selected
+     *
+     * @return list<\MarkupCarve\Carve\Block\TypedFrameBuilder|\MarkupCarve\Carve\Ast\Node>
+     */
+    private function sectionDefinitions(array $items, array $selected): array
+    {
+        $taken = [];
+        foreach ($selected as $item) {
+            $taken[spl_object_id($item)] = true;
+        }
+        $out = [];
+        $this->collectDefinitions($items, false, $taken, $out);
+
+        return $out;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Block\TypedFrameBuilder|\MarkupCarve\Carve\Ast\Node> $items
+     * @param bool $inside Inside a selected block or a definition, where the engine took a definition twice.
+     * @param array<int, true> $taken The selected blocks, by object id.
+     * @param list<\MarkupCarve\Carve\Block\TypedFrameBuilder|\MarkupCarve\Carve\Ast\Node> $out
+     *
+     * @throws \MarkupCarve\Carve\Include\TypedIncludeFallback
+     */
+    private function collectDefinitions(array $items, bool $inside, array $taken, array &$out): void
+    {
+        foreach ($items as $item) {
+            $definition = $this->isDefinition($item);
+            $selected = isset($taken[spl_object_id($item)]);
+            if ($definition && !$selected) {
+                $inside ? throw new TypedIncludeFallback('definition inside the section') : $out[] = $item;
+            }
+            if ($item instanceof TypedFrameBuilder) {
+                $this->collectDefinitions($item->children, $inside || $definition || $selected, $taken, $out);
+            }
+        }
+    }
+
+    private function isDefinition(TypedFrameBuilder|Node $item): bool
+    {
+        if ($item instanceof TypedFrameBuilder) {
+            return $item->frame->kind === Frame::FOOTNOTE || $item->frame->kind === Frame::SNIPPET_DEF;
+        }
+
+        return $item instanceof LinkReferenceDefinition || $item instanceof AbbreviationDef;
+    }
+
+    /**
+     * C2-N-053: the definitions among an include's children make its scope; a repeated key stays on the engine.
+     *
+     * @throws \MarkupCarve\Carve\Include\TypedIncludeFallback
+     */
+    private function scopeDefinition(TypedDefinitions $scope, TypedFrameBuilder|Node $child): void
+    {
+        if ($child instanceof LinkReferenceDefinition) {
+            $scope->ownsLink($child->key) ? throw new TypedIncludeFallback('repeated key') : $scope->addLink($child);
+        }
+        if ($child instanceof AbbreviationDef) {
+            $scope->ownsAbbreviation($child->key) ? throw new TypedIncludeFallback('repeated key') : $scope->addAbbreviation($child);
+        }
+        if ($child instanceof TypedFrameBuilder && $child->frame->kind === Frame::FOOTNOTE) {
+            $key = Utf8::repairIfNeeded($child->frame->value);
+            $scope->ownsFootnote($key) ? throw new TypedIncludeFallback('repeated key') : $scope->addFootnote($key, $child);
+        }
+    }
+
     private function carve(
         TypedExpansion $expansion,
-        IncludeNode $node,
         TypedIncludedFile $file,
         string $selected,
         int $offset,
@@ -235,9 +417,6 @@ final class TypedExpander
         );
         $this->abbreviations[$file->id] = $document->ownAbbreviations + $abbreviations;
         $this->linkKeys[$file->id] = $document->ownLinkKeys + $linkKeys;
-        if ($node->section !== null) {
-            throw new TypedIncludeFallback('section include');
-        }
         $this->findings->adopt($document->findings);
         $this->register($document);
         foreach ($document->open->children ?? [] as $child) {
@@ -355,6 +534,7 @@ final class TypedExpander
      * @param bool $fileStart
      * @param \MarkupCarve\Carve\Diagnostics\TypedFindingOrigin $origin
      * @param \MarkupCarve\Carve\Resolve\TypedDefinitions $scope
+     * @param bool $standalone
      */
     private function parse(
         string $source,
@@ -365,8 +545,10 @@ final class TypedExpander
         bool $fileStart,
         TypedFindingOrigin $origin,
         TypedDefinitions $scope,
+        bool $standalone = false,
     ): TypedTreeSink {
-        $included = new TypedIncludedSource($abbreviations, $linkKeys, $origin, new TypedPositions($file->text, $delta, $file->id), $scope);
+        $positions = new TypedPositions($file->text, $delta, $file->id);
+        $included = new TypedIncludedSource($abbreviations, $linkKeys, $origin, $positions, $scope, $standalone);
         $sink = new TypedTreeSink($source, $this->positions, $this->headingIds, true, included: $included);
         (new BlockParser($sink))->parse($source, $fileStart);
 

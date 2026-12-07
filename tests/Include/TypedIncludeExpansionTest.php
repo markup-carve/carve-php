@@ -113,6 +113,22 @@ final class TypedIncludeExpansionTest extends TestCase
         ))));
     }
 
+    public function testASectionIncludeTakesItsBlocksAndTheOutsideDefinitions(): void
+    {
+        $source = "{{ a.crv #X }}\n\n{{ a.crv #Y }}\n";
+        $options = self::options(['a.crv' => "# Intro\n\n## X\n\nsee [r]\n\n## Y\n\n{#b}\nlast\n\n[r]: /r\n"]);
+        $parsed = (new TypedParse($options->toInternalFor(['parse', 'resolve'])))->parse($source, false);
+        $first = self::include($parsed->tree, 0)->children ?? [];
+        $paragraph = $first[1] ?? null;
+
+        self::assertCount(3, $first);
+        self::assertInstanceOf(Heading::class, $first[0]);
+        self::assertInstanceOf(Paragraph::class, $paragraph);
+        self::assertInstanceOf(Link::class, $paragraph->children[1]);
+        self::assertSame('/r', $paragraph->children[1]->href);
+        self::assertSame([], $parsed->diagnostics);
+    }
+
     /**
      * @return array<string, array{0: string, 1: array<string, string>}>
      */
@@ -126,7 +142,12 @@ final class TypedIncludeExpansionTest extends TestCase
             'footnotes across files' => ["x[^n] {{ a.crv }}\n\n{{ a.crv }}\n\n[^n]: main\n", ['a.crv' => "y[^n]\n\n[^n]: inner\n"]],
             'heading ids across files' => ["# A\n\n{{ a.crv }}\n", ['a.crv' => "# A\n\n[A]\n"]],
             'snippets across files' => ["{\$v}: Main\n\n{{ a.crv }}\n", ['a.crv' => "{\$v}: A\n\nuse {{ \$v }}\n"]],
-            'section falls back' => ["{{ a.crv #s }}\n", ['a.crv' => "{#s}\n# S\n\nx\n\n# T\n"]],
+            'section by block id in a list' => ["- {{ a.crv #b }}\n", ['a.crv' => "## X\n\n- item\n\n  {#b}\n  text [^1]\n\n[^1]: n\n"]],
+            'section by generated heading id' => [
+                "# Top\n\n{{ a.crv #Second @shift:auto }}\n",
+                ['a.crv' => "# First\n\n# Second\n\n## Sub\n\n# Third\n"],
+            ],
+            'section of a file with findings' => ["{{ a.crv #s }}\n", ['a.crv' => "{#s}\n# S\n\n```js\nx\n"]],
         ];
     }
 

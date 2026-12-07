@@ -18,6 +18,7 @@ final readonly class TypedAuthoredId
         public string $id,
         public ?ByteRange $range,
         public ?TypedFindingOrigin $origin = null,
+        public bool $inTreeOnly = false,
     ) {
     }
 

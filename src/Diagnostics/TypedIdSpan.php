@@ -12,8 +12,19 @@ namespace MarkupCarve\Carve\Diagnostics;
  */
 final readonly class TypedIdSpan
 {
-    public function __construct(public TypedFindings $findings, public int $start, public int $end)
-    {
+    /**
+     * @param \MarkupCarve\Carve\Diagnostics\TypedFindings $findings
+     * @param int $start
+     * @param int $end
+     * @param bool $inTreeOnly Count only the ids of nodes that made it into the tree: a section include selects some
+     *     blocks of a parse.
+     */
+    public function __construct(
+        public TypedFindings $findings,
+        public int $start,
+        public int $end,
+        public bool $inTreeOnly = false,
+    ) {
     }
 
     public function holds(int $offset): bool
