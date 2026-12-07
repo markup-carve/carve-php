@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\EngineTransform;
-use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Spoiler;
-use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -50,49 +48,12 @@ final class RefusedTransformTest extends TestCase
         );
     }
 
-    public function testQualifiedNodeInTheFallbackIsARefusalAndNoLintFinding(): void
+    public function testQualifiedNodeInTheFallbackIsRefusedWhenTheTransformBuildsIt(): void
     {
-        $source = "A :product[x y] b.\n";
-        $options = ['extensions' => self::productWithQualifiedFallback()];
-        $parsed = Carve::parseWithDiagnostics($source, Opts::of($options));
-        $codes = array_map(static fn (Diagnostic $d): string => $d->code . ' ' . $d->channel->value . ' ' . $d->path, $parsed->diagnostics);
+        $inner = new InlineExtension([], 'shop.inner', '1', fallback: [new Text('y')]);
 
-        self::assertSame(['extension-fallback-rendered render-loss /children/0/children/1'], $codes);
-        $read = Carve::decodeTree(Carve::toJson($source, Opts::of($options)), ...Opts::tree($options));
-        self::assertSame($source, Carve::write(Opts::doc($read)));
-        self::assertSame([], Carve::lint($source, Opts::of($options)));
-    }
-
-    /**
-     * @return array<\MarkupCarve\Carve\Extension\ExtensionDefinition>
-     */
-    private static function productWithQualifiedFallback(): array
-    {
-        $text = static function (string $value): Node {
-            $node = new Node('text');
-            $node->f = ['value' => $value];
-
-            return $node;
-        };
-        // The readonly model refuses this fallback when it is built; only an engine transform can return it.
-        $transform = static function (Claim $claim) use ($text): Node {
-            $inner = new Node('inline_extension', []);
-            $inner->f = ['name' => 'shop.inner', 'version' => '1', 'props' => [], 'slots' => [], 'fallback' => [$text('y')]];
-            $node = new Node('inline_extension', []);
-            $node->f = ['name' => 'shop.product', 'version' => '1', 'props' => [], 'slots' => [], 'fallback' => [$text('x '), $inner]];
-
-            return $node;
-        };
-
-        return [
-            new ExtensionDefinition('shop.inner', '1'),
-            new ExtensionDefinition(
-                'shop.product',
-                '1',
-                matcher: ['form' => 'inline', 'name' => 'product'],
-                transform: new EngineTransform($transform),
-            ),
-        ];
+        $this->expectException(InvalidArgumentException::class);
+        new InlineExtension([], 'shop.product', '1', fallback: [new Text('x '), $inner]);
     }
 
     /**

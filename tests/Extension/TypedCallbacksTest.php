@@ -17,8 +17,8 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\ExportHost;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClosureRenderer;
+use MarkupCarve\Carve\Extension\ClosureTransform;
 use MarkupCarve\Carve\Extension\DocumentTransform;
-use MarkupCarve\Carve\Extension\EngineTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\RenderHost;
@@ -227,9 +227,8 @@ final class TypedCallbacksTest extends TestCase
                         $definition->name,
                     );
                 }
-                // carve.wiki reads the engine's plain text until the typed claim pass.
                 self::assertTrue(
-                    $definition->transform instanceof EngineTransform === ($definition->name === 'carve.wiki'),
+                    $definition->transform === null || $definition->transform instanceof ClosureTransform,
                     $definition->name,
                 );
                 self::assertTrue(

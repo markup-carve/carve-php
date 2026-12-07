@@ -11,10 +11,8 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClaimTransform;
-use MarkupCarve\Carve\Extension\EngineTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Generated\Options;
-use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -25,23 +23,56 @@ use PHPUnit\Framework\TestCase;
 final class FallbackInlinesTest extends TestCase
 {
     /**
-     * @return array<string, array{0: string}>
+     * The HTML is what the engine pass wrote for a fallback of the claimed children as they are.
+     *
+     * @return array<string, array{0: string, 1: string}>
      */
     public static function sources(): array
     {
         return [
-            'core extension' => [":product[a :color[#f00]]\n"],
-            'with attributes' => [":product[x :k[y]{#i .c key=v} z]\n"],
-            'nested core extensions' => [":product[:a[b :c[d]] e]\n"],
-            'inside emphasis' => [":product[*a :b[c]*]\n"],
-            'inside a link and a note' => [":product[[l :d[e]](u) ^[n :f[g]]]\n"],
-            'qualified name kept' => [":product[plain]\n"],
-            'empty' => [":product[]\n"],
+            'core extension' => [
+                ":product[a :color[#f00]]\n",
+                '<p>a <span class="ext-color"><span class="tag"><strong>#f00</strong></span></span></p>',
+            ],
+            'with attributes' => [
+                ":product[x :k[y]{#i .c key=v} z]\n",
+                '<p>x <span id="i" class="ext-k c" key="v">y</span> z</p>',
+            ],
+            'nested core extensions' => [
+                ":product[:a[b :c[d]] e]\n",
+                '<p><span class="ext-a">b <span class="ext-c">d</span></span> e</p>',
+            ],
+            'inside emphasis' => [
+                ":product[*a :b[c]*]\n",
+                '<p><strong>a <span class="ext-b">c</span></strong></p>',
+            ],
+            'inside a link and a note' => [
+                ":product[[l :d[e]](u) ^[n :f[g]]]\n",
+                '<p><a href="u">l <span class="ext-d">e</span></a> '
+                . "<a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a></p>\n"
+                . "<section role=\"doc-endnotes\" aria-label=\"Footnotes\">\n"
+                . "  <hr>\n"
+                . "  <ol>\n"
+                . "    <li id=\"fn1\">\n"
+                . '      <p>n <span class="ext-f">g</span>'
+                . "<a href=\"#fnref1\" role=\"doc-backlink\" aria-label=\"Back to reference\">↩</a></p>\n"
+                . "    </li>\n"
+                . "  </ol>\n"
+                . '</section>',
+            ],
+            'qualified name kept' => [
+                ":product[plain]\n",
+                '<p>plain</p>',
+            ],
+            'empty' => [
+                ":product[]\n",
+                '<p></p>',
+            ],
         ];
     }
 
     #[DataProvider('sources')]
-    public function testTheReadonlyFallbackRendersAsTheEngineFallback(string $source): void
+    public function testTheReadonlyFallbackRendersAsTheEngineFallback(string $source, string $html): void
     {
         $readonly = new Options(extensions: [
             self::definition(static fn (Claim $claim): InlineExtension => new InlineExtension(
@@ -51,17 +82,9 @@ final class FallbackInlinesTest extends TestCase
                 fallback: $claim->fallbackInlines(),
 )),
         ]);
-        $engine = new Options(extensions: [
-            self::definition(new EngineTransform(static function (Claim $claim): Node {
-                $node = new Node('inline_extension', []);
-                $node->f = ['name' => 'shop.product', 'version' => '1', 'fallback' => $claim->engineNode->children ?? []];
 
-                return $node;
-            })),
-        ]);
-
-        self::assertSame(Carve::render($source, $engine), Carve::render($source, $readonly));
-        self::assertSame(Carve::format($source, $engine), Carve::format($source, $readonly));
+        self::assertSame($html, Carve::render($source, $readonly));
+        self::assertSame($source, Carve::format($source, $readonly));
     }
 
     public function testCoreExtensionsAreLoweredAtEveryDepth(): void
