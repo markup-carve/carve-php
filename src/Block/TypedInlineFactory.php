@@ -157,10 +157,8 @@ final class TypedInlineFactory
         if ($start === null) {
             throw new LogicException('Caption content is missing');
         }
-        $content = new Frame(Frame::PARAGRAPH, $start);
-        $content->spans = $caption->spans;
         $paragraph = new Paragraph(
-            children: $this->plainInline($content, $hardBreaks, Scanner::CAPTION),
+            children: $this->plainInline($caption->spans, $hardBreaks, Scanner::CAPTION),
             pos: $this->positions?->typedPosition($start, $caption->end),
         );
         $closed = new Caption(
@@ -201,17 +199,17 @@ final class TypedInlineFactory
     /**
      * Pairs one inline content on the scanner's builders and closes it to readonly nodes.
      *
-     * @param \MarkupCarve\Carve\Block\Frame $frame
+     * @param array<int> $spans
      * @param bool $hardBreaks
      * @param int $mode Further Scanner mode bits (caption, line block, cell).
      *
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>
      */
-    public function plainInline(Frame $frame, bool $hardBreaks = false, int $mode = 0): array
+    public function plainInline(array $spans, bool $hardBreaks = false, int $mode = 0): array
     {
         $mode |= $hardBreaks ? Scanner::HARD_BREAKS : 0;
-        $key = implode(',', $frame->spans) . ':' . $mode;
-        $nodes = $this->paired[$key] ?? $this->parse($frame->spans, $mode);
+        $key = implode(',', $spans) . ':' . $mode;
+        $nodes = $this->paired[$key] ?? $this->parse($spans, $mode);
         unset($this->paired[$key]);
 
         return $this->freezer->drain($nodes);

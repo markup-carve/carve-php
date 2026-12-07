@@ -48,6 +48,9 @@ final class TypedParseMemoryTest extends TestCase
         return [
             'wide table' => [str_repeat('|', 65536)],
             'CC-1488' => [$input],
+            // #6770: block frames released as their blocks close, inline content as soon as it is paired.
+            'paragraphs' => [str_repeat("para *x* _y_ `z`\n\n", 4000)],
+            'nested list' => [str_repeat("- item [a](b)\n  - nested\n", 3000)],
         ];
     }
 

@@ -183,7 +183,7 @@ final class TypedExpander
 
     private function contents(TypedFrameBuilder $builder, IncludeNode $node, TypedIncludedFile $file, TypedIncludeSite $site): void
     {
-        $frame = $builder->frame;
+        $frame = $builder->frame();
         $options = $this->requestOptions($node);
         $table = $this->tableMode($frame, $node);
         [$selected, $offset, $error] = Selection::source($file->content, $options, $table);
@@ -300,15 +300,15 @@ final class TypedExpander
         if (!$heading) {
             return [$target];
         }
-        if (!$target instanceof TypedFrameBuilder || $target->frame->kind !== Frame::HEADING) {
+        if (!$target instanceof TypedFrameBuilder || $target->kind !== Frame::HEADING) {
             throw new TypedIncludeFallback('section path');
         }
         $out = [$target];
         for ($at = $index + 1; isset($list[$at]); $at++) {
             $item = $list[$at];
             if (
-                $item instanceof TypedFrameBuilder && $item->frame->kind === Frame::HEADING
-                && $item->frame->level <= $target->frame->level
+                $item instanceof TypedFrameBuilder && $item->kind === Frame::HEADING
+                && $item->frame()->level <= $target->frame()->level
             ) {
                 break;
             }
@@ -363,7 +363,7 @@ final class TypedExpander
     private function isDefinition(TypedFrameBuilder|Node $item): bool
     {
         if ($item instanceof TypedFrameBuilder) {
-            return $item->frame->kind === Frame::FOOTNOTE || $item->frame->kind === Frame::SNIPPET_DEF;
+            return $item->kind === Frame::FOOTNOTE || $item->kind === Frame::SNIPPET_DEF;
         }
 
         return $item instanceof LinkReferenceDefinition || $item instanceof AbbreviationDef;
@@ -382,8 +382,8 @@ final class TypedExpander
         if ($child instanceof AbbreviationDef) {
             $scope->ownsAbbreviation($child->key) ? throw new TypedIncludeFallback('repeated key') : $scope->addAbbreviation($child);
         }
-        if ($child instanceof TypedFrameBuilder && $child->frame->kind === Frame::FOOTNOTE) {
-            $key = Utf8::repairIfNeeded($child->frame->value);
+        if ($child instanceof TypedFrameBuilder && $child->kind === Frame::FOOTNOTE) {
+            $key = Utf8::repairIfNeeded($child->frame()->value);
             $scope->ownsFootnote($key) ? throw new TypedIncludeFallback('repeated key') : $scope->addFootnote($key, $child);
         }
     }
@@ -439,9 +439,9 @@ final class TypedExpander
     {
         $scope = $expansion->scope;
         foreach ($whole->open->children ?? [] as $child) {
-            if ($child instanceof TypedFrameBuilder && $child->frame->kind === Frame::FOOTNOTE) {
-                $start = $child->frame->start;
-                $key = Utf8::repairIfNeeded($child->frame->value);
+            if ($child instanceof TypedFrameBuilder && $child->kind === Frame::FOOTNOTE) {
+                $start = $child->frame()->start;
+                $key = Utf8::repairIfNeeded($child->frame()->value);
                 if ($start >= $offset && $start < $offset + $length) {
                     continue;
                 }
@@ -451,10 +451,10 @@ final class TypedExpander
                 $child->leaves = $whole->leaves();
                 $scope->addFootnote($key, $child);
                 $expansion->children[] = $child;
-                $this->findings->adoptIds(new TypedIdSpan($whole->findings, $child->frame->start, $child->frame->end));
+                $this->findings->adoptIds(new TypedIdSpan($whole->findings, $child->frame()->start, $child->frame()->end));
             } elseif ($child instanceof LinkReferenceDefinition || $child instanceof AbbreviationDef) {
                 $this->outsideDefinition($expansion, $whole, $child, $offset, $length);
-            } elseif ($child instanceof TypedFrameBuilder && $child->frame->kind === Frame::SNIPPET_DEF) {
+            } elseif ($child instanceof TypedFrameBuilder && $child->kind === Frame::SNIPPET_DEF) {
                 $this->outsideSnippet($expansion, $whole, $child, $offset, $length);
             } elseif ($child instanceof TypedFrameBuilder && $this->holdsDefinition($child)) {
                 throw new TypedIncludeFallback('nested definition outside the selection');
@@ -497,13 +497,13 @@ final class TypedExpander
         int $offset,
         int $length,
     ): void {
-        $start = $definition->frame->start;
+        $start = $definition->frame()->start;
         if ($start >= $offset && $start < $offset + $length) {
             return;
         }
         $definition->leaves = $whole->leaves();
         $expansion->children[] = $definition;
-        $this->findings->adoptIds(new TypedIdSpan($whole->findings, $start, $definition->frame->end));
+        $this->findings->adoptIds(new TypedIdSpan($whole->findings, $start, $definition->frame()->end));
     }
 
     private function holdsDefinition(TypedFrameBuilder $builder): bool
@@ -515,7 +515,7 @@ final class TypedExpander
                 return true;
             }
             if ($item instanceof TypedFrameBuilder) {
-                if ($item->frame->kind === Frame::FOOTNOTE || $item->frame->kind === Frame::SNIPPET_DEF) {
+                if ($item->kind === Frame::FOOTNOTE || $item->kind === Frame::SNIPPET_DEF) {
                     return true;
                 }
                 array_push($stack, ...$item->children);
@@ -597,7 +597,7 @@ final class TypedExpander
      */
     private function rangeOf(TypedFrameBuilder $builder, TypedIncludeSite $site): ByteRange
     {
-        $frame = $builder->frame;
+        $frame = $builder->frame();
         $delta = $site->origin->delta;
 
         return new ByteRange($frame->start + $delta, ($builder->caption->end ?? $frame->end) + $delta);
@@ -708,6 +708,6 @@ final class TypedExpander
     private function failure(DiagnosticCode $code, TypedFrameBuilder $builder, IncludeNode $node, TypedIncludeSite $site): void
     {
         $range = $this->rangeOf($builder, $site);
-        $this->findings->includeNote($builder->frame, $code, $this->messages->failure($code, $node), $site->origin, $range);
+        $this->findings->includeNote($builder->frame(), $code, $this->messages->failure($code, $node), $site->origin, $range);
     }
 }

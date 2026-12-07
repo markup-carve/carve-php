@@ -17,7 +17,8 @@ use MarkupCarve\Carve\Utf8;
 
 /**
  * Pairs every inline content of the open tree in document order (title, children, caption) and collects the ids
- * authored anywhere in it, so resolution runs before any inline content closes.
+ * authored anywhere in it, so resolution runs before any inline content closes. A block whose own content resolution
+ * does not touch closes as soon as it is paired, so the paired builders of the whole document are never alive at once.
  *
  * @internal
  */
@@ -77,12 +78,15 @@ final class TypedContentCollector
     }
 
     /**
+     * @param \MarkupCarve\Carve\Block\TypedFrameBuilder|\MarkupCarve\Carve\Ast\Node $item Replaced by its node when
+     *     the block closed on the way.
+     *
      * @return list<\MarkupCarve\Carve\Resolve\TypedContent>
      */
-    public function collect(TypedFrameBuilder|AstNode $item): array
+    public function collect(TypedFrameBuilder|AstNode &$item): array
     {
         $out = [];
-        $this->visit($item, $out);
+        $item = $this->visit($item, $out) ?? $item;
 
         return $out;
     }
@@ -90,62 +94,114 @@ final class TypedContentCollector
     /**
      * @param \MarkupCarve\Carve\Block\TypedFrameBuilder|\MarkupCarve\Carve\Ast\Node $item
      * @param list<\MarkupCarve\Carve\Resolve\TypedContent> $out
+     *
+     * @return \MarkupCarve\Carve\Ast\Node|null The node a block closed to.
      */
-    private function visit(TypedFrameBuilder|AstNode $item, array &$out): void
+    private function visit(TypedFrameBuilder|AstNode $item, array &$out): ?AstNode
     {
         if ($item instanceof AstNode) {
             $this->reserveClosed($item);
 
-            return;
+            return null;
         }
-        $frame = $item->frame;
-        $this->reserveFrame($frame);
+        if ($item->kind !== Frame::INCLUDE) {
+            $this->reserveId($item->authoredId());
+        }
         // C2-N-090: a snippet definition renders nothing; its content stays out of numbering and resolution.
-        if ($frame->kind === Frame::SNIPPET_DEF) {
-            return;
+        if ($item->kind === Frame::SNIPPET_DEF) {
+            return null;
         }
         $leaves = $this->leaves;
         $this->leaves = $item->leaves ?? $leaves;
         $from = count($out);
-        $this->visitBuilder($item, $out);
-        if ($frame->kind === Frame::FOOTNOTE) {
+        $closed = $this->visitBuilder($item, $out);
+        if ($item->kind === Frame::FOOTNOTE) {
             $this->byFootnote[spl_object_id($item)] = array_slice($out, $from);
         }
         $this->leaves = $leaves;
+
+        return $closed;
     }
 
     /**
      * @param \MarkupCarve\Carve\Block\TypedFrameBuilder $item
      * @param list<\MarkupCarve\Carve\Resolve\TypedContent> $out
      */
-    private function visitBuilder(TypedFrameBuilder $item, array &$out): void
+    private function visitBuilder(TypedFrameBuilder $item, array &$out): ?AstNode
     {
-        $frame = $item->frame;
         $hard = $item->hardBreaks ? Scanner::HARD_BREAKS : 0;
         if ($item->inline) {
-            $item->paired = $this->add($out, $item, $frame->spans, $hard, false, false);
+            if ($this->own($out, $item, $hard)) {
+                return $item->toNode($this->leaves);
+            }
         } elseif ($item->leaf && $item->closed !== null) {
             $this->reserveClosed($item->closed);
         } elseif ($item->leaf) {
             $this->leafContents($item, $out);
-        } elseif ($frame->title !== null && $frame->kind === Frame::DIV) {
-            $this->add($out, $item, $frame->title, 0);
+        } elseif ($item->kind === Frame::DIV && $item->frame()->title !== null) {
+            $this->add($out, $item, $item->frame()->title, 0);
         }
         if ($item->expansion !== null) {
             $scope = $this->scope;
             $this->scope = $item->expansion->scope;
-            foreach ($item->expansion->children as $child) {
-                $this->visit($child, $out);
-            }
+            $open = $item->expansion->children;
+            $item->expansion->children = [];
+            $item->expansion->children = $this->visitAll($open, $out);
             $this->scope = $scope;
         }
-        foreach ($item->children as $child) {
-            $this->visit($child, $out);
-        }
+        $open = $item->children;
+        $item->children = [];
+        $item->children = $this->visitAll($open, $out);
         // C2-N-074: the caption of an expanded include is not walked.
         if ($item->caption !== null && $item->expansion === null) {
             $this->add($out, $item, $item->caption->spans, $hard | Scanner::CAPTION, true);
         }
+
+        return null;
+    }
+
+    /**
+     * Visits blocks taken out of their parent and empties the list as it goes, so a block that closes here leaves no
+     * builder behind.
+     *
+     * @param array<\MarkupCarve\Carve\Block\TypedFrameBuilder|\MarkupCarve\Carve\Ast\Node> $open
+     * @param list<\MarkupCarve\Carve\Resolve\TypedContent> $out
+     *
+     * @return list<\MarkupCarve\Carve\Block\TypedFrameBuilder|\MarkupCarve\Carve\Ast\Node>
+     */
+    private function visitAll(array &$open, array &$out): array
+    {
+        $blocks = [];
+        foreach (array_keys($open) as $at) {
+            $block = $open[$at];
+            unset($open[$at]);
+            $blocks[] = $this->visit($block, $out) ?? $block;
+        }
+
+        return $blocks;
+    }
+
+    /**
+     * Pairs a block's own content. True when resolution has nothing to do in it or around it, so it can close now.
+     *
+     * @param list<\MarkupCarve\Carve\Resolve\TypedContent> $out
+     * @param \MarkupCarve\Carve\Block\TypedFrameBuilder $item
+     * @param int $mode
+     */
+    private function own(array &$out, TypedFrameBuilder $item, int $mode): bool
+    {
+        $nodes = $this->leaves->parseInline($item->spans(), $mode);
+        $notes = $this->index($nodes);
+        $item->paired = $nodes;
+        if (
+            $notes === [] && $this->maths === [] && $this->refs === [] && $item->kind !== Frame::HEADING
+            && $item->caption === null && $item->expansion === null && $item->children === []
+        ) {
+            return true;
+        }
+        $this->register($out, $item, $nodes, $notes);
+
+        return false;
     }
 
     /**
@@ -154,7 +210,7 @@ final class TypedContentCollector
      */
     private function leafContents(TypedFrameBuilder $leaf, array &$out): void
     {
-        $frame = $leaf->frame;
+        $frame = $leaf->frame();
         if ($frame->kind === Frame::LINE_BLOCK) {
             for ($at = 0, $count = count($frame->spans); $at + 1 < $count; $at += 2) {
                 if ($frame->spans[$at + 1] > $frame->spans[$at]) {
@@ -186,44 +242,56 @@ final class TypedContentCollector
      * @param list<\MarkupCarve\Carve\Resolve\TypedContent> $out
      * @param \MarkupCarve\Carve\Block\TypedFrameBuilder $owner
      * @param array<int> $spans
-     * @param bool $caption
      * @param int $mode
-     * @param bool $keep Keep the builders for closure by spans; the owner's own content is handed over instead.
-     *
-     * @return list<\MarkupCarve\Carve\Node>
+     * @param bool $caption
      */
-    private function add(
-        array &$out,
-        TypedFrameBuilder $owner,
-        array $spans,
-        int $mode,
-        bool $caption = false,
-        bool $keep = true,
-    ): array {
-        $nodes = $keep ? $this->leaves->pair($spans, $mode) : $this->leaves->parseInline($spans, $mode);
-        $notes = [];
-        $this->maths = [];
-        $this->refs = [];
-        $this->index($nodes, $notes);
+    private function add(array &$out, TypedFrameBuilder $owner, array $spans, int $mode, bool $caption = false): void
+    {
+        $nodes = $this->leaves->pair($spans, $mode);
+        $this->register($out, $owner, $nodes, $this->index($nodes), $caption);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Resolve\TypedContent> $out
+     * @param \MarkupCarve\Carve\Block\TypedFrameBuilder $owner
+     * @param list<\MarkupCarve\Carve\Node> $nodes
+     * @param list<\MarkupCarve\Carve\Node> $notes
+     * @param bool $caption
+     */
+    private function register(array &$out, TypedFrameBuilder $owner, array $nodes, array $notes, bool $caption = false): void
+    {
         $content = new TypedContent($nodes, $owner, $caption, $notes, $this->maths, $this->refs, $this->scope);
         $out[] = $content;
         $this->byOwner[spl_object_id($owner)][] = $content;
-
-        return $nodes;
-    }
-
-    private function reserveFrame(Frame $frame): void
-    {
-        if ($frame->kind !== Frame::INCLUDE) {
-            $this->reserveAttrs($frame->attrs);
-        }
     }
 
     private function reserveAttrs(?Attrs $attrs): void
     {
-        if ($attrs?->id !== null) {
-            $this->taken[Utf8::repairIfNeeded($attrs->id)] = true;
+        $this->reserveId($attrs?->id);
+    }
+
+    private function reserveId(?string $id): void
+    {
+        if ($id !== null) {
+            $this->taken[Utf8::repairIfNeeded($id)] = true;
         }
+    }
+
+    /**
+     * Lists the nodes resolution visits in one content, and reserves the ids authored in it.
+     *
+     * @param array<\MarkupCarve\Carve\Node> $nodes
+     *
+     * @return list<\MarkupCarve\Carve\Node> Footnote references and inline footnotes outside any inline footnote.
+     */
+    private function index(array $nodes): array
+    {
+        $this->maths = [];
+        $this->refs = [];
+        $notes = [];
+        $this->walk($nodes, $notes);
+
+        return $notes;
     }
 
     /**
@@ -233,7 +301,7 @@ final class TypedContentCollector
      * @param array<\MarkupCarve\Carve\Node> $nodes
      * @param list<\MarkupCarve\Carve\Node> $notes
      */
-    private function index(array $nodes, array &$notes): void
+    private function walk(array $nodes, array &$notes): void
     {
         foreach ($nodes as $node) {
             $f = $node->f;
@@ -244,7 +312,7 @@ final class TypedContentCollector
             if ($kind === NodeType::InlineFootnote) {
                 $notes[] = $node;
                 $inner = [];
-                $this->index($node->children ?? [], $inner);
+                $this->walk($node->children ?? [], $inner);
                 $this->innerNotes[spl_object_id($node)] = $inner;
 
                 continue;
@@ -259,7 +327,7 @@ final class TypedContentCollector
                 $this->maths[] = $node;
             }
             if ($node->children !== null) {
-                $this->index($node->children, $notes);
+                $this->walk($node->children, $notes);
             }
         }
     }

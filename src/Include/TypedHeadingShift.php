@@ -43,8 +43,8 @@ final readonly class TypedHeadingShift
             if (!$item instanceof TypedFrameBuilder) {
                 continue;
             }
-            if ($item->frame->kind === Frame::HEADING) {
-                $context = $item->frame->level;
+            if ($item->kind === Frame::HEADING) {
+                $context = $item->frame()->level;
 
                 continue;
             }
@@ -88,8 +88,8 @@ final readonly class TypedHeadingShift
             if (!$item instanceof TypedFrameBuilder) {
                 continue;
             }
-            if ($item->frame->kind === Frame::HEADING) {
-                $minimum = min($minimum ?? 7, $item->frame->level);
+            if ($item->kind === Frame::HEADING) {
+                $minimum = min($minimum ?? 7, $item->frame()->level);
             }
             array_push($stack, ...$item->children, ...$item->expansion->children ?? []);
         }
@@ -111,7 +111,7 @@ final readonly class TypedHeadingShift
         while ($stack !== []) {
             $entry = array_pop($stack);
             $item = $entry->builder;
-            if ($item->frame->kind === Frame::HEADING) {
+            if ($item->kind === Frame::HEADING) {
                 $this->level($entry, $amount);
             }
             $leaves = $item->leaves ?? $entry->leaves;
@@ -130,7 +130,7 @@ final readonly class TypedHeadingShift
 
     private function level(TypedShiftEntry $entry, int $amount): void
     {
-        $frame = $entry->builder->frame;
+        $frame = $entry->builder->frame();
         $value = $frame->level + $amount;
         $frame->level = max(1, min(6, $value));
         if ($frame->level === $value || $entry->leaves === null) {
