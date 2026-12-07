@@ -1801,12 +1801,6 @@ parameters:
 			path: ../../src/ProseMirror/Kit.php
 
 		-
-			message: '#^Method MarkupCarve\\Carve\\ProseMirror\\ProseMirrorRenderer\:\:list\(\) should return array\<array\<string, mixed\>\> but returns list\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/ProseMirror/ProseMirrorRenderer.php
-
-		-
 			message: '#^Method MarkupCarve\\Carve\\ProseMirror\\ProseMirrorToCarve\:\:cellContent\(\) should return array\<int, array\<string, mixed\>\> but returns array\<array\<string, mixed\>\>\.$#'
 			identifier: return.type
 			count: 1
@@ -1832,18 +1826,6 @@ parameters:
 
 		-
 			message: '#^Parameter \#1 \$pm of static method MarkupCarve\\Carve\\ProseMirror\\ProseMirrorToCarve\:\:content\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/ProseMirror/ProseMirrorToCarve.php
-
-		-
-			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Engine\:\:write\(\) expects array\<string, mixed\>\|MarkupCarve\\Carve\\Node, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/ProseMirror/ProseMirrorToCarve.php
-
-		-
-			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Engine\:\:writeWithDiagnostics\(\) expects array\<string, mixed\>\|MarkupCarve\\Carve\\Node, array\<mixed\> given\.$#'
 			identifier: argument.type
 			count: 1
 			path: ../../src/ProseMirror/ProseMirrorToCarve.php

@@ -5,14 +5,20 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ProseMirror;
 
 use InvalidArgumentException;
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\TypedTree;
+use MarkupCarve\Carve\Writer\Writer;
 use MarkupCarve\Carve\Writer\WriteResult;
+use TypeError;
+use ValueError;
 
 /**
  * Carve from ProseMirror JSON in the schema of the carve-grammars Tiptap kit (`tiptap/tree.js`).
  *
- * `toTree()` builds the 0.2 tree, `convert()` writes it with `Engine::write()`. A ProseMirror node or mark with no
+ * `toTree()` builds the 0.2 tree, `convert()` writes its readonly nodes with `Carve::write()`. A ProseMirror node or mark with no
  * Carve node in the kit or the `mapping` option is an error, not a skip.
  */
 final class ProseMirrorToCarve
@@ -87,13 +93,6 @@ final class ProseMirrorToCarve
     ];
 
     /**
-     * The tree node `@name` or `#name` parses to, by that source; null when it does not parse to one such node.
-     *
-     * @var array<string, array<string, mixed>|null>
-     */
-    private static array $spelled = [];
-
-    /**
      * Values the kit's own extensions give every node or mark of a type, which carry nothing to lose.
      *
      * @var array<string, array<string, string>>
@@ -118,12 +117,15 @@ final class ProseMirrorToCarve
      */
     private array $pointers = [];
 
+    private NamedAtoms $named;
+
     /**
      * @param array<string, mixed>|null $mapping The host's own ProseMirror nodes and marks (docs/prosemirror.md).
      */
     public function __construct(?array $mapping = null)
     {
         $this->mapping = Kit::mapping($mapping);
+        $this->named = new NamedAtoms();
     }
 
     /**
@@ -214,7 +216,12 @@ final class ProseMirrorToCarve
      */
     public function convert(array|string $doc, ?TypedOptions $options = null): string
     {
-        return Engine::write($this->withRoles($this->toTree($doc)), null, $options ?? []);
+        $tree = Kit::map($this->withRoles($this->toTree($doc)));
+        $document = $this->readonly($tree);
+
+        return $document !== null
+            ? Carve::write($document, null, $options)
+            : Writer::write($tree, null, $options?->toFormatArray() ?? []);
     }
 
     /**
@@ -225,7 +232,29 @@ final class ProseMirrorToCarve
      */
     public function convertWithDiagnostics(array|string $doc, ?TypedOptions $options = null): WriteResult
     {
-        return Engine::writeWithDiagnostics($this->withRoles($this->toTree($doc)), null, $options ?? []);
+        $tree = Kit::map($this->withRoles($this->toTree($doc)));
+        $document = $this->readonly($tree);
+
+        return $document !== null
+            ? Carve::writeWithDiagnostics($document, null, $options)
+            : Writer::writeWithDiagnostics($tree, null, $options?->toFormatArray() ?? []);
+    }
+
+    /**
+     * The readonly document of the tree, or null for a tree no readonly node can hold. A host `toTree` result can be
+     * one; the writer then reads it as it is and reports what it cannot spell (structure-unspellable).
+     *
+     * @param array<string, mixed> $tree
+     */
+    private function readonly(array $tree): ?Document
+    {
+        try {
+            $document = TypedTree::fromEncoded($tree);
+        } catch (TreeError|TypeError|InvalidArgumentException|ValueError) {
+            return null;
+        }
+
+        return $document instanceof Document ? $document : null;
     }
 
     /**
@@ -412,7 +441,7 @@ final class ProseMirrorToCarve
         }
         $read = self::READ[$type] ?? [];
 
-        return isset(self::NAMED[$type]) ? [...$read, ...$this->carried($attrs, ...self::NAMED[$type])] : $read;
+        return isset(self::NAMED[$type]) ? [...$read, ...$this->named->carried($attrs, ...self::NAMED[$type])] : $read;
     }
 
     /**
@@ -1491,7 +1520,7 @@ final class ProseMirrorToCarve
     private function legacyLeaf(array $pm, string $type, array $attrs): ?array
     {
         if (isset(self::NAMED[$type])) {
-            return $this->named($attrs, ...self::NAMED[$type]);
+            return $this->named->named($attrs, ...self::NAMED[$type]);
         }
 
         return match ($type) {
@@ -1519,90 +1548,7 @@ final class ProseMirrorToCarve
         $attrs = Kit::map($pm['attrs'] ?? null);
         $sigil = self::NAMED[$type][0];
 
-        return $this->nameOf($attrs['id'] ?? null, $sigil) === '' && $this->nameOf($attrs['label'] ?? null, $sigil) === '';
-    }
-
-    /**
-     * A stock or 0.1 mention or tag: named by `id`, else `label`. A name the grammar does not read back as one such
-     * node is written as text with its sigil, as the 0.1 bridge did.
-     *
-     * @param array<string, mixed> $attrs
-     * @param string $sigil
-     * @param string $type
-     * @param string $field
-     *
-     * @return array<string, mixed>
-     */
-    private function named(array $attrs, string $sigil, string $type, string $field): array
-    {
-        $id = $this->nameOf($attrs['id'] ?? null, $sigil);
-        $label = $this->nameOf($attrs['label'] ?? null, $sigil);
-
-        return $this->lookup($sigil, $type, $field, $id !== '' ? $id : $label)
-            ?? ['type' => 'text', 'value' => $sigil . ($label !== '' ? $label : $id)];
-    }
-
-    /**
-     * The name attributes `named()` writes: the label when there is no id; both when they are equal; else the id when
-     * it spells the node and the label when the node falls back to the label as text.
-     *
-     * @param array<string, mixed> $attrs
-     * @param string $sigil
-     * @param string $type
-     * @param string $field
-     *
-     * @return array<string>
-     */
-    private function carried(array $attrs, string $sigil, string $type, string $field): array
-    {
-        $id = $this->nameOf($attrs['id'] ?? null, $sigil);
-        $label = $this->nameOf($attrs['label'] ?? null, $sigil);
-        if ($id === '' || $label === $id) {
-            return $id === '' ? ['label'] : ['id', 'label'];
-        }
-
-        return $label === '' || $this->lookup($sigil, $type, $field, $id) !== null ? ['id'] : ['label'];
-    }
-
-    /**
-     * @return array<string, mixed>|null
-     */
-    private function lookup(string $sigil, string $type, string $field, string $name): ?array
-    {
-        if (!array_key_exists($sigil . $name, self::$spelled)) {
-            self::$spelled[$sigil . $name] = self::spelled($sigil . $name, $type, $field, $name);
-        }
-
-        return self::$spelled[$sigil . $name];
-    }
-
-    /**
-     * @return array<string, mixed>|null
-     */
-    private static function spelled(string $source, string $type, string $field, string $name): ?array
-    {
-        $tree = json_decode(Engine::encodeTree(Engine::parse($source)), true);
-        $blocks = is_array($tree) ? Kit::nodes($tree['children'] ?? null) : [];
-        $inlines = count($blocks) === 1 && ($blocks[0]['type'] ?? null) === 'paragraph' ? Kit::nodes($blocks[0]['children'] ?? null) : [];
-        $node = count($inlines) === 1 ? $inlines[0] : null;
-        if ($node === null || ($node['type'] ?? null) !== $type || ($node[$field] ?? null) !== $name) {
-            return null;
-        }
-        unset($node['pos']);
-
-        return $node;
-    }
-
-    /**
-     * A name attribute as a string without its leading sigil; '' for anything else.
-     */
-    private function nameOf(mixed $value, string $sigil): string
-    {
-        if (!is_string($value)) {
-            return '';
-        }
-
-        return $sigil !== '' && str_starts_with($value, $sigil) ? substr($value, strlen($sigil)) : $value;
+        return $this->named->nameOf($attrs['id'] ?? null, $sigil) === '' && $this->named->nameOf($attrs['label'] ?? null, $sigil) === '';
     }
 
     /**

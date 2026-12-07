@@ -234,22 +234,20 @@ final class Kit
     }
 
     /**
-     * Whether `$node` is exactly what a declared entry saves, so loading it as the host type loses nothing.
+     * Whether a `div` or `span` with these fields is exactly what a declared entry saves, so loading it as the host type
+     * loses nothing.
      *
      * @param \MarkupCarve\Carve\ProseMirror\MappingEntry $entry
-     * @param array<string, mixed> $node
+     * @param array<string, mixed> $fields The node's fields without its type, children and positions.
+     * @param bool $hasChildren
      * @param bool $atom
-     * @param string $type
      */
-    public static function declared(MappingEntry $entry, array $node, string $type, bool $atom): bool
+    public static function declared(MappingEntry $entry, array $fields, bool $hasChildren, bool $atom): bool
     {
-        if ($entry->as !== $type || ($node['type'] ?? null) !== $type || self::fields($node, ['children', 'attrs']) !== []) {
+        if (array_diff_key($fields, ['attrs' => true]) !== [] || ($atom && $hasChildren)) {
             return false;
         }
-        if ($atom && self::nodes($node['children'] ?? null) !== []) {
-            return false;
-        }
-        $attrs = self::map($node['attrs'] ?? null);
+        $attrs = self::map($fields['attrs'] ?? null);
         if (array_diff(array_keys($attrs), ['classes', 'keyValues']) !== [] || ($attrs['classes'] ?? null) !== [$entry->class]) {
             return false;
         }
@@ -286,14 +284,14 @@ final class Kit
     /**
      * The ProseMirror attributes of a declared node: its key/value pairs.
      *
-     * @param array<string, mixed> $node
+     * @param array<string, mixed> $fields
      *
      * @return array<string, string>
      */
-    public static function declaredAttrs(array $node): array
+    public static function declaredAttrs(array $fields): array
     {
         $out = [];
-        $pairs = self::map($node['attrs'] ?? null)['keyValues'] ?? [];
+        $pairs = self::map($fields['attrs'] ?? null)['keyValues'] ?? [];
         foreach (is_array($pairs) ? $pairs : [] as $pair) {
             if (is_array($pair) && is_string($pair[0] ?? null) && is_string($pair[1] ?? null)) {
                 $out[$pair[0]] = $pair[1];

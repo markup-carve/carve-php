@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use BackedEnum;
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
@@ -53,14 +55,39 @@ final class ReadonlyInput
     }
 
     /**
+     * One node as `tree()` gives it, without its children. It spends no expansion budget: a tree of `parse()` or
+     * `decodeTree()` is already within it.
+     *
      * @return array<string, DecodedValue>
      */
-    private function node(Node $node): array
+    public function fields(Node|BlockContent|InlineContent $node): array
+    {
+        $this->expansionBudget = PHP_INT_MAX;
+
+        return $this->node($node, false);
+    }
+
+    /**
+     * One node and its subtree as `tree()` gives them, spending no expansion budget, as `fields()`.
+     *
+     * @return array<string, DecodedValue>
+     */
+    public function subtree(Node|BlockContent|InlineContent $node): array
+    {
+        $this->expansionBudget = PHP_INT_MAX;
+
+        return $this->node($node);
+    }
+
+    /**
+     * @return array<string, DecodedValue>
+     */
+    private function node(Node|BlockContent|InlineContent $node, bool $withChildren = true): array
     {
         // Generated nodes hold public properties only, so the cast keys them by name, without access checks.
         $fields = (array)$node;
         $title = isset($fields['title']) ? $this->value($fields['title']) : null;
-        $children = is_array($fields['children'] ?? null) ? $this->list($fields['children']) : null;
+        $children = $withChildren && is_array($fields['children'] ?? null) ? $this->list($fields['children']) : null;
         $out = ['type' => $this->kinds ? $node->type() : $node->type()->value];
         foreach ($fields as $key => $item) {
             if ($item === null || $key === 'children' || $key === 'pos') {

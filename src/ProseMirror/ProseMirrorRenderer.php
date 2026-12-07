@@ -5,14 +5,49 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ProseMirror;
 
 use Closure;
-use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Generated\Admonition;
+use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\Caption;
+use MarkupCarve\Carve\Ast\Generated\CellParagraph;
+use MarkupCarve\Carve\Ast\Generated\Code;
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\DefinitionList;
+use MarkupCarve\Carve\Ast\Generated\Directive;
+use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\FigureGroup;
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
+use MarkupCarve\Carve\Ast\Generated\Frontmatter;
+use MarkupCarve\Carve\Ast\Generated\HardBreak;
+use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\LineBlock;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\ListItem;
+use MarkupCarve\Carve\Ast\Generated\ListNode;
+use MarkupCarve\Carve\Ast\Generated\Math;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\RawBlock;
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Span;
+use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\TableCell;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
+use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\UrlPolicy as TypedUrlPolicy;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\UrlPolicy;
+use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TypedSources;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Json\TypedTree;
+use MarkupCarve\Carve\Node as EngineNode;
 use MarkupCarve\Carve\Options;
 
 /**
@@ -27,6 +62,12 @@ final class ProseMirrorRenderer
     private int $id = 0;
 
     private Options $options;
+
+    private TreeJson $json;
+
+    private ProseMirrorTables $tables;
+
+    private NodeKinds $kinds;
 
     /**
      * @var array<string>
@@ -49,6 +90,9 @@ final class ProseMirrorRenderer
     {
         $this->options = Options::from($urlPolicy === null ? [] : ['urlPolicy' => $urlPolicy->toArray()]);
         $this->mapping = Kit::mapping($mapping);
+        $this->json = new TreeJson();
+        $this->kinds = new NodeKinds();
+        $this->tables = new ProseMirrorTables($this->json, $this->cellContent(...));
     }
 
     /**
@@ -68,28 +112,11 @@ final class ProseMirrorRenderer
      */
     public function render(Document $tree): array
     {
-        return $this->renderTree(TypedSources::internal($tree));
-    }
-
-    /**
-     * @throws \InvalidArgumentException
-     *
-     * @return array<string, mixed>
-     */
-    private function renderTree(Node $tree): array
-    {
-        // A copy, resolved as `Carve::render()` resolves its input (C2-T-005).
-        $resolve = Closure::bind(static fn (Node $t, Options $o): array => Engine::resolvedTree($t, $o, false), null, Engine::class);
-        [$doc] = $resolve($tree, Options::from([]));
-        $tree = Kit::map(Kit::decode(Engine::encodeTree($doc)));
-        if (($tree['type'] ?? null) !== 'document') {
-            throw new InvalidArgumentException('ProseMirrorRenderer expects a Carve document tree');
-        }
+        $tree = $this->resolved($tree);
         $this->id = 0;
         $this->blanked = [];
-        $children = $this->list($tree['children'] ?? []);
-        $content = $this->blocks($children);
-        if ($children !== []) {
+        $content = $this->blocks($tree->children);
+        if ($tree->children !== []) {
             foreach ($content as $index => $node) {
                 // A host node keeps its place only when its schema has the `carve` attribute.
                 $host = $this->mapping['nodes'][Kit::str($node['type'] ?? null)] ?? null;
@@ -107,7 +134,7 @@ final class ProseMirrorRenderer
 
         return [
             'type' => 'doc',
-            'attrs' => ['carve' => Kit::carveAttr(Kit::fields($tree, ['children']))],
+            'attrs' => ['carve' => Kit::carveAttr($this->json->fields($tree))],
             'content' => $content,
         ];
     }
@@ -133,12 +160,29 @@ final class ProseMirrorRenderer
      */
     public function renderSource(string $source, ?TypedOptions $options = null): array
     {
-        return $this->renderTree(Engine::rememberSource(Engine::parse($source, $options ?? []), $source));
+        return $this->render(Carve::parse($source, $options));
     }
 
-    private function denied(mixed $url): bool
+    /**
+     * The tree resolved as `Carve::render()` resolves its input with the default options (C2-T-005). A typed parse
+     * with the default heading ids and no includes is that already.
+     */
+    private function resolved(Document $tree): Document
     {
-        if (!is_string($url) || UrlPolicy::passes($url, $this->options)) {
+        $origin = TypedSources::origin($tree);
+        if ($origin !== null && $origin->headingIds === HeadingIds::KeepCase && !$origin->includes) {
+            return $tree;
+        }
+        // Until the readonly resolver takes any tree (stage C1a), other trees are resolved on their engine form.
+        $resolve = Closure::bind(static fn (EngineNode $t, Options $o): array => Engine::resolvedTree($t, $o, false), null, Engine::class);
+        [$doc] = $resolve(TypedSources::internal($tree), Options::from([]));
+
+        return TypedTree::fromInternal($doc, $origin?->source);
+    }
+
+    private function denied(?string $url): bool
+    {
+        if ($url === null || UrlPolicy::passes($url, $this->options)) {
             return false;
         }
         $this->blanked[] = $url;
@@ -147,17 +191,9 @@ final class ProseMirrorRenderer
     }
 
     /**
-     * @return array<array<string, mixed>>
-     */
-    private function list(mixed $value): array
-    {
-        return is_array($value) && array_is_list($value) ? $value : [];
-    }
-
-    /**
      * Blocks as ProseMirror nodes; an empty list becomes one empty paragraph, which the way back drops.
      *
-     * @param array<array<string, mixed>> $children
+     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $children
      *
      * @return array<array<string, mixed>>
      */
@@ -169,83 +205,144 @@ final class ProseMirrorRenderer
     }
 
     /**
-     * @param array<string, mixed> $node
-     *
      * @return array<string, mixed>
      */
-    private function block(array $node): array
+    private function block(Node|BlockContent|InlineContent $node): array
     {
-        $type = Kit::str($node['type'] ?? null);
-        if (array_key_exists('caption', $node) && $type !== 'caption') {
-            return $this->captioned($node);
+        $caption = $this->kinds->captionOf($node);
+        if ($caption !== null) {
+            return $this->captioned($node, $caption);
         }
         $mapped = $this->loadMapped($node, 'block');
         if ($mapped !== null) {
             return $mapped;
         }
-        if (isset(Kit::TEXTBLOCKS[$type])) {
-            return $this->textblock($node);
+        $textblock = $this->kinds->textblockOf($node);
+        if ($textblock !== null) {
+            return $this->textblock($textblock, $textblock->children);
         }
-        if (isset(Kit::CONTAINERS[$type])) {
-            return $this->container($node);
-        }
-        if (isset(Kit::CODE_BLOCKS[$type])) {
-            return $this->codeLike($node, Kit::CODE_BLOCKS[$type]);
+        $container = $this->kinds->container($node);
+        if ($container !== null) {
+            return $this->containerNode($container, $container->children);
         }
 
-        return match ($type) {
-            'code_block' => $this->codeBlock($node),
-            'thematic_break' => ['type' => 'horizontalRule', 'attrs' => ['carve' => Kit::carveAttr(Kit::fields($node))]],
-            'list' => $this->listNode($node),
-            'definition_list' => $this->mixed($node, 'carveDefinitionList'),
-            'line_block' => $this->mixed($node, 'carveLineBlock'),
-            'table' => $this->table($node),
-            default => self::blockAtom($node),
+        return match (true) {
+            $node instanceof Comment, $node instanceof RawBlock, $node instanceof Frontmatter => $this->codeLike($node),
+            $node instanceof CodeBlock => $this->codeBlock($node),
+            $node instanceof ThematicBreak => [
+                'type' => 'horizontalRule',
+                'attrs' => ['carve' => Kit::carveAttr($this->json->fields($node))],
+            ],
+            $node instanceof ListNode => $this->listNode($node),
+            $node instanceof DefinitionList => $this->ownTypedChildren($node, 'carveDefinitionList'),
+            $node instanceof LineBlock => $this->ownTypedChildren($node, 'carveLineBlock'),
+            $node instanceof Table => $this->tables->table($node) ?? $this->blockAtom($node, ['caption']),
+            default => $this->blockAtom($node),
         };
     }
 
     /**
      * The host node a tree node loads as, or null.
      *
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent $node
      * @param string $position `block` or `inline`
      * @param array<array<string, mixed>> $marks
+     * @param bool $uncaptioned Whether the caption is loaded beside the node, so a callback sees the node without it.
      *
      * @return array<string, mixed>|null
      */
-    private function loadMapped(array $node, string $position, array $marks = []): ?array
-    {
+    private function loadMapped(
+        Node|BlockContent|InlineContent $node,
+        string $position,
+        array $marks = [],
+        bool $uncaptioned = false,
+    ): ?array {
+        $tree = null;
         foreach ($this->mapping['nodes'] as $name => $entry) {
             if ($entry->as === null) {
-                $fromTree = $entry->fromTree;
-                $pm = $fromTree !== null ? $fromTree($node, [
-                    'position' => $position,
-                    'blocks' => fn (mixed $children): array => $this->blocks($this->list($children)),
-                    'inlines' => fn (mixed $children): array => $this->inlines($this->list($children)),
-                ]) : null;
-                if (is_array($pm)) {
-                    return self::mappedMarks(Kit::map($pm), $entry, $position, $marks);
-                }
-
-                continue;
+                $tree ??= $uncaptioned ? array_diff_key($this->json->node($node), ['caption' => true]) : $this->json->node($node);
+                $pm = $this->fromTree($entry, $tree, $position);
+            } else {
+                $pm = $this->loadDeclared($name, $entry, $node, $position);
             }
-            if (!Kit::declared($entry, $node, $position === 'block' ? 'div' : 'span', !$entry->content)) {
-                continue;
+            if ($pm !== null) {
+                return $this->mappedMarks($pm, $entry, $position, $marks);
             }
-            $pm = ['type' => $name];
-            $attrs = Kit::declaredAttrs($node);
-            if ($attrs !== []) {
-                $pm['attrs'] = $attrs;
-            }
-            $children = $this->list($node['children'] ?? null);
-            if ($children !== []) {
-                $pm['content'] = $position === 'block' ? $this->blocks($children) : $this->inlines($children);
-            }
-
-            return self::mappedMarks($pm, $entry, $position, $marks);
         }
 
         return null;
+    }
+
+    /**
+     * What a callback entry's `fromTree` loads the tree node as, or null.
+     *
+     * @param \MarkupCarve\Carve\ProseMirror\MappingEntry $entry
+     * @param array<string, mixed> $tree
+     * @param string $position
+     *
+     * @return array<string, mixed>|null
+     */
+    private function fromTree(MappingEntry $entry, array $tree, string $position): ?array
+    {
+        $fromTree = $entry->fromTree;
+        $pm = $fromTree !== null ? $fromTree($tree, [
+            'position' => $position,
+            'blocks' => fn (mixed $children): array => $this->blocks($this->decoded($children)),
+            'inlines' => fn (mixed $children): array => $this->inlines($this->decoded($children)),
+        ]) : null;
+
+        return is_array($pm) ? Kit::map($pm) : null;
+    }
+
+    /**
+     * The host node of a declared entry, when the node is exactly a `div` (block) or `span` (inline) it saves.
+     *
+     * @param string $name
+     * @param \MarkupCarve\Carve\ProseMirror\MappingEntry $entry
+     * @param \MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent $node
+     * @param string $position
+     *
+     * @return array<string, mixed>|null
+     */
+    private function loadDeclared(string $name, MappingEntry $entry, Node|BlockContent|InlineContent $node, string $position): ?array
+    {
+        $declared = $position === 'block' ? ($node instanceof Div ? $node : null) : ($node instanceof Span ? $node : null);
+        if ($declared === null || $entry->as !== ($position === 'block' ? 'div' : 'span')) {
+            return null;
+        }
+        $fields = $this->json->fields($declared);
+        if (!Kit::declared($entry, $fields, $declared->children !== [], !$entry->content)) {
+            return null;
+        }
+        $pm = ['type' => $name];
+        $attrs = Kit::declaredAttrs($fields);
+        if ($attrs !== []) {
+            $pm['attrs'] = $attrs;
+        }
+        if ($declared->children !== []) {
+            $pm['content'] = $declared instanceof Div ? $this->blocks($declared->children) : $this->inlines($declared->children);
+        }
+
+        return $pm;
+    }
+
+    /**
+     * The readonly nodes of tree children a mapping callback hands back; anything else is no node.
+     *
+     * @return array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    private function decoded(mixed $children): array
+    {
+        $out = [];
+        foreach (Kit::nodes($children) as $child) {
+            try {
+                $out[] = TypedTree::fromEncoded($child);
+            } catch (TreeError) {
+                continue;
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -258,10 +355,10 @@ final class ProseMirrorRenderer
      *
      * @return array<string, mixed>
      */
-    private static function mappedMarks(array $pm, MappingEntry $entry, string $position, array $marks): array
+    private function mappedMarks(array $pm, MappingEntry $entry, string $position, array $marks): array
     {
         if ($position === 'inline' && !array_key_exists('marks', $pm) && ($entry->marks || $entry->content || isset($pm['content']))) {
-            return self::withMarks($pm, $marks);
+            return $this->withMarks($pm, $marks);
         }
 
         return $pm;
@@ -270,27 +367,31 @@ final class ProseMirrorRenderer
     /**
      * The host mark an inline container loads as, or null.
      *
-     * @param array<string, mixed> $node
-     *
      * @return array<string, mixed>|null
      */
-    private function loadMappedMark(array $node): ?array
+    private function loadMappedMark(Node|BlockContent|InlineContent $node): ?array
     {
+        $tree = null;
         foreach ($this->mapping['marks'] as $name => $entry) {
             if ($entry->as === null) {
                 $fromTree = $entry->fromTree;
-                $mark = $fromTree !== null ? $fromTree($node) : null;
+                $tree ??= $this->json->node($node);
+                $mark = $fromTree !== null ? $fromTree($tree) : null;
                 if (is_array($mark)) {
                     return Kit::map($mark);
                 }
 
                 continue;
             }
-            if (!Kit::declared($entry, $node, 'span', false)) {
+            if (!$node instanceof Span || $entry->as !== 'span') {
+                continue;
+            }
+            $fields = $this->json->fields($node);
+            if (!Kit::declared($entry, $fields, $node->children !== [], false)) {
                 continue;
             }
             $mark = ['type' => $name];
-            $attrs = Kit::declaredAttrs($node);
+            $attrs = Kit::declaredAttrs($fields);
             if ($attrs !== []) {
                 $mark['attrs'] = $attrs;
             }
@@ -304,43 +405,48 @@ final class ProseMirrorRenderer
     /**
      * A block with its caption: the tree keeps the caption as a field of the block.
      *
-     * @param array<string, mixed> $node
-     *
      * @return array<string, mixed>
      */
-    private function captioned(array $node): array
+    private function captioned(Node|BlockContent|InlineContent $node, Caption $caption): array
     {
-        $caption = Kit::map($node['caption']);
-        unset($node['caption']);
-        $captionNode = $this->container($caption);
-        if ($this->list($caption['children'] ?? []) === []) {
+        $captionNode = $this->containerNode($caption, $caption->children);
+        if ($caption->children === []) {
             $carve = Kit::carveOf($captionNode);
             $carve['$empty'] = true;
             $captionNode['attrs'] = ['carve' => $carve] + Kit::map($captionNode['attrs']);
         }
+        // The block without its caption.
+        $block = $this->loadMapped($node, 'block', [], true) ?? match (true) {
+            $node instanceof Paragraph => $this->textblock($node, $node->children),
+            $node instanceof BlockQuote, $node instanceof FigureGroup => $this->containerNode($node, $node->children, ['caption']),
+            $node instanceof CodeBlock => $this->codeBlock($node),
+            $node instanceof Table => $this->tables->table($node) ?? $this->blockAtom($node, ['caption']),
+            default => $this->blockAtom($node, ['caption']),
+        };
 
-        return ['type' => 'carveCaptioned', 'content' => [$this->block($node), $captionNode]];
+        return ['type' => 'carveCaptioned', 'content' => [$block, $captionNode]];
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent $node
+     * @param array<string> $omit
      *
      * @return array<string, mixed>
      */
-    private static function blockAtom(array $node): array
+    private function blockAtom(Node|BlockContent|InlineContent $node, array $omit = []): array
     {
-        return ['type' => 'carveBlock', 'attrs' => ['carve' => Kit::clean($node)]];
+        return ['type' => 'carveBlock', 'attrs' => ['carve' => array_diff_key($this->json->clean($node), array_flip($omit))]];
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent $node
      * @param array<array<string, mixed>> $marks
      *
      * @return array<string, mixed>
      */
-    private static function inlineAtom(array $node, array $marks): array
+    private function inlineAtom(Node|BlockContent|InlineContent $node, array $marks): array
     {
-        return self::withMarks(['type' => 'carveInline', 'attrs' => ['carve' => Kit::clean($node)]], $marks);
+        return $this->withMarks(['type' => 'carveInline', 'attrs' => ['carve' => $this->json->clean($node)]], $marks);
     }
 
     /**
@@ -349,7 +455,7 @@ final class ProseMirrorRenderer
      *
      * @return array<string, mixed>
      */
-    private static function withMarks(array $pm, array $marks): array
+    private function withMarks(array $pm, array $marks): array
     {
         if ($marks !== []) {
             $pm['marks'] = $marks;
@@ -359,24 +465,29 @@ final class ProseMirrorRenderer
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent $node
+     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $children
      * @param array<string, mixed> $extra
      *
      * @return array<string, mixed>
      */
-    private function textblock(array $node, array $extra = []): array
+    private function textblock(Node|BlockContent|InlineContent $node, array $children, array $extra = []): array
     {
-        [$name, $owned] = Kit::TEXTBLOCKS[Kit::str($node['type'] ?? null)];
-        $carve = Kit::fields($node, ['children', ...$owned]) + $extra;
-        $children = $this->list($node['children'] ?? []);
+        $spec = Kit::TEXTBLOCKS[$node instanceof CellParagraph ? 'paragraph' : $node->type()->value] ?? null;
+        if ($spec === null) {
+            return $this->blockAtom($node);
+        }
+        [$name, $owned] = $spec;
+        $all = $this->json->fields($node, ['caption']);
+        $carve = array_diff_key($all, array_flip($owned)) + $extra;
         // A loaded empty paragraph is content; only one the editor made is a placeholder.
         if ($children === [] && $carve === []) {
             $carve['$empty'] = true;
         }
         $attrs = ['carve' => Kit::carveAttr($carve)];
         foreach ($owned as $key) {
-            if (array_key_exists($key, $node)) {
-                $attrs[$key] = $node[$key];
+            if (array_key_exists($key, $all)) {
+                $attrs[$key] = $all[$key];
             }
         }
         $content = $this->inlines($children);
@@ -389,25 +500,30 @@ final class ProseMirrorRenderer
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent $node
+     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $children
+     * @param array<string> $omit
      *
      * @return array<string, mixed>
      */
-    private function container(array $node): array
+    private function containerNode(Node|BlockContent|InlineContent $node, array $children, array $omit = []): array
     {
-        $type = Kit::str($node['type'] ?? null);
-        $type = isset(Kit::CONTAINERS[$type]) ? $type : 'caption';
-        [$name, $owned] = Kit::CONTAINERS[$type];
-        $title = $this->list($node['title'] ?? null);
-        $titled = isset(Kit::TITLED[$type]) && $title !== [];
-        $attrs = ['carve' => Kit::carveAttr(Kit::fields($node, ['children', ...$owned, ...($titled ? ['title'] : [])]))];
+        $spec = Kit::CONTAINERS[$node->type()->value] ?? null;
+        if ($spec === null) {
+            return $this->blockAtom($node, $omit);
+        }
+        [$name, $owned] = $spec;
+        $title = $node instanceof Div || $node instanceof Admonition || $node instanceof Directive ? $node->title ?? [] : [];
+        $all = $this->json->fields($node, $omit);
+        $carve = array_diff_key($all, array_flip([...$owned, ...($title !== [] ? ['title'] : [])]));
+        $attrs = ['carve' => Kit::carveAttr($carve)];
         foreach ($owned as $key) {
-            if (array_key_exists($key, $node)) {
-                $attrs[$key] = $node[$key];
+            if (array_key_exists($key, $all)) {
+                $attrs[$key] = $all[$key];
             }
         }
-        $content = $this->blocks($this->list($node['children'] ?? []));
-        if ($titled) {
+        $content = $this->blocks($children);
+        if ($title !== []) {
             $inlines = $this->inlines($title);
             array_unshift($content, $inlines !== [] ? ['type' => 'carveTitle', 'content' => $inlines] : ['type' => 'carveTitle']);
         }
@@ -416,37 +532,35 @@ final class ProseMirrorRenderer
     }
 
     /**
-     * @param array<string, mixed> $node
-     * @param string $name
-     *
      * @return array<string, mixed>
      */
-    private function codeLike(array $node, string $name): array
+    private function codeLike(Comment|RawBlock|Frontmatter $node): array
     {
-        $value = Kit::str($node['value'] ?? null);
-        $pm = ['type' => $name, 'attrs' => ['carve' => Kit::carveAttr(Kit::fields($node, ['value']))]];
-        if ($value !== '') {
-            $pm['content'] = [['type' => 'text', 'text' => $value]];
+        $name = Kit::CODE_BLOCKS[$node->type()->value] ?? null;
+        if ($name === null) {
+            return $this->blockAtom($node);
+        }
+        $pm = ['type' => $name, 'attrs' => ['carve' => Kit::carveAttr($this->json->fields($node, ['value']))]];
+        if ($node->value !== '') {
+            $pm['content'] = [['type' => 'text', 'text' => $node->value]];
         }
 
         return $pm;
     }
 
     /**
-     * @param array<string, mixed> $node
-     *
      * @return array<string, mixed>
      */
-    private function codeBlock(array $node): array
+    private function codeBlock(CodeBlock $node): array
     {
-        $value = Kit::str($node['value'] ?? null);
+        $value = $node->value;
         $newline = str_ends_with($value, "\n");
         $text = $newline && !str_ends_with($value, "\n\n") ? substr($value, 0, -1) : $value;
-        $carve = Kit::fields($node, ['value', 'syntax']);
+        $carve = $this->json->fields($node, ['value', 'syntax', 'caption']);
         if (!$newline) {
             $carve['$newline'] = false;
         }
-        $pm = ['type' => 'codeBlock', 'attrs' => ['language' => $node['syntax'] ?? null, 'carve' => Kit::carveAttr($carve)]];
+        $pm = ['type' => 'codeBlock', 'attrs' => ['language' => $node->syntax, 'carve' => Kit::carveAttr($carve)]];
         if ($text !== '') {
             $pm['content'] = [['type' => 'text', 'text' => $text]];
         }
@@ -454,35 +568,24 @@ final class ProseMirrorRenderer
         return $pm;
     }
 
-    private static function taskChecked(mixed $task): bool
-    {
-        $mark = is_array($task) ? ($task['mark'] ?? null) : null;
-
-        return $mark === 'x' || $mark === 'X';
-    }
-
     /**
-     * @param array<string, mixed> $node
-     *
      * @return array<string, mixed>
      */
-    private function listNode(array $node): array
+    private function listNode(ListNode $node): array
     {
-        $items = $this->list($node['children'] ?? []);
-        if ($items === []) {
-            return self::blockAtom($node);
+        $items = array_values(array_filter(
+            $node->children,
+            static fn (Node|BlockContent|InlineContent $item): bool => $item instanceof ListItem,
+        ));
+        if ($items === [] || count($items) !== count($node->children)) {
+            return $this->blockAtom($node);
         }
-        $tasks = true;
-        foreach ($items as $item) {
-            if (!array_key_exists('task', $item)) {
-                $tasks = false;
-            }
-        }
-        $marker = is_array($node['marker'] ?? null) ? $node['marker'] : [];
-        $type = $tasks ? 'taskList' : (($marker['kind'] ?? null) === 'ordered' ? 'orderedList' : 'bulletList');
-        $attrs = ['carve' => Kit::carveAttr(Kit::fields($node, ['children']))];
+        $tasks = array_filter($items, static fn (ListItem $item): bool => $item->task === null) === [];
+        $ordered = $node->marker instanceof ListNodeMarkerOrdered ? $node->marker : null;
+        $type = $tasks ? 'taskList' : ($ordered !== null && $ordered->kind === 'ordered' ? 'orderedList' : 'bulletList');
+        $attrs = ['carve' => Kit::carveAttr($this->json->fields($node))];
         if ($type === 'orderedList') {
-            $attrs['start'] = $marker['start'] ?? 1;
+            $attrs['start'] = $ordered->start ?? 1;
         }
         $content = [];
         foreach ($items as $item) {
@@ -493,24 +596,20 @@ final class ProseMirrorRenderer
     }
 
     /**
-     * @param array<string, mixed> $item
-     * @param bool $tasks
-     *
      * @return array<string, mixed>
      */
-    private function listItem(array $item, bool $tasks): array
+    private function listItem(ListItem $item, bool $tasks): array
     {
-        $itemFields = Kit::fields($item, ['children']);
-        $children = $this->list($item['children'] ?? []);
-        if ($children === []) {
+        $itemFields = $this->json->fields($item);
+        if ($item->children === []) {
             $itemFields['$empty'] = true;
         }
         $itemAttrs = ['carve' => Kit::carveAttr($itemFields)];
         if ($tasks) {
-            $itemAttrs['checked'] = self::taskChecked($item['task'] ?? null);
+            $itemAttrs['checked'] = in_array($item->task?->mark, ['x', 'X'], true);
         }
         // Tiptap items start with a paragraph; an empty one, which the way back drops, leads any other block.
-        $blocks = $this->blocks($children);
+        $blocks = $this->blocks($item->children);
         if ($blocks[0]['type'] !== 'paragraph') {
             array_unshift($blocks, ['type' => 'paragraph']);
         }
@@ -521,177 +620,40 @@ final class ProseMirrorRenderer
     /**
      * Definition lists and line blocks: their children are their own node types and comments.
      *
-     * @param array<string, mixed> $node
-     * @param string $name
-     *
      * @return array<string, mixed>
      */
-    private function mixed(array $node, string $name): array
+    private function ownTypedChildren(DefinitionList|LineBlock $node, string $name): array
     {
-        $children = $this->list($node['children'] ?? []);
-        if ($children === []) {
-            return self::blockAtom($node);
+        if ($node->children === []) {
+            return $this->blockAtom($node);
         }
 
         return [
             'type' => $name,
-            'attrs' => ['carve' => Kit::carveAttr(Kit::fields($node, ['children']))],
-            'content' => array_map($this->block(...), $children),
+            'attrs' => ['carve' => Kit::carveAttr($this->json->fields($node))],
+            'content' => array_map($this->block(...), $node->children),
         ];
     }
 
     /**
-     * @param array<string, mixed> $node
+     * The ProseMirror content of a table cell: its cell paragraphs as paragraphs, other blocks as blocks.
      *
-     * @return array<string, mixed>
+     * @return array<array<string, mixed>>
      */
-    private function table(array $node): array
-    {
-        $sections = [];
-        $rows = [];
-        foreach ($this->list($node['children'] ?? []) as $index => $section) {
-            $sections[] = ($section['type'] ?? null) === 'comment'
-                ? ['$node' => Kit::clean($section)]
-                : $this->tableSection($section, $index, $rows);
-        }
-        if ($rows === [] || in_array([], array_column($rows, 'content'), true)) {
-            return self::blockAtom($node);
-        }
-        // ProseMirror tables are rectangular: short rows get marked padding cells, which the way back drops while empty.
-        $widths = Kit::gridWidths(array_map(
-            static fn (array $row): array => array_map(static function (array $cell): array {
-                $attrs = Kit::map($cell['attrs'] ?? null);
-
-                return [Kit::spanCount($attrs['colspan'] ?? null), Kit::spanCount($attrs['rowspan'] ?? null)];
-            }, Kit::nodes($row['content'])),
-            $rows,
-        ));
-        $width = $widths === [] ? 0 : max($widths);
-        $pad = ['type' => 'tableCell', 'attrs' => ['carve' => ['$pad' => true]], 'content' => [['type' => 'paragraph']]];
-        foreach ($rows as $i => $row) {
-            $content = Kit::nodes($row['content']);
-            for ($column = $widths[$i]; $column < $width; $column++) {
-                $content[] = $pad;
-            }
-            $rows[$i]['content'] = $content;
-        }
-        $carve = Kit::fields($node, ['children']);
-        $carve['$sections'] = $sections;
-        if ($this->bareSpans($node)) {
-            $carve['$bareSpans'] = true;
-        }
-
-        return ['type' => 'table', 'attrs' => ['carve' => $carve], 'content' => $rows];
-    }
-
-    /**
-     * Whether the table has counts and no mark cells: an imported span (C2-A-093), which saves back without marks.
-     *
-     * @param array<string, mixed> $node
-     */
-    private function bareSpans(array $node): bool
-    {
-        $counted = false;
-        foreach ($this->list($node['children'] ?? []) as $section) {
-            foreach ($this->list($section['children'] ?? []) as $row) {
-                foreach ($this->list($row['children'] ?? []) as $cell) {
-                    if (array_key_exists('span', $cell)) {
-                        return false;
-                    }
-                    $counted = $counted || ($cell['colspan'] ?? 1) > 1 || ($cell['rowspan'] ?? 1) > 1;
-                }
-            }
-        }
-
-        return $counted;
-    }
-
-    /**
-     * The `$sections` entry of a table section; its rows are appended to `$rows`.
-     *
-     * @param array<string, mixed> $section
-     * @param int $index
-     * @param array<array<string, mixed>> $rows
-     *
-     * @return array<string, mixed>
-     */
-    private function tableSection(array $section, int $index, array &$rows): array
-    {
-        $entry = ['type' => $section['type'] ?? null] + Kit::fields($section, ['children']);
-        $before = [];
-        $hasRow = false;
-        foreach ($this->list($section['children'] ?? []) as $row) {
-            if (($row['type'] ?? null) === 'comment') {
-                $before[] = Kit::clean($row);
-
-                continue;
-            }
-            $hasRow = true;
-            $carve = Kit::fields($row, ['children']);
-            $carve['$section'] = $index;
-            if ($before !== []) {
-                $carve['$before'] = $before;
-            }
-            $before = [];
-            // ProseMirror has no cell where a span mark stands: the covering cell's counts span it.
-            $cells = array_values(array_filter(
-                $this->list($row['children'] ?? []),
-                static fn (array $cell): bool => !array_key_exists('span', $cell),
-            ));
-            $content = array_map($this->cell(...), $cells);
-            $th = array_filter($content, static fn (array $c): bool => $c['type'] !== 'tableHeader') === [];
-            if (($section['type'] ?? null) !== 'table_head' && $content !== [] && $th) {
-                $carve['$th'] = true;
-            }
-            $rows[] = [
-                'type' => 'tableRow',
-                'attrs' => ['carve' => $carve],
-                'content' => $content,
-            ];
-        }
-        if ($before !== []) {
-            $entry['$after'] = $before;
-        }
-        if (!$hasRow) {
-            $entry['$empty'] = true;
-        }
-
-        return $entry;
-    }
-
-    /**
-     * @param array<string, mixed> $cell
-     *
-     * @return array<string, mixed>
-     */
-    private function cell(array $cell): array
+    private function cellContent(TableCell $cell): array
     {
         $content = [];
-        foreach ($this->list($cell['children'] ?? []) as $child) {
-            $content[] = ($child['type'] ?? null) === 'cell_paragraph'
-                ? $this->textblock(['type' => 'paragraph'] + $child, ['$type' => 'cell_paragraph'])
+        foreach ($cell->children as $child) {
+            $content[] = $child instanceof CellParagraph
+                ? $this->textblock($child, $child->children, ['$type' => 'cell_paragraph'])
                 : $this->block($child);
         }
-        $carve = Kit::fields($cell, ['children', 'header', 'colspan', 'rowspan']);
-        if ($content === []) {
-            $carve['$empty'] = true;
-        }
-        $attrs = ['carve' => Kit::carveAttr($carve)];
-        foreach (['colspan', 'rowspan'] as $key) {
-            if (is_int($cell[$key] ?? null) && $cell[$key] > 1) {
-                $attrs[$key] = $cell[$key];
-            }
-        }
 
-        return [
-            'type' => ($cell['header'] ?? false) === true ? 'tableHeader' : 'tableCell',
-            'attrs' => $attrs,
-            'content' => $content !== [] ? $content : [['type' => 'paragraph']],
-        ];
+        return $content;
     }
 
     /**
-     * @param array<array<string, mixed>> $children
+     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $children
      *
      * @return array<array<string, mixed>>
      */
@@ -704,7 +666,7 @@ final class ProseMirrorRenderer
     }
 
     /**
-     * @param array<array<string, mixed>> $children
+     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $children
      * @param array<array<string, mixed>> $marks
      * @param array<string, true> $open
      * @param array<array<string, mixed>> $out
@@ -712,7 +674,7 @@ final class ProseMirrorRenderer
     private function pushInlines(array $children, array $marks, array $open, array &$out): void
     {
         foreach ($children as $child) {
-            $inner = $this->list($child['children'] ?? null);
+            $inner = $this->kinds->inner($child);
             $hostMark = $inner !== [] ? $this->loadMappedMark($child) : null;
             $hostName = Kit::str($hostMark['type'] ?? null);
             if ($hostMark !== null && !isset($open[$hostName])) {
@@ -726,17 +688,18 @@ final class ProseMirrorRenderer
 
                 continue;
             }
-            $spec = Kit::MARKS[Kit::str($child['type'] ?? null)] ?? null;
+            $spec = Kit::MARKS[$child->type()->value] ?? null;
             if ($spec !== null && $inner !== [] && !isset($open[$spec[0]])) {
                 [$mark, $owned] = $spec;
-                $carve = Kit::fields($child, ['children', ...$owned]);
+                $all = $this->json->fields($child);
+                $carve = array_diff_key($all, array_flip($owned));
                 $carve['$id'] = ++$this->id;
                 $carve['$depth'] = count($marks);
                 $attrs = ['carve' => $carve];
                 foreach ($owned as $key) {
-                    $attrs[$key] = $child[$key] ?? null;
+                    $attrs[$key] = $all[$key] ?? null;
                 }
-                if ($mark === 'link' && $this->denied($attrs['href'] ?? null)) {
+                if ($child instanceof Link && $this->denied($child->href)) {
                     $carve['href'] = $attrs['href'] ?? null;
                     $attrs['carve'] = $carve;
                     $attrs['href'] = null;
@@ -750,81 +713,78 @@ final class ProseMirrorRenderer
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent $node
      * @param array<array<string, mixed>> $marks
      *
      * @return array<string, mixed>
      */
-    private function leaf(array $node, array $marks): array
+    private function leaf(Node|BlockContent|InlineContent $node, array $marks): array
     {
-        return match ($node['type'] ?? null) {
-            'text' => Kit::str($node['value'] ?? null) === ''
-                ? self::inlineAtom($node, $marks)
-                : self::withMarks(['type' => 'text', 'text' => Kit::str($node['value'])], $marks),
-            'code' => $this->code($node, $marks),
-            'hard_break' => self::withMarks(['type' => 'hardBreak', 'attrs' => ['carve' => Kit::carveAttr(Kit::fields($node))]], $marks),
-            'soft_break' => self::withMarks(
-                ['type' => 'carveSoftBreak', 'attrs' => ['carve' => Kit::carveAttr(Kit::fields($node))]],
+        return match (true) {
+            $node instanceof Text => $node->value === ''
+                ? $this->inlineAtom($node, $marks)
+                : $this->withMarks(['type' => 'text', 'text' => $node->value], $marks),
+            $node instanceof Code => $this->code($node, $marks),
+            $node instanceof HardBreak => $this->withMarks(
+                ['type' => 'hardBreak', 'attrs' => ['carve' => Kit::carveAttr($this->json->fields($node))]],
                 $marks,
             ),
-            'image' => self::withMarks($this->image($node), $marks),
-            'math' => self::withMarks([
-
+            $node instanceof SoftBreak => $this->withMarks(
+                ['type' => 'carveSoftBreak', 'attrs' => ['carve' => Kit::carveAttr($this->json->fields($node))]],
+                $marks,
+            ),
+            $node instanceof Image => $this->withMarks($this->image($node), $marks),
+            $node instanceof Math => $this->withMarks([
                 'type' => 'carveMath',
                 'attrs' => [
-                    'value' => $node['value'] ?? null,
-                    'display' => ($node['display'] ?? false) === true,
-                    'carve' => Kit::carveAttr(Kit::fields($node, ['value', 'display'])),
+                    'value' => $node->value,
+                    'display' => $node->display,
+                    'carve' => Kit::carveAttr($this->json->fields($node, ['value', 'display'])),
                 ],
             ], $marks),
-            'footnote_ref' => self::withMarks([
-
+            $node instanceof FootnoteRef => $this->withMarks([
                 'type' => 'carveFootnoteRef',
                 'attrs' => [
-                    'key' => $node['key'] ?? null,
-                    'carve' => Kit::carveAttr(Kit::fields($node, ['key', 'namespace'])),
+                    'key' => $node->key,
+                    'carve' => Kit::carveAttr($this->json->fields($node, ['key', 'namespace'])),
                 ],
             ], $marks),
-            default => self::inlineAtom($node, $marks),
+            default => $this->inlineAtom($node, $marks),
         };
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Generated\Code $node
      * @param array<array<string, mixed>> $marks
      *
      * @return array<string, mixed>
      */
-    private function code(array $node, array $marks): array
+    private function code(Code $node, array $marks): array
     {
-        $value = Kit::str($node['value'] ?? null);
-        if ($value === '') {
-            return self::inlineAtom($node, $marks);
+        if ($node->value === '') {
+            return $this->inlineAtom($node, $marks);
         }
-        $carve = Kit::fields($node, ['value']);
+        $carve = $this->json->fields($node, ['value']);
         $carve['$id'] = ++$this->id;
         $carve['$depth'] = count($marks);
 
-        return ['type' => 'text', 'text' => $value, 'marks' => [...$marks, ['type' => 'code', 'attrs' => ['carve' => $carve]]]];
+        return ['type' => 'text', 'text' => $node->value, 'marks' => [...$marks, ['type' => 'code', 'attrs' => ['carve' => $carve]]]];
     }
 
     /**
-     * @param array<string, mixed> $node
-     *
      * @return array<string, mixed>
      */
-    private function image(array $node): array
+    private function image(Image $node): array
     {
-        $denied = $this->denied($node['src'] ?? null);
+        $denied = $this->denied($node->src);
 
         return [
-
             'type' => 'image',
             'attrs' => [
-                'src' => $denied ? null : $node['src'] ?? null,
-                'alt' => $node['alt'] ?? null,
-                'title' => $node['tooltip'] ?? null,
-                'carve' => Kit::carveAttr(Kit::fields($node, $denied ? ['alt', 'tooltip'] : ['src', 'alt', 'tooltip'])),
+                'src' => $denied ? null : $node->src,
+                'alt' => $node->alt,
+                'title' => $node->tooltip,
+                'carve' => Kit::carveAttr($this->json->fields($node, $denied ? ['alt', 'tooltip'] : ['src', 'alt', 'tooltip'])),
             ],
         ];
     }
