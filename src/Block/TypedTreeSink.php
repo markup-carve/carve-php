@@ -98,6 +98,7 @@ final class TypedTreeSink implements Sink
      * @param \MarkupCarve\Carve\Include\TypedIncludedSource|null $included Set for the parse of an included file.
      * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope The link keys and abbreviations of an outer document,
      *   in place of the source's own (a writer read-back of one group).
+     * @param array<string, string> $symbols The `symbols` that number caption labels (C2-H-150, C2-B-208).
      */
     public function __construct(
         private string $source,
@@ -109,6 +110,7 @@ final class TypedTreeSink implements Sink
         private ?TypedExpander $expander = null,
         private ?TypedIncludedSource $included = null,
         private ?ReadbackScope $scope = null,
+        private array $symbols = [],
     ) {
         $this->findings = new TypedFindings($source, $included?->origin);
         $this->definitionFrames = new SplObjectStorage();
@@ -247,7 +249,7 @@ final class TypedTreeSink implements Sink
             if ($this->hasInclude) {
                 $this->expander?->expand($builder, $this);
             }
-            (new TypedResolver($this->leaves, $this->definitions, $this->headingIds, strlen($this->source)))
+            (new TypedResolver($this->leaves, $this->definitions, $this->headingIds, strlen($this->source), $this->symbols))
                 ->resolve($builder);
             $children = $builder->closeChildren($this->leaves);
             $root = new Document(

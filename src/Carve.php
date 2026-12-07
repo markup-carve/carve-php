@@ -197,7 +197,9 @@ final class Carve
      */
     public static function renderView(Document|string $input, ?TypedOptions $options = null, ?PhpRender $host = null): RenderView
     {
-        $json = $input instanceof Document ? (new ReadonlyRenderView())->of($input, $options, $host) : null;
+        $json = $input instanceof Document
+            ? (new ReadonlyRenderView())->of($input, $options, $host)
+            : (new ReadonlyRenderView())->ofSource($input, $options, $host);
         if ($json !== null) {
             return new RenderView($json);
         }
