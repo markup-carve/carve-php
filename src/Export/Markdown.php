@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Export;
 use Closure;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderLog;
@@ -317,7 +318,7 @@ final class Markdown
 
     private function __construct(private Exporter $x)
     {
-        $this->profile = $x->profile === 'full' ? null : new Profile($x->profile, new RenderLog());
+        $this->profile = $x->profile === RenderProfile::Full ? null : new Profile($x->profile, new RenderLog());
         $this->profile?->measure($x->document);
         if ($this->profile !== null) {
             $this->profile->renderState = $x->renderState();

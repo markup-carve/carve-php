@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Html;
 use Closure;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\TypedCallbacks;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
 use UnexpectedValueException;
@@ -535,7 +536,7 @@ final class DiffRenderer
         if ($node['type'] === 'soft_break') {
             return "\n";
         }
-        if ($node['type'] === 'text' && ($this->options['profile'] ?? 'full') === 'full') {
+        if ($node['type'] === 'text' && ($this->options['profile'] ?? RenderProfile::Full->value) === RenderProfile::Full->value) {
             return Escape::text($node['value'] ?? '');
         }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Slug;
@@ -152,7 +153,7 @@ final class Glossary
     private static function addTerm(Node $term, array &$taken, array &$targets, array &$ids, array &$slugs): void
     {
         $text = PlainText::of($term->children ?? []);
-        $slug = Slug::of($text, 'keep-case');
+        $slug = Slug::of($text, HeadingIds::KeepCase);
         $attrs = $term->attrs();
         $authored = $attrs instanceof Attrs ? $attrs->id : null;
         if (!isset($slugs[$slug])) {

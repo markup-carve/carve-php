@@ -15,6 +15,8 @@ use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\Extensions;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Include\IncludeResolver;
 use MarkupCarve\Carve\Json\Envelope;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -62,12 +64,12 @@ trait TreeOperations
      *
      * @param array<string, mixed> $options
      * @param string $name
-     * @param string $from
+     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $from
      * @param bool $default Value when the flag is absent.
      *
      * @throws \MarkupCarve\Carve\OptionError
      */
-    private static function hubFlag(array &$options, string $name, string $from, bool $default = false): bool
+    private static function hubFlag(array &$options, string $name, ImportFormat $from, bool $default = false): bool
     {
         if (!array_key_exists($name, $options)) {
             return $default;
@@ -76,7 +78,7 @@ trait TreeOperations
         if (!is_bool($value)) {
             throw new OptionError('option ' . $name . ': not a boolean');
         }
-        if ($from !== 'markdown' && $from !== 'gfm') {
+        if ($from !== ImportFormat::Markdown && $from !== ImportFormat::Gfm) {
             throw new OptionError('option ' . $name . ': Markdown or GFM only');
         }
         unset($options[$name]);
@@ -154,7 +156,7 @@ trait TreeOperations
         }
         $mode = Options::from($options)->headingIds;
 
-        return $mode === 'off' ? null : Slug::of($text, $mode);
+        return $mode === HeadingIds::Off ? null : Slug::of($text, $mode);
     }
 
     /**
@@ -533,7 +535,9 @@ trait TreeOperations
         }
         if ($exportIds) {
             $opts = clone $opts;
-            $opts->headingIds = ExportHeadingIds::of($doc, $tree instanceof Node ? $tree : null);
+            $ids = ExportHeadingIds::of($doc, $tree instanceof Node ? $tree : null);
+            $opts->parseIds = $ids === null;
+            $opts->headingIds = $ids ?? $opts->headingIds;
         }
         $gc = self::collectorOff();
         try {

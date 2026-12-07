@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 use Closure;
+use MarkupCarve\Carve\Generated\Option\Adapter;
 
 /**
  * The editor adapters of the importer (C2-M-102 to C2-M-110): `word` and `google-docs` read the notes a word processor
@@ -14,11 +15,6 @@ use Closure;
  */
 final class Adapters
 {
-    /**
-     * @var array<string, true>
-     */
-    private const NOTE_PASS = ['word' => true, 'google-docs' => true];
-
     /**
      * @var array<string, true>
      */
@@ -78,9 +74,9 @@ final class Adapters
     /**
      * C2-M-102: `word` and `google-docs` run the note pass; every other adapter leaves the tree as it is.
      */
-    public static function apply(HtmlNode $root, string $adapter): void
+    public static function apply(HtmlNode $root, Adapter $adapter): void
     {
-        if (isset(self::NOTE_PASS[$adapter])) {
+        if ($adapter === Adapter::Word || $adapter === Adapter::GoogleDocs) {
             (new self($root))->notePass();
         }
     }

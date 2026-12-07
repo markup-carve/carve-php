@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Extension\ClaimedFence;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options;
@@ -158,9 +159,9 @@ final class Profile
 
     public ?RenderState $renderState = null;
 
-    public function __construct(private string $name, private RenderLog $log, private ?Options $o = null)
+    public function __construct(private RenderProfile $name, private RenderLog $log, private ?Options $o = null)
     {
-        $spec = Tables::PROFILES[$name] ?? [];
+        $spec = Tables::PROFILES[$name->value];
         if (isset($spec['allowed_block'])) {
             $this->allowedBlock = array_fill_keys($spec['allowed_block'], true);
         }
@@ -176,9 +177,9 @@ final class Profile
     /**
      * @return int|null C2-H-163: the input length bound in UTF-8 bytes.
      */
-    public static function maxLength(string $name): ?int
+    public static function maxLength(RenderProfile $name): ?int
     {
-        $spec = Tables::PROFILES[$name] ?? [];
+        $spec = Tables::PROFILES[$name->value];
 
         return isset($spec['max_length']) ? (int)$spec['max_length'] : null;
     }
@@ -329,7 +330,7 @@ final class Profile
         $this->log->loss(
             'profile-construct-degraded',
             'warning',
-            ['profile' => $this->name, 'construct' => $node->type],
+            ['profile' => $this->name->value, 'construct' => $node->type],
             variant: $typeAllowed && $this->tooDeep($node) ? 1 : 0,
             node: $node,
         );

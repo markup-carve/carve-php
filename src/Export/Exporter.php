@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\HtmlRenderer;
@@ -101,7 +102,7 @@ final class Exporter
      */
     public ?array $quotes;
 
-    public string $profile;
+    public RenderProfile $profile;
 
     /**
      * @var array<array{0: string, 1: string, 2: string, 3: \MarkupCarve\Carve\Node|null}>
@@ -282,7 +283,7 @@ final class Exporter
         $this->loss(
             $node,
             'profile-construct-degraded',
-            'Degraded a construct the profile "' . $this->profile . '" does not allow: ' . $node->type . '.',
+            'Degraded a construct the profile "' . $this->profile->value . '" does not allow: ' . $node->type . '.',
         );
     }
 

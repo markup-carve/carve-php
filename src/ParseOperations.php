@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TreeSink;
 use MarkupCarve\Carve\Diagnostics\Cap;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Extension\CopyLedger;
@@ -338,7 +339,10 @@ trait ParseOperations
     {
         $host = new PhpRender($opts->xhtml, $opts->stripAuthoredStyle);
         $result = self::renderDetailed($input, [], $options, $host);
-        $lost = array_values(array_filter($result->diagnostics, static fn (Diagnostic $d): bool => $d->channel === 'render-loss'));
+        $lost = array_values(array_filter(
+            $result->diagnostics,
+            static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss->value,
+        ));
         if ($lost !== [] && $opts->strictLosses) {
             throw new RenderError($lost);
         }

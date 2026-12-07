@@ -56,7 +56,7 @@ final class OptionsAndPolicyTest extends RenderTestCase
     public function testC2H137Defaults(): void
     {
         $o = Options::from(['labels' => ['endnotes' => 'Notes'], 'rules' => [], 'alignTables' => true]);
-        $this->assertSame('keep-case', $o->headingIds);
+        $this->assertSame('keep-case', $o->headingIds->value);
         $this->assertTrue($o->sections);
         $this->assertTrue($o->smartTypography);
         $this->assertFalse($o->rawHtml);

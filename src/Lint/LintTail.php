@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\OptionError;
 
 /**
@@ -127,7 +129,7 @@ trait LintTail
             $slots = [];
             $nodes = [];
             for ($i = $from; $i < $to; $i++) {
-                if ($out[$i]->channel === 'lint' && !isset($lineIds[$out[$i]->code])) {
+                if ($out[$i]->channel === Channel::Lint->value && !isset($lineIds[$out[$i]->code])) {
                     $visit ??= array_flip(array_map('strval', array_keys($nodeTypes)));
                     $slots[] = $i;
                     $nodes[] = [$visit[self::origin($out[$i])] ?? 0, $i, $out[$i]];
@@ -219,7 +221,7 @@ trait LintTail
             $data = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/data/lint-rules.json'), true);
             self::$catalog = [];
             foreach (is_array($data) && is_array($data['rules'] ?? null) ? $data['rules'] : [] as $rule) {
-                if (is_array($rule) && ($rule['channel'] ?? null) === 'lint' && is_string($rule['id'] ?? null)) {
+                if (is_array($rule) && ($rule['channel'] ?? null) === Channel::Lint->value && is_string($rule['id'] ?? null)) {
                     self::$catalog[$rule['id']] = [
                         'severity' => is_string($rule['severity'] ?? null) ? $rule['severity'] : 'warning',
                         'default' => is_string($rule['default'] ?? null) ? $rule['default'] : null,
@@ -261,7 +263,7 @@ trait LintTail
             throw new OptionError('option rules: not a map');
         }
         foreach ($rules as $name => $value) {
-            if (!isset(self::catalog()[$name]) || ($value !== 'on' && $value !== 'off')) {
+            if (!isset(self::catalog()[$name]) || !is_string($value) || RuleState::tryFrom($value) === null) {
                 throw new OptionError('option rules: invalid rule ' . $name);
             }
         }

@@ -7,7 +7,9 @@ namespace MarkupCarve\Carve\Import;
 use Closure;
 use JsonException;
 use MarkupCarve\Carve\Diagnostics\Cap;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Generated\Option\Adapter;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Json\TreeError;
@@ -149,7 +151,7 @@ final class HtmlImporter
                 'maxLosses' => true,
             ],
         ));
-        $direct = $opts->adapter === 'generic' && $prepare === null && $finish === null;
+        $direct = $opts->adapter === Adapter::Generic && $prepare === null && $finish === null;
         // The caller's budgets run first, so a caller limit throws `ImportLimitError` even past the engine depth guard (0.1).
         $budgeted = $maxNodes !== null || $maxDepth !== null;
         $deepPrefix = $direct && self::exceedsPlainBlockPrefix($html);
@@ -165,7 +167,7 @@ final class HtmlImporter
         }
         SourceLocations::assign($html, $root);
         // The generic adapter has no pass, and the common import does not load the editor adapters.
-        if ($opts->adapter !== 'generic') {
+        if ($opts->adapter !== Adapter::Generic) {
             Adapters::apply($root, $opts->adapter);
         }
         if ($prepare !== null) {
@@ -242,7 +244,7 @@ final class HtmlImporter
         }
         $unallowed = array_values(array_filter(
             $diagnostics,
-            static fn (Diagnostic $d): bool => $d->channel === 'render-loss' && !isset($opts->allowLosses[$d->code]),
+            static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss->value && !isset($opts->allowLosses[$d->code]),
         ));
         $hasRefusingLoss = Writer::refusing($unallowed) !== [];
         $hasUnallowedLoss = $unallowed !== [];
@@ -319,7 +321,7 @@ final class HtmlImporter
      */
     private static function strict(Diagnostic $d): Diagnostic
     {
-        if ($d->channel === 'import-assessment') {
+        if ($d->channel === Channel::ImportAssessment->value) {
             return $d;
         }
 

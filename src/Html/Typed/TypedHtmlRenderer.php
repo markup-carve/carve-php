@@ -37,6 +37,7 @@ use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\OwnLines;
+use MarkupCarve\Carve\Generated\Option\Adapter;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
@@ -190,7 +191,7 @@ final class TypedHtmlRenderer
 
         return $o->extensions === [] && $o->rendered === []
             && ($o->codeBlockRenderer === null || $o->typedCodeBlockRenderer !== null) && !$o->listTable
-            && $o->adapter === 'generic';
+            && $o->adapter === Adapter::Generic;
     }
 
     public function pad(int $depth): string
@@ -271,7 +272,7 @@ final class TypedHtmlRenderer
         $this->useProfile($doc);
         $this->inline->snippets = new TypedSnippets($doc, $this, $this->inline, $this->strict);
         $this->inline->plain->useText = $this->inline->snippets->text(...);
-        if ($this->snippetDefinitions) {
+        if ($this->snippetDefinitions && !$this->o->parseIds) {
             $this->headingIds->derive($doc, $this->o->headingIds, $this->inline->snippets, $this->inline->plain);
         }
 
@@ -285,7 +286,7 @@ final class TypedHtmlRenderer
      */
     private function useProfile(Document $doc): void
     {
-        if ($this->o->profile === RenderProfile::Full->value) {
+        if ($this->o->profile === RenderProfile::Full) {
             return;
         }
         $profile = new TypedProfile($this->o->profile);

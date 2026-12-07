@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Json;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Node;
 use WeakMap;
 
@@ -33,7 +34,7 @@ final class TypedSources
     public static function remember(
         Document $doc,
         ?string $source,
-        ?string $headingIds = null,
+        ?HeadingIds $headingIds = null,
         bool $includes = false,
         bool $snippets = true,
     ): void {
@@ -82,7 +83,7 @@ final class TypedSources
      * The readonly form of an engine tree; with a source its positions carry lines and columns and it is remembered,
      * with the heading id mode of a parse whose includes the readonly renderer can write.
      */
-    public static function typed(Node $doc, ?string $source, ?string $headingIds = null, bool $snippets = true): Document
+    public static function typed(Node $doc, ?string $source, ?HeadingIds $headingIds = null, bool $snippets = true): Document
     {
         $typed = TypedTree::fromInternal($doc, $source);
         if ($source !== null) {

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Export;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\MarkdownExporter;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\HubImporter;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
@@ -28,7 +29,7 @@ final class HeadingTrailingHashesWhitespaceTest extends TestCase
                         $source = str_repeat('=', $level) . " {$body}{$gap}{$hashes}\n";
                         $markdown = str_repeat('#', $level) . " {$body}{$gap}\\{$hashes}\n";
                         self::assertSame($markdown, $exporter->export(Carve::parse($source))->output, $source);
-                        self::assertSame($source, HubImporter::import($markdown, 'gfm')->source, $source);
+                        self::assertSame($source, HubImporter::import($markdown, ImportFormat::Gfm)->source, $source);
                         $count++;
                     }
                 }

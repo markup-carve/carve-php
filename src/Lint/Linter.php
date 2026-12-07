@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\TableBuilder;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\Platform;
@@ -223,7 +224,7 @@ final class Linter
         // A refused extension transform is a render loss, not a lint finding (carve-js lints the same way).
         $parseDiagnostics = array_values(array_filter(
             $parsed->diagnostics,
-            static fn (Diagnostic $d): bool => $d->channel !== 'render-loss',
+            static fn (Diagnostic $d): bool => $d->channel !== Channel::RenderLoss->value,
         ));
         $document = $parsed->tree;
         $options['upgrade'] = ($options['upgrade'] ?? false) === true || self::declaresBelow02($document);

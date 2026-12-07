@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Lint;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Generated\Option\Platform;
+use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Options;
 
@@ -228,20 +230,20 @@ final class Context
         if (str_starts_with($id, 'platform-')) {
             $platforms = is_array($this->options['platforms'] ?? null) ? $this->options['platforms'] : [];
 
-            return in_array('github', $platforms, true) && ($rules[$id] ?? null) !== 'off';
+            return in_array(Platform::Github->value, $platforms, true) && ($rules[$id] ?? null) !== RuleState::Off->value;
         }
 
         $state = $rules[$id] ?? $this->catalog[$id]['default'] ?? null;
 
         // C2-W-156: a migration notice runs for a document that declares 0.1 or under `upgrade`.
-        return $state === 'on' || ($state === 'upgrade' && ($this->options['upgrade'] ?? false) === true);
+        return $state === RuleState::On->value || ($state === 'upgrade' && ($this->options['upgrade'] ?? false) === true);
     }
 
     public function off(string $id): bool
     {
         $rules = is_array($this->options['rules'] ?? null) ? $this->options['rules'] : [];
 
-        return ($rules[$id] ?? null) === 'off';
+        return ($rules[$id] ?? null) === RuleState::Off->value;
     }
 
     /**

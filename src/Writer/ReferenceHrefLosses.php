@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
@@ -338,7 +339,7 @@ final class ReferenceHrefLosses
             }
             $plain = self::simpleText($child['children'] ?? null);
             $id = $child['generatedId'];
-            if ($plain === null || Slug::of($plain, 'keep-case') !== $id || isset($seen[$id])) {
+            if ($plain === null || Slug::of($plain, HeadingIds::KeepCase) !== $id || isset($seen[$id])) {
                 return null;
             }
             $seen[$id] = true;

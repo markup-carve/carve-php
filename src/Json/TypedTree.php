@@ -380,6 +380,18 @@ final class TypedTree
         if ($item === null) {
             return array_map(static fn (mixed $entry): mixed => is_string($entry) ? self::utf8($entry) : $entry, $value);
         }
+        // The children of an engine node arrive as readonly nodes; a copy of a long list would hold it twice.
+        $nodes = $value !== [];
+        foreach ($value as $entry) {
+            if (!$entry instanceof TypedNode) {
+                $nodes = false;
+
+                break;
+            }
+        }
+        if ($nodes) {
+            return $value;
+        }
         $out = [];
         foreach (array_keys($value) as $key) {
             $entry = $value[$key];

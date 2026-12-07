@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Resolve\Slug;
 
 /**
@@ -86,7 +87,7 @@ final class HeadingFragmentFixup
             }
         }
 
-        return $plain === null || $complex ? null : Slug::of($plain, 'keep-case');
+        return $plain === null || $complex ? null : Slug::of($plain, HeadingIds::KeepCase);
     }
 
     /**

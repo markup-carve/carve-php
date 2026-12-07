@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Block\TypedFrameBuilder;
 use MarkupCarve\Carve\Block\TypedLeafFactory;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
@@ -87,14 +88,14 @@ final class TypedResolver
     /**
      * @param \MarkupCarve\Carve\Block\TypedLeafFactory $leaves
      * @param \MarkupCarve\Carve\Resolve\TypedDefinitions $definitions
-     * @param string $headingIds
+     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds $headingIds
      * @param int $sourceLength
      * @param array<string, string> $symbols
      */
     public function __construct(
         private TypedLeafFactory $leaves,
         private TypedDefinitions $definitions,
-        private string $headingIds,
+        private HeadingIds $headingIds,
         private int $sourceLength,
         private array $symbols = [],
     ) {
@@ -239,7 +240,7 @@ final class TypedResolver
      */
     private function headingIdsIn(array $contents): void
     {
-        if ($this->headingIds === 'off') {
+        if ($this->headingIds === HeadingIds::Off) {
             return;
         }
         foreach ($contents as $content) {

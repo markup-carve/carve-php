@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Extension\Extensions;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
@@ -420,10 +421,11 @@ trait OutputOperations
     {
         $plainGfm = $options instanceof TypedOptions
             ? $host?->usesSimpleGfm($options) === true
-            : ($options['from'] ?? null) === 'gfm' && count($options) === 1;
+            : ($options['from'] ?? null) === ImportFormat::Gfm->value && count($options) === 1;
         $host?->assertTypedOptions($options instanceof TypedOptions);
         $options = $options instanceof TypedOptions ? $options->toDocumentImportArray($host) : $options;
-        $from = $options['from'] ?? 'html';
+        $from = $options['from'] ?? ImportFormat::Html->value;
+        $format = is_string($from) ? ImportFormat::tryFrom($from) : null;
         $simple = SimpleGfm::importWhenDefault($input, $plainGfm);
         if ($simple !== null) {
             return $simple;
@@ -432,34 +434,34 @@ trait OutputOperations
         $headingIds = null;
         if (array_key_exists('preserveHeadingIds', $options)) {
             $headingIds = PublishedHeadingIds::read($options['preserveHeadingIds']);
-            if (!in_array($from, ['markdown', 'gfm', 'djot'], true)) {
+            if ($format === null || $format === ImportFormat::Html) {
                 throw new OptionError('option preserveHeadingIds: Markdown, GFM or Djot only');
             }
             unset($options['preserveHeadingIds']);
         }
-        if ($from === 'html') {
+        if ($format === ImportFormat::Html) {
             foreach (['fencedDivs', 'attributes', 'inlineFootnotes', 'abbreviations'] as $name) {
-                self::hubFlag($options, $name, 'html');
+                self::hubFlag($options, $name, $format);
             }
 
             return self::importHtml($input, $options);
         }
-        if (!is_string($from) || !in_array($from, HubImporter::FORMATS, true)) {
+        if ($format === null) {
             throw new OptionError('option from: unknown input format ' . (is_string($from) ? $from : get_debug_type($from)));
         }
         self::refuseHtmlBudgets($options);
-        $math = self::hubFlag($options, 'math', $from);
-        $highlight = self::hubFlag($options, 'highlight', $from);
-        $fencedDivs = self::hubFlag($options, 'fencedDivs', $from);
-        $attributes = self::hubFlag($options, 'attributes', $from);
-        $inlineFootnotes = self::hubFlag($options, 'inlineFootnotes', $from);
-        $abbreviations = self::hubFlag($options, 'abbreviations', $from, $from === 'gfm');
+        $math = self::hubFlag($options, 'math', $format);
+        $highlight = self::hubFlag($options, 'highlight', $format);
+        $fencedDivs = self::hubFlag($options, 'fencedDivs', $format);
+        $attributes = self::hubFlag($options, 'attributes', $format);
+        $inlineFootnotes = self::hubFlag($options, 'inlineFootnotes', $format);
+        $abbreviations = self::hubFlag($options, 'abbreviations', $format, $format === ImportFormat::Gfm);
         $options = self::normalize($options);
         Options::from($options);
 
         return HubImporter::import(
             $input,
-            $from,
+            $format,
             $options,
             math: $math,
             highlight: $highlight,

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Generated\Option\RenderMode;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 
@@ -348,10 +349,10 @@ final class Standard
         return null;
     }
 
-    public static function renderer(string $name, string $mode, string $tabsMode = 'css'): ?Closure
+    public static function renderer(string $name, RenderMode $mode, string $tabsMode = 'css'): ?Closure
     {
         $direct = match ($name) {
-            'carve.tabs' => $mode === 'static' ? Tabs::renderStatic(...)
+            'carve.tabs' => $mode === RenderMode::Static ? Tabs::renderStatic(...)
                 : ($tabsMode === 'aria' ? Tabs::renderAria(...) : Tabs::render(...)),
             default => null,
         };
@@ -360,7 +361,7 @@ final class Standard
         }
         foreach (self::rendererBundle($name, $tabsMode)?->definitions() ?? [] as $definition) {
             if ($definition->name === $name) {
-                return $mode === 'static' ? $definition->buildTimeRenderer : $definition->renderer;
+                return $mode === RenderMode::Static ? $definition->buildTimeRenderer : $definition->renderer;
             }
         }
 
@@ -387,11 +388,11 @@ final class Standard
      */
     public static function rendered(string $name): bool
     {
-        if (self::renderer($name, 'interactive') !== null) {
+        if (self::renderer($name, RenderMode::Interactive) !== null) {
             return true;
         }
         foreach (self::definitions($name) ?? [] as $definition) {
-            if (self::renderer($definition->name, 'interactive') !== null) {
+            if (self::renderer($definition->name, RenderMode::Interactive) !== null) {
                 return true;
             }
         }

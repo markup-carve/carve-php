@@ -68,6 +68,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeSlotOrder;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Export\Markdown;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\Typed\TypedIncludeText;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
@@ -113,14 +114,14 @@ final class TypedMarkdownProfile
     private TypedPlainText $written;
 
     public function __construct(
-        public readonly string $name,
+        public readonly RenderProfile $name,
         private Options $o,
         Document $doc,
         private TypedMarkdownLeaves $leaves,
         private TypedMarkdownNodes $nodes,
         private TypedMarkdownLosses $losses,
     ) {
-        $spec = Tables::PROFILES[$name] ?? [];
+        $spec = Tables::PROFILES[$name->value];
         if (isset($spec['allowed_block'])) {
             $this->allowedBlock = array_fill_keys($spec['allowed_block'], true);
         }
@@ -233,7 +234,7 @@ final class TypedMarkdownProfile
      */
     public function degraded(Node $node): void
     {
-        $this->losses->record($node, 'profile-construct-degraded', 'Degraded a construct the profile "' . $this->name
+        $this->losses->record($node, 'profile-construct-degraded', 'Degraded a construct the profile "' . $this->name->value
             . '" does not allow: ' . $node->type()->value . '.');
     }
 

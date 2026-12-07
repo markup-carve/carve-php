@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\HubImporter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -79,7 +80,7 @@ final class DjotFootnoteAttributes7561Test extends TestCase
 
     public function testUnresolvedReferenceIsNoNoteReference(): void
     {
-        $result = HubImporter::import("[x][zz]{#fnref1 href=\"#fn1\" role=doc-noteref}\n", 'djot');
+        $result = HubImporter::import("[x][zz]{#fnref1 href=\"#fn1\" role=doc-noteref}\n", ImportFormat::Djot);
         $this->assertSame("[x][zz]{#fnref1 role=doc-noteref}\n\n[zz]: #fn1\n", $result->source);
     }
 
@@ -89,13 +90,13 @@ final class DjotFootnoteAttributes7561Test extends TestCase
         foreach (['gfm', 'markdown'] as $format) {
             foreach ($marks as $mark) {
                 $text = "a [x](#n){{$mark}} b\n";
-                $this->assertSame($text, HubImporter::import($text, $format, attributes: true)->source);
+                $this->assertSame($text, HubImporter::import($text, ImportFormat::from($format), attributes: true)->source);
             }
         }
         $note = "a[^1]{.footnote-backref}\n\n[^1]: one [z](#y){.footnote-backref}\n";
-        $this->assertSame($note, HubImporter::import($note, 'gfm', attributes: true)->source);
+        $this->assertSame($note, HubImporter::import($note, ImportFormat::Gfm, attributes: true)->source);
         // A list right above a definition attaches to the section that holds the notes.
-        $above = HubImporter::import("a[^1]\n\n{.x}\n[^1]: one\n", 'gfm', attributes: true);
+        $above = HubImporter::import("a[^1]\n\n{.x}\n[^1]: one\n", ImportFormat::Gfm, attributes: true);
         $this->assertStringContainsString('[^1]: one', $above->source);
     }
 
@@ -104,7 +105,8 @@ final class DjotFootnoteAttributes7561Test extends TestCase
      */
     private function assertImport(string $expected, string $input, string $mark = ''): void
     {
-        $result = HubImporter::import(str_starts_with($mark, 'data-') ? str_replace($mark, $mark . '=""', $input) : $input, 'djot');
+        $source = str_starts_with($mark, 'data-') ? str_replace($mark, $mark . '=""', $input) : $input;
+        $result = HubImporter::import($source, ImportFormat::Djot);
         $this->assertSame($expected, $result->source);
         $this->assertSame([], $result->diagnostics);
     }

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Extension;
 
 use Closure;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Generated\Option\RenderMode;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 
@@ -124,7 +125,7 @@ final class Details
         $text = $summary === [] ? '' : trim(($host->inlines)($summary));
         $attrs = $node->attrs();
         $authoredOpen = AuthorAttrs::value($attrs instanceof Attrs ? $attrs : null, 'open') !== null;
-        $open = $host->mode === 'static' && !$authoredOpen ? ' open' : '';
+        $open = $host->mode === RenderMode::Static->value && !$authoredOpen ? ' open' : '';
 
         return self::container(
             '<details' . $open . self::attrs($node, $host, $base) . '>',

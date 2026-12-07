@@ -31,7 +31,12 @@ final class Citations
      *
      * @var array<string>
      */
-    public const MODES = ['numbered', 'author-date'];
+    public const MODES = ['numbered', self::AUTHOR_DATE];
+
+    /**
+     * @var string
+     */
+    private const AUTHOR_DATE = 'author-date';
 
     /**
      * The attributes the citation reads as its own options; they are not written on the element.
@@ -510,7 +515,7 @@ final class Citations
      */
     private static function label(array $entry, int $number, string $mode, bool $suppress): string
     {
-        if ($mode !== 'author-date') {
+        if ($mode !== self::AUTHOR_DATE) {
             return (string)$number;
         }
         if ($suppress) {
@@ -542,7 +547,7 @@ final class Citations
         int $start = 1,
     ): Node {
         $keys = $order;
-        if ($mode === 'author-date' && !$sourceOrder) {
+        if ($mode === self::AUTHOR_DATE && !$sourceOrder) {
             // Code point order, so every host sorts alike.
             usort($keys, static fn (string $a, string $b): int => strcmp(
                 $entries[$a]['author'] ?? $a,
@@ -554,7 +559,7 @@ final class Citations
             $keys,
         );
         $list = new Node('list', $items);
-        $list->f['marker'] = $mode === 'author-date'
+        $list->f['marker'] = $mode === self::AUTHOR_DATE
             ? ['kind' => 'bullet', 'char' => '-']
             : ['kind' => 'ordered', 'style' => '1', 'delimiter' => '.', ...($start === 1 ? [] : ['start' => $start])];
         $list->f['spacing'] = 'tight';
@@ -639,9 +644,9 @@ final class Citations
 
             return $value === null ? '' : $before . RenderHost::escapeText($value) . $after;
         };
-        $inner = $part('prefix', '', ' ') . implode($mode === 'author-date' ? '; ' : ', ', $items)
+        $inner = $part('prefix', '', ' ') . implode($mode === self::AUTHOR_DATE ? '; ' : ', ', $items)
             . $part('locator', ', ', '') . $part('suffix', ' ', '');
 
-        return $mode === 'author-date' ? '(' . $inner . ')' : '[' . $inner . ']';
+        return $mode === self::AUTHOR_DATE ? '(' . $inner . ')' : '[' . $inner . ']';
     }
 }

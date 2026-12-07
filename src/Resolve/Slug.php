@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Resolve;
 
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
 use Normalizer;
@@ -16,18 +17,32 @@ use Normalizer;
 final class Slug
 {
     /**
+     * C2-H-131: the policies that lower the slug.
+     *
+     * @var array<\MarkupCarve\Carve\Generated\Option\HeadingIds>
+     */
+    private const LOWERED = [HeadingIds::Lower, HeadingIds::AsciiLower, HeadingIds::AsciiStrictLower];
+
+    /**
+     * C2-H-131: the policies that transliterate the slug to ASCII.
+     *
+     * @var array<\MarkupCarve\Carve\Generated\Option\HeadingIds>
+     */
+    private const TRANSLITERATED = [HeadingIds::Ascii, HeadingIds::AsciiLower, HeadingIds::AsciiStrict, HeadingIds::AsciiStrictLower];
+
+    /**
      * @param string $plain The plain text of the heading (C2-H-143).
-     * @param string $policy `keep-case`, `lower` or `ascii` (C2-H-131).
+     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds $policy C2-H-131.
      *
      * @return string
      */
-    public static function of(string $plain, string $policy): string
+    public static function of(string $plain, HeadingIds $policy): string
     {
         // C2-H-143: one byte class, linear; measured faster than strcspn over the 128 high bytes.
         if (preg_match('/[\x80-\xff]/', $plain) !== 1) {
             // ASCII: NFC, the removed and the reversed characters (all outside ASCII) change nothing.
             $slug = self::hyphenate($plain);
-            if ($policy === 'lower' || str_ends_with($policy, '-lower')) {
+            if (in_array($policy, self::LOWERED, true)) {
                 $slug = strtolower($slug);
             }
 
@@ -40,13 +55,13 @@ final class Slug
         // C2-H-145
         $text = strtr($text, Tables::SLUG_REVERSED);
         $slug = self::hyphenate($text);
-        if (str_starts_with($policy, 'ascii')) {
+        if (in_array($policy, self::TRANSLITERATED, true)) {
             $transliterated = self::ascii($slug);
-            $slug = str_starts_with($policy, 'ascii-strict')
+            $slug = $policy === HeadingIds::AsciiStrict || $policy === HeadingIds::AsciiStrictLower
                 ? trim((string)preg_replace('/[^A-Za-z0-9]+/u', '-', $transliterated), '-')
                 : self::hyphenate($transliterated);
         }
-        if ($policy === 'lower' || str_ends_with($policy, '-lower')) {
+        if (in_array($policy, self::LOWERED, true)) {
             $slug = self::lower($slug);
         }
         // C2-H-148

@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Layout\LayoutFacts;
@@ -61,7 +62,7 @@ final class TypedTreeSink implements Sink
     public function __construct(
         private string $source,
         bool $positions = true,
-        private string $headingIds = 'keep-case',
+        private HeadingIds $headingIds = HeadingIds::KeepCase,
         private bool $includeResolverConfigured = false,
         ?LayoutFacts $layout = null,
         ?OwnLines $ownLines = null,

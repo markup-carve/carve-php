@@ -12,7 +12,7 @@ use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\Xref;
-use MarkupCarve\Carve\Resolve\Resolver;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Resolve\Slug;
 use WeakMap;
 
@@ -60,15 +60,15 @@ final class TypedHeadingIds
      * Derives the ids again in document order when a heading holds a use.
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
-     * @param string $mode The `headingIds` option.
+     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds $mode The `headingIds` option.
      * @param \MarkupCarve\Carve\Html\Typed\TypedSnippets $snippets
      * @param \MarkupCarve\Carve\Html\Typed\TypedPlainText $plain Reads a use as the text of its copy.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    public function derive(Document $doc, string $mode, TypedSnippets $snippets, TypedPlainText $plain): void
+    public function derive(Document $doc, HeadingIds $mode, TypedSnippets $snippets, TypedPlainText $plain): void
     {
-        if ($mode === 'off' || $mode === Resolver::PARSE_IDS || !$snippets->retitles()) {
+        if ($mode === HeadingIds::Off || !$snippets->retitles()) {
             return;
         }
         $this->scan($doc->children);

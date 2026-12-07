@@ -22,6 +22,7 @@ use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Extension\TypedCallbacks;
 use MarkupCarve\Carve\Generated\Option\Renderers;
+use MarkupCarve\Carve\Generated\Option\RenderMode;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\TestCase;
@@ -211,8 +212,8 @@ final class TypedCallbacksTest extends TestCase
                     $definition->buildTimeRenderer,
                     $definition->documentTransform,
                     ...array_values($definition->exporters),
-                    Standard::renderer($definition->name, 'html'),
-                    Standard::renderer($definition->name, 'static'),
+                    Standard::renderer($definition->name, RenderMode::Interactive),
+                    Standard::renderer($definition->name, RenderMode::Static),
                 ];
                 foreach (array_filter($callbacks) as $callback) {
                     $scope = (new ReflectionFunction($callback))->getClosureScopeClass()?->getName();
