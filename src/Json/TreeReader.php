@@ -323,9 +323,10 @@ final class TreeReader
         foreach (['/document' => $root, '' => $envelope] as $prefix => $holder) {
             foreach ($holder->extensions ?? [] as $entry) {
                 // C2-A-224: `carve.identity` is reserved in contract 3, whatever its version.
+                $name = $entry->name;
                 if (
-                    $entry->name === 'carve.identity'
-                    || ($entry->name === 'carve.range' && $entry->version === '1' && ($entry->required || $entry->slots !== []))
+                    $name === 'carve.identity'
+                    || ($name === 'carve.range' && $entry->version === '1' && ($entry->required || $entry->slots !== []))
                 ) {
                     throw new TreeError('extension-declaration', ($envelope === null ? '' : $prefix) . '/extensions');
                 }

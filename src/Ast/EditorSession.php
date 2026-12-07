@@ -294,6 +294,7 @@ final class EditorSession
      * The authored node fields that must match the editor source before host IDs may transfer.
      *
      * @param array<array-key, DecodedValue> $node
+     * @param bool $nodes
      *
      * @return array<array-key, DecodedValue>
      */

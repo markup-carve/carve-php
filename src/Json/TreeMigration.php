@@ -53,16 +53,21 @@ final class TreeMigration
     private string $at = '';
 
     /**
+     * C2-A-229: the `migration-loss` entries of the contract 2 identity values, by input path.
+     *
+     * @var array<int, array<string, string>>
+     */
+    private array $identityLosses = [];
+
+    /**
      * @param array<string, mixed>|string $input
      * @param array<string, mixed> $options
      */
     public function migrate(array|string $input, array $options = []): MigrationResult
     {
-        [$old, $envelope, $original] = $this->input($input);
-        $identityLosses = [];
-        $current = $this->current($old, $original, $identityLosses, $envelope);
+        [$old, $envelope, $original, $current] = $this->input($input);
         [$document, $diagnostics] = $current ? [$old, []] : $this->migrated($old, $envelope, $original, $options);
-        $diagnostics = [...$identityLosses, ...$diagnostics];
+        $diagnostics = [...$this->identityLosses, ...$diagnostics];
         $source = is_string($options['source'] ?? null) ? $options['source'] : '';
         $layout = $this->layout($old, $document);
         if (is_string($options['source'] ?? null)) {
@@ -123,36 +128,33 @@ final class TreeMigration
     }
 
     /**
-     * Whether `$old` is a tree of this contract, after a 2.x tree went through C2-A-229 in `$old` and `$original`. A
-     * 3.0 tree comes back as it is, with an empty record (C2-A-230).
+     * The document and envelope, and whether the document is a tree of this contract. A 3.0 tree is validated and
+     * comes back as it is (C2-A-230); a 2.x tree first goes through C2-A-229.
      *
-     * @param array<string, mixed> $old
-     * @param array<mixed> $original
-     * @param array<int, array<string, string>> $losses
+     * @param array<array-key, Json> $document
+     * @param array<array-key, Json> $input The envelope, or the bare document.
      * @param bool $envelope
+     *
+     * @return array{0: array<string, Json>, 1: array<string, Json>, 2: bool}
      */
-    private function current(array &$old, array &$original, array &$losses, bool $envelope): bool
+    private function contract(array $document, array $input, bool $envelope): array
     {
-        $given = is_string($old['astVersion'] ?? null) ? $old['astVersion'] : null;
-        if (AstVersion::isCurrent($given)) {
-            Engine::validateTree($old);
+        $version = $document['astVersion'] ?? null;
+        $this->identityLosses = [];
+        if ($version !== '2.0') {
+            $current = AstVersion::isCurrent(is_string($version) ? $version : null);
+            if ($current) {
+                Engine::validateTree($this->keyed($document));
+            }
 
-            return true;
+            return [$this->keyed($document), $this->keyed($input), $current];
         }
-        if ($given !== '2.0') {
-            return false;
-        }
-        $identity = new IdentityMigration(
-            $this->jsonObject($old),
-            $envelope ? $this->jsonObject($original) : null,
-            $envelope ? '/document' : '',
-        );
-        $old = $this->keyed($identity->document);
-        $old['astVersion'] = AstVersion::CURRENT;
-        $original = $identity->envelope === null ? $original : $this->keyed($identity->envelope);
-        $losses = $identity->losses;
+        $identity = new IdentityMigration($document, $envelope ? $input : null, $envelope ? '/document' : '');
+        $this->identityLosses = $identity->losses;
+        $moved = $this->keyed($identity->document);
+        $moved['astVersion'] = AstVersion::CURRENT;
 
-        return $this->validCurrent($old);
+        return [$moved, $this->keyed($identity->envelope ?? $identity->document), $this->validCurrent($moved)];
     }
 
     /**
@@ -348,7 +350,8 @@ final class TreeMigration
      *
      * @throws \MarkupCarve\Carve\Json\TreeError
      *
-     * @return array{0: array<string, mixed>, 1: bool, 2: array<string, mixed>}
+     * @return array{0: array<string, mixed>, 1: bool, 2: array<string, mixed>, 3: bool} The last member says whether
+     *   the document is a tree of this contract (C2-A-230), once a 2.x tree went through C2-A-229.
      */
     private function input(array|string $input): array
     {
@@ -373,8 +376,9 @@ final class TreeMigration
         if ($version !== null && !$known) {
             throw new TreeError('version', $envelope ? '/document/astVersion' : '/astVersion');
         }
+        [$old, $original, $current] = $this->contract($this->jsonObject($old), $this->jsonObject($input), $envelope);
 
-        return [$old, $envelope, $input];
+        return [$old, $envelope, $original, $current];
     }
 
     /**

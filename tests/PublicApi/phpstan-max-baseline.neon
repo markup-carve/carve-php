@@ -849,12 +849,6 @@ parameters:
 			path: ../../src/Json/TreeMigration.php
 
 		-
-			message: '#^Method MarkupCarve\\Carve\\Json\\TreeMigration\:\:input\(\) should return array\{array\<string, mixed\>, bool, array\<string, mixed\>\} but returns array\{non\-empty\-array\<mixed\>, bool, array\<mixed\>\}\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Json/TreeMigration.php
-
-		-
 			message: '#^Method MarkupCarve\\Carve\\Json\\TreeMigration\:\:migrated\(\) should return array\{array\<string, mixed\>, array\<int, array\<string, string\>\>\} but returns array\{array\<mixed\>, array\<int, array\<string, string\>\>\}\.$#'
 			identifier: return.type
 			count: 1

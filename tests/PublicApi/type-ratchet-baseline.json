@@ -1,12 +1,12 @@
 {
     "source": {
-        "mixed": 3126,
-        "undocumented_array": 566,
-        "static_methods": 3294
+        "mixed": 3136,
+        "undocumented_array": 572,
+        "static_methods": 3324
     },
     "public": {
         "mixed": 28,
         "undocumented_array": 0,
-        "static_methods": 131
+        "static_methods": 132
     }
 }
