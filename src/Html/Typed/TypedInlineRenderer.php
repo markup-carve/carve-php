@@ -130,6 +130,13 @@ final class TypedInlineRenderer
 
     public ?TypedSnippets $snippets = null;
 
+    public ?TypedHeadingIds $headingIds = null;
+
+    /**
+     * The inlines of a cell paragraph are written: a snippet use there feeds no id, number or label (C2-N-090).
+     */
+    public bool $cellText = false;
+
     public readonly string $softBreak;
 
     private string $hardBreak;
@@ -519,7 +526,7 @@ final class TypedInlineRenderer
      */
     private function noteMark(FootnoteRef|InlineFootnote $node): string
     {
-        $this->notes ??= new TypedNotes($this->document ?? throw new UnsupportedNode());
+        $this->notes ??= new TypedNotes($this->document ?? throw new UnsupportedNode(), $this->headingIds);
         $number = $node->number;
         $id = $this->notes->refId($node);
         if ($number === null || $id === null) {

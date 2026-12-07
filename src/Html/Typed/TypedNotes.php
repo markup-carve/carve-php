@@ -10,6 +10,8 @@ use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 
@@ -76,7 +78,7 @@ final class TypedNotes
      */
     private array $definitions = [];
 
-    public function __construct(Document $doc)
+    public function __construct(Document $doc, private readonly ?TypedHeadingIds $headingIds = null)
     {
         foreach ($doc->children as $child) {
             if ($child instanceof Footnote) {
@@ -85,6 +87,7 @@ final class TypedNotes
         }
         $this->scan($doc->children, true);
         ksort($this->notes);
+        $this->refuseUnwrittenUses($doc);
         // C2-H-156: the admonition ids come first, the body before the footnote bodies in number order.
         foreach ($doc->children as $child) {
             if (!$child instanceof Footnote) {
@@ -139,7 +142,7 @@ final class TypedNotes
     private function titles(array $nodes): void
     {
         foreach ($nodes as $node) {
-            [$attrs, $children] = $this->childrenOf($node);
+            [$attrs, $children] = $this->ownChildren($node);
             if ($node instanceof Admonition && $node->title !== null && !$this->namedByAuthor($attrs)) {
                 $base = 'adm-' . ++$this->admonitions;
                 $id = $base;
@@ -164,8 +167,8 @@ final class TypedNotes
     private function scan(array $nodes, bool $top = false): void
     {
         foreach ($nodes as $node) {
-            [$attrs, $children] = $this->childrenOf($node);
-            $id = $node instanceof Heading ? $attrs->id ?? $node->generatedId : $attrs?->id;
+            [$attrs, $children] = $this->ownChildren($node);
+            $id = $node instanceof Heading ? $attrs->id ?? $this->headingIds?->generated($node) ?? $node->generatedId : $attrs?->id;
             if ($id !== null) {
                 $this->taken[$id] = true;
             }
@@ -205,7 +208,7 @@ final class TypedNotes
                     continue;
                 }
             }
-            $this->assign($this->childrenOf($node)[1]);
+            $this->assign($this->ownChildren($node)[1]);
         }
     }
 
@@ -236,5 +239,48 @@ final class TypedNotes
         $this->taken[$id] = true;
 
         return $id;
+    }
+
+    /**
+     * The attributes and children of a node; a snippet use or definition has none here. C2-N-092: a copy carries no
+     * authored id, and TypedSnippets refuses a definition whose content numbers notes.
+     *
+     * @return array{0: \MarkupCarve\Carve\Ast\Value\Attributes|null, 1: array<object>}
+     */
+    private function ownChildren(object $node): array
+    {
+        return $node instanceof SnippetUse || $node instanceof SnippetDefinition ? [null, []] : $this->childrenOf($node);
+    }
+
+    /**
+     * The engine expands, charges and reports the snippet uses of a note definition no mark reaches, or of a later
+     * definition of the same key; this renderer writes neither, so such a use takes the engine path.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function refuseUnwrittenUses(Document $doc): void
+    {
+        foreach ($doc->children as $child) {
+            if ($child instanceof Footnote && !in_array($child, $this->notes, true) && $this->holdsUse($child->children)) {
+                throw new UnsupportedNode();
+            }
+        }
+    }
+
+    /**
+     * @param array<object> $nodes
+     */
+    private function holdsUse(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof SnippetUse) {
+                return true;
+            }
+            if (!$node instanceof SnippetDefinition && $this->holdsUse($this->childrenOf($node)[1])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -13,7 +13,17 @@ namespace MarkupCarve\Carve\Json;
  */
 final readonly class ParseOrigin
 {
-    public function __construct(public ?string $source, public ?string $headingIds, public bool $includes = false)
-    {
+    /**
+     * @param string|null $source
+     * @param string|null $headingIds
+     * @param bool $includes
+     * @param bool $snippets False only when the parse saw no snippet definition.
+     */
+    public function __construct(
+        public ?string $source,
+        public ?string $headingIds,
+        public bool $includes = false,
+        public bool $snippets = true,
+    ) {
     }
 }

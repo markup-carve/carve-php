@@ -73,6 +73,13 @@ final class TypedHtmlRenderer
 
     private TypedCarriers $carriers;
 
+    private TypedHeadingIds $headingIds;
+
+    /**
+     * The document may hold snippet definitions, whose copies can change the generated heading ids.
+     */
+    private bool $snippetDefinitions = true;
+
     private AttrWriter $aw;
 
     private RenderLog $log;
@@ -126,7 +133,9 @@ final class TypedHtmlRenderer
         $this->tasks = new TypedTaskItems($this, $this->inline, $this->aw);
         $this->includes = new TypedIncludes($this);
         $this->containers = new TypedContainers($this, $this->inline, $this->aw);
-        $this->carriers = new TypedCarriers($this->o, $this->aw);
+        $this->headingIds = new TypedHeadingIds();
+        $this->inline->headingIds = $this->headingIds;
+        $this->carriers = new TypedCarriers($this->o, $this->aw, $this->headingIds);
     }
 
     /**
@@ -139,8 +148,15 @@ final class TypedHtmlRenderer
      * @param bool $includes The document may hold expanded includes; a typed parse never does.
      * @param bool $lossless Give up on any loss, as under `strictLosses`, so the caller can report none.
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines The own lines of the captioned blocks of a source render.
+     * @param bool $snippets False when the parse saw no snippet definition.
      */
-    public function render(Document $doc, bool $includes = true, bool $lossless = false, ?OwnLines $ownLines = null): ?string
+    public function render(
+        Document $doc,
+        bool $includes = true,
+        bool $lossless = false,
+        ?OwnLines $ownLines = null,
+        bool $snippets = true,
+    ): ?string
     {
         if (!$this->supports()) {
             return null;
@@ -151,6 +167,7 @@ final class TypedHtmlRenderer
         $this->used = true;
         $this->hosted = [];
         $this->includesExpanded = $includes;
+        $this->snippetDefinitions = $snippets;
         $this->lines = $this->o->sourceLines;
         $this->ownLines = $ownLines;
         $this->strict = $lossless || $this->o->strictLosses;
@@ -260,6 +277,9 @@ final class TypedHtmlRenderer
         $this->useProfile($doc);
         $this->inline->snippets = new TypedSnippets($doc, $this, $this->inline, $this->strict);
         $this->inline->plain->useText = $this->inline->snippets->text(...);
+        if ($this->snippetDefinitions) {
+            $this->headingIds->derive($doc, $this->o->headingIds, $this->inline->snippets, $this->inline->plain);
+        }
 
         return (new TypedDocumentWriter($this, $this->inline, $this->aw, $this->carriers, $this->log))->write($doc);
     }
@@ -445,12 +465,12 @@ final class TypedHtmlRenderer
         }
         $carriers = $this->o->roundtrip ? $this->carriers->heading($node, $level, $inSection) : [];
         if ($node->attrs === null && $node->lang === null && $node->dir === null && !$this->lines && $carriers === []) {
-            $id = $inSection ? null : $node->generatedId;
+            $id = $inSection ? null : $this->headingIds->generated($node);
             $open = $id !== null && $id !== ''
                 ? '<h' . $level . ' id="' . Escape::attr($this->o->idPrefix . $id) . '">' : '<h' . $level . '>';
         } else {
             // The id argument of AttrWriter::build: an authored empty id is left to the attributes (C2-A-032).
-            $id = $node->attrs->id ?? $node->generatedId;
+            $id = $node->attrs->id ?? $this->headingIds->generated($node);
             $id = $inSection ? '' : ($id === '' ? null : $id ?? '');
             $open = '<h' . $level . $this->aw->build(
                 $carriers,
@@ -714,7 +734,7 @@ final class TypedHtmlRenderer
      */
     public function scanNotes(): void
     {
-        $this->inline->notes ??= new TypedNotes($this->inline->document ?? throw new UnsupportedNode());
+        $this->inline->notes ??= new TypedNotes($this->inline->document ?? throw new UnsupportedNode(), $this->headingIds);
     }
 
     /**
@@ -757,7 +777,7 @@ final class TypedHtmlRenderer
         if ($this->strict && $this->o->headingShift !== 0) {
             throw new UnsupportedNode();
         }
-        $id = $node->attrs->id ?? $node->generatedId;
+        $id = $node->attrs->id ?? $this->headingIds->generated($node);
         $id = $inSection ? '' : ($id === '' ? null : $id ?? '');
         $attrs = $this->aw->build(
             $this->carriers->deepHeading($node, $level, $inSection),

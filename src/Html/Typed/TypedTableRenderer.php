@@ -237,7 +237,7 @@ final class TypedTableRenderer
     {
         $kids = $cell->children;
         if (count($kids) === 1 && $kids[0] instanceof CellParagraph) {
-            return $this->inline->inlines($kids[0]->children);
+            return $this->cellText($kids[0]);
         }
         $visible = [];
         foreach ($kids as $kid) {
@@ -257,7 +257,7 @@ final class TypedTableRenderer
         $lines = [];
         foreach ($visible as $block) {
             $html = match (true) {
-                $block instanceof CellParagraph => $this->r->pad($depth + 1) . '<p>' . $this->inline->inlines($block->children) . '</p>',
+                $block instanceof CellParagraph => $this->r->pad($depth + 1) . '<p>' . $this->cellText($block) . '</p>',
                 $this->r->paragraphLike($block) => $this->r->lead($block, $depth + 1, false),
                 default => $this->r->block($block, $depth + 1),
             };
@@ -267,5 +267,16 @@ final class TypedTableRenderer
         }
 
         return $first . "\n" . implode("\n", $lines) . "\n" . $this->r->pad($depth);
+    }
+
+    private function cellText(CellParagraph $paragraph): string
+    {
+        $outer = $this->inline->cellText;
+        $this->inline->cellText = true;
+        try {
+            return $this->inline->inlines($paragraph->children);
+        } finally {
+            $this->inline->cellText = $outer;
+        }
     }
 }

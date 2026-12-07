@@ -68,15 +68,15 @@ final class TypedSnippetRenderTest extends TestCase
     }
 
     /**
-     * A use in a heading feeds its generated id, a reference in a definition resolves in each copy, `roundtrip` writes
-     * carriers, and a block use in a list item is laid out with its siblings: each the engine's.
+     * A use in a caption feeds its number and label, a reference in a definition resolves in each copy, `roundtrip`
+     * writes carriers, and a block use in a list item is laid out with its siblings: each the engine's.
      *
      * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Options|null}>
      */
     public static function enginePathDocuments(): array
     {
         return [
-            'a use in a heading' => ['{$v}: 2.4' . "\n\n" . '# Upgrade {{ $v }}' . "\n", null],
+            'a use in a caption' => ['{$v}: 2.4' . "\n\n| a |\n" . '^ Upgrade {{ $v }}' . "\n", null],
             'a reference in a definition' => ['{$v}: [ref][r]' . "\n\n" . '[r]: /ref' . "\n\n" . 'x {{ $v }}' . "\n", null],
             'roundtrip' => ['{$v}: x' . "\n\n" . 'a {{ $v }}' . "\n", new Options(roundtrip: true)],
             'a block use in a list item' => ['{$v}: x' . "\n\n" . '- {{ $v }}' . "\n", null],

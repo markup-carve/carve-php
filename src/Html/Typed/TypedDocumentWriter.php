@@ -105,7 +105,7 @@ final class TypedDocumentWriter
         }
         // A mark inside a definition no mark reaches still numbers its note (RenderState scans the whole tree).
         if ($this->inline->notes === null && $definitions) {
-            $this->inline->notes = new TypedNotes($doc);
+            $this->inline->notes = new TypedNotes($doc, $this->inline->headingIds);
         }
         if ($this->inline->notes === null || $this->inline->notes->notes === []) {
             return null;

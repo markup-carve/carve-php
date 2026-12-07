@@ -15,7 +15,9 @@ use MarkupCarve\Carve\Ast\Generated\Delete;
 use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Emphasis;
+use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
+use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Highlight;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\Insert;
@@ -108,6 +110,13 @@ final class TypedSnippets
 
     private bool $registered = false;
 
+    private bool $proseRead = false;
+
+    /**
+     * A heading among the containers of prose holds a use, so the engine derives its id from the copy.
+     */
+    private bool $retitled = false;
+
     public function __construct(
         private readonly Document $doc,
         private readonly TypedHtmlRenderer $r,
@@ -136,7 +145,18 @@ final class TypedSnippets
             }
         }
         $this->register($this->doc->children);
-        $this->prose($this->doc->children);
+        $this->readProse();
+    }
+
+    /**
+     * The uses of prose and whether a heading holds one, read once.
+     */
+    private function readProse(): void
+    {
+        if (!$this->proseRead) {
+            $this->proseRead = true;
+            $this->prose($this->doc->children);
+        }
     }
 
     /**
@@ -162,8 +182,9 @@ final class TypedSnippets
     }
 
     /**
-     * Collects the uses in the paragraphs of the containers of prose. A use in a heading, a caption, a title, a term
-     * or a cell feeds an id, a number or a label the parse derived without its copy: the engine path's.
+     * Collects the uses in the paragraphs of the containers of prose and of notes. A use in a caption, a title or a
+     * term feeds a number or a label the parse derived without its copy: the engine path's. A heading that holds a use
+     * has its id derived again (TypedHeadingIds); a cell paragraph admits its uses while it is written.
      *
      * @param array<object> $blocks
      */
@@ -179,9 +200,20 @@ final class TypedSnippets
                     $block->children,
                     static fn (object $child): bool => $child instanceof DefinitionDescription,
                 )),
+                $block instanceof Heading => $this->retitled = $this->retitled || $this->holds($block->children, true),
+                $block instanceof Footnote => $this->prose($block->children),
                 default => null,
             };
         }
+    }
+
+    /**
+     * Admits the uses of a heading whose generated id is derived again from their copies.
+     */
+    public function admitIn(Heading $heading): void
+    {
+        $this->registered();
+        $this->proseInlines($heading->children);
     }
 
     /**
@@ -214,19 +246,30 @@ final class TypedSnippets
     }
 
     /**
-     * Whether an inline list holds a use, whose copy joins the lines C2-H-069 judges.
+     * Whether an inline list holds a use, whose copy joins the lines C2-H-069 judges; `$nested` looks inside its nodes.
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param bool $nested
      */
-    public function holds(array $nodes): bool
+    public function holds(array $nodes, bool $nested = false): bool
     {
         foreach ($nodes as $node) {
-            if ($node instanceof SnippetUse) {
+            if ($node instanceof SnippetUse || ($nested && $this->holds($this->inline->plain->children($node), true))) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * Whether a heading holds a use whose copy the engine resolves its id from.
+     */
+    public function retitles(): bool
+    {
+        $this->readProse();
+
+        return $this->retitled;
     }
 
     /**
@@ -265,7 +308,7 @@ final class TypedSnippets
     public function inline(SnippetUse $use, bool $verse): string
     {
         $this->registered();
-        if ($verse || ($this->inline->copies === 0 && !isset($this->proseUses[spl_object_id($use)]))) {
+        if ($verse || ($this->inline->copies === 0 && !$this->inline->cellText && !isset($this->proseUses[spl_object_id($use)]))) {
             throw new UnsupportedNode();
         }
         $def = $this->admitted($use);
