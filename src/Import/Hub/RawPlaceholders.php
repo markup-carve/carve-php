@@ -30,8 +30,8 @@ final class RawPlaceholders
     }
 
     /**
-     * A mark the input does not contain: `$base` itself, else `$base-x` followed by more digits than any `$base-x`
-     * digit run in the input holds. One pass over the input.
+     * A mark the input does not contain: `$base` itself, else `$base-x` and the first number of the shortest width
+     * that no `$base-x` digit run in the input starts with. One pass; the mark stays short whatever the input spells.
      */
     public static function unusedMark(string $input, string $base): string
     {
@@ -39,12 +39,30 @@ final class RawPlaceholders
             return $base;
         }
         $head = $base . '-x';
-        $longest = 0;
+        $runs = [];
         for ($at = strpos($input, $head); $at !== false; $at = strpos($input, $head, $at + 1)) {
-            $longest = max($longest, strspn($input, '0123456789', $at + strlen($head)));
+            $start = $at + strlen($head);
+            $runs[] = substr($input, $start, min(strspn($input, '0123456789', $start), 20));
+        }
+        // More numbers of this width than runs, so one is free; each run blocks at most one.
+        $count = count($runs);
+        $width = 1;
+        while (9 * 10 ** ($width - 1) <= $count) {
+            $width++;
+        }
+        $blocked = [];
+        foreach ($runs as $run) {
+            if (strlen($run) >= $width) {
+                // A prefix with a leading zero reads as a narrower number, which is never a candidate.
+                $blocked[(int)substr($run, 0, $width)] = true;
+            }
+        }
+        $number = 10 ** ($width - 1);
+        while (isset($blocked[$number])) {
+            $number++;
         }
 
-        return $head . '1' . str_repeat('0', $longest);
+        return $head . $number;
     }
 
     /**

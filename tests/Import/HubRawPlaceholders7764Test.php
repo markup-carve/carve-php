@@ -93,21 +93,22 @@ final class HubRawPlaceholders7764Test extends TestCase
 
         $authored = new RawPlaceholders('<!--carve-hub-raw-0--> <!--carve-hub-raw-x0-0-->');
         $own = $authored->add('html', 'z');
-        $this->assertSame('<!--carve-hub-raw-x10-0-->', $own);
+        $this->assertSame('<!--carve-hub-raw-x1-0-->', $own);
         $this->assertNull($authored->fromComment('<!--carve-hub-raw-0-->', false));
         $this->assertNull($authored->fromComment('<!--carve-hub-raw-x0-0-->', false));
         $this->assertSame('z', $authored->fromComment($own, false)['value'] ?? null);
     }
 
-    public function testChoosesTheMarkInOnePass(): void
+    public function testChoosesAShortMarkInOnePass(): void
     {
         $this->assertSame('m', RawPlaceholders::unusedMark('text', 'm'));
         $this->assertSame('m-x1', RawPlaceholders::unusedMark('m', 'm'));
-        $this->assertSame('m-x10', RawPlaceholders::unusedMark('m-x m-x1', 'm'));
-        $this->assertSame('m-x1000', RawPlaceholders::unusedMark('m-x9 m-x099', 'm'));
+        $this->assertSame('m-x2', RawPlaceholders::unusedMark('m-x m-x1', 'm'));
+        $this->assertSame('m-x1', RawPlaceholders::unusedMark('m-x9 m-x099', 'm'));
+        $this->assertSame('m-x2', RawPlaceholders::unusedMark('m-x' . str_repeat('1', 20000), 'm'));
         $crowded = implode(' ', array_map(static fn (int $index): string => 'carve-hub-raw-x' . $index, range(0, 19999)));
         $mark = RawPlaceholders::unusedMark($crowded, 'carve-hub-raw');
         $this->assertStringNotContainsString($mark, $crowded);
-        $this->assertSame('carve-hub-raw-x100000', $mark);
+        $this->assertSame('carve-hub-raw-x20000', $mark);
     }
 }
