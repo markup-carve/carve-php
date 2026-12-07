@@ -67,7 +67,7 @@ final class ReadonlyHtml
         }
         $renderer = new TypedHtmlRenderer($opts);
         $parse = new TypedParse($opts);
-        if (!$renderer->supports() || !$parse->takes($source)) {
+        if (!$renderer->supports() || !$parse->takes()) {
             return null;
         }
         if (!$lossless && ($options === null || $options->isUnselected())) {
