@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Generated\Option\StandardRenderer;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -98,6 +99,21 @@ final class TypedExtensionRenderTest extends TestCase
             'link defined before' => ["[foo]: /url\n\n::: details\nA [link][foo].\n:::\n"],
             'image' => ["::: details\n![alt][foo]\n:::\n\n[foo]: /i.png\n"],
         ];
+    }
+
+    /**
+     * The figure of a captioned claimed fence (HtmlRenderer::captionedExtension()), with its line options inside.
+     */
+    public function testACaptionedClaimedFenceWritesItsFigure(): void
+    {
+        $name = 'carve.fencedRender.mermaid';
+        [$options, $host] = Opts::render(['extensions' => [$name], 'renderers' => [$name => 'standard'], 'mode' => 'static']);
+        $doc = Carve::parse("{.k #m data-line-start=3}\n```mermaid\ngraph TD\n```\n^ The *cap*\n", new Options(extensions: [$name]));
+        $html = (new ReadonlyHtml())->of($doc, $options, false, $host);
+
+        self::assertNotNull($html);
+        self::assertSame(Engine::render(TypedSources::input($doc), $options, $host), $html);
+        self::assertStringContainsString('<figcaption>The <strong>cap</strong></figcaption>', $html);
     }
 
     public function testAFailingRendererWritesTheFallback(): void
