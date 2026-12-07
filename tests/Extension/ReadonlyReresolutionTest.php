@@ -103,6 +103,20 @@ final class ReadonlyReresolutionTest extends TestCase
                     ...$v->children,
                 ]), new Options(headingIds: HeadingIds::KeepCase),
             ],
+            'a caption number in a heading of the caption' => [
+                "Text.\n",
+                static fn (Document $v): Document => $v->withChildren([
+                    new Paragraph(
+                        [new Image(src: 'a.png', alt: 'a')],
+                        caption: new Caption([new Heading([new Text('Figure '), new CaptionNumber()], 1)]),
+                        attrs: new Attributes(id: 'f'),
+                        role: 'image',
+                    ),
+                    new Paragraph([new Xref('f', 'heading')]),
+                    ...$v->children,
+                ]),
+                null,
+            ],
             'block image reference reversed' => ["![a][r]\n\n[r]: /i.png\n", self::reversed(...), null],
         ];
     }

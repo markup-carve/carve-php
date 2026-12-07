@@ -186,7 +186,7 @@ final class TypedXrefs
     {
         foreach ($caption->children as $block) {
             $before = [];
-            foreach ($block instanceof Paragraph ? $block->children : [] as $inline) {
+            foreach ($block instanceof Paragraph || $block instanceof Heading ? $block->children : [] as $inline) {
                 if ($inline instanceof CaptionNumber) {
                     $number = $this->resolution->captionNumber($inline);
 
