@@ -117,12 +117,12 @@ final class TypedFigures
                 [$outer, $line] = HtmlRenderer::splitLineOptions($outer);
             }
             // The renderer sees the block as the figure holds it: its line options and nothing else.
-            $block = $node->withCaption(null)->withAttrs($this->inline->attributesOf($line))->withLang(null)->withDir(null);
+            $block = $node->withCaption(null)->withAttrs($this->inline->attributesOf($line))->withLang(null)->withDir(null)
+                ->withPos($this->r->ownPosition($node->pos));
             $inner = $this->r->pad($depth + 1) . $this->r->code($block, $line);
         } else {
-            $inner = $node instanceof Paragraph
-                ? $this->r->paragraphBlock($node->withCaption(null)->withAttrs(null)->withLang(null)->withDir(null), $depth + 1)
-                : $this->r->quote($node->withCaption(null)->withAttrs(null)->withLang(null)->withDir(null), $depth + 1);
+            $bare = $node->withCaption(null)->withAttrs(null)->withLang(null)->withDir(null)->withPos($this->r->ownPosition($node->pos));
+            $inner = $bare instanceof Paragraph ? $this->r->paragraphBlock($bare, $depth + 1) : $this->r->quote($bare, $depth + 1);
         }
         $children = $inner === null ? [] : [$inner];
         $children[] = $this->caption('figcaption', $caption, $depth + 1);

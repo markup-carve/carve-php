@@ -56,6 +56,7 @@ final class TypedInlineFactory
         private ?TypedPositions $positions,
         ?TypedFindings $findings = null,
         private ?LayoutFacts $layout = null,
+        private ?OwnLines $ownLines = null,
     ) {
         $this->context = new InlineContext();
         $this->repair = str_contains($source, "\0") || !mb_check_encoding($source, 'UTF-8');
@@ -165,6 +166,7 @@ final class TypedInlineFactory
         );
         $position = $this->positions?->typedPosition($frame->start, $caption->end);
         $this->layout?->extend($target->type(), $frame->start, $frame->end, $caption->end);
+        $this->recordOwnStart($frame, $position);
 
         return match (true) {
             $target instanceof CodeBlock => $target->withCaption($closed)->withPos($position),
@@ -175,6 +177,14 @@ final class TypedInlineFactory
             $target instanceof Table => $target->withCaption($closed)->withPos($position),
             default => throw new LogicException('Typed caption target is unsupported'),
         };
+    }
+
+    private function recordOwnStart(Frame $frame, ?Position $position): void
+    {
+        if ($this->ownLines === null || $this->positions === null || $position === null || $frame->own <= $frame->start) {
+            return;
+        }
+        $this->ownLines->record($position, $this->positions->typedPosition($frame->own, $frame->end));
     }
 
     /**

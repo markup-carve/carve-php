@@ -36,6 +36,7 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
@@ -84,6 +85,8 @@ final class TypedHtmlRenderer
      * `sourceLines` is set and the document kept its positions.
      */
     private bool $lines = false;
+
+    private ?OwnLines $ownLines = null;
 
     /**
      * Every loss sends the render to the engine path: under `strictLosses`, or for a caller that reports losses.
@@ -135,8 +138,9 @@ final class TypedHtmlRenderer
      * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
      * @param bool $includes The document may hold expanded includes; a typed parse never does.
      * @param bool $lossless Give up on any loss, as under `strictLosses`, so the caller can report none.
+     * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines The own lines of the captioned blocks of a source render.
      */
-    public function render(Document $doc, bool $includes = true, bool $lossless = false): ?string
+    public function render(Document $doc, bool $includes = true, bool $lossless = false, ?OwnLines $ownLines = null): ?string
     {
         if (!$this->supports()) {
             return null;
@@ -148,6 +152,7 @@ final class TypedHtmlRenderer
         $this->hosted = [];
         $this->includesExpanded = $includes;
         $this->lines = $this->o->sourceLines;
+        $this->ownLines = $ownLines;
         $this->strict = $lossless || $this->o->strictLosses;
         $gc = gc_enabled();
         gc_disable();
@@ -168,7 +173,7 @@ final class TypedHtmlRenderer
         }
     }
 
-    private function supports(): bool
+    public function supports(): bool
     {
         $o = $this->o;
 
@@ -233,6 +238,15 @@ final class TypedHtmlRenderer
     public function line(?Position $pos): ?int
     {
         return $this->lines ? $pos?->startLine : null;
+    }
+
+    /**
+     * C2-H-016: the position of the block inside the figure of a captioned block, below its attribute lines in a
+     * source render.
+     */
+    public function ownPosition(?Position $pos): ?Position
+    {
+        return $this->ownLines?->of($pos) ?? $pos;
     }
 
     /**
