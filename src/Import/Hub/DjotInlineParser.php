@@ -631,7 +631,7 @@ final class DjotInlineParser extends InlineParser
         foreach ($node->getChildren() as $child) {
             $text .= match (true) {
                 $child instanceof ContentNodeInterface => $child->getContent(),
-                $child instanceof FootnoteRef => $child->getLabel(),
+                $child instanceof FootnoteRef => '',
                 $child instanceof Image => $child->getAlt(),
                 $child instanceof SoftBreak, $child instanceof HardBreak => "\n",
                 default => self::altText($child),
