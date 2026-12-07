@@ -10,7 +10,8 @@ use MarkupCarve\Carve\Ast\NodeType;
 /**
  * The writer's one read layer over a node: the decoded array the writer walks today, or the readonly node it walks
  * once the writer input flips (stage W2f). Both forms give the same value for each read, so the flip changes only the
- * producer. Stateless: `State::$read` holds the one a write uses.
+ * producer. Stateless: `State::$read` holds the one a write uses. What the producer decides per walk (an
+ * abbreviation `expansion` dropped past the expansion budget, a render view's `origin`) stays with the producer.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
