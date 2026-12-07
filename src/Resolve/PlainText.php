@@ -104,10 +104,11 @@ final class PlainText
 
     /**
      * The quote glyphs plain text writes smart punctuation with in the current render, or null for each node's glyph.
+     * An instance method over the typography state, which a context replaces (#6658, stage C2c).
      *
      * @return array{0: string, 1: string, 2: string, 3: string, 4: string}|null
      */
-    public static function textQuotes(): ?array
+    public function textQuotes(): ?array
     {
         return self::$quotes;
     }

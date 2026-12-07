@@ -432,7 +432,7 @@ final class Extensions
             $this->divSource(...),
             $this->texts,
             $this->encoder ??= new TreeEncoder(),
-            PlainText::textQuotes(),
+            (new PlainText())->textQuotes(),
         );
     }
 
