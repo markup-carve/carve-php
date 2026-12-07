@@ -81,7 +81,7 @@ final class BbcodeReader
         }
         $this->text(substr($this->input, $this->at));
         for ($open = count($this->stack); $open > 1; $open--) {
-            $this->unwindOne();
+            $this->unwindOne(strlen($this->input));
         }
 
         return $this->root->children;
@@ -127,7 +127,7 @@ final class BbcodeReader
             return;
         }
         if ($slash) {
-            $this->close($name, $whole);
+            $this->close($name, $whole, $start);
         } else {
             $this->open($name, $match[3][0] ?? $match[4][0], $start, $whole);
         }
@@ -170,7 +170,7 @@ final class BbcodeReader
         );
     }
 
-    private function close(string $name, string $whole): void
+    private function close(string $name, string $whole, int $start): void
     {
         $open = $this->lastOpen($name);
         if ($open <= 0) {
@@ -179,7 +179,7 @@ final class BbcodeReader
             return;
         }
         for ($depth = count($this->stack) - 1; $depth > $open; $depth--) {
-            $this->unwindOne();
+            $this->unwindOne($start);
         }
         $closed = array_pop($this->stack);
         if ($closed === null) {
@@ -217,7 +217,7 @@ final class BbcodeReader
     /**
      * An unclosed tag is literal text again, and its content stays in place.
      */
-    private function unwindOne(): void
+    private function unwindOne(int $end): void
     {
         $open = array_pop($this->stack);
         if ($open === null || $open->name === '*') {
@@ -228,9 +228,7 @@ final class BbcodeReader
         if ($at === false) {
             return;
         }
-        $close = (int)strpos($this->input, ']', $open->start);
-        $literal = substr($this->input, $open->start, $close + 1 - $open->start);
-        array_splice($parent->children, $at, 1, [$literal, ...$open->children]);
+        array_splice($parent->children, $at, 1, [substr($this->input, $open->start, $end - $open->start)]);
     }
 
     private function lastOpen(string $name): int

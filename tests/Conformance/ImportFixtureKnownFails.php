@@ -56,9 +56,7 @@ final class ImportFixtureKnownFails
             'ticket-carve-7705-image-size' => true,
             'ticket-carve-7705-list-start' => true,
             'ticket-carve-7705-spoiler-title' => true,
-            'ticket-carve-7706-list' => true,
             'ticket-carve-7706-row' => true,
-            'ticket-carve-7706-table' => true,
         ],
         'djot' => [
             'shared-cc-2760' => true,
