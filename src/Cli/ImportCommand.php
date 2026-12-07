@@ -201,12 +201,10 @@ final class ImportCommand
         unset($options['abbreviations']);
         if ($from === ImportFormat::Bbcode) {
             // C2-T-076: a BBCode import takes the loss options only.
-            $htmlOnly = array_find(
-                ['rawHtml', 'listTable', 'adapter'],
-                static fn (string $name): bool => ($options[$name] ?? false) !== false,
-            );
-            if ($htmlOnly !== null) {
-                throw new OptionError('option ' . $htmlOnly . ': HTML only');
+            foreach (['rawHtml', 'listTable', 'adapter'] as $name) {
+                if (($options[$name] ?? false) !== false) {
+                    throw new OptionError('option ' . $name . ': HTML only');
+                }
             }
 
             $losses = array_filter(array_intersect_key($options, BbcodeImporter::LOSS_OPTIONS), (new JsonValue())->isJson(...));

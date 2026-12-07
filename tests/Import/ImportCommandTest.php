@@ -66,6 +66,14 @@ final class ImportCommandTest extends TestCase
         $this->assertStringContainsString('<!--c-->', $out);
     }
 
+    public function testBbcodeImportUsesSupportedPhpArrayOperations(): void
+    {
+        [$status, $out, $err] = self::call(['import', '--from', 'bbcode'], "[b]x[/b]\n");
+        $this->assertSame(0, $status, $err);
+        $this->assertSame("*x*\n", $out);
+        $this->assertSame('', $err);
+    }
+
     public function testMathIsOptInForMarkdownAndGfmOnTheCommandLine(): void
     {
         foreach (['markdown', 'gfm'] as $format) {
