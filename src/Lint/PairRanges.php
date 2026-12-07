@@ -27,11 +27,11 @@ final class PairRanges
      * @param string $text
      * @param string $mark
      * @param string $id
-     * @param int|null $work
+     * @param int $work
      *
      * @return array<array{0: int, 1: int}>
      */
-    public static function find(string $text, string $mark, string $id, ?int &$work = null): array
+    public static function find(string $text, string $mark, string $id, int &$work = 0): array
     {
         if (in_array($id, self::WRITER_PAIRS, true)) {
             return self::readPairs($text, $mark, $id);
@@ -90,11 +90,11 @@ final class PairRanges
      * @param string $text
      * @param string $mark
      * @param int $from
-     * @param int|null $work
+     * @param int $work
      *
      * @return int|false
      */
-    private static function findMark(string $text, string $mark, int $from, ?int &$work): int|false
+    private static function findMark(string $text, string $mark, int $from, int &$work): int|false
     {
         $found = strpos($text, $mark, $from);
         $work += ($found === false ? strlen($text) : $found + 1) - $from;
