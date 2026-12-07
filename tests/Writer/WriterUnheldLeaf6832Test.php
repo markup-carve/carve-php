@@ -32,4 +32,11 @@ final class WriterUnheldLeaf6832Test extends TestCase
             self::assertSame($expected, Carve::format($source), $container);
         }
     }
+
+    public function testOrdinaryCodeSpanBesideLinkKeepsOrderedMarker(): void
+    {
+        $source = "1. `x` [a](u)\n";
+
+        self::assertSame($source, Carve::format($source));
+    }
 }
