@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Extension;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\Extension\View\CodeCalloutsTransform;
 use MarkupCarve\Carve\Generated\Option\RenderMode;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Node;
@@ -254,7 +255,7 @@ final class Standard
     {
         return [
             ...CodeCallouts::bundle()->withoutRenderers()->definitions(),
-            new ExtensionDefinition($name, '1', documentTransform: new EngineViewTransform(CodeCallouts::transform(...))),
+            new ExtensionDefinition($name, '1', documentTransform: new CodeCalloutsTransform()),
         ];
     }
 

@@ -38,7 +38,13 @@ final class ViewRewrite
     private ChildListRewriter $rewriter;
 
     /**
-     * @param \Closure(\MarkupCarve\Carve\Ast\Node): (list<object>|null) $replace Null keeps the
+     * How many nodes the walk is inside: 0 for the children of the root.
+     */
+    private int $depth = 0;
+
+    /**
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node, int, self): (list<object>|null) $replace Given the node, its
+     *   depth and the walk (for `descend()`). Null keeps the
      *   node and visits the nodes below it; a list replaces it.
      * @param bool $fallbacks Visits the fallbacks of extension nodes.
      * @param bool $visitReplacements Visits the nodes below a replacement.
@@ -59,7 +65,7 @@ final class ViewRewrite
 
     /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document $view
-     * @param \Closure(\MarkupCarve\Carve\Ast\Node): (list<object>|null) $replace
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node, int, self): (list<object>|null) $replace
      * @param bool $fallbacks
      * @param bool $visitReplacements
      * @param (\Closure(\MarkupCarve\Carve\Ast\Node): bool)|null $enter
@@ -143,9 +149,9 @@ final class ViewRewrite
     {
         $out = [];
         foreach ($items as $item) {
-            $replaced = ($this->replace)($item);
+            $replaced = ($this->replace)($item, $this->depth, $this);
             if ($replaced === null) {
-                $out[] = $this->enter === null || ($this->enter)($item) ? $this->rewriter->rewrite($item) : $item;
+                $out[] = $this->enter === null || ($this->enter)($item) ? $this->descend($item) : $item;
 
                 continue;
             }
@@ -153,10 +159,23 @@ final class ViewRewrite
                 if (!$node instanceof Node) {
                     throw new LogicException('A replacement holds a value that is not a node');
                 }
-                $out[] = $this->visitReplacements ? $this->rewriter->rewrite($node) : $node;
+                $out[] = $this->visitReplacements ? $this->descend($node) : $node;
             }
         }
 
         return $out;
+    }
+
+    /**
+     * The lists below a node rewritten by this walk, one level deeper than the node.
+     */
+    public function descend(Node $node): Node
+    {
+        $this->depth++;
+        try {
+            return $this->rewriter->rewrite($node);
+        } finally {
+            $this->depth--;
+        }
     }
 }
