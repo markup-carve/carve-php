@@ -10,7 +10,6 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
@@ -198,12 +197,9 @@ trait WriteReferenceAndAttributeChecks
      */
     private function readTree(string $source, array $options): array
     {
-        if ($this->compare->memoActive() && !isset($options['extensions'])) {
-            return $this->compare->tree($this->compare->read($source, $options));
-        }
-        $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
-
-        return TreeEncoder::decodedForWriter(Engine::parse($source, $parseOptions), kinds: true);
+        return $this->compare->tree($this->compare->memoActive() && !isset($options['extensions'])
+            ? $this->compare->read($source, $options)
+            : $this->compare->unpositioned($source, $options));
     }
 
     /**

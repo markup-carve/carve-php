@@ -9,10 +9,7 @@ use MarkupCarve\Carve\Ast\Generated\TableCell;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Tables;
-use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -42,11 +39,7 @@ trait WriteCandidateAndSourceRules
     private function readsBack(string $source, string $treePrint, array $options, bool $keep = false): bool
     {
         if (isset($options['extensions'])) {
-            $parseOptions = ['extensions' => $options['extensions']];
-
-            $parsed = TreeEncoder::decodedForWriter(Engine::parse($source, $parseOptions), kinds: true);
-
-            return TreeEquality::fingerprint($parsed) === $treePrint;
+            return $this->compare->print($this->compare->unpositioned($source, $options)) === $treePrint;
         }
         $round = $this->compare->memoActive();
         $known = $this->readPrints[$source] ?? null;

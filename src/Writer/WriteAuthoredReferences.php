@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Node as TreeNode;
@@ -205,12 +204,11 @@ trait WriteAuthoredReferences
         if (!is_string($authored) || !$this->onlyRefused($written)) {
             return $written;
         }
-        $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
-        $parsed = Engine::parseWithLayout($written->source, $parseOptions);
+        $parsed = $this->compare->readWithLayout($written->source, $options);
         // The offsets give the line prefixes the written blocks spell; equality ignores them.
-        $read = TreeEncoder::decodedWithOffsets($parsed->tree, $written->source, kinds: true);
+        $read = $this->compare->tree($parsed->tree);
         $from = $this->blockSpans($layout);
-        $to = $this->blockSpans($parsed->layout);
+        $to = $this->blockSpans($parsed->layout->toArray());
         $print = $this->trimmedPrint($tree, $layout, $options);
         $authoredRead = null;
         $failing = [];

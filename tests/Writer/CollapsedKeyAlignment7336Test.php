@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\TestCase;
 
@@ -13,7 +13,7 @@ final class CollapsedKeyAlignment7336Test extends TestCase
 {
     public function testOmittedEmptyTextDoesNotInventAReferenceKeyLoss(): void
     {
-        $tree = TreeEncoder::decodedForWriter(Engine::parse("[a][][b][]\n"));
+        $tree = WriterTree::of(Engine::parse("[a][][b][]\n"));
         array_unshift($tree['children'][0]['children'], ['type' => 'text', 'value' => '']);
 
         $result = Writer::writeWithDiagnostics($tree, readsSupplied: false);
@@ -27,7 +27,7 @@ final class CollapsedKeyAlignment7336Test extends TestCase
 
     public function testMergedAdjacentTextDoesNotInventAReferenceKeyLoss(): void
     {
-        $tree = TreeEncoder::decodedForWriter(Engine::parse("x[a][][b][]\n"));
+        $tree = WriterTree::of(Engine::parse("x[a][][b][]\n"));
         array_splice($tree['children'][0]['children'], 1, 0, [['type' => 'text', 'value' => 'y']]);
 
         $result = Writer::writeWithDiagnostics($tree, readsSupplied: false);
@@ -38,7 +38,7 @@ final class CollapsedKeyAlignment7336Test extends TestCase
 
     public function testMergedTextStillFindsARealReferenceKeyLoss(): void
     {
-        $tree = TreeEncoder::decodedForWriter(Engine::parse("x[a][][b][]\n"));
+        $tree = WriterTree::of(Engine::parse("x[a][][b][]\n"));
         array_splice($tree['children'][0]['children'], 1, 0, [['type' => 'text', 'value' => 'y']]);
         $tree['children'][0]['children'][2]['key'] = 'other';
 
@@ -54,7 +54,7 @@ final class CollapsedKeyAlignment7336Test extends TestCase
     public function testCaptionReferenceKeyLossIsReported(): void
     {
         foreach (["| a |\n|= h |\n^ [b][] cap\n", "![a](x)\n^ cap [b][]\n"] as $source) {
-            $tree = TreeEncoder::decodedForWriter(Engine::parse($source));
+            $tree = WriterTree::of(Engine::parse($source));
             $caption = &$tree['children'][0]['caption']['children'][0]['children'];
             $linkIndex = ($caption[0]['type'] ?? null) === 'link' ? 0 : 1;
             $caption[$linkIndex]['key'] = 'different';

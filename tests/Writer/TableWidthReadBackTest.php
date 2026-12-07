@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -83,7 +83,7 @@ final class TableWidthReadBackTest extends TestCase
 
         $source = Engine::write($tree);
         self::assertSame("{widths=33.300000000000004}\n| a |\n", $source);
-        $read = TreeEncoder::decodedWithOffsets(Engine::parse($source), $source);
+        $read = WriterTree::withOffsets(Engine::parse($source), $source);
         self::assertSame(0.333, $read['children'][0]['columns'][0]['width']);
     }
 
@@ -164,7 +164,7 @@ final class TableWidthReadBackTest extends TestCase
         foreach ($result->diagnostics as $diagnostic) {
             $reported[(string)$diagnostic->path] = true;
         }
-        $read = TreeEncoder::decodedWithOffsets(Engine::parse($result->source), $result->source);
+        $read = WriterTree::withOffsets(Engine::parse($result->source), $result->source);
         $kept = 0;
         foreach ($widths as $i => $width) {
             $back = $read['children'][2 * $i]['columns'][0]['width'] ?? null;

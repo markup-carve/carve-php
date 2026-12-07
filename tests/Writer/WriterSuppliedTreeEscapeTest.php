@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -66,7 +66,7 @@ final class WriterSuppliedTreeEscapeTest extends TestCase
 
     private static function print(string $source): string
     {
-        return TreeEquality::fingerprint(TreeEncoder::decodedForWriter(Engine::parse($source)));
+        return TreeEquality::fingerprint(WriterTree::of(Engine::parse($source)));
     }
 
     /**

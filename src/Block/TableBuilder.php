@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Block;
 
-use Closure;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
@@ -20,29 +19,6 @@ use MarkupCarve\Carve\Node;
  */
 final class TableBuilder
 {
-    private static ?Node $sharedEmptyParagraph = null;
-
-    /**
-     * Lint and fmt only encode a parsed tree. Their empty paragraphs can share
-     * one immutable node while parsing; public parse trees keep unique nodes.
-     *
-     * @template T
-     *
-     * @param \Closure(): T $build
-     *
-     * @return T
-     */
-    public static function compactEmptyParagraphs(Closure $build): mixed
-    {
-        $previous = self::$sharedEmptyParagraph;
-        self::$sharedEmptyParagraph = Node::of(NodeType::CellParagraph);
-        try {
-            return $build();
-        } finally {
-            self::$sharedEmptyParagraph = $previous;
-        }
-    }
-
     /**
      * Splits a table row (C2-B-166, C2-B-167, C2-B-169). Returns the separator offsets up to the
      * closing pipe, the row end and the row attributes, or null when the line is no row.
@@ -628,7 +604,7 @@ final class TableBuilder
         }
         $lines = $cell->lines;
         $para = $cell->joined || $lines === []
-            ? ($lines === [] && self::$sharedEmptyParagraph !== null ? self::$sharedEmptyParagraph : Node::of(NodeType::CellParagraph))
+            ? Node::of(NodeType::CellParagraph)
             : Node::span(NodeType::CellParagraph, $lines[0], $lines[1]);
         $para->lines = $lines;
         if ($cell->joined) {

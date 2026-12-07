@@ -19,6 +19,8 @@ use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TypedTree;
+use MarkupCarve\Carve\Layout\LayoutDecoder;
+use MarkupCarve\Carve\LayoutResult;
 use MarkupCarve\Carve\Options;
 use WeakMap;
 
@@ -371,18 +373,61 @@ final class CompareSession
     }
 
     /**
-     * The typed parse of a source without positions, for a comparison that reads none; not kept.
+     * The typed parse of a source without positions, for a comparison that reads none; not kept. Extensions take the
+     * engine parse, which applies them.
+     *
+     * @param string $source
+     * @param array<string, mixed> $options The writer options; only `extensions` is read.
      */
-    public function unpositioned(string $source): Document
+    public function unpositioned(string $source, array $options = []): Document
     {
+        if (isset($options['extensions'])) {
+            return TypedTree::fromInternal(Engine::parse($source, ['extensions' => $options['extensions']]), null);
+        }
         $this->parseOptions ??= Options::from([], ['parse', 'resolve']);
 
         return (new TypedParse($this->parseOptions))->parse($source, false)->tree;
     }
 
     /**
-     * The array form of a read-back, which the steps that walk arrays read: the shape `TreeEncoder::decodedWithOffsets()`
-     * gives for the engine parse.
+     * The typed parse of a source with positions; not kept.
+     *
+     * @param string $source
+     * @param array<string, mixed> $options The writer options; only `extensions` is read.
+     */
+    public function positioned(string $source, array $options = []): Document
+    {
+        return $this->parse($source, isset($options['extensions']) ? ['extensions' => $options['extensions']] : [], null);
+    }
+
+    /**
+     * The read-back of a source with its source-layout record; its tree carries positions. Not kept.
+     *
+     * @param string $source
+     * @param array<string, mixed> $options The writer options; only `extensions` is read.
+     */
+    public function readWithLayout(string $source, array $options = []): LayoutResult
+    {
+        if (!isset($options['extensions'])) {
+            $this->parseOptions ??= Options::from([], ['parse', 'resolve']);
+            $parse = new TypedParse($this->parseOptions);
+            if ($parse->takesLayout($source)) {
+                return $parse->withLayout($source);
+            }
+        }
+        $parsed = Engine::parseWithLayout($source, isset($options['extensions']) ? ['extensions' => $options['extensions']] : []);
+
+        return new LayoutResult(
+            TypedTree::fromInternal($parsed->tree, $source),
+            (new LayoutDecoder())->layout($parsed->layout),
+            $parsed->diagnostics,
+            $parsed->suppressedDiagnostics,
+        );
+    }
+
+    /**
+     * The array form of a read-back, which the steps that walk arrays read: each `pos` as
+     * `startOffset << 32 | endOffset` (`TreeEncoder::offsets()`).
      *
      * @return array<string, mixed>
      */

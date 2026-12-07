@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use PHPUnit\Framework\TestCase;
 
 final class FootnoteLinkRepairTest extends TestCase
@@ -21,8 +21,8 @@ final class FootnoteLinkRepairTest extends TestCase
 
         $this->assertSame([], $result->diagnostics);
         $this->assertSame($expected, $result->source);
-        $tree = TreeEncoder::decodedForWriter(Engine::parse($source));
-        $read = TreeEncoder::decodedForWriter(Engine::parse($result->source));
+        $tree = WriterTree::of(Engine::parse($source));
+        $read = WriterTree::of(Engine::parse($result->source));
         $this->assertTrue(TreeEquality::equal($tree, $read));
     }
 }

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Json;
 
-use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
@@ -33,28 +32,6 @@ final class TreeEncoder
         'header' => false,
         'children' => [['type' => 'cell_paragraph', 'children' => []]],
         '__lintEmptyCell' => true,
-    ];
-
-    /**
-     * @var array{type: string, header: false, children: array{array{type: string, children: array{}}}}
-     */
-    private const EMPTY_TABLE_CELL_FOR_WRITER = [
-        'type' => 'table_cell',
-        'header' => false,
-        'children' => [['type' => 'cell_paragraph', 'children' => []]],
-    ];
-
-    /**
-     * @var array{
-     *     type: \MarkupCarve\Carve\Ast\NodeType,
-     *     header: false,
-     *     children: array{array{type: \MarkupCarve\Carve\Ast\NodeType, children: array{}}}
-     * }
-     */
-    private const EMPTY_TABLE_CELL_WITH_KINDS = [
-        'type' => NodeType::TableCell,
-        'header' => false,
-        'children' => [['type' => NodeType::CellParagraph, 'children' => []]],
     ];
 
     /**
@@ -119,11 +96,6 @@ final class TreeEncoder
     private bool $omitPackedPos = false;
 
     private int $omittedPosBytes = 0;
-
-    /**
-     * Positions as the list `[startOffset, endOffset]` only.
-     */
-    private bool $offsetsOnly = false;
 
     /**
      * Node kinds as `NodeType` cases, the form the writer reads.
@@ -269,27 +241,6 @@ final class TreeEncoder
     }
 
     /**
-     * The writer needs a cell's place in its row, but an empty cell carries no
-     * content or fields that differ from any other empty cell.
-     *
-     * @param \MarkupCarve\Carve\Node $root
-     * @param bool $kinds Node kinds as `NodeType` cases, the tree the writer reads.
-     *
-     * @return array<string, mixed>
-     */
-    public static function decodedForWriter(Node $root, bool $kinds = false): array
-    {
-        $encoder = new self();
-        $encoder->release = true;
-        $encoder->compactEmptyCells = true;
-        $encoder->kinds = $kinds;
-        $tree = $encoder->encode($root, null);
-        self::decodedArray($tree);
-
-        return $tree;
-    }
-
-    /**
      * The decoded AST shape with the positions of `$source`, without canonical JSON.
      * The children of `$root` are released while it is encoded.
      *
@@ -310,29 +261,8 @@ final class TreeEncoder
     }
 
     /**
-     * The decoded AST shape whose `pos` is `startOffset << 32 | endOffset` (`offsets()` reads it back), for the writer's
-     * read-back of its own candidate: one integer per node and not an array keeps a 128 KB read-back a third smaller.
-     * The children of `$root` are released while it is encoded.
-     *
-     * @param \MarkupCarve\Carve\Node $root
-     * @param string $source
-     * @param bool $kinds Node kinds as `NodeType` cases, the form the writer compares.
-     *
-     * @return array<string, mixed>
-     */
-    public static function decodedWithOffsets(Node $root, string $source, bool $kinds = false): array
-    {
-        $encoder = new self();
-        $encoder->offsetsOnly = true;
-        $encoder->kinds = $kinds;
-        $tree = $encoder->encodeReleasing($root, $source);
-        self::decodedArray($tree);
-
-        return $tree;
-    }
-
-    /**
-     * The start and end offset of a `pos` of `decodedWithOffsets()`; a `[start, end]` array is read as it is.
+     * The start and end offset of a `pos` of a writer read-back (`startOffset << 32 | endOffset`); a `[start, end]`
+     * array is read as it is.
      *
      * @param mixed $pos
      *

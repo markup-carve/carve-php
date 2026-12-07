@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
  * @internal
@@ -234,11 +232,12 @@ trait RepairPlannerRules8
             return null;
         }
         $options = $this->parseOptions();
+        $compare = $this->writer->compare;
 
         return $this->writer->plan->read(
             'print',
             [$source, $options],
-            static fn (): string => TreeEquality::fingerprint(TreeEncoder::decodedForWriter(Engine::parse($source, $options), kinds: true)),
+            static fn (): string => $compare->print($compare->unpositioned($source, $options)),
         );
     }
 

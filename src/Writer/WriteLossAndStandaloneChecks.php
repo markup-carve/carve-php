@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
@@ -63,8 +61,7 @@ trait WriteLossAndStandaloneChecks
     private function withLossTarget(array $tree, ?array $layout, array $options, ?string $parsed, WriteResult $lossy): ?WriteResult
     {
         $escaped = $this->localWrite($tree, $layout, $options, true)[0]->source;
-        $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
-        $target = TreeEquality::fingerprint(TreeEncoder::decodedForWriter(Engine::parse($escaped, $parseOptions), kinds: true));
+        $target = $this->compare->print($this->compare->unpositioned($escaped, $options));
         $this->lossTarget = [$tree, $target];
         $this->parsedSource = $parsed;
         $outer = $this->firstUndecided;

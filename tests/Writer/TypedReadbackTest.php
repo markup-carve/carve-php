@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\CompareSession;
 use MarkupCarve\Carve\Writer\ReadbackScope;
 use MarkupCarve\Carve\Writer\RepairPlanner;
@@ -43,7 +43,7 @@ final class TypedReadbackTest extends TestCase
     public function testTheArrayFormIsTheEngineReadBack(string $source): void
     {
         $compare = new CompareSession(new TextWriteContext());
-        $engine = TreeEncoder::decodedWithOffsets(Engine::parse($source), $source, kinds: true);
+        $engine = WriterTree::withOffsets(Engine::parse($source), $source, kinds: true);
 
         $this->assertTrue(TreeEquality::same($engine, $compare->tree($compare->read($source))));
     }
@@ -53,7 +53,7 @@ final class TypedReadbackTest extends TestCase
     {
         $compare = new CompareSession(new TextWriteContext());
         $read = $compare->read($source);
-        $engine = TreeEncoder::decodedWithOffsets(Engine::parse($source), $source, kinds: true);
+        $engine = WriterTree::withOffsets(Engine::parse($source), $source, kinds: true);
 
         $this->assertSame(TreeEquality::fingerprint($engine), $compare->print($read));
         $this->assertSame(RepairPlanner::readPrints($engine), $compare->parts($read));
@@ -66,7 +66,7 @@ final class TypedReadbackTest extends TestCase
         $source = "[x][k] and HTML\n";
         $scope = new ReadbackScope(['k' => true], ['HTML' => 'Hyper Text'], false);
         $compare = new CompareSession(new TextWriteContext());
-        $engine = TreeEncoder::decodedWithOffsets(Engine::parseInScope($source, [], $scope), $source, kinds: true);
+        $engine = WriterTree::withOffsets(Engine::parseInScope($source, [], $scope), $source, kinds: true);
         $read = $compare->read($source, scope: $scope);
 
         $this->assertTrue(TreeEquality::same($engine, $compare->tree($read)));

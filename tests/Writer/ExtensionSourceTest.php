@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Tabs;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Test\Support\WriterGate;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\ExtensionSource;
 use MarkupCarve\Carve\Writer\State;
 use MarkupCarve\Carve\Writer\Writer;
@@ -175,7 +175,7 @@ final class ExtensionSourceTest extends TestCase
         $text = ":::: tabs\n::: tab \"T0\"\nsee [r0].\n:::\n::::\n";
         $source = "[r0]: http://x/0\n\n" . $text;
         $parsed = Engine::parseWithLayout($source, ['extensions' => ['carve.tabs']]);
-        $tree = TreeEncoder::decodedForWriter($parsed->tree);
+        $tree = WriterTree::of($parsed->tree);
         $children = $tree['children'] ?? null;
         if (!is_array($children) || !is_array($children[1] ?? null)) {
             self::fail('Expected a decoded tabs extension');

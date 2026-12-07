@@ -7,8 +7,8 @@ namespace MarkupCarve\Carve\Test\Writer;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\Kinds;
 use PHPUnit\Framework\TestCase;
 
@@ -34,7 +34,7 @@ Some *strong* and /em/ text with [a link](u).
 
     public function testWriterTreeHoldsKindsAsCases(): void
     {
-        $tree = TreeEncoder::decodedForWriter(Engine::parse(self::SOURCE), kinds: true);
+        $tree = WriterTree::of(Engine::parse(self::SOURCE), kinds: true);
 
         $this->assertSame(NodeType::Document, $tree['type']);
         $this->assertSame([], $this->stringKinds($tree));
@@ -42,7 +42,7 @@ Some *strong* and /em/ text with [a link](u).
 
     public function testDecodedTreesKeepStringKinds(): void
     {
-        $tree = TreeEncoder::decodedForWriter(Engine::parse(self::SOURCE));
+        $tree = WriterTree::of(Engine::parse(self::SOURCE));
 
         $this->assertSame('document', $tree['type']);
         $this->assertNotSame([], $this->stringKinds($tree));
@@ -50,12 +50,12 @@ Some *strong* and /em/ text with [a link](u).
 
     public function testBothFormsShareFingerprintAndEquality(): void
     {
-        $cases = TreeEncoder::decodedForWriter(Engine::parse(self::SOURCE), kinds: true);
-        $strings = TreeEncoder::decodedForWriter(Engine::parse(self::SOURCE));
+        $cases = WriterTree::of(Engine::parse(self::SOURCE), kinds: true);
+        $strings = WriterTree::of(Engine::parse(self::SOURCE));
 
         $this->assertSame(TreeEquality::fingerprint($strings), TreeEquality::fingerprint($cases));
         $this->assertTrue(TreeEquality::equal($strings, $cases));
-        $this->assertTrue(TreeEquality::same($cases, TreeEncoder::decodedForWriter(Engine::parse(self::SOURCE), kinds: true)));
+        $this->assertTrue(TreeEquality::same($cases, WriterTree::of(Engine::parse(self::SOURCE), kinds: true)));
         $this->assertTrue(TreeEquality::same($strings, $cases));
         $this->assertTrue(TreeEquality::same($cases, $strings));
     }

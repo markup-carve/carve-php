@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\RepairPlanner;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -35,14 +35,14 @@ final class BracketPartnerRoundsTest extends TestCase
     {
         $input = self::shape($count);
         $parsed = Engine::parseWithLayout($input);
-        $tree = TreeEncoder::decodedForWriter($parsed->tree);
+        $tree = WriterTree::of($parsed->tree);
         $planner = new RepairPlanner($tree, $parsed->layout);
 
         $source = $planner->repair();
 
         self::assertNotNull($source);
         self::assertLessThanOrEqual(8 * strlen($input), $planner->charactersRead());
-        self::assertTrue(TreeEquality::equal($tree, TreeEncoder::decodedForWriter(Engine::parse($source))));
+        self::assertTrue(TreeEquality::equal($tree, WriterTree::of(Engine::parse($source))));
         self::assertSame($source, Writer::format($source));
     }
 

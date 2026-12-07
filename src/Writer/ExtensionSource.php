@@ -6,9 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Inline\Chars;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
@@ -244,9 +242,9 @@ final class ExtensionSource
         if ($state !== null) {
             ++$state->extensionReadBackParses;
         }
-        $options = $extensions === [] ? [] : ['extensions' => $extensions];
+        $compare = $state->compare ?? new CompareSession(new TextWriteContext());
 
-        return TreeEncoder::decodedForWriter(Engine::parse($text, $options), kinds: true);
+        return $compare->tree($compare->unpositioned($text, $extensions === [] ? [] : ['extensions' => $extensions]));
     }
 
     /**
