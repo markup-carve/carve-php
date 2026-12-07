@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\EditorChange;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Spoiler;
 use MarkupCarve\Carve\Json\TreeError;
@@ -136,7 +137,7 @@ final class NodeIdentity6806Test extends TestCase
         $tree = self::tree();
         $tree['children'][1]['data']['carve.identity'] = ['id' => 'second'];
         $session = Carve::createEditorSession("First.\n\nSecond.", Opts::of([]), Opts::document($tree));
-        $after = $session->update([['from' => 8, 'to' => 8, 'insert' => "New.\n\n"]]);
+        $after = $session->update([new EditorChange(8, 8, "New.\n\n")]);
         self::assertSame('second', $after['ast']['children'][2]['data']['carve.identity']['id']);
         self::assertSame('carve.identity', $after['ast']['extensions'][0]['name']);
     }
@@ -157,8 +158,8 @@ final class NodeIdentity6806Test extends TestCase
         $session = Carve::createEditorSession($source, Opts::of([]), Opts::document($tree));
         $body = strpos($source, "\n") + 1;
         $after = $session->update([
-            ['from' => 0, 'to' => 0, 'insert' => '|= N '],
-            ['from' => $body, 'to' => $body, 'insert' => '| n '],
+            new EditorChange(0, 0, '|= N '),
+            new EditorChange($body, $body, '| n '),
         ]);
         self::assertSame('column-b', $after['ast']['children'][0]['columns'][2]['data']['carve.identity']['id'] ?? null);
     }
@@ -178,7 +179,7 @@ final class NodeIdentity6806Test extends TestCase
         $tree = self::tree($source);
         $tree['children'][0]['columns'][1]['data']['carve.identity'] = ['id' => 'old-column'];
         $session = Carve::createEditorSession($source, Opts::of([]), Opts::document($tree));
-        $after = $session->update([['from' => 0, 'to' => strlen($source), 'insert' => "|= C |= D |\n| z | w |\n"]]);
+        $after = $session->update([new EditorChange(0, strlen($source), "|= C |= D |\n| z | w |\n")]);
         self::assertNull($after['ast']['children'][0]['columns'][1]['data']['carve.identity'] ?? null);
     }
 
@@ -188,7 +189,7 @@ final class NodeIdentity6806Test extends TestCase
         $tree = self::tree($source);
         $tree['children'][0]['columns'][1]['data']['carve.identity'] = ['id' => 'old-b'];
         $after = Carve::createEditorSession($source, Opts::of([]), Opts::document($tree))->update([
-            ['from' => 0, 'to' => 8, 'insert' => '| c | d '],
+            new EditorChange(0, 8, '| c | d '),
         ]);
         self::assertNull($after['ast']['children'][0]['columns'][1]['data']['carve.identity'] ?? null);
     }
@@ -199,8 +200,8 @@ final class NodeIdentity6806Test extends TestCase
         $tree = self::tree($source);
         $tree['children'][1]['data']['carve.identity'] = ['id' => 'second'];
         $session = Carve::createEditorSession($source, Opts::of([]), Opts::document($tree));
-        $session->update([['from' => 1, 'to' => 2, 'insert' => 'x']]);
-        $after = $session->update([['from' => 0, 'to' => 0, 'insert' => "Intro.\n\n"]]);
+        $session->update([new EditorChange(1, 2, 'x')]);
+        $after = $session->update([new EditorChange(0, 0, "Intro.\n\n")]);
         self::assertSame('second', $after['ast']['children'][2]['data']['carve.identity']['id'] ?? null);
     }
 
@@ -227,7 +228,7 @@ final class NodeIdentity6806Test extends TestCase
         $tree['children'][0]['columns'][1]['data']['carve.identity'] = ['id' => 'column-b'];
         $session = Carve::createEditorSession($source, Opts::of([]), Opts::document($tree));
         $at = strpos($source, 'b');
-        $after = $session->update([['from' => $at, 'to' => $at + 1, 'insert' => 'c']]);
+        $after = $session->update([new EditorChange($at, $at + 1, 'c')]);
         self::assertSame('column-b', $after['ast']['children'][0]['columns'][1]['data']['carve.identity']['id'] ?? null);
     }
 
@@ -238,8 +239,8 @@ final class NodeIdentity6806Test extends TestCase
         $tree['children'][0]['columns'][1]['data']['carve.identity'] = ['id' => 'old-b'];
         $session = Carve::createEditorSession($source, Opts::of([]), Opts::document($tree));
         $after = $session->update([
-            ['from' => 0, 'to' => 5, 'insert' => '| c |'],
-            ['from' => 5, 'to' => 9, 'insert' => ' d |'],
+            new EditorChange(0, 5, '| c |'),
+            new EditorChange(5, 9, ' d |'),
         ]);
         self::assertNull($after['ast']['children'][0]['columns'][1]['data']['carve.identity'] ?? null);
     }
@@ -251,8 +252,8 @@ final class NodeIdentity6806Test extends TestCase
         $tree['children'][0]['columns'][1]['data']['carve.identity'] = ['id' => 'old-b'];
         $session = Carve::createEditorSession($source, Opts::of([]), Opts::document($tree));
         $after = $session->update([
-            ['from' => 0, 'to' => 0, 'insert' => "| c | d |\n\n"],
-            ['from' => 6, 'to' => 7, 'insert' => 'e'],
+            new EditorChange(0, 0, "| c | d |\n\n"),
+            new EditorChange(6, 7, 'e'),
         ]);
         self::assertNull($after['ast']['children'][0]['columns'][1]['data']['carve.identity'] ?? null);
         self::assertSame('old-b', $after['ast']['children'][1]['columns'][1]['data']['carve.identity']['id'] ?? null);
@@ -264,7 +265,7 @@ final class NodeIdentity6806Test extends TestCase
         $tree = self::tree($source);
         $tree['children'][0]['columns'][0]['data']['carve.identity'] = ['id' => 'old'];
         $after = Carve::createEditorSession($source, Opts::of([]), Opts::document($tree))->update([
-            ['from' => 1, 'to' => 1, 'insert' => ' b |'],
+            new EditorChange(1, 1, ' b |'),
         ]);
         self::assertNull($after['ast']['children'][0]['columns'][0]['data']['carve.identity'] ?? null);
         self::assertSame('old', $after['ast']['children'][0]['columns'][1]['data']['carve.identity']['id'] ?? null);
@@ -278,8 +279,8 @@ final class NodeIdentity6806Test extends TestCase
         $tree['children'][0]['columns'][0]['data']['carve.identity'] = ['id' => 'a'];
         $tree['children'][0]['columns'][1]['data']['carve.identity'] = ['id' => 'b'];
         $after = Carve::createEditorSession($source, Opts::of([]), Opts::document($tree))->update([
-            ['from' => 1, 'to' => 1, 'insert' => ' n |'],
-            ['from' => 5, 'to' => 9, 'insert' => ''],
+            new EditorChange(1, 1, ' n |'),
+            new EditorChange(5, 9, ''),
         ]);
         self::assertSame('a', $after['ast']['children'][0]['columns'][1]['data']['carve.identity']['id'] ?? null);
         Carve::validateTree(Opts::treeInput($after['ast']));

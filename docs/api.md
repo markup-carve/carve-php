@@ -2536,6 +2536,12 @@ Class. Source-authoritative UTF-8 editor state. Edit ranges are byte offsets. De
 - `snapshot(): array`
 - `update(array $changes): array`: Apply sorted, non-overlapping changes in the previous snapshot.
 
+### `MarkupCarve\Carve\Ast\EditorChange`
+
+Class. One edit of an editor session: replace the bytes `from` to `to` of the previous snapshot's source with `insert`.
+
+Fields: `int $from`, `int $to`, `string $insert`.
+
 ### `MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer`
 
 Class. ProseMirror JSON of a Carve 0.2 tree, in the schema of the carve-grammars Tiptap kit (`tiptap/tree.js`).
