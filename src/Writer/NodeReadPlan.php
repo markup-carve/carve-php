@@ -51,7 +51,7 @@ trait NodeReadPlan
             ) {
                 continue;
             }
-            $lists[$name] = $value;
+            $lists[$name] = $this->nodesIn($value);
         }
         if ($node instanceof Node && isset($lists['children'])) {
             $children = $lists['children'];
@@ -172,7 +172,14 @@ trait NodeReadPlan
         $attrs = $this->attrsOf($node);
         $classes = is_object($attrs) ? $attrs->classes : $attrs['classes'] ?? null;
 
-        return is_array($classes) ? array_filter($classes, is_string(...)) : [];
+        $kept = [];
+        foreach (is_array($classes) ? $classes : [] as $at => $class) {
+            if (is_int($at) && is_string($class)) {
+                $kept[$at] = $class;
+            }
+        }
+
+        return $kept;
     }
 
     /**
