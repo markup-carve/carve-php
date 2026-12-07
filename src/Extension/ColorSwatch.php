@@ -5,12 +5,29 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Generated\Code;
+use MarkupCarve\Carve\Ast\Generated\Delete;
+use MarkupCarve\Carve\Ast\Generated\Emphasis;
+use MarkupCarve\Carve\Ast\Generated\Highlight;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\Insert;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\LiteralInline;
+use MarkupCarve\Carve\Ast\Generated\SmallCaps;
+use MarkupCarve\Carve\Ast\Generated\Span;
+use MarkupCarve\Carve\Ast\Generated\Strike;
+use MarkupCarve\Carve\Ast\Generated\Strong;
+use MarkupCarve\Carve\Ast\Generated\Subscript;
+use MarkupCarve\Carve\Ast\Generated\Superscript;
+use MarkupCarve\Carve\Ast\Generated\Tag;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Lint\Support;
-use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Resolve\PlainText;
 
 /**
  * Provisional. `:color[value]` (`carve.colorSwatch`) with a swatch chip for a safe CSS color, and the fallback for any
@@ -221,7 +238,7 @@ final class ColorSwatch
                 '1',
                 ['value'],
                 matcher: ['form' => 'inline', 'name' => 'color'],
-                transform: new EngineTransform(self::transform(...)),
+                transform: new ClosureTransform(self::transform(...)),
                 renderer: new ClosureRenderer($render),
                 buildTimeRenderer: new ClosureRenderer($render),
             ),
@@ -231,36 +248,45 @@ final class ColorSwatch
     /**
      * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function transform(Claim $claim): ?Node
+    public static function transform(Claim $claim): ?InlineExtension
     {
-        if ($claim->form !== 'inline') {
+        $core = $claim->typedNode();
+        if ($claim->form !== 'inline' || !$core instanceof InlineExtension) {
             return null;
         }
-        $children = $claim->engineNode->children ?? [];
+        $children = $core->children;
         // C2-X-074: every `:color[value]` is claimed; a value that is no color writes the fallback.
         $value = self::safeColor(self::textOf($children)) ?? Support::trim(self::textOf($children));
-        $node = new Node('inline_extension', []);
-        $node->f['name'] = 'carve.colorSwatch';
-        $node->f['version'] = '1';
-        $node->f['props'] = ['value' => $value];
-        $node->f['slots'] = ['value' => $children];
-        $node->f['fallback'] = array_map(Extensions::copy(...), $children);
+        $props = json_encode(['value' => $value], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $slot = array_values(array_filter($children, static fn (object $n): bool => $n instanceof TypedNode));
 
-        return $node;
+        return new InlineExtension(
+            [],
+            'carve.colorSwatch',
+            '1',
+            new JsonValue($props),
+            new NodeSlots(['value' => $slot]),
+            $claim->fallbackInlines(),
+        );
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Node> $nodes
+     * @param array<object> $nodes
      */
     private static function textOf(array $nodes): string
     {
         $out = '';
         foreach ($nodes as $node) {
-            if (in_array($node->type, ['text', 'code', 'literal_inline'], true)) {
-                $out .= PlainText::str($node->f['value'] ?? '');
-            } elseif ($node->type === 'tag') {
-                $out .= '#' . PlainText::str($node->f['name'] ?? '');
-            } elseif ($node->children !== null) {
+            if ($node instanceof Text || $node instanceof Code || $node instanceof LiteralInline) {
+                $out .= $node->value;
+            } elseif ($node instanceof Tag) {
+                $out .= '#' . $node->name;
+            } elseif (
+                $node instanceof Emphasis || $node instanceof Strong || $node instanceof Link || $node instanceof Span
+                || $node instanceof Delete || $node instanceof Insert || $node instanceof Highlight || $node instanceof Strike
+                || $node instanceof Subscript || $node instanceof Superscript || $node instanceof Underline
+                || $node instanceof SmallCaps || $node instanceof InlineFootnote || $node instanceof InlineExtension
+            ) {
                 $out .= self::textOf($node->children);
             }
         }

@@ -7,8 +7,11 @@ namespace MarkupCarve\Carve\Extension;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use SplObjectStorage;
@@ -113,30 +116,32 @@ final class Citations
             self::CITE,
             '1',
             matcher: ['form' => 'inline', 'name' => 'cite'],
-            transform: new EngineTransform(self::claim(...)),
+            transform: new ClosureTransform(self::claim(...)),
         );
     }
 
     /**
      * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function claim(Claim $claim): ?Node
+    public static function claim(Claim $claim): ?InlineExtension
     {
-        if ($claim->form !== 'inline') {
+        $core = $claim->typedNode();
+        if ($claim->form !== 'inline' || !$core instanceof InlineExtension) {
             return null;
         }
-        $text = PlainText::of($claim->engineNode->children ?? []);
+        $text = (new TypedPlainText(false, null))->of($core->children);
         $keys = self::keys($text);
         if ($keys === []) {
             return null;
         }
-        $node = new Node('inline_extension', []);
-        $node->f['name'] = self::CITE;
-        $node->f['version'] = '1';
-        $node->f['props'] = ['keys' => $keys];
-        $node->f['fallback'] = [Apparatus::text($text)];
 
-        return $node;
+        return new InlineExtension(
+            children: [],
+            name: self::CITE,
+            version: '1',
+            props: new JsonValue(json_encode(['keys' => $keys], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)),
+            fallback: [new Text($text)],
+        );
     }
 
     /**

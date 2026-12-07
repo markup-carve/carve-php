@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Json;
 
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
+use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Node;
 use SplObjectStorage;
@@ -20,6 +21,13 @@ use SplObjectStorage;
 final class TypedNodeMap
 {
     /**
+     * The members of a packed position, in the order `TreeDecoder` packs them.
+     *
+     * @var array<string>
+     */
+    private const POS_KEYS = ['endColumn', 'endLine', 'endOffset', 'startColumn', 'startLine', 'startOffset'];
+
+    /**
      * @var \SplObjectStorage<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Node>
      */
     private SplObjectStorage $engine;
@@ -28,6 +36,12 @@ final class TypedNodeMap
      * @var \SplObjectStorage<\MarkupCarve\Carve\Node, true> Engine nodes a result already holds once.
      */
     private SplObjectStorage $placed;
+
+    /**
+     * @var \SplObjectStorage<\MarkupCarve\Carve\Ast\Value\Position, \MarkupCarve\Carve\Node> The engine node of each
+     *   position a paired node holds; a `with...()` copy keeps the position object.
+     */
+    private SplObjectStorage $positions;
 
     /**
      * @param array<string, string> $sources File to text (`''` the main source), for the positions of the readonly
@@ -43,6 +57,7 @@ final class TypedNodeMap
     ) {
         $this->engine = new SplObjectStorage();
         $this->placed = new SplObjectStorage();
+        $this->positions = new SplObjectStorage();
     }
 
     /**
@@ -135,6 +150,8 @@ final class TypedNodeMap
      */
     private function graft(TypedNode $typed, Node $engine, bool $place): void
     {
+        $this->packPosition($engine);
+        $this->keepFacts($typed, $engine);
         foreach (get_object_vars($typed) as $field => $value) {
             if ($field === 'children' && is_array($value) && $engine->children !== null) {
                 $children = $engine->children;
@@ -187,9 +204,60 @@ final class TypedNodeMap
         }
     }
 
+    /**
+     * A readonly position converts in constructor order, which the decoder keeps as a layout fact; the engine's own
+     * nodes hold it packed, and a layout record would write it as a member of the node's entry.
+     */
+    private function packPosition(Node $engine): void
+    {
+        $pos = $engine->layout['pos'] ?? null;
+        if (!is_array($pos) || $engine->treePos !== '') {
+            return;
+        }
+        $packed = [];
+        foreach (self::POS_KEYS as $key) {
+            if (!is_int($pos[$key] ?? null)) {
+                return;
+            }
+            $packed[] = $pos[$key];
+        }
+        if (count($pos) !== count($packed)) {
+            return;
+        }
+        unset($engine->layout['pos']);
+        $engine->treePos = pack('q6', ...$packed);
+    }
+
+    /**
+     * A copy of a paired node made with `with...()` keeps the facts the readonly node does not hold.
+     */
+    private function keepFacts(TypedNode $typed, Node $engine): void
+    {
+        $pos = property_exists($typed, 'pos') ? $typed->pos : null;
+        $origin = $pos instanceof Position && $this->positions->offsetExists($pos) ? $this->positions[$pos] : null;
+        if ($origin === null || $origin->type !== $engine->type) {
+            return;
+        }
+        $engine->ownStart = $origin->ownStart;
+        $engine->file = $origin->file;
+        $engine->includeChain = $origin->includeChain;
+        $engine->sourceName = $origin->sourceName;
+        $engine->lines = $origin->lines;
+        $engine->layout = $origin->layout;
+    }
+
+    private function rememberPosition(TypedNode $typed, Node $node): void
+    {
+        $pos = property_exists($typed, 'pos') ? $typed->pos : null;
+        if ($pos instanceof Position) {
+            $this->positions[$pos] = $node;
+        }
+    }
+
     private function pair(TypedNode $typed, Node $node): void
     {
         $this->engine[$typed] = $node;
+        $this->rememberPosition($typed, $node);
         foreach (get_object_vars($typed) as $field => $value) {
             if ($field === 'children' && is_array($value)) {
                 $this->pairList($value, $node->children ?? []);

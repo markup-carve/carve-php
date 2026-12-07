@@ -4,8 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\Div;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Strong;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
+use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 
 /**
  * The standard extensions `carve.tabs` and `carve.tab` (C2-X-039 to C2-X-048).
@@ -28,7 +34,7 @@ final class Tabs
             '1',
             ['tabs'],
             matcher: ['form' => 'div', 'name' => 'tabs'],
-            transform: new EngineTransform(self::transform(...)),
+            transform: new ClosureTransform(self::transform(...)),
             renderer: $renderer ? new TabsRenderer($mode === 'aria' ? TabsView::Aria : TabsView::Css) : null,
             buildTimeRenderer: $renderer ? new TabsRenderer(TabsView::Static) : null,
         );
@@ -40,78 +46,62 @@ final class Tabs
      * C2-X-040 to C2-X-042: a `tabs` div whose body is one or more `tab` divs with a nonempty quoted title.
      *
      * @internal Called by the extension bundle; hosts use the bundle.
-     *
-     * @param \MarkupCarve\Carve\Extension\Claim $claim
-     *
-     * @return \MarkupCarve\Carve\Node|null
      */
-    public static function transform(Claim $claim): ?Node
+    public static function transform(Claim $claim): ?BlockExtension
     {
-        $body = $claim->engineNode->children ?? [];
-        if ($claim->form !== 'div' || $body === []) {
+        $tabs = $claim->typedNode();
+        if ($claim->form !== 'div' || !$tabs instanceof Div || $tabs->children === []) {
             return null;
         }
-        foreach ($body as $div) {
-            $title = $div->f['title'] ?? null;
+        $plain = new TypedPlainText(false, null);
+        foreach ($tabs->children as $div) {
             if (
-                $div->type !== 'div' || ($claim->sourceName)($div) !== 'tab' || !is_array($title)
-                || trim(PlainText::of(PlainText::nodes($title))) === ''
+                !$div instanceof Div || $claim->divName($div) !== 'tab' || $div->title === null
+                || trim($plain->of($div->title)) === ''
             ) {
                 return null;
             }
         }
-        $tabs = [];
+        $slot = [];
         $fallback = [];
-        foreach ($body as $div) {
-            $tab = self::tab($div, ($claim->divSource)($div, 'tab'));
-            $tabs[] = $tab;
-            foreach (PlainText::nodes($tab->f['fallback']) as $block) {
-                $fallback[] = Extensions::copy($block);
-            }
-        }
-        $node = new Node('block_extension', []);
-        $node->f['name'] = 'carve.tabs';
-        $node->f['version'] = '1';
-        $node->f['slots'] = ['tabs' => $tabs];
-        $node->f['fallback'] = $fallback;
-        $attrs = Extensions::remainingAttrs($claim->engineNode);
-        if ($attrs !== null) {
-            $node->f['attrs'] = $attrs;
+        foreach ($tabs->children as $div) {
+            $tab = self::tab($div, $claim);
+            $slot[] = $tab;
+            array_push($fallback, ...$tab->fallback);
         }
 
-        return $node;
+        return new BlockExtension(
+            [],
+            'carve.tabs',
+            $fallback,
+            '1',
+            slots: new NodeSlots(['tabs' => $slot]),
+            attrs: $claim->divAttrs($tabs->attrs),
+        );
     }
 
-    /**
-     * @param \MarkupCarve\Carve\Node $div
-     * @param array<string, string> $source
-     *
-     * @return \MarkupCarve\Carve\Node
-     */
-    private static function tab(Node $div, array $source): Node
+    private static function tab(Div $div, Claim $claim): BlockExtension
     {
-        $title = PlainText::nodes($div->f['title'] ?? []);
-        $body = $div->children ?? [];
-        $fallback = [];
-        if ($title !== []) {
-            $strong = new Node('strong', array_map(Extensions::copy(...), $title));
-            $fallback[] = new Node('paragraph', [$strong]);
-        }
-        foreach ($body as $block) {
-            $fallback[] = Extensions::copy($block);
-        }
-        $node = Node::at('block_extension', $div->start, $div->end);
-        $node->children = [];
-        $node->f['name'] = 'carve.tab';
-        $node->f['version'] = '1';
-        $node->f['slots'] = $title === [] ? ['body' => $body] : ['title' => $title, 'body' => $body];
-        $node->f['fallback'] = $fallback;
-        $node->f['source'] = $source;
-        $attrs = Extensions::remainingAttrs($div);
-        if ($attrs !== null) {
-            $node->f['attrs'] = $attrs;
-        }
+        $title = array_values(array_filter($div->title ?? [], static fn (object $n): bool => $n instanceof Node));
+        $body = array_values(array_filter($div->children, static fn (object $n): bool => $n instanceof Node));
+        $fallback = $title === [] ? [] : [new Paragraph([new Strong($title)])];
+        $source = $claim->divSourceOf($div, 'tab');
 
-        return $node;
+        return new BlockExtension(
+            [],
+            'carve.tab',
+            [...$fallback, ...$div->children],
+            '1',
+            slots: new NodeSlots($title === [] ? ['body' => $body] : ['title' => $title, 'body' => $body]),
+            attrs: $claim->divAttrs($div->attrs),
+            pos: $div->pos,
+            source: new BlockExtensionSource(
+                $source['form'] ?? 'div',
+                $source['name'] ?? 'tab',
+                $source['body'] ?? '',
+                $source['title'] ?? null,
+                $source['groupLabel'] ?? null,
+            ),
+        );
     }
 }

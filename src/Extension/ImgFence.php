@@ -8,7 +8,6 @@ use DOMDocument;
 use DOMElement;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
-use MarkupCarve\Carve\Node;
 use RuntimeException;
 
 /**
@@ -87,27 +86,16 @@ final class ImgFence
             'carve.imgFence.' . $language,
             '1',
             matcher: ['form' => 'fence', 'name' => $language],
-            transform: new EngineTransform(self::transform(...)),
+            transform: new ClosureTransform(self::transform(...)),
         );
     }
 
     /**
      * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function transform(Claim $claim): ?Node
+    public static function transform(Claim $claim): ?TypedNode
     {
-        $source = $claim->engineNode->f['value'] ?? null;
-        if (!is_string($source)) {
-            return null;
-        }
-        $node = new Node('block_extension', []);
-        $node->f['name'] = 'carve.imgFence.' . $claim->name;
-        $node->f['version'] = '1';
-        $node->f['props'] = ['language' => $claim->name];
-        $node->f['payload'] = [['format' => 'image/svg+xml', 'value' => $source]];
-        $node->f['fallback'] = [FencedRender::bareFallback($claim->engineNode)];
-
-        return $node;
+        return (new FenceExtension('carve.imgFence.' . $claim->name, 'image/svg+xml'))->of($claim);
     }
 
     /**

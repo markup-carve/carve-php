@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Extension;
 
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
@@ -13,9 +14,8 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Block\TableBuilder;
-use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Resolve\PlainText;
 
 /**
  * Provisional. `::: list-table` (`carve.listTable`): a list of rows, each a list of cells, as a table; `^` and `<`
@@ -27,6 +27,8 @@ final class ListTable
      * @var int
      */
     private const MAX_ROWS = 10000;
+
+    private const JSON = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
 
     /**
      * @var int
@@ -41,7 +43,7 @@ final class ListTable
                 '1',
                 ['rows', 'caption'],
                 matcher: ['form' => 'div', 'name' => 'list-table'],
-                transform: new EngineTransform(self::transform(...)),
+                transform: new ClosureTransform(self::transform(...)),
                 renderer: new ClosureRenderer(self::render(...)),
                 buildTimeRenderer: new ClosureRenderer(self::render(...)),
             ),
@@ -51,47 +53,47 @@ final class ListTable
     /**
      * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function transform(Claim $claim): ?Node
+    public static function transform(Claim $claim): ?BlockExtension
     {
-        if ($claim->form !== 'div') {
+        $div = $claim->typedNode();
+        if ($claim->form !== 'div' || !$div instanceof Div) {
             return null;
         }
-        $body = $claim->engineNode->children ?? [];
-        $list = self::tableList($body);
+        $list = self::tableList($div->children);
         if ($list === null) {
             return null;
         }
-        $node = new Node('block_extension', []);
-        $node->f['name'] = 'carve.listTable';
-        $node->f['version'] = '1';
-        $node->f['slots'] = ['rows' => [$list], 'caption' => PlainText::nodes($claim->engineNode->f['title'] ?? [])];
-        $node->f['fallback'] = array_map(Extensions::copy(...), $body);
-        $label = $claim->engineNode->f['groupLabel'] ?? null;
-        if (is_string($label)) {
-            $node->f['props'] = ['label' => $label];
-        }
+        $caption = array_values(array_filter($div->title ?? [], static fn (object $n): bool => $n instanceof TypedNode));
+        $label = $div->groupLabel;
 
-        return $node;
+        return new BlockExtension(
+            [],
+            'carve.listTable',
+            $div->children,
+            '1',
+            props: $label === null ? null : new JsonValue(json_encode(['label' => $label], self::JSON)),
+            slots: new NodeSlots(['rows' => [$list], 'caption' => $caption]),
+        );
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Node> $body
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $body
      */
-    private static function tableList(array $body): ?Node
+    private static function tableList(array $body): ?ListNode
     {
         $list = $body[0] ?? null;
-        if (count($body) !== 1 || $list === null || $list->type !== 'list') {
+        if (count($body) !== 1 || !$list instanceof ListNode) {
             return null;
         }
-        $rows = $list->children ?? [];
+        $rows = $list->children;
         if ($rows === [] || count($rows) > self::MAX_ROWS) {
             return null;
         }
         $total = 0;
         $width = 0;
         foreach ($rows as $row) {
-            $cells = self::rowCells($row);
-            if ($cells === null) {
+            $cells = $row instanceof ListItem ? self::typedCells($row) : [];
+            if ($cells === []) {
                 return null;
             }
             $total += count($cells);
@@ -102,22 +104,6 @@ final class ListTable
         }
 
         return $list;
-    }
-
-    /**
-     * The cells of a row: the items of its one list; a row item that holds anything else is no row (C2-X-078).
-     *
-     * @return array<\MarkupCarve\Carve\Node>|null
-     */
-    private static function rowCells(Node $row): ?array
-    {
-        $blocks = $row->children ?? [];
-        if (count($blocks) !== 1 || $blocks[0]->type !== 'list') {
-            return null;
-        }
-        $items = array_map(Extensions::copy(...), $blocks[0]->children ?? []);
-
-        return $items === [] ? null : $items;
     }
 
     private static function label(?JsonValue $props): string
@@ -225,7 +211,7 @@ final class ListTable
     }
 
     /**
-     * The cells of a row as `rowCells()` reads them, or none.
+     * The cells of a row: the items of its one list; a row item that holds anything else is no row (C2-X-078).
      *
      * @return array<\MarkupCarve\Carve\Ast\Generated\ListItem>
      */

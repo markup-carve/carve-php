@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Extension;
+
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Value\BlockExtensionPayloadItem;
+use MarkupCarve\Carve\Ast\Value\JsonValue;
+
+/**
+ * The extension node of a claimed fence whose body is its payload, with the fence as its fallback (C2-X-016).
+ *
+ * @internal
+ */
+final readonly class FenceExtension
+{
+    private const JSON = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
+
+    /**
+     * @param string $name
+     * @param string $format The payload media type.
+     * @param bool $language The node carries the fence language in `props`.
+     */
+    public function __construct(private string $name, private string $format, private bool $language = true)
+    {
+    }
+
+    public function of(Claim $claim): ?BlockExtension
+    {
+        $fence = $claim->typedNode();
+        if (!$fence instanceof CodeBlock) {
+            return null;
+        }
+
+        return new BlockExtension(
+            [],
+            $this->name,
+            [$fence->withAttrs(null)],
+            '1',
+            props: $this->language ? new JsonValue(json_encode(['language' => $claim->name], self::JSON)) : null,
+            payload: [new BlockExtensionPayloadItem($this->format, new JsonValue(json_encode($fence->value, self::JSON)))],
+        );
+    }
+}
