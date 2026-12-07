@@ -596,13 +596,13 @@ trait InlineRules4
     /**
      * A text node has no carrier for these fields. Check every node, even behind another loss.
      *
-     * @param array<string, mixed> $node
+     * @param array<mixed> $node
      * @param string $path
      */
     private function loseTextFields(array $node, string $path): void
     {
         foreach (['dir', 'metadata'] as $field) {
-            if (array_key_exists($field, $node)) {
+            if ($this->read->has($node, $field)) {
                 $this->w->lose($path, 'text', $field);
             }
         }
