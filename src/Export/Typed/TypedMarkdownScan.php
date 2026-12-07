@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
+use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Document;
@@ -49,6 +50,11 @@ final class TypedMarkdownScan
      */
     public bool $comments = false;
 
+    /**
+     * Whether a footnote holds a heading, whose GFM slug follows those of the body.
+     */
+    public bool $headingInNote = false;
+
     public function __construct(private TypedMarkdownRun $run, private TypedMarkdownLeaves $leaves)
     {
     }
@@ -58,6 +64,8 @@ final class TypedMarkdownScan
         foreach ($doc->children as $child) {
             if ($child instanceof LinkReferenceDefinition) {
                 $this->leaves->linkDefs[$child->key] ??= $child;
+            } elseif ($child instanceof AbbreviationDef) {
+                $this->leaves->abbreviationDefs[$child->key] ??= $child;
             }
         }
         $this->collectDefinitions($doc->children, []);
@@ -114,16 +122,9 @@ final class TypedMarkdownScan
         return [...$node->children, ...$node->fallback ?? []];
     }
 
-    /**
-     * The GFM slugs of headings in notes follow those of the body, which the engine path numbers.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
-     */
     private function heading(Heading $node, bool $inNote, int $headingShift): void
     {
-        if ($inNote) {
-            throw new UnsupportedNode();
-        }
+        $this->headingInNote = $this->headingInNote || $inNote;
         if ($headingShift > 0 && $node->level + $headingShift > 6) {
             $this->aboveSix ??= $node;
         }

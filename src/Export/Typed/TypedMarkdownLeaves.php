@@ -48,6 +48,14 @@ final class TypedMarkdownLeaves
     public array $linkDefs = [];
 
     /**
+     * The first abbreviation definition of each key among the blocks of the document, then of each expanded include
+     * being written over those around it.
+     *
+     * @var array<string, \MarkupCarve\Carve\Ast\Generated\AbbreviationDef>
+     */
+    public array $abbreviationDefs = [];
+
+    /**
      * Above 0 inside an expanded include, whose references the resolve matched in the included file.
      */
     public int $includeDepth = 0;
@@ -257,15 +265,13 @@ final class TypedMarkdownLeaves
     public function abbreviation(Abbreviation $node, bool $insideAbbr): string
     {
         $term = Markdown::escapeHtml($node->key);
-        // The parse leaves the expansion out past its own budget, where the export's budget records a loss.
-        if ($node->expansion === null) {
-            throw new UnsupportedNode();
-        }
-        if ($insideAbbr || !$this->run->derive($node, $node->expansion)) {
+        // The parse leaves an expansion out past its own budget; the export resolves it again from the definition.
+        $expansion = $node->expansion ?? $this->abbreviationDefs[$node->key]->expansion ?? null;
+        if ($expansion === null || $insideAbbr || !$this->run->derive($node, $expansion)) {
             return $term;
         }
 
-        return '<abbr title="' . Markdown::escapeAttribute($node->expansion) . '">' . $term . '</abbr>';
+        return '<abbr title="' . Markdown::escapeAttribute($expansion) . '">' . $term . '</abbr>';
     }
 
     public function linkDefinition(LinkReferenceDefinition $node, bool $referenced): string

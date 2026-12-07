@@ -14,6 +14,8 @@ use MarkupCarve\Carve\Ast\Generated\Code;
 use MarkupCarve\Carve\Ast\Generated\CriticComment;
 use MarkupCarve\Carve\Ast\Generated\Directive;
 use MarkupCarve\Carve\Ast\Generated\Div;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Image;
@@ -31,6 +33,7 @@ use MarkupCarve\Carve\Ast\Generated\Tag;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Html\Typed\TypedNotes;
 use Normalizer;
 
 /**
@@ -52,7 +55,7 @@ final class TypedMarkdownSlugs
 
     /**
      * The GFM slug of each heading with an id, in document order, with GFM's numbering of repeats. Footnotes are
-     * skipped; the scan sent a document with a heading in a note to the engine path.
+     * skipped; their headings follow, see notes().
      *
      * @param array<object> $children
      */
@@ -74,6 +77,18 @@ final class TypedMarkdownSlugs
                 $this->collect($child->children);
             } elseif ($child instanceof IncludeNode) {
                 $this->collect($child->children ?? []);
+            }
+        }
+    }
+
+    /**
+     * Markdown::headingSlugs(): the headings of the notes, in number order, after those of the body.
+     */
+    public function notes(Document $doc): void
+    {
+        foreach ((new TypedNotes($doc))->notes as $note) {
+            if ($note instanceof Footnote) {
+                $this->collect($note->children);
             }
         }
     }

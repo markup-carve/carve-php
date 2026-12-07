@@ -116,7 +116,11 @@ final class TypedMarkdownExport
                     Message::fill(HeadingShift::CODE, ['shift' => $this->o->headingShift]),
                 );
             }
-            (new TypedMarkdownSlugs($this->leaves, $this->run->nodes))->collect($doc->children);
+            $slugs = new TypedMarkdownSlugs($this->leaves, $this->run->nodes);
+            $slugs->collect($doc->children);
+            if ($scan->headingInNote) {
+                $slugs->notes($doc);
+            }
             $written = $this->blocks($doc->children) . $this->footnoteSection($doc, $scan);
         } catch (UnsupportedNode) {
             return null;
@@ -297,18 +301,24 @@ final class TypedMarkdownExport
     private function include(BlockRun $run, array $children): void
     {
         $outer = $this->leaves->linkDefs;
+        $outerAbbreviations = $this->leaves->abbreviationDefs;
         $this->leaves->linkDefs = [];
+        $own = [];
         foreach ($children as $child) {
             if ($child instanceof LinkReferenceDefinition) {
                 $this->leaves->linkDefs[$child->key] ??= $child;
+            } elseif ($child instanceof AbbreviationDef) {
+                $own[$child->key] ??= $child;
             }
         }
+        $this->leaves->abbreviationDefs = $own + $outerAbbreviations;
         $this->leaves->includeDepth++;
         try {
             $this->writeBlocks($run, $children);
         } finally {
             $this->leaves->includeDepth--;
             $this->leaves->linkDefs = $outer;
+            $this->leaves->abbreviationDefs = $outerAbbreviations;
         }
     }
 
