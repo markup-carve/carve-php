@@ -1975,15 +1975,17 @@ HELP;
      * @param string $source
      * @param int $offset
      * @param array{offset: int, line: int, column: int} $position
+     * @param int $work Adds the source bytes read to place this offset.
      *
      * @return array{0: int, 1: int} The line, and the column in characters.
      */
-    public static function location(string $source, int $offset, array &$position): array
+    public static function location(string $source, int $offset, array &$position, int &$work = 0): array
     {
         $offset = max(0, min($offset, strlen($source)));
         if ($offset < $position['offset']) {
             $position = ['offset' => 0, 'line' => 1, 'column' => 1];
         }
+        $work += $offset - $position['offset'];
         $chunk = substr($source, $position['offset'], $offset - $position['offset']);
         $breaks = substr_count($chunk, "\n");
         if ($breaks > 0) {

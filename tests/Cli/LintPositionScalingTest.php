@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Cli;
 
-use Closure;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class LintPositionScalingTest extends TestCase
@@ -52,26 +53,26 @@ final class LintPositionScalingTest extends TestCase
 
     public function testPositionWorkGrowsWithInputAndFindings(): void
     {
-        $small = str_repeat('_a_ ', 2048);
-        $large = str_repeat('_a_ ', 8192);
-        $smallTime = self::bestTime(static fn (): array => self::call(['lint', ...self::ON], $small));
-        $largeTime = self::bestTime(static fn (): array => self::call(['lint', ...self::ON], $large));
-        self::assertLessThan($smallTime * 6, $largeTime);
+        $smallWork = self::positionWork(str_repeat('_a_ ', 2048));
+        $largeWork = self::positionWork(str_repeat('_a_ ', 8192));
+        self::assertGreaterThan(0, $smallWork);
+        self::assertLessThanOrEqual($smallWork * 5, $largeWork);
     }
 
     /**
-     * @param \Closure(): array<mixed> $scan
+     * Places every finding the way `lint` reports them: one position per source, in finding order.
      */
-    private static function bestTime(Closure $scan): int
+    private static function positionWork(string $source): int
     {
-        $best = PHP_INT_MAX;
-        for ($trial = 0; $trial < 3; $trial++) {
-            $start = hrtime(true);
-            $scan();
-            $best = min($best, hrtime(true) - $start);
+        $findings = Carve::lint($source, Opts::of(['rules' => ['deprecated-bare-underline' => 'on']]));
+        self::assertCount(intdiv(strlen($source), 4), $findings);
+        $position = ['offset' => 0, 'line' => 1, 'column' => 1];
+        $work = 0;
+        foreach ($findings as $finding) {
+            Command::location($source, $finding->startOffset, $position, $work);
         }
 
-        return $best;
+        return $work;
     }
 
     /**
