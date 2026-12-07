@@ -106,9 +106,9 @@ final class HtmlRenderer
     private TaskName $taskName;
 
     /**
-     * The map through which the extension renderers of this render read readonly nodes; it reads each text once.
+     * The encoder behind the readonly nodes extension renderers read; it reads each text's line starts once.
      */
-    private ?TypedNodeMap $extensionMap = null;
+    private ?TreeEncoder $extensionEncoder = null;
 
     private function __construct(private Node $doc, public Options $o, private ?string $source, ?Facts $facts)
     {
@@ -2213,7 +2213,7 @@ final class HtmlRenderer
      */
     private function renderExtension(NodeRenderer $renderer, Node $node, int $depth = 0, bool $captioned = false): string
     {
-        $map = $this->extensionMap ??= new TypedNodeMap($this->sourceTexts());
+        $map = new TypedNodeMap($this->sourceTexts(), encoder: $this->extensionEncoder ??= new TreeEncoder());
 
         return $renderer->render($map->typed($node), $this->host($map, $depth, $captioned));
     }
