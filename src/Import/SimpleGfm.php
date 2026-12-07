@@ -45,7 +45,7 @@ final class SimpleGfm
         if ($source === null) {
             return null;
         }
-        $parsed = Carve::parse($source);
+        $parsed = Carve::parse($source, positions: false);
         $decoded = json_decode(Carve::encodeTree($parsed), true, 4096, JSON_THROW_ON_ERROR);
         $document = ['type' => 'document', 'astVersion' => '2.0', 'children' => is_array($decoded) ? ($decoded['children'] ?? []) : []];
         $json = json_encode($document, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
