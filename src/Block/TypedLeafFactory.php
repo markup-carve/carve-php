@@ -67,9 +67,10 @@ final class TypedLeafFactory
         bool $withPositions = true,
         ?TypedFindings $findings = null,
         private ?LayoutFacts $layout = null,
+        ?OwnLines $ownLines = null,
     ) {
         $this->positions = $withPositions ? new TypedPositions($source) : null;
-        $this->inlines = new TypedInlineFactory($source, $this->positions, $findings, $layout);
+        $this->inlines = new TypedInlineFactory($source, $this->positions, $findings, $layout, $ownLines);
         $this->tables = new TypedTableFactory($this->positions, $this->inlines, $findings, $layout);
     }
 

@@ -64,11 +64,12 @@ final class TypedTreeSink implements Sink
         private string $headingIds = 'keep-case',
         private bool $includeResolverConfigured = false,
         ?LayoutFacts $layout = null,
+        ?OwnLines $ownLines = null,
     ) {
         $this->findings = new TypedFindings($source);
         $this->context = new InlineContext();
         $this->definitions = new TypedDefinitions();
-        $this->leaves = new TypedLeafFactory($source, $positions, $this->findings, $layout);
+        $this->leaves = new TypedLeafFactory($source, $positions, $this->findings, $layout, $ownLines);
     }
 
     public function enter(Frame $frame, Frame $parent): void

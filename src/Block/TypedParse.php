@@ -34,9 +34,14 @@ final readonly class TypedParse
             && !str_contains($source, "\0") && mb_check_encoding($source, 'UTF-8');
     }
 
-    public function parse(string $source, bool $positions): ParseResult
+    /**
+     * @param string $source
+     * @param bool $positions
+     * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines Filled with the own lines of captioned blocks.
+     */
+    public function parse(string $source, bool $positions, ?OwnLines $ownLines = null): ParseResult
     {
-        return $this->run($source, $positions, null);
+        return $this->run($source, $positions, null, $ownLines);
     }
 
     /**
@@ -60,12 +65,12 @@ final readonly class TypedParse
         return new LayoutResult($parsed->tree, $layout, $parsed->diagnostics, $parsed->suppressedDiagnostics);
     }
 
-    private function run(string $source, bool $positions, ?LayoutFacts $layout): ParseResult
+    private function run(string $source, bool $positions, ?LayoutFacts $layout, ?OwnLines $ownLines = null): ParseResult
     {
         $gc = gc_enabled();
         gc_disable();
         try {
-            $sink = new TypedTreeSink($source, $positions, $this->options->headingIds, layout: $layout);
+            $sink = new TypedTreeSink($source, $positions, $this->options->headingIds, layout: $layout, ownLines: $ownLines);
             (new BlockParser($sink))->parse($source);
             $doc = $sink->root;
             assert($doc !== null);
