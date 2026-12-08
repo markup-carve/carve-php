@@ -104,7 +104,9 @@ final class TypedPositions
             $this->seek($end);
         }
 
-        return new Position($startLine + 1, $this->line + 1, $start - $startFrom + 1, $end - $this->lineFrom + 1, $start, $end, $this->file);
+        $endFrom = $this->lineFrom;
+
+        return new Position($startLine + 1, $this->line + 1, $start - $startFrom + 1, $end - $endFrom + 1, $start, $end, $this->file);
     }
 
     /**

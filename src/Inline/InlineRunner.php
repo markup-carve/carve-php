@@ -218,28 +218,6 @@ final class InlineRunner
     }
 
     /**
-     * The text of a one-span content that is a single run of plain text, starting at `$start`; null for any other
-     * content. Without abbreviations only: those expand inside plain words.
-     */
-    public static function plainValue(string $s, int $start, int $end): ?string
-    {
-        $length = max(0, $end - $start);
-        if (strcspn($s, Scanner::SPECIALS, $start, $length) !== $length) {
-            return null;
-        }
-        $value = substr($s, $start, $length);
-        $last = $value === '' ? ' ' : $value[-1];
-        if ($last === ' ' || $last === "\t") {
-            $value = Content::trimEnd($value);
-        }
-        if ($value === '' || strcspn($value, Tables::SMART_TRIGGERS) === strlen($value) || !Finisher::replaces($value)) {
-            return $value;
-        }
-
-        return null;
-    }
-
-    /**
      * The inline nodes of one content.
      *
      * @param string $s
@@ -269,8 +247,8 @@ final class InlineRunner
                 return [$single];
             }
         }
-        if (count($spans) === 2 && $ctx->abbreviations === []) {
-            $value = self::plainValue($s, $spans[0], $spans[1]);
+        if (count($spans) === 2) {
+            $value = $ctx->plainRun($s, $spans[0], $spans[1]);
             if ($value !== null) {
                 return $value === '' ? [] : [$ctx->text($value, $spans[0], $spans[0] + strlen($value))];
             }

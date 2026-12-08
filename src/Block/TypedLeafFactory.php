@@ -583,8 +583,6 @@ final class TypedLeafFactory
      *
      * @param \MarkupCarve\Carve\Block\Frame $frame
      * @param list<\MarkupCarve\Carve\Ast\Node> $children
-     *
-     * @throws \LogicException
      */
     private function listNode(Frame $frame, array $children): ListNode
     {

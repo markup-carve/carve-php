@@ -239,13 +239,10 @@ final class TypedInlineFactory
      */
     public function plainText(array $spans, int $mode): ?array
     {
-        if (
-            count($spans) !== 2 || ($mode & Scanner::CELL) !== 0 || $this->repair !== null
-            || $this->context->abbreviations !== []
-        ) {
+        if (count($spans) !== 2 || ($mode & Scanner::CELL) !== 0 || $this->repair !== null) {
             return null;
         }
-        $value = InlineRunner::plainValue($this->source, $spans[0], $spans[1]);
+        $value = $this->context->plainRun($this->source, $spans[0], $spans[1]);
         if ($value === null) {
             return null;
         }

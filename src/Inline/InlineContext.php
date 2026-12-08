@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -76,6 +77,31 @@ final class InlineContext
         $node->end = $end;
 
         return $node;
+    }
+
+    /**
+     * The text of a one-span content that is a single run of plain text, starting at `$start`; null for any other
+     * content, and always without abbreviations, which expand inside plain words.
+     */
+    public function plainRun(string $s, int $start, int $end): ?string
+    {
+        if ($this->abbreviations !== []) {
+            return null;
+        }
+        $length = max(0, $end - $start);
+        if (strcspn($s, Scanner::SPECIALS, $start, $length) !== $length) {
+            return null;
+        }
+        $value = substr($s, $start, $length);
+        $last = $value === '' ? ' ' : $value[-1];
+        if ($last === ' ' || $last === "\t") {
+            $value = Content::trimEnd($value);
+        }
+        if ($value === '' || strcspn($value, Tables::SMART_TRIGGERS) === strlen($value) || !Finisher::replaces($value)) {
+            return $value;
+        }
+
+        return null;
     }
 
     public function text(string $value, int $start, int $end): Node
