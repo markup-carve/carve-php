@@ -518,6 +518,46 @@ final class TypedHtmlRenderer
     }
 
     /**
+     * The blocks of a container that write something. Under a profile a degraded block that writes nothing is reported
+     * when it is found, ahead of its earlier siblings, so its report is held until a loss of a later node is logged
+     * (HtmlRenderer::visibleOf()).
+     *
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $nodes
+     *
+     * @return array<\MarkupCarve\Carve\Ast\BlockContent>
+     */
+    public function visibleOf(array $nodes): array
+    {
+        $out = [];
+        $profile = $this->inline->profile;
+        foreach ($nodes as $node) {
+            if ($this->visible($node)) {
+                $out[] = $node;
+            } elseif ($this->log->tracking && $profile?->degrades($node) === true) {
+                $this->holdSilent($profile, $node);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function holdSilent(TypedProfile $profile, BlockContent $node): void
+    {
+        $pos = property_exists($node, 'pos') ? $node->pos : null;
+        if (!$pos instanceof Position) {
+            throw new UnsupportedNode();
+        }
+        $count = $this->log->count();
+        $this->log->holding = true;
+        $profile->reportSilent($node, $this->log);
+        $this->log->holding = false;
+        $this->log->holdTyped($count, $pos);
+    }
+
+    /**
      * C2-H-019, C2-H-070: a link definition or a comment writes nothing at its place, nor does a paragraph of only
      * comments once the breaks C2-H-069 drops are left out.
      */
@@ -627,7 +667,7 @@ final class TypedHtmlRenderer
     public function quote(BlockQuote $node, int $depth): string
     {
         $open = '<blockquote' . $this->attrs($node->attrs, $node->lang, $node->dir, line: $this->line($node->pos)) . '>';
-        $visible = array_values(array_filter($this->expanded($node->children), $this->visible(...)));
+        $visible = $this->visibleOf($this->expanded($node->children));
         // C2-N-077: a degraded include is reported as degraded, not as an unresolved directive.
         $degraded = count($visible) === 1 && $this->degrade?->degrades($visible[0]) === true;
         if (count($visible) === 1 && !($degraded && $visible[0] instanceof IncludeNode) && $this->leadParagraph($visible[0])) {
@@ -693,7 +733,7 @@ final class TypedHtmlRenderer
         $open = $item->task === null
             ? $this->pad($depth) . '<li' . $this->attrs($item->attrs, $item->lang, $item->dir, line: $this->line($item->pos)) . '>'
             : $this->pad($depth) . $this->tasks->open($item, $item->task->mark->value, $ordered);
-        $rest = array_values(array_filter($this->expanded($item->children), $this->visible(...)));
+        $rest = $this->visibleOf($this->expanded($item->children));
         if ($rest === []) {
             return $open . '</li>';
         }

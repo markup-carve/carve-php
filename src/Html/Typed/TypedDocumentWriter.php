@@ -66,6 +66,7 @@ final class TypedDocumentWriter
         if ($section !== null) {
             $out[] = $section;
         }
+        $this->log->releaseAll();
 
         return implode("\n", $out);
     }

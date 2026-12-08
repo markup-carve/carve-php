@@ -551,7 +551,9 @@ final class TypedInlineRenderer
         if ($this->linkDepth > 0) {
             return $text;
         }
-        if ($this->profile?->writesAsText($node->href, $this->o, $this->spans->strict) === true) {
+        if ($this->profile?->writesAsText($node->href, $this->o) === true) {
+            $this->destination($node->href, $node, 'href');
+
             return $text;
         }
         $href = $this->destination($node->href, $node, 'href');
@@ -675,7 +677,9 @@ final class TypedInlineRenderer
         if ($this->linkDepth > 0) {
             return $this->inlines($node->children, true);
         }
-        if ($this->profile?->writesAsText($href, $this->o, $this->spans->strict) === true) {
+        if ($this->profile?->writesAsText($href, $this->o) === true) {
+            $this->destination($href, $node, 'href');
+
             return Escape::text($this->profile->text($node, $this->plain));
         }
         $href = $this->destination($href, $node, 'href');
