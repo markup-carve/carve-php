@@ -42,5 +42,8 @@ An unknown name, or options for an extension the list does not name, is a usage 
 line based on the heading's authored text and updates direct links and cross-references to the old id. It leaves the
 heading alone when the new id is taken, another heading's id could shift, or a reference cannot be safely rewritten.
 
-Exit codes: `0` done; `1` a lint finding, a file that `fmt --check` would change, or a write loss; `2` a usage or
-input error. `import` reports the `lang` or `dir` of a whole HTML page as a write loss, but still writes the source.
+Exit codes: `0` done; `1` a lint finding, a file that `fmt --check` would change, or a write loss of `fmt`; `2` a
+usage or input error. `import` never fails on a loss by default: it writes the nearest source, prints each loss
+(`field-unspellable`, `structure-unspellable`, `image-alt-unknown` and the importer's own) on standard error and exits
+`0`. Only a `writer-refused` loss, a block group the writer stopped, fails the file with `carve[writer-refused]` and
+status `1`. Pass `--strict-losses` to fail on any loss with `carve[render-loss]` (C2-T-034).

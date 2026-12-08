@@ -59,6 +59,10 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
     (`$node->id`, `withId()`, `nodeId()`), no longer `data["carve.identity"]`. `decodeTree()` and `validateTree()`
     refuse a 2.x tree and any `carve.identity` declaration; run stored trees through `migrateTree()` or
     `carve migrate-ast` once. Supply ids as `id`; `write()` and `render()` ignore them.
+15. **`carve import` exit status.** A `field-unspellable` or `structure-unspellable` loss no longer fails the file:
+    `carve import` writes the nearest source, prints the loss on standard error and exits 0. Only a `writer-refused`
+    loss still fails. A pipeline that must fail on any loss passes `--strict-losses` (C2-T-034). `importDocument()`
+    and `importHtml()` are unchanged.
 
 ## New
 
