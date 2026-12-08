@@ -1,0 +1,34 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class ListSpacingPort7475Test extends TestCase
+{
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function djot(): array
+    {
+        return [
+            'carve#7475' => ["- - ***\n\n    - li\n\n- - n\n", "***\n\n- li\n- - n\n"],
+            'carve#7602' => ["- a\n\n- - s\n", "- a\n- - s\n"],
+            'indented first item' => ["  - li\n\n- - n\n", "- li\n- - n\n"],
+            'indented first item, later sibling' => [" - li\n\n- * n\n\n- z\n", "- li\n- - n\n- z\n"],
+            'indented first item, paragraph sibling stays loose' => ["  - li\n\n- n\n", "- li\n\n- n\n"],
+            'thematic break item is not a nested list' => ["+ - ***\n\n+ li\n+ - n\n", "- ***\n\n- li\n\n- - n\n"],
+        ];
+    }
+
+    #[DataProvider('djot')]
+    public function testDjotListSpacing(string $input, string $expected): void
+    {
+        self::assertSame($expected, Carve::importDocument($input, ['from' => 'djot'])->source);
+    }
+
+}
