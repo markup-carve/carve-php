@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Block;
 
 use LogicException;
 use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Ast\Enum\DocumentStage;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Document;
@@ -353,7 +354,7 @@ final class TypedTreeSink implements Sink
             AstVersion::CURRENT,
             strlen($this->source),
             stages: $this->includeResolverConfigured
-                ? ['includeExpansion', ...Resolver::STAGES] : Resolver::STAGES,
+                ? [DocumentStage::IncludeExpansion, ...Resolver::DOCUMENT_STAGES] : Resolver::DOCUMENT_STAGES,
         );
         $this->root = $root;
         // The document frame and its builder point at each other; left in place, the cycle holds every closed

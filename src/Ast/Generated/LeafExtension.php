@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Ast\Generated;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\BlockNode;
+use MarkupCarve\Carve\Ast\Enum\Dir;
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -87,7 +89,7 @@ final readonly class LeafExtension extends BlockNode implements Attributed
 
     public ?Metadata $metadata;
 
-    public ?string $dir;
+    public ?Dir $dir;
 
     public ?string $lang;
 
@@ -102,7 +104,7 @@ final readonly class LeafExtension extends BlockNode implements Attributed
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
      * @param string|null $id
      * @param string|null $lang
-     * @param string|null $dir
+     * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      *
      * @throws \InvalidArgumentException
@@ -115,7 +117,7 @@ final readonly class LeafExtension extends BlockNode implements Attributed
         ?Position $pos = null,
         ?array $segments = null,
         ?Metadata $metadata = null,
-        ?string $dir = null,
+        ?Dir $dir = null,
         ?string $lang = null,
         ?string $id = null,
     ) {
@@ -134,7 +136,7 @@ final readonly class LeafExtension extends BlockNode implements Attributed
         foreach ($children as $item) {
             if (
                 !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
-                || ($item instanceof SnippetUse && $item->mode === 'block')
+                || ($item instanceof SnippetUse && $item->mode === SnippetMode::Block)
             ) {
                 ListValidator::elements([$item], InlineContent::class, [
                     NodeType::Abbreviation,
@@ -174,7 +176,7 @@ final readonly class LeafExtension extends BlockNode implements Attributed
                     NodeType::Text,
                     NodeType::Underline,
                     NodeType::Xref,
-                ], 'block');
+                ], SnippetMode::Block);
             }
         }
         $this->children = $children;
@@ -189,15 +191,6 @@ final readonly class LeafExtension extends BlockNode implements Attributed
         }
         $this->segments = $segments;
         $this->metadata = $metadata;
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
         $this->dir = $dir;
         $this->lang = $lang;
         if ($id !== null && $id === '') {
@@ -209,11 +202,6 @@ final readonly class LeafExtension extends BlockNode implements Attributed
     public function type(): NodeType
     {
         return NodeType::LeafExtension;
-    }
-
-    public function nodeId(): ?string
-    {
-        return $this->id;
     }
 
     public function attributes(): ?Attributes
@@ -344,7 +332,7 @@ final readonly class LeafExtension extends BlockNode implements Attributed
         );
     }
 
-    public function withDir(?string $dir): self
+    public function withDir(?Dir $dir): self
     {
         return new self(
             name: $this->name,

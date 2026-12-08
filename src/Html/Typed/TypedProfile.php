@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
@@ -278,7 +279,7 @@ final class TypedProfile
         if ($node instanceof InlineContent && !$node instanceof Comment) {
             return $tooDeep ? null : true;
         }
-        if ($node instanceof Paragraph && $node->role === 'image' && !$this->allowsInlineType(NodeType::Image->value)) {
+        if ($node instanceof Paragraph && $node->role === ParagraphRole::Image && !$this->allowsInlineType(NodeType::Image->value)) {
             return null;
         }
         if (!$tooDeep && $this->allowsBlockType($this->blockType($node))) {

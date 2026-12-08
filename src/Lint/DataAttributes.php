@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\TableBody;
@@ -421,7 +422,7 @@ final class DataAttributes
         [$align, $valign] = $table !== null ? self::overlaps($table) : ['', ''];
 
         return (object)[
-            'type' => $node instanceof Comment && $node->form === 'block' ? 'comment_block' : $type,
+            'type' => $node instanceof Comment && $node->form === CommentForm::Block ? 'comment_block' : $type,
             'start' => $start,
             'end' => $end,
             'opener_start' => $opener,

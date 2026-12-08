@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/ApiGenerator.php';
+require_once __DIR__ . '/ApiEnumGenerator.php';
 require_once __DIR__ . '/ApiRelations.php';
 require_once __DIR__ . '/ApiMapGenerator.php';
 require_once __DIR__ . '/ApiDataGenerator.php';
@@ -40,7 +41,7 @@ foreach ($scratchFiles as $file => $scratchFile) {
 }
 $check = in_array('--check', $argv, true);
 $unexpected = [];
-foreach ([$root . '/src/Ast/Generated', $root . '/src/Ast/Value'] as $directory) {
+foreach ([$root . '/src/Ast/Generated', $root . '/src/Ast/Value', $root . '/src/Ast/Enum'] as $directory) {
     foreach (glob($directory . '/*.php') ?: [] as $file) {
         if (!isset($files[$file])) {
             $unexpected[] = $file;

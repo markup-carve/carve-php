@@ -46,7 +46,7 @@ final class TypedMarkdownTables
         $align = [];
         for ($at = 0; $at < $width; $at++) {
             $column = $node->columns[$at] ?? null;
-            $align[] = self::ALIGN_ROW[$column->resolvedAlign ?? $column->align ?? $fallback[$at] ?? ''] ?? '---';
+            $align[] = self::ALIGN_ROW[$column->resolvedAlign->value ?? $column->align->value ?? $fallback[$at] ?? ''] ?? '---';
         }
         $out = $this->row($header ?? [], $width) . "\n| " . implode(' | ', $align) . " |\n";
         foreach ($rows as $row) {
@@ -166,7 +166,7 @@ final class TypedMarkdownTables
         $aligns = [];
         foreach ($this->tableRows($node) as $row) {
             foreach ($row->children as $at => $cell) {
-                $aligns[$at] ??= $cell instanceof TableCell ? $cell->align : null;
+                $aligns[$at] ??= $cell instanceof TableCell ? $cell->align?->value : null;
             }
         }
 

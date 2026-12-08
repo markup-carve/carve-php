@@ -59,7 +59,7 @@ final class ReadonlyRenderView
 
         // A tree is resolved again: its view has the stages of the resolution alone.
         return $this->tooLong($origin->source, $opts)
-            ? null : $this->json($input->withStages(Resolver::STAGES), $opts, $origin->source, $origin->snippets);
+            ? null : $this->json($input->withStages(Resolver::DOCUMENT_STAGES), $opts, $origin->source, $origin->snippets);
     }
 
     /**

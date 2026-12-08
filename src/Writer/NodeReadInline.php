@@ -73,7 +73,7 @@ trait NodeReadInline
         if ($node instanceof Node) {
             $source = $node instanceof InlineExtension ? $node->source : null;
 
-            return $source !== null && $source->form === 'inline' ? ':' . $source->name . '[' . $source->body . ']' : null;
+            return $source !== null ? ':' . $source->name . '[' . $source->body . ']' : null;
         }
         $source = $node['source'] ?? null;
         if (!is_array($source) || ($source['form'] ?? null) !== 'inline') {

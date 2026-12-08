@@ -149,11 +149,11 @@ final class TypedPlainText
         if ($this->quotes === null) {
             return $node->glyph;
         }
-        $own = Tables::SMART_GLYPHS[$node->kind] ?? null;
+        $own = Tables::SMART_GLYPHS[$node->kind->value] ?? null;
         if ($node->glyph !== $own) {
             return $node->glyph;
         }
-        $at = self::QUOTE_AT[$node->kind] ?? null;
+        $at = self::QUOTE_AT[$node->kind->value] ?? null;
 
         return $at === null ? $node->glyph : $this->quotes[$at];
     }

@@ -45,7 +45,7 @@ final readonly class NodeSlots
     public function assertInline(): void
     {
         foreach ($this->items as $nodes) {
-            ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, self::INLINE_TYPES, 'block');
+            ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, self::INLINE_TYPES, \MarkupCarve\Carve\Ast\Enum\SnippetMode::Block);
         }
     }
 
@@ -60,9 +60,9 @@ final readonly class NodeSlots
     {
         foreach ($this->items as $name => $nodes) {
             if ($name === 'title') {
-                ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, self::TAB_TITLE_TYPES, 'block');
+                ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, self::TAB_TITLE_TYPES, \MarkupCarve\Carve\Ast\Enum\SnippetMode::Block);
             } else {
-                ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, self::TAB_BODY_TYPES, 'inline');
+                ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, self::TAB_BODY_TYPES, \MarkupCarve\Carve\Ast\Enum\SnippetMode::Inline);
             }
         }
     }

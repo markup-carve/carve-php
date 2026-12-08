@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Ast\Generated;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
+use MarkupCarve\Carve\Ast\Enum\Dir;
+use MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind;
 use MarkupCarve\Carve\Ast\InlineNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -22,7 +24,7 @@ use MarkupCarve\Carve\Ast\Value\Position;
  */
 final readonly class SmartPunctuation extends InlineNode implements Attributed
 {
-    public string $kind;
+    public SmartPunctuationKind $kind;
 
     public string $source;
 
@@ -41,14 +43,14 @@ final readonly class SmartPunctuation extends InlineNode implements Attributed
 
     public ?Metadata $metadata;
 
-    public ?string $dir;
+    public ?Dir $dir;
 
     public ?string $lang;
 
     public ?string $id;
 
     /**
-     * @param string $kind
+     * @param \MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind $kind
      * @param string $source
      * @param string $glyph
      * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
@@ -57,13 +59,13 @@ final readonly class SmartPunctuation extends InlineNode implements Attributed
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
      * @param string|null $id
      * @param string|null $lang
-     * @param string|null $dir
+     * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      *
      * @throws \InvalidArgumentException
      */
     public function __construct(
-        string $kind,
+        SmartPunctuationKind $kind,
         string $source,
         string $glyph,
         ?Attributes $attrs = null,
@@ -71,35 +73,10 @@ final readonly class SmartPunctuation extends InlineNode implements Attributed
         ?Position $pos = null,
         ?array $segments = null,
         ?Metadata $metadata = null,
-        ?string $dir = null,
+        ?Dir $dir = null,
         ?string $lang = null,
         ?string $id = null,
     ) {
-        if (
-            !in_array($kind, [
-                0 => 'not_equal',
-                1 => 'trademark',
-                2 => 'plus_minus',
-                3 => 'rightwards_arrow',
-                4 => 'ellipsis',
-                5 => 'leftwards_arrow',
-                6 => 'left_right_arrow',
-                7 => 'less_than_or_equal',
-                8 => 'leftwards_double_arrow',
-                9 => 'left_right_double_arrow',
-                10 => 'rightwards_double_arrow',
-                11 => 'greater_than_or_equal',
-                12 => 'left_double_quote',
-                13 => 'left_single_quote',
-                14 => 'right_double_quote',
-                15 => 'right_single_quote',
-                16 => 'apostrophe',
-                17 => 'em_dash',
-                18 => 'en_dash',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid kind');
-        }
         $this->kind = $kind;
         $this->source = $source;
         $this->glyph = $glyph;
@@ -114,15 +91,6 @@ final readonly class SmartPunctuation extends InlineNode implements Attributed
         }
         $this->segments = $segments;
         $this->metadata = $metadata;
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
         $this->dir = $dir;
         $this->lang = $lang;
         if ($id !== null && $id === '') {
@@ -136,11 +104,6 @@ final readonly class SmartPunctuation extends InlineNode implements Attributed
         return NodeType::SmartPunctuation;
     }
 
-    public function nodeId(): ?string
-    {
-        return $this->id;
-    }
-
     public function attributes(): ?Attributes
     {
         return $this->attrs;
@@ -151,7 +114,7 @@ final readonly class SmartPunctuation extends InlineNode implements Attributed
         return $this->data;
     }
 
-    public function withKind(string $kind): self
+    public function withKind(SmartPunctuationKind $kind): self
     {
         return new self(
             kind: $kind,
@@ -290,7 +253,7 @@ final readonly class SmartPunctuation extends InlineNode implements Attributed
         );
     }
 
-    public function withDir(?string $dir): self
+    public function withDir(?Dir $dir): self
     {
         return new self(
             kind: $this->kind,

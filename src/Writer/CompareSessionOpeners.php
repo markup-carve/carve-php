@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind;
 use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node;
@@ -78,7 +79,8 @@ trait CompareSessionOpeners
         // hyphen run before its second hyphen.
         return match ($type) {
             NodeType::InlineFootnote, NodeType::Image, NodeType::LiteralInline => 1,
-            NodeType::SmartPunctuation => (int)($node instanceof SmartPunctuation && in_array($node->kind, ['en_dash', 'em_dash'], true)),
+            NodeType::SmartPunctuation => (int)($node instanceof SmartPunctuation
+                && in_array($node->kind, [SmartPunctuationKind::EnDash, SmartPunctuationKind::EmDash], true)),
             NodeType::Math => $node instanceof Math && $node->display ? 2 : 1,
             default => 0,
         };

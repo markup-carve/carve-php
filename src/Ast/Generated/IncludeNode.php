@@ -8,6 +8,8 @@ use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\BlockNode;
+use MarkupCarve\Carve\Ast\Enum\Dir;
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\IncludeNodeOptions;
@@ -90,7 +92,7 @@ final readonly class IncludeNode extends BlockNode implements Attributed
 
     public ?Metadata $metadata;
 
-    public ?string $dir;
+    public ?Dir $dir;
 
     public ?string $lang;
 
@@ -110,7 +112,7 @@ final readonly class IncludeNode extends BlockNode implements Attributed
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
      * @param string|null $id
      * @param string|null $lang
-     * @param string|null $dir
+     * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      *
      * @throws \InvalidArgumentException
@@ -128,7 +130,7 @@ final readonly class IncludeNode extends BlockNode implements Attributed
         ?Position $pos = null,
         ?array $segments = null,
         ?Metadata $metadata = null,
-        ?string $dir = null,
+        ?Dir $dir = null,
         ?string $lang = null,
         ?string $id = null,
     ) {
@@ -153,7 +155,7 @@ final readonly class IncludeNode extends BlockNode implements Attributed
             foreach ($children as $item) {
                 if (
                     !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
-                    || ($item instanceof SnippetUse && $item->mode === 'inline')
+                    || ($item instanceof SnippetUse && $item->mode === SnippetMode::Inline)
                 ) {
                     ListValidator::elements([$item], BlockContent::class, [
                         NodeType::Frontmatter,
@@ -182,7 +184,7 @@ final readonly class IncludeNode extends BlockNode implements Attributed
                         NodeType::AbbreviationDef,
                         NodeType::SnippetDefinition,
                         NodeType::CitationDefinition,
-                    ], 'inline');
+                    ], SnippetMode::Inline);
                 }
             }
         }
@@ -193,7 +195,7 @@ final readonly class IncludeNode extends BlockNode implements Attributed
         $this->pos = $pos;
         $this->segments = $this->validateSegments($segments);
         $this->metadata = $metadata;
-        $this->dir = $this->validateDir($dir);
+        $this->dir = $dir;
         $this->lang = $lang;
         $this->id = $this->validateId($id);
         $this->validateRelations();
@@ -212,11 +214,6 @@ final readonly class IncludeNode extends BlockNode implements Attributed
     public function type(): NodeType
     {
         return NodeType::IncludeNode;
-    }
-
-    public function nodeId(): ?string
-    {
-        return $this->id;
     }
 
     public function attributes(): ?Attributes
@@ -490,7 +487,7 @@ final readonly class IncludeNode extends BlockNode implements Attributed
         );
     }
 
-    public function withDir(?string $dir): self
+    public function withDir(?Dir $dir): self
     {
         return new self(
             path: $this->path,
@@ -581,21 +578,6 @@ final readonly class IncludeNode extends BlockNode implements Attributed
         }
 
         return $segments;
-    }
-
-    private function validateDir(?string $dir): ?string
-    {
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
-
-        return $dir;
     }
 
     private function validateId(?string $id): ?string

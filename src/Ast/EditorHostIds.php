@@ -69,7 +69,7 @@ final class EditorHostIds
     public static function holds(EditorTreeMap $map): bool
     {
         foreach ($map->nodes as $node) {
-            if ($node->nodeId() !== null) {
+            if ($node->id !== null) {
                 return true;
             }
         }
@@ -145,7 +145,7 @@ final class EditorHostIds
         if ($old === null || $next === null || $old->type() !== $next->type()) {
             return;
         }
-        $host = $old->nodeId();
+        $host = $old->id;
         if ($host !== null) {
             $this->hosts[$path] = $host;
         }
@@ -170,7 +170,7 @@ final class EditorHostIds
             }
             $matched = $this->matchedColumnDestinations($oldTable, $oldPath, $newPath);
             foreach ($oldTable->columns as $column => $value) {
-                $host = $value->nodeId();
+                $host = $value->id;
                 if ($host === null) {
                     continue;
                 }

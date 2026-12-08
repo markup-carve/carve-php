@@ -11,3 +11,8 @@ parameters:
 				- unset.readOnlyProperty
 				- property.readOnlyAssignNotInConstructor
 			path: src/Import/ImportResult.php
+		# carve-php#6880: the base node declares `id` for code that holds any node; every generated node redeclares it and
+		# sets it in its constructor, which PHPStan does not follow into the base class.
+		-
+			identifier: property.uninitializedReadonly
+			path: src/Ast/Node.php

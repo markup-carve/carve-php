@@ -6,6 +6,12 @@ namespace MarkupCarve\Carve\Ast\Generated;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
+use MarkupCarve\Carve\Ast\Enum\Dir;
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
+use MarkupCarve\Carve\Ast\Enum\TableAlign;
+use MarkupCarve\Carve\Ast\Enum\TableCellScope;
+use MarkupCarve\Carve\Ast\Enum\TableCellSpan;
+use MarkupCarve\Carve\Ast\Enum\TableVerticalAlign;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -57,15 +63,15 @@ final readonly class TableCell extends Node implements Attributed
 
     public bool $header;
 
-    public ?string $span;
+    public ?TableCellSpan $span;
 
     public ?int $colspan;
 
     public ?int $rowspan;
 
-    public ?string $align;
+    public ?TableAlign $align;
 
-    public ?string $valign;
+    public ?TableVerticalAlign $valign;
 
     public ?Attributes $attrs;
 
@@ -80,11 +86,11 @@ final readonly class TableCell extends Node implements Attributed
 
     public ?Metadata $metadata;
 
-    public ?string $dir;
+    public ?Dir $dir;
 
     public ?string $lang;
 
-    public ?string $scope;
+    public ?TableCellScope $scope;
 
     /**
      * @var list<string>|null
@@ -98,16 +104,16 @@ final readonly class TableCell extends Node implements Attributed
      * @param \MarkupCarve\Carve\Ast\Value\Position|null $pos
      * @param \MarkupCarve\Carve\Ast\Value\NodeData|null $data
      * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
-     * @param string|null $valign
-     * @param string|null $align
+     * @param \MarkupCarve\Carve\Ast\Enum\TableVerticalAlign|null $valign
+     * @param \MarkupCarve\Carve\Ast\Enum\TableAlign|null $align
      * @param int|null $rowspan
      * @param int|null $colspan
-     * @param string|null $span
+     * @param \MarkupCarve\Carve\Ast\Enum\TableCellSpan|null $span
      * @param bool $header
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
-     * @param string|null $scope
+     * @param \MarkupCarve\Carve\Ast\Enum\TableCellScope|null $scope
      * @param string|null $lang
-     * @param string|null $dir
+     * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      * @param array<int, string>|null $headerIds
      * @param string|null $id
@@ -117,19 +123,19 @@ final readonly class TableCell extends Node implements Attributed
     public function __construct(
         array $children,
         bool $header,
-        ?string $span = null,
+        ?TableCellSpan $span = null,
         ?int $colspan = null,
         ?int $rowspan = null,
-        ?string $align = null,
-        ?string $valign = null,
+        ?TableAlign $align = null,
+        ?TableVerticalAlign $valign = null,
         ?Attributes $attrs = null,
         ?NodeData $data = null,
         ?Position $pos = null,
         ?array $segments = null,
         ?Metadata $metadata = null,
-        ?string $dir = null,
+        ?Dir $dir = null,
         ?string $lang = null,
-        ?string $scope = null,
+        ?TableCellScope $scope = null,
         ?array $headerIds = null,
         ?string $id = null,
     ) {
@@ -139,7 +145,7 @@ final readonly class TableCell extends Node implements Attributed
         foreach ($children as $item) {
             if (
                 !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
-                || ($item instanceof SnippetUse && $item->mode === 'inline')
+                || ($item instanceof SnippetUse && $item->mode === SnippetMode::Inline)
             ) {
                 ListValidator::elements([$item], Node::class, [
                     NodeType::Admonition,
@@ -163,19 +169,11 @@ final readonly class TableCell extends Node implements Attributed
                     NodeType::Table,
                     NodeType::ThematicBreak,
                     NodeType::CellParagraph,
-                ], 'inline');
+                ], SnippetMode::Inline);
             }
         }
         $this->children = $children;
         $this->header = $header;
-        if (
-            $span !== null && !in_array($span, [
-                0 => 'rowspan',
-                1 => 'colspan',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid span');
-        }
         $this->span = $span;
         if ($colspan !== null && $colspan < 1) {
             throw new InvalidArgumentException('Invalid colspan');
@@ -185,25 +183,22 @@ final readonly class TableCell extends Node implements Attributed
             throw new InvalidArgumentException('Invalid rowspan');
         }
         $this->rowspan = $rowspan;
-        if (
-            $align !== null && !in_array($align, [
-                0 => 'left',
-                1 => 'right',
-                2 => 'center',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid align');
-        }
         $this->align = $align;
-        $this->valign = $this->validateValign($valign);
+        $this->valign = $valign;
         $this->attrs = $attrs;
         $this->data = $data;
         $this->pos = $pos;
-        $this->segments = $this->validateSegments($segments);
+        if ($segments !== null && !array_is_list($segments)) {
+            throw new InvalidArgumentException('Invalid segments');
+        }
+        if ($segments !== null) {
+            ListValidator::elements($segments, Position::class);
+        }
+        $this->segments = $segments;
         $this->metadata = $metadata;
-        $this->dir = $this->validateDir($dir);
+        $this->dir = $dir;
         $this->lang = $lang;
-        $this->scope = $this->validateScope($scope);
+        $this->scope = $scope;
         $this->headerIds = $this->validateHeaderIds($headerIds);
         $this->id = $this->validateId($id);
     }
@@ -211,11 +206,6 @@ final readonly class TableCell extends Node implements Attributed
     public function type(): NodeType
     {
         return NodeType::TableCell;
-    }
-
-    public function nodeId(): ?string
-    {
-        return $this->id;
     }
 
     public function attributes(): ?Attributes
@@ -277,7 +267,7 @@ final readonly class TableCell extends Node implements Attributed
         );
     }
 
-    public function withSpan(?string $span): self
+    public function withSpan(?TableCellSpan $span): self
     {
         return new self(
             children: $this->children,
@@ -346,7 +336,7 @@ final readonly class TableCell extends Node implements Attributed
         );
     }
 
-    public function withAlign(?string $align): self
+    public function withAlign(?TableAlign $align): self
     {
         return new self(
             children: $this->children,
@@ -369,7 +359,7 @@ final readonly class TableCell extends Node implements Attributed
         );
     }
 
-    public function withValign(?string $valign): self
+    public function withValign(?TableVerticalAlign $valign): self
     {
         return new self(
             children: $this->children,
@@ -510,7 +500,7 @@ final readonly class TableCell extends Node implements Attributed
         );
     }
 
-    public function withDir(?string $dir): self
+    public function withDir(?Dir $dir): self
     {
         return new self(
             children: $this->children,
@@ -556,7 +546,7 @@ final readonly class TableCell extends Node implements Attributed
         );
     }
 
-    public function withScope(?string $scope): self
+    public function withScope(?TableCellScope $scope): self
     {
         return new self(
             children: $this->children,
@@ -637,72 +627,6 @@ final readonly class TableCell extends Node implements Attributed
         $children[$index] = $child;
 
         return $this->withChildren($children);
-    }
-
-    private function validateValign(?string $valign): ?string
-    {
-        if (
-            $valign !== null && !in_array($valign, [
-                0 => 'top',
-                1 => 'middle',
-                2 => 'bottom',
-                3 => 'baseline',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid valign');
-        }
-
-        return $valign;
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Value\Position>|null
-     */
-    private function validateSegments(?array $segments): ?array
-    {
-        if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
-        }
-        if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
-        }
-
-        return $segments;
-    }
-
-    private function validateDir(?string $dir): ?string
-    {
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
-
-        return $dir;
-    }
-
-    private function validateScope(?string $scope): ?string
-    {
-        if (
-            $scope !== null && !in_array($scope, [
-                0 => 'row',
-                1 => 'col',
-                2 => 'rowgroup',
-                3 => 'colgroup',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid scope');
-        }
-
-        return $scope;
     }
 
     /**

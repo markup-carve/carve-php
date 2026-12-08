@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
@@ -96,7 +97,7 @@ final class Tabs
             attrs: $claim->divAttrs($div->attrs),
             pos: $div->pos,
             source: new BlockExtensionSource(
-                $source['form'] ?? 'div',
+                BlockExtensionForm::from($source['form'] ?? 'div'),
                 $source['name'] ?? 'tab',
                 $source['body'] ?? '',
                 $source['title'] ?? null,

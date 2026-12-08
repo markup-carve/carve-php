@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension\View;
 
+use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
 use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\Generated\Autolink;
 use MarkupCarve\Carve\Ast\Generated\Document;
@@ -43,7 +44,7 @@ final readonly class LinkPolicyTransform implements ViewTransform
      */
     private function rewrite(Node $node): ?array
     {
-        if ($node instanceof Paragraph && $node->role === 'image') {
+        if ($node instanceof Paragraph && $node->role === ParagraphRole::Image) {
             return $this->blockImage($node);
         }
         if ($node instanceof Image) {

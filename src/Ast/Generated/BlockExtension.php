@@ -8,6 +8,9 @@ use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\BlockNode;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Enum\Dir;
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\BlockExtensionPayloadItem;
@@ -120,7 +123,7 @@ final readonly class BlockExtension extends BlockNode implements Attributed
 
     public ?Metadata $metadata;
 
-    public ?string $dir;
+    public ?Dir $dir;
 
     public ?string $lang;
 
@@ -144,7 +147,7 @@ final readonly class BlockExtension extends BlockNode implements Attributed
      * @param string|null $id
      * @param \MarkupCarve\Carve\Ast\Value\BlockExtensionSource|null $source
      * @param string|null $lang
-     * @param string|null $dir
+     * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      *
      * @throws \InvalidArgumentException
@@ -163,7 +166,7 @@ final readonly class BlockExtension extends BlockNode implements Attributed
         ?Position $pos = null,
         ?array $segments = null,
         ?Metadata $metadata = null,
-        ?string $dir = null,
+        ?Dir $dir = null,
         ?string $lang = null,
         ?BlockExtensionSource $source = null,
         ?string $id = null,
@@ -174,7 +177,7 @@ final readonly class BlockExtension extends BlockNode implements Attributed
         foreach ($children as $item) {
             if (
                 !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
-                || ($item instanceof SnippetUse && $item->mode === 'inline')
+                || ($item instanceof SnippetUse && $item->mode === SnippetMode::Inline)
             ) {
                 ListValidator::elements([$item], BlockContent::class, [
                     NodeType::Admonition,
@@ -197,7 +200,7 @@ final readonly class BlockExtension extends BlockNode implements Attributed
                     NodeType::SnippetUse,
                     NodeType::Table,
                     NodeType::ThematicBreak,
-                ], 'inline');
+                ], SnippetMode::Inline);
             }
         }
         $this->children = $children;
@@ -216,7 +219,7 @@ final readonly class BlockExtension extends BlockNode implements Attributed
         foreach ($fallback as $item) {
             if (
                 !isset(self::FALLBACK_CLASSES[get_debug_type($item)])
-                || ($item instanceof SnippetUse && $item->mode === 'inline')
+                || ($item instanceof SnippetUse && $item->mode === SnippetMode::Inline)
             ) {
                 ListValidator::elements([$item], BlockContent::class, [
                     NodeType::Admonition,
@@ -238,7 +241,7 @@ final readonly class BlockExtension extends BlockNode implements Attributed
                     NodeType::SnippetUse,
                     NodeType::Table,
                     NodeType::ThematicBreak,
-                ], 'inline');
+                ], SnippetMode::Inline);
             }
         }
         $this->fallback = $fallback;
@@ -255,7 +258,7 @@ final readonly class BlockExtension extends BlockNode implements Attributed
         $this->pos = $pos;
         $this->segments = $this->validateSegments($segments);
         $this->metadata = $metadata;
-        $this->dir = $this->validateDir($dir);
+        $this->dir = $dir;
         $this->lang = $lang;
         $this->source = $source;
         $this->id = $this->validateId($id);
@@ -278,7 +281,7 @@ final readonly class BlockExtension extends BlockNode implements Attributed
             }
             $slots = $this->slots->items;
             if ($this->name === 'carve.tabs') {
-                if ($this->source !== null && ($this->source->form !== 'div' || $this->source->name !== 'tabs')) {
+                if ($this->source !== null && ($this->source->form !== BlockExtensionForm::Div || $this->source->name !== 'tabs')) {
                     throw new InvalidArgumentException('Invalid tabs source');
                 }
                 if (array_keys($slots) !== ['tabs'] || $slots['tabs'] === []) {
@@ -290,7 +293,7 @@ final readonly class BlockExtension extends BlockNode implements Attributed
                     }
                 }
             } else {
-                if ($this->source !== null && ($this->source->form !== 'div' || $this->source->name !== 'tab')) {
+                if ($this->source !== null && ($this->source->form !== BlockExtensionForm::Div || $this->source->name !== 'tab')) {
                     throw new InvalidArgumentException('Invalid tab source');
                 }
                 if (!isset($slots['body']) || array_diff(array_keys($slots), ['body', 'title']) !== []) {
@@ -303,11 +306,6 @@ final readonly class BlockExtension extends BlockNode implements Attributed
     public function type(): NodeType
     {
         return NodeType::BlockExtension;
-    }
-
-    public function nodeId(): ?string
-    {
-        return $this->id;
     }
 
     public function attributes(): ?Attributes
@@ -634,7 +632,7 @@ final readonly class BlockExtension extends BlockNode implements Attributed
         );
     }
 
-    public function withDir(?string $dir): self
+    public function withDir(?Dir $dir): self
     {
         return new self(
             children: $this->children,
@@ -807,21 +805,6 @@ final readonly class BlockExtension extends BlockNode implements Attributed
         }
 
         return $segments;
-    }
-
-    private function validateDir(?string $dir): ?string
-    {
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
-
-        return $dir;
     }
 
     private function validateId(?string $id): ?string

@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
+use MarkupCarve\Carve\Ast\Enum\BulletChar;
+use MarkupCarve\Carve\Ast\Enum\OrderedDelimiter;
+use MarkupCarve\Carve\Ast\Enum\TaskMark;
+use MarkupCarve\Carve\Ast\Enum\ListSpacing;
+use MarkupCarve\Carve\Ast\Enum\OrderedStyle;
 use Closure;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
@@ -52,6 +57,7 @@ use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Export\BlockRun;
@@ -649,11 +655,9 @@ final class TypedMarkdownExport
     {
         $marker = $node->marker;
         if ($marker instanceof ListNodeMarkerOrdered) {
-            return $marker->delimiter === ')' ? ')' : '.';
+            return $marker->delimiter === OrderedDelimiter::Parenthesis ? ')' : '.';
         }
-        $char = $marker->char ?? null;
-
-        return $char === '*' || $char === '+' ? $char : '-';
+        return $marker instanceof ListNodeMarkerBullet && $marker->char === BulletChar::Asterisk ? '*' : '-';
     }
 
     private function alternateMark(string $mark): string
@@ -675,10 +679,10 @@ final class TypedMarkdownExport
     {
         $marker = $node->marker;
         $ordered = $marker instanceof ListNodeMarkerOrdered;
-        if ($ordered && $marker->style !== '1') {
-            $this->run->losses->record($node, 'list-style-dropped', 'Dropped the ordered list style "' . $marker->style . '" in Markdown');
+        if ($ordered && $marker->style !== OrderedStyle::Decimal) {
+            $this->run->losses->record($node, 'list-style-dropped', 'Dropped the ordered list style "' . $marker->style->value . '" in Markdown');
         }
-        $tight = $node->spacing === 'tight';
+        $tight = $node->spacing === ListSpacing::Tight;
         $counter = $ordered ? $marker->start ?? 1 : 1;
         $out = '';
         foreach ($node->children as $at => $item) {
@@ -691,7 +695,7 @@ final class TypedMarkdownExport
             $prefix = $ordered ? ($counter++) . $mark . ' ' : $mark . ' ';
             $pad = strlen($prefix);
             if ($item->task !== null) {
-                $prefix .= $item->task->mark === 'x' || $item->task->mark === 'X' ? '[x] ' : '[ ] ';
+                $prefix .= $item->task->mark === TaskMark::X ? '[x] ' : '[ ] ';
             }
             $out .= Markdown::withMarker($prefix, $this->itemContent($item->children, $tight), $pad);
         }

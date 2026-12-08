@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Ast\Value;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\Autolink;
 use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
@@ -181,7 +182,7 @@ final readonly class Metadata
             foreach ($title as $item) {
                 if (
                     !isset(self::TITLE_CLASSES[get_debug_type($item)])
-                    || ($item instanceof SnippetUse && $item->mode === 'block')
+                    || ($item instanceof SnippetUse && $item->mode === SnippetMode::Block)
                 ) {
                     ListValidator::elements([$item], InlineContent::class, [
                         NodeType::Abbreviation,
@@ -221,7 +222,7 @@ final readonly class Metadata
                         NodeType::Text,
                         NodeType::Underline,
                         NodeType::Xref,
-                    ], 'block');
+                    ], SnippetMode::Block);
                 }
             }
         }
@@ -233,7 +234,7 @@ final readonly class Metadata
             foreach ($subtitle as $item) {
                 if (
                     !isset(self::SUBTITLE_CLASSES[get_debug_type($item)])
-                    || ($item instanceof SnippetUse && $item->mode === 'block')
+                    || ($item instanceof SnippetUse && $item->mode === SnippetMode::Block)
                 ) {
                     ListValidator::elements([$item], InlineContent::class, [
                         NodeType::Abbreviation,
@@ -273,7 +274,7 @@ final readonly class Metadata
                         NodeType::Text,
                         NodeType::Underline,
                         NodeType::Xref,
-                    ], 'block');
+                    ], SnippetMode::Block);
                 }
             }
         }

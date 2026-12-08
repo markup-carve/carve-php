@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Ast\Generated;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\BlockNode;
+use MarkupCarve\Carve\Ast\Enum\Dir;
+use MarkupCarve\Carve\Ast\Enum\ListSpacing;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -39,7 +41,7 @@ final readonly class ListNode extends BlockNode implements Attributed
 
     public ListNodeMarker $marker;
 
-    public string $spacing;
+    public ListSpacing $spacing;
 
     public ?Attributes $attrs;
 
@@ -54,7 +56,7 @@ final readonly class ListNode extends BlockNode implements Attributed
 
     public ?Metadata $metadata;
 
-    public ?string $dir;
+    public ?Dir $dir;
 
     public ?string $lang;
 
@@ -65,12 +67,12 @@ final readonly class ListNode extends BlockNode implements Attributed
      * @param \MarkupCarve\Carve\Ast\Value\Position|null $pos
      * @param \MarkupCarve\Carve\Ast\Value\NodeData|null $data
      * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
-     * @param string $spacing
+     * @param \MarkupCarve\Carve\Ast\Enum\ListSpacing $spacing
      * @param \MarkupCarve\Carve\Ast\Value\ListNodeMarker $marker
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
      * @param string|null $id
      * @param string|null $lang
-     * @param string|null $dir
+     * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      *
      * @throws \InvalidArgumentException
@@ -78,13 +80,13 @@ final readonly class ListNode extends BlockNode implements Attributed
     public function __construct(
         array $children,
         ListNodeMarker $marker,
-        string $spacing,
+        ListSpacing $spacing,
         ?Attributes $attrs = null,
         ?NodeData $data = null,
         ?Position $pos = null,
         ?array $segments = null,
         ?Metadata $metadata = null,
-        ?string $dir = null,
+        ?Dir $dir = null,
         ?string $lang = null,
         ?string $id = null,
     ) {
@@ -100,14 +102,6 @@ final readonly class ListNode extends BlockNode implements Attributed
         }
         $this->children = $children;
         $this->marker = $marker;
-        if (
-            !in_array($spacing, [
-                0 => 'tight',
-                1 => 'loose',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid spacing');
-        }
         $this->spacing = $spacing;
         $this->attrs = $attrs;
         $this->data = $data;
@@ -120,15 +114,6 @@ final readonly class ListNode extends BlockNode implements Attributed
         }
         $this->segments = $segments;
         $this->metadata = $metadata;
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
         $this->dir = $dir;
         $this->lang = $lang;
         if ($id !== null && $id === '') {
@@ -140,11 +125,6 @@ final readonly class ListNode extends BlockNode implements Attributed
     public function type(): NodeType
     {
         return NodeType::ListNode;
-    }
-
-    public function nodeId(): ?string
-    {
-        return $this->id;
     }
 
     public function attributes(): ?Attributes
@@ -194,7 +174,7 @@ final readonly class ListNode extends BlockNode implements Attributed
         );
     }
 
-    public function withSpacing(string $spacing): self
+    public function withSpacing(ListSpacing $spacing): self
     {
         return new self(
             children: $this->children,
@@ -299,7 +279,7 @@ final readonly class ListNode extends BlockNode implements Attributed
         );
     }
 
-    public function withDir(?string $dir): self
+    public function withDir(?Dir $dir): self
     {
         return new self(
             children: $this->children,

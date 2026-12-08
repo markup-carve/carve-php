@@ -8,6 +8,10 @@ use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\BlockNode;
+use MarkupCarve\Carve\Ast\Enum\Dir;
+use MarkupCarve\Carve\Ast\Enum\DirectiveKind;
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
+use MarkupCarve\Carve\Ast\Enum\TocTarget;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -99,7 +103,7 @@ final readonly class Directive extends BlockNode implements Attributed
      */
     public array $children;
 
-    public string $kind;
+    public DirectiveKind $kind;
 
     /**
      * @var list<\MarkupCarve\Carve\Ast\InlineContent>|null
@@ -108,7 +112,7 @@ final readonly class Directive extends BlockNode implements Attributed
 
     public ?string $groupLabel;
 
-    public ?string $tocTarget;
+    public ?TocTarget $tocTarget;
 
     public ?Attributes $attrs;
 
@@ -123,7 +127,7 @@ final readonly class Directive extends BlockNode implements Attributed
 
     public ?Metadata $metadata;
 
-    public ?string $dir;
+    public ?Dir $dir;
 
     public ?string $lang;
 
@@ -131,33 +135,33 @@ final readonly class Directive extends BlockNode implements Attributed
 
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\BlockContent> $children
-     * @param string $kind
+     * @param \MarkupCarve\Carve\Ast\Enum\DirectiveKind $kind
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent>|null $title
      * @param \MarkupCarve\Carve\Ast\Value\Position|null $pos
      * @param \MarkupCarve\Carve\Ast\Value\NodeData|null $data
      * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
-     * @param string|null $tocTarget
+     * @param \MarkupCarve\Carve\Ast\Enum\TocTarget|null $tocTarget
      * @param string|null $groupLabel
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
      * @param string|null $id
      * @param string|null $lang
-     * @param string|null $dir
+     * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      *
      * @throws \InvalidArgumentException
      */
     public function __construct(
         array $children,
-        string $kind,
+        DirectiveKind $kind,
         ?array $title = null,
         ?string $groupLabel = null,
-        ?string $tocTarget = null,
+        ?TocTarget $tocTarget = null,
         ?Attributes $attrs = null,
         ?NodeData $data = null,
         ?Position $pos = null,
         ?array $segments = null,
         ?Metadata $metadata = null,
-        ?string $dir = null,
+        ?Dir $dir = null,
         ?string $lang = null,
         ?string $id = null,
     ) {
@@ -167,7 +171,7 @@ final readonly class Directive extends BlockNode implements Attributed
         foreach ($children as $item) {
             if (
                 !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
-                || ($item instanceof SnippetUse && $item->mode === 'inline')
+                || ($item instanceof SnippetUse && $item->mode === SnippetMode::Inline)
             ) {
                 ListValidator::elements([$item], BlockContent::class, [
                     NodeType::Admonition,
@@ -190,22 +194,10 @@ final readonly class Directive extends BlockNode implements Attributed
                     NodeType::SnippetUse,
                     NodeType::Table,
                     NodeType::ThematicBreak,
-                ], 'inline');
+                ], SnippetMode::Inline);
             }
         }
         $this->children = $children;
-        if (
-            !in_array($kind, [
-                0 => 'bibliography',
-                1 => 'footnotes',
-                2 => 'glossary',
-                3 => 'index',
-                4 => 'references',
-                5 => 'toc',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid kind');
-        }
         $this->kind = $kind;
         if ($title !== null && !array_is_list($title)) {
             throw new InvalidArgumentException('Invalid title');
@@ -214,7 +206,7 @@ final readonly class Directive extends BlockNode implements Attributed
             foreach ($title as $item) {
                 if (
                     !isset(self::TITLE_CLASSES[get_debug_type($item)])
-                    || ($item instanceof SnippetUse && $item->mode === 'block')
+                    || ($item instanceof SnippetUse && $item->mode === SnippetMode::Block)
                 ) {
                     ListValidator::elements([$item], InlineContent::class, [
                         NodeType::Abbreviation,
@@ -254,19 +246,19 @@ final readonly class Directive extends BlockNode implements Attributed
                         NodeType::Text,
                         NodeType::Underline,
                         NodeType::Xref,
-                    ], 'block');
+                    ], SnippetMode::Block);
                 }
             }
         }
         $this->title = $title;
         $this->groupLabel = $groupLabel;
-        $this->tocTarget = $this->validateTocTarget($tocTarget);
+        $this->tocTarget = $tocTarget;
         $this->attrs = $attrs;
         $this->data = $data;
         $this->pos = $pos;
         $this->segments = $this->validateSegments($segments);
         $this->metadata = $metadata;
-        $this->dir = $this->validateDir($dir);
+        $this->dir = $dir;
         $this->lang = $lang;
         $this->id = $this->validateId($id);
     }
@@ -274,11 +266,6 @@ final readonly class Directive extends BlockNode implements Attributed
     public function type(): NodeType
     {
         return NodeType::Directive;
-    }
-
-    public function nodeId(): ?string
-    {
-        return $this->id;
     }
 
     public function attributes(): ?Attributes
@@ -313,7 +300,7 @@ final readonly class Directive extends BlockNode implements Attributed
         );
     }
 
-    public function withKind(string $kind): self
+    public function withKind(DirectiveKind $kind): self
     {
         return new self(
             children: $this->children,
@@ -373,7 +360,7 @@ final readonly class Directive extends BlockNode implements Attributed
         );
     }
 
-    public function withTocTarget(?string $tocTarget): self
+    public function withTocTarget(?TocTarget $tocTarget): self
     {
         return new self(
             children: $this->children,
@@ -490,7 +477,7 @@ final readonly class Directive extends BlockNode implements Attributed
         );
     }
 
-    public function withDir(?string $dir): self
+    public function withDir(?Dir $dir): self
     {
         return new self(
             children: $this->children,
@@ -558,22 +545,6 @@ final readonly class Directive extends BlockNode implements Attributed
         return $this->withChildren($children);
     }
 
-    private function validateTocTarget(?string $tocTarget): ?string
-    {
-        if (
-            $tocTarget !== null && !in_array($tocTarget, [
-                0 => 'headings',
-                1 => 'figures',
-                2 => 'tables',
-                3 => 'listings',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid tocTarget');
-        }
-
-        return $tocTarget;
-    }
-
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
      *
@@ -591,21 +562,6 @@ final readonly class Directive extends BlockNode implements Attributed
         }
 
         return $segments;
-    }
-
-    private function validateDir(?string $dir): ?string
-    {
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
-
-        return $dir;
     }
 
     private function validateId(?string $id): ?string

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
@@ -49,11 +50,6 @@ use WeakMap;
 final class TypedViewResolver
 {
     use TypedChildren;
-
-    /**
-     * @var string
-     */
-    private const SHORTCUT = 'shortcut';
 
     /**
      * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, int|string|\MarkupCarve\Carve\Html\Typed\TypedReference>
@@ -590,7 +586,7 @@ final class TypedViewResolver
 
             return;
         }
-        if ($node instanceof Image || $node->refForm === self::SHORTCUT || $this->headingKeys === []) {
+        if ($node instanceof Image || $node->refForm === RefForm::Shortcut || $this->headingKeys === []) {
             return;
         }
         $plain = $this->plainKeys[$key] ??= PlainText::withTextTypography(

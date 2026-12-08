@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension\View;
 
+use MarkupCarve\Carve\Ast\Enum\ListSpacing;
+use MarkupCarve\Carve\Ast\Enum\BulletChar;
+use MarkupCarve\Carve\Ast\Enum\DirectiveKind;
 use MarkupCarve\Carve\Ast\Generated\Directive;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
@@ -66,7 +69,7 @@ final readonly class IndexTransform implements ScopedViewTransform
         $budget = new IndexBudget(max(self::BUDGET_BYTES, self::BUDGET_FACTOR * ($view->srcByteLength ?? 0)));
         $claimed = false;
         $view = $this->apparatus->walk($view, function (Node $node) use ($entries, $budget, $typography, &$claimed): Node|false|null {
-            if (!$node instanceof Directive || $node->kind !== 'index') {
+            if (!$node instanceof Directive || $node->kind !== DirectiveKind::Index) {
                 return null;
             }
             $list = $this->indexList($entries, $budget, $typography);
@@ -122,7 +125,7 @@ final readonly class IndexTransform implements ScopedViewTransform
             return null;
         }
 
-        return new ListNode($items, new ListNodeMarkerBullet('bullet', '-'), 'tight', new Attributes(classes: ['index']));
+        return new ListNode($items, new ListNodeMarkerBullet('bullet', BulletChar::Hyphen), ListSpacing::Tight, new Attributes(classes: ['index']));
     }
 
     /**

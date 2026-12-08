@@ -6,6 +6,9 @@ namespace MarkupCarve\Carve\Ast\Generated;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\Dir;
+use MarkupCarve\Carve\Ast\Enum\DocumentStage;
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -72,7 +75,7 @@ final readonly class Document extends Node
     public ?array $extensions;
 
     /**
-     * @var list<string>|null
+     * @var list<\MarkupCarve\Carve\Ast\Enum\DocumentStage>|null
      */
     public ?array $stages;
 
@@ -94,7 +97,7 @@ final readonly class Document extends Node
 
     public ?MetadataRoot $metadata;
 
-    public ?string $dir;
+    public ?Dir $dir;
 
     public ?string $lang;
 
@@ -105,7 +108,7 @@ final readonly class Document extends Node
      * @param int|null $srcByteLength
      * @param string $astVersion
      * @param array<int, \MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem>|null $extensions
-     * @param array<int, string>|null $stages
+     * @param array<int, \MarkupCarve\Carve\Ast\Enum\DocumentStage>|null $stages
      * @param array<int, \MarkupCarve\Carve\Ast\Value\DocumentResourcesItem>|null $resources
      * @param \MarkupCarve\Carve\Ast\Value\Position|null $pos
      * @param \MarkupCarve\Carve\Ast\Value\DocumentData|null $data
@@ -113,7 +116,7 @@ final readonly class Document extends Node
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
      * @param string|null $id
      * @param string|null $lang
-     * @param string|null $dir
+     * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\MetadataRoot|null $metadata
      *
      * @throws \InvalidArgumentException
@@ -130,7 +133,7 @@ final readonly class Document extends Node
         ?Position $pos = null,
         ?array $segments = null,
         ?MetadataRoot $metadata = null,
-        ?string $dir = null,
+        ?Dir $dir = null,
         ?string $lang = null,
         ?string $id = null,
     ) {
@@ -140,7 +143,7 @@ final readonly class Document extends Node
         foreach ($children as $item) {
             if (
                 !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
-                || ($item instanceof SnippetUse && $item->mode === 'inline')
+                || ($item instanceof SnippetUse && $item->mode === SnippetMode::Inline)
             ) {
                 ListValidator::elements([$item], BlockContent::class, [
                     NodeType::Frontmatter,
@@ -169,7 +172,7 @@ final readonly class Document extends Node
                     NodeType::AbbreviationDef,
                     NodeType::SnippetDefinition,
                     NodeType::CitationDefinition,
-                ], 'inline');
+                ], SnippetMode::Inline);
             }
         }
         $this->children = $children;
@@ -197,11 +200,7 @@ final readonly class Document extends Node
             throw new InvalidArgumentException('Invalid stages');
         }
         if ($stages !== null) {
-            ListValidator::elements($stages, 'string', [
-                0 => 'includeExpansion',
-                1 => 'referenceResolution',
-                2 => 'tableAlignment',
-            ]);
+            ListValidator::elements($stages, DocumentStage::class);
         }
         $this->stages = $stages;
         $this->resources = $this->validateResources($resources);
@@ -210,7 +209,7 @@ final readonly class Document extends Node
         $this->pos = $pos;
         $this->segments = $this->validateSegments($segments);
         $this->metadata = $metadata;
-        $this->dir = $this->validateDir($dir);
+        $this->dir = $dir;
         $this->lang = $lang;
         $this->id = $this->validateId($id);
     }
@@ -218,11 +217,6 @@ final readonly class Document extends Node
     public function type(): NodeType
     {
         return NodeType::Document;
-    }
-
-    public function nodeId(): ?string
-    {
-        return $this->id;
     }
 
     /**
@@ -312,7 +306,7 @@ final readonly class Document extends Node
     }
 
     /**
-     * @param array<int, string>|null $stages
+     * @param array<int, \MarkupCarve\Carve\Ast\Enum\DocumentStage>|null $stages
      */
     public function withStages(?array $stages): self
     {
@@ -460,7 +454,7 @@ final readonly class Document extends Node
         );
     }
 
-    public function withDir(?string $dir): self
+    public function withDir(?Dir $dir): self
     {
         return new self(
             children: $this->children,
@@ -567,21 +561,6 @@ final readonly class Document extends Node
         }
 
         return $segments;
-    }
-
-    private function validateDir(?string $dir): ?string
-    {
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
-
-        return $dir;
     }
 
     private function validateId(?string $id): ?string

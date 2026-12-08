@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension\View;
 
+use MarkupCarve\Carve\Ast\Enum\XrefNamespace;
+use MarkupCarve\Carve\Ast\Enum\XrefDisplay;
+use MarkupCarve\Carve\Ast\Enum\RefForm;
 use Closure;
 use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\Generated\Document;
@@ -155,7 +158,7 @@ final class HeadingTitles
                 return null;
             }
             $form = match ($node->refForm) {
-                'collapsed' => 'c', 'shortcut' => 's', default => 'f',
+                RefForm::Collapsed => 'c', RefForm::Shortcut => 's', default => 'f',
             };
             $link = new Link(
                 $node->children,
@@ -328,6 +331,6 @@ final class HeadingTitles
      */
     public function isTitleXref(Xref $node): bool
     {
-        return $node->namespace === 'heading' && ($node->display === null || $node->display === 'title');
+        return $node->namespace === XrefNamespace::Heading && ($node->display === null || $node->display === XrefDisplay::Title);
     }
 }

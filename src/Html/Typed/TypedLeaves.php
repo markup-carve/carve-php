@@ -39,14 +39,14 @@ final class TypedLeaves
             $node instanceof CaptionNumber => $this->captionNumber($node),
             $node instanceof Symbol => $node->attrs === null && $node->lang === null
                 ? $this->o->symbols[$node->name] ?? Escape::text(':' . $node->name . ':')
-                : '<span' . $this->aw->build([], null, $this->inline->attrsOf($node->attrs), $node->lang, dir: $node->dir) . '>'
+                : '<span' . $this->aw->build([], null, $this->inline->attrsOf($node->attrs), $node->lang, dir: $node->dir?->value) . '>'
                     . ($this->o->symbols[$node->name] ?? Escape::text(':' . $node->name . ':')) . '</span>',
             $node instanceof LiteralInline => $node->attrs === null && $node->lang === null && $node->dir === null
                 ? Escape::text($node->value)
-                : '<span' . $this->aw->build([], null, $this->inline->attrsOf($node->attrs), $node->lang, dir: $node->dir) . '>'
+                : '<span' . $this->aw->build([], null, $this->inline->attrsOf($node->attrs), $node->lang, dir: $node->dir?->value) . '>'
                     . Escape::text($node->value) . '</span>',
             $node instanceof SmallCaps => '<span'
-                . $this->aw->build([], null, $this->inline->attrsOf($node->attrs), $node->lang, ['smallcaps'], dir: $node->dir) . '>'
+                . $this->aw->build([], null, $this->inline->attrsOf($node->attrs), $node->lang, ['smallcaps'], dir: $node->dir?->value) . '>'
                 . $this->inline->inlines($node->children, true) . '</span>',
             $node instanceof CriticComment => '<span' . $this->aw->build(
                 [],
@@ -54,7 +54,7 @@ final class TypedLeaves
                 AttrWriter::revision('critic_comment', $this->inline->attrsOf($node->attrs)),
                 $node->lang,
                 ['critic-comment'],
-                dir: $node->dir,
+                dir: $node->dir?->value,
             ) . '>' . Escape::text($node->value) . '</span>',
             $node instanceof InlineExtension => $this->extension($node),
             default => null,
@@ -76,7 +76,7 @@ final class TypedLeaves
             throw new UnsupportedNode();
         }
 
-        $attrs = $this->aw->build([], null, $this->inline->attrsOf($node->attrs), $node->lang, ['ext-' . $node->name], dir: $node->dir);
+        $attrs = $this->aw->build([], null, $this->inline->attrsOf($node->attrs), $node->lang, ['ext-' . $node->name], dir: $node->dir?->value);
 
         return '<span' . $attrs . '>' . $this->inline->inlines($node->children, true) . '</span>';
     }
@@ -118,7 +118,7 @@ final class TypedLeaves
             ['math', $node->display ? 'display' : 'inline'],
             [],
             [['role', 'math']],
-            dir: $node->dir,
+            dir: $node->dir?->value,
         ) . '>' . ($node->display ? '\\[' : '\\(') . Escape::text($node->value) . ($node->display ? '\\]' : '\\)') . '</span>';
         $number = $this->inline->resolution->equationNumber($node);
         if ($node->display && $number !== null && $node->numberPrefix !== null) {

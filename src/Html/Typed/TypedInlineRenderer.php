@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\Autolink;
 use MarkupCarve\Carve\Ast\Generated\Code;
@@ -385,14 +386,14 @@ final class TypedInlineRenderer
                 null,
                 AttrWriter::revision($node->type()->value, $this->attrsOf($node->attrs)),
                 $node->lang,
-                dir: $node->dir,
+                dir: $node->dir?->value,
             );
 
             return '<' . $tag . $attrs . '>' . $this->inlines($node->children, true) . '</' . $tag . '>';
         }
         if ($node instanceof Code) {
             $attrs = $node->attrs === null && $node->lang === null && $node->dir === null
-                ? '' : $this->aw->build([], null, $this->attrsOf($node->attrs), $node->lang, dir: $node->dir);
+                ? '' : $this->aw->build([], null, $this->attrsOf($node->attrs), $node->lang, dir: $node->dir?->value);
 
             return '<code' . $attrs . '>' . Escape::text($node->value) . '</code>';
         }
@@ -458,7 +459,7 @@ final class TypedInlineRenderer
         $class = $mention ? 'mention' : 'tag';
         $attrs = $this->attrsOf($node->attrs);
         if ($url === null) {
-            return '<span' . $this->aw->build([], null, $attrs, $node->lang, [$class], dir: $node->dir) . '><strong>'
+            return '<span' . $this->aw->build([], null, $attrs, $node->lang, [$class], dir: $node->dir?->value) . '><strong>'
                 . Escape::text($label) . '</strong></span>';
         }
         $url = $this->destination($url, $node, null);
@@ -467,7 +468,7 @@ final class TypedInlineRenderer
         if ($rel !== null) {
             $structural[] = ['rel', $rel];
         }
-        $built = $this->aw->build($structural, null, $attrs, $node->lang, [$class], dir: $node->dir, element: 'a');
+        $built = $this->aw->build($structural, null, $attrs, $node->lang, [$class], dir: $node->dir?->value, element: 'a');
         // C2-H-011: on a mention or a tag the class stands first.
         if (preg_match('/ class="[^"]*"/', $built, $m) === 1) {
             $built = $m[0] . str_replace($m[0], '', $built);
@@ -514,7 +515,7 @@ final class TypedInlineRenderer
         $merged = $def?->attrs === null ? $attrs : $this->mergeDefinition($attrs, $def);
         $lang = $node->lang ?? ($def?->lang === null ? null : $this->definitionLanguage($def, $attrs));
 
-        return $this->aw->build($structural, null, $merged, $lang, dir: $node->dir, element: 'img');
+        return $this->aw->build($structural, null, $merged, $lang, dir: $node->dir?->value, element: 'img');
     }
 
     /**
@@ -528,8 +529,8 @@ final class TypedInlineRenderer
             throw new UnsupportedNode();
         }
         $out = '![' . Escape::text($node->alt ?? '') . ']' . match ($node->refForm) {
-            'full' => '[' . Escape::text($node->key) . ']',
-            'collapsed' => '[]',
+            RefForm::Full => '[' . Escape::text($node->key) . ']',
+            RefForm::Collapsed => '[]',
             default => '',
         };
 
@@ -559,7 +560,7 @@ final class TypedInlineRenderer
             $structural[] = ['data-carve-autolink', null];
         }
 
-        return '<a' . $this->aw->build($structural, null, $attrs, $node->lang, dir: $node->dir, element: 'a') . '>' . $text . '</a>';
+        return '<a' . $this->aw->build($structural, null, $attrs, $node->lang, dir: $node->dir?->value, element: 'a') . '>' . $text . '</a>';
     }
 
     /**
@@ -707,7 +708,7 @@ final class TypedInlineRenderer
         }
         $lang = $node->lang ?? ($def?->lang === null ? null : $this->definitionLanguage($def, $attrs));
 
-        return $this->aw->build($structural, null, $merged, $lang, dir: $node->dir, element: 'a');
+        return $this->aw->build($structural, null, $merged, $lang, dir: $node->dir?->value, element: 'a');
     }
 
     /**
@@ -777,8 +778,8 @@ final class TypedInlineRenderer
         }
         $out = '[' . $this->inlines($node->children, true) . ']';
         $out .= match ($node->refForm) {
-            'full' => '[' . Escape::text($node->key) . ']',
-            'collapsed' => '[]',
+            RefForm::Full => '[' . Escape::text($node->key) . ']',
+            RefForm::Collapsed => '[]',
             default => '',
         };
 
@@ -814,7 +815,7 @@ final class TypedInlineRenderer
         }
         $doc = $this->document ?? throw new UnsupportedNode();
         $this->xrefs ??= new TypedXrefs($doc, $this->o, $this->plain, $this->resolution, $this->extensionRenderer?->view);
-        $text = $this->xrefs->html($node->key, $this->o->xrefDisplay ? $node->display ?? '' : '') ?? Escape::text($node->key);
+        $text = $this->xrefs->html($node->key, $this->o->xrefDisplay ? $node->display->value ?? '' : '') ?? Escape::text($node->key);
         $this->spans->spend(strlen($text));
         if ($this->linkDepth > 0) {
             return $text;
@@ -823,7 +824,7 @@ final class TypedInlineRenderer
 
         $structural = $this->o->roundtrip ? [['href', $href], ['data-carve-xref', null]] : [['href', $href]];
 
-        return '<a' . $this->aw->build($structural, null, $this->attrsOf($node->attrs), $node->lang, dir: $node->dir, element: 'a')
+        return '<a' . $this->aw->build($structural, null, $this->attrsOf($node->attrs), $node->lang, dir: $node->dir?->value, element: 'a')
             . '>' . $text . '</a>';
     }
 
@@ -833,11 +834,11 @@ final class TypedInlineRenderer
      *
      * @return array<array{0: string, 1: string|null}>
      */
-    private function refCarriers(string $key, ?string $refForm, ?LinkReferenceDefinition $def): array
+    private function refCarriers(string $key, ?RefForm $refForm, ?LinkReferenceDefinition $def): array
     {
         $out = match ($refForm) {
-            'collapsed' => [['data-carve-ref', $key], ['data-carve-ref-collapsed', null]],
-            'shortcut' => [['data-carve-ref', $key], ['data-carve-ref-shortcut', null]],
+            RefForm::Collapsed => [['data-carve-ref', $key], ['data-carve-ref-collapsed', null]],
+            RefForm::Shortcut => [['data-carve-ref', $key], ['data-carve-ref-shortcut', null]],
             default => [['data-carve-ref', $key]],
         };
         $given = $def === null ? '' : $this->definitionText[spl_object_id($def)]

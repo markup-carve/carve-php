@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CellParagraph;
 use MarkupCarve\Carve\Ast\Generated\Comment;
@@ -455,7 +456,7 @@ final class Linter
     private static function placed(AstNode $node, string $type, string $path, Position $pos, Context $c, array &$controls): void
     {
         self::markContent($type, $pos, $c);
-        self::markLines($c, $node instanceof Comment && $node->form === 'block' ? 'comment_block' : $type, $path, $pos);
+        self::markLines($c, $node instanceof Comment && $node->form === CommentForm::Block ? 'comment_block' : $type, $path, $pos);
         if (isset(self::OPAQUE_LEAVES[$type])) {
             $c->leafMask[] = [$pos->startOffset, $pos->endOffset, $path, $type];
         }
@@ -633,7 +634,7 @@ final class Linter
      */
     private static function control(Comment $node, Context $c): ?array
     {
-        if ($node->form !== 'line') {
+        if ($node->form !== CommentForm::Line) {
             return null;
         }
         $raw = Support::raw($node, $c);

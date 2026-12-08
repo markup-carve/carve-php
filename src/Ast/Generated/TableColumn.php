@@ -6,6 +6,9 @@ namespace MarkupCarve\Carve\Ast\Generated;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
+use MarkupCarve\Carve\Ast\Enum\Dir;
+use MarkupCarve\Carve\Ast\Enum\TableAlign;
+use MarkupCarve\Carve\Ast\Enum\TableVerticalAlign;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -22,15 +25,15 @@ use MarkupCarve\Carve\Ast\Value\Position;
  */
 final readonly class TableColumn extends Node implements Attributed
 {
-    public ?string $align;
+    public ?TableAlign $align;
 
-    public ?string $valign;
+    public ?TableVerticalAlign $valign;
 
     public ?float $width;
 
-    public ?string $resolvedAlign;
+    public ?TableAlign $resolvedAlign;
 
-    public ?string $resolvedValign;
+    public ?TableVerticalAlign $resolvedValign;
 
     public ?Attributes $attrs;
 
@@ -45,64 +48,45 @@ final readonly class TableColumn extends Node implements Attributed
 
     public ?Metadata $metadata;
 
-    public ?string $dir;
+    public ?Dir $dir;
 
     public ?string $lang;
 
     public ?string $id;
 
     /**
-     * @param string|null $align
-     * @param string|null $valign
+     * @param \MarkupCarve\Carve\Ast\Enum\TableAlign|null $align
+     * @param \MarkupCarve\Carve\Ast\Enum\TableVerticalAlign|null $valign
      * @param float|null $width
-     * @param string|null $resolvedAlign
-     * @param string|null $resolvedValign
+     * @param \MarkupCarve\Carve\Ast\Enum\TableAlign|null $resolvedAlign
+     * @param \MarkupCarve\Carve\Ast\Enum\TableVerticalAlign|null $resolvedValign
      * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
      * @param \MarkupCarve\Carve\Ast\Value\NodeData|null $data
      * @param \MarkupCarve\Carve\Ast\Value\Position|null $pos
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
      * @param string|null $id
      * @param string|null $lang
-     * @param string|null $dir
+     * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      *
      * @throws \InvalidArgumentException
      */
     public function __construct(
-        ?string $align = null,
-        ?string $valign = null,
+        ?TableAlign $align = null,
+        ?TableVerticalAlign $valign = null,
         ?float $width = null,
-        ?string $resolvedAlign = null,
-        ?string $resolvedValign = null,
+        ?TableAlign $resolvedAlign = null,
+        ?TableVerticalAlign $resolvedValign = null,
         ?Attributes $attrs = null,
         ?NodeData $data = null,
         ?Position $pos = null,
         ?array $segments = null,
         ?Metadata $metadata = null,
-        ?string $dir = null,
+        ?Dir $dir = null,
         ?string $lang = null,
         ?string $id = null,
     ) {
-        if (
-            $align !== null && !in_array($align, [
-                0 => 'left',
-                1 => 'right',
-                2 => 'center',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid align');
-        }
         $this->align = $align;
-        if (
-            $valign !== null && !in_array($valign, [
-                0 => 'top',
-                1 => 'middle',
-                2 => 'bottom',
-                3 => 'baseline',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid valign');
-        }
         $this->valign = $valign;
         if ($width !== null && !is_finite($width)) {
             throw new InvalidArgumentException('Invalid width');
@@ -114,45 +98,30 @@ final readonly class TableColumn extends Node implements Attributed
             throw new InvalidArgumentException('Invalid width');
         }
         $this->width = $width;
-        if (
-            $resolvedAlign !== null && !in_array($resolvedAlign, [
-                0 => 'left',
-                1 => 'right',
-                2 => 'center',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid resolvedAlign');
-        }
         $this->resolvedAlign = $resolvedAlign;
-        if (
-            $resolvedValign !== null && !in_array($resolvedValign, [
-                0 => 'top',
-                1 => 'middle',
-                2 => 'bottom',
-                3 => 'baseline',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid resolvedValign');
-        }
         $this->resolvedValign = $resolvedValign;
         $this->attrs = $attrs;
         $this->data = $data;
         $this->pos = $pos;
-        $this->segments = $this->validateSegments($segments);
+        if ($segments !== null && !array_is_list($segments)) {
+            throw new InvalidArgumentException('Invalid segments');
+        }
+        if ($segments !== null) {
+            ListValidator::elements($segments, Position::class);
+        }
+        $this->segments = $segments;
         $this->metadata = $metadata;
-        $this->dir = $this->validateDir($dir);
+        $this->dir = $dir;
         $this->lang = $lang;
-        $this->id = $this->validateId($id);
+        if ($id !== null && $id === '') {
+            throw new InvalidArgumentException('Invalid id');
+        }
+        $this->id = $id;
     }
 
     public function type(): NodeType
     {
         return NodeType::TableColumn;
-    }
-
-    public function nodeId(): ?string
-    {
-        return $this->id;
     }
 
     public function attributes(): ?Attributes
@@ -165,7 +134,7 @@ final readonly class TableColumn extends Node implements Attributed
         return $this->data;
     }
 
-    public function withAlign(?string $align): self
+    public function withAlign(?TableAlign $align): self
     {
         return new self(
             align: $align,
@@ -184,7 +153,7 @@ final readonly class TableColumn extends Node implements Attributed
         );
     }
 
-    public function withValign(?string $valign): self
+    public function withValign(?TableVerticalAlign $valign): self
     {
         return new self(
             align: $this->align,
@@ -222,7 +191,7 @@ final readonly class TableColumn extends Node implements Attributed
         );
     }
 
-    public function withResolvedAlign(?string $resolvedAlign): self
+    public function withResolvedAlign(?TableAlign $resolvedAlign): self
     {
         return new self(
             align: $this->align,
@@ -241,7 +210,7 @@ final readonly class TableColumn extends Node implements Attributed
         );
     }
 
-    public function withResolvedValign(?string $resolvedValign): self
+    public function withResolvedValign(?TableVerticalAlign $resolvedValign): self
     {
         return new self(
             align: $this->align,
@@ -358,7 +327,7 @@ final readonly class TableColumn extends Node implements Attributed
         );
     }
 
-    public function withDir(?string $dir): self
+    public function withDir(?Dir $dir): self
     {
         return new self(
             align: $this->align,
@@ -413,48 +382,5 @@ final readonly class TableColumn extends Node implements Attributed
             lang: $this->lang,
             id: $id,
         );
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Value\Position>|null
-     */
-    private function validateSegments(?array $segments): ?array
-    {
-        if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
-        }
-        if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
-        }
-
-        return $segments;
-    }
-
-    private function validateDir(?string $dir): ?string
-    {
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
-
-        return $dir;
-    }
-
-    private function validateId(?string $id): ?string
-    {
-        if ($id !== null && $id === '') {
-            throw new InvalidArgumentException('Invalid id');
-        }
-
-        return $id;
     }
 }

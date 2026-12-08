@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
+use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Document;
@@ -123,7 +124,7 @@ final class TypedMarkdownCopyRefs
         if ($definition !== null) {
             return $node->withHref($definition->href)->withTooltip($definition->tooltip);
         }
-        $target = $node->refForm === 'shortcut' ? null : $this->headingId($key);
+        $target = $node->refForm === RefForm::Shortcut ? null : $this->headingId($key);
 
         return $node->withHref($target === null ? null : '#' . $target)->withTooltip(null);
     }

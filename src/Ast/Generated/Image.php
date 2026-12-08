@@ -6,6 +6,10 @@ namespace MarkupCarve\Carve\Ast\Generated;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
+use MarkupCarve\Carve\Ast\Enum\Dir;
+use MarkupCarve\Carve\Ast\Enum\RefForm;
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
+use MarkupCarve\Carve\Ast\Enum\TargetKind;
 use MarkupCarve\Carve\Ast\InlineNode;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -58,7 +62,7 @@ final readonly class Image extends InlineNode implements Attributed
 
     public ?string $tooltip;
 
-    public ?string $targetKind;
+    public ?TargetKind $targetKind;
 
     public ?string $key;
 
@@ -79,11 +83,11 @@ final readonly class Image extends InlineNode implements Attributed
 
     public ?Metadata $metadata;
 
-    public ?string $dir;
+    public ?Dir $dir;
 
     public ?string $lang;
 
-    public ?string $refForm;
+    public ?RefForm $refForm;
 
     /**
      * @var list<\MarkupCarve\Carve\Ast\Node>|null
@@ -97,7 +101,7 @@ final readonly class Image extends InlineNode implements Attributed
      * @param string|null $alt
      * @param bool|null $decorative
      * @param string|null $tooltip
-     * @param string|null $targetKind
+     * @param \MarkupCarve\Carve\Ast\Enum\TargetKind|null $targetKind
      * @param string|null $key
      * @param string|null $namespace
      * @param string|null $resourceId
@@ -105,9 +109,9 @@ final readonly class Image extends InlineNode implements Attributed
      * @param \MarkupCarve\Carve\Ast\Value\NodeData|null $data
      * @param \MarkupCarve\Carve\Ast\Value\Position|null $pos
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
-     * @param string|null $refForm
+     * @param \MarkupCarve\Carve\Ast\Enum\RefForm|null $refForm
      * @param string|null $lang
-     * @param string|null $dir
+     * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      * @param array<int, \MarkupCarve\Carve\Ast\Node>|null $longDescription
      * @param string|null $id
@@ -119,7 +123,7 @@ final readonly class Image extends InlineNode implements Attributed
         ?string $alt = null,
         ?bool $decorative = null,
         ?string $tooltip = null,
-        ?string $targetKind = null,
+        ?TargetKind $targetKind = null,
         ?string $key = null,
         ?string $namespace = null,
         ?string $resourceId = null,
@@ -128,9 +132,9 @@ final readonly class Image extends InlineNode implements Attributed
         ?Position $pos = null,
         ?array $segments = null,
         ?Metadata $metadata = null,
-        ?string $dir = null,
+        ?Dir $dir = null,
         ?string $lang = null,
-        ?string $refForm = null,
+        ?RefForm $refForm = null,
         ?array $longDescription = null,
         ?string $id = null,
     ) {
@@ -138,16 +142,6 @@ final readonly class Image extends InlineNode implements Attributed
         $this->alt = $alt;
         $this->decorative = $decorative;
         $this->tooltip = $tooltip;
-        if (
-            $targetKind !== null && !in_array($targetKind, [
-                0 => 'url',
-                1 => 'wiki',
-                2 => 'doc',
-                3 => 'xref',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid targetKind');
-        }
         $this->targetKind = $targetKind;
         $this->key = $key;
         if ($namespace !== null && $namespace !== 'link') {
@@ -166,28 +160,45 @@ final readonly class Image extends InlineNode implements Attributed
         }
         $this->segments = $segments;
         $this->metadata = $metadata;
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
         $this->dir = $dir;
         $this->lang = $lang;
-        if (
-            $refForm !== null && !in_array($refForm, [
-                0 => 'full',
-                1 => 'collapsed',
-                2 => 'shortcut',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid refForm');
-        }
         $this->refForm = $refForm;
-        $this->longDescription = $this->validateLongDescription($longDescription);
+        if ($longDescription !== null && !array_is_list($longDescription)) {
+            throw new InvalidArgumentException('Invalid longDescription');
+        }
+        if ($longDescription !== null) {
+            foreach ($longDescription as $item) {
+                if (
+                    !isset(self::LONG_DESCRIPTION_CLASSES[get_debug_type($item)])
+                    || ($item instanceof SnippetUse && $item->mode === SnippetMode::Inline)
+                ) {
+                    ListValidator::elements([$item], Node::class, [
+                        NodeType::Admonition,
+                        NodeType::BlockExtension,
+                        NodeType::BlockQuote,
+                        NodeType::CodeBlock,
+                        NodeType::Comment,
+                        NodeType::DefinitionList,
+                        NodeType::Directive,
+                        NodeType::Div,
+                        NodeType::FigureGroup,
+                        NodeType::Heading,
+                        NodeType::IncludeNode,
+                        NodeType::LeafExtension,
+                        NodeType::LineBlock,
+                        NodeType::ListNode,
+                        NodeType::Paragraph,
+                        NodeType::RawBlock,
+                        NodeType::Section,
+                        NodeType::SnippetUse,
+                        NodeType::Table,
+                        NodeType::ThematicBreak,
+                        NodeType::CellParagraph,
+                    ], SnippetMode::Inline);
+                }
+            }
+        }
+        $this->longDescription = $longDescription;
         if ($id !== null && $id === '') {
             throw new InvalidArgumentException('Invalid id');
         }
@@ -220,11 +231,6 @@ final readonly class Image extends InlineNode implements Attributed
     public function type(): NodeType
     {
         return NodeType::Image;
-    }
-
-    public function nodeId(): ?string
-    {
-        return $this->id;
     }
 
     public function attributes(): ?Attributes
@@ -333,7 +339,7 @@ final readonly class Image extends InlineNode implements Attributed
         );
     }
 
-    public function withTargetKind(?string $targetKind): self
+    public function withTargetKind(?TargetKind $targetKind): self
     {
         return new self(
             src: $this->src,
@@ -552,7 +558,7 @@ final readonly class Image extends InlineNode implements Attributed
         );
     }
 
-    public function withDir(?string $dir): self
+    public function withDir(?Dir $dir): self
     {
         return new self(
             src: $this->src,
@@ -600,7 +606,7 @@ final readonly class Image extends InlineNode implements Attributed
         );
     }
 
-    public function withRefForm(?string $refForm): self
+    public function withRefForm(?RefForm $refForm): self
     {
         return new self(
             src: $this->src,
@@ -673,53 +679,5 @@ final readonly class Image extends InlineNode implements Attributed
             longDescription: $this->longDescription,
             id: $id,
         );
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node>|null $longDescription
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Node>|null
-     */
-    private function validateLongDescription(?array $longDescription): ?array
-    {
-        if ($longDescription !== null && !array_is_list($longDescription)) {
-            throw new InvalidArgumentException('Invalid longDescription');
-        }
-        if ($longDescription !== null) {
-            foreach ($longDescription as $item) {
-                if (
-                    !isset(self::LONG_DESCRIPTION_CLASSES[get_debug_type($item)])
-                    || ($item instanceof SnippetUse && $item->mode === 'inline')
-                ) {
-                    ListValidator::elements([$item], Node::class, [
-                        NodeType::Admonition,
-                        NodeType::BlockExtension,
-                        NodeType::BlockQuote,
-                        NodeType::CodeBlock,
-                        NodeType::Comment,
-                        NodeType::DefinitionList,
-                        NodeType::Directive,
-                        NodeType::Div,
-                        NodeType::FigureGroup,
-                        NodeType::Heading,
-                        NodeType::IncludeNode,
-                        NodeType::LeafExtension,
-                        NodeType::LineBlock,
-                        NodeType::ListNode,
-                        NodeType::Paragraph,
-                        NodeType::RawBlock,
-                        NodeType::Section,
-                        NodeType::SnippetUse,
-                        NodeType::Table,
-                        NodeType::ThematicBreak,
-                        NodeType::CellParagraph,
-                    ], 'inline');
-                }
-            }
-        }
-
-        return $longDescription;
     }
 }

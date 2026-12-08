@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Ast\Value;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\RunningPlacement;
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
@@ -62,7 +64,7 @@ final readonly class MetadataRootFootersItem
         ThematicBreak::class => true,
     ];
 
-    public string $placement;
+    public RunningPlacement $placement;
 
     /**
      * @var list<\MarkupCarve\Carve\Ast\BlockContent>
@@ -70,22 +72,15 @@ final readonly class MetadataRootFootersItem
     public array $children;
 
     /**
-     * @param string $placement
+     * @param \MarkupCarve\Carve\Ast\Enum\RunningPlacement $placement
      * @param array<int, \MarkupCarve\Carve\Ast\BlockContent> $children
      *
      * @throws \InvalidArgumentException
      */
-    public function __construct(string $placement, array $children)
-    {
-        if (
-            !in_array($placement, [
-                0 => 'default',
-                1 => 'first',
-                2 => 'even',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid placement');
-        }
+    public function __construct(
+        RunningPlacement $placement,
+        array $children,
+    ) {
         $this->placement = $placement;
         if (!array_is_list($children)) {
             throw new InvalidArgumentException('Invalid children');
@@ -93,7 +88,7 @@ final readonly class MetadataRootFootersItem
         foreach ($children as $item) {
             if (
                 !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
-                || ($item instanceof SnippetUse && $item->mode === 'inline')
+                || ($item instanceof SnippetUse && $item->mode === SnippetMode::Inline)
             ) {
                 ListValidator::elements([$item], BlockContent::class, [
                     NodeType::Admonition,
@@ -116,13 +111,13 @@ final readonly class MetadataRootFootersItem
                     NodeType::SnippetUse,
                     NodeType::Table,
                     NodeType::ThematicBreak,
-                ], 'inline');
+                ], SnippetMode::Inline);
             }
         }
         $this->children = $children;
     }
 
-    public function withPlacement(string $placement): self
+    public function withPlacement(RunningPlacement $placement): self
     {
         return new self(
             placement: $placement,

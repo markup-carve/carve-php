@@ -54,12 +54,12 @@ final class TypedTableRenderer
             $tag = $entry->tag;
             $group = $entry->node();
             if ($rows !== []) {
-                $open = '<' . $tag . $this->r->attrs($group->attrs, $group->lang, $group->dir, line: $this->r->line($group->pos)) . '>';
+                $open = '<' . $tag . $this->r->attrs($group->attrs, $group->lang, $group->dir?->value, line: $this->r->line($group->pos)) . '>';
                 $lines[] = $pad . $open . "\n" . implode("\n", $rows) . "\n" . $pad . '</' . $tag . '>';
             }
         }
         $line = $this->r->line($table->pos);
-        $open = '<table' . $this->aw->build([], null, $this->tableAttrs($table), $table->lang, sourceLine: $line, dir: $table->dir) . '>';
+        $open = '<table' . $this->aw->build([], null, $this->tableAttrs($table), $table->lang, sourceLine: $line, dir: $table->dir?->value) . '>';
         if ($lines === []) {
             return $this->r->pad($depth) . $open . "\n" . $this->r->pad($depth) . '</table>';
         }
@@ -118,7 +118,7 @@ final class TypedTableRenderer
         $out = [];
         foreach ($rows as $entry) {
             $row = $entry->row;
-            $attrs = $this->r->attrs($row->attrs, $row->lang, $row->dir, line: $this->r->line($row->pos));
+            $attrs = $this->r->attrs($row->attrs, $row->lang, $row->dir?->value, line: $this->r->line($row->pos));
             $out[] = $this->r->pad($depth) . '<tr' . $attrs . '>'
                 . $this->cells($entry, $grid, $columns, $depth) . '</tr>';
         }
@@ -153,7 +153,7 @@ final class TypedTableRenderer
                 $cell->attrs === null ? null : $this->cellAttrs($cell),
                 $cell->lang,
                 style: $this->style($cell, $columns[$index] ?? null),
-                dir: $cell->dir,
+                dir: $cell->dir?->value,
             );
             $out .= '<' . $tag . $attrs . '>' . $this->content($cell, $depth) . '</' . $tag . '>';
         }
@@ -180,9 +180,9 @@ final class TypedTableRenderer
             $structural[] = ['colspan', (string)$cols];
         }
         if ($header) {
-            $structural[] = ['scope', $cell->scope ?? ($head ? 'col' : 'row')];
+            $structural[] = ['scope', $cell->scope->value ?? ($head ? 'col' : 'row')];
         } elseif ($cell->scope !== null) {
-            $structural[] = ['scope', $cell->scope];
+            $structural[] = ['scope', $cell->scope->value];
         }
         if ($cell->headerIds !== null && $cell->headerIds !== []) {
             $structural[] = ['headers', implode(' ', $cell->headerIds)];
@@ -198,12 +198,12 @@ final class TypedTableRenderer
     {
         $decl = [];
         $align = $cell->align ?? $column?->resolvedAlign;
-        if ($align !== null && $align !== 'none') {
-            $decl[] = 'text-align: ' . $align . ';';
+        if ($align !== null) {
+            $decl[] = 'text-align: ' . $align->value . ';';
         }
         $valign = $cell->valign ?? $column?->resolvedValign;
         if ($valign !== null) {
-            $decl[] = 'vertical-align: ' . $valign . ';';
+            $decl[] = 'vertical-align: ' . $valign->value . ';';
         }
 
         return $decl === [] ? [] : ['decl' => implode(' ', $decl), 'first' => true];

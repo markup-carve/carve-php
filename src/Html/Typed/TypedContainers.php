@@ -62,7 +62,7 @@ final class TypedContainers
         // C2-H-112: a div with nothing of its own is marked so it reads back as one.
         $structural = $this->r->o->roundtrip && $node->attrs === null && $node->lang === null && $node->dir === null
             ? [['data-carve-div', null]] : [];
-        $attrs = $this->r->attrs($node->attrs, $node->lang, $node->dir, $structural, ['align' => true], $this->r->line($node->pos));
+        $attrs = $this->r->attrs($node->attrs, $node->lang, $node->dir?->value, $structural, ['align' => true], $this->r->line($node->pos));
 
         return $this->r->container('<div' . $attrs . '>', '</div>', $children, $depth);
     }
@@ -81,10 +81,10 @@ final class TypedContainers
             null,
             $this->inline->attrsOf($node->attrs),
             $node->lang,
-            [$node->kind],
+            [$node->kind->value],
             style: ['align' => true],
             sourceLine: $this->r->line($node->pos),
-            dir: $node->dir,
+            dir: $node->dir?->value,
         );
 
         return $this->r->container('<div' . $attrs . '>', '</div>', $children, $depth);
@@ -107,15 +107,15 @@ final class TypedContainers
             }
             $generated[] = $titleId !== null
                 ? ['aria-labelledby', $titleId]
-                : ['aria-label', $this->r->o->label('admonition' . ucfirst($node->kind))];
+                : ['aria-label', $this->r->o->label('admonition' . ucfirst($node->kind->value))];
         }
         $children = array_merge(
             $this->titleAndLabel($node->title, $node->groupLabel, $depth + 1, $titleId),
             $this->r->blocks($node->children, $depth + 1),
         );
-        $kinds = ['admonition', $node->kind];
+        $kinds = ['admonition', $node->kind->value];
         $line = $this->r->line($node->pos);
-        $built = $this->aw->build([], null, $attrs, $node->lang, $kinds, [], $generated, sourceLine: $line, dir: $node->dir);
+        $built = $this->aw->build([], null, $attrs, $node->lang, $kinds, [], $generated, sourceLine: $line, dir: $node->dir?->value);
         $open = '<aside' . $built . '>';
 
         return $this->r->container($open, '</aside>', $children, $depth);
@@ -138,7 +138,7 @@ final class TypedContainers
             $node->lang,
             ['ext-' . $node->name],
             sourceLine: $this->r->line($node->pos),
-            dir: $node->dir,
+            dir: $node->dir?->value,
         );
 
         return $this->r->pad($depth) . '<div' . $attrs . '>' . $this->inline->inlines($node->children) . '</div>';
@@ -192,7 +192,7 @@ final class TypedContainers
             ['line-block'],
             style: ['align' => true],
             sourceLine: $this->r->line($node->pos),
-            dir: $node->dir,
+            dir: $node->dir?->value,
         ) . '>';
 
         return $this->r->container($open, '</div>', $children, $depth);
@@ -207,14 +207,14 @@ final class TypedContainers
         $pad = $this->r->pad($depth + 1);
         foreach ($node->children as $child) {
             if ($child instanceof DefinitionTerm) {
-                $lines[] = $pad . '<dt' . $this->r->attrs($child->attrs, $child->lang, $child->dir, line: $this->r->line($child->pos)) . '>'
+                $lines[] = $pad . '<dt' . $this->r->attrs($child->attrs, $child->lang, $child->dir?->value, line: $this->r->line($child->pos)) . '>'
                     . $this->inline->inlines($child->children) . '</dt>';
             } elseif ($child instanceof DefinitionDescription) {
                 $lines[] = $this->description($child, $depth + 1);
             }
         }
 
-        $attrs = $this->r->attrs($node->attrs, $node->lang, $node->dir, line: $this->r->line($node->pos));
+        $attrs = $this->r->attrs($node->attrs, $node->lang, $node->dir?->value, line: $this->r->line($node->pos));
 
         return $this->r->container('<dl' . $attrs . '>', '</dl>', $lines, $depth);
     }
@@ -224,7 +224,7 @@ final class TypedContainers
      */
     private function description(DefinitionDescription $node, int $depth): string
     {
-        $open = '<dd' . $this->r->attrs($node->attrs, $node->lang, $node->dir, line: $this->r->line($node->pos)) . '>';
+        $open = '<dd' . $this->r->attrs($node->attrs, $node->lang, $node->dir?->value, line: $this->r->line($node->pos)) . '>';
         $visible = array_values(array_filter($node->children, $this->r->visible(...)));
         if ($visible === []) {
             return $this->r->pad($depth) . $open . '</dd>';

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Json;
 
+use BackedEnum;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\InlineContent;
@@ -67,6 +68,13 @@ final class TypedTree
      * @var array<string, list<string>|null>
      */
     private static array $listItems = [];
+
+    /**
+     * The enum class a documented type names, or false, by the type.
+     *
+     * @var array<string, class-string<\BackedEnum>|false>
+     */
+    private static array $enums = [];
 
     private int $converted = 0;
 
@@ -154,9 +162,13 @@ final class TypedTree
         $out = new stdClass();
         $out->type = $node->type()->value;
         foreach (get_object_vars($node) as $field => $item) {
-            if ($item !== null) {
+            if ($item !== null && $field !== 'id') {
                 $out->{$field} = $this->encode($item);
             }
+        }
+        // `id` is declared on the base node, so it comes first in the fields; the constructor takes it last.
+        if ($node->id !== null) {
+            $out->id = $node->id;
         }
 
         return $out;
@@ -183,6 +195,9 @@ final class TypedTree
         }
         if ($value instanceof JsonValue) {
             return json_decode($value->json, false, 4096, JSON_THROW_ON_ERROR);
+        }
+        if ($value instanceof BackedEnum) {
+            return $value->value;
         }
         $fields = get_object_vars($value);
         if (array_keys($fields) === ['items'] && is_array($fields['items'])) {
@@ -313,7 +328,10 @@ final class TypedTree
             return (float)$value;
         }
         if (is_string($value)) {
-            return $this->text($value, $owner);
+            $enum = self::$enums[$types[0] ?? ''] ??= $this->enumClass($types[0] ?? '');
+
+            // The tree JSON is schema-checked and the engine writes schema values, so `from()` never throws here.
+            return $enum === false ? $this->text($value, $owner) : $enum::from($value);
         }
         if (is_array($value)) {
             return $value === [] || array_is_list($value)
@@ -325,6 +343,14 @@ final class TypedTree
         }
 
         return $value;
+    }
+
+    /**
+     * @return class-string<\BackedEnum>|false
+     */
+    private function enumClass(string $type): string|false
+    {
+        return enum_exists($type) && is_subclass_of($type, BackedEnum::class) ? $type : false;
     }
 
     /**

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Ast\Value;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
@@ -87,7 +88,7 @@ final readonly class MetadataValueBlocks extends MetadataValue
         foreach ($value as $item) {
             if (
                 !isset(self::VALUE_CLASSES[get_debug_type($item)])
-                || ($item instanceof SnippetUse && $item->mode === 'inline')
+                || ($item instanceof SnippetUse && $item->mode === SnippetMode::Inline)
             ) {
                 ListValidator::elements([$item], BlockContent::class, [
                     NodeType::Admonition,
@@ -110,7 +111,7 @@ final readonly class MetadataValueBlocks extends MetadataValue
                     NodeType::SnippetUse,
                     NodeType::Table,
                     NodeType::ThematicBreak,
-                ], 'inline');
+                ], SnippetMode::Inline);
             }
         }
         $this->value = $value;
