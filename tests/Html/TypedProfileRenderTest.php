@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
+use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Json\TypedSources;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -72,6 +73,14 @@ final class TypedProfileRenderTest extends TestCase
                 "- ![x](i.png)\n- y\n\n---\n\n- a\n\n  ![x](i.png)\n",
                 RenderProfile::Comment,
             ],
+            'comment: snippet uses write their degraded copies' => [
+                '{$v}: *a* [l](u) `c`' . "\n\n" . 'x {{ $v }} y' . "\n\n" . '{{ $v }}' . "\n\n" . '- i {{ $v }}' . "\n",
+                RenderProfile::Comment,
+            ],
+            'minimal: a definition with attributes is a degraded span' => [
+                '{$v .c}: X' . "\n\n" . 'a {{ $v }}' . "\n",
+                RenderProfile::Minimal,
+            ],
             'article: raw content is denied' => [
                 "Text `<b>x</b>`{=html} here.\n\n``` =html\n<div>raw</div>\n```\n",
                 RenderProfile::Article,
@@ -125,6 +134,24 @@ final class TypedProfileRenderTest extends TestCase
         $html = (new TypedHtmlRenderer((new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])))->render($doc);
         self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
         self::assertSame(Engine::render(TypedSources::input($doc), $options), Carve::render($doc, $options));
+    }
+
+    /**
+     * C2-N-092, C2-H-214: the span a definition with attributes writes stands at the use, so its degraded construct is
+     * reported there, as on the engine path (CC-2351).
+     */
+    public function testADegradedSnippetSpanIsReportedAtTheUse(): void
+    {
+        $source = '{$v .c}: X' . "\n\n" . 'a {{ $v }}' . "\n";
+        $options = new Options(profile: RenderProfile::Comment);
+
+        self::assertNotNull((new ReadonlyHtml())->ofSource($source, $options, true));
+        $expected = Engine::renderWithDiagnostics($source, $options);
+        $result = Carve::renderWithDiagnostics($source, $options);
+        self::assertSame('<p>a X</p>', $result->html);
+        self::assertSame('/children/1/children/1', $result->diagnostics[0]->path ?? null);
+        self::assertSame($expected->html, $result->html);
+        self::assertEquals($expected->diagnostics, $result->diagnostics);
     }
 
     /**
