@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -272,13 +273,13 @@ final class SlotKindsCoverageTest extends TestCase
         }
         $imported = Carve::importDocument($html);
         $losses = array_filter($imported->diagnostics, static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss);
-        if ($losses !== [] && !str_contains(self::text($imported->treeArray()), self::MARKER)) {
+        if ($losses !== [] && !str_contains(self::text(ImportTree::array($imported)), self::MARKER)) {
             $this->addToAssertionCount(1);
 
             return;
         }
 
-        $this->assertStringContainsString(self::MARKER, self::text($imported->treeArray()), $html);
+        $this->assertStringContainsString(self::MARKER, self::text(ImportTree::array($imported)), $html);
     }
 
     /**
