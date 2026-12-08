@@ -156,6 +156,8 @@ final class DjotBlockParser extends BlockParser
 
     private DjotListParser $djotLists;
 
+    private DjotSublistLines $sublistLines;
+
     public function __construct()
     {
         parent::__construct();
@@ -166,6 +168,7 @@ final class DjotBlockParser extends BlockParser
         $this->opensBlock = Closure::bind(fn (string $line): bool => $this->opensBlock($line), $this, BlockParser::class);
         $this->listParser = $this->djotLists = new DjotListParser($this->opensBlock);
         $this->attributeLines = new DjotAttributeLines($this->djotLists, $this->opensBlock);
+        $this->sublistLines = new DjotSublistLines($this->djotLists, $this->fencedBlockParser);
         $this->labels = new WeakMap();
         $this->ownClasses = new WeakMap();
         $this->notes = new WeakMap();
@@ -651,10 +654,10 @@ final class DjotBlockParser extends BlockParser
             $lines[$start] = $opener;
         }
         $marker = $this->listParser->parseListItemMarker(ltrim($lines[$start], " \t"));
-        $breaks = [];
-        $end = $marker === null ? null : $this->listEnd($lines, $start, $marker, $breaks);
-        if ($breaks !== []) {
-            $lines = array_replace($lines, $breaks);
+        $rewrites = [];
+        $end = $marker === null ? null : $this->listEnd($lines, $start, $marker, $rewrites);
+        if ($rewrites !== []) {
+            $lines = array_replace($lines, $rewrites);
             $marker = $this->listParser->parseListItemMarker(ltrim($lines[$start], " \t"));
         }
         $region = $marker !== null
@@ -850,31 +853,38 @@ final class DjotBlockParser extends BlockParser
 
     /**
      * The line that opens such an attribute block below the list at `$start`, looked for until the list has ended.
-     * Collects the item lines whose content is a thematic break, rewritten so the library does not read a sublist.
-     * djot.js keeps a list at its first item's column, so after a less indented item the list still ends at a line
-     * back at that column; the library measures from the less indented item and would keep the line.
+     * Collects the item lines whose content is a thematic break, rewritten so the library does not read a sublist, and
+     * the lines `DjotSublistLines` moves. djot.js keeps a list at its first item's column, so after a less indented
+     * item the list still ends at a line back at that column; the library measures from the less indented item.
      *
      * @param array<string> $lines
      * @param int $start
-     * @param array{content: string} $marker
-     * @param array<int, string> $breaks
+     * @param array{type: string, content: string} $marker
+     * @param array<int, string> $rewrites
      */
-    private function listEnd(array $lines, int $start, array $marker, array &$breaks): ?int
+    private function listEnd(array $lines, int $start, array $marker, array &$rewrites): ?int
     {
         $base = IndentationHelper::getLeadingSpaces($lines[$start]);
-        $this->djotLists->collectBreakItem($lines, $start, $marker, $breaks);
+        $sublist = $this->sublistLines;
+        $active = $this->startListItem($lines, $start, $base, $marker, $rewrites);
         $low = $base;
         $blank = false;
         $count = count($lines);
         for ($i = $start + 1; $i < $count; $i++) {
             if (IndentationHelper::isBlankLine($lines[$i])) {
                 $blank = true;
+                if ($active) {
+                    $sublist->collectBlank($lines, $i, $rewrites);
+                }
 
                 continue;
             }
             $indent = IndentationHelper::getLeadingSpaces($lines[$i]);
             if ($indent > $base) {
                 $blank = false;
+                if ($active) {
+                    $sublist->collect($lines, $i, $indent, $rewrites);
+                }
 
                 continue;
             }
@@ -888,14 +898,33 @@ final class DjotBlockParser extends BlockParser
             }
             if ($item !== null) {
                 $low = $indent < $low ? $indent : $low;
-                if (str_contains('-*', $item['content'][0] ?? '_')) {
-                    $this->djotLists->collectBreakItem($lines, $i, $item, $breaks);
-                }
+                $active = $this->startListItem($lines, $i, $indent, $item, $rewrites);
             }
             $blank = false;
         }
 
         return null;
+    }
+
+    /**
+     * Records the rewrite of an item line whose content is a thematic break, and starts the item's sublist lines.
+     *
+     * @param array<string> $lines
+     * @param int $at
+     * @param int $indent
+     * @param array{type: string, content: string} $item
+     * @param array<int, string> $rewrites
+     *
+     * @return bool Whether the item's marker line opens a sublist.
+     */
+    private function startListItem(array $lines, int $at, int $indent, array $item, array &$rewrites): bool
+    {
+        $first = $item['content'][0] ?? '_';
+        if ($first === '-' || $first === '*') {
+            $this->djotLists->collectBreakItem($lines, $at, $item, $rewrites);
+        }
+
+        return $this->sublistLines->item($lines[$at], $indent, $item, isset($rewrites[$at]));
     }
 
     /**
