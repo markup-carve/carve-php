@@ -66,6 +66,11 @@ final class TypedProfileRenderTest extends TestCase
                 RenderProfile::Article,
             ],
             'comment: nesting past the limit' => ["> > > > > deep\n\n- > > > > item\n", RenderProfile::Comment],
+            'comment: comment lines and trailing comments are dropped' => [
+                "a\n%% c\nb %% d\n\n*s\n%% e\nt*\n\n- x %% f\n  y\n",
+                RenderProfile::Comment,
+            ],
+            'minimal: a comment line beside a hard break keeps the break' => ["a\\\n%% c\nb\n", RenderProfile::Minimal],
             'article: notes are written' => ["# H\n\nA[^n] B^[inline].\n\n[^n]: One.\n", RenderProfile::Article],
             'comment: a block image is a paragraph of its alt text' => ["![a *b*](i.png){.c}\n\nText.\n", RenderProfile::Comment],
             'minimal: a captioned block image degrades with its caption' => ["![a](i.png)\n^ Figure #: cap\n", RenderProfile::Minimal],

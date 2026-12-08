@@ -310,10 +310,11 @@ final class TypedInlineRenderer
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
      * @param bool $nested
+     * @param \MarkupCarve\Carve\Html\Typed\TypedProfile|null $profile
      *
      * @return array<\MarkupCarve\Carve\Ast\InlineContent>
      */
-    public function dropCommentLineBreaks(array $nodes, bool $nested): array
+    public function dropCommentLineBreaks(array $nodes, bool $nested, ?TypedProfile $profile = null): array
     {
         $drop = [];
         $count = count($nodes);
@@ -322,10 +323,13 @@ final class TypedInlineRenderer
             if ($i < $count && !$nodes[$i] instanceof SoftBreak && !$nodes[$i] instanceof HardBreak) {
                 continue;
             }
+            // Under a profile, only a break the profile admits is dropped.
             if ($this->commentOnly($nodes, $lineStart, $i)) {
-                if ($i < $count && ($lineStart > 0 || !$nested)) {
+                if ($i < $count && ($lineStart > 0 || !$nested) && $profile?->allowsInline($nodes[$i]) !== false) {
                     $drop[$i] = true;
-                } elseif ($i === $count && $lineStart > 0 && !$nested) {
+                } elseif (
+                    $i === $count && $lineStart > 0 && !$nested && $profile?->allowsInline($nodes[$lineStart - 1]) !== false
+                ) {
                     $drop[$lineStart - 1] = true;
                 }
             }
