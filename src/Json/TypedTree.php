@@ -66,6 +66,13 @@ final class TypedTree
     private static array $classes = [];
 
     /**
+     * The fields each node class holds, `type` included.
+     *
+     * @var array<class-string, array<string, true>>
+     */
+    private static array $fields = [];
+
+    /**
      * Item types of a documented list type, by the type.
      *
      * @var array<string, list<string>|null>
@@ -281,17 +288,22 @@ final class TypedTree
             }
             $field = $value[$key];
             $value[$key] = null;
-            if ($this->isNode($field)) {
-                $value[$key] = $this->taken($field);
+            try {
+                if ($this->isNode($field)) {
+                    $value[$key] = $this->taken($field);
 
-                continue;
+                    continue;
+                }
+                $this->takeItems($field);
+            } catch (TreeError $e) {
+                throw new TreeError($e->reason, '/' . $key . $e->pointer);
             }
-            $this->takeItems($field);
             $value[$key] = $field;
         }
         if (($value['type'] ?? null) instanceof NodeType) {
             $value['type'] = $value['type']->value;
         }
+        $this->checkFields($value);
         $node = $this->node($value);
         $value = [];
         // The pages the released arrays leave go back to the allocator for the readonly nodes.
@@ -300,6 +312,28 @@ final class TypedTree
         }
 
         return $node;
+    }
+
+    /**
+     * The schema allows a node no field its class does not hold; the constructors check the rest.
+     *
+     * @param array<array-key, DecodedValue> $value
+     *
+     * @throws \MarkupCarve\Carve\Json\TreeError
+     */
+    private function checkFields(array $value): void
+    {
+        $type = $value['type'] ?? null;
+        if (!is_string($type)) {
+            throw new TreeError('schema', '/type');
+        }
+        $class = self::$classes[$type] ??= $this->nodeClass($type);
+        $fields = self::$fields[$class] ??= array_fill_keys(array_column($this->plan($class), 0), true) + ['type' => true];
+        foreach ($value as $key => $_) {
+            if (!isset($fields[$key])) {
+                throw new TreeError('schema', '/' . $key);
+            }
+        }
     }
 
     /**
@@ -315,12 +349,16 @@ final class TypedTree
                 continue;
             }
             $items[$key] = null;
-            if ($this->isNode($item)) {
-                $items[$key] = $this->taken($item);
+            try {
+                if ($this->isNode($item)) {
+                    $items[$key] = $this->taken($item);
 
-                continue;
+                    continue;
+                }
+                $this->takeItems($item);
+            } catch (TreeError $e) {
+                throw new TreeError($e->reason, '/' . $key . $e->pointer);
             }
-            $this->takeItems($item);
             $items[$key] = $item;
         }
     }
