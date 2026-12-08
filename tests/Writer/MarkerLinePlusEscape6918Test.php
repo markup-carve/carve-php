@@ -56,6 +56,26 @@ final class MarkerLinePlusEscape6918Test extends TestCase
                 "> - \\- +\n> - \\+\n>   q\n",
             ],
             'attached lone pipe stays' => ["<blockquote><ul><li>+\n|q</li></ul></blockquote>", "> - \\+\n>   |q\n"],
+            'escaped marker with glued attributes' => [
+                "<blockquote><ul><li><p>-{#x} +\n# q</p></li></ul></blockquote>",
+                "> - \\-{#x} +\n>   \\# q\n",
+            ],
+            'escaped ordered task marker with glued attributes' => [
+                "<blockquote><ul><li><p>1.{#x} [ ] +\n- q</p></li></ul></blockquote>",
+                "> - 1\\.{#x} [ ] +\n>   \\- q\n",
+            ],
+            'escaped marker with two glued attribute blocks' => [
+                "<blockquote><ul><li><p>-{#x}{.c} +\n# q</p></li></ul></blockquote>",
+                "> - \\-{#x}{.c} +\n>   \\# q\n",
+            ],
+            'escaped marker with a brace in a quoted attribute' => [
+                "<blockquote><ul><li><p>-{a=\"}\"} +\n# q</p></li></ul></blockquote>",
+                "> - \\-{a=\"}\"} +\n>   \\# q\n",
+            ],
+            'stray brace text behind an escaped marker stays' => [
+                "<blockquote><ul><li><p>-{a} b} +\n# q</p></li></ul></blockquote>",
+                "> - \\-{a} b} +\n>   # q\n",
+            ],
             'escaped marker line before an attached line' => [
                 "<blockquote><ul><li>foo\n- +\n+ x</li></ul></blockquote>",
                 "> - foo\n>   \\- +\n>   \\+ x\n",
