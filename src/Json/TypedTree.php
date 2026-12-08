@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\CarveAnnotation;
 use MarkupCarve\Carve\Ast\Value\CarveSource;
@@ -76,6 +77,13 @@ final class TypedTree
      */
     private static array $enums = [];
 
+    /**
+     * Node fields that hold no nodes: their values are read as they are.
+     *
+     * @var array<string, true>
+     */
+    private const UNWALKED = TreeDepth::OPAQUE_FIELDS + ['attrs' => true, 'pos' => true, 'metadata' => true];
+
     private int $converted = 0;
 
     /**
@@ -124,6 +132,25 @@ final class TypedTree
     public static function consumeInternal(Node $root): Document
     {
         $node = (new self())->engineNode($root);
+        if (!$node instanceof Document) {
+            throw new TreeError('tree root is not a document', '');
+        }
+
+        return $node;
+    }
+
+    /**
+     * The readonly form of a document in the encoder's array form, as `document()` reads its JSON text, built child
+     * first: each node array leaves its parent before it is read, so the arrays are released while the nodes are built
+     * and no decoded copy is held. Node kinds may be `NodeType` cases. The arrays are emptied.
+     *
+     * @param array<array-key, mixed> $tree
+     *
+     * @throws \MarkupCarve\Carve\Json\TreeError
+     */
+    public static function consumeArray(array &$tree): Document
+    {
+        $node = (new self(true))->taken($tree);
         if (!$node instanceof Document) {
             throw new TreeError('tree root is not a document', '');
         }
@@ -239,6 +266,71 @@ final class TypedTree
         }
 
         return $this->node($value);
+    }
+
+    /**
+     * @param array<array-key, mixed> $value
+     */
+    private function taken(array &$value): TypedNode
+    {
+        foreach (array_keys($value) as $key) {
+            if (!is_array($value[$key]) || isset(self::UNWALKED[$key])) {
+                continue;
+            }
+            $field = $value[$key];
+            $value[$key] = null;
+            if (self::isNode($field)) {
+                $value[$key] = $this->taken($field);
+
+                continue;
+            }
+            $this->takeItems($field);
+            $value[$key] = $field;
+        }
+        if (($value['type'] ?? null) instanceof NodeType) {
+            $value['type'] = $value['type']->value;
+        }
+        $node = $this->node($value);
+        $value = [];
+        // The pages the released arrays leave go back to the allocator for the readonly nodes.
+        if (++$this->converted % self::RELEASE_EVERY === 0) {
+            HeapPages::release();
+        }
+
+        return $node;
+    }
+
+    /**
+     * A list or map with the node arrays in it read, at any depth.
+     *
+     * @param array<array-key, mixed> $items
+     */
+    private function takeItems(array &$items): void
+    {
+        foreach (array_keys($items) as $key) {
+            $item = $items[$key];
+            if (!is_array($item)) {
+                continue;
+            }
+            $items[$key] = null;
+            if (self::isNode($item)) {
+                $items[$key] = $this->taken($item);
+
+                continue;
+            }
+            $this->takeItems($item);
+            $items[$key] = $item;
+        }
+    }
+
+    /**
+     * @param array<array-key, mixed> $value
+     */
+    private static function isNode(array $value): bool
+    {
+        $type = $value['type'] ?? null;
+
+        return is_string($type) || $type instanceof NodeType;
     }
 
     /**

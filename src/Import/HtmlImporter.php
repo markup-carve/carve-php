@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 use Closure;
-use JsonException;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Link;
@@ -19,8 +18,6 @@ use MarkupCarve\Carve\Generated\Option\Adapter;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\Typed\TypedViewResolver;
 use MarkupCarve\Carve\Json\TreeDepth;
-use MarkupCarve\Carve\Json\TreeError;
-use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\RenderError;
@@ -103,7 +100,7 @@ final class HtmlImporter
      * @param \Closure(array<array<string, mixed>>): array<array<string, mixed>>|null $finish The hub's changes to the imported children.
      * @param \Closure(array<\MarkupCarve\Carve\Diagnostics\Diagnostic>): array<\MarkupCarve\Carve\Diagnostics\Diagnostic>|null $report
      *   The hub's changes to the final diagnostics.
-     * @param bool $checksTree Internal: false leaves the tree check to the first read of `tree` (carve-php#5965). The
+     * @param bool $checksTree Internal: false leaves the read of `tree` to its first use (carve-php#5965). The
      *   command line writes only the source.
      * @param bool $gfmAbbreviationWords Internal: the GFM hub checks whole-word edges before resolving authored tags.
      * @param bool $markdownEdges The Markdown and GFM hub: a block's edges keep U+000C (carve#7076).
@@ -233,27 +230,19 @@ final class HtmlImporter
         $diagnostics = $context->diagnostics;
         // C2-M-074: the writer's loss entries follow the importer's.
         $readsSupplied = self::readsBack($html, $document, $context);
-        // The writer reads node kinds as cases; converted in place, the long tree is not copied.
+        // The loss scans read node kinds as cases; converted in place, the long tree is not copied.
         unset($children);
         (new Kinds())->convert($document);
-        $written = Writer::writeWithDiagnostics($document, readsSupplied: $readsSupplied);
-        $source = $written->source;
-        $losses = new ImportLossDedupe($written->diagnostics);
-        $losses->append(self::abbreviationLosses($document, $context->abbreviations));
-        $losses->append((new CaptionRoles($context->captionRole))->take($document));
-        $losses->append((new AutolinkLosses($context->autolink))->find($document));
-        $diagnostics = array_merge($diagnostics, $losses->all());
-        unset($written);
-        // The arrays and the tree are never held together: the tree is read from the JSON text alone.
-        $json = self::encode($document);
+        // The command line writes only the source: its result reads the tree from the text on first read.
+        $write = new ImportWrite($context, $readsSupplied);
+        unset($context, $sourceForms, $definitions, $html);
+        $write->write($document);
+        $json = $write->json;
+        $source = $write->source;
+        $tree = $checksTree ? $write->tree : $json;
+        $diagnostics = array_merge($diagnostics, $write->losses);
+        unset($write);
         self::assess($assess, $json, $diagnostics);
-        unset($document, $context, $sourceForms, $definitions, $html);
-        $tree = $json;
-        if ($checksTree) {
-            // Return the pages the arrays held, so the tree's nodes can take them.
-            HeapPages::release(self::FREED);
-            $tree = self::readJson($json);
-        }
         if ($report !== null) {
             $diagnostics = $report($diagnostics);
         }
@@ -570,42 +559,7 @@ final class HtmlImporter
             throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
         }
 
-        return self::readJson(self::encode($document));
-    }
-
-    /**
-     * @param array<mixed> $document
-     *
-     * @throws \MarkupCarve\Carve\Import\ImportInputError
-     */
-    private static function encode(array $document): string
-    {
-        $json = json_encode($document, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE, 100000);
-        if ($json === false) {
-            throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
-        }
-
-        return $json;
-    }
-
-    /**
-     * @throws \MarkupCarve\Carve\Import\ImportInputError
-     * @throws \MarkupCarve\Carve\Json\TreeError
-     */
-    private static function readJson(string $json): Document
-    {
-        try {
-            return TreeReader::document($json);
-        } catch (TreeError $e) {
-            if (
-                $e->reason === 'depth'
-                || ($e->pointer === '' && $e->getPrevious() instanceof JsonException)
-            ) {
-                throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
-            }
-
-            throw $e;
-        }
+        return ImportWrite::readJson(ImportWrite::encode($document));
     }
 
     private static function rootLanguage(HtmlNode $root, ImportContext $context): void
@@ -742,18 +696,6 @@ final class HtmlImporter
         }
 
         return preg_match('/\\\\["\\\\]|"(?:tooltip|keyValues)":/', (string)json_encode($title)) === 1;
-    }
-
-    /**
-     * @param array<string, mixed> $document
-     * @param array<string, array<string, mixed>> $abbreviations
-     *
-     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
-     */
-    private static function abbreviationLosses(array $document, array $abbreviations): array
-    {
-        // Checked here so a document that cannot need the class does not compile it.
-        return $abbreviations === [] ? [] : AbbreviationLosses::find($document, $abbreviations);
     }
 
     /**
