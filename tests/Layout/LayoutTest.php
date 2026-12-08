@@ -186,6 +186,31 @@ final class LayoutTest extends TestCase
         (new LayoutReader())->json((string)json_encode($record));
     }
 
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function schemaRefusedSidecars(): array
+    {
+        $entry = '{"path":"/children/0","startByte":0,"endByte":1,';
+
+        return [
+            'option spelling as a list' => [$entry . '"optionSpelling":[]}', '/nodes/0/optionSpelling'],
+            'wrap row null' => [$entry . '"wraps":[{"line":1,"path":"","offset":0,"row":null}]}', '/nodes/0/wraps/0/row'],
+        ];
+    }
+
+    #[DataProvider('schemaRefusedSidecars')]
+    public function testC2W001WriteRefusesWhatTheLayoutSchemaRefuses(string $entry, string $path): void
+    {
+        $json = '{"version":2,"encoding":"utf-8","source":"a\n","lineEndings":"lf","bom":false,"nodes":[' . $entry . ']}';
+        try {
+            Carve::write(Carve::parse("a\n"), null, $json);
+            $this->fail('written');
+        } catch (CarveLayoutError $e) {
+            $this->assertSame($path, $e->path);
+        }
+    }
+
     public function testC2L011ExtensionSlotsFollowTheirDeclaration(): void
     {
         $tree = [

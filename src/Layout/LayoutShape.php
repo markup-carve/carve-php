@@ -106,12 +106,29 @@ final class LayoutShape
                 throw new CarveLayoutError($at . '/' . $key, LayoutErrorReason::InvalidRecord, 'wrong type');
             }
         }
+        // An empty JSON list would decode to the same array as an empty object.
+        if (property_exists($entry, 'optionSpelling') && !$entry->optionSpelling instanceof stdClass) {
+            throw new CarveLayoutError($at . '/optionSpelling', LayoutErrorReason::InvalidRecord, 'not an object');
+        }
         if (!is_array($entry->wraps ?? null)) {
             return;
         }
         foreach ($entry->wraps as $index => $wrap) {
             if ($wrap instanceof stdClass) {
-                $this->fields($wrap, self::WRAP, self::REQUIRED_WRAP, $at . '/wraps/' . $index);
+                $this->wrap($wrap, $at . '/wraps/' . $index);
+            }
+        }
+    }
+
+    /**
+     * @throws \MarkupCarve\Carve\Layout\CarveLayoutError
+     */
+    private function wrap(stdClass $wrap, string $at): void
+    {
+        $this->fields($wrap, self::WRAP, self::REQUIRED_WRAP, $at);
+        foreach (get_object_vars($wrap) as $key => $value) {
+            if ($value === null) {
+                throw new CarveLayoutError($at . '/' . $key, LayoutErrorReason::InvalidRecord, 'null');
             }
         }
     }
