@@ -35,11 +35,11 @@ final class HtmlImportNodeBudgetTest extends TestCase
         foreach ([1_000, 1_001, 1_000_000_000] as $span) {
             $html = '<table><tr><td colspan="' . $span . '">x</td></tr></table>';
             try {
-                Carve::importHtml($html, Opts::of(['maxNodes' => 1_003]));
+                Carve::importDocument($html, Opts::of(['maxNodes' => 1_003]));
                 self::fail('The generated cells must count against maxNodes');
             } catch (ImportLimitError) {
             }
-            $result = Carve::importHtml($html, Opts::of(['maxNodes' => 1_004]));
+            $result = Carve::importDocument($html, Opts::of(['maxNodes' => 1_004]));
             self::assertCount(1_000, $result->treeArray()['children'][0]['columns']);
             self::assertSame(4_002, strlen($result->source));
             self::assertSame([], $result->codes());
@@ -50,10 +50,10 @@ final class HtmlImportNodeBudgetTest extends TestCase
     {
         $html = '<table><tr><td rowspan="1000000000">x</td><td>a</td></tr>'
             . str_repeat('<tr><td>b</td></tr>', 19) . '</table>';
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
         self::assertSame(20, $result->treeArray()['children'][0]['children'][0]['children'][0]['children'][0]['rowspan']);
         $this->expectException(ImportLimitError::class);
-        Carve::importHtml($html, Opts::of(['maxNodes' => 82]));
+        Carve::importDocument($html, Opts::of(['maxNodes' => 82]));
     }
 
     public function testMixedSpanChargesEveryCoveredSlotInListTable(): void
@@ -61,11 +61,11 @@ final class HtmlImportNodeBudgetTest extends TestCase
         // CC-2601, C2-M-114: the 0.1 span bound applies to list tables too.
         $html = '<table><tr><td rowspan="3" colspan="3"><p>x</p><p>y</p></td></tr><tr></tr><tr></tr></table>';
         try {
-            Carve::importHtml($html, Opts::of(['listTable' => true, 'maxNodes' => 17]));
+            Carve::importDocument($html, Opts::of(['listTable' => true, 'maxNodes' => 17]));
             self::fail('A mixed span must charge all covered slots');
         } catch (ImportLimitError) {
         }
-        self::assertStringContainsString('::: list-table', Carve::importHtml(
+        self::assertStringContainsString('::: list-table', Carve::importDocument(
             $html,
             Opts::of(['listTable' => true, 'maxNodes' => 18]),
         )->source);
@@ -75,7 +75,7 @@ final class HtmlImportNodeBudgetTest extends TestCase
     {
         foreach ([-1, 1.5, '2', null] as $value) {
             try {
-                Carve::importHtml('<p>x</p>', Opts::of(['maxNodes' => $value]));
+                Carve::importDocument('<p>x</p>', Opts::of(['maxNodes' => $value]));
                 self::fail('Invalid maxNodes option accepted');
             } catch (OptionError) {
             }

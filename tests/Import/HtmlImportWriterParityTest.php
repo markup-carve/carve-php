@@ -28,7 +28,7 @@ final class HtmlImportWriterParityTest extends TestCase
     #[DataProvider('includeShapedText')]
     public function testIncludeShapedTextEscapesTheLineOpener(string $html, string $source): void
     {
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
 
         self::assertSame($source, $result->source);
         self::assertSame([], self::losses($result->diagnostics));
@@ -41,8 +41,8 @@ final class HtmlImportWriterParityTest extends TestCase
             . '<td>`</td><td>===`</td><td><code>|---+</code></td></tr></table>';
         $row = "| Table headers | `---` | `---` | underline | \\` | \\===\\` | `|---+` |\n";
 
-        $withLang = Carve::importHtml('<!doctype html><html lang="en"><body>' . $cells . '</body></html>');
-        $fragment = Carve::importHtml($cells);
+        $withLang = Carve::importDocument('<!doctype html><html lang="en"><body>' . $cells . '</body></html>');
+        $fragment = Carve::importDocument($cells);
 
         self::assertSame($row, $withLang->source);
         self::assertSame($fragment->source, $withLang->source);
@@ -77,7 +77,7 @@ final class HtmlImportWriterParityTest extends TestCase
     #[DataProvider('emptyItems')]
     public function testEmptyItemReportsTheBlocksThatDoNotReadBack(string $html, array $losses): void
     {
-        self::assertSame($losses, self::losses(Carve::importHtml($html)->diagnostics));
+        self::assertSame($losses, self::losses(Carve::importDocument($html)->diagnostics));
     }
 
     /**

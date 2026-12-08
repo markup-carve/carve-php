@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve\Test\Schema;
 
 require_once dirname(__DIR__, 2) . '/src/Json/SchemaValidator.php';
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\SchemaValidator;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -50,7 +50,7 @@ final class AstSchemaTest extends TestCase
     public function testC2A021TreeMatchesSchema(string $input): void
     {
         $schema = self::schema();
-        $tree = json_decode(Carve::toJson($input), false);
+        $tree = json_decode(Engine::toJson($input), false);
         $validator = new SchemaValidator($schema);
         $ok = $validator->valid($tree, $schema);
         $this->assertTrue($ok, implode("\n", array_slice($validator->errors, -5)));
@@ -64,7 +64,7 @@ final class AstSchemaTest extends TestCase
     #[DataProvider('examples')]
     public function testC2A024NodesStandInListedSlots(string $input): void
     {
-        $tree = json_decode(Carve::toJson($input), false);
+        $tree = json_decode(Engine::toJson($input), false);
         $this->assertInstanceOf(stdClass::class, $tree);
         $bad = [];
         $this->walk($tree, $bad);

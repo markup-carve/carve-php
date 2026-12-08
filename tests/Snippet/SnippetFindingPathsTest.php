@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Snippet;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Node;
@@ -144,7 +145,7 @@ final class SnippetFindingPathsTest extends TestCase
             "{\$w}: {{ \$w }} []{data-carve-raw=l}\n{\$v}: {{ \$w }} {{ \$w }}\n\n| {{ \$v }} | [y](javascript:b) |\n",
         ];
         foreach ($sources as $source) {
-            $tree = json_decode(Carve::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+            $tree = json_decode(Engine::toJson($source), true, 512, JSON_THROW_ON_ERROR);
             $diagnostics = Carve::renderWithDiagnostics($source)->diagnostics;
             self::assertNotSame([], $diagnostics, $source);
             foreach ($diagnostics as $entry) {

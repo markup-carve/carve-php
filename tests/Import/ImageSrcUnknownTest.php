@@ -11,7 +11,7 @@ final class ImageSrcUnknownTest extends TestCase
 {
     public function testADeniedSrcStillGivesTheAltText(): void
     {
-        $imported = Carve::importHtml('<p><img src="javascript:x" alt="A"></p>');
+        $imported = Carve::importDocument('<p><img src="javascript:x" alt="A"></p>');
         $this->assertSame("A\n", $imported->source);
         $this->assertSame(['import-destination-denied'], $imported->codes());
     }

@@ -37,6 +37,6 @@ final class ContainerPrefixTest extends TestCase
     #[DataProvider('owners')]
     public function testEachContainerReadsItsPrefixFromTheSharedRun(string $source, string $html): void
     {
-        self::assertSame($html, (string)preg_replace('/\s*\n\s*/', '', Carve::toHtml($source)));
+        self::assertSame($html, (string)preg_replace('/\s*\n\s*/', '', Carve::render($source)));
     }
 }

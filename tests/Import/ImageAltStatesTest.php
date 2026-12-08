@@ -90,7 +90,7 @@ final class ImageAltStatesTest extends TestCase
             ]));
             $rendered = Carve::render(Opts::doc($tree));
             $this->assertSame($html, trim($rendered), $name);
-            $imported = Carve::importHtml($rendered);
+            $imported = Carve::importDocument($rendered);
             $this->assertSame([$image], $imported->treeArray()['children'][0]['children'], $name);
             $this->assertSame($carve, $imported->source, $name);
             $this->assertSame($codes, $imported->codes(), $name);

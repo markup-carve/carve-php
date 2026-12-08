@@ -58,7 +58,7 @@ final class EmptyReferenceForm7341Test extends TestCase
     #[DataProvider('shapes')]
     public function testEmptyReferenceForm(string $html, string $source, array $codes): void
     {
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
 
         $this->assertSame($source, $result->source);
         $this->assertSame($codes, $result->codes());

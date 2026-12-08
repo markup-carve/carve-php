@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -77,7 +78,7 @@ final class WriterDefinitionLabel7496Test extends TestCase
         $written = Carve::writeWithDiagnostics(Carve::parse($source));
         $this->assertSame([], $written->diagnostics, $source);
         $this->assertTrue(TreeEquality::same(self::tree($source), self::tree($written->source)), $source);
-        $this->assertSame(Carve::toHtml($source), Carve::toHtml(Carve::format($source)), $source);
+        $this->assertSame(Carve::render($source), Carve::render(Carve::format($source)), $source);
     }
 
     /**
@@ -85,7 +86,7 @@ final class WriterDefinitionLabel7496Test extends TestCase
      */
     private static function tree(string $source): array
     {
-        $tree = json_decode(Carve::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Engine::toJson($source), true, 512, JSON_THROW_ON_ERROR);
         self::assertIsArray($tree);
         unset($tree['srcByteLength']);
 

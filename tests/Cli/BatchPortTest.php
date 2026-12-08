@@ -76,7 +76,7 @@ final class BatchPortTest extends TestCase
         $this->assertStringContainsString('<stdin>:1:5: error destination-denied', $error);
         $this->assertSame(
             "<blockquote>\n  <blockquote><p>after</p></blockquote>\n</blockquote>",
-            Carve::toHtml("> > %%%\n> > hidden\n> %%%\n> > after\n"),
+            Carve::render("> > %%%\n> > hidden\n> %%%\n> > after\n"),
         );
         $entries = Carve::lint("> + x\n", Opts::of(['rules' => ['djot-plus-bullet' => 'on']]));
         $plus = array_values(array_filter($entries, static fn ($entry): bool => $entry->code === 'djot-plus-bullet'));

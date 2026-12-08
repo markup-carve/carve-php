@@ -244,18 +244,21 @@ is now a readonly `Document`, or a readonly `Ast\Node` where 0.2.0 took any node
 | `render(Node\|array\|string, array): string` | `render(Document\|string, ?Options, ?PhpRender): string` |
 | `renderWithDiagnostics(Node\|array\|string, array)` | `renderWithDiagnostics(Document\|string, ?Options, ?PhpRender)` |
 | `renderWithDocumentTransforms(Node\|array\|string, array $transforms, array)` | `renderWithDocumentTransforms(Document\|string, array $transforms, ?Options, ?PhpRender)` |
-| `toHtml(string, array)` | `toHtml(string, ?Options, ?PhpRender)` |
-| `tryRenderHtmlStreaming(string, callable, array)` | `tryRenderHtmlStreaming(string, callable, ?Options, ?PhpRender)` |
-| `toJson(string, array)` | `toJson(string, ?Options)` |
+| `toHtml(string, array)` | removed: `render(string, ?Options, ?PhpRender)` gives the same HTML |
+| `tryRenderHtmlStreaming(string, callable, array): 'complete'` | `tryRenderHtmlStreaming(string, Closure, ?Options, ?PhpRender): StreamOutcome`; this engine returns `StreamOutcome::Complete` or throws the refusal of `render()` |
+| `toJson(string, array)` | removed: `encodeTree(parse($source, $options))` |
+| `supportsIncrementalParagraphReuse()` | removed; it always returned `true` |
+| none | `smartTypographyTree(Document, string $locale = 'en', ?Options): Document` (C2-T-061); only `extensions` is read |
 | none | `renderView(Document\|string, ?Options, ?PhpRender): RenderView`, the view's JSON in `->json` |
 | none | `renderDiff(Document $before, Document $after, ?Options): string` |
 | `lint(string, array): array` | `lint(PreparedLint\|string, ?Options): array` |
 | none | `prepareLint(string, ?Options): PreparedLint` |
-| `write(Node\|array, ?array $layout, array)` | `write(Document, ?Layout\Layout $layout, ?Options)` |
-| `writeWithDiagnostics(Node\|array, ?array, array)` | `writeWithDiagnostics(Document, ?Layout\Layout, ?Options)` |
+| `write(Node\|array, ?array $layout, array)` | `write(Document, ?Options, ?Layout\Layout $layout)`: the options come second, as in every other call, and the layout record last |
+| `writeWithDiagnostics(Node\|array, ?array, array)` | `writeWithDiagnostics(Document, ?Options, ?Layout\Layout)` |
 | `format(string, array, ?array)`, `formatWithDiagnostics(...)` | `format(string, ?Options, ?Layout\Layout)`, `formatWithDiagnostics(...)` |
 | `writeTo(string, Node, array, ?WriterRegistry)` | `writeTo(string, Document, ?Options, ?WriterRegistry)` |
-| `importHtml(string, array)`, `importDocument(string, array)` | `importHtml(string, ?Options, ?PhpImport)`, `importDocument(string, ?Options, ?PhpImport)` |
+| `importHtml(string, array)` | removed: `importDocument(string, ?Options, ?PhpImport)`, which reads HTML unless the `PhpImport` companion names another format |
+| `importDocument(string, array)` | `importDocument(string, ?Options, ?PhpImport)` |
 | `includeDependencies(Node\|string, array)` | `includeDependencies(Document\|string, ?Options)` |
 | `encodeTree(Node)`, `encodeEnvelope(Node)` | `encodeTree(Document)`, `encodeEnvelope(Document)`; same JSON |
 | `decodeTree(string, array): Node` | `decodeTree(string, ?Options, ?array $annotations): Document`; only `extensions` is read, the annotation-range sidecar is its own argument |
@@ -282,6 +285,12 @@ is now a readonly `Document`, or a readonly `Ast\Node` where 0.2.0 took any node
 | `assessTablePreservation(Node, TableTarget\|string, array)` | `assessTablePreservation(Document, TableTarget, ?Options, ?TablePreservationOptions)`; `maxDiagnostics`, `strictPreservation` and `useColors` move to the companion |
 | `renderWithTablePreservation(Node\|string, TableTarget\|string, array)` | `renderWithTablePreservation(Document\|string, TableTarget, ?Options, ?TablePreservationOptions)` |
 
+Beyond the calls of C2-T-005, `Carve` keeps `SPEC_VERSION`, `NODE_TYPES`, `version()`, `headingId()`,
+`selectIncludeRegion()`, `plainText()`, `tableGrid()`, `safeCodeFence()`, `writers()`, `writeTo()`,
+`validateLayout()`, `createEditorSession()`, `renderWithDocumentTransforms()` and `tryRenderHtmlStreaming()`, which
+carve-js and carve-rs offer too. `lint()` keeps one call for source and a `PreparedLint` handle, as the specification
+lists it; options passed with a handle throw `OptionError` because they belong to `prepareLint()`.
+
 ### `CarveEngine`
 
 New: a readonly engine that holds validated options, for a host that renders many documents with one configuration.
@@ -296,10 +305,16 @@ $first = $engine->render("Text.\n");
 $second = $engine->render("More text.\n");
 ```
 
-It offers `parse()`, `parseWithDiagnostics()`, `render()`, `renderWithDiagnostics()`, `write()`,
-`writeWithDiagnostics()`, `format()`, `formatWithDiagnostics()`, `lint()`, `prepareLint()` and `importDocument()`.
-As with `Carve`, a call refuses an option it does not read, so keep one engine per kind of call: `profile` is a
-render option and `parse()` throws `OptionError` for it.
+It offers every call of `Carve` that takes options, without the options argument: `parse()`,
+`parseWithDiagnostics()`, `parseWithLayout()`, `createEditorSession()`, `render()`, `renderWithDiagnostics()`,
+`renderWithDocumentTransforms()`, `renderView()`, `renderDiff()`, `tryRenderHtmlStreaming()`, `write()`,
+`writeWithDiagnostics()`, `writeTo()`, `format()`, `formatWithDiagnostics()`, `lint()`, `prepareLint()`,
+`importDocument()`, `includeDependencies()`, `decodeTree()`, `validateTree()`, `smartTypographyTree()`, `mergeTree()`,
+`createReversibleTreePatch()`, `applyReversibleTreePatch()`, `summarizeTreeChanges()`, `createSourcePatch()`,
+`formatSourcePatch()`, `assessTablePreservation()` and `renderWithTablePreservation()`. The tree calls read only the
+engine's `extensions`, and `formatSourcePatch()` only `alignTables`, `normalize` and `extensions`. The other calls
+refuse an option they do not read, as on `Carve`, so keep one engine per kind of call: `profile` is a render option
+and `parse()` throws `OptionError` for it.
 
 ### Results and errors
 

@@ -18,7 +18,7 @@ final class BlockLeafTraversalTest extends TestCase
             . "    <tr><th scope=\"col\">Name</th><th scope=\"col\">Value</th></tr>\n  </thead>\n"
             . "  <tbody>\n    <tr><td>a <strong>bold</strong></td><td><a href=\"https://example.com\">link</a></td></tr>\n"
             . "  </tbody>\n</table>",
-            Carve::toHtml($source),
+            Carve::render($source),
         );
     }
 }

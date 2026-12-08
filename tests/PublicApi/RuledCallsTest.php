@@ -166,7 +166,7 @@ final class RuledCallsTest extends TestCase
     {
         foreach (['keep-case', 'lower', 'ascii', 'ascii-lower', 'ascii-strict', 'ascii-strict-lower'] as $mode) {
             foreach (['Hello World', 'Ünïcode Straße', '2 Ways', '-', 'a/b: c?', 'Héllo Wörld'] as $text) {
-                $html = Carve::toHtml('= ' . $text . "\n", ...Opts::render(['headingIds' => $mode]));
+                $html = Carve::render('= ' . $text . "\n", ...Opts::render(['headingIds' => $mode]));
                 $id = Carve::headingId($text, ...Opts::headingId(['headingIds' => $mode]));
                 self::assertStringContainsString('id="' . $id . '"', $html, $mode . ' ' . $text);
             }
@@ -177,7 +177,7 @@ final class RuledCallsTest extends TestCase
     public function testHeadingIdAddsNoSuffixAndIsNullUnderOff(): void
     {
         self::assertSame('A', Carve::headingId('A'));
-        self::assertStringContainsString('id="A-2"', Carve::toHtml("= A\n\n= A\n"));
+        self::assertStringContainsString('id="A-2"', Carve::render("= A\n\n= A\n"));
         self::assertNull(Carve::headingId('A', ...Opts::headingId(['headingIds' => 'off'])));
         $this->expectException(OptionError::class);
         Carve::headingId('A', ...Opts::headingId(['headingIds' => 'upper']));

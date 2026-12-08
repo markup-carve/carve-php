@@ -20,6 +20,6 @@ final class CarveWriter implements OutputWriter
 
     public function write(Document $tree, ?Options $options = null): string
     {
-        return Carve::write($tree, null, $options);
+        return Carve::write($tree, $options);
     }
 }

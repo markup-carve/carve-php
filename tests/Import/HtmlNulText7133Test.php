@@ -15,14 +15,14 @@ final class HtmlNulText7133Test extends TestCase
 {
     public function testNulInTextIsReplaced(): void
     {
-        $result = Carve::importHtml("<p>a\0b</p>");
+        $result = Carve::importDocument("<p>a\0b</p>");
         self::assertSame("a\u{FFFD}b\n", $result->source);
         self::assertSame("<p>a\u{FFFD}b</p>", Carve::render($result->source));
     }
 
     public function testNulInHeadingCodeAndAttributeAlike(): void
     {
-        $result = Carve::importHtml("<h1>a\0b</h1><p title=\"x\0y\">c<code>d\0e</code></p>");
+        $result = Carve::importDocument("<h1>a\0b</h1><p title=\"x\0y\">c<code>d\0e</code></p>");
         self::assertSame("= a\u{FFFD}b\n\n{title=x\u{FFFD}y}\nc`d\u{FFFD}e`\n", $result->source);
     }
 

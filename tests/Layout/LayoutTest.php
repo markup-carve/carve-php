@@ -91,7 +91,7 @@ final class LayoutTest extends TestCase
                 $this->assertSame([$node['pos']['startOffset'], $node['pos']['endOffset']], [$entry['startByte'], $entry['endByte']]);
             }
         }
-        $this->assertEquals(json_decode(Carve::toJson($input), true), $tree, 'C2-L-003: the tree is the same');
+        $this->assertEquals(json_decode(Engine::toJson($input), true), $tree, 'C2-L-003: the tree is the same');
     }
 
     public function testC2L016ToC2L023FactsTheWriterReads(): void
@@ -115,7 +115,7 @@ final class LayoutTest extends TestCase
         $facts = self::facts("{{ a.crv @lines:\"1-2\" @shift:1 @code }}\n");
         $this->assertSame(['lines' => '"1-2"', 'shift' => '1'], $facts['/children/0']['optionSpelling']);
         $this->assertArrayNotHasKey('optionSpelling', self::facts("{{ a.crv @code }}\n")['/children/0']);
-        $tree = json_decode(Carve::toJson("{{ a.crv @lines:\"1-2\" }}\n"), true);
+        $tree = json_decode(Engine::toJson("{{ a.crv @lines:\"1-2\" }}\n"), true);
         $this->assertSame(['lines' => '1-2'], $tree['children'][0]['options']);
     }
 

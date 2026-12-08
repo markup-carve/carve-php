@@ -42,7 +42,7 @@ final class ImageOnlyCaption7528Test extends TestCase
     #[DataProvider('captions')]
     public function testDirectCaptionParagraphReadsBackWithoutRole(string $html, string $source): void
     {
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
         self::assertSame($source, $result->source);
         self::assertSame([], $result->codes());
         $readback = json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
@@ -58,7 +58,7 @@ final class ImageOnlyCaption7528Test extends TestCase
         $html = '<figure><img src="outer" alt="o"><figcaption>'
             . '<figure><img src="inner" alt="i"><figcaption>inner cap</figcaption></figure>'
             . '</figcaption></figure>';
-        $tree = Carve::importHtml($html)->treeArray();
+        $tree = Carve::importDocument($html)->treeArray();
         $outerChildren = $tree['children'];
         self::assertIsArray($outerChildren);
         $outer = $outerChildren[0];

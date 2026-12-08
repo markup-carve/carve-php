@@ -38,7 +38,7 @@ final class LooseListCarrierTest extends TestCase
     {
         $html = Carve::render($source, ...Opts::render(['roundtrip' => true]));
         self::assertStringContainsString('data-carve-loose', $html);
-        self::assertSame($html, Carve::render(Carve::importHtml($html)->source, ...Opts::render(['roundtrip' => true])));
+        self::assertSame($html, Carve::render(Carve::importDocument($html)->source, ...Opts::render(['roundtrip' => true])));
     }
 
     public function testOneItemListCarriesNoSpacingCarrier(): void
@@ -56,14 +56,16 @@ final class LooseListCarrierTest extends TestCase
 
     public function testCarrierBesideABareRunIsIgnored(): void
     {
-        $result = Carve::importHtml("<ul data-carve-loose>\n  <li>\n    <blockquote><p>a</p></blockquote>\n  </li>\n  <li>b</li>\n</ul>");
+        $result = Carve::importDocument(
+            "<ul data-carve-loose>\n  <li>\n    <blockquote><p>a</p></blockquote>\n  </li>\n  <li>b</li>\n</ul>",
+        );
         self::assertSame("- > a\n- b\n", $result->source);
         self::assertSame(['import-carrier-ignored'], array_map(static fn ($d): string => $d->code, $result->diagnostics));
     }
 
     public function testRunThatReadsAsNoParagraphKeepsTheCarrier(): void
     {
-        $result = Carve::importHtml('<ul data-carve-loose><li><span></span><blockquote><p>a</p></blockquote></li>'
+        $result = Carve::importDocument('<ul data-carve-loose><li><span></span><blockquote><p>a</p></blockquote></li>'
             . '<li><blockquote><p>b</p></blockquote></li></ul>');
         self::assertSame("- > a\n\n- > b\n", $result->source);
     }

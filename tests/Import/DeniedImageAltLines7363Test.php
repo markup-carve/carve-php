@@ -67,7 +67,7 @@ final class DeniedImageAltLines7363Test extends TestCase
     #[DataProvider('shapes')]
     public function testDeniedImageAltLines(string $html, string $source, array $codes): void
     {
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
 
         $this->assertSame($source, $result->source);
         $this->assertSame($codes, $result->codes());
@@ -95,8 +95,8 @@ final class DeniedImageAltLines7363Test extends TestCase
             $shift = str_repeat('z', intdiv($index, 320) % 4);
             $content = "$shift$lead$nested<img src=\"javascript:x\" alt=\"$alt\">$endNested$tail";
             $text = "$shift$lead$nested" . htmlspecialchars($alt, ENT_NOQUOTES) . "$endNested$tail";
-            $image = Carve::importHtml("$open$content$close");
-            $plain = Carve::importHtml("$open$text$close");
+            $image = Carve::importDocument("$open$content$close");
+            $plain = Carve::importDocument("$open$text$close");
             $this->assertSame($plain->source, $image->source, "$index: $content");
             $this->assertNotContains('field-unspellable', $image->codes(), "$index: $content");
             $this->assertNotContains('structure-unspellable', $image->codes(), "$index: $content");

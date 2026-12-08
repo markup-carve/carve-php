@@ -167,7 +167,7 @@ final class NavigationTest extends TestCase
     {
         $options = ['extensions' => [self::suffix('host.first', '1'), self::suffix('host.second', '2')]];
         $this->assertSame('<p>a12</p>', Carve::render('a', ...Opts::render($options)));
-        $this->assertSame('<p>a12</p>', Carve::toHtml('a', ...Opts::render($options)));
+        $this->assertSame('<p>a12</p>', Carve::render('a', ...Opts::render($options)));
         $this->assertSame('<p>a12</p>', Carve::render(Carve::parse('a'), ...Opts::render($options)));
         $this->assertSame('<p>a12</p>', Carve::renderWithDiagnostics('a', ...Opts::render($options))->html);
         $noop = new DocumentTransform('third', new EngineViewTransform(static fn (Node $view): Node => $view));

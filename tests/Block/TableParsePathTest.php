@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Block;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -15,7 +16,7 @@ final class TableParsePathTest extends TestCase
      */
     public function testColumnAlignmentReadsEveryHeadRow(): void
     {
-        $tree = json_decode(Carve::toJson("|= a |={>} b |\n|={<} c |= d |\n| 1 | 2 |\n| 3 | 4 |\n"), true);
+        $tree = json_decode(Engine::toJson("|= a |={>} b |\n|={<} c |= d |\n| 1 | 2 |\n| 3 | 4 |\n"), true);
         $columns = $tree['children'][0]['columns'];
         self::assertSame(['left', 'right'], array_column($columns, 'resolvedAlign'));
     }
@@ -25,9 +26,9 @@ final class TableParsePathTest extends TestCase
      */
     public function testCellsSeeLaterDefinitions(): void
     {
-        self::assertStringContainsString('<td><a href="/u">x</a></td>', Carve::toHtml("| [x][d] |\n\n[d]: /u\n"));
-        self::assertStringContainsString('<td>[x][d]</td>', Carve::toHtml("| [x][d] |\n"));
-        self::assertStringContainsString('role="doc-noteref"', Carve::toHtml("| [^n] |\n\n[^n]: note\n"));
+        self::assertStringContainsString('<td><a href="/u">x</a></td>', Carve::render("| [x][d] |\n\n[d]: /u\n"));
+        self::assertStringContainsString('<td>[x][d]</td>', Carve::render("| [x][d] |\n"));
+        self::assertStringContainsString('role="doc-noteref"', Carve::render("| [^n] |\n\n[^n]: note\n"));
     }
 
     /**
@@ -63,7 +64,7 @@ final class TableParsePathTest extends TestCase
     #[DataProvider('spannedCellFragmentProvider')]
     public function testSpannedCellJoinsFragmentsColumnByColumn(string $source, string $cell): void
     {
-        self::assertStringContainsString($cell, Carve::toHtml($source));
+        self::assertStringContainsString($cell, Carve::render($source));
     }
 
     /**

@@ -4,19 +4,30 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
+use Closure;
+use MarkupCarve\Carve\Ast\EditorSession;
 use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\TreeTypography;
+use MarkupCarve\Carve\Generated\Option\OptionDefault;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Import\ImportResult;
-use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Merge\MergeResult;
+use MarkupCarve\Carve\Output\WriterRegistry;
+use MarkupCarve\Carve\Preservation\TablePreservationOptions;
+use MarkupCarve\Carve\Preservation\TablePreservationOutput;
+use MarkupCarve\Carve\Preservation\TablePreservationReport;
+use MarkupCarve\Carve\Preservation\TableTarget;
+use MarkupCarve\Carve\ReversiblePatch\PatchDirection;
+use MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatch;
+use MarkupCarve\Carve\SourcePatch\SourcePatchResult;
+use MarkupCarve\Carve\SourcePatch\SourceSnapshot;
 use MarkupCarve\Carve\Writer\WriteResult;
 
 /**
- * An engine with reusable, validated options: the calls of `Carve` (C2-T-005) without an options argument.
+ * An engine with reusable, validated options: every call of `Carve` (C2-T-005) that reads options, without the options
+ * argument. The tree calls read only the engine's `extensions`.
  */
 final readonly class CarveEngine
 {
@@ -61,7 +72,7 @@ final readonly class CarveEngine
      */
     public function write(Document $tree, ?Layout $layout = null): string
     {
-        return Carve::write($tree, $layout, $this->options);
+        return Carve::write($tree, $this->options, $layout);
     }
 
     /**
@@ -70,7 +81,7 @@ final readonly class CarveEngine
      */
     public function writeWithDiagnostics(Document $tree, ?Layout $layout = null): WriteResult
     {
-        return Carve::writeWithDiagnostics($tree, $layout, $this->options);
+        return Carve::writeWithDiagnostics($tree, $this->options, $layout);
     }
 
     public function format(string $source): string
@@ -101,23 +112,162 @@ final readonly class CarveEngine
     }
 
     /**
-     * C2-T-061 (staged): a fresh tree with literal Unicode punctuation in its prose text; `$document` is unchanged. The
-     * engine's `extensions` read the tree.
+     * C2-T-061 (staged): `Carve::smartTypographyTree()` with the engine's `extensions`.
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $document
      * @param string $locale Matched as C2-X-075.
      */
     public function smartTypographyTree(Document $document, string $locale = 'en'): Document
     {
-        $reader = Engine::readerOptions($this->options->extensions === [] ? [] : ['extensions' => $this->options->extensions]);
-        $copy = TreeReader::read(Carve::encodeTree($document), $reader);
-        (new TreeTypography($locale))->apply($copy);
-
-        return TreeReader::document(TreeEncoder::json($copy, null), $reader);
+        return Carve::smartTypographyTree($document, $locale, $this->treeOptions());
     }
 
     public function importDocument(string $input, ?PhpImport $host = null): ImportResult
     {
         return Carve::importDocument($input, $this->options, $host);
+    }
+
+    /**
+     * @param string $source
+     * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
+     */
+    public function parseWithLayout(string $source, bool $positions = true): LayoutResult
+    {
+        return Carve::parseWithLayout($source, $this->options, $positions);
+    }
+
+    public function createEditorSession(string $source, ?Document $priorTree = null): EditorSession
+    {
+        return Carve::createEditorSession($source, $this->options, $priorTree);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|string $input
+     * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
+     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
+     */
+    public function renderWithDocumentTransforms(Document|string $input, array $transforms, ?PhpRender $host = null): RenderResult
+    {
+        return Carve::renderWithDocumentTransforms($input, $transforms, $this->options, $host);
+    }
+
+    public function renderView(Document|string $input, ?PhpRender $host = null): RenderView
+    {
+        return Carve::renderView($input, $this->options, $host);
+    }
+
+    public function renderDiff(Document $before, Document $after): string
+    {
+        return Carve::renderDiff($before, $after, $this->options);
+    }
+
+    /**
+     * @param string $source
+     * @param \Closure(string): void $sink
+     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
+     */
+    public function tryRenderHtmlStreaming(string $source, Closure $sink, ?PhpRender $host = null): StreamOutcome
+    {
+        return Carve::tryRenderHtmlStreaming($source, $sink, $this->options, $host);
+    }
+
+    /**
+     * @return array<array{path: string, from: string|null, file: string|null, read: bool}>
+     */
+    public function includeDependencies(Document|string $input): array
+    {
+        return Carve::includeDependencies($input, $this->options);
+    }
+
+    public function mergeTree(Document $base, Document $ours, Document $theirs): MergeResult
+    {
+        return Carve::mergeTree($base, $ours, $theirs, $this->treeOptions());
+    }
+
+    public function createReversibleTreePatch(Document $before, Document $after): ReversibleTreePatch
+    {
+        return Carve::createReversibleTreePatch($before, $after, $this->treeOptions());
+    }
+
+    public function applyReversibleTreePatch(Document $tree, ReversibleTreePatch $patch, PatchDirection $direction): Document
+    {
+        return Carve::applyReversibleTreePatch($tree, $patch, $direction, $this->treeOptions());
+    }
+
+    /**
+     * @return array<\MarkupCarve\Carve\ReversiblePatch\TreeChange>
+     */
+    public function summarizeTreeChanges(Document $before, Document $after): array
+    {
+        return Carve::summarizeTreeChanges($before, $after, $this->treeOptions());
+    }
+
+    public function createSourcePatch(SourceSnapshot $snapshot, Document $targetTree): SourcePatchResult
+    {
+        return Carve::createSourcePatch($snapshot, $targetTree, $this->treeOptions());
+    }
+
+    public function formatSourcePatch(string $source): SourcePatchResult
+    {
+        return Carve::formatSourcePatch($source, $this->formatPatchOptions());
+    }
+
+    /**
+     * The engine's options are those of the target renderer.
+     */
+    public function assessTablePreservation(
+        Document $tree,
+        TableTarget $target,
+        ?TablePreservationOptions $run = null,
+    ): TablePreservationReport {
+        return Carve::assessTablePreservation($tree, $target, $this->options, $run);
+    }
+
+    public function renderWithTablePreservation(
+        Document|string $sourceOrTree,
+        TableTarget $target,
+        ?TablePreservationOptions $run = null,
+    ): TablePreservationOutput {
+        return Carve::renderWithTablePreservation($sourceOrTree, $target, $this->options, $run);
+    }
+
+    public function writeTo(string $target, Document $tree, ?WriterRegistry $registry = null): string
+    {
+        return Carve::writeTo($target, $tree, $this->options, $registry);
+    }
+
+    public function decodeTree(string $json): Document
+    {
+        return Carve::decodeTree($json, $this->treeOptions());
+    }
+
+    public function validateTree(Document|string $tree): void
+    {
+        Carve::validateTree($tree, $this->treeOptions());
+    }
+
+    /**
+     * The engine's `extensions` alone, for the tree calls that refuse every other option.
+     */
+    private function treeOptions(): ?Options
+    {
+        return $this->selected('extensions') ? new Options(extensions: $this->options->extensions) : null;
+    }
+
+    /**
+     * The engine's `alignTables`, `normalize` and `extensions`, the options `formatSourcePatch()` reads.
+     */
+    private function formatPatchOptions(): Options
+    {
+        return new Options(
+            alignTables: $this->selected('alignTables') ? $this->options->alignTables : OptionDefault::Unset,
+            extensions: $this->selected('extensions') ? $this->options->extensions : OptionDefault::Unset,
+            normalize: $this->selected('normalize') ? $this->options->normalize : OptionDefault::Unset,
+        );
+    }
+
+    private function selected(string $name): bool
+    {
+        return array_key_exists($name, $this->options->toSelectedArray());
     }
 }

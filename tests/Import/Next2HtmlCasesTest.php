@@ -12,7 +12,7 @@ final class Next2HtmlCasesTest extends TestCase
 {
     public function testUniformVerticalAlignmentIsWrittenFromItsColumn(): void
     {
-        $result = Carve::importHtml('<table><tr><td style="vertical-align: top;">x</td></tr></table>');
+        $result = Carve::importDocument('<table><tr><td style="vertical-align: top;">x</td></tr></table>');
         self::assertSame("{valigns=top}\n| x |\n", $result->source);
     }
 
@@ -35,7 +35,7 @@ final class Next2HtmlCasesTest extends TestCase
                 continue;
             }
             $seen[] = $case['id'];
-            $result = Carve::importHtml($case['html']);
+            $result = Carve::importDocument($case['html']);
             self::assertSame($case['expected']['carve'], $result->source, $case['id'] . ' source');
             self::assertSame(
                 Corpus::sorted($case['expected']['children']),

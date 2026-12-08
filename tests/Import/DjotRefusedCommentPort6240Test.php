@@ -18,7 +18,7 @@ final class DjotRefusedCommentPort6240Test extends TestCase
         $source = Carve::importDocument("- a\n{% x\ny %}\n", ...Opts::import(['from' => 'djot']))->source;
 
         $this->assertSame("- a\n\n\\{% x\ny %}\n", $source);
-        $this->assertSame("<ul>\n  <li>a</li>\n</ul>\n<p>{% x\ny %}</p>", Carve::toHtml($source));
+        $this->assertSame("<ul>\n  <li>a</li>\n</ul>\n<p>{% x\ny %}</p>", Carve::render($source));
     }
 
     public function testRefusalInsideAnItemRemainsLiteral(): void
@@ -26,8 +26,8 @@ final class DjotRefusedCommentPort6240Test extends TestCase
         $source = Carve::importDocument("- {% x\n  y %}\n", ...Opts::import(['from' => 'djot']))->source;
 
         $this->assertSame("- \\{% x\n  y %}\n", $source);
-        $this->assertStringContainsString('{% x', Carve::toHtml($source));
-        $this->assertStringContainsString('y %}', Carve::toHtml($source));
+        $this->assertStringContainsString('{% x', Carve::render($source));
+        $this->assertStringContainsString('y %}', Carve::render($source));
     }
 
     public function testIndentedContinuationStillMakesAComment(): void
@@ -104,7 +104,7 @@ final class DjotRefusedCommentPort6240Test extends TestCase
         $source = Carve::importDocument("> {% x\n> y %}\n", ...Opts::import(['from' => 'djot']))->source;
 
         $this->assertSame("> \\{% x\n> > y %}\n", $source);
-        $this->assertSame("<blockquote><p>{% x\n&gt; y %}</p></blockquote>", Carve::toHtml($source));
+        $this->assertSame("<blockquote><p>{% x\n&gt; y %}</p></blockquote>", Carve::render($source));
     }
 
     public function testNestedQuoteAndListBoundaries(): void

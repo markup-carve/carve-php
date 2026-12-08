@@ -29,7 +29,7 @@ final class PlusAttachTest extends TestCase
     #[DataProvider('openBodies')]
     public function testPlusInsideAnOpenBodyIsText(string $input, string $escaped): void
     {
-        $this->assertSame(Carve::toHtml($escaped), Carve::toHtml($input));
+        $this->assertSame(Carve::render($escaped), Carve::render($input));
         $this->assertSame($input, Fixer::fix($input, []));
     }
 
@@ -42,7 +42,7 @@ final class PlusAttachTest extends TestCase
         $input = "> - +\n+\ntail\n";
         $fixed = Fixer::fix($input, []);
         $this->assertSame("> - \\+\n>   tail\n", $fixed);
-        $this->assertSame(Carve::toHtml($input), Carve::toHtml($fixed));
+        $this->assertSame(Carve::render($input), Carve::render($fixed));
     }
 
     public function testProducedPlusBehindABareDotMarkerIsEscaped(): void
@@ -50,7 +50,7 @@ final class PlusAttachTest extends TestCase
         $input = ". +\n+\n- sibling\n";
         $fixed = Fixer::fix($input, []);
         $this->assertSame(". \\+\n- sibling\n", $fixed);
-        $this->assertSame(Carve::toHtml($input), Carve::toHtml($fixed));
+        $this->assertSame(Carve::render($input), Carve::render($fixed));
     }
 
     public function testLayoutReadsRegionLinesAsIndented(): void

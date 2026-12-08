@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Inline;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -31,17 +32,17 @@ final class CellPipeEscapeTest extends TestCase
     #[DataProvider('cells')]
     public function testEscapedPipeIsLiteral(string $source, string $cell): void
     {
-        $this->assertStringContainsString($cell, Carve::toHtml($source));
+        $this->assertStringContainsString($cell, Carve::render($source));
     }
 
     public function testOutsideACellTheDestinationKeepsTheBackslash(): void
     {
-        $this->assertSame('<p>a <img src="/a\|b" alt="i"></p>', Carve::toHtml("a ![i](/a\\|b)\n"));
+        $this->assertSame('<p>a <img src="/a\|b" alt="i"></p>', Carve::render("a ![i](/a\\|b)\n"));
     }
 
     public function testCellReferenceKeyHoldsThePipe(): void
     {
-        $json = Carve::toJson("| [x][r\\|s] |\n\n[r|s]: /u\n");
+        $json = Engine::toJson("| [x][r\\|s] |\n\n[r|s]: /u\n");
 
         $this->assertStringContainsString('"key":"r|s","namespace":"link"', $json);
         $this->assertStringNotContainsString('r\\\\|s', $json);

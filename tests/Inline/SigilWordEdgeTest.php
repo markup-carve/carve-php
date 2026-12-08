@@ -31,7 +31,7 @@ final class SigilWordEdgeTest extends TestCase
     #[DataProvider('renders')]
     public function testRender(string $source, string $html): void
     {
-        self::assertSame($html, Carve::toHtml($source));
+        self::assertSame($html, Carve::render($source));
     }
 
     public function testWriterEscapesTheNameCharacterThatWouldEndTheForm(): void

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -71,7 +71,7 @@ final class LoneTickRunTest extends TestCase
             ],
         ];
         $result = Writer::writeBlocksWithDiagnostics($children);
-        $tree = json_decode(Carve::toJson($result->source), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Engine::toJson($result->source), true, 512, JSON_THROW_ON_ERROR);
 
         $this->assertIsArray($tree);
         $this->assertSame([], $result->diagnostics);

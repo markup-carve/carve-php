@@ -270,7 +270,7 @@ final class SlotKindsCoverageTest extends TestCase
             $this->assertStringNotContainsString(self::MARKER_KEY, $html, 'the marker reached the HTML changed');
             $this->markTestSkipped($key . ': the render does not show this slot');
         }
-        $imported = Carve::importHtml($html);
+        $imported = Carve::importDocument($html);
         $losses = array_filter($imported->diagnostics, static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss);
         if ($losses !== [] && !str_contains(self::text($imported->treeArray()), self::MARKER)) {
             $this->addToAssertionCount(1);

@@ -31,7 +31,7 @@ final class InlineFootnoteCommentTest extends TestCase
     {
         $this->assertStringContainsString(
             '<li id="fn1">' . "\n" . '      <p><a href="#fnref1" role="doc-backlink" aria-label="Back to reference">↩</a></p>',
-            Carve::toHtml($source),
+            Carve::render($source),
         );
     }
 
@@ -39,7 +39,7 @@ final class InlineFootnoteCommentTest extends TestCase
     {
         $this->assertStringContainsString(
             '<p>' . "\n" . '<a href="#fnref1" role="doc-backlink"',
-            Carve::toHtml("^[\n] z\n"),
+            Carve::render("^[\n] z\n"),
         );
     }
 
@@ -47,7 +47,7 @@ final class InlineFootnoteCommentTest extends TestCase
     {
         $this->assertStringContainsString(
             '<p>a' . "\n" . '<a href="#fnref1" role="doc-backlink"',
-            Carve::toHtml("^[a\n%% c\n] z\n"),
+            Carve::render("^[a\n%% c\n] z\n"),
         );
     }
 }

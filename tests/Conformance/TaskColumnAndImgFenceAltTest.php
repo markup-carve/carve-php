@@ -54,11 +54,11 @@ final class TaskColumnAndImgFenceAltTest extends TestCase
      */
     public function testTaskBoxAfterAnUppercaseDotMarker(): void
     {
-        $this->assertStringContainsString('data-task-state="x"', Carve::toHtml("A.  [x] y\n"));
-        $this->assertStringContainsString('class="task"', Carve::toHtml("II.  [ ] y\n"));
-        $this->assertStringNotContainsString('task', Carve::toHtml("A.   [x] y\n"));
-        $this->assertStringContainsString('data-task-state="x"', Carve::toHtml("A) [x] y\n"));
-        $this->assertStringNotContainsString('task', Carve::toHtml("A)  [x] y\n"));
+        $this->assertStringContainsString('data-task-state="x"', Carve::render("A.  [x] y\n"));
+        $this->assertStringContainsString('class="task"', Carve::render("II.  [ ] y\n"));
+        $this->assertStringNotContainsString('task', Carve::render("A.   [x] y\n"));
+        $this->assertStringContainsString('data-task-state="x"', Carve::render("A) [x] y\n"));
+        $this->assertStringNotContainsString('task', Carve::render("A)  [x] y\n"));
         $this->assertSame("A.  \\[x] y\n", Carve::format("A.  \\[x] y\n"));
     }
 
@@ -66,8 +66,8 @@ final class TaskColumnAndImgFenceAltTest extends TestCase
     {
         $options = ['extensions' => ['carve.imgFence.img'], 'renderers' => ['carve.imgFence.img' => 'standard']];
         $body = "```img\n<svg><title>T</title><rect/></svg>\n```\n";
-        $this->assertStringContainsString('" alt="">', Carve::toHtml($body, ...Opts::render($options)));
-        $html = Carve::toHtml('{ALT="a&quot;b" alt="Box" src=x title=t data-k=v}' . "\n" . $body, ...Opts::render($options));
+        $this->assertStringContainsString('" alt="">', Carve::render($body, ...Opts::render($options)));
+        $html = Carve::render('{ALT="a&quot;b" alt="Box" src=x title=t data-k=v}' . "\n" . $body, ...Opts::render($options));
         $this->assertStringContainsString('" alt="Box" title="t" data-k="v">', $html);
         $this->assertStringNotContainsString('src="x"', $html);
     }

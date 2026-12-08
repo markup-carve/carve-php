@@ -25,7 +25,7 @@ final class MalformedUtf8SharedStringTest extends TestCase
 
     public function testEveryUseKeepsTheRepairedExpansion(): void
     {
-        $html = Carve::toHtml("*[A]: x\xAE" . str_repeat('y', 40) . "\n\nA \xAE A\n");
+        $html = Carve::render("*[A]: x\xAE" . str_repeat('y', 40) . "\n\nA \xAE A\n");
         $title = "x\u{FFFD}" . str_repeat('y', 40);
 
         $this->assertSame(2, substr_count($html, '<abbr title="' . $title . '">A</abbr>'));

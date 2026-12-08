@@ -37,7 +37,7 @@ final class EmptyHtmlLink7316Test extends TestCase
     #[DataProvider('shapes')]
     public function testEmptyLinkImport(string $html, string $source, array $codes): void
     {
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
 
         $this->assertSame($source, $result->source);
         $this->assertSame($codes, $result->codes());
@@ -45,7 +45,7 @@ final class EmptyHtmlLink7316Test extends TestCase
 
     public function testTreeHoldsTheEmptyLink(): void
     {
-        $result = Carve::importHtml('<p>a <a href="/u"></a> b</p>');
+        $result = Carve::importDocument('<p>a <a href="/u"></a> b</p>');
 
         $this->assertSame([
             [

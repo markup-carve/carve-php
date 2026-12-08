@@ -29,7 +29,7 @@ final class LineBlockInlineLeadingSpace6518Test extends TestCase
     {
         self::assertSame(
             "<div class=\"line-block\">\n  <p>" . $expected . "</p>\n</div>",
-            Carve::toHtml("::: |\n" . $line . "\n:::\n"),
+            Carve::render("::: |\n" . $line . "\n:::\n"),
         );
     }
 }

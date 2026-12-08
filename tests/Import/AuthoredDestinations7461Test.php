@@ -58,11 +58,11 @@ final class AuthoredDestinations7461Test extends TestCase
         foreach (['markdown', 'gfm'] as $from) {
             foreach (['{', '}', '|', '^', '`', '\\', '"'] as $char) {
                 $href = "https://a.b/[x]ü{$char}c";
-                $html = Carve::toHtml(self::imported("<{$href}>\n", $from));
+                $html = Carve::render(self::imported("<{$href}>\n", $from));
                 $attribute = str_replace('"', '&quot;', $href);
                 $this->assertSame("<p><a href=\"{$attribute}\">{$href}</a></p>", trim($html), $from . ' ' . $char);
             }
-            $html = Carve::toHtml(self::imported("<https://x/\u{85}>\n", $from));
+            $html = Carve::render(self::imported("<https://x/\u{85}>\n", $from));
             $this->assertStringContainsString('href="https://x/%C2%85"', $html);
         }
     }

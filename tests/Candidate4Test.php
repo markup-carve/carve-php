@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Tabs;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -170,9 +171,9 @@ final class Candidate4Test extends TestCase
 
     public function testC2H091BacklinkJoinsAParagraphOfAnUnresolvedImageReference(): void
     {
-        $html = Carve::toHtml("a[^n]\n\n[^n]: ![a][nope]");
+        $html = Carve::render("a[^n]\n\n[^n]: ![a][nope]");
         $this->assertStringContainsString('<p>![a][nope]<a href="#fnref1" role="doc-backlink"', $html);
-        $html = Carve::toHtml("a[^n]\n\n[^n]: ![a](x.png)");
+        $html = Carve::render("a[^n]\n\n[^n]: ![a](x.png)");
         $this->assertStringContainsString("<img src=\"x.png\" alt=\"a\">\n      <p><a href=\"#fnref1\"", $html);
     }
 
@@ -204,7 +205,7 @@ final class Candidate4Test extends TestCase
 
     public function testC2A162EqualitySkipsGeometryAndCoalescesText(): void
     {
-        $a = json_decode(Carve::toJson("a *b*\n\n[x][k]\n\n[k]: /u"), true);
+        $a = json_decode(Engine::toJson("a *b*\n\n[x][k]\n\n[k]: /u"), true);
         $b = $a;
         $b['children'][0]['children'][0] = ['type' => 'text', 'value' => 'a'];
         array_splice($b['children'][0]['children'], 1, 0, [['type' => 'text', 'value' => ' ']]);
@@ -218,14 +219,14 @@ final class Candidate4Test extends TestCase
 
     public function testC2H019ParagraphOfBreaksAloneKeepsItsBreak(): void
     {
-        $this->assertSame("<p><br>\n</p>", Carve::toHtml('\\'));
-        $html = Carve::toHtml("a^[\n]");
+        $this->assertSame("<p><br>\n</p>", Carve::render('\\'));
+        $html = Carve::render("a^[\n]");
         $this->assertStringContainsString("<p>\n<a href=\"#fnref1\" role=\"doc-backlink\"", $html);
     }
 
     public function testC2B166TrailingWhitespaceAfterARowKeepsTheTable(): void
     {
-        $html = Carve::toHtml("| a |\t \n+ b |  \n| c |");
+        $html = Carve::render("| a |\t \n+ b |  \n| c |");
         $this->assertSame("<table>\n  <tbody>\n    <tr><td>a b</td></tr>\n    <tr><td>c</td></tr>\n  </tbody>\n</table>", $html);
     }
 
@@ -269,7 +270,7 @@ final class Candidate4Test extends TestCase
         $this->assertStringContainsString('see <a href="#Head">Head</a>', $result->html);
         $this->assertNotContains('duplicate-id', $result->codes());
         $this->assertContains('extension-fallback-rendered', $result->codes());
-        $html = Carve::toHtml(self::TABS, ...Opts::render(['extensions' => Tabs::extensions(true)]));
+        $html = Carve::render(self::TABS, ...Opts::render(['extensions' => Tabs::extensions(true)]));
         $this->assertStringContainsString('<div class="tab-panel" role="group" aria-label="A"><h1 id="Head">Head</h1>', $html);
         $this->assertSame(1, substr_count($html, 'id="fnref1"'));
         $this->assertStringContainsString('<input type="radio" name="tabs-1" id="tabs-1-0" checked><label for="tabs-1-0">A</label>', $html);
@@ -278,13 +279,13 @@ final class Candidate4Test extends TestCase
     public function testC2H165DegradedBlockExtensionWritesItsFallbackBlocks(): void
     {
         $options = ['extensions' => Tabs::extensions(), 'profile' => 'comment'];
-        $html = Carve::toHtml(":::: tabs\n::: tab \"A\"\n# Head\n\nBody\n:::\n::::\n", ...Opts::render($options));
+        $html = Carve::render(":::: tabs\n::: tab \"A\"\n# Head\n\nBody\n:::\n::::\n", ...Opts::render($options));
         $this->assertSame("<p>A</p>\n<p># Head</p>\n<p>Body</p>", $html);
     }
 
     public function testC2A058TabsTransformEmitsNoEmptyContainer(): void
     {
-        $json = Carve::toJson(":::: tabs\n::: tab \"A\"\nx\n:::\n::::\n", Opts::of(['extensions' => Tabs::extensions()]));
+        $json = Engine::toJson(":::: tabs\n::: tab \"A\"\nx\n:::\n::::\n", Opts::of(['extensions' => Tabs::extensions()]));
         $this->assertStringNotContainsString('"props":{}', $json);
         $this->assertStringNotContainsString('"slots":{}', $json);
         $this->assertStringNotContainsString('"payload":[]', $json);
@@ -293,9 +294,9 @@ final class Candidate4Test extends TestCase
 
     public function testC2X040TabsClaimOnlyTabDivsWithATitle(): void
     {
-        $tree = json_decode(Carve::toJson(":::: tabs\n::: tab\nx\n:::\n::::\n", Opts::of(['extensions' => Tabs::extensions()])), true);
+        $tree = json_decode(Engine::toJson(":::: tabs\n::: tab\nx\n:::\n::::\n", Opts::of(['extensions' => Tabs::extensions()])), true);
         $this->assertSame('div', $tree['children'][0]['type']);
-        $tree = json_decode(Carve::toJson("::: tab \"A\"\nx\n:::\n", Opts::of(['extensions' => Tabs::extensions()])), true);
+        $tree = json_decode(Engine::toJson("::: tab \"A\"\nx\n:::\n", Opts::of(['extensions' => Tabs::extensions()])), true);
         $this->assertSame('div', $tree['children'][0]['type'], 'C2-X-039: a tab div elsewhere stays a core div');
     }
 
@@ -310,14 +311,14 @@ final class Candidate4Test extends TestCase
         foreach ($paths as $path) {
             $this->assertStringNotContainsString('/fallback', $path);
         }
-        $tree = json_decode(Carve::toJson($source, Opts::of(['extensions' => Tabs::extensions()])), true);
+        $tree = json_decode(Engine::toJson($source, Opts::of(['extensions' => Tabs::extensions()])), true);
         $this->assertCount(count($paths), Carve::validateLayout((string)json_encode($result->layout), $result->tree)->nodes);
     }
 
     public function testC2X045TabsSourceBodyKeepsTheNestedTabDivs(): void
     {
         $source = ":::: tabs\n::: tab \"Install\"\nRun setup.\n:::\n\n::: tab \"Use\"\nOpen the app.\n:::\n::::\n";
-        $tree = json_decode(Carve::toJson($source, Opts::of(['extensions' => Tabs::extensions()])), true);
+        $tree = json_decode(Engine::toJson($source, Opts::of(['extensions' => Tabs::extensions()])), true);
         $tabs = $tree['children'][0];
         $this->assertEquals(
             ['form' => 'div', 'name' => 'tabs', 'body' => "::: tab \"Install\"\nRun setup.\n:::\n\n::: tab \"Use\"\nOpen the app.\n:::\n"],

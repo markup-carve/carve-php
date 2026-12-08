@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -49,6 +50,6 @@ final class BraceLinesBeforeCommentTest extends TestCase
         self::assertSame([], $result->diagnostics);
         self::assertSame($expected, $result->source);
         self::assertSame($expected, Carve::format($expected));
-        self::assertTrue(TreeEquality::equal(json_decode(Carve::toJson($source), true), json_decode(Carve::toJson($expected), true)));
+        self::assertTrue(TreeEquality::equal(json_decode(Engine::toJson($source), true), json_decode(Engine::toJson($expected), true)));
     }
 }

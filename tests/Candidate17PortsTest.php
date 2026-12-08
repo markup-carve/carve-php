@@ -24,10 +24,10 @@ final class Candidate17PortsTest extends TestCase
     public function testHtmlImportReadsLabelsForGeneratedAdmonitionName(): void
     {
         $html = '<aside class="admonition note" aria-label="Hinweis"><p>Text.</p></aside>';
-        $document = Carve::importHtml($html, Opts::of(['labels' => ['admonitionNote' => 'Hinweis']]))->treeArray();
+        $document = Carve::importDocument($html, Opts::of(['labels' => ['admonitionNote' => 'Hinweis']]))->treeArray();
 
         self::assertArrayNotHasKey('attrs', $document['children'][0]);
-        $different = Carve::importHtml($html, Opts::of(['labels' => ['admonitionNote' => 'Note']]))->treeArray();
+        $different = Carve::importDocument($html, Opts::of(['labels' => ['admonitionNote' => 'Note']]))->treeArray();
         self::assertSame([['aria-label', 'Hinweis']], $different['children'][0]['attrs']['keyValues']);
     }
 

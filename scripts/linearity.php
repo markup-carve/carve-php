@@ -38,8 +38,11 @@ if ($writer) {
     $shapes['emphasis nest'] = str_repeat('{*a {/b {_c_} d/} e*} ', 500);
 }
 if (isset($argv[1])) {
-    $docs = json_decode((string)preg_replace('/\\\\u[dD][89a-fA-F][0-9a-fA-F]{2}/', '\\\\ufffd',
-        (string)file_get_contents($argv[1])), true);
+    $docs = json_decode((string)preg_replace(
+        '/\\\\u[dD][89a-fA-F][0-9a-fA-F]{2}/',
+        '\\\\ufffd',
+        (string)file_get_contents($argv[1]),
+    ), true);
     usort($docs, fn ($a, $b) => strlen($b) <=> strlen($a));
     foreach (array_slice($docs, 0, 5) as $k => $d) {
         $shapes["generated $k"] = $d . "\n\n";
@@ -58,7 +61,7 @@ foreach ($shapes as $name => $unit) {
         }
         for ($r = 0; $r < 3; $r++) {
             $t = hrtime(true);
-            $writer ? Writer::writeWithDiagnostics($tree, $parsed->layout) : Carve::toHtml($src);
+            $writer ? Writer::writeWithDiagnostics($tree, $parsed->layout) : Carve::render($src);
             $best = min($best, (hrtime(true) - $t) / 1e6);
         }
         $ms[] = $best;

@@ -26,7 +26,7 @@ final class Next2WriterCasesTest extends TestCase
                 continue;
             }
             $seen[] = $case['id'];
-            $result = Carve::writeWithDiagnostics(Opts::doc($case['tree']), null, Opts::of($case['options'] ?? []));
+            $result = Carve::writeWithDiagnostics(Opts::doc($case['tree']), Opts::of($case['options'] ?? []));
             self::assertSame($case['expected']['carve'], $result->source, $case['id']);
             self::assertSame([], $result->diagnostics, $case['id'] . ' diagnostics');
         }
@@ -51,7 +51,7 @@ final class Next2WriterCasesTest extends TestCase
             }
             $seen++;
             $expected = $case['expected'];
-            $result = Carve::writeWithDiagnostics(Opts::doc($case['tree']), null, Opts::of($case['options'] ?? []));
+            $result = Carve::writeWithDiagnostics(Opts::doc($case['tree']), Opts::of($case['options'] ?? []));
             if (isset($expected['carve'])) {
                 self::assertSame($expected['carve'], $result->source, $case['id']);
             }

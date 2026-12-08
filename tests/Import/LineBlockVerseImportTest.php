@@ -109,15 +109,15 @@ final class LineBlockVerseImportTest extends TestCase
 
     private function assertRoundTrip(string $source): void
     {
-        $html = Carve::toHtml($source, ...Opts::render(['roundtrip' => true]));
+        $html = Carve::render($source, ...Opts::render(['roundtrip' => true]));
         $back = $this->back($source);
 
         $this->assertStringNotContainsString("\u{00A0}", $back, $source);
-        $this->assertSame($html, Carve::toHtml($back, ...Opts::render(['roundtrip' => true])), $source);
+        $this->assertSame($html, Carve::render($back, ...Opts::render(['roundtrip' => true])), $source);
     }
 
     private function back(string $source): string
     {
-        return Carve::write(Carve::importHtml(Carve::toHtml($source, ...Opts::render(['roundtrip' => true])))->tree);
+        return Carve::write(Carve::importDocument(Carve::render($source, ...Opts::render(['roundtrip' => true])))->tree);
     }
 }

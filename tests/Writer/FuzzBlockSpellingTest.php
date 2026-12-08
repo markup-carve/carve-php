@@ -33,7 +33,7 @@ final class FuzzBlockSpellingTest extends TestCase
         $result = Carve::formatWithDiagnostics($input);
         self::assertSame($parseCode === null ? [] : [$parseCode], $result->codes());
         self::assertSame($expected, $result->source);
-        self::assertSame(Carve::toHtml($input), Carve::toHtml($result->source));
+        self::assertSame(Carve::render($input), Carve::render($result->source));
         self::assertSame($result->source, Carve::format($result->source));
     }
 

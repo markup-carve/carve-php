@@ -41,13 +41,13 @@ final class HtmlFragmentBodyLang6392Test extends TestCase
     #[DataProvider('cases')]
     public function testReport(string $html, array $codes, array $paths): void
     {
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
         self::assertSame($codes, $result->codes());
         self::assertSame($paths, array_map(static fn ($d): string => (string)$d->path, $result->diagnostics));
     }
 
     public function testSource(): void
     {
-        self::assertSame("a\n", Carve::importHtml('<body lang="de"><p>a</p></body>')->source);
+        self::assertSame("a\n", Carve::importDocument('<body lang="de"><p>a</p></body>')->source);
     }
 }

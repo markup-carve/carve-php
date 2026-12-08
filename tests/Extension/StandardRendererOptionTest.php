@@ -17,7 +17,7 @@ final class StandardRendererOptionTest extends TestCase
     public function testGlossaryRowRendersTheTermItRegisters(): void
     {
         $source = "See :term[API].\n\n::: glossary\n:: API\n: An interface.\n:::\n";
-        $html = Carve::toHtml(
+        $html = Carve::render(
             $source,
             ...Opts::render(['extensions' => ['carve.glossary'], 'renderers' => ['carve.glossary' => 'standard']]),
         );
@@ -32,14 +32,14 @@ final class StandardRendererOptionTest extends TestCase
 
         $this->assertStringStartsWith(
             '<p>See (<a href="#ref-doe" data-cite-key="doe">1</a>, p. 4).</p>',
-            Carve::toHtml($source, ...Opts::render($options)),
+            Carve::render($source, ...Opts::render($options)),
         );
     }
 
     public function testUnknownCiteModeIsRefused(): void
     {
         $this->expectException(OptionError::class);
-        Carve::toHtml(
+        Carve::render(
             "a\n",
             ...Opts::render(['extensions' => ['carve.cite'], 'renderers' => ['carve.cite' => ['standard' => ['mode' => 'xx']]]]),
         );

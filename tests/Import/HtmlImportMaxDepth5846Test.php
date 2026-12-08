@@ -32,7 +32,9 @@ final class HtmlImportMaxDepth5846Test extends TestCase
                 array $options,
                 ) => Carve::importDocument($html, ...Opts::import(['from' => 'html'] + $options)),
             ],
-            'importHtml' => [static fn (string $html, array $options) => Carve::importHtml($html, ...Opts::import($options))],
+            'importDocument, HTML by default' => [
+                static fn (string $html, array $options) => Carve::importDocument($html, ...Opts::import($options)),
+            ],
         ];
     }
 

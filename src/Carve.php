@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
+use Closure;
 use MarkupCarve\Carve\Ast\EditorSession;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\TreeTypography;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
-use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
@@ -130,11 +131,6 @@ final class Carve
         );
     }
 
-    public static function supportsIncrementalParagraphReuse(): bool
-    {
-        return true;
-    }
-
     /**
      * Start a source-authoritative editor session with byte-range edits and optional host identities from a prior tree.
      */
@@ -156,28 +152,6 @@ final class Carve
     public static function validateLayout(string $json, ?Document $tree = null): Layout
     {
         return (new LayoutDecoder())->layout(LayoutReader::read($json, $tree === null ? null : new TreeSlots($tree)));
-    }
-
-    /**
-     * Carve source to HTML; `render()` takes a tree as well.
-     */
-    public static function toHtml(string $source, ?TypedOptions $options = null, ?PhpRender $host = null): string
-    {
-        if ((new RegisteredTransforms())->apply($options)) {
-            return (new RegisteredTransforms())->html($source, $options, $host);
-        }
-
-        $readonly = new ReadonlyHtml();
-        $html = $readonly->ofSource($source, $options, false, $host)?->html;
-        if ($html !== null) {
-            return $html;
-        }
-        ClaimReplay::$pending = $readonly->claimReplay();
-        try {
-            return Engine::toHtml($source, $options ?? [], $host);
-        } finally {
-            ClaimReplay::$pending = null;
-        }
     }
 
     /**
@@ -289,32 +263,23 @@ final class Carve
     }
 
     /**
-     * Render the complete document before delivering it to the sink. A failed render never calls the sink.
+     * Renders the complete document, then hands the HTML to `$sink` in one call. A refused render throws as `render()`
+     * does and never calls the sink, so this engine returns `StreamOutcome::Complete` only.
      *
      * @param string $source
-     * @param callable(string): void $sink
-     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
+     * @param \Closure(string): void $sink
      * @param \MarkupCarve\Carve\Generated\Options|null $options
-     *
-     * @return 'complete'
+     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
      */
     public static function tryRenderHtmlStreaming(
         string $source,
-        callable $sink,
+        Closure $sink,
         ?TypedOptions $options = null,
         ?PhpRender $host = null,
-    ): string {
+    ): StreamOutcome {
         $sink(self::render($source, $options, $host));
 
-        return 'complete';
-    }
-
-    /**
-     * Carve source to the bare tree as JSON (C2-A-012), with positions.
-     */
-    public static function toJson(string $source, ?TypedOptions $options = null): string
-    {
-        return Engine::toJson($source, $options ?? []);
+        return StreamOutcome::Complete;
     }
 
     /**
@@ -347,25 +312,9 @@ final class Carve
     }
 
     /**
-     * The HTML importer (import-html.md): the tree, the canonical source and the diagnostics of an HTML string. Needs
-     * `ext-dom`. The companion carries the PHP-only HTML switch `maxDepth`.
-     *
-     * @throws \MarkupCarve\Carve\OptionError A companion for another input format.
-     */
-    public static function importHtml(string $html, ?TypedOptions $options = null, ?PhpImport $host = null): ImportResult
-    {
-        if ($host === null) {
-            return Engine::importHtml($html, $options ?? TypedOptions::defaults());
-        }
-        if ($host->from !== ImportFormat::Html) {
-            throw new OptionError('option from: importHtml reads HTML only');
-        }
-
-        return Engine::importDocument($html, $options ?? TypedOptions::defaults(), $host);
-    }
-
-    /**
-     * C2-T-005 `importDocument`: the importer for the format the host companion names (HTML by default).
+     * C2-T-005 `importDocument`: the tree, the canonical source and the diagnostics of the input, read by the importer of
+     * the format the host companion names (HTML by default). HTML needs `ext-dom`; the companion also carries the
+     * PHP-only HTML switch `maxDepth`.
      */
     public static function importDocument(string $input, ?TypedOptions $options = null, ?PhpImport $host = null): ImportResult
     {
@@ -402,10 +351,10 @@ final class Carve
      * C2-W-001: the canonical source of a tree; throws `CarveWriteError` when the tree holds what no source spells.
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
-     * @param \MarkupCarve\Carve\Layout\Layout|null $layout The source-layout record; null writes the defaults (C2-L-015).
      * @param \MarkupCarve\Carve\Generated\Options|null $options
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout The source-layout record; null writes the defaults (C2-L-015).
      */
-    public static function write(Document $tree, ?Layout $layout = null, ?TypedOptions $options = null): string
+    public static function write(Document $tree, ?TypedOptions $options = null, ?Layout $layout = null): string
     {
         return Writer::write($tree, $layout, ($options ?? TypedOptions::defaults())->toFormatArray());
     }
@@ -414,10 +363,10 @@ final class Carve
      * `write()` with the writer losses as diagnostics instead of a `CarveWriteError` (C2-W-134).
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
-     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param \MarkupCarve\Carve\Generated\Options|null $options
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      */
-    public static function writeWithDiagnostics(Document $tree, ?Layout $layout = null, ?TypedOptions $options = null): WriteResult
+    public static function writeWithDiagnostics(Document $tree, ?TypedOptions $options = null, ?Layout $layout = null): WriteResult
     {
         return Writer::writeWithDiagnostics($tree, $layout, ($options ?? TypedOptions::defaults())->toFormatArray());
     }
@@ -685,6 +634,22 @@ final class Carve
             return;
         }
         Engine::validateTree((new ReadonlyInput(jsonObjects: true))->tree($tree), self::treeOptions($options, $annotations));
+    }
+
+    /**
+     * C2-T-061 (staged): a fresh tree with literal Unicode punctuation in its prose text; `$document` is unchanged.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $document
+     * @param string $locale Matched as C2-X-075.
+     * @param \MarkupCarve\Carve\Generated\Options|null $options `extensions`, as for `validateTree()`.
+     */
+    public static function smartTypographyTree(Document $document, string $locale = 'en', ?TypedOptions $options = null): Document
+    {
+        $reader = Engine::readerOptions(self::treeOptions($options, null));
+        $copy = TreeReader::read(self::encodeTree($document), $reader);
+        (new TreeTypography($locale))->apply($copy);
+
+        return TreeReader::document(TreeEncoder::json($copy, null), $reader);
     }
 
     /**

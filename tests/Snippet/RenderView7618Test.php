@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Snippet;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -47,7 +48,7 @@ final class RenderView7618Test extends TestCase
         $this->assertSame($paragraph['origin']['use'], $paragraph['pos']);
         $this->assertArrayNotHasKey('pos', $paragraph['children'][0]);
         $this->assertArrayNotHasKey('origin', $paragraph['children'][0]);
-        $this->assertSame('snippet_use', json_decode(Carve::toJson($source), true)['children'][1]['type']);
+        $this->assertSame('snippet_use', json_decode(Engine::toJson($source), true)['children'][1]['type']);
     }
 
     public function testTransientOriginCannotEnterInterchangeTree(): void

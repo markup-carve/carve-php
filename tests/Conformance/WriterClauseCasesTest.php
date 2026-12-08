@@ -109,7 +109,7 @@ final class WriterClauseCasesTest extends TestCase
         try {
             $result = $case['kind'] === 'format'
                 ? Carve::formatWithDiagnostics($case['input'], Opts::of($options))
-                : Carve::writeWithDiagnostics(Opts::doc($case['tree']), self::layout($case), Opts::of($options));
+                : Carve::writeWithDiagnostics(Opts::doc($case['tree']), Opts::of($options), self::layout($case));
         } catch (Throwable $error) {
             if (!isset($expected['refusal'])) {
                 return ['threw ' . $error::class . ': ' . $error->getMessage()];
@@ -123,7 +123,7 @@ final class WriterClauseCasesTest extends TestCase
             }
             // A `write` refusal is a throw of `write`; `writeWithDiagnostics` reports the same losses instead.
             try {
-                Carve::write(Opts::doc($case['tree']), self::layout($case), Opts::of($options));
+                Carve::write(Opts::doc($case['tree']), Opts::of($options), self::layout($case));
             } catch (Throwable $error) {
                 return [
                     ...self::refusalMismatches($expected['refusal'], $error),

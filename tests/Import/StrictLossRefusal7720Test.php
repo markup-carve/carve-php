@@ -56,12 +56,12 @@ final class StrictLossRefusal7720Test extends TestCase
     public function testImportHtmlRefusesToo(): void
     {
         $this->expectException(RenderError::class);
-        Carve::importHtml('<p onclick="x()">a</p>', ...Opts::import(['strictLosses' => true]));
+        Carve::importDocument('<p onclick="x()">a</p>', ...Opts::import(['strictLosses' => true]));
     }
 
     public function testWithoutStrictLossesTheResultReturns(): void
     {
-        $result = Carve::importHtml('<p onclick="x()">a</p>');
+        $result = Carve::importDocument('<p onclick="x()">a</p>');
         $this->assertSame("a\n", $result->source);
         $this->assertSame(['import-attribute-dropped'], $result->codes());
     }

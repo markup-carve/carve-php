@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Conformance;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Fixer;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -40,8 +41,8 @@ final class EquivalentCasesTest extends TestCase
     {
         $options = $case['options'];
         $this->assertSame(
-            self::semantic(Carve::toJson($case['equivalentInput'], Opts::of($options))),
-            self::semantic(Carve::toJson($case['input'], Opts::of($options))),
+            self::semantic(Engine::toJson($case['equivalentInput'], Opts::of($options))),
+            self::semantic(Engine::toJson($case['input'], Opts::of($options))),
         );
         $this->assertSame(Carve::format($case['equivalentInput'], Opts::of($options)), Carve::format($case['input'], Opts::of($options)));
     }

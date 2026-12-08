@@ -31,7 +31,7 @@ final class FuzzFinalSpellingTest extends TestCase
         $result = Carve::formatWithDiagnostics($input);
         self::assertSame([], $result->diagnostics);
         self::assertSame($expected . "\n", $result->source);
-        self::assertSame(Carve::toHtml($input), Carve::toHtml($result->source));
+        self::assertSame(Carve::render($input), Carve::render($result->source));
         self::assertSame($result->source, Carve::format($result->source));
     }
 }

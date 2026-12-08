@@ -36,7 +36,7 @@ final class FootnoteIdUniquenessTest extends TestCase
     #[DataProvider('collisions')]
     public function testC2H202NoteAndMarkIdsAreUnique(string $source, string $reference, string $target): void
     {
-        $html = Carve::toHtml($source);
+        $html = Carve::render($source);
         self::assertStringContainsString($reference, $html);
         self::assertStringContainsString($target, $html);
     }

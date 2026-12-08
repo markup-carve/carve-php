@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -147,9 +148,9 @@ final class TitleQuoteEscapesTest extends TestCase
     private static function titled(string $source, string $title): array
     {
         /** @var array{children: array<mixed>} $tree */
-        $tree = json_decode(Carve::toJson($source), true);
+        $tree = json_decode(Engine::toJson($source), true);
         /** @var array{children: array<array{children: array<mixed>}>} $parsed */
-        $parsed = json_decode(Carve::toJson($title . "\n"), true);
+        $parsed = json_decode(Engine::toJson($title . "\n"), true);
         $paragraph = $parsed['children'][0];
         $set = static function (array &$nodes) use (&$set, $paragraph): bool {
             foreach ($nodes as &$node) {

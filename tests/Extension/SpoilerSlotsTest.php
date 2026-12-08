@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Extension;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Spoiler;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -67,7 +68,7 @@ final class SpoilerSlotsTest extends TestCase
     public function testRendersAndRoundTripsWithoutASlot(string $source, string $html, string $mode): void
     {
         $options = ['extensions' => [Spoiler::bundle()]] + ($mode === '' ? [] : ['mode' => $mode]);
-        $json = Carve::toJson($source, Opts::of(['extensions' => [Spoiler::bundle()]]));
+        $json = Engine::toJson($source, Opts::of(['extensions' => [Spoiler::bundle()]]));
         self::assertStringNotContainsString('"slots":{', $json);
 
         self::assertSame($html, trim(Carve::render($source, ...Opts::render($options))));
@@ -83,7 +84,7 @@ final class SpoilerSlotsTest extends TestCase
      */
     private static function tree(string $source): array
     {
-        $tree = json_decode(Carve::toJson($source, Opts::of(['extensions' => [Spoiler::bundle()]])), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Engine::toJson($source, Opts::of(['extensions' => [Spoiler::bundle()]])), true, 512, JSON_THROW_ON_ERROR);
         self::assertIsArray($tree);
         self::withoutPositions($tree);
 

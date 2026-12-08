@@ -25,7 +25,7 @@ final class ImporterPortBatch6Test extends TestCase
         $this->assertSame(
             "<ul>\n  <li><p>one</p>\n    <ul>\n      <li>two</li>\n    </ul>\n"
             . "    <div class=\"d\">\n      <p>x</p>\n    </div>\n  </li>\n  <li><p>next</p></li>\n</ul>",
-            Carve::toHtml($source),
+            Carve::render($source),
         );
     }
 
@@ -35,7 +35,7 @@ final class ImporterPortBatch6Test extends TestCase
     #[DataProvider('divFenceProvider')]
     public function testDivClosingFenceInAList(string $input, bool $loose): void
     {
-        $html = Carve::toHtml(Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
+        $html = Carve::render(Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
 
         $this->assertSame($loose, str_contains($html, '<p>c</p>'), $html);
     }
@@ -62,7 +62,7 @@ final class ImporterPortBatch6Test extends TestCase
         $source = Carve::importDocument("``` php [Example]\ncode\n```\n", ...Opts::import(['from' => 'djot']))->source;
 
         $this->assertSame("` php [Example]\ncode\n`\n", $source);
-        $this->assertSame("<p><code> php [Example]\ncode\n</code></p>", Carve::toHtml($source));
+        $this->assertSame("<p><code> php [Example]\ncode\n</code></p>", Carve::render($source));
     }
 
     public function testFenceInfoWithoutSpaceStillOpensCode(): void
@@ -193,7 +193,7 @@ final class ImporterPortBatch6Test extends TestCase
         $source = Carve::importDocument("word{class=a}{class=b}\n", ...Opts::import(['from' => 'djot']))->source;
 
         $this->assertSame("[word]{.a .b}\n", $source);
-        $this->assertSame('<p><span class="a b">word</span></p>', Carve::toHtml($source));
+        $this->assertSame('<p><span class="a b">word</span></p>', Carve::render($source));
     }
 
     #[DataProvider('attributeGroupProvider')]

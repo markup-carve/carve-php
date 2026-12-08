@@ -14,21 +14,21 @@ final class LeadingHeaderRowsTest extends TestCase
 {
     public function testEmptiedBodyReportsItsAttributes(): void
     {
-        $result = Carve::importHtml('<table><tbody id="foo"><tr><th>A</th></tr></tbody></table>');
+        $result = Carve::importDocument('<table><tbody id="foo"><tr><th>A</th></tr></tbody></table>');
         $this->assertSame("|= A |\n", $result->source);
         $this->assertSame(['import-attribute-dropped'], $result->codes());
     }
 
     public function testBodyWithRowsLeftKeepsItsAttributes(): void
     {
-        $result = Carve::importHtml('<table><tbody id="foo"><tr><th>A</th></tr><tr><td>b</td></tr></tbody></table>');
+        $result = Carve::importDocument('<table><tbody id="foo"><tr><th>A</th></tr><tr><td>b</td></tr></tbody></table>');
         $this->assertSame('table_head', $result->treeArray()['children'][0]['children'][0]['type']);
         $this->assertSame(['id' => 'foo'], $result->treeArray()['children'][0]['children'][1]['attrs']);
     }
 
     public function testHeadRowSpanEndsAtTheHead(): void
     {
-        $result = Carve::importHtml('<table><tr><th rowspan="3">A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>');
+        $result = Carve::importDocument('<table><tr><th rowspan="3">A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>');
         $this->assertSame("|= A |= B |\n| 1 | 2 |\n", $result->source);
         $this->assertSame(['import-structure-repaired'], $result->codes());
     }

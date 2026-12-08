@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Diagnostics;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -102,7 +103,7 @@ final class ParseFindingsTest extends TestCase
 
     public function testC2B122FurtherWordsKeepNoTitle(): void
     {
-        $tree = json_decode(Carve::toJson("```  \"T\"\nx\n```"), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Engine::toJson("```  \"T\"\nx\n```"), true, 512, JSON_THROW_ON_ERROR);
         $this->assertArrayNotHasKey('title', $tree['children'][0]);
         $this->assertArrayNotHasKey('syntax', $tree['children'][0]);
     }

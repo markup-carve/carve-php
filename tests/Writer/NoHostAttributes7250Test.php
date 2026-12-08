@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -42,7 +42,7 @@ final class NoHostAttributes7250Test extends TestCase
         ];
         foreach ($fields as [$field, $value]) {
             foreach ([true, false] as $reads) {
-                $tree = json_decode(Carve::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+                $tree = json_decode(Engine::toJson($source), true, 512, JSON_THROW_ON_ERROR);
                 $children = $tree['children'][0]['children'];
                 $at = 0;
                 while ($children[$at]['type'] === 'text') {

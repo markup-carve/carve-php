@@ -57,13 +57,13 @@ final class ListTableImportTest extends TestCase
 
     public function testTableOfParagraphCellsStaysAPipeTable(): void
     {
-        $result = Carve::importHtml('<table><tr><td><p>x</p></td><td>y</td></tr></table>', Opts::of(['listTable' => true]));
+        $result = Carve::importDocument('<table><tr><td><p>x</p></td><td>y</td></tr></table>', Opts::of(['listTable' => true]));
         self::assertSame('table', $result->tree->children[0]->type()->value ?? null);
     }
 
     public function testOffByDefault(): void
     {
-        $result = Carve::importHtml('<table><tr><td><ul><li>a</li></ul></td></tr></table>');
+        $result = Carve::importDocument('<table><tr><td><ul><li>a</li></ul></td></tr></table>');
         self::assertSame('table', $result->tree->children[0]->type()->value ?? null);
     }
 
@@ -155,7 +155,7 @@ final class ListTableImportTest extends TestCase
      */
     private function listTable(string $html): array
     {
-        $result = Carve::importHtml($html, Opts::of(['listTable' => true]));
+        $result = Carve::importDocument($html, Opts::of(['listTable' => true]));
         $back = json_decode(Carve::encodeTree(Carve::parse($result->source)), true, 512, JSON_THROW_ON_ERROR);
         self::assertTrue(TreeEquality::equal($back, json_decode(Carve::encodeTree($result->tree), true, 512, JSON_THROW_ON_ERROR)));
 

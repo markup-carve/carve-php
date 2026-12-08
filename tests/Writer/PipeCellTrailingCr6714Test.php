@@ -14,7 +14,7 @@ final class PipeCellTrailingCr6714Test extends TestCase
     {
         $source = "|b\r|\n";
         $parsed = Carve::parseWithLayout($source);
-        $result = Carve::writeWithDiagnostics($parsed->tree, $parsed->layout);
+        $result = Carve::writeWithDiagnostics($parsed->tree, null, $parsed->layout);
 
         self::assertSame("| b\r |\n", $result->source);
         self::assertSame([], $result->diagnostics);

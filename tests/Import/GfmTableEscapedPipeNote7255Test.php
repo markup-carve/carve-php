@@ -15,7 +15,7 @@ final class GfmTableEscapedPipeNote7255Test extends TestCase
     public function testResolvesAnEscapedPipeFootnoteDefinitionInATableCell(): void
     {
         $result = Carve::importDocument("| [^a\\|b] |\n|---|\n\n[^a\\|b]: Note.\n", ...Opts::import(['from' => 'gfm']));
-        $html = Carve::toHtml($result->source);
+        $html = Carve::render($result->source);
 
         self::assertSame("|= [^a\\|b] |\n\n[^a\\|b]: Note.\n", $result->source);
         self::assertSame(1, substr_count($html, 'role="doc-noteref"'));
@@ -51,7 +51,7 @@ final class GfmTableEscapedPipeNote7255Test extends TestCase
 
         self::assertStringContainsString('[^a\\|b]', $result->source);
         self::assertStringNotContainsString('\\[^a', $result->source);
-        self::assertStringContainsString('role="doc-noteref"', Carve::toHtml($result->source));
+        self::assertStringContainsString('role="doc-noteref"', Carve::render($result->source));
         self::assertStringEndsWith("[^a\\|b]: Note.\n", $result->source);
     }
 
@@ -59,6 +59,6 @@ final class GfmTableEscapedPipeNote7255Test extends TestCase
     {
         $result = Carve::importDocument("[^a|b]\n\n[^a\\|b]: Note.\n", ...Opts::import(['from' => 'gfm']));
 
-        self::assertStringNotContainsString('role="doc-noteref"', Carve::toHtml($result->source));
+        self::assertStringNotContainsString('role="doc-noteref"', Carve::render($result->source));
     }
 }

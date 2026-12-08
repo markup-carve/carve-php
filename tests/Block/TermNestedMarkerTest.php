@@ -61,7 +61,7 @@ final class TermNestedMarkerTest extends TestCase
     #[DataProvider('cases')]
     public function testRender(string $src, string $html): void
     {
-        $this->assertSame($html, Carve::toHtml($src));
+        $this->assertSame($html, Carve::render($src));
     }
 
     /**
@@ -82,6 +82,6 @@ final class TermNestedMarkerTest extends TestCase
     {
         $src = "- :: t\n     \\- x\n";
         $this->assertSame($src, Carve::format($src));
-        $this->assertSame("<ul>\n  <li>\n    <dl>\n      <dt>t\n- x</dt>\n    </dl>\n  </li>\n</ul>", Carve::toHtml($src));
+        $this->assertSame("<ul>\n  <li>\n    <dl>\n      <dt>t\n- x</dt>\n    </dl>\n  </li>\n</ul>", Carve::render($src));
     }
 }

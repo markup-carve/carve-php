@@ -16,7 +16,7 @@ final class UnreadTableGroupTest extends TestCase
     public function testAFootOnlyTableLedByHeaderCellsIsSpelled(): void
     {
         // carve#6664: an empty `body-rows` with a footer count of all the rows leaves no head (C2-B-187, C2-W-136).
-        $result = Carve::importHtml('<table><tfoot><tr><th>F</th></tr></tfoot></table>');
+        $result = Carve::importDocument('<table><tfoot><tr><th>F</th></tr></tfoot></table>');
         self::assertSame("{footer-rows=1 body-rows}\n|= F |\n", $result->source);
         self::assertSame([], $result->diagnostics);
     }
@@ -81,7 +81,7 @@ final class UnreadTableGroupTest extends TestCase
     public function testARowWithNoCellIsReportedOnce(): void
     {
         $html = '<table><thead><tr><th>H</th></tr><tr></tr></thead><tbody><tr><td>a</td></tr></tbody></table>';
-        $codes = array_map(static fn ($entry): string => $entry->code, Carve::importHtml($html)->diagnostics);
+        $codes = array_map(static fn ($entry): string => $entry->code, Carve::importDocument($html)->diagnostics);
         self::assertSame(['structure-unspellable'], $codes);
     }
 }

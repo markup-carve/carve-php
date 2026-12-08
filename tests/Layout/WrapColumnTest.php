@@ -60,7 +60,7 @@ final class WrapColumnTest extends TestCase
                 $layout['nodes'][$k]['wraps'][1]['col'] = 2;
             }
         }
-        $written = Carve::write($result->tree, (new LayoutDecoder())->layout($layout));
+        $written = Carve::write($result->tree, null, (new LayoutDecoder())->layout($layout));
         $this->assertSame("| a b c | < |\n+ | |\n", $written);
     }
 }

@@ -260,7 +260,7 @@ final class TypedHtmlRendererTest extends TestCase
         $doc = Carve::parse($source);
 
         self::assertNull((new TypedHtmlRenderer(self::engineOptions(null)))->render($doc));
-        self::assertSame(Carve::toHtml($source), Carve::render($doc));
+        self::assertSame(Carve::render($source), Carve::render($doc));
     }
 
     /**
@@ -426,7 +426,7 @@ final class TypedHtmlRendererTest extends TestCase
     {
         $source = "[x^[n] {% c %}\nmore](http://e.com)\n";
 
-        self::assertSame(Carve::toHtml($source), Carve::render(Carve::parse($source)));
+        self::assertSame(Carve::render($source), Carve::render(Carve::parse($source)));
     }
 
     public function testAnotherHeadingIdModeResolvesAgain(): void
@@ -434,14 +434,14 @@ final class TypedHtmlRendererTest extends TestCase
         $source = "# Héllo World\n\ntext\n";
         $options = new Options(headingIds: HeadingIds::Ascii);
 
-        self::assertSame(Carve::toHtml($source, $options), Carve::render(Carve::parse($source), $options));
+        self::assertSame(Carve::render($source, $options), Carve::render(Carve::parse($source), $options));
     }
 
     public function testADecodedTreeIsResolvedAgain(): void
     {
         $doc = Carve::decodeTree(Carve::encodeTree(Carve::parse("# A\n\n[x](http://e.com)\n")));
 
-        self::assertSame(Carve::toHtml("# A\n\n[x](http://e.com)\n"), Carve::render($doc));
+        self::assertSame(Carve::render("# A\n\n[x](http://e.com)\n"), Carve::render($doc));
     }
 
     private static function engineOptions(?Options $options): EngineOptions

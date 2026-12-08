@@ -421,7 +421,6 @@ final class TypedCallbacksTest extends TestCase
     {
         return [
             'render' => ['render'],
-            'toHtml' => ['toHtml'],
             'renderWithDiagnostics' => ['renderWithDiagnostics'],
             'parseWithDiagnostics' => ['parseWithDiagnostics'],
         ];

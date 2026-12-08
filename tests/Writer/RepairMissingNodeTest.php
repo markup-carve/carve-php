@@ -36,7 +36,7 @@ final class RepairMissingNodeTest extends TestCase
     {
         $tree = WriterTree::of(Engine::parse($source . "\n"));
         $formatted = Carve::formatWithDiagnostics($source . "\n");
-        $json = json_decode(Carve::toJson($source . "\n"), true, 512, JSON_THROW_ON_ERROR);
+        $json = json_decode(Engine::toJson($source . "\n"), true, 512, JSON_THROW_ON_ERROR);
         $this->assertIsArray($json);
         $written = Carve::writeWithDiagnostics(Opts::doc($json));
         $this->assertSame([], $formatted->diagnostics);

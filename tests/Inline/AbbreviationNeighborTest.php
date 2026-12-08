@@ -35,6 +35,6 @@ final class AbbreviationNeighborTest extends TestCase
     #[DataProvider('sources')]
     public function testTheNextShownCharacterBoundsTheTerm(string $line, string $expected): void
     {
-        $this->assertSame($expected, Carve::toHtml("*[HTML]: Hyper\n\n" . $line . "\n"));
+        $this->assertSame($expected, Carve::render("*[HTML]: Hyper\n\n" . $line . "\n"));
     }
 }

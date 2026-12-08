@@ -98,7 +98,7 @@ final class WriterReadBackShapesTest extends TestCase
             self::assertSame($expected . "\n", $result->source);
             self::assertSame([], $result->diagnostics);
         }
-        $tree = json_decode(Carve::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Engine::toJson($source), true, 512, JSON_THROW_ON_ERROR);
         $written = Carve::writeWithDiagnostics(Opts::doc($tree));
         self::assertSame($expected . "\n", $written->source);
         self::assertSame([], $written->diagnostics);
@@ -137,10 +137,10 @@ final class WriterReadBackShapesTest extends TestCase
     #[DataProvider('provideImported')]
     public function testWritesImportedTreesThatReadBack(string $html, string $expected): void
     {
-        $tree = Carve::importHtml($html)->tree;
+        $tree = Carve::importDocument($html)->tree;
         $source = Carve::write(Opts::doc($tree));
 
         self::assertSame($expected . "\n", $source);
-        self::assertSame(trim(Carve::toHtml($source)), $html);
+        self::assertSame(trim(Carve::render($source)), $html);
     }
 }

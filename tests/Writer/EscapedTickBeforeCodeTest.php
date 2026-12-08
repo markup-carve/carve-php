@@ -45,6 +45,6 @@ final class EscapedTickBeforeCodeTest extends TestCase
         $formatted = Carve::format($source);
 
         $this->assertSame($expected, $formatted);
-        $this->assertSame(Carve::toHtml($source), Carve::toHtml($formatted));
+        $this->assertSame(Carve::render($source), Carve::render($formatted));
     }
 }

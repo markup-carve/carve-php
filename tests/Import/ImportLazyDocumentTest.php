@@ -53,7 +53,7 @@ final class ImportLazyDocumentTest extends TestCase
 
     public function testImportAndLayoutResultsExposeTreeWithoutDocumentAlias(): void
     {
-        $imported = Carve::importHtml('<p>hi</p>');
+        $imported = Carve::importDocument('<p>hi</p>');
         $layout = Carve::parseWithLayout("hi\n");
 
         $this->assertArrayHasKey('tree', get_object_vars($imported));

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Json;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Node;
@@ -115,7 +115,7 @@ final class TreeReaderTest extends TestCase
     {
         $source = str_repeat('> ', 200) . 'x' . "\n\n" . str_repeat('- ', 100) . 'y' . "\n\n" . str_repeat('{_', 200) . 'z'
             . str_repeat('_}', 200);
-        self::assertInstanceOf(Node::class, TreeReader::read(Carve::toJson($source)));
+        self::assertInstanceOf(Node::class, TreeReader::read(Engine::toJson($source)));
     }
 
     public function testC2A171InlineDepthIsRefused(): void

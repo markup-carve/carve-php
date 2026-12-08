@@ -21,7 +21,7 @@ final class SourceRenderTraversalTest extends TestCase
         xdebug_start_function_monitor(['MarkupCarve\\Carve\\Inline\\LinkKeysByFile->of']);
         try {
             $html = Carve::render($source);
-            self::assertSame($html, Carve::toHtml($source));
+            self::assertSame($html, Carve::render($source));
             self::assertSame([], xdebug_get_monitored_functions());
         } finally {
             xdebug_stop_function_monitor();

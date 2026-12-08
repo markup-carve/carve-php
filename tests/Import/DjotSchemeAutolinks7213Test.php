@@ -35,7 +35,7 @@ final class DjotSchemeAutolinks7213Test extends TestCase
         $source = Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source;
 
         self::assertStringContainsString('<' . $address . '>', $source);
-        self::assertStringContainsString('href="' . $address . '"', Carve::toHtml($source));
+        self::assertStringContainsString('href="' . $address . '"', Carve::render($source));
     }
 
     public function testABareAddressTakesMailto(): void
@@ -43,7 +43,7 @@ final class DjotSchemeAutolinks7213Test extends TestCase
         $source = Carve::importDocument('<x@y>', ...Opts::import(['from' => 'djot']))->source;
 
         self::assertSame("[x@y](mailto:x@y)\n", $source);
-        self::assertSame('<p><a href="mailto:x@y">x@y</a></p>', trim(Carve::toHtml($source)));
+        self::assertSame('<p><a href="mailto:x@y">x@y</a></p>', trim(Carve::render($source)));
     }
 
     public function testAnAddressNoCarveAutolinkSpellsKeepsItsSchemeAsALink(): void
@@ -51,6 +51,6 @@ final class DjotSchemeAutolinks7213Test extends TestCase
         $source = Carve::importDocument('<mailto:a^b@c>', ...Opts::import(['from' => 'djot']))->source;
 
         self::assertSame("[mailto:a^b@c](mailto:a^b@c)\n", $source);
-        self::assertSame('<p><a href="mailto:a^b@c">mailto:a^b@c</a></p>', trim(Carve::toHtml($source)));
+        self::assertSame('<p><a href="mailto:a^b@c">mailto:a^b@c</a></p>', trim(Carve::render($source)));
     }
 }

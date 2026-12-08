@@ -79,7 +79,7 @@ final class HtmlLineBlockCopyBudget7446Test extends TestCase
     public function testTheStanzasOfAnImportShareOneBudgetWhichReportsOnce(): void
     {
         Expander::$testLimits = ['derivedTextBytes' => 40];
-        $result = Carve::importHtml(self::stanza("<em>a\nb</em>") . self::stanza("<em>c\nd\ne</em>"));
+        $result = Carve::importDocument(self::stanza("<em>a\nb</em>") . self::stanza("<em>c\nd\ne</em>"));
 
         self::assertSame("::: |\n/a/\n/b/\n:::\n\n::: |\n/c/\nd\ne\n:::\n", $result->source);
         self::assertSame(self::REPAIRED, self::codes($result));
@@ -88,7 +88,7 @@ final class HtmlLineBlockCopyBudget7446Test extends TestCase
     public function testACopyThatIsNotMadeDoesNotCountAgainstMaxNodes(): void
     {
         Expander::$testLimits = ['derivedTextBytes' => 0];
-        $result = Carve::importHtml(self::stanza('<em>' . str_repeat("a\n", 50) . 'b</em>'), Opts::of(['maxNodes' => 20]));
+        $result = Carve::importDocument(self::stanza('<em>' . str_repeat("a\n", 50) . 'b</em>'), Opts::of(['maxNodes' => 20]));
 
         self::assertSame(self::REPAIRED, self::codes($result));
     }
@@ -117,7 +117,7 @@ final class HtmlLineBlockCopyBudget7446Test extends TestCase
     {
         Expander::$testLimits = $budget === null ? null : ['derivedTextBytes' => $budget];
 
-        return Carve::importHtml(self::stanza($html));
+        return Carve::importDocument(self::stanza($html));
     }
 
     private static function stanza(string $html): string
