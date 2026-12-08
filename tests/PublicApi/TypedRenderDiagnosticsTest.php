@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\StreamOutcome;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -92,7 +93,7 @@ final class TypedRenderDiagnosticsTest extends TestCase
         );
         $streamed = '';
         self::assertSame(
-            'complete',
+            StreamOutcome::Complete,
             Carve::tryRenderHtmlStreaming($source, static function (string $html) use (&$streamed): void {
                 $streamed = $html;
             }, Opts::of($typed), $host),
