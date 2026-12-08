@@ -25,32 +25,31 @@ final class CliCatalog
     private array $flagsByCommand = [];
 
     /**
-     * @var array<string, string>
+     * The commands each command takes its flags from.
+     *
+     * @var array<string, list<string>>
      */
-    private array $shortFlags = [];
+    private array $sources = [];
+
+    /**
+     * The shared rows and this engine's rows.
+     *
+     * @var list<array{name: string, commands: list<string>, short?: string}>
+     */
+    private array $rows;
 
     private function __construct(string $path)
     {
         /** @var array{commands: list<array{name: string, flags_of?: string}>, flags: list<array{name: string, commands: list<string>, short?: string}>, engine_flags: list<array{name: string, commands: list<string>, short?: string, engines: list<string>}>} $catalog */
         $catalog = json_decode((string)file_get_contents($path), true, 64, JSON_THROW_ON_ERROR);
-        $rows = $catalog['flags'];
+        $this->rows = $catalog['flags'];
         foreach ($catalog['engine_flags'] as $row) {
             if (in_array(self::ENGINE, $row['engines'], true)) {
-                $rows[] = $row;
+                $this->rows[] = $row;
             }
         }
         foreach ($catalog['commands'] as $command) {
-            $sources = [$command['name'], $command['flags_of'] ?? $command['name']];
-            foreach ($rows as $row) {
-                if (array_intersect($sources, $row['commands']) !== []) {
-                    $this->flagsByCommand[$command['name']][] = $row['name'];
-                }
-            }
-        }
-        foreach ($rows as $row) {
-            if (isset($row['short'])) {
-                $this->shortFlags[$row['short']] = $row['name'];
-            }
+            $this->sources[$command['name']] = [$command['name'], $command['flags_of'] ?? $command['name']];
         }
     }
 
@@ -64,7 +63,17 @@ final class CliCatalog
      */
     public function flagsOf(string $command): array
     {
-        return $this->flagsByCommand[$command] ?? [];
+        if (!isset($this->flagsByCommand[$command])) {
+            $sources = $this->sources[$command] ?? [];
+            $this->flagsByCommand[$command] = [];
+            foreach ($this->rows as $row) {
+                if (array_intersect($sources, $row['commands']) !== []) {
+                    $this->flagsByCommand[$command][] = $row['name'];
+                }
+            }
+        }
+
+        return $this->flagsByCommand[$command];
     }
 
     /**
@@ -72,6 +81,12 @@ final class CliCatalog
      */
     public function longName(string $short): ?string
     {
-        return $this->shortFlags[$short] ?? null;
+        foreach ($this->rows as $row) {
+            if (($row['short'] ?? null) === $short) {
+                return $row['name'];
+            }
+        }
+
+        return null;
     }
 }
