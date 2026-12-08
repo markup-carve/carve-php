@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use BackedEnum;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node as ReadonlyNode;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -411,6 +412,9 @@ final class Node
             || (is_array($field) && $field !== [] && array_is_list($field) && $field[0] instanceof ReadonlyNode)
         ) {
             return null;
+        }
+        if ($field instanceof BackedEnum) {
+            return $field->value;
         }
         $value = is_string($field) || is_int($field) || is_bool($field) ? $field : $this->prints?->arrays()->value($field);
 
