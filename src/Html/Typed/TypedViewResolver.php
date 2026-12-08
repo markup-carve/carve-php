@@ -177,6 +177,22 @@ final class TypedViewResolver
     private bool $inDefinition = false;
 
     /**
+     * The node count and the text bytes of each definition's content, by object id.
+     *
+     * @var array<int, array{0: int, 1: int}>
+     */
+    private array $copySizes = [];
+
+    /**
+     * The nodes and the cost the copy text of uses has read so far, bounded like the copies (C2-N-094).
+     */
+    private int $copyNodes = 0;
+
+    private int $copyCost = 0;
+
+    private int $copyBudget = 0;
+
+    /**
      * @param \MarkupCarve\Carve\Options $o
      * @param bool $wholeTree Resolve a tree no renderer reads, such as an importer's probe: a kind the readonly
      *   renderer does not write is walked through its schema slots instead of refused, and the render's own checks
@@ -205,6 +221,7 @@ final class TypedViewResolver
         $this->plain = new TypedPlainText(false, $quotes, resolution: $this->resolution);
         $this->labels = new TypedPlainText(false, $quotes, $this->o->symbols, $this->resolution);
         $this->plain->useText = $this->useText(...);
+        $this->copyBudget = Expander::budgetFor(max(0, $view->srcByteLength ?? 0));
         $this->definitions($view);
         foreach ($view->children as $block) {
             $found = [];
@@ -290,8 +307,10 @@ final class TypedViewResolver
     }
 
     /**
-     * C2-N-091, C2-N-093: the plain text of a use's copy, or its spelling where no copy is written. A copy the render
-     * cannot write within the budgets takes the engine path there.
+     * C2-N-091, C2-N-093: the plain text of a use's copy, or its spelling where no copy is written. The text read is
+     * bounded by the copy budgets (C2-N-094); past them the engine path refuses the uses.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function useText(SnippetUse $use): string
     {
@@ -299,12 +318,39 @@ final class TypedViewResolver
         if ($def === null || isset($this->copying[spl_object_id($def)]) || count($this->copying) + 1 > Expander::DEPTH) {
             return Syntax::spelling($use->name);
         }
+        [$count, $bytes] = $this->copySizes[spl_object_id($def)] ??= $this->copySize($def->children);
+        $this->copyNodes += $count;
+        $this->copyCost += Expander::NODE_COST * $count + $bytes;
+        if ($this->copyNodes > Expander::NODES || $this->copyCost > $this->copyBudget) {
+            throw new UnsupportedNode();
+        }
         $this->copying[spl_object_id($def)] = true;
         try {
             return $this->plain->of($def->children);
         } finally {
             unset($this->copying[spl_object_id($def)]);
         }
+    }
+
+    /**
+     * The node count and the text bytes of inline content.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     *
+     * @return array{0: int, 1: int}
+     */
+    private function copySize(array $nodes): array
+    {
+        $count = 0;
+        $bytes = 0;
+        while ($nodes !== []) {
+            $node = array_pop($nodes);
+            $count++;
+            $bytes += $node instanceof Text ? strlen($node->value) : 0;
+            array_push($nodes, ...$this->plain->children($node));
+        }
+
+        return [$count, $bytes];
     }
 
     /**

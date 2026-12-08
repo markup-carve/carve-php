@@ -199,6 +199,7 @@ final class TypedSnippets
             $this->registry = [];
             $this->topUses = [];
             $this->proseUses = [];
+            $this->retitledHeadings = [];
 
             return;
         }
