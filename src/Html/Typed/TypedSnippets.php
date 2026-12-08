@@ -120,6 +120,13 @@ final class TypedSnippets
     private bool $retitled = false;
 
     /**
+     * The headings that hold a use, in document order.
+     *
+     * @var list<\MarkupCarve\Carve\Ast\Generated\Heading>
+     */
+    private array $retitledHeadings = [];
+
+    /**
      * A use was written as a copy of its definition.
      */
     public bool $expanded = false;
@@ -192,6 +199,7 @@ final class TypedSnippets
             $this->registry = [];
             $this->topUses = [];
             $this->proseUses = [];
+            $this->retitledHeadings = [];
 
             return;
         }
@@ -275,10 +283,27 @@ final class TypedSnippets
                     $block->children,
                     static fn (object $child): bool => $child instanceof DefinitionDescription,
                 )),
-                $block instanceof Heading => $this->retitled = $this->retitled || $this->holds($block->children, true),
+                $block instanceof Heading => $this->holds($block->children, true) ? $this->retitle($block) : null,
                 $block instanceof Footnote => $this->prose($block->children),
                 default => null,
             };
+        }
+    }
+
+    private function retitle(Heading $heading): void
+    {
+        $this->retitled = true;
+        $this->retitledHeadings[] = $heading;
+    }
+
+    /**
+     * Admits the uses of every heading, whose ids a view resolve derived from their copies (TypedViewResolver).
+     */
+    public function admitHeadings(): void
+    {
+        $this->readProse();
+        foreach ($this->retitledHeadings as $heading) {
+            $this->admitIn($heading);
         }
     }
 

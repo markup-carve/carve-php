@@ -352,6 +352,9 @@ final class TypedHtmlRenderer
         $this->inline->plain->useText = $this->inline->snippets->text(...);
         if ($this->resolution->changed()) {
             $this->headingIds->resolvedBy($this->resolution);
+            if ($this->snippetDefinitions) {
+                $this->inline->snippets->admitHeadings();
+            }
         } elseif ($this->snippetDefinitions && !$this->o->parseIds) {
             $this->headingIds->derive($doc, $this->o->headingIds, $this->inline->snippets, $this->inline->plain);
         }

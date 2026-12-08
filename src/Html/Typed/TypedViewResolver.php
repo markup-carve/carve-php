@@ -20,11 +20,15 @@ use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Image;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\LeafExtension;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Xref;
@@ -39,6 +43,8 @@ use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Slug;
+use MarkupCarve\Carve\Snippet\Expander;
+use MarkupCarve\Carve\Snippet\Syntax;
 use WeakMap;
 
 /**
@@ -152,6 +158,41 @@ final class TypedViewResolver
     private ?NodeWalker $walker = null;
 
     /**
+     * C2-N-090: the first definition of each name, for the plain text of a use's copy.
+     *
+     * @var array<string, \MarkupCarve\Carve\Ast\Generated\SnippetDefinition>
+     */
+    private array $snippets = [];
+
+    /**
+     * The definitions whose copy text is being read, by object id (C2-N-093).
+     *
+     * @var array<int, true>
+     */
+    private array $copying = [];
+
+    /**
+     * Inside a definition: its nodes are written only through copies, which carry no authored id (C2-N-092).
+     */
+    private bool $inDefinition = false;
+
+    /**
+     * The node count and the text bytes of each definition's content, by object id.
+     *
+     * @var array<int, array{0: int, 1: int}>
+     */
+    private array $copySizes = [];
+
+    /**
+     * The nodes and the cost the copy text of uses has read so far, bounded like the copies (C2-N-094).
+     */
+    private int $copyNodes = 0;
+
+    private int $copyCost = 0;
+
+    private int $copyBudget = 0;
+
+    /**
      * @param \MarkupCarve\Carve\Options $o
      * @param bool $wholeTree Resolve a tree no renderer reads, such as an importer's probe: a kind the readonly
      *   renderer does not write is walked through its schema slots instead of refused, and the render's own checks
@@ -179,6 +220,8 @@ final class TypedViewResolver
         // Results not derived yet read as unresolved, as the engine clears them before it resolves again.
         $this->plain = new TypedPlainText(false, $quotes, resolution: $this->resolution);
         $this->labels = new TypedPlainText(false, $quotes, $this->o->symbols, $this->resolution);
+        $this->plain->useText = $this->useText(...);
+        $this->copyBudget = Expander::budgetFor(max(0, $view->srcByteLength ?? 0));
         $this->definitions($view);
         foreach ($view->children as $block) {
             $found = [];
@@ -216,12 +259,17 @@ final class TypedViewResolver
     private function collect(array $nodes, array &$headings): void
     {
         foreach ($nodes as $node) {
+            if ($node instanceof SnippetDefinition) {
+                $this->snippetDefinition($node, $headings);
+
+                continue;
+            }
             [$attrs, $children] = $this->walkChildren($node, $this->o->rendered !== []);
             // The engine takes no id of an include node.
-            if ($attrs?->id !== null && !$node instanceof IncludeNode) {
+            if ($attrs?->id !== null && !$node instanceof IncludeNode && !$this->inDefinition) {
                 $this->taken[$attrs->id] = true;
             }
-            if (!$node instanceof Text && $this->walker === null) {
+            if (!$node instanceof Text && $this->walker === null && !$this->inDefinition) {
                 $this->once($node);
             }
             if ($node instanceof Heading) {
@@ -241,6 +289,71 @@ final class TypedViewResolver
     }
 
     /**
+     * C2-N-090: a definition writes nothing at its place; its references resolve for the copies, which write its nodes.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\SnippetDefinition $node
+     * @param list<\MarkupCarve\Carve\Ast\Generated\Heading> $headings
+     */
+    private function snippetDefinition(SnippetDefinition $node, array &$headings): void
+    {
+        $this->snippets[$node->name] ??= $node;
+        $outer = $this->inDefinition;
+        $this->inDefinition = true;
+        try {
+            $this->collect($node->children, $headings);
+        } finally {
+            $this->inDefinition = $outer;
+        }
+    }
+
+    /**
+     * C2-N-091, C2-N-093: the plain text of a use's copy, or its spelling where no copy is written. The text read is
+     * bounded by the copy budgets (C2-N-094); past them the engine path refuses the uses.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function useText(SnippetUse $use): string
+    {
+        $def = $this->snippets[$use->name] ?? null;
+        if ($def === null || isset($this->copying[spl_object_id($def)]) || count($this->copying) + 1 > Expander::DEPTH) {
+            return Syntax::spelling($use->name);
+        }
+        [$count, $bytes] = $this->copySizes[spl_object_id($def)] ??= $this->copySize($def->children);
+        $this->copyNodes += $count;
+        $this->copyCost += Expander::NODE_COST * $count + $bytes;
+        if ($this->copyNodes > Expander::NODES || $this->copyCost > $this->copyBudget) {
+            throw new UnsupportedNode();
+        }
+        $this->copying[spl_object_id($def)] = true;
+        try {
+            return $this->plain->of($def->children);
+        } finally {
+            unset($this->copying[spl_object_id($def)]);
+        }
+    }
+
+    /**
+     * The node count and the text bytes of inline content.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     *
+     * @return array{0: int, 1: int}
+     */
+    private function copySize(array $nodes): array
+    {
+        $count = 0;
+        $bytes = 0;
+        while ($nodes !== []) {
+            $node = array_pop($nodes);
+            $count++;
+            $bytes += $node instanceof Text ? strlen($node->value) : 0;
+            array_push($nodes, ...$this->plain->children($node));
+        }
+
+        return [$count, $bytes];
+    }
+
+    /**
      * The attributes and child nodes of a node; on a whole tree, a kind the view refuses gives its slots' nodes.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
@@ -249,9 +362,16 @@ final class TypedViewResolver
      */
     private function walkChildren(object $node, bool $claimed): array
     {
+        if ($node instanceof SnippetUse || $node instanceof SnippetDefinition) {
+            return [null, []];
+        }
         try {
             return $this->viewChildrenOf($node, $claimed);
         } catch (UnsupportedNode $refused) {
+            if (!$claimed && ($node instanceof LeafExtension || $node instanceof InlineExtension && $node->fallback === null)) {
+                // Walk::kids(): a leaf's label, a core inline extension's content and slots.
+                return $this->extensionChildren($node);
+            }
             if ($this->walker === null) {
                 throw $refused;
             }
@@ -497,7 +617,8 @@ final class TypedViewResolver
         $caption = $this->captionOf($node);
         foreach ($caption === null ? [] : $caption->children as $block) {
             $before = [];
-            foreach ($block instanceof Paragraph || $block instanceof Heading ? $block->children : [] as $inline) {
+            $inlines = $block instanceof Paragraph || $block instanceof Heading || $block instanceof LeafExtension ? $block->children : [];
+            foreach ($inlines as $inline) {
                 if ($inline instanceof CaptionNumber) {
                     return [$inline, $before];
                 }

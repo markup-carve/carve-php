@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * C2-A-188: a tree with no parse behind it is resolved again with the render options, on its readonly nodes. The
- * expected HTML is the engine path's on typed-api 2789ec19.
+ * expected HTML is the engine path's on typed-api 2789ec19, or CC-2826's for the source line of an unexpanded use.
  */
 final class UnparsedTreeRenderTest extends TestCase
 {
@@ -64,6 +64,22 @@ final class UnparsedTreeRenderTest extends TestCase
                     . sprintf($notes, 'n'),
                 1,
             ],
+            // C2-N-091: a heading id is derived from the text of the copy.
+            'snippet uses' => [
+                "{\$v}: X *y*\n\n# T {{ \$v }}\n\nA {{ \$v }} and {{ \$nope }}.\n\n{{ \$v }}\n\n# T X y\n",
+                null,
+                "<section id=\"T-X-y\">\n  <h1>T X <strong>y</strong></h1>\n"
+                    . "  <p>A X <strong>y</strong> and {{ \$nope }}.</p>\n  <p>X <strong>y</strong></p>\n</section>\n"
+                    . "<section id=\"T-X-y-2\">\n  <h1>T X y</h1>\n</section>",
+                1,
+            ],
+            // C2-X-032: a leaf's label and a core inline extension's content are walked for the resolve.
+            'leaf and inline extensions' => [
+                ":f[%%] and x\n\n::a[x *y*]{}\n",
+                null,
+                "<p><span class=\"ext-f\">%%</span> and x</p>\n<div class=\"ext-a\">x <strong>y</strong></div>",
+                0,
+            ],
             'references and notes' => [
                 "# Intro\n\nSee [the intro][], #Intro and [^a].\n\n[the intro]: https://e.com \"T\"\n[^a]: Note.\n",
                 null,
@@ -86,6 +102,22 @@ final class UnparsedTreeRenderTest extends TestCase
         $result = Carve::renderWithDiagnostics($tree, $options);
         $this->assertSame($html, $result->html);
         $this->assertCount($entries, $result->diagnostics);
+    }
+
+    /**
+     * C2-H-214, CC-2826: the paragraph of a block use carries the use's line, expanded or not. With losses reported,
+     * the unresolved use keeps the engine path, which writes no line for it on a decoded tree.
+     */
+    public function testUnexpandedSnippetUseKeepsItsLine(): void
+    {
+        $source = "{\$v .c}: 1\n\nA {{ \$v }}.\n\n{{ \$v }}\n\n{{ \$nope }}\n";
+        $options = new Options(sourceLines: true);
+        $html = "<p data-source-line=\"3\">A <span class=\"c\">1</span>.</p>\n<p class=\"c\" data-source-line=\"5\">1</p>\n"
+            . '<p data-source-line="7">{{ $nope }}</p>';
+        $tree = Carve::decodeTree(Carve::encodeTree(Carve::parse($source)));
+
+        $this->assertSame($html, Carve::render($tree, $options));
+        $this->assertSame($html, Carve::render(Carve::parse($source), $options));
     }
 
     /**
