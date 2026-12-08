@@ -139,7 +139,7 @@ final class TreeGroupWriter implements GroupWriter
         $first = $roots[0] ?? null;
         $fields = $first instanceof AstNode ? (new ReadonlyInput())->fields($first) : $first;
 
-        return is_array($fields) && array_diff(array_keys($fields), ['type', 'pos', 'children']) === [];
+        return is_array($fields) && array_diff(array_keys($fields), ['type', 'pos', 'id', 'children']) === [];
     }
 
     /**
