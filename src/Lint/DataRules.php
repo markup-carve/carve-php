@@ -1044,9 +1044,6 @@ final class DataRules
         if (!is_array($entries) || !is_string($rule['id'] ?? null)) {
             return;
         }
-        if ($this->isEmptyInlineAttribute($rule['id'])) {
-            return;
-        }
         $range = is_array($rule['range'] ?? null) ? $rule['range'] : [];
         $ruleValues = is_array($rule['values'] ?? null) ? $rule['values'] : [];
         $key = is_string($rule['key'] ?? null) ? $rule['key'] : '';
@@ -1095,16 +1092,6 @@ final class DataRules
         $this->context->report($ruleId, $start, $end, $path, $values, $message);
 
         return true;
-    }
-
-    private function isEmptyInlineAttribute(string $ruleId): bool
-    {
-        if ($ruleId !== 'inline-attribute-as-text') {
-            return false;
-        }
-        [$start, $end] = $this->groups['block'] ?? [0, 0];
-
-        return preg_match('/^\{ *\}$/D', substr($this->context->source, $start, $end - $start)) === 1;
     }
 
     /**

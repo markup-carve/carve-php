@@ -690,7 +690,7 @@ final class DjotBlockParser extends BlockParser
         $base = IndentationHelper::getLeadingSpaces($lines[$start]);
         $blank = false;
         $nestedStart = false;
-        $inner = $this->listParser->parseListItemMarker($marker['content']);
+        $inner = $this->nestedMarker($marker['content']);
         $nestedContent = $inner === null ? null : $base + strlen(ltrim($lines[$start])) - strlen($inner['content']);
         $fence = $this->fencedBlockParser->parseCodeFenceOpener(ltrim($marker['content'], " \t"));
         for ($i = $start + 1; $i < $start + $consumed; $i++) {
@@ -704,13 +704,14 @@ final class DjotBlockParser extends BlockParser
             }
             $indent = IndentationHelper::getLeadingSpaces($lines[$i]);
             $item = $this->listParser->parseListItemMarker(ltrim($lines[$i], " \t"));
+            $base = $this->siblingBase($base, $indent, $item, $marker);
             $nextItem = $indent === $base && $item !== null && $this->listParser->itemMatchesList($marker, $item);
-            $inner = $nextItem ? $this->listParser->parseListItemMarker($item['content']) : null;
+            $inner = $nextItem ? $this->nestedMarker($item['content']) : null;
             $nextNested = $inner !== null;
-            $afterBlank = $blank;
             if ($blank && $nestedContent === null && !$nextNested && !($indent > $base && $item !== null)) {
                 return $consumed;
             }
+            $afterBlank = $blank;
             $nestedStart = $nestedStart || ($blank && ($nestedContent !== null || $nextNested || $item !== null));
             $blank = false;
             if ($nextItem) {
@@ -728,6 +729,35 @@ final class DjotBlockParser extends BlockParser
         }
 
         return $consumed;
+    }
+
+    /**
+     * The list marker an item's first line opens inside it; a thematic break such as `- ***` opens none.
+     *
+     * @param string $content
+     *
+     * @return array{content: string}|null
+     */
+    private function nestedMarker(string $content): ?array
+    {
+        if (preg_match('/\A[ \t]*(?:[-*][ \t]*){3,}\z/', $content) === 1) {
+            return null;
+        }
+
+        return $this->listParser->parseListItemMarker($content);
+    }
+
+    /**
+     * Like the list parser, a less indented matching marker continues the list at its own column.
+     *
+     * @param int $base
+     * @param int $indent
+     * @param array{content: string}|null $item
+     * @param array{content: string} $marker
+     */
+    private function siblingBase(int $base, int $indent, ?array $item, array $marker): int
+    {
+        return $item !== null && $indent < $base && $this->listParser->itemMatchesList($marker, $item) ? $indent : $base;
     }
 
     /**

@@ -148,6 +148,25 @@ Both calls take an `annotations` option, the annotation-range sidecar `{ranges}`
 `start` and `end`, and may carry a `data` object whose keys are qualified names declared on the tree's root or
 envelope (C2-A-029). The reader checks the sidecar and leaves it unchanged.
 
+### Smart typography on an editor tree (staged)
+
+Text typed in an editor reaches the tree as literal text, so parse-time smart typography never sees it.
+`CarveEngine::smartTypographyTree()` (C2-T-061, staged) returns a fresh tree whose prose text nodes carry literal quote, dash and
+ellipsis glyphs for a locale (`en` by default, then the language of the locale, as `SmartQuotes::bundle()` picks it).
+The caller's tree stays unchanged. Code, raw content, math, autolinks, URLs, link destinations and attributes keep
+their text, and `45 kW` stays as typed. The writer and every export then read the glyphs, even with
+`smartTypography` off.
+
+```php
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveEngine;
+
+$tree = Carve::decodeTree('{"type":"document","astVersion":"3.0","children":[{"type":"paragraph","children":'
+    . '[{"type":"text","value":"\\"Hallo\\" -- sagte er..."}]}]}');
+$typed = (new CarveEngine())->smartTypographyTree($tree, 'de');
+assert(Carve::write($typed) === "„Hallo“ – sagte er…\n");
+```
+
 ## Includes
 
 Pass a resolver in the `includes` option: `Include\FileResolver::forRoot()` reads files under an absolute root

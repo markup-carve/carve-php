@@ -66,13 +66,22 @@ final class TypedExportLosses
     /**
      * Exporter::finish(): the first `maxLosses` losses, or the export error under `strictLosses`.
      *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc The tree the export wrote.
+     * @param string $output
+     * @param \MarkupCarve\Carve\Options $options
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $authored The tree before its snippet uses were expanded;
+     *   a node it holds is located there (C2-A-173).
+     *
      * @throws \MarkupCarve\Carve\Export\CarveExportError
      */
-    public function finish(Document $doc, string $output, Options $options): ExportResult
+    public function finish(Document $doc, string $output, Options $options, ?Document $authored = null): ExportResult
     {
         $diagnostics = [];
         if ($this->losses !== []) {
             $paths = $this->paths($doc);
+            if ($authored !== null && $authored !== $doc) {
+                $paths->addAll($this->paths($authored));
+            }
             foreach ($this->losses as [$code, $severity, $message, $node]) {
                 $pos = $node !== null && property_exists($node, 'pos') ? $node->pos : null;
                 $pos = $pos instanceof Position ? $pos : null;

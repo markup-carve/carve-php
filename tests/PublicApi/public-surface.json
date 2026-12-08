@@ -5052,6 +5052,7 @@
             "prepareLint(string $source): MarkupCarve\\Carve\\PreparedLint",
             "render(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): string",
             "renderWithDiagnostics(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\RenderResult",
+            "smartTypographyTree(MarkupCarve\\Carve\\Ast\\Generated\\Document $document, string $locale = 'en'): MarkupCarve\\Carve\\Ast\\Generated\\Document",
             "write(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Layout\\Layout $layout = NULL): string",
             "writeWithDiagnostics(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Layout\\Layout $layout = NULL): MarkupCarve\\Carve\\Writer\\WriteResult"
         ],

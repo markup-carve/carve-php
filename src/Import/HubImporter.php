@@ -277,7 +277,7 @@ final class HubImporter
                 ? $children : self::restoreRaw($children, $sink->raw, $format === ImportFormat::Gfm),
         );
         if ($comments) {
-            $children = GfmComments::attachToLists(GfmComments::splitLines($children));
+            $children = (new GfmComments())->attachToLists((new GfmComments())->splitLines($children));
         }
         if ($format === ImportFormat::Gfm) {
             if ($sink->noteLabels !== []) {
@@ -643,7 +643,7 @@ final class HubImporter
             if (($type === 'raw_block' || $type === 'raw_inline') && is_string($value)) {
                 $kept = $raw->fromComment($value, $type === 'raw_block');
             }
-            $comment = $gfm ? GfmComments::native($node, $kept) : null;
+            $comment = $gfm ? (new GfmComments())->native($node, $kept) : null;
             if ($comment !== null) {
                 $nodes[$i] = $comment;
 
@@ -740,7 +740,7 @@ final class HubImporter
     {
         $kept = $raw->fromComment($placeholder, true);
 
-        return (GfmComments::native(['type' => 'raw_block'], $kept)['form'] ?? null) === 'line';
+        return ((new GfmComments())->native(['type' => 'raw_block'], $kept)['form'] ?? null) === 'line';
     }
 
     /**

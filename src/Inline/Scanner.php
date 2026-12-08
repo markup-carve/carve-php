@@ -1093,11 +1093,12 @@ final class Scanner
         if (strspn($t, self::ATTR_STARTS, $i + 1, 1) === 1) {
             $attrs = new Attrs();
             $end = AttributeParser::read($t, $i, $this->lineEnd($i), $attrs);
-            if ($end > 0 && !AttributeParser::$lastEmpty) {
+            if ($end > 0) {
                 $this->sourceIdRange($attrs);
                 $this->attaches = true;
 
-                return $this->emit([self::ATTR, $attrs, $i, $end]);
+                // C2-I-040: an empty block joins only the glued run of a span or inline extension; the finisher checks.
+                return $this->emit([self::ATTR, $attrs, $i, $end, AttributeParser::$lastEmpty]);
             }
         }
         if ($i + 1 >= $this->n) {

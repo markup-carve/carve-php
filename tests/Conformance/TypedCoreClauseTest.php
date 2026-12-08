@@ -32,10 +32,7 @@ final class TypedCoreClauseTest extends TestCase
      *
      * @var array<string, string>
      */
-    private const KNOWN_FAIL = [
-        'CC-3337' => 'carve-php#6691 (typed render findings on snippet copies)',
-        'CC-3338' => 'carve-php#6691 (typed render findings after snippet copies)',
-    ];
+    private const KNOWN_FAIL = [];
 
     /**
      * The files of the running case, for the positions of an entry in an included file.

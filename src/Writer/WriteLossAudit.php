@@ -204,6 +204,7 @@ trait WriteLossAudit
         $tree = (new ReadonlyInput(kinds: true, positions: false))->tree($parsed->tree);
         $parseDiagnostics = EntryOrder::sort($tree, $parseDiagnostics);
         $writeLayout = $layout ?? $parsed->layout;
+        $tickPaths = str_contains($source, '\\`') ? $this->wrappedHeadingLinkTickPaths($tree) : [];
         // The read-back parser may need the same memory as the initial parse.
         // Release its object tree before the writer begins that repair work.
         unset($parsed);
@@ -217,6 +218,7 @@ trait WriteLossAudit
         $this->parsedSource = $source;
         try {
             $written = $this->writeWithDiagnostics($tree, $writeLayout, $options);
+            $written = $this->withWrappedLinkTicks($written, $source, $tree, $writeLayout, $options, $tickPaths);
 
             return new WriteResult($written->source, [...$parseDiagnostics, ...$written->diagnostics]);
         } finally {
