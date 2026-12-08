@@ -76,6 +76,13 @@ final class TypedClaims
     private array $calls = [];
 
     /**
+     * The inline extensions inside a heading.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\InlineExtension, true>
+     */
+    private WeakMap $headed;
+
+    /**
      * @param array<\MarkupCarve\Carve\Extension\ExtensionDefinition> $definitions
      * @param \WeakMap<\MarkupCarve\Carve\Ast\Generated\Div, string> $sourceNames
      * @param array<string, true> $linkKeys The link keys of the source, for the spelling of a claimed body.
@@ -89,6 +96,7 @@ final class TypedClaims
         private readonly array $linkKeys,
         private readonly ?array $quotes = null,
     ) {
+        $this->headed = new WeakMap();
         $types = ['div' => Div::class, 'fence' => CodeBlock::class, 'inline' => InlineExtension::class, 'leaf' => LeafExtension::class];
         foreach ($definitions as $definition) {
             $type = $types[$definition->matcher['form'] ?? ''] ?? null;
@@ -155,6 +163,9 @@ final class TypedClaims
     {
         $out = [];
         foreach ($items as $item) {
+            if ($item instanceof Heading && isset($this->claimants[InlineExtension::class])) {
+                $this->markHeaded($item);
+            }
             $out[] = $this->replace($item);
         }
 
@@ -177,11 +188,28 @@ final class TypedClaims
                 continue;
             }
             $this->claimed = true;
+            if ($node instanceof InlineExtension && isset($this->headed[$node])) {
+                // C2-X-005, C2-H-143: the heading's id reads the claimed node, and the sink resolved it before the claim.
+                throw new TypedClaimFallback();
+            }
 
             return $this->attach($this->valid($transformed, $claim, $definition), $source, $node, $matcher['form']);
         }
 
         return $node;
+    }
+
+    /**
+     * The rewriter edits a list before the lists below it, so a heading's inline extensions are known before a claim
+     * reaches them.
+     */
+    private function markHeaded(Heading $heading): void
+    {
+        foreach ((new NodeWalker($heading))->walk() as $inside) {
+            if ($inside instanceof InlineExtension) {
+                $this->headed[$inside] = true;
+            }
+        }
     }
 
     private function matches(Node $node, string $form, string $name): bool
