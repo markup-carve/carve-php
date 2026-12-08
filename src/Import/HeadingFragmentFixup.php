@@ -10,6 +10,9 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
+use MarkupCarve\Carve\Json\TreeDecoder;
+use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Slug;
 
 /**
@@ -40,10 +43,53 @@ final class HeadingFragmentFixup
             $document = ['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $children];
             $html = Engine::render($document, ['rawHtml' => true]);
             [$ids, $aliases] = HeadingTargets::fromHtml($html);
+            $children = self::withGeneratedIds($document);
         }
         self::rewrite($children, '/children', $ids, $aliases, $diagnostics);
 
         return $children;
+    }
+
+    /**
+     * carve-js resolves the tree for this check, which leaves each heading's `generatedId` on the imported tree.
+     *
+     * @param array<string, mixed> $document
+     *
+     * @return array<mixed>
+     */
+    private static function withGeneratedIds(array $document): array
+    {
+        $doc = TreeDecoder::fromArray($document);
+        if ($doc === null) {
+            return $document['children'];
+        }
+        Resolver::resolve($doc, null, Options::from([], ['parse', 'resolve']));
+        $children = $document['children'];
+        self::copyGeneratedIds($children, $doc->children ?? []);
+
+        return $children;
+    }
+
+    /**
+     * @param array<mixed> $nodes
+     * @param array<\MarkupCarve\Carve\Node> $resolved The same nodes, decoded and resolved.
+     */
+    private static function copyGeneratedIds(array &$nodes, array $resolved): void
+    {
+        foreach ($nodes as $index => &$node) {
+            $twin = $resolved[$index] ?? null;
+            if (!is_array($node) || $twin === null || ($node['type'] ?? null) !== $twin->type) {
+                continue;
+            }
+            $id = $twin->f['generatedId'] ?? null;
+            if ($node['type'] === 'heading' && is_string($id)) {
+                $node['generatedId'] = $id;
+            }
+            if (is_array($node['children'] ?? null)) {
+                self::copyGeneratedIds($node['children'], $twin->children ?? []);
+            }
+        }
+        unset($node);
     }
 
     /**
