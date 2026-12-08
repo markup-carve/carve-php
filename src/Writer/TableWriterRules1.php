@@ -295,7 +295,7 @@ trait TableWriterRules1
      *
      * @return void
      */
-    public function write(\MarkupCarve\Carve\Ast\Node|array $node, string $path, string $prefix, bool $prewritten): void
+    public function write(Node|array $node, string $path, string $prefix, bool $prewritten): void
     {
         // A table in a cell is written while the rows of the table around it are.
         $outer = $this->spans;
@@ -317,7 +317,7 @@ trait TableWriterRules1
      *
      * @return void
      */
-    private function table(\MarkupCarve\Carve\Ast\Node|array $node, string $path, string $prefix, bool $prewritten): void
+    private function table(Node|array $node, string $path, string $prefix, bool $prewritten): void
     {
         $format = $this->w->entry($path)?->sourceFormat;
         $delimited = $this->shape->writesDelimited($node, $format, $this->spans !== null);

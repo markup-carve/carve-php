@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\Node;
@@ -60,7 +61,7 @@ trait WriteLocalAndUnspelledRepair
      * }|\MarkupCarve\Carve\Writer\WriteResult
      */
     private function checkedLocalRound(
-        \MarkupCarve\Carve\Ast\Node|array $tree,
+        AstNode|array $tree,
         ?Layout $layout,
         array $options,
         WriteResult $result,
@@ -172,7 +173,7 @@ trait WriteLocalAndUnspelledRepair
      * }
      */
     private function checkedInitialBare(
-        \MarkupCarve\Carve\Ast\Node|array $tree,
+        AstNode|array $tree,
         ?Layout $layout,
         array $options,
         array $removed,
@@ -226,8 +227,8 @@ trait WriteLocalAndUnspelledRepair
      */
     private function finishCheckedRepair(
         ?string $repaired,
-        \MarkupCarve\Carve\Ast\Node|array $tree,
-        \MarkupCarve\Carve\Ast\Node|array $original,
+        AstNode|array $tree,
+        AstNode|array $original,
         ?Layout $originalLayout,
         array $options,
         WriteResult $result,
@@ -271,7 +272,7 @@ trait WriteLocalAndUnspelledRepair
      * @param string|null $parsed
      */
     private function checkedPairsOnly(
-        \MarkupCarve\Carve\Ast\Node|array $tree,
+        AstNode|array $tree,
         ?Layout $layout,
         array $options,
         WriteResult $result,
@@ -312,7 +313,7 @@ trait WriteLocalAndUnspelledRepair
      * @param string|null $treePrint
      */
     private function checkedTrimmedTree(
-        \MarkupCarve\Carve\Ast\Node|array &$tree,
+        AstNode|array &$tree,
         ?Layout &$layout,
         array $options,
         array &$removed,
@@ -364,7 +365,7 @@ trait WriteLocalAndUnspelledRepair
      * @return array{string, bool, bool} The source, whether a group lost a node or field, and whether one refused.
      */
     private function passesRepair(
-        \MarkupCarve\Carve\Ast\Node|array $tree,
+        AstNode|array $tree,
         ?Layout $layout,
         array $options,
         array &$losses = [],
@@ -383,8 +384,12 @@ trait WriteLocalAndUnspelledRepair
             : [];
         $ranges ??= $children === [] ? [] : [[0, count($children) - 1, 0, strlen($bare), false]];
         $positions = $this->parsedSource === null;
-        $document = $tree instanceof \MarkupCarve\Carve\Ast\Node
-            ? Node::mirrorReadonly($tree, new ReadbackPrint(new ReadonlyInput(kinds: true, positions: $positions, nodeIds: false)), positions: $positions)
+        $document = $tree instanceof AstNode
+            ? Node::mirrorReadonly(
+                $tree,
+                new ReadbackPrint(new ReadonlyInput(kinds: true, positions: $positions, nodeIds: false)),
+                positions: $positions,
+            )
             : Node::mirror($this->nodeRead->document($children));
         $nodes = $document->children();
         [$linkKeys, $abbreviations, $foldedScope] = $this->passesScope($children);
@@ -470,7 +475,7 @@ trait WriteLocalAndUnspelledRepair
      * @param array{string, array<int, array{int, int, int, int, bool}>|null, bool}|null $plainBare
      */
     private function passesResult(
-        \MarkupCarve\Carve\Ast\Node|array $tree,
+        AstNode|array $tree,
         ?Layout $layout,
         array $options,
         ?string $parsed,
@@ -504,7 +509,7 @@ trait WriteLocalAndUnspelledRepair
      * @param array<string, mixed> $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      */
-    private function onlyUnspelledLosses(\MarkupCarve\Carve\Ast\Node|array $tree, WriteResult $result): bool
+    private function onlyUnspelledLosses(AstNode|array $tree, WriteResult $result): bool
     {
         if ($result->diagnostics === [] || getenv('CARVE_LEGACY_REPAIR') !== false) {
             return false;
@@ -541,7 +546,7 @@ trait WriteLocalAndUnspelledRepair
      * @return array<int, true>
      */
     private function unspelledSettled(
-        \MarkupCarve\Carve\Ast\Node|array $tree,
+        AstNode|array $tree,
         ?Layout $layout,
         array $options,
         WriteResult $local,

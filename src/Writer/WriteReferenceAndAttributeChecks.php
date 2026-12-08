@@ -11,7 +11,6 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -212,7 +211,7 @@ trait WriteReferenceAndAttributeChecks
      *
      * @return array<int, array{int, int, string, int}>
      */
-    private function verbatimSpans(string $source, array $verbatim, \MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $options): array
+    private function verbatimSpans(string $source, array $verbatim, Node|array $tree, ?Layout $layout, array $options): array
     {
         $found = $this->writtenReferences($source, $verbatim, $options);
         // A label break has no line in a one-line spelling, so it takes the continuation of the leaf (C2-W-024).
@@ -324,7 +323,7 @@ trait WriteReferenceAndAttributeChecks
      *
      * @return array<string, string>
      */
-    private function continuations(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $options, array $paths): array
+    private function continuations(Node|array $tree, ?Layout $layout, array $options, array $paths): array
     {
         $removed = [];
         $probe = LineEndBlanks::trimmed($tree, $this->tableFormats($layout, $options), $removed);

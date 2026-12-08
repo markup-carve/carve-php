@@ -32,7 +32,7 @@ trait InlineRules9
      *
      * @return string
      */
-    private function smart(\MarkupCarve\Carve\Ast\Node|array $node, string $path): string
+    private function smart(Node|array $node, string $path): string
     {
         $source = $this->read->str($node, 'source');
         if ($source !== '"' && $source !== "'") {
@@ -224,7 +224,7 @@ trait InlineRules9
      *
      * @return string|null
      */
-    private function extension(\MarkupCarve\Carve\Ast\Node|array $node, string $path, Context $c, int $next): ?string
+    private function extension(Node|array $node, string $path, Context $c, int $next): ?string
     {
         $name = $this->read->str($node, 'name');
         if (!str_contains($name, '.')) {
@@ -255,7 +255,7 @@ trait InlineRules9
      *
      * @return void
      */
-    private function loseCommentBeforeCloser(\MarkupCarve\Carve\Ast\Node|array $node, string $path, bool $bareBreaks): void
+    private function loseCommentBeforeCloser(Node|array $node, string $path, bool $bareBreaks): void
     {
         $ends = $bareBreaks ? self::KINDS_SOFT_BREAK_HARD_BREAK : self::KINDS_SOFT_BREAK;
         $children = array_values($this->read->childList($node));

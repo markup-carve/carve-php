@@ -39,6 +39,7 @@ final class Kinds
         if ($node instanceof Node) {
             return $node->type();
         }
+
         return is_array($node) && ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
     }
 

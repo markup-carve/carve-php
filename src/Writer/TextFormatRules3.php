@@ -90,8 +90,10 @@ trait TextFormatRules3
         $out = [];
         foreach ($c->flatTypes as $at => $type) {
             $node = $c->flatNodes[$at] ?? null;
-            if ($type !== NodeType::Link || (!$node instanceof \MarkupCarve\Carve\Ast\Node && !is_array($node))
-                || $this->read->has($node, 'key') || !$this->read->has($node, 'href')) {
+            if (
+                $type !== NodeType::Link || (!$node instanceof Node && !is_array($node))
+                || $this->read->has($node, 'key') || !$this->read->has($node, 'href')
+            ) {
                 continue;
             }
             $text = '';
@@ -141,7 +143,7 @@ trait TextFormatRules3
         foreach ($c->flatTypes as $at => $type) {
             $node = $c->flatNodes[$at] ?? null;
             if (
-                isset($c->flatAtoms[$at]) || (($node instanceof \MarkupCarve\Carve\Ast\Node || is_array($node)) && !$this->read->has($node, 'attrs')
+                isset($c->flatAtoms[$at]) || (($node instanceof Node || is_array($node)) && !$this->read->has($node, 'attrs')
                 && (($type !== null && isset(self::SEALED[$type->value]) && !$this->openComment($node)) || !Inline::holds($node, ']')))
             ) {
                 $out[$at] = true;
@@ -224,7 +226,7 @@ trait TextFormatRules3
     protected function mayOpenBlock(string $next, mixed $node): bool
     {
         if ($next === '') {
-            return (!$node instanceof \MarkupCarve\Carve\Ast\Node && !is_array($node))
+            return (!$node instanceof Node && !is_array($node))
                 || !$this->read->isAny($node, self::KINDS_EMPHASIS_STRONG);
         }
 

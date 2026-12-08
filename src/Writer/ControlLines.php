@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -112,7 +113,7 @@ final class ControlLines
      *
      * @return string
      */
-    private function dropBlanks(string $written, \MarkupCarve\Carve\Ast\Node|array $tree, array $live, array $extensions): string
+    private function dropBlanks(string $written, Node|array $tree, array $live, array $extensions): string
     {
         $lines = explode("\n", $written);
         $below = [];
@@ -162,7 +163,7 @@ final class ControlLines
      *
      * @return string
      */
-    private function restoreBlanks(string $written, \MarkupCarve\Carve\Ast\Node|array $tree, array $live, array $extensions): string
+    private function restoreBlanks(string $written, Node|array $tree, array $live, array $extensions): string
     {
         if (!in_array(false, $live, true)) {
             return $written;
@@ -202,7 +203,7 @@ final class ControlLines
      *
      * @return bool
      */
-    private function sameControls(string $candidate, \MarkupCarve\Carve\Ast\Node|array $tree, array $live, array $extensions): bool
+    private function sameControls(string $candidate, Node|array $tree, array $live, array $extensions): bool
     {
         $parsed = $this->parsed($candidate, $extensions);
         $actual = $this->read->childList($tree);

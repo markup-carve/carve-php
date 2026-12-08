@@ -30,7 +30,7 @@ trait TableWriterRules4
         }
         while ($stack !== []) {
             [$node, $at] = array_pop($stack);
-            if (!$node instanceof \MarkupCarve\Carve\Ast\Node && !is_array($node)) {
+            if (!$node instanceof Node && !is_array($node)) {
                 continue;
             }
             $type = $this->w->read->kind($node);
@@ -191,7 +191,7 @@ trait TableWriterRules4
      *
      * @return void
      */
-    private function delimited(\MarkupCarve\Carve\Ast\Node|array $node, string $path, string $prefix, SourceFormat $format, bool $prewritten): void
+    private function delimited(Node|array $node, string $path, string $prefix, SourceFormat $format, bool $prewritten): void
     {
         if (array_sum($this->shape->rowCounts($this->shape->groups($node))) === 0) {
             $this->loseEmptyGroups($node, $path);

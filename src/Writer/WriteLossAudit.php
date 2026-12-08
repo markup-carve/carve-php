@@ -173,7 +173,7 @@ trait WriteLossAudit
      *
      * @return string
      */
-    public function write(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout = null, array $options = []): string
+    public function write(Node|array $tree, ?Layout $layout = null, array $options = []): string
     {
         $result = $this->writeWithDiagnostics($tree, $layout, $options);
         $refused = $this->refusing($result->diagnostics);
@@ -325,7 +325,7 @@ trait WriteLossAudit
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
-    private function withUnreadLosses(WriteResult $written, \MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $options): WriteResult
+    private function withUnreadLosses(WriteResult $written, Node|array $tree, ?Layout $layout, array $options): WriteResult
     {
         // The loss paths, true for a lost node, and every loss path with its ancestors.
         $lost = [];
@@ -410,19 +410,17 @@ trait WriteLossAudit
         $readAt = 0;
         $previousText = false;
         foreach ($this->nodeRead->childList($expected) as $at => $child) {
-            if ($child instanceof Node || is_array($child)) {
-                $childPath = $path . '/children/' . $at;
-                if ($this->unreadReferenceChildWasOmitted($child, $childPath, $lost)) {
-                    continue;
-                }
-                $isText = $this->nodeRead->is($child, NodeType::Text);
-                if ($isText && $previousText) {
-                    continue;
-                }
-                $actual = $readChildren[$readAt++] ?? null;
-                $this->unreadReferenceKeys($child, is_array($actual) ? $actual : null, $path . '/children/' . $at, $lost, $w);
-                $previousText = $isText;
+            $childPath = $path . '/children/' . $at;
+            if ($this->unreadReferenceChildWasOmitted($child, $childPath, $lost)) {
+                continue;
             }
+            $isText = $this->nodeRead->is($child, NodeType::Text);
+            if ($isText && $previousText) {
+                continue;
+            }
+            $actual = $readChildren[$readAt++] ?? null;
+            $this->unreadReferenceKeys($child, is_array($actual) ? $actual : null, $path . '/children/' . $at, $lost, $w);
+            $previousText = $isText;
         }
     }
 
@@ -461,7 +459,7 @@ trait WriteLossAudit
      * @param array<string, mixed> $tree
      * @param array<string, mixed> $options
      */
-    private function withReferenceKeyLosses(WriteResult $written, \MarkupCarve\Carve\Ast\Node|array $tree, array $options): WriteResult
+    private function withReferenceKeyLosses(WriteResult $written, Node|array $tree, array $options): WriteResult
     {
         if (!$this->hasCollapsedReference($tree)) {
             return $written;
@@ -481,14 +479,14 @@ trait WriteLossAudit
     /**
      * @param array<mixed> $node
      */
-    private function hasCollapsedReference(\MarkupCarve\Carve\Ast\Node|array $node): bool
+    private function hasCollapsedReference(Node|array $node): bool
     {
         $refForm = $this->nodeRead->string($node, 'refForm');
         if ($this->nodeRead->is($node, NodeType::Link) && in_array($refForm, ['collapsed', 'shortcut'], true)) {
             return true;
         }
         foreach ($this->nodeRead->childList($node) as $child) {
-            if (($child instanceof Node || is_array($child)) && $this->hasCollapsedReference($child)) {
+            if ($this->hasCollapsedReference($child)) {
                 return true;
             }
         }
@@ -562,11 +560,11 @@ trait WriteLossAudit
      *
      * @return array<string, array<mixed>> The children of `$node` that are not lost, by path.
      */
-    private function keptChildren(\MarkupCarve\Carve\Ast\Node|array $node, string $path, array $lost): array
+    private function keptChildren(Node|array $node, string $path, array $lost): array
     {
         $kept = [];
         foreach ($this->nodeRead->childList($node) as $at => $child) {
-            if (($child instanceof Node || is_array($child)) && !($lost[$path . '/children/' . $at] ?? false)) {
+            if (!($lost[$path . '/children/' . $at] ?? false)) {
                 $kept[$path . '/children/' . $at] = $child;
             }
         }

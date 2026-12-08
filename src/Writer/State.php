@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
@@ -226,7 +227,7 @@ final class State
     /**
      * @var array<mixed>|null
      */
-    private \MarkupCarve\Carve\Ast\Node|array|null $repairGroup = null;
+    private Node|array|null $repairGroup = null;
 
     /**
      * @var array<mixed>|null
@@ -279,7 +280,7 @@ final class State
      *
      * @param array<mixed> $node
      */
-    public function beginRepairGroup(\MarkupCarve\Carve\Ast\Node|array $node): void
+    public function beginRepairGroup(Node|array $node): void
     {
         $this->repairGroup = $node;
         $this->repairStates = [];

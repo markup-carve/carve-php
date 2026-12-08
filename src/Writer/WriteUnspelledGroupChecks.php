@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Ruby;
+use MarkupCarve\Carve\Ast\Generated\RubyPair;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
@@ -37,7 +39,7 @@ trait WriteUnspelledGroupChecks
      * @param array<string, mixed> $marked The paths of its escapes and decisions.
      */
     private function unspelledRepair(
-        \MarkupCarve\Carve\Ast\Node|array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         WriteResult $result,
@@ -233,7 +235,7 @@ trait WriteUnspelledGroupChecks
      * @param array<mixed> $node
      * @param bool $bracketed Whether `$node` stands in a bracketed node.
      */
-    private function keptShape(\MarkupCarve\Carve\Ast\Node|array $node, bool $bracketed): int
+    private function keptShape(Node|array $node, bool $bracketed): int
     {
         $type = $this->nodeRead->kind($node);
         if ($type === NodeType::Ruby || $type === NodeType::SmallCaps) {
@@ -257,9 +259,10 @@ trait WriteUnspelledGroupChecks
      *
      * @param array<mixed> $node
      */
-    private function notPlainNode(\MarkupCarve\Carve\Ast\Node|array $node): bool
+    private function notPlainNode(Node|array $node): bool
     {
         $type = $this->nodeRead->kind($node);
+
         return !$type instanceof NodeType || !isset(self::PLAIN[$type->value]) || $this->nodeRead->attrId($node) !== null
             || $this->nodeRead->has($node, 'caption') || $this->nodeRead->has($node, 'longDescription')
             || ($this->nodeRead->has($node, 'key') && ($this->nodeRead->string($node, 'namespace')) === 'footnote');
@@ -391,7 +394,7 @@ trait WriteUnspelledGroupChecks
      *
      * @param array<mixed> $node
      */
-    private function holdsBracket(\MarkupCarve\Carve\Ast\Node|array $node): bool
+    private function holdsBracket(Node|array $node): bool
     {
         $type = $this->nodeRead->kind($node);
         if (
@@ -418,12 +421,12 @@ trait WriteUnspelledGroupChecks
      *
      * @return list<array<mixed>>
      */
-    private function contentParts(\MarkupCarve\Carve\Ast\Node|array $node): array
+    private function contentParts(Node|array $node): array
     {
         $parts = $this->nodeRead->children($node) !== null ? [$this->nodeRead->children($node)] : [];
-        $pairs = $node instanceof \MarkupCarve\Carve\Ast\Generated\Ruby ? $node->pairs : (is_array($node['pairs'] ?? null) ? $node['pairs'] : []);
+        $pairs = $node instanceof Ruby ? $node->pairs : (is_array($node['pairs'] ?? null) ? $node['pairs'] : []);
         foreach ($pairs as $pair) {
-            if ($pair instanceof \MarkupCarve\Carve\Ast\Generated\RubyPair) {
+            if ($pair instanceof RubyPair) {
                 $parts[] = $pair->base;
                 $parts[] = $pair->annotation;
 
@@ -444,7 +447,7 @@ trait WriteUnspelledGroupChecks
      *
      * @return array<mixed>
      */
-    private function lostContentRead(\MarkupCarve\Carve\Ast\Node|array $node): array
+    private function lostContentRead(Node|array $node): array
     {
         if ($this->nodeRead->children($node) === null) {
             return $node;
@@ -454,7 +457,8 @@ trait WriteUnspelledGroupChecks
         $textValue = '';
         foreach ($this->lostContentInlines($this->nodeRead->children($node)) as $inline) {
             $inline = $inline instanceof Node || is_array($inline) ? $this->lostContentRead($inline) : $inline;
-            $value = ($inline instanceof Node || is_array($inline)) && $this->nodeRead->is($inline, NodeType::Text) ? $this->nodeRead->string($inline, 'value') : null;
+            $value = ($inline instanceof Node || is_array($inline)) && $this->nodeRead->is($inline, NodeType::Text)
+                ? $this->nodeRead->string($inline, 'value') : null;
             if ($value !== null) {
                 if ($text !== null) {
                     $value = $textValue . $value;
@@ -585,7 +589,7 @@ trait WriteUnspelledGroupChecks
      * @param string|null $authored
      */
     private function passesPlanWhy(
-        \MarkupCarve\Carve\Ast\Node|array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         array $children,

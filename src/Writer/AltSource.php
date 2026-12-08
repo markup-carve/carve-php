@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Inline\Content;
 use MarkupCarve\Carve\Inline\InlineContext;
@@ -92,7 +93,7 @@ final class AltSource
      *
      * @return bool
      */
-    public static function spells(string $raw, \MarkupCarve\Carve\Ast\Node|array $node, ?AltReadbackCache $cache = null): bool
+    public static function spells(string $raw, AstNode|array $node, ?AltReadbackCache $cache = null): bool
     {
         $read = new NodeRead();
         $key = $read->string($node, 'key');

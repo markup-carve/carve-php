@@ -51,7 +51,7 @@ trait BlocksRules6
      *
      * @return void
      */
-    private function table(\MarkupCarve\Carve\Ast\Node|array $node, string $path, string $prefix): void
+    private function table(Node|array $node, string $path, string $prefix): void
     {
         $this->checkAttrs($node, $path);
         if ($this->w->prewritten === $path) {
@@ -73,7 +73,7 @@ trait BlocksRules6
      *
      * @return bool Whether the extension source was written.
      */
-    private function blockExtension(\MarkupCarve\Carve\Ast\Node|array $node, string $path, string $prefix, bool $withCaption = true): bool
+    private function blockExtension(Node|array $node, string $path, string $prefix, bool $withCaption = true): bool
     {
         $read = $this->w->read;
         $name = $read->sourceName($node) ?? '';
@@ -160,7 +160,7 @@ trait BlocksRules6
      *
      * @return void
      */
-    private function leafSource(\MarkupCarve\Carve\Ast\Node|array $node, string $path, string $prefix, string $line): void
+    private function leafSource(Node|array $node, string $path, string $prefix, string $line): void
     {
         if (str_contains($line, "\n") || !ExtensionSource::readsBack($node, $line . "\n", $this->w->extensions, $this->w, $path)) {
             $this->childrenOnly($node, $path, $prefix);

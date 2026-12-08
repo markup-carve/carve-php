@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
@@ -46,7 +47,7 @@ trait InlineRules1
     {
         $read = new NodeRead();
         foreach ($nodes as $node) {
-            if (!$node instanceof \MarkupCarve\Carve\Ast\Node && !is_array($node)) {
+            if (!$node instanceof Node && !is_array($node)) {
                 continue;
             }
             $type = $read->kind($node);
@@ -343,10 +344,10 @@ trait InlineRules1
     {
         $out = '';
         foreach ($nodes as $node) {
-            if (!$node instanceof \MarkupCarve\Carve\Ast\Node && !is_array($node)) {
+            if (!$node instanceof Node && !is_array($node)) {
                 return '';
             }
-            $fields = $node instanceof \MarkupCarve\Carve\Ast\Node
+            $fields = $node instanceof Node
                 ? (new ReadonlyInput(kinds: true, nodeIds: false))->fields($node) : $node;
             unset($fields['type'], $fields['children'], $fields['pos'], $fields[self::BRACED_FORM]);
             if (!$numbered) {
@@ -494,7 +495,7 @@ trait InlineRules1
         [$dotted, $dotsAhead] = $this->contentDotsAhead($nodes, $traced);
         for ($at = 0; $at < $count; $at++) {
             $node = $nodes[$at];
-            if (!$node instanceof \MarkupCarve\Carve\Ast\Node && !is_array($node)) {
+            if (!$node instanceof Node && !is_array($node)) {
                 continue;
             }
             $type = $this->read->kind($node);
@@ -520,7 +521,7 @@ trait InlineRules1
             );
             $first = $at;
             if (
-                $type === NodeType::Code && BraceBlock::of($node) === '' && ($following instanceof \MarkupCarve\Carve\Ast\Node || is_array($following))
+                $type === NodeType::Code && BraceBlock::of($node) === '' && ($following instanceof Node || is_array($following))
                 && $this->read->is($following, NodeType::Code)
             ) {
                 [$part, $at] = $this->codeRun($nodes, $at, $path, $c);
@@ -558,7 +559,7 @@ trait InlineRules1
         // C2-I-114: a list whose nodes hold no dot of their own has no dot runs.
         $dotted = false;
         foreach ($traced ? [] : $nodes as $node) {
-            if (is_array($node) && self::holds($node, '.', 'children')) {
+            if (($node instanceof Node || is_array($node)) && self::holds($node, '.', 'children')) {
                 $dotted = true;
 
                 break;

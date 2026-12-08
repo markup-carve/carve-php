@@ -193,9 +193,6 @@ trait InlineRules6
     private function holdsKind(array $nodes, NodeType $type): bool
     {
         foreach ($nodes as $node) {
-            if (!$node instanceof \MarkupCarve\Carve\Ast\Node && !is_array($node)) {
-                continue;
-            }
             if ($this->read->is($node, $type) || $this->holdsKind($this->read->childList($node), $type)) {
                 return true;
             }
@@ -237,9 +234,6 @@ trait InlineRules6
         $last = array_key_last($nodes);
         $siblingsHold = $this->textsHold($nodes, $mark);
         foreach ($nodes as $k => $node) {
-            if (!$node instanceof \MarkupCarve\Carve\Ast\Node && !is_array($node)) {
-                continue;
-            }
             $type = Kinds::of($node);
             if ($type === NodeType::Text) {
                 $value = $this->read->value($node);
@@ -320,7 +314,7 @@ trait InlineRules6
     private function textsHold(array $nodes, string $mark): bool
     {
         foreach ($nodes as $node) {
-            if (($node instanceof Node || is_array($node)) && $this->read->is($node, NodeType::Text) && str_contains($this->read->value($node), $mark)) {
+            if ($this->read->is($node, NodeType::Text) && str_contains($this->read->value($node), $mark)) {
                 return true;
             }
         }
@@ -487,7 +481,7 @@ trait InlineRules6
     {
         $first = $children[0] ?? null;
 
-        return is_array($first) && $this->read->is($first, NodeType::Text)
+        return ($first instanceof Node || is_array($first)) && $this->read->is($first, NodeType::Text)
             && str_starts_with($this->read->str($first, 'value'), '^');
     }
 

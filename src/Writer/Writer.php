@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -30,7 +31,7 @@ final class Writer
      * @return \MarkupCarve\Carve\Writer\WriteResult
      */
     public static function writeWithDiagnostics(
-        \MarkupCarve\Carve\Ast\Node|array $tree,
+        Node|array $tree,
         ?Layout $layout = null,
         array $options = [],
         bool $readsSupplied = true,
@@ -58,7 +59,7 @@ final class Writer
      * }
      */
     public static function bareCandidate(
-        \MarkupCarve\Carve\Ast\Node|array $tree,
+        Node|array $tree,
         ?Layout $layout = null,
         array $options = [],
         array $escapes = [],
@@ -121,7 +122,7 @@ final class Writer
      *
      * @return string
      */
-    public static function write(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout = null, array $options = []): string
+    public static function write(Node|array $tree, ?Layout $layout = null, array $options = []): string
     {
         $session = new WriteSession();
 

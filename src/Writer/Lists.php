@@ -229,7 +229,7 @@ final class Lists
      *
      * @return bool
      */
-    private function sameOrderedKind(\MarkupCarve\Carve\Ast\Node|array $a, \MarkupCarve\Carve\Ast\Node|array $b): bool
+    private function sameOrderedKind(Node|array $a, Node|array $b): bool
     {
         $read = $this->w->read;
         $delimiter = $read->markerDelimiter($b) ?? '.';

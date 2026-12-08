@@ -92,7 +92,7 @@ trait InlineRules7
     private function mayWriteBrace(array $nodes): bool
     {
         foreach ($nodes as $node) {
-            if (!$node instanceof \MarkupCarve\Carve\Ast\Node && !is_array($node)) {
+            if (!$node instanceof Node && !is_array($node)) {
                 continue;
             }
             $type = $this->read->kind($node);
@@ -158,7 +158,7 @@ trait InlineRules7
         array &$walk,
     ): void {
         foreach ($list as $at => $node) {
-            if (!$node instanceof \MarkupCarve\Carve\Ast\Node && !is_array($node)) {
+            if (!$node instanceof Node && !is_array($node)) {
                 continue;
             }
             $type = $this->read->kind($node);
@@ -344,7 +344,7 @@ trait InlineRules7
     {
         $caretLinks = [];
         foreach ($nodes as $at => $node) {
-            if (is_array($node) && $this->read->is($node, NodeType::Link) && $this->caretText($node)) {
+            if (($node instanceof Node || is_array($node)) && $this->read->is($node, NodeType::Link) && $this->caretText($node)) {
                 $caretLinks[$at] = $node;
             }
         }
@@ -402,7 +402,7 @@ trait InlineRules7
      *
      * @param array<mixed> $node
      */
-    private function caretText(\MarkupCarve\Carve\Ast\Node|array $node): bool
+    private function caretText(Node|array $node): bool
     {
         $children = $this->read->childList($node);
         $only = count($children) === 1 && is_array($children[0] ?? null) ? $children[0] : null;

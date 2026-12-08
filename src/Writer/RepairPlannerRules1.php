@@ -33,7 +33,7 @@ trait RepairPlannerRules1
      * @param \MarkupCarve\Carve\Writer\WriteSession|null $writer
      */
     public function __construct(
-        private \MarkupCarve\Carve\Ast\Node|array $tree,
+        private Node|array $tree,
         private ?Layout $layout,
         private array $options = [],
         array $seed = [],
@@ -538,7 +538,7 @@ trait RepairPlannerRules1
      *
      * @return array<string, array<int, true>>|null
      */
-    private function rememberedRetest(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $escapes, array $log, string $leaf, string $want): ?array
+    private function rememberedRetest(Node|array $tree, ?Layout $layout, array $escapes, array $log, string $leaf, string $want): ?array
     {
         $flag = $this->writer->repairFlag();
         if ($flag === null) {

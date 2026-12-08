@@ -71,8 +71,10 @@ trait WriteGroupReadback
         $map = [];
         foreach ($children as $i => $child) {
             // A child that writes nothing is in no group; it stays where the parse may read it.
-            if (isset($groupOf[$i]) ? isset($keep[$groupOf[$i]])
-                : !($child instanceof Node || is_array($child)) || !$this->plain($child)) {
+            if (
+                isset($groupOf[$i]) ? isset($keep[$groupOf[$i]])
+                : !($child instanceof Node || is_array($child)) || !$this->plain($child)
+            ) {
                 $map[$i] = count($map);
             }
         }
@@ -103,7 +105,7 @@ trait WriteGroupReadback
      * @param array<string, mixed> $options
      * @param string|null $parsed
      */
-    private function readBackResult(WriteResult $result, \MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $options, ?string $parsed): ?WriteResult
+    private function readBackResult(WriteResult $result, Node|array $tree, ?Layout $layout, array $options, ?string $parsed): ?WriteResult
     {
         if ($this->notePrunable($result->source) || str_contains($result->source, '\\[^]')) {
             $print = $this->trimmedPrint($tree, $layout, $options);
@@ -129,7 +131,7 @@ trait WriteGroupReadback
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
-    private function trimmedPrint(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $options): string
+    private function trimmedPrint(Node|array $tree, ?Layout $layout, array $options): string
     {
         if ($this->lossTarget !== null && $this->lossTarget[0] === $tree) {
             return $this->lossTarget[1];
@@ -190,7 +192,7 @@ trait WriteGroupReadback
      *
      * @param array<DecodedValue> $node
      */
-    private function plain(\MarkupCarve\Carve\Ast\Node|array $node): bool
+    private function plain(Node|array $node): bool
     {
         $type = $this->nodeRead->kind($node);
         $hasId = $this->nodeRead->hasId($node);
@@ -267,7 +269,7 @@ trait WriteGroupReadback
      *
      * @return array{\MarkupCarve\Carve\Ast\Node|array<string, mixed>, \MarkupCarve\Carve\Layout\Layout|null}
      */
-    public function isolatedBlock(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $index, int $child): array
+    public function isolatedBlock(Node|array $tree, ?Layout $layout, array $index, int $child): array
     {
         $children = $this->nodeRead->childList($tree);
         $map = [$child => 0];
@@ -439,11 +441,11 @@ trait WriteGroupReadback
      *
      * @return \MarkupCarve\Carve\Writer\WriteResult
      */
-    private function unrepaired(\MarkupCarve\Carve\Ast\Node|array $tree, WriteResult $result, array $options): WriteResult
+    private function unrepaired(Node|array $tree, WriteResult $result, array $options): WriteResult
     {
         // The legacy `doc` input has no current read-back tree to compare. Its nearest source keeps the reports that
         // the local write already made, without an extra refusal from a comparison across AST versions.
-        $version = $tree instanceof \MarkupCarve\Carve\Ast\Generated\Document ? $tree->astVersion : ($tree['astVersion'] ?? null);
+        $version = $tree instanceof Document ? $tree->astVersion : ($tree['astVersion'] ?? null);
         if (!$this->nodeRead->is($tree, NodeType::Document) || $version !== AstVersion::CURRENT) {
             return $result;
         }
@@ -466,7 +468,7 @@ trait WriteGroupReadback
      *
      * @param array<string, mixed> $tree
      */
-    private function comparable(\MarkupCarve\Carve\Ast\Node|array $tree): bool
+    private function comparable(Node|array $tree): bool
     {
         return $this->readsSupplied && $this->comparableShape($tree);
     }
@@ -476,9 +478,9 @@ trait WriteGroupReadback
      *
      * @param array<string, mixed> $tree
      */
-    private function comparableShape(\MarkupCarve\Carve\Ast\Node|array $tree): bool
+    private function comparableShape(Node|array $tree): bool
     {
-        $version = $tree instanceof \MarkupCarve\Carve\Ast\Generated\Document ? $tree->astVersion : ($tree['astVersion'] ?? null);
+        $version = $tree instanceof Document ? $tree->astVersion : ($tree['astVersion'] ?? null);
         if (!$this->nodeRead->is($tree, NodeType::Document) || $version !== AstVersion::CURRENT) {
             return false;
         }
@@ -513,7 +515,7 @@ trait WriteGroupReadback
      * @param array<string, mixed> $tree
      * @param array<string, mixed> $options
      */
-    private function readerAccepts(\MarkupCarve\Carve\Ast\Node|array $tree, array $options): bool
+    private function readerAccepts(Node|array $tree, array $options): bool
     {
         try {
             if ($tree instanceof Document) {
@@ -647,7 +649,7 @@ trait WriteGroupReadback
      * } The result, its escapes, whether a bracket was left undecided, the escapes other than the glued braces of
      *     C2-W-125 case one, and the pair escapes of C2-W-146.
      */
-    private function localWrite(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $options, bool $conservative, bool $bareSigils = false): array
+    private function localWrite(Node|array $tree, ?Layout $layout, array $options, bool $conservative, bool $bareSigils = false): array
     {
         $this->text->recorded = [];
         $this->text->recordedDecided = [];

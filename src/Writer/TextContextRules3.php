@@ -222,7 +222,7 @@ trait TextContextRules3
      */
     private function pairNode(
         ?NodeType $type,
-        \MarkupCarve\Carve\Ast\Node|array $node,
+        Node|array $node,
         array &$open,
         array &$paired,
         array &$inner,

@@ -117,7 +117,7 @@ trait WriteCheckInitialization
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
-    private function writeChecked(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $options): WriteResult
+    private function writeChecked(Node|array $tree, ?Layout $layout, array $options): WriteResult
     {
         $parsed = $this->parsedSource;
         $this->parsedSource = null;
@@ -136,7 +136,7 @@ trait WriteCheckInitialization
      * @param array<string, mixed> $options
      * @param string|null $parsed
      */
-    private function separateNoteGroups(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $options, ?string $parsed): ?WriteResult
+    private function separateNoteGroups(Node|array $tree, ?Layout $layout, array $options, ?string $parsed): ?WriteResult
     {
         $input = $this->separateNoteGroupSpans($tree, $layout, $options, $parsed);
         if ($input === null) {
@@ -177,7 +177,7 @@ trait WriteCheckInitialization
      *
      * @return array{string, array<int, array{int, int}>}|null
      */
-    private function separateNoteGroupSpans(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $options, ?string $parsed): ?array
+    private function separateNoteGroupSpans(Node|array $tree, ?Layout $layout, array $options, ?string $parsed): ?array
     {
         $children = array_values($this->nodeRead->childList($tree));
         if (
@@ -205,7 +205,7 @@ trait WriteCheckInitialization
      * @param array<string, mixed> $options
      * @param string|null $parsed
      */
-    private function writeCheckedOrdinary(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $options, ?string $parsed): WriteResult
+    private function writeCheckedOrdinary(Node|array $tree, ?Layout $layout, array $options, ?string $parsed): WriteResult
     {
         $risk = $this->hasRoundRisk($tree);
         $noteSource = $this->noteRoundSource($tree, $layout, $parsed);
@@ -446,7 +446,7 @@ trait WriteCheckInitialization
      */
     private function earlyReadBack(
         WriteResult $result,
-        \MarkupCarve\Carve\Ast\Node|array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         ?string $parsed,
@@ -514,7 +514,7 @@ trait WriteCheckInitialization
      * @param bool $undecided
      * @param array<string, mixed> $localOwn
      */
-    private function bareFails(\MarkupCarve\Carve\Ast\Node|array $tree, array $localEscapes, bool $undecided, array $localOwn): bool
+    private function bareFails(Node|array $tree, array $localEscapes, bool $undecided, array $localOwn): bool
     {
         return $this->localClosesFence && $localOwn === [] && !$undecided && $localEscapes !== []
             && RepairPlanner::settlesKinds($tree, $localEscapes, $this->nodeRead);
@@ -534,7 +534,7 @@ trait WriteCheckInitialization
      * @param bool $undecided
      */
     private function localBareCandidate(
-        \MarkupCarve\Carve\Ast\Node|array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         WriteResult $result,
@@ -586,7 +586,7 @@ trait WriteCheckInitialization
      * @param bool $undecided
      */
     private function cappedEarlyPasses(
-        \MarkupCarve\Carve\Ast\Node|array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         ?string $parsed,

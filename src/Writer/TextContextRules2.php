@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
@@ -610,7 +611,7 @@ trait TextContextRules2
      *
      * @return bool
      */
-    private function holdsPairable(\MarkupCarve\Carve\Ast\Node|array $node, string $mark): bool
+    private function holdsPairable(Node|array $node, string $mark): bool
     {
         [$closes, , $blocked] = $this->heldMarks($node, $mark);
 
@@ -628,7 +629,7 @@ trait TextContextRules2
      *
      * @return array{0: bool, 1: bool, 2: bool}
      */
-    private function heldMarks(\MarkupCarve\Carve\Ast\Node|array $node, string $mark): array
+    private function heldMarks(Node|array $node, string $mark): array
     {
         $closes = false;
         $between = false;
@@ -638,9 +639,6 @@ trait TextContextRules2
         $nodes = $this->read->childList($node);
         $last = array_key_last($nodes);
         foreach ($nodes as $k => $child) {
-            if (!$child instanceof \MarkupCarve\Carve\Ast\Node && !is_array($child)) {
-                continue;
-            }
             $type = Kinds::of($child);
             $value = $type === NodeType::Text ? $this->read->string($child, 'value') : null;
             if ($value !== null) {

@@ -64,8 +64,9 @@ trait InlineRules3
         $prior = $nodes[$at - 2] ?? null;
         $break = $nodes[$at - 1] ?? null;
 
-        return is_array($break) && $this->read->is($break, NodeType::SoftBreak)
-            && is_array($prior) && $this->read->is($prior, NodeType::Comment) && $this->read->string($prior, 'form') === 'line';
+        return ($break instanceof Node || is_array($break)) && $this->read->is($break, NodeType::SoftBreak)
+            && ($prior instanceof Node || is_array($prior)) && $this->read->is($prior, NodeType::Comment)
+            && $this->read->string($prior, 'form') === 'line';
     }
 
     /**
@@ -99,7 +100,7 @@ trait InlineRules3
         $followingType = Kinds::of($following);
         $c->beforeSoftBreak = $followingType === NodeType::SoftBreak;
         $c->beforeHardBreak = $followingType === NodeType::HardBreak;
-        $after = ($following instanceof \MarkupCarve\Carve\Ast\Node || is_array($following)) ? $first ?? $this->first($following, $c) : $next;
+        $after = ($following instanceof Node || is_array($following)) ? $first ?? $this->first($following, $c) : $next;
         // C2-W-069, left to right: of two glued spans of one kind, the later one takes the braced form. An empty span
         // writes nothing, so nothing glues to it.
         $type = $this->read->kind($node);
@@ -107,7 +108,7 @@ trait InlineRules3
             $c->lineTail = $this->followingLineTail($following);
         }
         if (
-            isset(self::PAIRED[$type->value ?? '']) && $followingType === $type && ($following instanceof \MarkupCarve\Carve\Ast\Node || is_array($following))
+            isset(self::PAIRED[$type->value ?? '']) && $followingType === $type && ($following instanceof Node || is_array($following))
             && $this->read->childList($following) !== []
         ) {
             $after = 0x7B;
@@ -223,7 +224,7 @@ trait InlineRules3
      */
     private function spelledDots(mixed $node): ?string
     {
-        if (!$node instanceof \MarkupCarve\Carve\Ast\Node && !is_array($node)) {
+        if (!$node instanceof Node && !is_array($node)) {
             return null;
         }
         if ($this->read->is($node, NodeType::Text)) {
@@ -242,7 +243,8 @@ trait InlineRules3
      */
     private function isBracedComment(mixed $node): bool
     {
-        return ($node instanceof Node || is_array($node)) && $this->read->is($node, NodeType::Comment) && $this->read->string($node, 'form') === 'braced';
+        return ($node instanceof Node || is_array($node)) && $this->read->is($node, NodeType::Comment)
+            && $this->read->string($node, 'form') === 'braced';
     }
 
     /**
@@ -295,7 +297,7 @@ trait InlineRules3
      *     flat: string,
      *     at: array<string, int>,
      *     types: array<int, \MarkupCarve\Carve\Ast\NodeType|null>,
-     *     nodes: array<int, Node|array<mixed>>,
+     *     nodes: array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>>,
      *     next: int
      * }|null
      */
@@ -374,7 +376,7 @@ trait InlineRules3
     private function flatten(array $nodes, string $path, Context $c): void
     {
         foreach ($nodes as $at => $node) {
-            $typed = $node instanceof \MarkupCarve\Carve\Ast\Node || is_array($node);
+            $typed = $node instanceof Node || is_array($node);
             $type = $this->read->kind($typed ? $node : null);
             if ($type === NodeType::Text) {
                 $c->flatAt[$path . '/' . $at] = strlen((string)$c->flat);
@@ -407,9 +409,9 @@ trait InlineRules3
      *
      * @return string
      */
-    public static function strings(\MarkupCarve\Carve\Ast\Node|array $node): string
+    public static function strings(Node|array $node): string
     {
-        if ($node instanceof \MarkupCarve\Carve\Ast\Node) {
+        if ($node instanceof Node) {
             $node = (new ReadonlyInput(kinds: true, nodeIds: false))->subtree($node);
         }
         $out = '';
@@ -431,16 +433,17 @@ trait InlineRules3
      *
      * @return bool
      */
-    public static function holds(\MarkupCarve\Carve\Ast\Node|array $node, string $mark, ?string $skip = null): bool
+    public static function holds(Node|array $node, string $mark, ?string $skip = null): bool
     {
-        if ($node instanceof \MarkupCarve\Carve\Ast\Node) {
+        if ($node instanceof Node) {
             $node = (new ReadonlyInput(kinds: true, nodeIds: false))->subtree($node);
         }
         foreach ($node as $key => $value) {
             if ($key === $skip) {
                 continue;
             }
-            if (is_string($value) ? str_contains($value, $mark) : is_array($value) && self::holds($value, $mark)) {
+            if (is_string($value) ? str_contains($value, $mark)
+                : ($value instanceof Node || is_array($value)) && self::holds($value, $mark)) {
                 return true;
             }
         }
@@ -457,7 +460,7 @@ trait InlineRules3
      *
      * @return string
      */
-    public static function openText(\MarkupCarve\Carve\Ast\Node|array $node, string $mark): string
+    public static function openText(Node|array $node, string $mark): string
     {
         $read = new NodeRead();
         $type = $read->kind($node);
@@ -470,7 +473,7 @@ trait InlineRules3
         }
         $out = '';
         foreach ($read->childList($node) as $child) {
-            $out .= $child instanceof Node || is_array($child) ? self::openText($child, $mark) : '';
+            $out .= self::openText($child, $mark);
         }
 
         return $out;
@@ -487,7 +490,7 @@ trait InlineRules3
     {
         $out = '';
         foreach ($nodes as $node) {
-            if (!$node instanceof \MarkupCarve\Carve\Ast\Node && !is_array($node)) {
+            if (!$node instanceof Node && !is_array($node)) {
                 continue;
             }
             if (self::spellsBareMark($node, $mark)) {
@@ -576,7 +579,7 @@ trait InlineRules3
         $value = '';
         $end = $at;
         $last = [];
-        for ($span = $nodes[$end] ?? null; is_array($span) && $this->read->is($span, NodeType::Code); $span = $nodes[$end] ?? null) {
+        for ($span = $nodes[$end] ?? null; ($span instanceof Node || is_array($span)) && $this->read->is($span, NodeType::Code); $span = $nodes[$end] ?? null) {
             if ($end > $at) {
                 $this->w->lose($path . '/' . $end, NodeType::Code->value, null);
             }

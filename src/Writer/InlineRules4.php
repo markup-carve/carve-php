@@ -64,8 +64,10 @@ trait InlineRules4
     private function loseGluedRun(array $nodes, int $at, string $path, ?NodeType $type): void
     {
         $node = $nodes[$at] ?? null;
-        if (($type !== NodeType::Code && $type !== NodeType::Math)
-            || (!$node instanceof \MarkupCarve\Carve\Ast\Node && !is_array($node)) || BraceBlock::of($node) !== '') {
+        if (
+            ($type !== NodeType::Code && $type !== NodeType::Math)
+            || (!$node instanceof Node && !is_array($node)) || BraceBlock::of($node) !== ''
+        ) {
             return;
         }
         $spans = $this->writtenSpans($nodes, $at);
@@ -111,7 +113,7 @@ trait InlineRules4
     {
         $spans = [];
         $end = $at;
-        while (($nodes[$end] ?? null) instanceof \MarkupCarve\Carve\Ast\Node || is_array($nodes[$end] ?? null)) {
+        while (($nodes[$end] ?? null) instanceof Node || is_array($nodes[$end] ?? null)) {
             $type = $this->read->kind($nodes[$end]);
             $allowed = $end === $at ? self::KINDS_CODE_MATH : self::KINDS_CODE_RAW_INLINE;
             if (!in_array($type, $allowed, true)) {
@@ -126,7 +128,7 @@ trait InlineRules4
                 $end++;
             } while (
                 $type === NodeType::Code && !$closed
-                && (($nodes[$end] ?? null) instanceof \MarkupCarve\Carve\Ast\Node || is_array($nodes[$end] ?? null))
+                && (($nodes[$end] ?? null) instanceof Node || is_array($nodes[$end] ?? null))
                 && $this->read->is($nodes[$end], NodeType::Code)
             );
             $spans[] = ['width' => $this->fenceWidth($value), 'nodes' => $members, 'closed' => $closed];
@@ -158,7 +160,7 @@ trait InlineRules4
      *
      * @return int
      */
-    public function first(\MarkupCarve\Carve\Ast\Node|array $node, Context $c): int
+    public function first(Node|array $node, Context $c): int
     {
         $type = Kinds::of($node);
         if ($type === NodeType::Ruby) {
@@ -185,15 +187,13 @@ trait InlineRules4
      * @param array<mixed> $node
      * @param \MarkupCarve\Carve\Writer\Context $c
      */
-    private function firstRuby(\MarkupCarve\Carve\Ast\Node|array $node, Context $c): int
+    private function firstRuby(Node|array $node, Context $c): int
     {
         foreach ($this->read->nodes($node, 'pairs') ?? [] as $pair) {
             foreach ($this->read->nodes($pair, 'base') ?? [] as $child) {
-                if ($child instanceof \MarkupCarve\Carve\Ast\Node || is_array($child)) {
-                    $first = $this->first($child, $c);
-                    if ($first >= 0) {
-                        return $first;
-                    }
+                $first = $this->first($child, $c);
+                if ($first >= 0) {
+                    return $first;
                 }
             }
 
@@ -279,7 +279,7 @@ trait InlineRules4
      *
      * @return string
      */
-    private function node(\MarkupCarve\Carve\Ast\Node|array $node, string $path, Context $c, int $next, mixed $before): string
+    private function node(Node|array $node, string $path, Context $c, int $next, mixed $before): string
     {
         $type = $this->read->kind($node);
         if ($type === NodeType::Text) {
@@ -383,7 +383,7 @@ trait InlineRules4
      *
      * @return void
      */
-    private function loseEmptyContent(\MarkupCarve\Carve\Ast\Node|array $node, string $path, string $type): void
+    private function loseEmptyContent(Node|array $node, string $path, string $type): void
     {
         $children = array_values($this->read->childList($node));
         if ($children === []) {
@@ -393,8 +393,7 @@ trait InlineRules4
         $leadType = $this->read->kind($lead);
         // A first child that writes something of its own leaves the content nonempty (`emptyNested()`).
         if (
-            (!$lead instanceof \MarkupCarve\Carve\Ast\Node && !is_array($lead))
-                || ($leadType === NodeType::Text ? $this->read->value($lead) !== ''
+            ($leadType === NodeType::Text ? $this->read->value($lead) !== ''
                 : !isset(self::PAIRED[$leadType->value ?? '']) && !isset(self::BRACED[$leadType->value ?? '']))
         ) {
             $this->forgetEmptyAt($children, strlen($path));
@@ -477,7 +476,7 @@ trait InlineRules4
         }
         $nested = [];
         foreach ($children as $k => $child) {
-            if (!$child instanceof \MarkupCarve\Carve\Ast\Node && !is_array($child)) {
+            if (!$child instanceof Node && !is_array($child)) {
                 return null;
             }
             $type = $this->read->kind($child);
@@ -513,7 +512,7 @@ trait InlineRules4
         // The flat test first, so a deep nest is not walked again at every level.
         $nested = [];
         foreach ($children as $k => $child) {
-            if (!$child instanceof \MarkupCarve\Carve\Ast\Node && !is_array($child)) {
+            if (!$child instanceof Node && !is_array($child)) {
                 return false;
             }
             $type = $read->kind($child);

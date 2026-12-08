@@ -289,7 +289,7 @@ trait TableWriterRules3
      *
      * @return void
      */
-    private function loseEmptyGroups(\MarkupCarve\Carve\Ast\Node|array $node, string $path): void
+    private function loseEmptyGroups(Node|array $node, string $path): void
     {
         foreach ($this->w->read->childList($node) as $g => $group) {
             if (!is_array($group)) {

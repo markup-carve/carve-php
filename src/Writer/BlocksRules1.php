@@ -38,7 +38,7 @@ trait BlocksRules1
     }
 
     /**
-     * @param array<int, Node|array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param string $path Path of the list.
      * @param string $prefix
      * @param bool $tight
@@ -60,7 +60,7 @@ trait BlocksRules1
     }
 
     /**
-     * @param array<int, Node|array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param string $path
      * @param string $prefix
      * @param int $layout
@@ -207,7 +207,7 @@ trait BlocksRules1
      *
      * @return void
      */
-    private function sibling(\MarkupCarve\Carve\Ast\Node|array $node, string $path, int $at, string $prefix): void
+    private function sibling(Node|array $node, string $path, int $at, string $prefix): void
     {
         $this->block($node, $path . '/' . $at, isset($this->indentPlan[$path . '/' . $at]) ? $prefix . ' ' : $prefix);
     }
@@ -289,7 +289,7 @@ trait BlocksRules1
      * reaches it. Comment-only lines are not seen by block structure (C2-B-137); a comment block, a region marker line
      * and the comment line of C2-W-123 close the containers above (C2-B-053, C2-W-155).
      *
-     * @param array<int, Node|array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      *
      * @return array<int, int|null>
      */
@@ -309,7 +309,7 @@ trait BlocksRules1
     /**
      * Moves the walk of `blocksAbove` on to the block at `at`: the block reaching it and the next index to read.
      *
-     * @param array<int, Node|array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param int $at
      * @param array{0: int|null, 1: int} $reach
      *
@@ -320,7 +320,7 @@ trait BlocksRules1
         [$last, $index] = $reach;
         for (; $index < $at; $index++) {
             $node = $nodes[$index] ?? null;
-            if (!$node instanceof \MarkupCarve\Carve\Ast\Node && !is_array($node)) {
+            if (!$node instanceof Node && !is_array($node)) {
                 continue;
             }
             if (!$this->isCommentLine($node)) {
@@ -340,10 +340,10 @@ trait BlocksRules1
     }
 
     /**
-     * @param array<int, Node|array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param int|null $at
      *
-     * @return Node|array<mixed>|null
+     * @return \MarkupCarve\Carve\Ast\Node|array<mixed>|null
      */
     private function nodeAt(array $nodes, ?int $at): Node|array|null
     {
@@ -372,7 +372,7 @@ trait BlocksRules1
      *
      * @return string
      */
-    private function ownAttributes(\MarkupCarve\Carve\Ast\Node|array $node, string $path): string
+    private function ownAttributes(Node|array $node, string $path): string
     {
         return $this->w->read->is($node, NodeType::ListNode)
             ? $this->listAttributes($node, $this->lists()->markers($node, $path)[1])
@@ -393,11 +393,11 @@ trait BlocksRules1
     }
 
     /**
-     * @param array<int, Node|array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param int $at
      * @param int $followingAt
-     * @param Node|array<mixed>|null $before
-     * @param Node|array<mixed>|null $list
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed>|null $before
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed>|null $list
      * @param string $path
      * @param string $prefix
      * @param int $layout

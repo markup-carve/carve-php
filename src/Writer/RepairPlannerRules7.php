@@ -286,7 +286,7 @@ trait RepairPlannerRules7
      * @param array<mixed> $tree
      * @param string $path
      */
-    public static function leafValue(NodeRead $nodeRead, \MarkupCarve\Carve\Ast\Node|array $tree, string $path): ?string
+    public static function leafValue(NodeRead $nodeRead, Node|array $tree, string $path): ?string
     {
         $node = self::nodeAt($tree, $path);
 
@@ -299,7 +299,7 @@ trait RepairPlannerRules7
      *
      * @return \MarkupCarve\Carve\Ast\Node|array<mixed>|null
      */
-    private static function nodeAt(\MarkupCarve\Carve\Ast\Node|array $tree, string $path): \MarkupCarve\Carve\Ast\Node|array|null
+    private static function nodeAt(Node|array $tree, string $path): Node|array|null
     {
         $node = $tree;
         $read = new NodeRead();
@@ -321,7 +321,7 @@ trait RepairPlannerRules7
      *
      * @return array{string, string}|null
      */
-    private static function lastText(NodeRead $nodeRead, \MarkupCarve\Carve\Ast\Node|array|null $node, string $path): ?array
+    private static function lastText(NodeRead $nodeRead, Node|array|null $node, string $path): ?array
     {
         if ($node === null) {
             return null;
@@ -368,7 +368,7 @@ trait RepairPlannerRules7
      *
      * @return array{string, int}|null
      */
-    private static function after(NodeRead $nodeRead, \MarkupCarve\Carve\Ast\Node|array $tree, string $path, array $escapes): ?array
+    private static function after(NodeRead $nodeRead, Node|array $tree, string $path, array $escapes): ?array
     {
         $node = self::nodeAt($tree, $path);
         $value = $nodeRead->string($node, 'value');

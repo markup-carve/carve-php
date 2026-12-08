@@ -135,7 +135,7 @@ trait WriteAuthoredReferences
      * @param array<string, mixed> $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      */
-    private function uniqueLosses(\MarkupCarve\Carve\Ast\Node|array $tree, WriteResult $written): WriteResult
+    private function uniqueLosses(Node|array $tree, WriteResult $written): WriteResult
     {
         if (count($written->diagnostics) < 2) {
             return $written;
@@ -177,7 +177,7 @@ trait WriteAuthoredReferences
     private function settledAfterRounds(
         WriteResult $written,
         array $verbatim,
-        \MarkupCarve\Carve\Ast\Node|array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
     ): WriteResult {
@@ -200,7 +200,7 @@ trait WriteAuthoredReferences
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
-    private function withAuthoredBlock(WriteResult $written, \MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $options): WriteResult
+    private function withAuthoredBlock(WriteResult $written, Node|array $tree, ?Layout $layout, array $options): WriteResult
     {
         $authored = $layout?->bytes();
         // Only the repair's own stop: a loss another clause reports (C2-W-016) stays.
@@ -542,13 +542,10 @@ trait WriteAuthoredReferences
      *
      * @return array<string, array<mixed>>
      */
-    private function leafPaths(\MarkupCarve\Carve\Ast\Node|array $node, string $path): array
+    private function leafPaths(Node|array $node, string $path): array
     {
         $leaves = [];
         foreach ($this->nodeRead->childList($node) as $k => $child) {
-            if (!$child instanceof Node && !is_array($child)) {
-                continue;
-            }
             $at = $path . '/children/' . $k;
             if (isset(TreeNode::INLINE_PARENTS[$this->nodeRead->kind($child)->value ?? ''])) {
                 $leaves[$at] = $child;
@@ -566,7 +563,7 @@ trait WriteAuthoredReferences
      *
      * @return \MarkupCarve\Carve\Ast\Node|array<mixed>|null
      */
-    private function nodeAt(\MarkupCarve\Carve\Ast\Node|array $root, string $path): \MarkupCarve\Carve\Ast\Node|array|null
+    private function nodeAt(Node|array $root, string $path): Node|array|null
     {
         $node = $root;
         foreach (array_slice(explode('/', $path), 1) as $step) {
@@ -592,7 +589,7 @@ trait WriteAuthoredReferences
      *
      * @return array<string, array{string, bool}>
      */
-    private function verbatimTexts(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $options): array
+    private function verbatimTexts(Node|array $tree, ?Layout $layout, array $options): array
     {
         $facts = array_filter($this->facts($layout), fn (LayoutNode $entry): bool => $entry->rawRef !== null);
         // C2-W-127: `normalize` writes as if there were no sidecar.
@@ -655,7 +652,7 @@ trait WriteAuthoredReferences
     private function withVerbatimReferences(
         WriteResult $written,
         array $verbatim,
-        \MarkupCarve\Carve\Ast\Node|array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
     ): WriteResult {

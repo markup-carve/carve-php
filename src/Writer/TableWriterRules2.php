@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TableBuilder;
@@ -28,7 +29,7 @@ trait TableWriterRules2
      *
      * @return void
      */
-    private function loseUnreadGroup(\MarkupCarve\Carve\Ast\Node|array $node, string $path, string $attributeLine, array $written): void
+    private function loseUnreadGroup(AstNode|array $node, string $path, string $attributeLine, array $written): void
     {
         $groups = $this->writtenGroups($node, $path);
         if ($groups === null || $groups === [] || $this->shape->plainGroups($groups)) {
@@ -88,7 +89,7 @@ trait TableWriterRules2
      *
      * @return array<array{0: \MarkupCarve\Carve\Ast\NodeType, 1: int, 2: int, 3: array<array<mixed>>, 4: string, 5: int|null}>|null
      */
-    private function writtenGroups(\MarkupCarve\Carve\Ast\Node|array $node, string $path): ?array
+    private function writtenGroups(AstNode|array $node, string $path): ?array
     {
         $groups = [];
         foreach ($this->w->read->childList($node) as $at => $group) {
@@ -121,9 +122,6 @@ trait TableWriterRules2
         $kinds = '';
         $lead = null;
         foreach ($children as $r => $row) {
-            if (!$row instanceof \MarkupCarve\Carve\Ast\Node && !is_array($row)) {
-                continue;
-            }
             if ($this->w->read->is($row, NodeType::Comment)) {
                 $kinds .= 'c';
                 $lead ??= $rows === [] ? $r : null;
@@ -178,7 +176,7 @@ trait TableWriterRules2
      *
      * @return void
      */
-    private function spanCounts(\MarkupCarve\Carve\Ast\Node|array $node, string $path): void
+    private function spanCounts(AstNode|array $node, string $path): void
     {
         if ($this->spans !== null) {
             // C2-W-117: every written cell, mark or not, is one column, so a row span with no marks shortens the rows.
@@ -241,7 +239,7 @@ trait TableWriterRules2
      *
      * @return array<\MarkupCarve\Carve\Writer\TableLine|string>
      */
-    private function lines(\MarkupCarve\Carve\Ast\Node|array $node, string $path): array
+    private function lines(AstNode|array $node, string $path): array
     {
         $lines = [];
         $children = $this->w->read->childList($node);
@@ -252,9 +250,6 @@ trait TableWriterRules2
             }
         }
         foreach ($children as $g => $group) {
-            if (!$group instanceof \MarkupCarve\Carve\Ast\Node && !is_array($group)) {
-                continue;
-            }
             if ($this->w->read->is($group, NodeType::Comment)) {
                 $lines[] = $this->commentLine($group, $path . '/children/' . $g);
 
@@ -274,7 +269,7 @@ trait TableWriterRules2
      *
      * @return void
      */
-    private function group(\MarkupCarve\Carve\Ast\Node|array $group, string $path, bool $last, array &$lines): void
+    private function group(AstNode|array $group, string $path, bool $last, array &$lines): void
     {
         $items = $this->w->read->childList($group);
         // C2-W-117: a pipe table has no spelling of the attributes of a head, a body or a foot.
@@ -286,9 +281,6 @@ trait TableWriterRules2
         $rowIndex = 0;
         $lastAt = count($items) - 1;
         foreach ($items as $at => $item) {
-            if (!$item instanceof \MarkupCarve\Carve\Ast\Node && !is_array($item)) {
-                continue;
-            }
             if ($this->w->read->is($item, NodeType::Comment)) {
                 // C2-W-135: a comment that ends the last group is kept in it by an empty continuation row, which
                 // stands for the empty continuation rows recorded below the last row.
@@ -316,7 +308,7 @@ trait TableWriterRules2
      * @param array<mixed> $group
      * @param string $path
      */
-    private function loseGroupFields(\MarkupCarve\Carve\Ast\Node|array $group, string $path): void
+    private function loseGroupFields(AstNode|array $group, string $path): void
     {
         foreach (['attrs', 'lang', 'dir'] as $field) {
             if ($this->w->read->has($group, $field)) {
@@ -352,7 +344,7 @@ trait TableWriterRules2
      *
      * @return string
      */
-    private function commentLine(\MarkupCarve\Carve\Ast\Node|array $comment, string $path): string
+    private function commentLine(AstNode|array $comment, string $path): string
     {
         if (($this->w->read->form($comment) ?? 'line') !== 'line') {
             $this->w->lose($path, 'comment', 'form');
@@ -372,7 +364,7 @@ trait TableWriterRules2
      *
      * @return array<\MarkupCarve\Carve\Writer\TableLine>
      */
-    private function row(\MarkupCarve\Carve\Ast\Node|array $row, string $path, bool $head, bool $bodyHeader): array
+    private function row(AstNode|array $row, string $path, bool $head, bool $bodyHeader): array
     {
         // C2-L-019: the recorded continuation rows include those with only empty fragments.
         $below = $this->w->entry($path)?->continuationLines;
@@ -434,8 +426,15 @@ trait TableWriterRules2
      *
      * @return array{array<string>, array<int, array<int, array<int, string>>>, int}
      */
-    private function cellLines(\MarkupCarve\Carve\Ast\Node|array $row, string $path, bool $head, bool $bodyHeader, int $below, int $height, ?array $again = null): array
-    {
+    private function cellLines(
+        AstNode|array $row,
+        string $path,
+        bool $head,
+        bool $bodyHeader,
+        int $below,
+        int $height,
+        ?array $again = null,
+    ): array {
         $first = [];
         $continued = [];
         // C2-L-020: the `<` marks that join the cell before them, which hold the `col` fragments of that cell.

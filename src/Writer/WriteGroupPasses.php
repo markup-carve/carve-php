@@ -35,7 +35,7 @@ trait WriteGroupPasses
     private function groupPasses(
         array $passes,
         ?array $local,
-        \MarkupCarve\Carve\Ast\Node|array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         string $treePrint,
@@ -87,7 +87,7 @@ trait WriteGroupPasses
      * @param array<string, mixed> $options
      * @param string $treePrint
      */
-    private function passSettled(RepairPlanner $pass, \MarkupCarve\Carve\Ast\Node|array $tree, array $options, string $treePrint): ?string
+    private function passSettled(RepairPlanner $pass, Node|array $tree, array $options, string $treePrint): ?string
     {
         if ($this->verbatimLayout === null) {
             return null;
@@ -106,7 +106,7 @@ trait WriteGroupPasses
      * @param array<string, array<int, true>> $escapes
      * @param array<int, array{int, int, int, int, bool}>|null $ranges
      */
-    private function recordedBare(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $options, array $escapes, ?array &$ranges): string
+    private function recordedBare(Node|array $tree, ?Layout $layout, array $options, array $escapes, ?array &$ranges): string
     {
         [$source, $records] = $this->recording(
             fn (): string => $this->bareSource($tree, $layout, $options, $escapes),
@@ -144,7 +144,7 @@ trait WriteGroupPasses
      * @return array{string, array<int, array{int, int, string, string, string}>}|null
      */
     private function scopedRepair(
-        \MarkupCarve\Carve\Ast\Node|array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         array $seed,
@@ -205,7 +205,7 @@ trait WriteGroupPasses
      * @return array{string, array<int, array{int, int, string, string, string}>}|null
      */
     private function scopedJoined(
-        \MarkupCarve\Carve\Ast\Node|array $tree,
+        Node|array $tree,
         array $children,
         ?Layout $layout,
         array $options,
@@ -264,7 +264,7 @@ trait WriteGroupPasses
      *
      * @return array<int, true>|null
      */
-    private function scopedKeep(\MarkupCarve\Carve\Ast\Node|array $tree, array $children, array $treeParts, array $readParts, array $seed): ?array
+    private function scopedKeep(Node|array $tree, array $children, array $treeParts, array $readParts, array $seed): ?array
     {
         $keep = [];
         foreach ($children as $i => $child) {
@@ -272,8 +272,10 @@ trait WriteGroupPasses
                 continue;
             }
             $path = '/children/' . $i;
-            if (!($child instanceof Node || is_array($child)) || !$this->plain($child)
-                || ($treeParts[$path] ?? null) !== ($readParts[$path] ?? '')) {
+            if (
+                !($child instanceof Node || is_array($child)) || !$this->plain($child)
+                || ($treeParts[$path] ?? null) !== ($readParts[$path] ?? '')
+            ) {
                 $keep[$i] = true;
             }
         }
@@ -317,7 +319,7 @@ trait WriteGroupPasses
      *
      * @return array{string, string, string, string}|null
      */
-    private function groupRepair(\MarkupCarve\Carve\Ast\Node|array $sub, ?Layout $layout, array $options, array $seed, string $text): ?array
+    private function groupRepair(Node|array $sub, ?Layout $layout, array $options, array $seed, string $text): ?array
     {
         $bare = $this->recordedBare($sub, $layout, $options, $seed, $ranges);
         if ($ranges === null || count($ranges) !== 1 || substr($bare, $ranges[0][2], $ranges[0][3] - $ranges[0][2]) !== $text) {
@@ -367,7 +369,7 @@ trait WriteGroupPasses
      *   and fit of the form without escapes; null where `$own` is not empty.
      */
     private function procedureForm(
-        \MarkupCarve\Carve\Ast\Node|array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         array $own,
@@ -404,7 +406,7 @@ trait WriteGroupPasses
      * @param \MarkupCarve\Carve\Ast\Generated\Document $read The read-back of `$bare`, which holds.
      */
     private function pairRounds(
-        \MarkupCarve\Carve\Ast\Node|array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         array $own,
@@ -438,7 +440,7 @@ trait WriteGroupPasses
      * @param string|null $wanted
      */
     private function suppliedProcedure(
-        \MarkupCarve\Carve\Ast\Node|array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         WriteResult $result,
@@ -495,7 +497,7 @@ trait WriteGroupPasses
      * @param bool $pairsOnly
      */
     private function bareRepeats(
-        \MarkupCarve\Carve\Ast\Node|array $tree,
+        Node|array $tree,
         array $localEscapes,
         array $localOwn,
         array $pairEscapes,
@@ -533,7 +535,7 @@ trait WriteGroupPasses
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param array<string, mixed> $options
      */
-    private function readsBackUnread(\MarkupCarve\Carve\Ast\Node|array $tree, ?string $parsed, WriteResult $result, array $options): bool
+    private function readsBackUnread(Node|array $tree, ?string $parsed, WriteResult $result, array $options): bool
     {
         if ($parsed === null && !$this->hasBracedCloserRisk($tree) && !$this->hasPairMarkRisk($tree)) {
             // No punctuation in a supplied tree's strings proves nothing: a shortcut link whose text is not its key misreads.
@@ -636,7 +638,7 @@ trait WriteGroupPasses
      * @param array<string, array<int, true>> $localEscapes
      * @param string $parsed
      */
-    private function mayTakeBare(\MarkupCarve\Carve\Ast\Node|array $tree, array $localEscapes, string $parsed): bool
+    private function mayTakeBare(Node|array $tree, array $localEscapes, string $parsed): bool
     {
         return RepairPlanner::escapesOnly($this->nodeRead, $tree, $localEscapes, '{')
             || (!str_contains($parsed, '\\') && RepairPlanner::escapesOnly($this->nodeRead, $tree, $localEscapes, '{:!+#</*|['));
@@ -651,7 +653,7 @@ trait WriteGroupPasses
      * @param array<string, array<int, true>> $pairEscapes
      * @param string $written
      */
-    private function onlyPairEscapes(\MarkupCarve\Carve\Ast\Node|array $tree, array $localEscapes, array $pairEscapes, string $written): bool
+    private function onlyPairEscapes(Node|array $tree, array $localEscapes, array $pairEscapes, string $written): bool
     {
         // Some backslashes are written outside the text escapes, as before the tail of a link.
         $count = array_sum(array_map('count', $localEscapes));

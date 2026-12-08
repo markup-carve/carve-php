@@ -116,7 +116,7 @@ trait RepairPlannerRules5
      * @param array<mixed> $tree
      * @param string $path
      */
-    private static function leafOfTree(NodeRead $nodeRead, \MarkupCarve\Carve\Ast\Node|array $tree, string $path): string
+    private static function leafOfTree(NodeRead $nodeRead, Node|array $tree, string $path): string
     {
         // The ancestors are found in one walk down the path: looking each up from the root costs a deep path its
         // depth squared.
@@ -142,7 +142,7 @@ trait RepairPlannerRules5
      *
      * @return array<int, mixed>
      */
-    private static function typesAlong(NodeRead $nodeRead, \MarkupCarve\Carve\Ast\Node|array $tree, string $path): array
+    private static function typesAlong(NodeRead $nodeRead, Node|array $tree, string $path): array
     {
         if (!str_starts_with($path, '/') || str_contains($path, '//')) {
             return [];
@@ -182,7 +182,7 @@ trait RepairPlannerRules5
      * @param array<string, array<int, true>> $escapes
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      */
-    public static function settlesKinds(\MarkupCarve\Carve\Ast\Node|array $tree, array $escapes, NodeRead $nodeRead = new NodeRead()): bool
+    public static function settlesKinds(Node|array $tree, array $escapes, NodeRead $nodeRead = new NodeRead()): bool
     {
         if (is_array($tree) && is_string($tree['type'] ?? null)) {
             $tree = (new Kinds())->tree($tree);
@@ -327,7 +327,7 @@ trait RepairPlannerRules5
      *
      * @return array<string, array{?string, ?string}>
      */
-    private static function textEdges(NodeRead $nodeRead, \MarkupCarve\Carve\Ast\Node|array $tree, string $leaf): array
+    private static function textEdges(NodeRead $nodeRead, Node|array $tree, string $leaf): array
     {
         $node = self::nodeAt($tree, $leaf) ?? [];
         // C2-W-080: in a line block a hard break is the bare line ending.

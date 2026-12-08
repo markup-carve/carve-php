@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -79,18 +80,19 @@ final class Blocks
     /**
      * @var array<mixed>|null The block written above the current top-level block.
      */
-    private \MarkupCarve\Carve\Ast\Node|array|null $above = null;
+    private Node|array|null $above = null;
 
     /**
-     * @var \MarkupCarve\Carve\Ast\Node|array<mixed>|null The block above the current sibling that its lines would still belong to, past comment-only
+     * @var \MarkupCarve\Carve\Ast\Node|array<mixed>|null The block above the current sibling that its lines would still
+     * belong to, past comment-only
      *   lines (C2-B-137).
      */
-    private \MarkupCarve\Carve\Ast\Node|array|null $reaching = null;
+    private Node|array|null $reaching = null;
 
     /**
      * @var array<mixed>|null The sibling written directly above the current top-level block.
      */
-    private \MarkupCarve\Carve\Ast\Node|array|null $belowSibling = null;
+    private Node|array|null $belowSibling = null;
 
     /**
      * C2-W-155: the top-level blocks written one space in, by path; true where the attribute line stays at column 0.

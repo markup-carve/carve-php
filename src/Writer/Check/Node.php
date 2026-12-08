@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Writer\Kinds;
 use MarkupCarve\Carve\Writer\ReadbackPrint;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 
 /**
  * A node of a tree the comparison reads: the comparison keys what it asks for by node identity, as carve-js does by
@@ -42,10 +43,8 @@ final class Node
      */
     private ?ReadonlyNode $read = null;
 
-    /** Whether a readonly node is the writer's input, whose descendants retain their tree paths. */
     private bool $writtenReadonly = false;
 
-    /** Whether the readonly writer input includes source positions. */
     private bool $writtenPositions = true;
 
     /**
@@ -187,7 +186,6 @@ final class Node
         return $view;
     }
 
-    /** The writer's readonly input as a comparison node, without an array mirror. */
     public static function mirrorReadonly(ReadonlyNode $node, ?ReadbackPrint $prints, string $path = '', bool $positions = true): self
     {
         $mirror = self::view($node, $prints, $path);
@@ -229,9 +227,11 @@ final class Node
         foreach ((array)$node as $name => $field) {
             $name = (string)$name;
             if ($field instanceof ReadonlyNode) {
-                $slots[$name] = [$this->writtenReadonly
+                $slots[$name] = [
+                    $this->writtenReadonly
                     ? self::mirrorReadonly($field, $this->prints, "{$this->path}/{$name}", $this->writtenPositions)
-                    : self::view($field, $this->prints, $name === 'caption' ? "{$this->path}/caption" : '')];
+                    : self::view($field, $this->prints, $name === 'caption' ? "{$this->path}/caption" : ''),
+                ];
             } elseif (is_array($field) && $field !== [] && array_is_list($field) && $field[0] instanceof ReadonlyNode) {
                 // The generated nodes hold lists of one element type.
                 $list = [];
@@ -401,7 +401,7 @@ final class Node
             return $this->writtenTree[$name] ?? null;
         }
         if ($this->writtenReadonly) {
-            return (new \MarkupCarve\Carve\Writer\ReadonlyInput(kinds: true, positions: $this->writtenPositions, nodeIds: false))->fields($this->read)[$name] ?? null;
+            return (new ReadonlyInput(kinds: true, positions: $this->writtenPositions, nodeIds: false))->fields($this->read)[$name] ?? null;
         }
         if ($name !== self::ARRAY_LAST[0] && in_array($name, self::ARRAY_LAST, true)) {
             return $this->ownField($name);
@@ -457,7 +457,7 @@ final class Node
             return ['type' => $this->kind];
         }
         if ($this->writtenReadonly) {
-            $fields = (new \MarkupCarve\Carve\Writer\ReadonlyInput(kinds: true, positions: $this->writtenPositions, nodeIds: false))->fields($this->read);
+            $fields = (new ReadonlyInput(kinds: true, positions: $this->writtenPositions, nodeIds: false))->fields($this->read);
             foreach ($this->slotLists() as $name => $_) {
                 unset($fields[$name]);
             }

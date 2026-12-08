@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Inline\Chars;
@@ -39,7 +40,7 @@ trait InlineRules2
      * @param bool $traced
      */
     private function markFollowingPairedEscape(
-        \MarkupCarve\Carve\Ast\Node|array $node,
+        AstNode|array $node,
         mixed $following,
         string $part,
         string $path,
@@ -49,7 +50,7 @@ trait InlineRules2
     ): void {
         $closer = self::PAIRED[$this->read->kind($node)->value ?? ''] ?? '';
         if (
-            !$traced && ($following instanceof \MarkupCarve\Carve\Ast\Node || is_array($following)) && $this->read->is($following, NodeType::Text)
+            !$traced && ($following instanceof AstNode || is_array($following)) && $this->read->is($following, NodeType::Text)
             && str_starts_with($this->read->value($following), $closer) && str_contains($part, '\\{' . $closer)
             && $this->holdsBracedOpener($node, $closer)
             && self::keepsTextBehind($this->read->value($following), $closer, $c)
@@ -84,10 +85,10 @@ trait InlineRules2
      * @param array<mixed> $node
      * @param string $mark
      */
-    private function holdsBracedOpener(\MarkupCarve\Carve\Ast\Node|array $node, string $mark): bool
+    private function holdsBracedOpener(AstNode|array $node, string $mark): bool
     {
         foreach ($this->read->childList($node) as $child) {
-            if (($child instanceof \MarkupCarve\Carve\Ast\Node || is_array($child)) && str_contains(self::openText($child, $mark), '{' . $mark)) {
+            if (str_contains(self::openText($child, $mark), '{' . $mark)) {
                 return true;
             }
         }
@@ -109,7 +110,7 @@ trait InlineRules2
      * @return int
      */
     private function contentAfterNode(
-        \MarkupCarve\Carve\Ast\Node|array $node,
+        AstNode|array $node,
         bool $text,
         int $hyphens,
         int &$dots,
@@ -117,7 +118,7 @@ trait InlineRules2
         bool $traced,
         Context $c,
         int &$visible,
-        \MarkupCarve\Carve\Ast\Node|array|null &$visibleNode,
+        AstNode|array|null &$visibleNode,
     ): int {
         if ($text) {
             $spelled = $this->read->value($node);
@@ -166,7 +167,7 @@ trait InlineRules2
      */
     private function prepareContentNode(
         array $nodes,
-        \MarkupCarve\Carve\Ast\Node|array $node,
+        AstNode|array $node,
         int $at,
         string $path,
         Context $c,
@@ -179,14 +180,15 @@ trait InlineRules2
         int $dots,
         array $dotsAhead,
         int $visible,
-        \MarkupCarve\Carve\Ast\Node|array|null $visibleNode,
+        AstNode|array|null $visibleNode,
         string &$out,
     ): ?int {
         if (!$traced) {
             // Neighbor fields stay on Context because every inline node reads them.
             // C2-W-099, C2-I-114: the hyphen and dot runs a text continues.
             $c->hyphensBefore = $text ? $hyphens : 0;
-            $c->hyphenAfter = $text && ($following instanceof \MarkupCarve\Carve\Ast\Node || is_array($following)) && $this->read->is($following, NodeType::Text)
+            $c->hyphenAfter = $text && ($following instanceof AstNode || is_array($following))
+                && $this->read->is($following, NodeType::Text)
                 && str_starts_with($this->read->value($following), '-');
             $c->lastInContent = $text && $following === null;
             $c->dotsBefore = $text ? $dots : 0;
@@ -204,7 +206,7 @@ trait InlineRules2
         $this->before = $visibleNode;
         $this->visibleLast = $visible;
         // The first character behind the node, which `listed()` reads too; past a braced comment it is searched.
-        $firstFollowing = ($following instanceof \MarkupCarve\Carve\Ast\Node || is_array($following)) ? $this->first($following, $c) : null;
+        $firstFollowing = ($following instanceof AstNode || is_array($following)) ? $this->first($following, $c) : null;
         $this->visibleNext = $firstFollowing !== null && !$this->isBracedComment($following)
             ? $firstFollowing : $this->visibleNext($nodes, $at, $c, $next);
         $this->textNext = $this->textFollows($nodes, $at);
@@ -230,7 +232,7 @@ trait InlineRules2
      */
     private function followingLineTail(mixed $following): ?string
     {
-        return ($following instanceof \MarkupCarve\Carve\Ast\Node || is_array($following)) ? $this->spanLineTail($following) : null;
+        return ($following instanceof AstNode || is_array($following)) ? $this->spanLineTail($following) : null;
     }
 
     /**
@@ -262,8 +264,16 @@ trait InlineRules2
      * @param int $at
      * @param int $first
      */
-    private function planInlinePart(Plan $plan, \MarkupCarve\Carve\Ast\Node|array $node, int $first, int $at, string $path, string $part, Context $c, bool $text): void
-    {
+    private function planInlinePart(
+        Plan $plan,
+        AstNode|array $node,
+        int $first,
+        int $at,
+        string $path,
+        string $part,
+        Context $c,
+        bool $text,
+    ): void {
         if ($first !== $at && $plan->undecided === null) {
             $plan->undecided = 'code run';
         }
@@ -438,7 +448,7 @@ trait InlineRules2
     private function loseLoneEmptyText(array $nodes, int $at, string $path): void
     {
         $before = $nodes[$at - 1] ?? null;
-        if (is_array($before) && $this->read->is($before, NodeType::Text)) {
+        if (($before instanceof AstNode || is_array($before)) && $this->read->is($before, NodeType::Text)) {
             return;
         }
         $run = self::emptyTextRun($nodes, $at);
@@ -506,7 +516,7 @@ trait InlineRules2
      *
      * @return string|null
      */
-    private function spanLineTail(\MarkupCarve\Carve\Ast\Node|array $node): ?string
+    private function spanLineTail(AstNode|array $node): ?string
     {
         $type = $this->read->kind($node);
         if (!in_array($type, self::KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE, true)) {
@@ -555,12 +565,12 @@ trait InlineRules2
         for ($i = $at + 1, $n = count($nodes); $i < $n; $i++) {
             $node = $nodes[$i];
             $nextType = Kinds::of($node);
-            $spanSpelling = ($node instanceof \MarkupCarve\Carve\Ast\Node || is_array($node)) ? $this->simpleSpanSpelling($node) : null;
+            $spanSpelling = $this->simpleSpanSpelling($node);
             if (in_array($nextType, self::KINDS_SOFT_BREAK_HARD_BREAK, true)) {
                 break;
             }
             if ($nextType === NodeType::Text) {
-                $value = $this->read->str(($node instanceof \MarkupCarve\Carve\Ast\Node || is_array($node)) ? $node : null, 'value');
+                $value = $this->read->str($node, 'value');
                 $break = strpos($value, "\n");
                 $fragment = $break === false ? $value : substr($value, 0, $break);
                 $spelled = $this->w->text->escape($fragment, $probe, $break === false ? -1 : 10);
@@ -593,7 +603,7 @@ trait InlineRules2
 
     private function multilineSpan(mixed $node, ?NodeType $type): bool
     {
-        return ($node instanceof \MarkupCarve\Carve\Ast\Node || is_array($node)) && in_array($type, self::KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE, true)
+        return ($node instanceof AstNode || is_array($node)) && in_array($type, self::KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE, true)
             && str_contains($this->read->value($node), "\n");
     }
 }
