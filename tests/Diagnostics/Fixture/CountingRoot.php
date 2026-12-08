@@ -13,22 +13,20 @@ use MarkupCarve\Carve\Ast\NodeType;
  */
 final readonly class CountingRoot extends Node
 {
+    public ?string $id;
+
     /**
      * @param list<\MarkupCarve\Carve\Ast\Node> $kids
      * @param \ArrayObject<string, int> $reads
      */
     public function __construct(private array $kids, private ArrayObject $reads)
     {
+        $this->id = null;
     }
 
     public function type(): NodeType
     {
         return NodeType::Document;
-    }
-
-    public function nodeId(): ?string
-    {
-        return null;
     }
 
     public function __isset(string $name): bool

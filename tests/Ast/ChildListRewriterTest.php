@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Ast;
 
+use MarkupCarve\Carve\Ast\Enum\RunningPlacement;
+use MarkupCarve\Carve\Ast\Enum\TableAlign;
+use MarkupCarve\Carve\Ast\Enum\AdmonitionKind;
 use Closure;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
@@ -130,7 +133,7 @@ final class ChildListRewriterTest extends TestCase
     {
         $admonition = new Admonition(
             [new Paragraph([new Text('body')])],
-            'note',
+            AdmonitionKind::Note,
             [new Text('title')],
             metadata: new Metadata([new Text('meta')]),
         );
@@ -287,7 +290,7 @@ final class ChildListRewriterTest extends TestCase
                 static fn (Node $n): array => self::cast($n, Paragraph::class)->children,
             ],
             'title' => [
-                ChildSlot::Title, $inline, static fn (Node $a, Node $b): Node => new Admonition([], 'note', [$a, $b]),
+                ChildSlot::Title, $inline, static fn (Node $a, Node $b): Node => new Admonition([], AdmonitionKind::Note, [$a, $b]),
                 static fn (Node $n): array => self::cast($n, Admonition::class)->title,
             ],
             'slots.*' => [
@@ -335,7 +338,7 @@ final class ChildListRewriterTest extends TestCase
                 static fn (Node $n): array => self::cast($n, RubyPair::class)->annotation,
             ],
             'columns' => [
-                ChildSlot::Columns, static fn (): array => [new TableColumn('left'), new TableColumn('right')],
+                ChildSlot::Columns, static fn (): array => [new TableColumn(TableAlign::Left), new TableColumn(TableAlign::Right)],
                 static fn (Node $a, Node $b): Node => new Table(
                     [],
                     [self::cast($a, TableColumn::class), self::cast($b, TableColumn::class)],
@@ -414,12 +417,12 @@ final class ChildListRewriterTest extends TestCase
         return [
             'metadata.headers.*.children' => [
                 ChildSlot::MetadataHeadersChildren, $block,
-                static fn (Node $a, Node $b): Node => $host(new MetadataRoot(headers: [new MetadataRootHeadersItem('default', [$a, $b])])),
+                static fn (Node $a, Node $b): Node => $host(new MetadataRoot(headers: [new MetadataRootHeadersItem(RunningPlacement::Default, [$a, $b])])),
                 static fn (Node $n): array => $read($n)->headers[0]->children ?? [],
             ],
             'metadata.footers.*.children' => [
                 ChildSlot::MetadataFootersChildren, $block,
-                static fn (Node $a, Node $b): Node => $host(new MetadataRoot(footers: [new MetadataRootFootersItem('default', [$a, $b])])),
+                static fn (Node $a, Node $b): Node => $host(new MetadataRoot(footers: [new MetadataRootFootersItem(RunningPlacement::Default, [$a, $b])])),
                 static fn (Node $n): array => $read($n)->footers[0]->children ?? [],
             ],
             'metadata.abstract' => [

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\PatchError;
@@ -160,9 +161,9 @@ final class RuledCallsTest extends TestCase
         $pinned = explode(' ', trim((string)file_get_contents(dirname(__DIR__, 2) . '/spec/PINNED')));
         self::assertSame(['version' => '0.2', 'commit' => $pinned[1]], Carve::SPEC_VERSION);
         self::assertMatchesRegularExpression('/^[0-9a-f]{40}$/', Carve::SPEC_VERSION['commit']);
-        self::assertContains('paragraph', Carve::NODE_TYPES['block']);
-        self::assertContains('text', Carve::NODE_TYPES['inline']);
-        self::assertNotContains('text', Carve::NODE_TYPES['block']);
+        self::assertContains(NodeType::Paragraph, Carve::NODE_TYPES['block']);
+        self::assertContains(NodeType::Text, Carve::NODE_TYPES['inline']);
+        self::assertNotContains(NodeType::Text, Carve::NODE_TYPES['block']);
         $version = Carve::version();
         self::assertTrue($version === null || $version !== '');
     }
