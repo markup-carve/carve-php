@@ -47,6 +47,10 @@ final class MarkerLinePlusEscape6918Test extends TestCase
             ],
             'attached hyphen run' => ["<blockquote><ul><li>+\n-- q</li></ul></blockquote>", "> - \\+\n>   -\\- q\n"],
             'attached ordered shape' => ["<blockquote><ul><li>+\nab. q</li></ul></blockquote>", "> - \\+\n>   ab\\. q\n"],
+            'escape that exposes a tag' => [
+                "<blockquote><ul><li>+\n{#a}q</li></ul></blockquote>",
+                "> - \\+\n>   \\{\\#a}q\n",
+            ],
             'attached lone pipe stays' => ["<blockquote><ul><li>+\n|q</li></ul></blockquote>", "> - \\+\n>   |q\n"],
             'escaped marker line before an attached line' => [
                 "<blockquote><ul><li>foo\n- +\n+ x</li></ul></blockquote>",

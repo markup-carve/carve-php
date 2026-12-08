@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TreeSink;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -39,6 +40,25 @@ final class PlusFree
         . '(?=[-*.)][ \t]+(?:\[.\][ \t]+)?\+[ \t]*$)/m';
 
     /**
+     * Inline nodes that are text in any spelling, so a backslash cannot expose them.
+     *
+     * @var array<string, true>
+     */
+    private const PLAIN = ['text' => true, 'soft_break' => true, 'hard_break' => true];
+
+    /**
+     * How often an attached line is read again for a construct its last backslash exposed.
+     *
+     * @var int
+     */
+    private const EXPOSE_ROUNDS = 8;
+
+    /**
+     * @var array<int, array<int, int>> The columns of the backslashes this pass put on a line, by line index.
+     */
+    private array $added = [];
+
+    /**
      * @param array<int, string> $lines The written lines.
      */
     private function __construct(private array $lines)
@@ -67,7 +87,7 @@ final class PlusFree
             [$pluses, $attached] = self::effective($this->source());
             $this->insert($pluses);
             $texts = self::attachedTexts($this->source(), self::shifted($attached, $pluses));
-            $this->insert($texts);
+            $this->insertExposing($texts);
             if ($pluses === [] && $texts === []) {
                 return;
             }
@@ -301,6 +321,89 @@ final class PlusFree
     }
 
     /**
+     * C2-W-088: puts the backslashes of attached lines, then verifies those lines: a construct a backslash exposed, as
+     * a brace that no longer holds `#a` in `{#a}`, takes the backslash on its opener in turn.
+     *
+     * @param array<int, int> $texts Ascending.
+     *
+     * @return void
+     */
+    private function insertExposing(array $texts): void
+    {
+        if ($texts === []) {
+            return;
+        }
+        $lines = [];
+        foreach ($texts as $at) {
+            $lines[$this->lineOf($at)] = true;
+        }
+        $before = $this->inlineStarts($lines);
+        $this->insert($texts);
+        for ($round = 0; $round < self::EXPOSE_ROUNDS; $round++) {
+            $exposed = array_values(array_diff_key($this->inlineStarts($lines), $before));
+            sort($exposed);
+            if ($exposed === []) {
+                return;
+            }
+            $this->insert($exposed);
+        }
+    }
+
+    /**
+     * The opener offsets of the inline constructs on the lines, by line, type and the column they had before this
+     * pass, for those whose opener is punctuation.
+     *
+     * @param array<int, true> $lines
+     *
+     * @return array<string, int>
+     */
+    private function inlineStarts(array $lines): array
+    {
+        $source = $this->source();
+        $starts = [];
+        $pending = [Carve::parse($source)];
+        while (($node = array_pop($pending)) !== null) {
+            foreach ($node->children ?? [] as $child) {
+                $pending[] = $child;
+                if (isset(self::PLAIN[$child->type]) || $child->start < 0 || !ctype_punct($source[$child->start] ?? '')) {
+                    continue;
+                }
+                $line = $this->lineOf($child->start);
+                if (isset($lines[$line])) {
+                    $column = $child->start - $this->lineStart($line);
+                    $before = count(array_filter($this->added[$line] ?? [], static fn (int $at): bool => $at < $column));
+                    $starts[$line . ':' . $child->type . ':' . ($column - $before)] = $child->start;
+                }
+            }
+        }
+
+        return $starts;
+    }
+
+    private function lineOf(int $at): int
+    {
+        $start = 0;
+        foreach ($this->lines as $i => $line) {
+            $start += strlen($line) + 1;
+            if ($at < $start) {
+                return $i;
+            }
+        }
+
+        return count($this->lines);
+    }
+
+    private function lineStart(int $index): int
+    {
+        $start = 0;
+        for ($i = 0; $i < $index; $i++) {
+            $start += strlen($this->lines[$i]) + 1;
+        }
+
+        return $start;
+    }
+
+    /**
      * Puts a backslash before each offset of the joined lines.
      *
      * @param array<int, int> $offsets Ascending.
@@ -322,7 +425,9 @@ final class PlusFree
                 $k++;
             }
             for ($at = $k - 1; $at >= $from; $at--) {
-                $this->lines[$i] = substr_replace($this->lines[$i], '\\', $offsets[$at] - $start, 0);
+                $column = $offsets[$at] - $start;
+                $this->lines[$i] = substr_replace($this->lines[$i], '\\', $column, 0);
+                $this->added[$i] = [...array_map(static fn (int $c): int => $c >= $column ? $c + 1 : $c, $this->added[$i] ?? []), $column];
             }
             $start = $end + 1;
         }
