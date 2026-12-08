@@ -326,8 +326,9 @@ final class TableReader
                 if ($span === null || $span <= $room) {
                     continue;
                 }
+                $sourceRow = $sourceRows[$index + $firstRow] ?? null;
                 $this->context->report(
-                    $sourceRows[$index + $firstRow],
+                    $sourceRow !== null && $sourceRow->sourceStart >= 0 ? $sourceRow : $node,
                     'import-structure-repaired',
                     'HTML rowspan past the end of its row group clamped',
                 );
