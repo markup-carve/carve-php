@@ -10,7 +10,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * carve#7847 (C2-W-159, C2-W-088): the text of a snippet definition is inline content, so a construct it would read
- * as takes the escape it takes in a paragraph, with no loss.
+ * as takes the escape it takes in a paragraph, with no loss. Blanks behind the marker stay in the value (C2-B-236).
  */
 final class SnippetDefinitionEscape7847Test extends TestCase
 {
@@ -30,6 +30,10 @@ final class SnippetDefinitionEscape7847Test extends TestCase
             'class attribute' => [$text('a [d]{.c}'), '{$v}: a \\[d]{.c}' . "\n"],
             'strong' => [$text('a *b* x'), '{$v}: a \\*b* x' . "\n"],
             'bracket that forms nothing' => [$text('a [d] x'), '{$v}: a [d] x' . "\n"],
+            'blanks behind the marker' => [$text('  a [d]{e}'), '{$v}:   a \\[d]{e}' . "\n"],
+            'one blank, a longer bracket' => [$text(' x [ddd]{e}'), '{$v}:  x \\[ddd]{e}' . "\n"],
+            'blanks before an underscore pair' => [$text('  a _b_'), '{$v}:   a \\_b_' . "\n"],
+            'blank text before a node' => [[...$text('  '), ['type' => 'emphasis', 'children' => $text('b')]], '{$v}:   /b/' . "\n"],
             'behind a code span' => [[['type' => 'code', 'value' => 'k'], ...$text('[d]{e}')], '{$v}: `k`\\[d]{e}' . "\n"],
         ];
     }
