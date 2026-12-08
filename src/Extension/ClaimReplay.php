@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
+use MarkupCarve\Carve\Ast\Node;
 
 /**
  * The transform calls of a typed claim pass that fell back, for the engine claim pass that takes over, so no host
@@ -41,32 +42,62 @@ final class ClaimReplay
     }
 
     /**
-     * The first recorded call of this transform with this claim not replayed yet, or null for a call to make.
+     * The recorded call of this transform with this claim, or null for a call to make. The claimed node must carry
+     * the same attributes, and where both passes read source positions, sit at the same position; otherwise the first
+     * record not replayed yet matches.
      */
     public function next(ClaimTransform $transform, Claim $claim): ?ClaimRecord
     {
+        if ($this->byClaim === []) {
+            return null;
+        }
         $key = $this->key($transform, $claim);
         if (!isset($this->byClaim[$key])) {
             return null;
         }
-        $record = array_shift($this->byClaim[$key]);
-        if ($this->byClaim[$key] === []) {
-            unset($this->byClaim[$key]);
+        // Read only when a record could match: the engine builds the readonly node for it.
+        $node = $this->claimed($claim->typedNode());
+        foreach ($this->byClaim[$key] as $index => $record) {
+            if ($this->sameClaim($node, $this->claimed($record->claim->typedNode()))) {
+                unset($this->byClaim[$key][$index]);
+                if ($this->byClaim[$key] === []) {
+                    unset($this->byClaim[$key]);
+                }
+
+                return $record;
+            }
         }
 
-        return $record;
+        return null;
     }
 
     /**
-     * The transform and what it reads of the claim: the form, name and source record, and the attributes of the
-     * claimed node, which tell apart two claims of the same body.
+     * The transform and the claim's form, name and source record.
      */
     private function key(ClaimTransform $transform, Claim $claim): string
     {
-        $node = $claim->typedNode();
-        $attrs = $node instanceof Div || $node instanceof CodeBlock || $node instanceof InlineExtension || $node instanceof LeafExtension
-            ? $node->attrs : null;
+        return spl_object_id($transform) . "\0" . serialize([$claim->form, $claim->name, $claim->source]);
+    }
 
-        return spl_object_id($transform) . "\0" . serialize([$claim->form, $claim->name, $claim->source, $attrs]);
+    /**
+     * The attributes tell apart two claims of the same body; the position, where both have one, two equal claims.
+     */
+    private function sameClaim(
+        Div|CodeBlock|InlineExtension|LeafExtension|null $node,
+        Div|CodeBlock|InlineExtension|LeafExtension|null $recorded,
+    ): bool {
+        if ($node?->attrs != $recorded?->attrs) {
+            return false;
+        }
+        $at = $node?->pos?->startOffset;
+        $was = $recorded?->pos?->startOffset;
+
+        return $at === null || $was === null || $at === $was;
+    }
+
+    private function claimed(Node $node): Div|CodeBlock|InlineExtension|LeafExtension|null
+    {
+        return $node instanceof Div || $node instanceof CodeBlock || $node instanceof InlineExtension || $node instanceof LeafExtension
+            ? $node : null;
     }
 }
