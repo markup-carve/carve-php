@@ -185,10 +185,10 @@ final class TableReader
         $this->scopeStayingHeaderRows($node, $rows, $count);
         $out = [];
         if ($count > 0) {
-            $out[] = ['type' => 'table_head', 'children' => $this->clamp(array_slice($rows, 0, $count), $node)];
+            $out[] = ['type' => 'table_head', 'children' => $this->clamp(array_slice($rows, 0, $count), $node, 0)];
         }
         if ($count === 0 || count($rows) > $count) {
-            $out[] = $body + ['children' => $this->clamp(array_slice($rows, $count), $node)];
+            $out[] = $body + ['children' => $this->clamp(array_slice($rows, $count), $node, $count)];
         } elseif (count($body) > 1) {
             // C2-M-082: the dropped body takes its attributes with it.
             $this->context->report($node, 'import-attribute-dropped', 'Attributes of a table body left empty by its head rows dropped');
@@ -262,7 +262,7 @@ final class TableReader
      */
     private function rows(HtmlNode $node, bool $inHead): array
     {
-        return $this->clamp($this->build($node, $inHead, 0), $node);
+        return $this->clamp($this->build($node, $inHead, 0), $node, 0);
     }
 
     /**
@@ -306,11 +306,18 @@ final class TableReader
      *
      * @param array<array<string, mixed>> $rows
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     * @param int $firstRow
      *
      * @return array<array<string, mixed>>
      */
-    private function clamp(array $rows, HtmlNode $node): array
+    private function clamp(array $rows, HtmlNode $node, int $firstRow): array
     {
+        $sourceRows = [];
+        foreach ($node->elements() as $child) {
+            if ($child->name === 'tr') {
+                $sourceRows[] = $child;
+            }
+        }
         foreach ($rows as $index => $row) {
             $room = count($rows) - $index;
             $cells = J::nodes($row);
@@ -319,7 +326,12 @@ final class TableReader
                 if ($span === null || $span <= $room) {
                     continue;
                 }
-                $this->context->report($node, 'import-structure-repaired', 'HTML rowspan past the end of its row group clamped');
+                $sourceRow = $sourceRows[$index + $firstRow] ?? null;
+                $this->context->report(
+                    $this->sourceForRowRepair($node, $sourceRow),
+                    'import-structure-repaired',
+                    'HTML rowspan past the end of its row group clamped',
+                );
                 $cells[$at]['rowspan'] = $room;
                 if ($room <= 1) {
                     unset($cells[$at]['rowspan']);
@@ -329,6 +341,26 @@ final class TableReader
         }
 
         return $rows;
+    }
+
+    private function sourceForRowRepair(HtmlNode $group, ?HtmlNode $row): HtmlNode
+    {
+        $firstChild = $row?->children[0] ?? null;
+        if ($row === null || $firstChild === null || $row->sourceStart < 0 || $firstChild->sourceStart <= $row->sourceStart) {
+            return $group;
+        }
+        $owner = $group;
+        while (($owner->sourceStart < 0 || $owner->sourceEnd < 0) && $owner->parent !== null) {
+            $owner = $owner->parent;
+        }
+        if ($owner->sourceStart >= 0 && $row->sourceStart < $owner->sourceStart) {
+            return $group;
+        }
+        if ($owner->sourceEnd >= 0 && $row->sourceEnd > $owner->sourceEnd) {
+            return $group;
+        }
+
+        return $row;
     }
 
     /**
