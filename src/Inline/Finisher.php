@@ -140,45 +140,28 @@ final class Finisher
     }
 
     /**
-     * The readonly node of a code span or of formatting around one plain text, built here as `nodeItem()` would
-     * finish it; null for any other item, which stays an engine node.
-     *
-     * @param \MarkupCarve\Carve\Node $node
-     * @param \MarkupCarve\Carve\Inline\TokenList|null $children
-     * @param \MarkupCarve\Carve\Inline\TypedTexts $texts
+     * The readonly node of a code span or of formatting around one plain text, finished as `nodeItem()` would;
+     * null for any other item, which stays an engine node.
      */
     private function typedItem(Node $node, ?TokenList $children, TypedTexts $texts): ?InlineContent
     {
-        // Any field beyond these (attributes, a language) is closed by the freezer.
-        $type = $node->type;
-        if ($type === 'code' && $children === null) {
-            $value = $node->f['value'] ?? null;
-            if (!is_string($value) || count($node->f) !== 1) {
-                return null;
-            }
-            $this->visible = -1;
+        if ($children === null) {
+            $code = $texts->code($node);
+            $this->visible = $code === null ? $this->visible : -1;
 
-            return $texts->code($value, $node->start, $node->end);
+            return $code;
         }
-        $list = $children?->list;
-        if (
-            !isset(TypedTexts::WRAPPERS[$type]) || $node->f !== [] || $list === null || count($list) !== 1
-            || $list[0][0] !== Scanner::TEXT
-        ) {
-            return null;
-        }
-        $text = $this->plainNode($list[0], $texts);
+        $list = $children->list;
+        $text = count($list) === 1 && $list[0][0] === Scanner::TEXT && $texts->wraps($node) ? $this->plainNode($list[0], $texts) : null;
 
-        return $text === null ? null : $texts->wrapper($type, [$text], $node->start, $node->end);
+        return $text === null ? null : $texts->wrapper($node->type, [$text], $node->start, $node->end);
     }
 
     /**
-     * The children of a node, engine nodes also in a typed parse: only its top list is built with typed texts.
-     *
      * @param \MarkupCarve\Carve\Inline\TokenList $list
      * @param int $after
      *
-     * @return array<\MarkupCarve\Carve\Node>
+     * @return array<\MarkupCarve\Carve\Node> Engine nodes also in a typed parse: only its top list has typed texts.
      */
     private function children(TokenList $list, int $after = -1): array
     {
@@ -665,7 +648,7 @@ final class Finisher
 
     private function text(string $value, int $start, int $end): Node|Text
     {
-        return $this->active === null ? $this->ctx->text($value, $start, $end) : $this->active->text($value, $start, $end);
+        return $this->active?->text($value, $start, $end) ?? $this->ctx->text($value, $start, $end);
     }
 
     /**

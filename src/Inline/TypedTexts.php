@@ -77,9 +77,23 @@ final readonly class TypedTexts
         return $hard ? new HardBreak(null, null, $pos) : new SoftBreak(null, null, $pos);
     }
 
-    public function code(string $value, int $start, int $end): Code
+    /**
+     * The readonly form of a scanned code span with no field but its value (no attributes, no language).
+     */
+    public function code(Node $node): ?Code
     {
-        return new Code($value, null, null, $this->position($start, $end));
+        $value = $node->f['value'] ?? null;
+
+        return $node->type !== 'code' || !is_string($value) || count($node->f) !== 1
+            ? null : new Code($value, null, null, $this->position($node->start, $node->end));
+    }
+
+    /**
+     * Whether `wrapper()` builds the formatting kind of a scanned node with no field set (no attributes, no language).
+     */
+    public function wraps(Node $node): bool
+    {
+        return $node->f === [] && isset(self::WRAPPERS[$node->type]);
     }
 
     /**
@@ -118,9 +132,9 @@ final readonly class TypedTexts
      */
     public function single(Node $node): InlineContent
     {
-        $value = $node->f['value'] ?? null;
-        if (is_string($value)) {
-            return $this->code($value, $node->start, $node->end);
+        $code = $this->code($node);
+        if ($code !== null) {
+            return $code;
         }
         $text = $node->children[0] ?? null;
         $inner = $text?->f['value'] ?? null;
