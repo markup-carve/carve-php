@@ -168,7 +168,7 @@ trait ParseSessionLines
                 return;
             }
         }
-        if ($this->isCommentLine($j, $le)) {
+        if ($s[$j] === '%' && $this->isCommentLine($j, $le)) {
             $this->readCommentLine($owner, $forced, $j);
 
             return;
