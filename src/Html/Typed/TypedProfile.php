@@ -55,6 +55,7 @@ use MarkupCarve\Carve\Ast\Generated\Symbol;
 use MarkupCarve\Carve\Ast\Generated\Tag;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Underline;
+use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -430,13 +431,14 @@ final class TypedProfile
             throw new CommentInList();
         }
 
-        return Escape::text($this->text($node, $inline->plain));
+        return Escape::text($this->text($node, $inline->plain, $inline));
     }
 
     /**
-     * C2-H-165: the plain text a degraded inline node writes, before escaping.
+     * C2-H-165: the plain text a degraded inline node writes, before escaping; a cross-reference reads its target's
+     * text through `$inline`.
      */
-    public function text(InlineContent $node, TypedPlainText $plain): string
+    public function text(InlineContent $node, TypedPlainText $plain, ?TypedInlineRenderer $inline = null): string
     {
         return match (true) {
             $node instanceof Text, $node instanceof Code, $node instanceof LiteralInline, $node instanceof Math,
@@ -444,14 +446,16 @@ final class TypedProfile
             $node instanceof SoftBreak, $node instanceof HardBreak => ' ',
             $node instanceof NonBreakingSpace => "\u{00A0}",
             $node instanceof Comment, $node instanceof CriticComment, $node instanceof CaptionNumber => '',
-            default => $this->namedText($node, $plain),
+            default => $this->namedText($node, $plain, $inline),
         };
     }
 
     /**
      * C2-H-165: the text of a node that names, marks or points somewhere, behind the sign of its kind.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    private function namedText(InlineContent $node, TypedPlainText $plain): string
+    private function namedText(InlineContent $node, TypedPlainText $plain, ?TypedInlineRenderer $inline): string
     {
         return match (true) {
             $node instanceof Symbol => ':' . $node->name . ':',
@@ -462,14 +466,15 @@ final class TypedProfile
             $node instanceof Image => '[img: ' . ($node->alt ?? '') . ']',
             $node instanceof SmartPunctuation => $plain->of([$node]),
             $node instanceof Autolink => $node->text ?? $node->href,
-            default => $this->childrenText($node, $plain),
+            $node instanceof Xref => ($inline ?? throw new UnsupportedNode())->xrefText($node),
+            default => $this->childrenText($node, $plain, $inline),
         };
     }
 
     /**
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    private function childrenText(InlineContent $node, TypedPlainText $plain): string
+    private function childrenText(InlineContent $node, TypedPlainText $plain, ?TypedInlineRenderer $inline): string
     {
         if (
             !$node instanceof Emphasis && !$node instanceof Strong && !$node instanceof Delete && !$node instanceof Insert
@@ -482,7 +487,7 @@ final class TypedProfile
         }
         $out = '';
         foreach ($node->children as $kid) {
-            $out .= $this->text($kid, $plain);
+            $out .= $this->text($kid, $plain, $inline);
         }
 
         return $out;

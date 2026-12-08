@@ -89,9 +89,9 @@ final class TypedXrefs
     /**
      * The plain text of a target, or null for an id no target has.
      */
-    public function plain(string $key): ?string
+    public function plain(string $key, string $display = ''): ?string
     {
-        return $this->text(Resolver::nfc($key), '');
+        return $this->text(Resolver::nfc($key), $display);
     }
 
     private function text(string $id, string $display): ?string

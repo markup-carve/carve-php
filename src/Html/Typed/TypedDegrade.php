@@ -64,6 +64,7 @@ final class TypedDegrade
         private readonly TypedProfile $profile,
         private readonly TypedPlainText $plain,
         private readonly string $lineBreak,
+        private readonly TypedInlineRenderer $inline,
     ) {
     }
 
@@ -425,7 +426,7 @@ final class TypedDegrade
             $out .= match (true) {
                 $node instanceof Image => '[img: ' . ($node->alt ?? '') . ']',
                 $node instanceof RawInline, $node instanceof Symbol => $this->profile->text($node, $this->plain),
-                $node instanceof Xref => throw new UnsupportedNode(),
+                $node instanceof Xref => $this->inline->xrefText($node),
                 // An index term degrades to nothing; a qualified extension, which degrades to its fallback, is the engine's.
                 $node instanceof InlineExtension => match (true) {
                     str_contains($node->name, '.') => throw new UnsupportedNode(),

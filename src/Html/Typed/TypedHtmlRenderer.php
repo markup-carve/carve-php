@@ -374,7 +374,7 @@ final class TypedHtmlRenderer
             throw new UnsupportedNode();
         }
         $this->inline->profile = $profile;
-        $this->degrade = new TypedDegrade($this, $profile, $this->inline->plain, $this->o->xhtml ? "<br />\n" : "<br>\n");
+        $this->degrade = new TypedDegrade($this, $profile, $this->inline->plain, $this->o->xhtml ? "<br />\n" : "<br>\n", $this->inline);
     }
 
     /**

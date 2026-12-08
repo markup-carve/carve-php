@@ -81,6 +81,11 @@ final class TypedProfileRenderTest extends TestCase
                 '{$v .c}: X' . "\n\n" . 'a {{ $v }}' . "\n",
                 RenderProfile::Minimal,
             ],
+            'minimal: cross-references write their target text' => [
+                "# Intro *here*\n\n{#fig}\n![a](i.png)\n^ Figure #: A *cap*\n\nSee </#Intro-here>, *</#fig>* and </#nope>.\n",
+                RenderProfile::Minimal,
+            ],
+            'comment: a cross-reference in a degraded heading' => ["# Intro\n\n## About </#Intro>\n", RenderProfile::Comment],
             'article: raw content is denied' => [
                 "Text `<b>x</b>`{=html} here.\n\n``` =html\n<div>raw</div>\n```\n",
                 RenderProfile::Article,
