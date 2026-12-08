@@ -27,8 +27,8 @@ final class TypedRenderDiagnosticsTest extends TestCase
             Carve::renderWithDiagnostics($source, ...Opts::render($typed)),
         );
         self::assertSame(
-            Carve::renderView($source, ...Opts::render($legacy))->json,
-            Carve::renderView($source, ...Opts::render($typed))->json,
+            Carve::renderView($source, ...Opts::render($legacy))->json(),
+            Carve::renderView($source, ...Opts::render($typed))->json(),
         );
         self::assertEquals(
             Carve::renderWithDocumentTransforms($source, [], ...Opts::render($legacy)),

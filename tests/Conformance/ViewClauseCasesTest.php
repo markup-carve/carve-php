@@ -41,7 +41,7 @@ final class ViewClauseCasesTest extends TestCase
         } finally {
             SnippetExpander::$testLimits = null;
         }
-        $tree = json_decode($view->json, true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode($view->json(), true, 512, JSON_THROW_ON_ERROR);
         $expected = $case['expected']['children'];
         self::assertSame(Corpus::sorted($expected), Corpus::sorted(self::stated($expected, $tree['children'])));
     }
