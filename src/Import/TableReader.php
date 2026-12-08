@@ -349,6 +349,12 @@ final class TableReader
         if ($row === null || $firstChild === null || $row->sourceStart < 0 || $firstChild->sourceStart < $row->sourceStart) {
             return $group;
         }
+        if ($group->sourceStart >= 0 && $row->sourceStart < $group->sourceStart) {
+            return $group;
+        }
+        if ($group->sourceEnd >= 0 && $row->sourceEnd > $group->sourceEnd) {
+            return $group;
+        }
 
         return $row;
     }
