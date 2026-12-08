@@ -232,6 +232,9 @@ final class ReadonlyPathCopiesTest extends TestCase
             return (new ReadonlyInput(kinds: true))->subtree($node);
         }
 
-        return array_map(static fn (mixed $value): mixed => $value instanceof Node || is_array($value) ? self::array($value) : $value, $node);
+        return array_map(
+            static fn (mixed $value): mixed => $value instanceof Node || is_array($value) ? self::array($value) : $value,
+            $node,
+        );
     }
 }
