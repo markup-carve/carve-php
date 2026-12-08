@@ -360,10 +360,13 @@ final class PlusFree
             $lines[self::before($starts, $at + 1) - 1] = true;
         }
         [$before, $spans] = $this->inlineStarts($lines);
-        $this->insert(array_values(array_filter(
-            $texts,
-            static fn (int $at): bool => array_filter($spans, static fn (array $span): bool => $span[0] <= $at && $at < $span[1]) === [],
-        )));
+        $inside = [];
+        foreach ($spans as [$start, $end]) {
+            for ($k = self::before($texts, $start); $k < self::before($texts, $end); $k++) {
+                $inside[$texts[$k]] = true;
+            }
+        }
+        $this->insert(array_values(array_filter($texts, static fn (int $at): bool => !isset($inside[$at]))));
         for ($round = 0; $round < self::EXPOSE_ROUNDS; $round++) {
             $exposed = array_values(array_diff_key($this->inlineStarts($lines)[0], $before));
             sort($exposed);
