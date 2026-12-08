@@ -847,7 +847,9 @@ final class TypedInlineRenderer
         $doc = $this->document ?? throw new UnsupportedNode();
         $this->xrefs ??= new TypedXrefs($doc, $this->o, $this->plain, $this->resolution, $this->extensionRenderer?->view);
         $text = $this->xrefs->html($node->key, $this->o->xrefDisplay ? $node->display->value ?? '' : '') ?? Escape::text($node->key);
-        $this->spans->spend(strlen($text));
+        if (!$this->spans->fits(strlen($text))) {
+            $text = Escape::text($node->key);
+        }
         if ($this->linkDepth > 0) {
             return $text;
         }

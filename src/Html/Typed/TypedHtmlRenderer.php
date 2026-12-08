@@ -341,7 +341,7 @@ final class TypedHtmlRenderer
     private function document(Document $doc): string
     {
         $this->inline->document = $doc;
-        $this->inline->spans->derivedRemaining = Expander::budgetFor(max(0, $doc->srcByteLength ?? 0));
+        $this->inline->spans->startBudget(Expander::budgetFor(max(0, $doc->srcByteLength ?? 0)));
         $this->inline->spans->strict = $this->strict;
         $this->useProfile($doc);
         $this->inline->extensionRenderer?->admit($doc);

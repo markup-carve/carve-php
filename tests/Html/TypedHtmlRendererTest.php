@@ -20,6 +20,7 @@ use MarkupCarve\Carve\Generated\Option\SoftBreak;
 use MarkupCarve\Carve\Generated\Option\UrlPolicy;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
+use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResponse;
@@ -123,6 +124,37 @@ final class TypedHtmlRendererTest extends TestCase
         ));
         $this->expectException(CarveRenderError::class);
         Carve::render($doc, new Options(strictLosses: true));
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function pastTheBudget(): array
+    {
+        $heading = str_repeat('y', 1000);
+
+        return [
+            'cross-references' => ["{#h}\n# $heading\n\n" . str_repeat('</#h> ', 1001) . "\n"],
+            'abbreviations after cross-references' => [
+                '*[A]: ' . str_repeat('x', 1000) . "\n\n{#h}\n# $heading\n\n" . str_repeat('</#h> ', 600) . str_repeat('A ', 600) . "\n",
+            ],
+        ];
+    }
+
+    /**
+     * C2-H-201: past the derived-text budget an abbreviation writes its term and a cross-reference its key, and the
+     * first overrun is reported, from the readonly nodes as on the engine path.
+     */
+    #[DataProvider('pastTheBudget')]
+    public function testDerivedTextPastTheBudgetIsReportedFromReadonlyNodes(string $source): void
+    {
+        $result = Carve::renderWithDiagnostics($source);
+
+        self::assertNotNull((new ReadonlyHtml())->ofSource($source, null, true));
+        self::assertSame(['derived-text-budget'], array_map(static fn ($entry): string => $entry->code, $result->diagnostics));
+        $expected = Engine::renderWithDiagnostics($source, []);
+        self::assertSame($expected->html, $result->html);
+        self::assertEquals($expected->diagnostics, $result->diagnostics);
     }
 
     /**
