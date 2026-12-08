@@ -100,6 +100,8 @@ final class TypedTreeSink implements Sink
      * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope The link keys and abbreviations of an outer document,
      *   in place of the source's own (a writer read-back of one group).
      * @param array<string, string> $symbols The `symbols` that number caption labels (C2-H-150, C2-B-208).
+     * @param \MarkupCarve\Carve\Block\ClaimScope|null $claimScope Without `$positions`: positions for the nodes a claim
+     *   transform may be handed.
      */
     public function __construct(
         private string $source,
@@ -112,12 +114,24 @@ final class TypedTreeSink implements Sink
         private ?TypedIncludedSource $included = null,
         private ?ReadbackScope $scope = null,
         private array $symbols = [],
+        private ?ClaimScope $claimScope = null,
     ) {
         $this->findings = new TypedFindings($source, $included?->origin);
         $this->definitionFrames = new SplObjectStorage();
         $this->context = new InlineContext();
         $this->definitions = $included->scope ?? new TypedDefinitions();
-        $this->leaves = new TypedLeafFactory($source, $positions, $this->findings, $layout, $ownLines, $included?->positions);
+        if ($positions) {
+            $this->claimScope = null;
+        }
+        $scoped = $this->claimScope === null ? null : new TypedPositions($source, scope: $this->claimScope);
+        $this->leaves = new TypedLeafFactory(
+            $source,
+            $positions || $scoped !== null,
+            $this->findings,
+            $layout,
+            $ownLines,
+            $included->positions ?? $scoped,
+        );
     }
 
     /**
@@ -162,6 +176,9 @@ final class TypedTreeSink implements Sink
             || ($frame->attrs !== null && in_array('hardbreaks', $frame->attrs->classes, true))
         );
         $frame->handle = new TypedFrameBuilder($frame, $inherited || $hardBreaks);
+        if ($this->claimScope !== null && $frame->kind === Frame::DIV) {
+            $frame->handle->claimable = $this->leaves->enterClaim($frame);
+        }
         $this->stack[] = $frame->handle;
         if ($frame->kind === Frame::FOOTNOTE) {
             $this->hasDefinition = true;
@@ -183,13 +200,23 @@ final class TypedTreeSink implements Sink
                 $this->hasSnippetDefinition = true;
                 $this->findings->snippetDefinition($frame);
             }
+            if ($this->claimScope === null) {
+                $inline->close($this->leaves);
+
+                return;
+            }
+            $inline->claimable = $this->leaves->enterClaim($frame);
             $inline->close($this->leaves);
+            if ($inline->claimable) {
+                $this->leaves->leaveClaim();
+            }
 
             return;
         }
         // Cells and lines read the document's definitions, so they close with the rest of the inline content.
         $deferred = $frame->kind === Frame::TABLE || $frame->kind === Frame::LINE_BLOCK;
-        $node = $deferred ? new TypedFrameBuilder($frame, $builder->hardBreaks, leaf: true) : $this->leaves->create($frame);
+        $node = $deferred ? new TypedFrameBuilder($frame, $builder->hardBreaks, leaf: true)
+            : ($this->claimScope === null ? $this->leaves->create($frame) : $this->claimed($frame));
         $frame->handle = $node;
         $builder->place($node, $frame->start, $frame->own >= 0 ? $frame->own : $frame->start);
         $this->recordLeafFindings($frame);
@@ -202,6 +229,21 @@ final class TypedTreeSink implements Sink
             $this->includes[] = $frame;
         } elseif ($frame->kind === Frame::SNIPPET_USE) {
             $this->hasSnippetUse = true;
+        }
+    }
+
+    /**
+     * A leaf closed at once, with positions when a claim transform may be handed it (`ClaimScope`).
+     */
+    private function claimed(Frame $frame): Node
+    {
+        if (!$this->leaves->enterClaim($frame)) {
+            return $this->leaves->create($frame);
+        }
+        try {
+            return $this->leaves->create($frame);
+        } finally {
+            $this->leaves->leaveClaim();
         }
     }
 
@@ -291,6 +333,9 @@ final class TypedTreeSink implements Sink
             }
         }
         $builder->close($this->leaves);
+        if ($builder->claimable) {
+            $this->leaves->leaveClaim();
+        }
     }
 
     /**
@@ -371,6 +416,7 @@ final class TypedTreeSink implements Sink
             }
             if (!$child instanceof TypedFrameBuilder) {
                 $child = new TypedFrameBuilder($target, $builder->hardBreaks, leaf: true, closed: $child);
+                $child->claimable = $this->claimScope?->claims($target) ?? false;
                 $builder->children[$at] = $child;
                 $target->handle = $child;
             }

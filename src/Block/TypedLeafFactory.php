@@ -731,9 +731,37 @@ final class TypedLeafFactory
         return $frame->attrs?->finishTyped();
     }
 
+    /**
+     * Opens a claimable frame for `ClaimScope`; false for any other frame or a parse without a scope.
+     */
+    public function enterClaim(Frame $frame): bool
+    {
+        $scope = $this->positions?->scope;
+        if ($scope === null || !$scope->claims($frame)) {
+            return false;
+        }
+        $scope->depth++;
+
+        return true;
+    }
+
+    public function leaveClaim(): void
+    {
+        $scope = $this->positions?->scope;
+        if ($scope !== null) {
+            $scope->depth--;
+        }
+    }
+
+    public function claimScope(): ?ClaimScope
+    {
+        return $this->positions?->scope;
+    }
+
     private function position(Frame $frame): ?Position
     {
-        return $this->positions?->typedPosition($frame->start, $frame->end);
+        return $this->positions === null || $this->positions->scope?->depth === 0
+            ? null : $this->positions->typedPosition($frame->start, $frame->end);
     }
 
     /**

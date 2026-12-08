@@ -33,11 +33,14 @@ final readonly class TypedParse
      * @param bool $transformsRun The caller runs the registered document transforms on the parse itself.
      * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $claimQuotes The quote glyphs of the render
      *   a claim runs in (`Claim::$quotes`).
+     * @param bool $claimPositions A parse without positions still gives them to the nodes a claim transform is handed,
+     *   as the engine parse does (C2-A-138).
      */
     public function __construct(
         private Options $options,
         private bool $transformsRun = false,
         private ?array $claimQuotes = null,
+        private bool $claimPositions = false,
     ) {
     }
 
@@ -131,6 +134,7 @@ final readonly class TypedParse
                 $expander,
                 scope: $scope,
                 symbols: $this->options->symbols,
+                claimScope: !$positions && $this->claimPositions ? $this->claimScope($source) : null,
             );
             $parser = new BlockParser($sink);
             $parser->parse($source);
@@ -163,6 +167,18 @@ final readonly class TypedParse
         );
 
         return new ParseResult($doc, $entries, $suppressed);
+    }
+
+    private function claimScope(string $source): ?ClaimScope
+    {
+        $extensions = $this->options->extensions;
+        if ($extensions === [] || (new ClaimScan($extensions, $this->transformsRun))->unclaimed($source)) {
+            return null;
+        }
+
+        $scope = new ClaimScope($extensions);
+
+        return $scope->empty() ? null : $scope;
     }
 
     /**

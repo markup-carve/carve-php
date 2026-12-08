@@ -185,7 +185,10 @@ final class TypedInlineFactory
         if ($this->ownLines === null || $this->positions === null || $position === null || $frame->own <= $frame->start) {
             return;
         }
-        $this->ownLines->record($position, $this->positions->typedPosition($frame->own, $frame->end));
+        $own = $this->positions->typedPosition($frame->own, $frame->end);
+        if ($own !== null) {
+            $this->ownLines->record($position, $own);
+        }
     }
 
     /**
@@ -267,6 +270,7 @@ final class TypedInlineFactory
 
     private function position(Frame $frame): ?Position
     {
-        return $this->positions?->typedPosition($frame->start, $frame->end);
+        return $this->positions === null || $this->positions->scope?->depth === 0
+            ? null : $this->positions->typedPosition($frame->start, $frame->end);
     }
 }

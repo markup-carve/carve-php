@@ -170,7 +170,7 @@ final class ReadonlyHtml
         }
         $renderer = new TypedHtmlRenderer($opts);
         // A claim of the render writes plain text with the render's quotes, as the engine's claim pass does.
-        $parse = new TypedParse($opts, claimQuotes: $opts->smartTypography ? $opts->quotes : null);
+        $parse = new TypedParse($opts, claimQuotes: $opts->smartTypography ? $opts->quotes : null, claimPositions: true);
         // A social resolver takes the engine path at its node, which would run the claim transforms again.
         $resolves = $opts->resolveMention !== null || $opts->resolveTag !== null;
         if (!$renderer->supports() || $resolves && $opts->extensions !== [] || !$parse->takes($source) && !$parse->takesClaimed($source)) {
