@@ -101,6 +101,19 @@ final class TypedTreeConsumeArrayTest extends TestCase
         TypedTree::consumeArray($tree);
     }
 
+    public function testAValueOutsideItsSetIsRefusedAsTheSchemaRefusesIt(): void
+    {
+        $tree = [
+            'type' => 'document',
+            'astVersion' => AstVersion::CURRENT,
+            'children' => [['type' => 'paragraph', 'role' => 'nonsense', 'children' => []]],
+        ];
+
+        $this->expectException(TreeError::class);
+        $this->expectExceptionMessage('schema at /children/0/role');
+        TypedTree::consumeArray($tree);
+    }
+
     public function testAnImportWhoseHubAddsAFieldTheNodeDoesNotHoldIsRefused(): void
     {
         $finish = static function (array $children): array {

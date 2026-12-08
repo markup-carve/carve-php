@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use BackedEnum;
+use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\InlineContent;
@@ -25,6 +26,8 @@ use ReflectionNamedType;
 use ReflectionType;
 use ReflectionUnionType;
 use stdClass;
+use TypeError;
+use ValueError;
 
 /**
  * The codec between the readonly tree and its AST JSON shape (ast-schema.json). Each generated class is read once
@@ -444,10 +447,16 @@ final class TypedTree
                 $args[$name] = $this->decode($types, $value[$name], $class);
             } catch (TreeError $e) {
                 throw new TreeError($e->reason, '/' . $name . $e->pointer);
+            } catch (TypeError|ValueError|InvalidArgumentException $e) {
+                throw new TreeError('schema', '/' . $name, $e);
             }
         }
-
-        return new $class(...$args);
+        try {
+            return new $class(...$args);
+        } catch (TypeError|ValueError|InvalidArgumentException $e) {
+            // The schema refuses what the constructor refuses: a wrong type, a value out of its set, a missing field.
+            throw new TreeError('schema', '', $e);
+        }
     }
 
     /**
