@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Node;
@@ -98,7 +99,8 @@ final class RenderLog
         ?TypedNode $at = null,
     ): void {
         if ($this->held !== [] && !$this->holding) {
-            $this->releaseBefore($node ?? $this->currentNode);
+            $typed = $node === null && $this->currentNode === null ? $at ?? $this->currentTyped : null;
+            $typed === null ? $this->releaseBefore($node ?? $this->currentNode) : $this->releaseBeforeTyped($typed);
         }
         $this->losses[] = new RenderLoss(
             $code,
@@ -195,6 +197,29 @@ final class RenderLog
             }
         }
         $this->held = [];
+    }
+
+    /**
+     * hold() for the losses of a readonly node, which `$pos` places in its file.
+     */
+    public function holdTyped(int $from, Position $pos): void
+    {
+        foreach (array_splice($this->losses, $from) as $entry) {
+            $this->held[$pos->file ?? ''] ??= new HeldEntries();
+            $this->held[$pos->file ?? '']->insert([$pos->startOffset, $this->heldCount++, $entry]);
+        }
+    }
+
+    private function releaseBeforeTyped(TypedNode $node): void
+    {
+        $pos = property_exists($node, 'pos') ? $node->pos : null;
+        if (!$pos instanceof Position) {
+            return;
+        }
+        $heap = $this->held[$pos->file ?? ''] ?? null;
+        while ($heap !== null && !$heap->isEmpty() && $heap->top()[0] < $pos->startOffset) {
+            $this->losses[] = $heap->extract()[2];
+        }
     }
 
     private function releaseBefore(?Node $node): void

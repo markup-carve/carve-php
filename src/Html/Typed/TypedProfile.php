@@ -63,6 +63,7 @@ use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Options;
+use WeakMap;
 
 /**
  * A render profile over readonly nodes (C2-H-129, C2-H-163 to C2-H-167), the policy of Profile. A degraded inline node
@@ -126,6 +127,13 @@ final class TypedProfile
      * writes its text (C2-H-165); null for a profile that admits some parts, which the engine writes.
      */
     public readonly ?bool $notes;
+
+    /**
+     * The silent blocks reported so far.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\BlockContent, true>|null
+     */
+    private ?WeakMap $silenced = null;
 
     /**
      * The blocks the engine degrades, by object id, each with the variant of its loss message: 1 where only the nesting
@@ -193,9 +201,7 @@ final class TypedProfile
                 $verdict = $this->verdict($node, $level, $strict);
                 // Only the blocks of the document, a quote and a list item are degraded here; the other containers lay
                 // a degraded block out beside its siblings on the engine path.
-                // A silent block inside a container is skipped before it is written, so it would go unreported.
-                $nested = $parent !== null && $verdict === false && $this->silentlyReported($node);
-                if ($verdict === null || $nested || ($verdict === false && !$this->places($parent))) {
+                if ($verdict === null || ($verdict === false && !$this->places($parent))) {
                     return false;
                 }
                 if ($verdict === false) {
@@ -314,6 +320,19 @@ final class TypedProfile
         return $node instanceof Footnote || $this->silentlyReported($node);
     }
 
+    /**
+     * Reports a block that writes nothing at its place once, however often its container is walked.
+     */
+    public function reportSilent(BlockContent $node, RenderLog $log): void
+    {
+        $this->silenced ??= new WeakMap();
+        if (isset($this->silenced[$node])) {
+            return;
+        }
+        $this->silenced[$node] = true;
+        $this->reportBlock($node, $log);
+    }
+
     private function silentlyReported(object $node): bool
     {
         return $node instanceof Comment || $node instanceof LinkReferenceDefinition || $node instanceof Frontmatter
@@ -355,20 +374,11 @@ final class TypedProfile
 
     /**
      * C2-H-160: whether a link to `$url` writes its text, as the `comment` profile does where the URL policy denies
-     * the destination; when losses count the engine path reports it.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * the destination; the caller reports the denied destination.
      */
-    public function writesAsText(string $url, Options $o, bool $strict): bool
+    public function writesAsText(string $url, Options $o): bool
     {
-        if (!$this->deniedLinksAsText || UrlPolicy::passes($url, $o)) {
-            return false;
-        }
-        if ($strict) {
-            throw new UnsupportedNode();
-        }
-
-        return true;
+        return $this->deniedLinksAsText && !UrlPolicy::passes($url, $o);
     }
 
     /**
