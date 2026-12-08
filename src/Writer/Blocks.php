@@ -1362,7 +1362,7 @@ final class Blocks
             return null;
         }
         if ($mark !== '') {
-            self::loseLeadingBlank($children, $path, $this->w);
+            self::loseLeadingBlank($node, $children, $path, $this->w);
         }
         $lines = count($this->w->lines);
         $this->attributeLine($node, $path, $prefix);
@@ -2274,21 +2274,6 @@ final class Blocks
             $this->w->lose($path, 'snippet_definition', null);
         }
         unset($node['attrs'], $node['lang'], $node['dir']);
-        // C2-B-236: the value keeps the spaces behind the one space of the marker, which go on the marker line as written.
-        $spaced = $node['children'];
-        $first = $spaced[0] ?? null;
-        $value = is_array($first) && ($first['type'] ?? null) === 'text' && is_string($first['value'] ?? null) ? $first['value'] : '';
-        $lead = strspn($value, " \t");
-        if ($lead > 0 && ($lead < strlen($value) || count($spaced) > 1)) {
-            $marker .= substr($value, 0, $lead);
-            if ($lead < strlen($value)) {
-                $first['value'] = substr($value, $lead);
-                $spaced[0] = $first;
-            } else {
-                array_shift($spaced);
-            }
-            $node['children'] = $spaced;
-        }
         $this->textLeaf($node, $path, $prefix, $marker, '');
     }
 
@@ -3009,14 +2994,19 @@ final class Blocks
      * C2-I-002: the spaces and tabs behind a heading or term marker are no part of the content, so text that starts
      * with them loses them, unless it holds nothing else and ends the line (C2-W-151).
      *
+     * @param array<mixed> $node
      * @param array<mixed> $children
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\State $w
      *
      * @return void
      */
-    private static function loseLeadingBlank(array $children, string $path, State $w): void
+    private static function loseLeadingBlank(array $node, array $children, string $path, State $w): void
     {
+        // C2-B-236: a snippet value keeps the blanks behind the marker's one space.
+        if (($node['type'] ?? null) === 'snippet_definition') {
+            return;
+        }
         $first = $children[0] ?? null;
         $value = is_array($first) && ($first['type'] ?? '') === 'text' && is_string($first['value'] ?? null) ? $first['value'] : '';
         if (strspn($value, " \t") === 0) {
