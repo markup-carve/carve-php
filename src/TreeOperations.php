@@ -280,9 +280,9 @@ trait TreeOperations
      */
     public static function migrateTree(array|string $tree, array $options = []): array
     {
-        $result = (new TreeMigration())->migrate($tree, $options);
+        $result = (new TreeMigration())->arrays($tree, $options);
         $diagnostics = [];
-        foreach ($result->diagnostics as $d) {
+        foreach ($result['diagnostics'] as $d) {
             $diagnostics[] = [
                 'code' => $d->code,
                 'severity' => $d->severity->value,
@@ -291,9 +291,9 @@ trait TreeOperations
                 'message' => $d->message,
             ];
         }
-        $out = ['document' => $result->document, 'layout' => $result->layout, 'diagnostics' => $diagnostics];
-        if ($result->envelope !== null) {
-            $out['envelope'] = $result->envelope;
+        $out = ['document' => $result['document'], 'layout' => $result['layout'], 'diagnostics' => $diagnostics];
+        if ($result['envelope'] !== null) {
+            $out['envelope'] = $result['envelope'];
         }
 
         return $out;

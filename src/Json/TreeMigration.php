@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Json;
 use JsonException;
 use LogicException;
 use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
@@ -60,10 +61,37 @@ final class TreeMigration
     private array $identityLosses = [];
 
     /**
+     * The typed result of `migrated()`: the tree and layout read back as records.
+     *
+     * @param string $json
+     * @param array<string, mixed> $options
+     *
+     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Layout\LayoutError
+     */
+    public function migrate(string $json, array $options = []): MigrationResult
+    {
+        $result = $this->arrays($json, $options);
+        $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR;
+        $tree = TreeReader::document(TreeEncoder::canonical($result['document']));
+
+        return new MigrationResult(
+            $tree,
+            Carve::validateLayout(json_encode($result['layout'], $flags), $tree),
+            $result['diagnostics'],
+            $result['envelope'] === null ? null : json_encode($result['envelope'], $flags),
+        );
+    }
+
+    /**
+     * The migrated tree, layout and envelope as decoded JSON, for the command line and the array API.
+     *
      * @param array<string, mixed>|string $input
      * @param array<string, mixed> $options
+     *
+     * @return array{document: array<array-key, Json>, layout: array<array-key, Json>, diagnostics: array<\MarkupCarve\Carve\Diagnostics\Diagnostic>, envelope: array<array-key, Json>|null}
      */
-    public function migrate(array|string $input, array $options = []): MigrationResult
+    public function arrays(array|string $input, array $options = []): array
     {
         [$old, $envelope, $original, $current] = $this->input($input);
         [$document, $diagnostics] = $current ? [$old, []] : $this->migrated($old, $envelope, $original, $options);
@@ -92,12 +120,12 @@ final class TreeMigration
             }
         }
 
-        return new MigrationResult(
-            $this->jsonObject($document),
-            $this->jsonObject($layout),
-            $entries,
-            $envelopeValue === null ? null : $this->jsonObject($envelopeValue),
-        );
+        return [
+            'document' => $this->jsonObject($document),
+            'layout' => $this->jsonObject($layout),
+            'diagnostics' => $entries,
+            'envelope' => $envelopeValue === null ? null : $this->jsonObject($envelopeValue),
+        ];
     }
 
     /**

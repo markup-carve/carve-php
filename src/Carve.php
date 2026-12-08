@@ -613,8 +613,7 @@ final class Carve
     }
 
     /**
-     * C2-A-176 to C2-A-180, C2-A-229, C2-A-230: migrate a stored 1.x, draft or 2.x tree, given as JSON; pass
-     * `json_encode($result->document)` to `decodeTree()`.
+     * C2-A-176 to C2-A-180, C2-A-229, C2-A-230: migrate a stored 1.x, draft or 2.x tree, given as JSON.
      *
      * @param string $json
      * @param string|null $source The original source, for the source-layout record.
