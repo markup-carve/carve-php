@@ -221,7 +221,7 @@ trait WriteGroupReadback
     private function readonlyPlain(Node $node): bool
     {
         if (
-            !isset(self::PLAIN[$this->nodeRead->kind($node)->value]) || isset($node->caption)
+            !isset(self::PLAIN[$node->type()->value]) || isset($node->caption)
             || isset($node->longDescription) || (isset($node->key) && ($node->namespace ?? null) === 'footnote')
             || $this->nodeRead->hasId($node)
         ) {
