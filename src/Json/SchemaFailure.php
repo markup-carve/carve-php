@@ -63,6 +63,9 @@ final class SchemaFailure
         if ($this->root !== '' && !$this->isDocument($this->node($this->root))) {
             return TreeErrorReason::NotATree;
         }
+        if (str_starts_with($pointer, '/extensions/') || str_starts_with($pointer, $this->root . '/extensions/')) {
+            return TreeErrorReason::InvalidExtension;
+        }
         if ($this->root !== '' && $pointer !== $this->root && !str_starts_with($pointer, $this->root . '/')) {
             return TreeErrorReason::InvalidEnvelope;
         }

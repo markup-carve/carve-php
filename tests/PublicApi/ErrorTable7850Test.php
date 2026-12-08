@@ -178,6 +178,16 @@ final class ErrorTable7850Test extends TestCase
                 '{"astVersion":"3.0","document":{"type":"document","astVersion":"3.0","children":[{"type":"widget"}]}}',
                 '/document/children/0', TreeErrorReason::UnknownNodeType,
             ],
+            'extension name without a dot' => [
+                '{"type":"document","astVersion":"3.0","children":[],'
+                . '"extensions":[{"name":"bad","required":false,"version":"1","slots":[]}]}',
+                '/extensions/0/name', TreeErrorReason::InvalidExtension,
+            ],
+            'extra member of an envelope declaration' => [
+                '{"astVersion":"3.0","document":{"type":"document","astVersion":"3.0","children":[]},'
+                . '"extensions":[{"name":"a.b","required":false,"version":"1","slots":[],"x":1}]}',
+                '/extensions/0/x', TreeErrorReason::InvalidExtension,
+            ],
             'unknown envelope member' => [
                 '{"astVersion":"3.0","document":{"type":"document","astVersion":"3.0","children":[]},"x":1}', '/x',
                 TreeErrorReason::InvalidEnvelope,
