@@ -20,7 +20,7 @@ final class BlockImageCommentPort6236Test extends TestCase
         $source = "![a](/i.png)\n%% note\n";
         $bridge = new ProseMirrorToCarve();
         $pm = (new ProseMirrorRenderer())->render(Carve::parse($source));
-        $tree = $bridge->toTree($pm);
+        $tree = $bridge->savedTree($pm)['tree'];
 
         $this->assertSame('image', $tree['children'][0]['role'] ?? null);
         $this->assertSame('<img src="/i.png" alt="a">', Carve::render(Opts::doc($tree)));
@@ -32,7 +32,7 @@ final class BlockImageCommentPort6236Test extends TestCase
         $source = "{.c}\n![a][ex]\n%% note\n\n[ex]: /i.png {.wide}\n";
         $bridge = new ProseMirrorToCarve();
         $pm = (new ProseMirrorRenderer())->render(Carve::parse($source));
-        $tree = $bridge->toTree($pm);
+        $tree = $bridge->savedTree($pm)['tree'];
 
         $this->assertSame('image', $tree['children'][0]['role'] ?? null);
         $this->assertSame(Carve::render($source), Carve::render(Opts::doc($tree)));

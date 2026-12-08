@@ -44,7 +44,7 @@ final class EditorDocumentsTest extends TestCase
 
         $this->assertTrue(TreeEquality::equal(
             json_decode(Carve::encodeTree($tree), true),
-            json_decode((string)json_encode($converter->toTree($json)), true),
+            json_decode((string)json_encode($converter->savedTree($json)['tree']), true),
         ));
         try {
             $direct = Carve::write(Opts::doc($tree));
@@ -140,7 +140,7 @@ final class EditorDocumentsTest extends TestCase
         $converter = new ProseMirrorToCarve();
 
         $this->assertSame("{.lead}\nFirst *one*.\n\n- a\n- b\n- c\n\nAdded.\n", $converter->convert($pm));
-        $this->assertSame([0, 1, null], $converter->toTreeWithOrigins($pm)['origins']);
+        $this->assertSame([0, 1, null], $converter->savedTree($pm)['origins']);
     }
 
     public function testJsonAndArrayInputAgree(): void
@@ -209,7 +209,7 @@ final class EditorDocumentsTest extends TestCase
         }
         $this->assertTrue(TreeEquality::equal(
             json_decode(Carve::encodeTree($tree), true),
-            json_decode((string)json_encode((new ProseMirrorToCarve())->toTree($pm)), true),
+            json_decode((string)json_encode((new ProseMirrorToCarve())->savedTree($pm)['tree']), true),
         ));
     }
 

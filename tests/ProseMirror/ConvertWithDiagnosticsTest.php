@@ -80,6 +80,6 @@ final class ConvertWithDiagnosticsTest extends TestCase
         $result = $bridge->convertWithDiagnostics($doc);
         self::assertSame($source, $result->source);
         self::assertSame([], $result->diagnostics);
-        self::assertNotSame([], Carve::writeWithDiagnostics(Opts::doc($bridge->toTree($doc)))->diagnostics);
+        self::assertNotSame([], Carve::writeWithDiagnostics(Opts::doc($bridge->savedTree($doc)['tree']))->diagnostics);
     }
 }

@@ -107,7 +107,7 @@ final class MappingTest extends TestCase
         $this->assertStringNotContainsString('"type":"textStyle"', $json);
         $this->assertStringNotContainsString('"type":"placeholderToken"', $json);
         $this->assertStringNotContainsString('"type":"poll"', $json);
-        $back = (new ProseMirrorToCarve(mapping: self::MAPPING))->toTree($json);
+        $back = (new ProseMirrorToCarve(mapping: self::MAPPING))->savedTree($json)['tree'];
         $this->assertTrue(TreeEquality::equal(self::arrays(Kit::decode(Carve::encodeTree(Carve::parse($source)))), self::arrays($back)));
     }
 
@@ -136,7 +136,7 @@ final class MappingTest extends TestCase
             $mapping = ['nodes' => ['poll' => ['as' => 'div', 'class' => 'poll', 'attributes' => ['question'], 'carve' => (bool)$carve]]];
             $doc = (new ProseMirrorRenderer(mapping: $mapping))->renderSource($source);
             $this->assertSame($carve ? ['$index' => 0] : null, $doc['content'][0]['attrs']['carve'] ?? null);
-            $this->assertSame($origins, (new ProseMirrorToCarve(mapping: $mapping))->toTreeWithOrigins($doc)['origins']);
+            $this->assertSame($origins, (new ProseMirrorToCarve(mapping: $mapping))->savedTree($doc)['origins']);
         }
     }
 

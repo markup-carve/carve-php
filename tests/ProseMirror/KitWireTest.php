@@ -70,7 +70,7 @@ final class KitWireTest extends TestCase
     #[DataProvider('loaded')]
     public function testALoadedDocumentSavesAsTheKitSavesIt(array $case): void
     {
-        $tree = (new ProseMirrorToCarve())->toTree($case['pm']);
+        $tree = (new ProseMirrorToCarve())->savedTree($case['pm'])['tree'];
 
         $this->assertSame(Kit::encode($case['back']), Kit::encode($tree));
         $this->assertTrue(TreeEquality::equal(self::arrays($case['tree']), self::arrays($tree)));
@@ -82,7 +82,7 @@ final class KitWireTest extends TestCase
     #[DataProvider('edited')]
     public function testAnEditorDocumentSavesAsTheKitSavesIt(array $case): void
     {
-        $this->assertSame(Kit::encode($case['tree']), Kit::encode((new ProseMirrorToCarve())->toTree($case['pm'])));
+        $this->assertSame(Kit::encode($case['tree']), Kit::encode((new ProseMirrorToCarve())->savedTree($case['pm'])['tree']));
     }
 
     /**
@@ -104,7 +104,7 @@ final class KitWireTest extends TestCase
     #[DataProvider('mapped')]
     public function testAMappedDocumentSavesAsTheKitSavesIt(array $case): void
     {
-        $result = (new ProseMirrorToCarve(mapping: $case['mapping']))->toTreeWithOrigins($case['doc']);
+        $result = (new ProseMirrorToCarve(mapping: $case['mapping']))->savedTree($case['doc']);
 
         $this->assertSame(Kit::encode($case['saved']), Kit::encode($result['tree']));
         $this->assertSame(Kit::encode($case['pointers']), Kit::encode($result['pointers']));
