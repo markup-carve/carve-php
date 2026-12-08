@@ -5,7 +5,6 @@ syntax-blocks-14
 syntax-blocks-77
 writer-23
 writer-1
-CC-756
 CC-923
 CC-1019
 CC-1166
