@@ -887,7 +887,11 @@ final class InlineCarriers
     private function resolved(array $out, string $key, string $field): array
     {
         if (isset($out[$field])) {
-            $out[$field] = J::str($this->context->definitions[$key], 'href');
+            $definition = $this->context->definitions[$key];
+            $out[$field] = J::str($definition, 'href');
+            if ($this->context->referenceTooltips && isset($definition['tooltip'])) {
+                $out['tooltip'] = $definition['tooltip'];
+            }
         }
 
         return $out;

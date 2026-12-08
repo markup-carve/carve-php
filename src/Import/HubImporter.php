@@ -181,6 +181,7 @@ final class HubImporter
             djotImageAlt: $sink->djotAltCarrier,
             sourceForms: true,
             sourceText: $input,
+            referenceTooltips: $format !== ImportFormat::Djot,
             assess: $sink->assessments === [] ? null : static function (
                 string $document,
                 array $diagnostics,
