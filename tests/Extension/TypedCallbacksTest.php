@@ -33,6 +33,7 @@ use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClassConstant;
+use RuntimeException;
 
 /**
  * Host callbacks receive readonly nodes (decision D3): renderers, transforms, exporters, document transforms and the
@@ -376,6 +377,40 @@ final class TypedCallbacksTest extends TestCase
         self::assertCount(1, $result->diagnostics);
         self::assertSame($calls, $typed);
         self::assertSame(['transform' => 1, 'render' => 1, 'mention' => $social ? 1 : 0], $typed);
+    }
+
+    public function testAFailingRendererIsReportedWithoutAnotherCall(): void
+    {
+        $calls = ['transform' => 0, 'render' => 0];
+        $definition = new ExtensionDefinition(
+            'shop.product',
+            '1',
+            matcher: ['form' => 'inline', 'name' => 'product'],
+            transform: static function (Claim $claim) use (&$calls): InlineExtension {
+                $calls['transform']++;
+
+                return new InlineExtension(children: [], name: 'shop.product', version: '1', fallback: $claim->fallbackInlines());
+            },
+            renderer: static function (InlineExtension $node, RenderHost $host) use (&$calls): string {
+                $calls['render']++;
+
+                throw new RuntimeException('boom');
+            },
+        );
+        $options = new Options(extensions: [$definition]);
+        $result = Carve::renderWithDiagnostics("- a :product[x]\n", $options);
+        $typed = $calls;
+        $calls = ['transform' => 0, 'render' => 0];
+        $engine = Engine::renderWithDiagnostics("- a :product[x]\n", $options);
+
+        self::assertSame(['transform' => 1, 'render' => 1], $typed);
+        self::assertSame($calls, $typed);
+        self::assertSame($engine->html, $result->html);
+        self::assertSame(
+            array_map(static fn ($d): array => $d->toArray(), $engine->diagnostics),
+            array_map(static fn ($d): array => $d->toArray(), $result->diagnostics),
+        );
+        self::assertSame('extension-renderer-failed', $result->diagnostics[0]->code);
     }
 
     /**

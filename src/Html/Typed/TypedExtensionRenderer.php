@@ -166,8 +166,8 @@ final class TypedExtensionRenderer
     }
 
     /**
-     * The HTML of the registered renderer, or null for the fallback. A loss the render would report takes the engine
-     * path, which places it.
+     * The HTML of the registered renderer, or null for the fallback, reported as a loss as the engine reports it: the
+     * engine path would call the host code again (carve-php#6860).
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
@@ -175,15 +175,28 @@ final class TypedExtensionRenderer
     {
         $renderer = $this->view->renderer($node);
         if ($renderer === null) {
-            return $this->log->tracking ? throw new UnsupportedNode() : null;
+            if ($this->log->tracking && $captioned) {
+                throw new UnsupportedNode();
+            }
+            if ($this->log->tracking) {
+                $this->log->loss('extension-fallback-rendered', 'warning', ['name' => $node->name], $node->pos?->file, at: $node);
+            }
+
+            return null;
         }
         try {
             // C2-X-034: trusted host code; its HTML is written unchanged.
             return $renderer->render($node, $this->host($depth, $captioned));
         } catch (UnsupportedNode $refused) {
             throw $refused;
-        } catch (Throwable) {
-            return $this->log->tracking ? throw new UnsupportedNode() : null;
+        } catch (Throwable $error) {
+            if ($this->log->tracking) {
+                $this->log->loss('extension-renderer-failed', 'warning', ['name' => $node->name], $node->pos?->file, at: $node);
+                $this->log->lastMessage('the extension ' . $node->name . ' renderer failed: ' . $error->getMessage()
+                    . '; its fallback is written unresolved');
+            }
+
+            return null;
         }
     }
 
