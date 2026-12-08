@@ -27,6 +27,7 @@ final class TreeGateTest extends TestCase
      */
     private const SCHEMA_REASONS = [
         TreeErrorReason::InvalidEnvelope,
+        TreeErrorReason::InvalidExtension,
         TreeErrorReason::InvalidValue,
         TreeErrorReason::MisplacedNode,
         TreeErrorReason::NotATree,
