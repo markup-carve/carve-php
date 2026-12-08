@@ -15,6 +15,14 @@ final class DjotReferenceDefinitionPortsTest extends TestCase
     {
         $source = Carve::importDocument("[t][u]{DATA-CARVE-REF=evil}\n", ...Opts::import(['from' => 'djot']))->source;
         $this->assertSame("[t][u]\n", $source);
+
+        foreach ([
+            "[t][u]{data-carve-ref=evil DATA-CARVE-REF=bad}\n",
+            "[t][u]{DATA-CARVE-REF=bad data-carve-ref=evil}\n",
+        ] as $input) {
+            $source = Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source;
+            $this->assertSame("[t][u]\n", $source);
+        }
     }
 
     public function testHeadingReferenceUsesTheFirstDuplicateId(): void
