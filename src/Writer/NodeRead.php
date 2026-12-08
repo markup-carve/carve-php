@@ -137,7 +137,7 @@ final class NodeRead
     {
         $value = $node instanceof Node ? $node->form ?? null : $node['form'] ?? null;
 
-        return is_string($value) ? $value : null;
+        return $value instanceof BackedEnum ? (string)$value->value : (is_string($value) ? $value : null);
     }
 
     /**

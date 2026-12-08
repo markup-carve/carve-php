@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use BackedEnum;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node;
@@ -29,7 +30,7 @@ trait NodeReadInline
     {
         $value = $node instanceof Node ? $node->{$field} ?? null : $node[$field] ?? null;
 
-        return is_string($value) ? $value : '';
+        return $value instanceof BackedEnum ? (string)$value->value : (is_string($value) ? $value : '');
     }
 
     /**
@@ -125,6 +126,7 @@ trait NodeReadInline
             if ($key === $skip || $value === null) {
                 continue;
             }
+            $value = $value instanceof BackedEnum ? $value->value : $value;
             if (
                 is_string($value) ? str_contains($value, $mark)
                 : ($value instanceof Node ? $this->textHolds($value, $mark) : is_array($value) && $this->listHolds($value, $mark))
@@ -143,6 +145,7 @@ trait NodeReadInline
     private function listHolds(array $list, string $mark): bool
     {
         foreach ($list as $item) {
+            $item = $item instanceof BackedEnum ? $item->value : $item;
             if (
                 is_string($item) ? str_contains($item, $mark)
                 : ($item instanceof Node ? $this->textHolds($item, $mark) : is_array($item) && $this->listHolds($item, $mark))

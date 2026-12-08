@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use BackedEnum;
 use MarkupCarve\Carve\Ast\Generated\TableColumn;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -38,7 +39,7 @@ trait NodeReadTables
     {
         $value = $cell instanceof Node ? $cell->span ?? null : $cell['span'] ?? null;
 
-        return is_string($value) ? $value : null;
+        return $value instanceof BackedEnum ? (string)$value->value : (is_string($value) ? $value : null);
     }
 
     /**
@@ -70,7 +71,7 @@ trait NodeReadTables
     {
         $value = $node instanceof Node ? $node->align ?? null : $node['align'] ?? null;
 
-        return is_string($value) ? $value : null;
+        return $value instanceof BackedEnum ? (string)$value->value : (is_string($value) ? $value : null);
     }
 
     /**
@@ -82,7 +83,7 @@ trait NodeReadTables
     {
         $value = $node instanceof Node ? $node->valign ?? null : $node['valign'] ?? null;
 
-        return is_string($value) ? $value : null;
+        return $value instanceof BackedEnum ? (string)$value->value : (is_string($value) ? $value : null);
     }
 
     /**
