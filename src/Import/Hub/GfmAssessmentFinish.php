@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Confidence;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -117,18 +118,21 @@ final class GfmAssessmentFinish
     /**
      * @param array<array{type: string, line: int, parent: int|null, denied?: bool, url?: string|null}> $entries
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
-     * @param string $document The imported tree as JSON.
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $document The imported tree.
+     * @param string $json The imported tree as JSON, for the pointers of writer losses.
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public function finish(array $entries, array $diagnostics, string $document): array
+    public function finish(array $entries, array $diagnostics, Document $document, string $json): array
     {
         if ($entries === []) {
             return [];
         }
         $types = array_count_values(array_column($entries, 'type'));
         $direct = array_diff_key($types, self::DIRECT) === [];
-        $degraded = $diagnostics !== [] || !$direct ? $this->degraded($entries, $types, $diagnostics, $document, $direct) : [];
+        $degraded = $diagnostics !== [] || !$direct
+            ? $this->degraded($entries, $types, $diagnostics, new GfmCensus($document, $json), $direct)
+            : [];
         $templates = [];
         $out = [];
         foreach ($entries as $index => $entry) {
@@ -183,15 +187,14 @@ final class GfmAssessmentFinish
      * @param array<array{type: string, line: int, parent: int|null, url?: string|null}> $entries
      * @param array<string, int> $types How many entries each type has.
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
-     * @param string $document
+     * @param \MarkupCarve\Carve\Import\Hub\GfmCensus $census
      * @param bool $direct
      *
      * @return array<int, string>
      */
-    private function degraded(array $entries, array $types, array $diagnostics, string $document, bool $direct): array
+    private function degraded(array $entries, array $types, array $diagnostics, GfmCensus $census, bool $direct): array
     {
         [$flagged, $other, $denied] = $this->findings($diagnostics);
-        $census = new GfmCensus($document);
         $context = [
             'flagged' => $flagged,
             'other' => $other,

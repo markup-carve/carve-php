@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import;
 
 use Error;
 use Exception;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Generated\Option\Adapter;
@@ -185,7 +186,8 @@ final class HubImporter
                 sourceText: $input,
                 referenceTooltips: $format !== ImportFormat::Djot,
                 assess: $sink->assessments === [] ? null : static function (
-                    string $document,
+                    Document $document,
+                    string $json,
                     array $diagnostics,
                 ) use (
                     &$fixups,
@@ -197,6 +199,7 @@ final class HubImporter
                         $sink->assessments,
                         array_merge(self::withoutHtmlRanges($diagnostics, $format), $fixups),
                         $document,
+                        $json,
                     );
                 },
             );
