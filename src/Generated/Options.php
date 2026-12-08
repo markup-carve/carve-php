@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Generated;
 
 use Closure;
 use InvalidArgumentException;
+use MarkupCarve\Carve\Extension\CitationMode;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
@@ -380,10 +381,10 @@ final readonly class Options extends OptionSelection
     {
         $renderer = $this->renderers->byName[Citations::CITE] ?? null;
         if ($name === Name::Citations && $renderer instanceof StandardRenderer) {
-            return Citations::standardDefinitions($renderer->mode ?? Citations::MODES[0]);
+            return Citations::standardDefinitions(CitationMode::tryFrom($renderer->mode ?? '') ?? CitationMode::Numbered);
         }
         try {
-            return $name->create();
+            return [$name->create()];
         } catch (InvalidArgumentException $e) {
             throw new OptionError('option extensions: ' . $e->getMessage(), path: '/extensions');
         }

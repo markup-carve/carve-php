@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveEngine;
 use MarkupCarve\Carve\CarveException;
 use MarkupCarve\Carve\Extension\Tabs;
+use MarkupCarve\Carve\Extension\TabsMode;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Generated\Option\Includes;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
@@ -93,7 +94,10 @@ $registry = Carve::writers()->register(new class implements OutputWriter {
 });
 check(Carve::writeTo('stub', $decoded, null, $registry) === 'document', 'writers, writeTo');
 check(str_contains(
-    Carve::render(":::: tabs\n::: tab \"A\"\nx\n:::\n::::\n", new Options(extensions: Tabs::extensions(true))),
+    Carve::render(
+        ":::: tabs\n::: tab \"A\"\nx\n:::\n::::\n",
+        new Options(extensions: [Tabs::bundle(TabsMode::Css)]),
+    ),
     'type="radio"',
 ), 'extensions');
 try {

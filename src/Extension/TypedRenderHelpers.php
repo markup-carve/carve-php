@@ -97,7 +97,10 @@ final class TypedRenderHelpers implements HostServices
         try {
             foreach (['withChildren' => [], 'withFallback' => [], 'withSlots' => null] as $method => $empty) {
                 if (method_exists($node, $method)) {
-                    $node = $node->{$method}($empty);
+                    $copy = $node->{$method}($empty);
+                    if ($copy instanceof TypedNode) {
+                        $node = $copy;
+                    }
                 }
             }
         } catch (Throwable) {
