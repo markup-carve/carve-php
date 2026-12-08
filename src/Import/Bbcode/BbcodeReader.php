@@ -306,8 +306,7 @@ final class BbcodeReader
             Severity::Warning,
             Channel::RenderLoss,
             'BBCode [' . $tag->name . '] inside an inline tag is flattened; its text is kept',
-            startOffset: $offsets->original($tag->start),
-            endOffset: $offsets->original($tag->start + strlen($whole)),
+            range: (new OffsetRange())($offsets->original($tag->start), $offsets->original($tag->start + strlen($whole))),
             foreignType: 'bbcode:' . $tag->name,
         );
     }
