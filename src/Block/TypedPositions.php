@@ -25,6 +25,13 @@ final class TypedPositions
      */
     private const STEPS = 4;
 
+    /**
+     * Bytes `scan()` reads past the line it was asked for.
+     *
+     * @var int
+     */
+    private const SCAN_AHEAD = 4096;
+
     private ?TreeEncoder $encoder = null;
 
     private bool $ascii;
@@ -171,19 +178,26 @@ final class TypedPositions
     }
 
     /**
-     * Finds the start of the line after `$line`, the last line found so far.
+     * Finds the line starts after `$line`, the last line found so far, a few KiB ahead in one loop; returns the start of
+     * the line after `$line`. Only as far as asked, so a position early in a large included file stays cheap.
      */
     private function scan(int $line): int
     {
-        $feed = strpos($this->source, "\n", $this->lineStarts[$line]);
-        if ($feed === false) {
-            $this->allLines = true;
+        $source = $this->source;
+        $at = $this->lineStarts[$line];
+        $until = $at + self::SCAN_AHEAD;
+        do {
+            $feed = strpos($source, "\n", $at);
+            if ($feed === false) {
+                $this->allLines = true;
 
-            return PHP_INT_MAX;
-        }
-        $this->lineStarts[$line + 1] = $feed + 1;
-        $this->lastStart = $line + 1;
+                break;
+            }
+            $at = $feed + 1;
+            $this->lineStarts[] = $at;
+        } while ($at <= $until);
+        $this->lastStart = count($this->lineStarts) - 1;
 
-        return $feed + 1;
+        return $this->lineStarts[$line + 1] ?? PHP_INT_MAX;
     }
 }
