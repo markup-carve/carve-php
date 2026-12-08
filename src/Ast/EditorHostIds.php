@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Json\PatchOp;
 use MarkupCarve\Carve\Json\PatchOperation;
+use MarkupCarve\Carve\Json\PatchValue;
 
 /**
  * Carries host node ids (C2-A-227) from the previous tree to the nodes the session matched in the next one.
@@ -123,7 +124,7 @@ final class EditorHostIds
         }
         $operations = [];
         foreach ($this->hosts as $path => $host) {
-            $operations[] = new PatchOperation(PatchOp::Add, $path . '/id', $host);
+            $operations[] = new PatchOperation(PatchOp::Add, $path . '/id', new PatchValue(json_encode($host, JSON_THROW_ON_ERROR)));
         }
 
         return Carve::applyPatch(

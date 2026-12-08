@@ -25,23 +25,19 @@ final class PatchOperationCheck
             return 'op';
         }
         $path = $operation['path'] ?? null;
-        if (!is_string($path) || !$this->isPointer($path)) {
+        if (!is_string($path) || !(new PatchEntryReader())->isPointer($path)) {
             return 'path';
         }
         $from = $operation['from'] ?? null;
 
         return match ($operation['op'] ?? null) {
-            'add', 'replace', 'test' => array_key_exists('value', $operation) && json_encode($operation['value']) !== false
+            'add', 'replace', 'test' => array_key_exists('value', $operation)
+                && json_encode($operation['value'], 0, PatchValue::DEPTH) !== false
                 && $this->isPlainJson($operation['value']) ? null : 'value',
             'remove' => null,
-            'move', 'copy' => is_string($from) && $this->isPointer($from) ? null : 'from',
+            'move', 'copy' => is_string($from) && (new PatchEntryReader())->isPointer($from) ? null : 'from',
             default => 'op',
         };
-    }
-
-    private function isPointer(string $pointer): bool
-    {
-        return ($pointer === '' || $pointer[0] === '/') && preg_match('/~(?![01])/', $pointer) !== 1;
     }
 
     /**

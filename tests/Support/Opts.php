@@ -30,6 +30,9 @@ use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResolver;
 use MarkupCarve\Carve\Include\IncludeResponse;
 use MarkupCarve\Carve\Include\ResolverBridge;
+use MarkupCarve\Carve\Json\AnnotationRanges;
+use MarkupCarve\Carve\Json\AnnotationRangesReader;
+use MarkupCarve\Carve\Json\PatchOperationReader;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options as EngineOptions;
 use MarkupCarve\Carve\Preservation\TablePreservationOptions;
@@ -156,15 +159,30 @@ final class Opts
      *
      * @param array<string, mixed>|null $map
      *
-     * @return array{0: \MarkupCarve\Carve\Generated\Options|null, 1: array<mixed>|null}
+     * @return array{0: \MarkupCarve\Carve\Generated\Options|null, 1: \MarkupCarve\Carve\Json\AnnotationRanges|null}
      */
     public static function tree(?array $map): array
     {
         $map ??= [];
         $annotations = $map['annotations'] ?? null;
         unset($map['annotations']);
+        if (is_array($annotations)) {
+            $annotations = (new AnnotationRangesReader())->fromJson(json_encode($annotations, JSON_THROW_ON_ERROR));
+        }
 
-        return [self::of($map), is_array($annotations) ? $annotations : null];
+        return [self::of($map), $annotations instanceof AnnotationRanges ? $annotations : null];
+    }
+
+    /**
+     * Operations written as PHP arrays, read as a stored patch is.
+     *
+     * @param array<mixed> $operations
+     *
+     * @return array<\MarkupCarve\Carve\Json\PatchOperation>
+     */
+    public static function operations(array $operations): array
+    {
+        return (new PatchOperationReader())->fromJson(json_encode($operations, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
     }
 
     /**

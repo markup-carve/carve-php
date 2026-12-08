@@ -261,11 +261,11 @@ is now a readonly `Document`, or a readonly `Ast\Node` where 0.2.0 took any node
 | `importDocument(string, array)` | `importDocument(string, ?Options, ?PhpImport)` |
 | `includeDependencies(Node\|string, array)` | `includeDependencies(Document\|string, ?Options)` |
 | `encodeTree(Node)`, `encodeEnvelope(Node)` | `encodeTree(Document)`, `encodeEnvelope(Document)`; same JSON |
-| `decodeTree(string, array): Node` | `decodeTree(string, ?Options, ?array $annotations): Document`; only `extensions` is read, the annotation-range sidecar is its own argument |
-| `validateTree(Node\|array, array): void` | `validateTree(Document\|string, ?Options, ?array $annotations): void`; a string is the tree's JSON |
+| `decodeTree(string, array): Node` | `decodeTree(string, ?Options, ?AnnotationRanges $annotations): Document`; only `extensions` is read, the annotation-range sidecar is its own argument, read with `Json\AnnotationRangesReader::fromJson()` |
+| `validateTree(Node\|array, array): void` | `validateTree(Document\|string, ?Options, ?AnnotationRanges $annotations): void`; a string is the tree's JSON |
 | `validateLayout(string, ?array $tree)` | `validateLayout(string, ?Document $tree): Layout\Layout` |
-| `applyPatch(Node, array $patch, array $options)` with `fingerprint` in the options | `applyPatch(Document, array $patch, ?string $fingerprint, ?Options): Document` |
-| `diffTree(Node, Node)`, `treeFingerprint(Node)` | `diffTree(Document, Document)`, a list of `Json\PatchOperation` (`json_encode()` gives the RFC 6902 entry; `applyPatch()` takes them), `treeFingerprint(Document)` |
+| `applyPatch(Node, array $patch, array $options)` with `fingerprint` in the options | `applyPatch(Document, array $patch, ?string $fingerprint, ?Options): Document`; `$patch` holds `Json\PatchOperation` objects only, a stored patch reads in with `PatchOperationReader::fromJson()` |
+| `diffTree(Node, Node)`, `treeFingerprint(Node)` | `diffTree(Document, Document)`, a list of `Json\PatchOperation` whose `value` is a `Json\PatchValue` (`json_encode()` gives the RFC 6902 entry; `applyPatch()` takes them), `treeFingerprint(Document)` |
 | `migrateTree(array\|string $tree, array $options)` | `migrateTree(string $json, ?string $source)`, a `Json\MigrationResult` with `document`, `layout`, `diagnostics` (`Diagnostic` objects) and `envelope` |
 | `headingId(string, array $options)` | `headingId(string, HeadingIds $mode = HeadingIds::KeepCase)` |
 | `positionOf(string, mixed $offset)` | `positionOf(string, int $offset)`, a `SourcePosition` with `line` and `column` |

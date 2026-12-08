@@ -4984,7 +4984,7 @@
             "static createEditorSession(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Ast\\Generated\\Document $priorTree = NULL): MarkupCarve\\Carve\\Ast\\EditorSession",
             "static createReversibleTreePatch(MarkupCarve\\Carve\\Ast\\Generated\\Document $before, MarkupCarve\\Carve\\Ast\\Generated\\Document $after, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\ReversiblePatch\\ReversibleTreePatch",
             "static createSourcePatch(MarkupCarve\\Carve\\SourcePatch\\SourceSnapshot $snapshot, MarkupCarve\\Carve\\Ast\\Generated\\Document $targetTree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\SourcePatch\\SourcePatchResult",
-            "static decodeTree(string $json, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?array $annotations = NULL): MarkupCarve\\Carve\\Ast\\Generated\\Document",
+            "static decodeTree(string $json, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Json\\AnnotationRanges $annotations = NULL): MarkupCarve\\Carve\\Ast\\Generated\\Document",
             "static diffTree(MarkupCarve\\Carve\\Ast\\Generated\\Document $a, MarkupCarve\\Carve\\Ast\\Generated\\Document $b): array",
             "static encodeEnvelope(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree): string",
             "static encodeTree(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree): string",
@@ -5018,7 +5018,7 @@
             "static treeFingerprint(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree): string",
             "static tryRenderHtmlStreaming(string $source, Closure $sink, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\StreamOutcome",
             "static validateLayout(string $json, ?MarkupCarve\\Carve\\Ast\\Generated\\Document $tree = NULL): MarkupCarve\\Carve\\Layout\\Layout",
-            "static validateTree(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $tree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?array $annotations = NULL): void",
+            "static validateTree(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $tree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Json\\AnnotationRanges $annotations = NULL): void",
             "static version(): ?string",
             "static write(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Layout\\Layout $layout = NULL): string",
             "static writeTo(string $target, MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Output\\WriterRegistry $registry = NULL): string",
@@ -6742,6 +6742,88 @@
         "methods": [],
         "properties": []
     },
+    "MarkupCarve\\Carve\\Json\\AnnotationEndpoint": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [
+            "JsonSerializable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $path, int $offset)",
+            "jsonSerialize(): array"
+        ],
+        "properties": [
+            "readonly int $offset",
+            "readonly string $path"
+        ]
+    },
+    "MarkupCarve\\Carve\\Json\\AnnotationRange": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [
+            "JsonSerializable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $id, MarkupCarve\\Carve\\Json\\AnnotationEndpoint $start, MarkupCarve\\Carve\\Json\\AnnotationEndpoint $end, ?array $data = NULL)",
+            "jsonSerialize(): array"
+        ],
+        "properties": [
+            "readonly ?array $data",
+            "readonly MarkupCarve\\Carve\\Json\\AnnotationEndpoint $end",
+            "readonly MarkupCarve\\Carve\\Json\\AnnotationEndpoint $start",
+            "readonly string $id"
+        ]
+    },
+    "MarkupCarve\\Carve\\Json\\AnnotationRanges": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [
+            "JsonSerializable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(array $ranges)",
+            "jsonSerialize(): array"
+        ],
+        "properties": [
+            "readonly array $ranges"
+        ]
+    },
+    "MarkupCarve\\Carve\\Json\\AnnotationRangesReader": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "fromJson(string $json): MarkupCarve\\Carve\\Json\\AnnotationRanges"
+        ],
+        "properties": []
+    },
     "MarkupCarve\\Carve\\Json\\MigrationResult": {
         "kind": "class",
         "modifiers": [
@@ -6829,15 +6911,51 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(MarkupCarve\\Carve\\Json\\PatchOp $op, string $path, stdClass|array|string|int|float|bool|null $value = NULL, ?string $from = NULL)",
+            "__construct(MarkupCarve\\Carve\\Json\\PatchOp $op, string $path, ?MarkupCarve\\Carve\\Json\\PatchValue $value = NULL, ?string $from = NULL)",
             "jsonSerialize(): array",
             "toArray(): array"
         ],
         "properties": [
+            "readonly ?MarkupCarve\\Carve\\Json\\PatchValue $value",
             "readonly ?string $from",
             "readonly MarkupCarve\\Carve\\Json\\PatchOp $op",
-            "readonly stdClass|array|string|int|float|bool|null $value",
             "readonly string $path"
+        ]
+    },
+    "MarkupCarve\\Carve\\Json\\PatchOperationReader": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "fromJson(string $json): array",
+            "operationFromJson(string $json): MarkupCarve\\Carve\\Json\\PatchOperation"
+        ],
+        "properties": []
+    },
+    "MarkupCarve\\Carve\\Json\\PatchValue": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [
+            "const DEPTH = 100000"
+        ],
+        "methods": [
+            "__construct(string $json)"
+        ],
+        "properties": [
+            "readonly string $json"
         ]
     },
     "MarkupCarve\\Carve\\Json\\TreeError": {

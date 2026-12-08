@@ -76,7 +76,7 @@ final class Candidate17TreeCallsTest extends TestCase
         try {
             $after = Carve::applyPatch(
                 $tree($source),
-                $case['patch'],
+                Opts::operations($case['patch']),
                 ...Opts::patch($fingerprint === null ? [] : ['fingerprint' => $fingerprint]),
             );
         } catch (PatchError $error) {

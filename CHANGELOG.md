@@ -12,6 +12,7 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 ### Breaking
 
 - `carve import` no longer refuses a file for a `field-unspellable` or `structure-unspellable` loss: it writes the nearest source, reports the loss on standard error and exits 0. Only a `writer-refused` loss still fails without `--strict-losses`; pipelines that relied on exit 1 pass `--strict-losses` (C2-T-034, markup-carve/carve#7524).
+- Tree patches and the annotation sidecar are typed (#6881). `Json\PatchOperation::$value` is a `Json\PatchValue` (the value's JSON text) instead of a decoded `stdClass` or array, and construction refuses an operation without the members RFC 6902 requires. `Carve::applyPatch()` and `ReversibleTreePatch` take only `PatchOperation` objects; read a stored patch with `PatchOperationReader::fromJson()` or one entry with `PatchOperationReader::operationFromJson()`. `Carve::decodeTree()` and `Carve::validateTree()` take the sidecar as a `Json\AnnotationRanges` record; read stored JSON with `AnnotationRangesReader::fromJson()`. `Carve::tryRenderHtmlStreaming()` takes a `Closure` sink. Migration: wrap a stored patch in `(new PatchOperationReader())->fromJson($json)`, build values with `new PatchValue(json_encode('text'))` or `new PatchValue('{"type":"text","value":"a"}')`, and replace `annotations: $array` with `annotations: (new AnnotationRangesReader())->fromJson($json)`.
 
 ### Fixes
 

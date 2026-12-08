@@ -29,6 +29,7 @@ use MarkupCarve\Carve\Include\RegionMode;
 use MarkupCarve\Carve\Include\Selection;
 use MarkupCarve\Carve\Include\TypedDependencies;
 use MarkupCarve\Carve\Include\TypedIncludeFallback;
+use MarkupCarve\Carve\Json\AnnotationRanges;
 use MarkupCarve\Carve\Json\Envelope;
 use MarkupCarve\Carve\Json\MigrationResult;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -440,7 +441,7 @@ final class Carve
 
     /**
      * The JSON Patch (RFC 6902) that turns the encoded tree `$a` into the encoded tree `$b`, with RFC 6901 paths.
-     * Object values are `stdClass`, as `json_decode()` gives them.
+     * `json_encode()` of the list gives the patch; `PatchOperationReader::fromJson()` reads it back.
      *
      * @return array<\MarkupCarve\Carve\Json\PatchOperation>
      */
@@ -453,8 +454,8 @@ final class Carve
      * Applies a JSON Patch to the encoded tree and decodes the result; `$tree` is not changed.
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
-     * @param array<\MarkupCarve\Carve\Json\PatchOperation|array<string, mixed>|\stdClass> $patch The operations, as
-     *   `PatchOperation` objects, arrays or `stdClass` objects.
+     * @param array<\MarkupCarve\Carve\Json\PatchOperation> $patch A stored patch reads in with
+     *   `PatchOperationReader::fromJson()`.
      * @param string|null $fingerprint The `treeFingerprint` of the tree the patch was made against.
      * @param \MarkupCarve\Carve\Generated\Options|null $options `extensions`, as for `decodeTree()`.
      */
@@ -599,9 +600,9 @@ final class Carve
      *
      * @param string $json
      * @param \MarkupCarve\Carve\Generated\Options|null $options `extensions`.
-     * @param array<mixed>|null $annotations The annotation-range sidecar (C2-T-005).
+     * @param \MarkupCarve\Carve\Json\AnnotationRanges|null $annotations The annotation-range sidecar (C2-T-005).
      */
-    public static function decodeTree(string $json, ?TypedOptions $options = null, ?array $annotations = null): Document
+    public static function decodeTree(string $json, ?TypedOptions $options = null, ?AnnotationRanges $annotations = null): Document
     {
         return TreeReader::document($json, Engine::readerOptions(self::treeOptions($options, $annotations)));
     }
@@ -624,9 +625,9 @@ final class Carve
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document|string $tree
      * @param \MarkupCarve\Carve\Generated\Options|null $options `extensions`.
-     * @param array<mixed>|null $annotations The annotation-range sidecar (C2-T-005).
+     * @param \MarkupCarve\Carve\Json\AnnotationRanges|null $annotations The annotation-range sidecar (C2-T-005).
      */
-    public static function validateTree(Document|string $tree, ?TypedOptions $options = null, ?array $annotations = null): void
+    public static function validateTree(Document|string $tree, ?TypedOptions $options = null, ?AnnotationRanges $annotations = null): void
     {
         if (is_string($tree)) {
             TreeReader::check($tree, Engine::readerOptions(self::treeOptions($options, $annotations)));
@@ -751,11 +752,11 @@ final class Carve
 
     /**
      * @param \MarkupCarve\Carve\Generated\Options|null $options
-     * @param array<mixed>|null $annotations
+     * @param \MarkupCarve\Carve\Json\AnnotationRanges|null $annotations
      *
      * @return array<string, mixed>
      */
-    private static function treeOptions(?TypedOptions $options, ?array $annotations): array
+    private static function treeOptions(?TypedOptions $options, ?AnnotationRanges $annotations): array
     {
         $options?->assertFor(['tree']);
         $out = $options === null || $options->extensions === [] ? [] : ['extensions' => $options->extensions];

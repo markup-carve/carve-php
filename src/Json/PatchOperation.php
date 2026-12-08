@@ -5,29 +5,45 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use JsonSerializable;
-use stdClass;
 
 /**
- * One JSON Patch operation (RFC 6902) over the encoded tree, addressed with an RFC 6901 pointer. `value` is a JSON
- * value as `json_decode()` gives it without `$associative` (an object is a `stdClass`); it is set for `add`,
- * `replace` and `test`. `from` is set for `move` and `copy`. `json_encode()` gives the RFC 6902 entry.
+ * One JSON Patch operation (RFC 6902) over the encoded tree, addressed with an RFC 6901 pointer. `value` is set for
+ * `add`, `replace` and `test`, `from` for `move` and `copy`; construction refuses any other shape. `json_encode()`
+ * gives the RFC 6902 entry; `PatchOperationReader` reads stored ones.
  *
  * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  */
 final readonly class PatchOperation implements JsonSerializable
 {
     /**
-     * @param \MarkupCarve\Carve\Json\PatchOp $op
-     * @param string $path
-     * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $value
-     * @param string|null $from
+     * @throws \MarkupCarve\Carve\Json\PatchError With a path relative to the operation.
      */
     public function __construct(
         public PatchOp $op,
         public string $path,
-        public stdClass|array|string|float|int|bool|null $value = null,
+        public ?PatchValue $value = null,
         public ?string $from = null,
     ) {
+        if (!$this->isPointer($path)) {
+            throw new PatchError('/path', 'not a JSON pointer');
+        }
+        $needsValue = $op === PatchOp::Add || $op === PatchOp::Replace || $op === PatchOp::Test;
+        if ($needsValue !== ($value !== null)) {
+            throw new PatchError('/value', $needsValue ? 'missing' : 'not allowed for ' . $op->value);
+        }
+        $needsFrom = $op === PatchOp::Move || $op === PatchOp::Copy;
+        if ($needsFrom ? $from === null || !$this->isPointer($from) : $from !== null) {
+            throw new PatchError('/from', $needsFrom ? 'not a JSON pointer' : 'not allowed for ' . $op->value);
+        }
+    }
+
+    /**
+     * `PatchEntryReader::isPointer()`, without a reader per operation: the diff builds one per changed value.
+     */
+    private function isPointer(string $pointer): bool
+    {
+        return ($pointer === '' || $pointer[0] === '/')
+            && (!str_contains($pointer, '~') || preg_match(PatchEntryReader::BAD_ESCAPE, $pointer) !== 1);
     }
 
     /**
@@ -40,8 +56,8 @@ final readonly class PatchOperation implements JsonSerializable
             $out['from'] = $this->from;
         }
         $out['path'] = $this->path;
-        if ($this->op === PatchOp::Add || $this->op === PatchOp::Replace || $this->op === PatchOp::Test) {
-            $out['value'] = $this->value;
+        if ($this->value !== null) {
+            $out['value'] = (new PatchEntryReader())->decoded($this->value);
         }
 
         return $out;

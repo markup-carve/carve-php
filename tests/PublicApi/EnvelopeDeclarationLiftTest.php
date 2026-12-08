@@ -51,7 +51,7 @@ final class EnvelopeDeclarationLiftTest extends TestCase
         Carve::validateTree(Opts::treeInput($tree), ...Opts::tree(['annotations' => $sidecar]));
         self::assertSame(self::LIFTED, Carve::encodeTree(Carve::decodeTree(Carve::encodeEnvelope($tree))));
         self::assertSame(self::LIFTED, Carve::encodeTree(Carve::decodeTree(Carve::encodeTree($tree))));
-        $patched = Carve::applyPatch($tree, [['op' => 'test', 'path' => '/astVersion', 'value' => '3.0']]);
+        $patched = Carve::applyPatch($tree, Opts::operations([['op' => 'test', 'path' => '/astVersion', 'value' => '3.0']]));
         self::assertSame(self::LIFTED, Carve::encodeTree($patched));
         $document = '"document":{"type":"document","astVersion":"3.0","extensions":[{"name":"x.note"';
         self::assertStringContainsString($document, Carve::encodeEnvelope($tree));

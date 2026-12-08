@@ -38,6 +38,10 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
 9. **Result records.** `positionOf()` returns a `SourcePosition`, `selectIncludeRegion()` takes a `RegionMode` and
    returns an `IncludeRegion` or null, `tableGrid()` returns `TableGridRow` objects, `migrateTree()` returns a
    `MigrationResult` and `diffTree()` returns `PatchOperation` objects. Read fields as properties instead of array keys.
+   A patch operation holds its value as a `PatchValue` (JSON text). `applyPatch()` and `ReversibleTreePatch` take
+   only `PatchOperation` objects: read a stored patch with `PatchOperationReader::fromJson()`. `decodeTree()` and
+   `validateTree()` take the annotation sidecar as `(new AnnotationRangesReader())->fromJson($json)`, and
+   `tryRenderHtmlStreaming()` takes a `Closure` sink.
 10. **Layout record.** `parseWithLayout()->layout` and `validateLayout()` give a `Layout\Layout` (`nodes` of
     `LayoutNode`, `encoding`, `source`, `lineEndings`, `bom`, with enums for the fixed values), and `write()`,
     `writeWithDiagnostics()`, `format()` and `formatWithDiagnostics()` take one instead of an array. Build a sidecar
