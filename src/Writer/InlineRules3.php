@@ -54,7 +54,7 @@ trait InlineRules3
     }
 
     /**
-     * @param array<int, Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param int $at
      *
      * @return bool
@@ -72,7 +72,7 @@ trait InlineRules3
      * Writes the node at `$at` of a list. C2-W-069: a text that ends in `{` before emphasis or strong reads the first
      * character of the form the node takes, so it is written again once the node comes out braced.
      *
-     * @param array<int, Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param int $at
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
@@ -136,7 +136,7 @@ trait InlineRules3
     /**
      * The text before a part that came out braced is written again with `{` behind it.
      *
-     * @param array<int, Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param string $path
      * @param int $at
      * @param string $out
@@ -174,7 +174,7 @@ trait InlineRules3
     /**
      * C2-I-114: the dots each node starts the spelling with, counting those of the nodes behind it when it is all dots.
      *
-     * @param array<int, Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      *
      * @return array<int, int>
      */
@@ -248,7 +248,7 @@ trait InlineRules3
     /**
      * Whether a text node follows the node at `$at` in `$nodes`, past braced comments.
      *
-     * @param array<int, Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param int $at
      */
     private function textFollows(array $nodes, int $at): bool
@@ -265,7 +265,7 @@ trait InlineRules3
     /**
      * The first character written behind the node at `$at` past braced comments, `$next` at the end of the list.
      *
-     * @param array<int, Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param int $at
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
@@ -287,7 +287,7 @@ trait InlineRules3
     /**
      * C2-W-093: the content of a node flattened as the leaf is, where a text of it holds a `/` or a `*`.
      *
-     * @param array<int, Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param string $path
      * @param int $next The first character written behind the content.
      *
@@ -344,7 +344,7 @@ trait InlineRules3
      * The leaf whose backtick plan the texts of `$nodes` read: these nodes, or inside a bracket the leaf around it,
      * whose verbatim nodes the bracketed text cannot plan without (C2-W-088).
      *
-     * @param array<int, Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      *
@@ -365,7 +365,7 @@ trait InlineRules3
     }
 
     /**
-     * @param array<int, Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      *
@@ -480,7 +480,7 @@ trait InlineRules3
      * The open texts (`openText()`) of `$nodes`, or null where one of them is a pair of `$mark`, whose bare spelling may
      * hold a closer of that mark (C2-I-057).
      *
-     * @param array<int, Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param string $mark
      */
     public static function laterOpenText(array $nodes, string $mark): ?string
@@ -564,7 +564,7 @@ trait InlineRules3
     /**
      * C2-W-112: code spans with nothing between them are written as one span; each span behind the first is reported.
      *
-     * @param array<int, Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param int $at
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c

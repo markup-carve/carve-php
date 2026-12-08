@@ -320,7 +320,7 @@ trait InlineRules6
     private function textsHold(array $nodes, string $mark): bool
     {
         foreach ($nodes as $node) {
-            if (is_array($node) && $this->read->is($node, NodeType::Text) && str_contains($this->read->value($node), $mark)) {
+            if (($node instanceof Node || is_array($node)) && $this->read->is($node, NodeType::Text) && str_contains($this->read->value($node), $mark)) {
                 return true;
             }
         }
@@ -379,12 +379,13 @@ trait InlineRules6
 
         // A smart punctuation node writes its source character directly beside the preceding text. Treat that
         // character as the flank of a trailing pair mark when choosing the form before the repair rounds.
-        $source = is_array($next) && $this->read->is($next, NodeType::SmartPunctuation) ? $this->read->source($next) : null;
+        $source = ($next instanceof Node || is_array($next)) && $this->read->is($next, NodeType::SmartPunctuation)
+            ? $this->read->source($next) : null;
         if ($source !== null) {
             return Chars::at($source, 0);
         }
 
-        return is_array($next) && $this->read->is($next, NodeType::HardBreak) ? 0x5C : 0x20;
+        return ($next instanceof Node || is_array($next)) && $this->read->is($next, NodeType::HardBreak) ? 0x5C : 0x20;
     }
 
     /**

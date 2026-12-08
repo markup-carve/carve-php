@@ -641,17 +641,13 @@ final class TreeGroupWriter implements GroupWriter
             if (!is_array($array[$name] ?? null)) {
                 continue;
             }
-            $slot = $array[$name];
             foreach ($list as $at => $child) {
                 if ($child->path === "{$node->path}/{$name}") {
-                    self::markForms($w, $child, $slot, $open, $note);
-                } elseif (is_array($slot[$at] ?? null)) {
-                    $item = $slot[$at];
-                    self::markForms($w, $child, $item, $open, $note);
-                    $slot[$at] = $item;
+                    self::markForms($w, $child, $array[$name], $open, $note);
+                } elseif (is_array($array[$name][$at] ?? null)) {
+                    self::markForms($w, $child, $array[$name][$at], $open, $note);
                 }
             }
-            $array[$name] = $slot;
         }
     }
 

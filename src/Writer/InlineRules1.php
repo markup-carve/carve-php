@@ -24,7 +24,7 @@ trait InlineRules1
     /**
      * The counts of `/` and `*` in the leaf, for the pairing test (C2-W-093).
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      *
      * @return array<string, int>
      */
@@ -37,7 +37,7 @@ trait InlineRules1
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param array<string, int> $counts
      *
      * @return void
@@ -71,7 +71,7 @@ trait InlineRules1
     /**
      * Writes a list of inline nodes behind what `$c` says was written last.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param string $path Path of the list, such as `/children/0/children`.
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next First character written behind the list, -1 at the end of the content.
@@ -151,7 +151,7 @@ trait InlineRules1
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
@@ -235,7 +235,7 @@ trait InlineRules1
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
@@ -287,7 +287,7 @@ trait InlineRules1
     /**
      * `contentPairs()` of content the leaf wrote before.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
@@ -336,7 +336,7 @@ trait InlineRules1
     /**
      * The shape of the tree's own inline nodes, spelled as `shape()` spells parsed ones.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param bool $numbered Without it the footnote numbers stay out, as an inline read alone gives none.
      */
     private function treeShape(array $nodes, bool $numbered = true): string
@@ -463,7 +463,7 @@ trait InlineRules1
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
@@ -548,7 +548,7 @@ trait InlineRules1
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param bool $traced
      *
      * @return array{bool, array<int, int>}
@@ -569,7 +569,7 @@ trait InlineRules1
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param array{array<int, int>, array<int, int>, array<int, int>} $parts
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param string $path
