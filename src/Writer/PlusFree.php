@@ -87,8 +87,8 @@ final class PlusFree
             [$pluses, $attached] = self::effective($this->source());
             $this->insert($pluses);
             $texts = self::attachedTexts($this->source(), self::shifted($attached, $pluses));
-            $this->insertExposing($texts);
-            if ($pluses === [] && $texts === []) {
+            // A text offset inside a code span or other inline node takes no backslash, so it can stay pending.
+            if (!$this->insertExposing($texts) && $pluses === []) {
                 return;
             }
         }
@@ -347,12 +347,12 @@ final class PlusFree
      *
      * @param array<int, int> $texts Ascending.
      *
-     * @return void
+     * @return bool Whether a backslash went in.
      */
-    private function insertExposing(array $texts): void
+    private function insertExposing(array $texts): bool
     {
         if ($texts === []) {
-            return;
+            return false;
         }
         $starts = $this->lineStarts();
         $lines = [];
@@ -366,15 +366,21 @@ final class PlusFree
                 $inside[$texts[$k]] = true;
             }
         }
-        $this->insert(array_values(array_filter($texts, static fn (int $at): bool => !isset($inside[$at]))));
+        $outside = array_values(array_filter($texts, static fn (int $at): bool => !isset($inside[$at])));
+        if ($outside === []) {
+            return false;
+        }
+        $this->insert($outside);
         for ($round = 0; $round < self::EXPOSE_ROUNDS; $round++) {
             $exposed = array_values(array_diff_key($this->inlineStarts($lines)[0], $before));
             sort($exposed);
             if ($exposed === []) {
-                return;
+                break;
             }
             $this->insert($exposed);
         }
+
+        return true;
     }
 
     /**
