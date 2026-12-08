@@ -164,7 +164,8 @@ final class PublicApiTest extends TestCase
             ['path' => 'missing.crv', 'from' => null, 'file' => null, 'read' => false],
         ];
         $this->assertSame($want, DependencyArrays::of(Carve::includeDependencies($source, Opts::of(['includes' => $resolver]))));
-        $this->assertSame($want, DependencyArrays::of(Carve::includeDependencies(Carve::parse($source, Opts::of(['includes' => $resolver])))));
+        $parsed = Carve::parse($source, Opts::of(['includes' => $resolver]));
+        $this->assertSame($want, DependencyArrays::of(Carve::includeDependencies($parsed)));
 
         $host = new class implements IncludeResolver {
             public function resolve(IncludeRequest $request): IncludeResponse

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
-use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\ImportLimitError;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -98,7 +98,8 @@ final class HtmlTableBudget7102Test extends TestCase
                 self::fail('The 1,000-slot clamp was not charged');
             } catch (ImportLimitError) {
             }
-            self::assertCount(1_000, ImportTree::array(Carve::importDocument($html, Opts::of(['maxNodes' => 1_004])))['children'][0]['columns']);
+            $imported = Carve::importDocument($html, Opts::of(['maxNodes' => 1_004]));
+            self::assertCount(1_000, ImportTree::array($imported)['children'][0]['columns']);
         }
     }
 

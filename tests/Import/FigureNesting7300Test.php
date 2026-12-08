@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
-use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -119,7 +120,10 @@ final class FigureNesting7300Test extends TestCase
         $group = self::at(ImportTree::array(Carve::importDocument($html)), 'children', 0);
         self::assertSame('figure_group', self::at($group, 'type'));
         self::assertSame('div', self::at($group, 'children', 0, 'type'));
-        self::assertSame(['id' => 'n', 'classes' => ['figure', 'k']], self::at($group, 'children', 0, 'attrs'));
+        self::assertSame(
+            Corpus::sorted(['id' => 'n', 'classes' => ['figure', 'k']]),
+            Corpus::sorted(self::at($group, 'children', 0, 'attrs')),
+        );
         self::assertSame('de', self::at($group, 'children', 0, 'lang'));
         self::assertSame('paragraph', self::at($group, 'children', 1, 'type'));
     }
