@@ -545,9 +545,8 @@ trait WriteGroupReadback
     {
         try {
             if ($tree instanceof Document) {
-                TreeReader::check(TypedTree::json($tree), Engine::readerOptions($options));
-            } elseif (is_array($tree)) {
-                Engine::validateTree($tree, isset($options['extensions']) ? ['extensions' => $options['extensions']] : []);
+                $reader = array_intersect_key($options, ['extensions' => true, 'annotations' => true]);
+                TreeReader::check(TypedTree::json($tree), Engine::readerOptions($reader));
             }
         } catch (CarveTreeError) {
             return false;

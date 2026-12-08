@@ -45,7 +45,14 @@ final class ReferenceHrefLoss7218Test extends TestCase
     {
         $tree = self::tree("[t][x]\n\n[x]: /a\n");
         $tree['children'][0]['children'][0]['href'] = '/b';
-        $tree['children'][0]['children'][0]['pos'] = ['startOffset' => 3, 'endOffset' => 9];
+        $tree['children'][0]['children'][0]['pos'] = [
+            'startLine' => 1,
+            'endLine' => 1,
+            'startColumn' => 4,
+            'endColumn' => 10,
+            'startOffset' => 3,
+            'endOffset' => 9,
+        ];
 
         $losses = array_values(array_filter(
             Writer::writeWithDiagnostics($tree)->diagnostics,

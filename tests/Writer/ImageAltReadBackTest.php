@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -38,7 +39,7 @@ final class ImageAltReadBackTest extends TestCase
     public function testATreeImageReadsBack(): void
     {
         $image = ['type' => 'image', 'src' => 'u', 'alt' => 'a [^n][a](b]) b'];
-        $tree = ['type' => 'doc', 'children' => [['type' => 'paragraph', 'role' => 'image', 'children' => [$image]]]];
+        $tree = ['type' => 'document', 'children' => [['type' => 'paragraph', 'role' => 'image', 'children' => [$image]]]];
 
         $result = Engine::writeWithDiagnostics($tree);
         $this->assertSame([], $result->diagnostics);
@@ -55,13 +56,14 @@ final class ImageAltReadBackTest extends TestCase
         $this->assertSame("![updated][k]\n\n[k]: /u\n", Engine::write($tree, $parsed->layout));
     }
 
-    public function testADecorativeReferenceImageReportsTheLoss(): void
+    public function testADecorativeReferenceImageWithAltIsRefused(): void
     {
         $parsed = Engine::parseWithLayout("![x][k]\n\n[k]: /u\n");
         $tree = json_decode(Engine::encodeTree($parsed->tree), true);
         $tree['children'][0]['children'][0]['decorative'] = true;
 
-        $result = Engine::writeWithDiagnostics($tree, $parsed->layout);
-        $this->assertSame(['field-unspellable'], array_map(static fn ($d): string => $d->code, $result->diagnostics));
+        // An image with `alt` is not decorative; the writer refuses a tree no readonly node holds (carve-php#6658).
+        $this->expectException(CarveTreeError::class);
+        Engine::writeWithDiagnostics($tree, $parsed->layout);
     }
 }

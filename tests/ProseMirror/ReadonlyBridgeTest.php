@@ -74,6 +74,21 @@ final class ReadonlyBridgeTest extends TestCase
         $bridge->convert($doc);
     }
 
+    public function testTheNodesAroundAnUnholdableHostNodeAreWrittenWithTheirOwnPaths(): void
+    {
+        $bad = ['type' => 'heading', 'level' => 'x', 'children' => []];
+        $mapping = ['nodes' => ['hostBlock' => ['toTree' => static fn (): array => $bad, 'fromTree' => static fn (): null => null]]];
+        $text = static fn (string $value): array => ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => $value]]];
+        $doc = ['type' => 'doc', 'content' => [$text('a'), ['type' => 'hostBlock'], $text('b'), ['type' => 'hostBlock']]];
+
+        $written = (new ProseMirrorToCarve($mapping))->convertWithDiagnostics($doc);
+        $this->assertSame("a\n\nb\n", $written->source);
+        $this->assertSame(
+            ['structure-unspellable /children/1', 'structure-unspellable /children/3'],
+            array_map(static fn ($d): string => $d->code . ' ' . $d->path, $written->diagnostics),
+        );
+    }
+
     public function testAnIntegralJsonNumberIsTheInteger(): void
     {
         $doc = '{"type":"doc","content":[{"type":"heading","attrs":{"level":2.0},"content":[{"type":"text","text":"x"}]}]}';

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -13,7 +14,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class InlineFieldDefaultsTest extends TestCase
 {
-    public function testMentionWithoutKindIsAUserMention(): void
+    public function testMentionWithoutKindIsRefused(): void
     {
         $tree = [
             'type' => NodeType::Document,
@@ -21,10 +22,9 @@ final class InlineFieldDefaultsTest extends TestCase
                 ['type' => NodeType::Paragraph, 'children' => [['type' => NodeType::Mention, 'target' => 'bob']]],
             ],
         ];
-        $result = Engine::writeWithDiagnostics($tree, null, []);
-
-        $this->assertSame("@bob\n", $result->source);
-        $this->assertSame([], $result->codes());
+        // A mention names its kind; the writer refuses a tree no readonly node holds (carve-php#6658).
+        $this->expectException(CarveTreeError::class);
+        Engine::writeWithDiagnostics($tree, null, []);
     }
 
     public function testMentionOfAnotherKindLosesTheKind(): void

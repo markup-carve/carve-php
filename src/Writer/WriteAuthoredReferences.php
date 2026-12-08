@@ -42,17 +42,14 @@ trait WriteAuthoredReferences
         array $options = [],
         bool $readsSupplied = true,
     ): WriteResult {
-        if (is_array($tree) && is_string($tree['type'] ?? null)) {
-            $tree = (new Kinds())->tree($tree);
-        }
-        if ($tree instanceof Node && !$tree instanceof Document) {
+        $tree = (new WriterInput())->node($tree);
+        if (!$tree instanceof Document) {
             throw new InvalidArgumentException('Writer input must be a document');
         }
         // A minimal empty document has no nodes or root fields to audit, and needs only C2-W-022's final line feed.
         if (
-            $layout === null && $options === [] && is_array($tree) && count($tree) === 3
-            && $this->nodeRead->is($tree, NodeType::Document)
-            && ($tree['astVersion'] ?? null) === AstVersion::CURRENT && ($this->nodeRead->children($tree)) === []
+            $layout === null && $options === [] && $tree->children === []
+            && $tree == new Document([], AstVersion::CURRENT)
         ) {
             return new WriteResult("\n", []);
         }

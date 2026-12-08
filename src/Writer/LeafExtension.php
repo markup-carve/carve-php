@@ -158,7 +158,7 @@ final class LeafExtension
     private function visit(array $nodes, string $path, array $escaped): void
     {
         foreach ($nodes as $at => $node) {
-            if (!is_array($node)) {
+            if (!$node instanceof AstNode && !is_array($node)) {
                 continue;
             }
             $here = $path . '/' . $at;

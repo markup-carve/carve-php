@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve;
 
 use Composer\InstalledVersions;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\CodeFence;
@@ -27,6 +28,7 @@ use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeMigration;
 use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Json\TreeReader;
+use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Merge\JsonValue;
 use MarkupCarve\Carve\Output\CarveWriter;
 use MarkupCarve\Carve\Output\HtmlWriter;
@@ -36,6 +38,7 @@ use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Slug;
 use MarkupCarve\Carve\Resolve\TableGrid;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
+use MarkupCarve\Carve\Writer\WriterInput;
 use WeakMap;
 
 /**
@@ -590,12 +593,12 @@ trait TreeOperations
     }
 
     /**
-     * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree
+     * The readonly tree the writer reads.
      *
-     * @return array<string, mixed>
+     * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree
      */
-    private static function treeArray(Node|array $tree): array
+    private static function writerTree(Node|array $tree): Document
     {
-        return $tree instanceof Node ? (new TreeEncoder())->encode($tree, self::sourceOf($tree)) : $tree;
+        return $tree instanceof Node ? TypedTree::fromInternal($tree, self::sourceOf($tree)) : (new WriterInput())->document($tree);
     }
 }

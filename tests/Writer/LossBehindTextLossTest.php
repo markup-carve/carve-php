@@ -43,7 +43,7 @@ final class LossBehindTextLossTest extends TestCase
                     'type' => 'paragraph',
                     'children' => [
                         ['type' => 'text', 'value' => ' w'],
-                        ['type' => 'text', 'value' => 'a *b*', 'dir' => 'rtl', 'metadata' => ['note' => 'later']],
+                        ['type' => 'text', 'value' => 'a *b*', 'dir' => 'rtl', 'metadata' => ['date' => 'later']],
                     ],
                 ],
             ],

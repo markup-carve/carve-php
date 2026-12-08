@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Generator;
+use MarkupCarve\Carve\Ast\Generated\TableCell;
+use MarkupCarve\Carve\Ast\Generated\TableRow;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\TableBuilder;
 
 /**
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
  * @internal
  */
 trait TableWriterRules3
@@ -292,9 +296,6 @@ trait TableWriterRules3
     private function loseEmptyGroups(Node|array $node, string $path): void
     {
         foreach ($this->w->read->childList($node) as $g => $group) {
-            if (!is_array($group)) {
-                continue;
-            }
             $at = $path . '/children/' . $g;
             if (!$this->w->read->is($group, NodeType::TableBody)) {
                 $this->w->lose($at, Kinds::name($group), null);
@@ -303,9 +304,7 @@ trait TableWriterRules3
             }
             $this->loseGroupFields($group, $at);
             foreach ($this->w->read->childList($group) as $e => $entry) {
-                if (is_array($entry)) {
-                    $this->w->lose($at . '/children/' . $e, Kinds::name($entry), null);
-                }
+                $this->w->lose($at . '/children/' . $e, Kinds::name($entry), null);
             }
         }
     }
@@ -388,14 +387,14 @@ trait TableWriterRules3
      */
     private function blockedMarks(array $items, string $path): array
     {
+        if (!$this->hasMarks($items, $path)) {
+            return [];
+        }
         $rows = [];
         foreach ($items as $at => $item) {
-            if (is_array($item) && $this->w->read->is($item, NodeType::TableRow)) {
+            if (($item instanceof Node || is_array($item)) && $this->w->read->is($item, NodeType::TableRow)) {
                 $rows[$path . '/children/' . $at] = $item;
             }
-        }
-        if (!$this->hasMarks($rows)) {
-            return [];
         }
         // The covering cells by number: their first row and column and their spans, so a wide table stays small.
         $cover = ['row' => [], 'col' => [], 'colspan' => [], 'rowspan' => []];
@@ -431,14 +430,30 @@ trait TableWriterRules3
     }
 
     /**
-     * @param array<array<mixed>> $rows By row path.
+     * Whether a row of the group has a mark cell, the marks C2-W-145 adds included.
+     *
+     * @param array<mixed> $items
+     * @param string $path
      *
      * @return bool
      */
-    private function hasMarks(array $rows): bool
+    private function hasMarks(array $items, string $path): bool
     {
-        foreach ($rows as $rowPath => $row) {
-            foreach ($this->spans->rows[$rowPath] ?? $this->rowCells($row, (string)$rowPath) as [$cell]) {
+        foreach ($items as $at => $item) {
+            if ($this->spans === null && $item instanceof TableRow) {
+                foreach ($item->children as $cell) {
+                    if ($cell instanceof TableCell && $cell->span !== null) {
+                        return true;
+                    }
+                }
+
+                continue;
+            }
+            if (!($item instanceof Node || is_array($item)) || !$this->w->read->is($item, NodeType::TableRow)) {
+                continue;
+            }
+            $marked = $this->spans->rows[$path . '/children/' . $at] ?? null;
+            foreach ($marked === null ? $this->w->read->childList($item) : array_column($marked, 0) as $cell) {
                 if ($this->w->read->span($cell) !== null) {
                     return true;
                 }
