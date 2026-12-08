@@ -73,25 +73,23 @@ final class ImportWrite
         $abbreviations = $this->context->abbreviations;
         // Checked here so a document that cannot need the class does not compile it.
         $abbreviationLosses = $abbreviations === [] ? [] : AbbreviationLosses::find($document, $abbreviations);
-        // The writer reads the caption roles the returned tree drops.
-        $writerTree = $this->context->captionRole ? $this->copied($document) : null;
-        $captionLosses = (new CaptionRoles($this->context->captionRole))->take($document);
-        $autolinkLosses = (new AutolinkLosses($this->context->autolink))->find($document);
-        $json = self::encode($document);
-        if ($this->dropsExpansions($json, $document)) {
-            // The tree keeps the expansions the reader's budget allows (C2-A-171); the writer reads them all.
-            $writerTree ??= $this->copied($document);
-            $document = [];
-            $tree = self::readJson($json);
-        } else {
-            HeapPages::release(self::FREED);
-            $tree = TypedTree::consumeArray($document);
-        }
+        // The writer reads the caption roles the returned tree drops; the copy shares all but the way to a role.
+        $roles = new CaptionRoles($this->context->captionRole);
+        $returned = $document;
+        $captionLosses = $roles->take($returned);
+        $autolinkLosses = (new AutolinkLosses($this->context->autolink))->find($returned);
+        $json = self::encode($returned);
+        unset($returned);
+        $drops = $this->dropsExpansions($json, $document);
+        HeapPages::release(self::FREED);
+        $writerTree = TypedTree::consumeArray($document);
+        // The returned tree keeps the expansions the reader's budget allows (C2-A-171); the writer reads them all.
+        $tree = $drops ? self::readJson($json) : $roles->stripped($writerTree);
         if (!$this->keepsJson) {
             $json = '';
         }
         $parked = new JsonPark($json);
-        $written = Writer::writeWithDiagnostics($writerTree ?? $tree, readsSupplied: $this->readsSupplied);
+        $written = Writer::writeWithDiagnostics($writerTree, readsSupplied: $this->readsSupplied);
         unset($writerTree);
         $this->json = $parked->take();
         $this->tree = $tree;
@@ -164,17 +162,5 @@ final class ImportWrite
         }
 
         return $total > DecodedExpansions::MIN_BUDGET;
-    }
-
-    /**
-     * The tree of the arrays, which stay as they are.
-     *
-     * @param array<DecodedValue> $document
-     *
-     * @throws \MarkupCarve\Carve\Json\TreeError ! An engine defect.
-     */
-    private function copied(array $document): Document
-    {
-        return TypedTree::consumeArray($document);
     }
 }
