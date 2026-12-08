@@ -79,7 +79,7 @@ final class DjotNoteAttributes5833Test extends TestCase
         $out = [];
         foreach ($diagnostics as $d) {
             if ($d->code === 'import-attribute-dropped') {
-                $out[] = [$d->code, $d->startOffset, $d->endOffset];
+                $out[] = [$d->code, $d->range?->startOffset, $d->range?->endOffset];
             }
         }
 

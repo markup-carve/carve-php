@@ -8,6 +8,7 @@ use Closure;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\IncludeSite;
+use MarkupCarve\Carve\Diagnostics\OffsetRange;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Include\Selection;
 use MarkupCarve\Carve\Json\TypedTree;
@@ -87,7 +88,7 @@ final class Includes
             }
             preg_match('/"\$([^"]+)"/', $entry->message, $name);
 
-            return !isset($losing[($entry->file ?? '') . "\0" . $entry->startOffset]) && !isset($used[$name[1] ?? '']);
+            return !isset($losing[($entry->file ?? '') . "\0" . ($entry->range->startOffset ?? -1)]) && !isset($used[$name[1] ?? '']);
         };
 
         return [...array_filter($own, $kept), ...array_filter($visit->out, $kept)];
@@ -187,7 +188,7 @@ final class Includes
         $losing = [];
         foreach ($diagnostics as $entry) {
             if ($entry->code === 'duplicate-snippet') {
-                $losing[($entry->file ?? '') . "\0" . $entry->startOffset] = true;
+                $losing[($entry->file ?? '') . "\0" . ($entry->range->startOffset ?? -1)] = true;
             }
         }
         foreach (Expander::registry($tree) as [$definition]) {
@@ -332,7 +333,7 @@ final class Includes
      */
     private function inLintedPart(Diagnostic $entry): bool
     {
-        if ($entry->file === null || $entry->startOffset < 0) {
+        if ($entry->file === null || $entry->range === null) {
             return true;
         }
         $deepest = null;
@@ -345,7 +346,7 @@ final class Includes
             return true;
         }
         [, $text, $part] = $deepest;
-        $start = $entry->startOffset;
+        $start = $entry->range->startOffset;
         if ($part[2] !== null) {
             $line = substr_count($text, "\n", 0, min($start, strlen($text))) + 1;
 
@@ -508,7 +509,7 @@ final class Includes
      */
     private function keep(array $node, string $text, array $part, Diagnostic $entry, string $path, array $chain): void
     {
-        $start = max(0, $entry->startOffset) + $part[1];
+        $start = ($entry->range->startOffset ?? 0) + $part[1];
         $kept = $part[2];
         if ($kept !== null) {
             $line = substr_count($text, "\n", 0, min($start, strlen($text))) + 1;
@@ -517,7 +518,7 @@ final class Includes
             }
         }
         $file = is_string($node['file'] ?? null) ? $node['file'] : '';
-        $end = max(0, $entry->endOffset) + $part[1];
+        $end = ($entry->range->endOffset ?? 0) + $part[1];
         // A file included twice repeats a finding with only another path; per-column findings share a range.
         $key = implode("\0", [$file, $entry->code, $entry->severity->value, $entry->channel->value, $entry->message, $start, $end]);
         if (isset($this->seen[$key])) {
@@ -535,8 +536,7 @@ final class Includes
             $entry->channel,
             $entry->message,
             $path . $inner,
-            $start,
-            $end,
+            (new OffsetRange())($start, $end),
             $file,
             includedBy: $chain,
         );

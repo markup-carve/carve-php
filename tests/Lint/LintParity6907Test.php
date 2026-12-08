@@ -162,7 +162,7 @@ final class LintParity6907Test extends TestCase
         }
 
         return array_map(
-            static fn (Diagnostic $d): array => [$d->code, $d->file ?? '', $d->startOffset, $d->endOffset],
+            static fn (Diagnostic $d): array => [$d->code, $d->file ?? '', $d->range?->startOffset, $d->range?->endOffset],
             Carve::lint($source, Opts::of($options)),
         );
     }

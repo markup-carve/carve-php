@@ -44,7 +44,7 @@ final class DataRuleNodeFieldsTest extends TestCase
             $found = [];
             foreach (Carve::lint($source, Opts::of(['rules' => ['emphasis-as-heading' => 'on']])) as $finding) {
                 if ($finding->code === $code) {
-                    $found[] = [$finding->startOffset, $finding->endOffset, $finding->path];
+                    $found[] = [$finding->range?->startOffset, $finding->range?->endOffset, $finding->path];
                 }
             }
             self::assertSame([[$start, $end, $path]], $found);

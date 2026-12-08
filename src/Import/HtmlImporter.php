@@ -371,8 +371,7 @@ final class HtmlImporter
             $d->channel,
             $d->message,
             $d->path,
-            $d->startOffset,
-            $d->endOffset,
+            $d->range,
             $d->file,
             $d->foreignType,
         );

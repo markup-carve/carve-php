@@ -92,7 +92,7 @@ final class ParseFindingsTest extends TestCase
     public function testC2B111ParseFinding(string $source, array $expected): void
     {
         $got = array_map(
-            static fn (Diagnostic $d): array => [$d->code, (string)$d->path, $d->startOffset, $d->endOffset],
+            static fn (Diagnostic $d): array => [$d->code, (string)$d->path, $d->range?->startOffset, $d->range?->endOffset],
             Carve::parseWithDiagnostics($source)->diagnostics,
         );
         $this->assertSame($expected, $got);
@@ -114,7 +114,7 @@ final class ParseFindingsTest extends TestCase
         $diagnostics = Carve::parseWithDiagnostics($source)->diagnostics;
         $this->assertCount(1, $diagnostics);
         $this->assertSame('duplicate-id', $diagnostics[0]->code);
-        $this->assertSame([15, 23], [$diagnostics[0]->startOffset, $diagnostics[0]->endOffset]);
+        $this->assertSame([15, 23], [$diagnostics[0]->range?->startOffset, $diagnostics[0]->range?->endOffset]);
     }
 
     public function testC2N058DuplicateIdAcrossIncludeFilesKeepsFileRange(): void
@@ -125,7 +125,7 @@ final class ParseFindingsTest extends TestCase
         $this->assertCount(1, $diagnostics);
         $this->assertSame('duplicate-id', $diagnostics[0]->code);
         $this->assertSame('a.crv', $diagnostics[0]->file);
-        $this->assertSame([1, 3], [$diagnostics[0]->startOffset, $diagnostics[0]->endOffset]);
+        $this->assertSame([1, 3], [$diagnostics[0]->range?->startOffset, $diagnostics[0]->range?->endOffset]);
     }
 
     /**

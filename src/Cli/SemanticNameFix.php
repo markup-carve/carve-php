@@ -12,7 +12,7 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Lint\SemanticNameForm;
 
 /**
@@ -121,10 +121,10 @@ final class SemanticNameFix
     /**
      * @return array{int, int, string, string}|null
      */
-    public function edit(Diagnostic $entry): ?array
+    public function edit(ByteRange $range): ?array
     {
-        $start = $entry->startOffset;
-        $end = $entry->endOffset;
+        $start = $range->startOffset;
+        $end = $range->endOffset;
         foreach ($this->unsafe as [$from, $to]) {
             if ($start >= $from && $start < $to || $from >= $start && $from < $end) {
                 return null;
@@ -136,8 +136,8 @@ final class SemanticNameFix
         }
         $name = $matches[1];
         $body = $matches[2];
-        foreach (array_reverse($this->brackets[$entry->startOffset] ?? []) as $bracket) {
-            $inside = $bracket - $entry->startOffset - strlen($name) - 2;
+        foreach (array_reverse($this->brackets[$range->startOffset] ?? []) as $bracket) {
+            $inside = $bracket - $range->startOffset - strlen($name) - 2;
             $body = substr_replace($body, '\\', $inside, 0);
         }
         $prefix = '';
@@ -149,7 +149,7 @@ final class SemanticNameFix
             $body = '\\' . $body;
         }
         $leading = '';
-        $brackets = $this->leadingBrackets[$entry->startOffset] ?? [];
+        $brackets = $this->leadingBrackets[$range->startOffset] ?? [];
         if ($brackets !== []) {
             $leading = substr($this->source, $brackets[0], $start - $brackets[0]);
             foreach (array_reverse($brackets) as $bracket) {
@@ -159,7 +159,7 @@ final class SemanticNameFix
         }
         [$tailEnd, $tail] = $this->attributes($end);
 
-        return [$start, $tailEnd, $leading . $prefix . '[' . $body . ']{' . $name . '}' . $tail, $entry->code];
+        return [$start, $tailEnd, $leading . $prefix . '[' . $body . ']{' . $name . '}' . $tail, 'deprecated-semantic-name-form'];
     }
 
     private function escaped(int $at): bool

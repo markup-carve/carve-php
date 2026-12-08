@@ -29,7 +29,7 @@ final class Candidate15Test extends TestCase
             static fn ($d): bool => $d->code === 'block-marker-as-text',
         ));
         self::assertCount(1, $findings);
-        self::assertSame([6, 9], [$findings[0]->startOffset, $findings[0]->endOffset]);
+        self::assertSame([6, 9], [$findings[0]->range?->startOffset, $findings[0]->range?->endOffset]);
     }
 
     public function testEscapedEmphasisIsNotAnOpener(): void
@@ -44,7 +44,7 @@ final class Candidate15Test extends TestCase
     {
         $findings = Carve::lint('{{ "a" }}');
         self::assertSame(['include-no-resolver', 'parse', 0, 9], [
-            $findings[0]->code, $findings[0]->channel->value, $findings[0]->startOffset, $findings[0]->endOffset,
+            $findings[0]->code, $findings[0]->channel->value, $findings[0]->range?->startOffset, $findings[0]->range?->endOffset,
         ]);
     }
 
@@ -56,7 +56,7 @@ final class Candidate15Test extends TestCase
             static fn ($d): bool => $d->code === 'bidi-control-in-source',
         ));
         self::assertCount(1, $findings);
-        self::assertSame([3, 6], [$findings[0]->startOffset, $findings[0]->endOffset]);
+        self::assertSame([3, 6], [$findings[0]->range?->startOffset, $findings[0]->range?->endOffset]);
     }
 
     public function testDroppedRawBlockAddsNoExtraItemBlank(): void
@@ -80,7 +80,7 @@ final class Candidate15Test extends TestCase
                 static fn ($d): bool => $d->code === $expected['code'],
             ));
             self::assertNotEmpty($found, $id);
-            $prefix = substr($case['input'], 0, $found[0]->startOffset);
+            $prefix = substr($case['input'], 0, $found[0]->range?->startOffset);
             $line = substr_count($prefix, "\n") + 1;
             $feed = strrpos($prefix, "\n");
             $column = strlen($prefix) - ($feed === false ? 0 : $feed + 1) + 1;

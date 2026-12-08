@@ -70,7 +70,7 @@ final class HtmlLineBlockInlineLineEnd7425Test extends TestCase
         $result = Carve::importDocument($html);
 
         self::assertSame("::: |\n/{_b_}/\n/c/\n:::\n", $result->source);
-        self::assertSame([strpos($html, "\n")], array_column($result->diagnostics, 'startOffset'));
+        self::assertSame([strpos($html, "\n")], array_column(array_column($result->diagnostics, 'range'), 'startOffset'));
     }
 
     public function testLeavesElementsOutsideAStanzaWhole(): void

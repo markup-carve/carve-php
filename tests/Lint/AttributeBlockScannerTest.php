@@ -65,7 +65,7 @@ final class AttributeBlockScannerTest extends TestCase
     public function testAHostInsideAnUnmatchedQuotedCandidateGetsNoWarningOfItsOwn(): void
     {
         $found = array_map(
-            static fn ($d): array => [$d->code, $d->startOffset, $d->endOffset],
+            static fn ($d): array => [$d->code, $d->range?->startOffset, $d->range?->endOffset],
             Carve::lint("[x]{key=\"foo} [y]{#bad%}\n"),
         );
 

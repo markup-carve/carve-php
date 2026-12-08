@@ -593,9 +593,7 @@ final class TypedExpander
      */
     private function siteOf(TypedFrameBuilder $builder, TypedIncludeSite $site): IncludeSite
     {
-        $range = $this->rangeOf($builder, $site);
-
-        return new IncludeSite($site->origin->file, $range->startOffset, $range->endOffset);
+        return new IncludeSite($site->origin->file, $this->rangeOf($builder, $site));
     }
 
     /**

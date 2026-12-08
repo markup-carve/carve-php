@@ -17,7 +17,7 @@ final class LintIncludePathsTest extends TestCase
 
         self::assertCount(1, $found);
         self::assertSame('/children/0/children/1', $found[0]->path);
-        self::assertSame([18, 23], [$found[0]->startOffset, $found[0]->endOffset]);
+        self::assertSame([18, 23], [$found[0]->range?->startOffset, $found[0]->range?->endOffset]);
     }
 
     public function testSectionFindingKeepsItsDepthUnderTheInclude(): void

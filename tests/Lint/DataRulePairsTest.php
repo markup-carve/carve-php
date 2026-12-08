@@ -50,7 +50,7 @@ final class DataRulePairsTest extends TestCase
             $on = ['deprecated-bare-underline' => 'on', 'deprecated-bare-strike' => 'on', 'deprecated-bare-highlight' => 'on'];
             foreach (Carve::lint($source, Opts::of(['rules' => $on])) as $finding) {
                 if (isset($pairs[$finding->code])) {
-                    $actual[] = [$finding->code, $finding->startOffset, $finding->endOffset, $finding->path];
+                    $actual[] = [$finding->code, $finding->range?->startOffset, $finding->range?->endOffset, $finding->path];
                 }
             }
             self::assertSame($expected, $actual);

@@ -802,8 +802,8 @@ final class HubImporter
             if ($d->code === 'import-whitespace-normalized' && !($authored && str_starts_with($d->message, Attrs::VALUE_REPORT))) {
                 continue;
             }
-            $out[] = $d->startOffset < 0 || !str_starts_with($d->code, 'import-') ? $d
-                : new Diagnostic($d->code, $d->severity, $d->channel, $d->message, $d->path, -1, -1, $d->file, $d->foreignType);
+            $out[] = $d->range === null || !str_starts_with($d->code, 'import-') ? $d
+                : new Diagnostic($d->code, $d->severity, $d->channel, $d->message, $d->path, null, $d->file, $d->foreignType);
         }
 
         return $out;

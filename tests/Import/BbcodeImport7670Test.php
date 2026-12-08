@@ -86,10 +86,10 @@ final class BbcodeImport7670Test extends TestCase
         );
         $types = array_map(static fn ($d) => $d->foreignType, $result->diagnostics);
         $this->assertSame(['bbcode:size', 'bbcode:color', 'bbcode:font'], $types);
-        $ranges = array_map(static fn ($d) => [$d->startOffset, $d->endOffset], $result->diagnostics);
+        $ranges = array_map(static fn ($d) => [$d->range?->startOffset, $d->range?->endOffset], $result->diagnostics);
         $this->assertSame([[0, 8], [17, 28], [38, 50]], $ranges);
         $crlf = Carve::importDocument("a\r\n[size=2]x[/size]", null, new PhpImport(ImportFormat::Bbcode));
-        $this->assertSame([3, 11], [$crlf->diagnostics[0]->startOffset, $crlf->diagnostics[0]->endOffset]);
+        $this->assertSame([3, 11], [$crlf->diagnostics[0]->range?->startOffset, $crlf->diagnostics[0]->range?->endOffset]);
     }
 
     public function testQuoteFieldsAndUnknownTagsAreReported(): void
@@ -99,12 +99,12 @@ final class BbcodeImport7670Test extends TestCase
         $this->assertCount(1, $quote->diagnostics);
         $this->assertSame('import-attribute-dropped', $quote->diagnostics[0]->code);
         $this->assertSame('Dropped unsupported quote field extra', $quote->diagnostics[0]->message);
-        $this->assertSame([0, 29], [$quote->diagnostics[0]->startOffset, $quote->diagnostics[0]->endOffset]);
+        $this->assertSame([0, 29], [$quote->diagnostics[0]->range?->startOffset, $quote->diagnostics[0]->range?->endOffset]);
 
         $unknown = Carve::importDocument('[widget]x[/widget]', null, new PhpImport(ImportFormat::Bbcode));
         $this->assertSame('import-element-mapped', $unknown->diagnostics[0]->code);
         $this->assertSame('bbcode:widget', $unknown->diagnostics[0]->foreignType);
-        $this->assertSame(-1, $unknown->diagnostics[0]->startOffset);
+        $this->assertNull($unknown->diagnostics[0]->range);
     }
 
     public function testInputByteLimit(): void

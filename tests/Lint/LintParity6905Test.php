@@ -142,7 +142,7 @@ final class LintParity6905Test extends TestCase
         $found = array_values(array_filter(Carve::lint($source), static fn (Diagnostic $d): bool => $d->code === 'fence-title-syntax'));
 
         self::assertCount(1, $found);
-        self::assertSame($start, $found[0]->startOffset);
+        self::assertSame($start, $found[0]->range?->startOffset);
         self::assertStringContainsString('"' . $respaced . '"', $found[0]->message);
     }
 
@@ -162,7 +162,7 @@ final class LintParity6905Test extends TestCase
         }
 
         return array_map(
-            static fn (Diagnostic $d): array => [$d->code, $d->file ?? '', $d->startOffset, $d->endOffset],
+            static fn (Diagnostic $d): array => [$d->code, $d->file ?? '', $d->range?->startOffset, $d->range?->endOffset],
             Carve::lint($source, Opts::of($options)),
         );
     }

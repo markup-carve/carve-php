@@ -21,7 +21,7 @@ final class ImportLossReviewTest extends TestCase
         $ranges = [];
         foreach ($result->diagnostics as $diagnostic) {
             if ($diagnostic->code === 'import-attribute-dropped') {
-                $ranges[] = [$diagnostic->startOffset, $diagnostic->endOffset];
+                $ranges[] = [$diagnostic->range?->startOffset, $diagnostic->range?->endOffset];
             }
         }
 
@@ -38,7 +38,7 @@ final class ImportLossReviewTest extends TestCase
         $ranges = [];
         foreach (HtmlImporter::import($html)->diagnostics as $diagnostic) {
             if ($diagnostic->code === 'import-attribute-dropped') {
-                $ranges[] = [$diagnostic->startOffset, $diagnostic->endOffset];
+                $ranges[] = [$diagnostic->range?->startOffset, $diagnostic->range?->endOffset];
             }
         }
 

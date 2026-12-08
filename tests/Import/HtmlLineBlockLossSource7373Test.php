@@ -78,6 +78,9 @@ final class HtmlLineBlockLossSource7373Test extends TestCase
             static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized',
         ));
 
-        return array_map(static fn ($entry): array => [$entry->foreignType, $entry->startOffset, $entry->endOffset], $entries);
+        return array_map(
+            static fn ($entry): array => [$entry->foreignType, $entry->range?->startOffset, $entry->range?->endOffset],
+            $entries,
+        );
     }
 }

@@ -66,7 +66,7 @@ final class HtmlLineBlockLineFeedSpaces7423Test extends TestCase
 
         return [
             $result->source, array_map(
-                static fn ($entry): array => [$entry->message, $entry->startOffset, $entry->endOffset],
+                static fn ($entry): array => [$entry->message, $entry->range?->startOffset, $entry->range?->endOffset],
                 $result->diagnostics,
             ),
         ];

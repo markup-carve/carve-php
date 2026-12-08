@@ -71,7 +71,7 @@ final class HtmlLineBlockStanzaEnd7384Test extends TestCase
         );
 
         return array_values(array_map(
-            static fn ($diagnostic): array => [$diagnostic->foreignType, $diagnostic->startOffset, $diagnostic->endOffset],
+            static fn ($diagnostic): array => [$diagnostic->foreignType, $diagnostic->range?->startOffset, $diagnostic->range?->endOffset],
             $entries,
         ));
     }

@@ -33,17 +33,18 @@ final class FixSpecials
      */
     public function edit(Diagnostic $entry): ?array
     {
-        if ($entry->file !== null || !isset($this->fixable[$entry->code])) {
+        $range = $entry->range;
+        if ($entry->file !== null || $range === null || !isset($this->fixable[$entry->code])) {
             return null;
         }
         if ($entry->code === 'plus-attach') {
             $this->plus ??= (new PlusAttachFix())->edits($this->source);
-            $edit = $this->plus[$entry->startOffset] ?? null;
+            $edit = $this->plus[$range->startOffset] ?? null;
 
             return $edit === null ? null : [...$edit, 'plus-attach'];
         }
         $this->semantic ??= new SemanticNameFix($this->source);
 
-        return $this->semantic->edit($entry);
+        return $this->semantic->edit($range);
     }
 }

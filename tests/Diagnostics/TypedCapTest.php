@@ -30,8 +30,8 @@ final class TypedCapTest extends TestCase
                 $public = Carve::parseWithDiagnostics($source);
                 self::assertSame($public->suppressedDiagnostics, $suppressed);
                 self::assertSame(
-                    array_map(static fn ($entry): array => $entry->toArray(), $public->diagnostics),
-                    array_map(static fn ($entry): array => $entry->toArray(), $entries),
+                    array_map(static fn ($entry): array => $entry->jsonSerialize(), $public->diagnostics),
+                    array_map(static fn ($entry): array => $entry->jsonSerialize(), $entries),
                 );
             }
         }

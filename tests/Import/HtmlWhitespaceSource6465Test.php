@@ -22,8 +22,8 @@ final class HtmlWhitespaceSource6465Test extends TestCase
             $start = strpos($html, "a \nb");
             self::assertSame(['#text', $start, $start + 4], [
                 $entries[0]->foreignType,
-                $entries[0]->startOffset,
-                $entries[0]->endOffset,
+                $entries[0]->range?->startOffset,
+                $entries[0]->range?->endOffset,
             ], $html);
         }
     }
@@ -39,8 +39,8 @@ final class HtmlWhitespaceSource6465Test extends TestCase
             self::assertCount(1, $entries, $html);
             self::assertSame(['#text', 3, $end], [
                 $entries[0]->foreignType,
-                $entries[0]->startOffset,
-                $entries[0]->endOffset,
+                $entries[0]->range?->startOffset,
+                $entries[0]->range?->endOffset,
             ], $html);
         }
     }
@@ -59,7 +59,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
                     && $diagnostic->message === 'HTML whitespace around a line ending removed',
             ));
             self::assertSame($expected, array_map(
-                static fn ($entry): array => [$entry->startOffset, $entry->endOffset],
+                static fn ($entry): array => [$entry->range?->startOffset, $entry->range?->endOffset],
                 $entries,
             ), $html);
             foreach ($entries as $entry) {
@@ -80,8 +80,8 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         self::assertCount(1, $entries);
         self::assertSame(['#text', 30, 34], [
             $entries[0]->foreignType,
-            $entries[0]->startOffset,
-            $entries[0]->endOffset,
+            $entries[0]->range?->startOffset,
+            $entries[0]->range?->endOffset,
         ]);
         self::assertStringNotContainsString('_htmlSource', json_encode(ImportTree::array($result)));
     }
@@ -97,8 +97,8 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         self::assertCount(1, $entries);
         self::assertSame(['#text', 3, 7], [
             $entries[0]->foreignType,
-            $entries[0]->startOffset,
-            $entries[0]->endOffset,
+            $entries[0]->range?->startOffset,
+            $entries[0]->range?->endOffset,
         ]);
     }
 
@@ -113,8 +113,8 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         self::assertCount(1, $entries);
         self::assertSame(['#text', 3, 5], [
             $entries[0]->foreignType,
-            $entries[0]->startOffset,
-            $entries[0]->endOffset,
+            $entries[0]->range?->startOffset,
+            $entries[0]->range?->endOffset,
         ]);
     }
 
@@ -129,8 +129,8 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         self::assertCount(1, $entries);
         self::assertSame(['#text', 15, 17], [
             $entries[0]->foreignType,
-            $entries[0]->startOffset,
-            $entries[0]->endOffset,
+            $entries[0]->range?->startOffset,
+            $entries[0]->range?->endOffset,
         ]);
     }
 
@@ -145,8 +145,8 @@ final class HtmlWhitespaceSource6465Test extends TestCase
             self::assertCount(1, $entries, $html);
             self::assertSame(['#text', 3, 5], [
                 $entries[0]->foreignType,
-                $entries[0]->startOffset,
-                $entries[0]->endOffset,
+                $entries[0]->range?->startOffset,
+                $entries[0]->range?->endOffset,
             ], $html);
         }
     }
@@ -167,8 +167,8 @@ final class HtmlWhitespaceSource6465Test extends TestCase
             self::assertCount(1, $entries, $html);
             self::assertSame(['#text', $start, $start + 3], [
                 $entries[0]->foreignType,
-                $entries[0]->startOffset,
-                $entries[0]->endOffset,
+                $entries[0]->range?->startOffset,
+                $entries[0]->range?->endOffset,
             ], $html);
         }
     }
@@ -197,8 +197,8 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         self::assertCount(1, $entries);
         self::assertSame(['#text', 3, 5], [
             $entries[0]->foreignType,
-            $entries[0]->startOffset,
-            $entries[0]->endOffset,
+            $entries[0]->range?->startOffset,
+            $entries[0]->range?->endOffset,
         ]);
     }
 
@@ -214,8 +214,8 @@ final class HtmlWhitespaceSource6465Test extends TestCase
             $start = strpos($html, "\nb c \nd");
             self::assertSame(['#text', $start, $start + 7], [
                 $entries[0]->foreignType,
-                $entries[0]->startOffset,
-                $entries[0]->endOffset,
+                $entries[0]->range?->startOffset,
+                $entries[0]->range?->endOffset,
             ], $html);
         }
     }
@@ -232,8 +232,8 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         $start = strpos($html, "\nb c \nd");
         self::assertSame(['#text', $start, $start + 7], [
             $entries[0]->foreignType,
-            $entries[0]->startOffset,
-            $entries[0]->endOffset,
+            $entries[0]->range?->startOffset,
+            $entries[0]->range?->endOffset,
         ]);
     }
 
@@ -249,8 +249,8 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         $start = strpos($html, "a \nb");
         self::assertSame(['#text', $start, $start + 4], [
             $entries[0]->foreignType,
-            $entries[0]->startOffset,
-            $entries[0]->endOffset,
+            $entries[0]->range?->startOffset,
+            $entries[0]->range?->endOffset,
         ]);
     }
 
@@ -265,8 +265,8 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         self::assertCount(2, $entries);
         self::assertSame(['#text', 16, 18], [
             $entries[1]->foreignType,
-            $entries[1]->startOffset,
-            $entries[1]->endOffset,
+            $entries[1]->range?->startOffset,
+            $entries[1]->range?->endOffset,
         ]);
     }
 
@@ -282,8 +282,8 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         $start = strpos($html, 'a ');
         self::assertSame(['#text', $start, $start + 2], [
             $entries[0]->foreignType,
-            $entries[0]->startOffset,
-            $entries[0]->endOffset,
+            $entries[0]->range?->startOffset,
+            $entries[0]->range?->endOffset,
         ]);
     }
 
@@ -299,8 +299,8 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         $start = strpos($html, 'c ');
         self::assertSame(['#text', $start, $start + 2], [
             $entries[1]->foreignType,
-            $entries[1]->startOffset,
-            $entries[1]->endOffset,
+            $entries[1]->range?->startOffset,
+            $entries[1]->range?->endOffset,
         ]);
     }
 
@@ -320,8 +320,8 @@ final class HtmlWhitespaceSource6465Test extends TestCase
             self::assertCount(1, $entries, $html);
             self::assertSame(['#text', $start, $end], [
                 $entries[0]->foreignType,
-                $entries[0]->startOffset,
-                $entries[0]->endOffset,
+                $entries[0]->range?->startOffset,
+                $entries[0]->range?->endOffset,
             ], $html);
         }
     }
@@ -338,8 +338,8 @@ final class HtmlWhitespaceSource6465Test extends TestCase
             $start = strpos($html, ' b');
             self::assertSame(['#text', $start, $start + 2], [
                 $entries[0]->foreignType,
-                $entries[0]->startOffset,
-                $entries[0]->endOffset,
+                $entries[0]->range?->startOffset,
+                $entries[0]->range?->endOffset,
             ], $html);
         }
     }
@@ -360,8 +360,8 @@ final class HtmlWhitespaceSource6465Test extends TestCase
             self::assertCount(1, $entries, $html);
             self::assertSame(['#text', $start, $end], [
                 $entries[0]->foreignType,
-                $entries[0]->startOffset,
-                $entries[0]->endOffset,
+                $entries[0]->range?->startOffset,
+                $entries[0]->range?->endOffset,
             ], $html);
         }
     }

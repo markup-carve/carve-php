@@ -102,7 +102,7 @@ final class TypedHtmlRendererTest extends TestCase
             }
             $result = Carve::renderWithDiagnostics($doc, $options, $host);
             self::assertSame($engine->html, $result->html, $id);
-            self::assertEquals($engine->toArray(), $result->toArray(), $id);
+            self::assertEquals($engine->jsonSerialize(), $result->jsonSerialize(), $id);
             $readonly += $host === null && $engine->diagnostics === [] ? 1 : 0;
         }
         self::assertGreaterThan(1500, $readonly);

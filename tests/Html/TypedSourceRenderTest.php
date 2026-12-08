@@ -83,8 +83,8 @@ final class TypedSourceRenderTest extends TestCase
     {
         $expected = self::outcome(static fn (): string => Engine::render($input, $options ?? [], $host));
         self::assertSame($expected, self::outcome(static fn (): string => Carve::render($input, $options, $host)), $label);
-        $engine = self::outcome(static fn (): array => Engine::renderWithDiagnostics($input, $options ?? [], $host)->toArray());
-        $typed = self::outcome(static fn (): array => Carve::renderWithDiagnostics($input, $options, $host)->toArray());
+        $engine = self::outcome(static fn (): array => Engine::renderWithDiagnostics($input, $options ?? [], $host)->jsonSerialize());
+        $typed = self::outcome(static fn (): array => Carve::renderWithDiagnostics($input, $options, $host)->jsonSerialize());
         self::assertEquals($engine, $typed, $label . ' (diagnostics)');
         try {
             return (new ReadonlyHtml())->ofSource($input, $options, false, $host) === null ? 0 : 1;

@@ -24,8 +24,8 @@ final class HtmlRowspanRange6853Test extends TestCase
 
             return;
         }
-        self::assertSame(7, $repairs[0]->startOffset);
-        self::assertSame(44, $repairs[0]->endOffset);
+        self::assertSame(7, $repairs[0]->range?->startOffset);
+        self::assertSame(44, $repairs[0]->range?->endOffset);
         self::assertSame('tbody', $repairs[0]->foreignType);
     }
 
@@ -44,8 +44,8 @@ final class HtmlRowspanRange6853Test extends TestCase
 
             return;
         }
-        self::assertSame(7, $repairs[0]->startOffset);
-        self::assertSame(63, $repairs[0]->endOffset);
+        self::assertSame(7, $repairs[0]->range?->startOffset);
+        self::assertSame(63, $repairs[0]->range?->endOffset);
         self::assertSame('tbody', $repairs[0]->foreignType);
     }
 
@@ -64,8 +64,8 @@ final class HtmlRowspanRange6853Test extends TestCase
 
             return;
         }
-        self::assertSame(16, $repairs[0]->startOffset);
-        self::assertSame(53, $repairs[0]->endOffset);
+        self::assertSame(16, $repairs[0]->range?->startOffset);
+        self::assertSame(53, $repairs[0]->range?->endOffset);
         self::assertSame('tbody', $repairs[0]->foreignType);
     }
 
@@ -79,8 +79,7 @@ final class HtmlRowspanRange6853Test extends TestCase
             }
         }
         self::assertCount(1, $repairs);
-        self::assertSame(-1, $repairs[0]->startOffset);
-        self::assertSame(-1, $repairs[0]->endOffset);
+        self::assertNull($repairs[0]->range);
         self::assertSame('tbody', $repairs[0]->foreignType);
     }
 
@@ -96,7 +95,7 @@ final class HtmlRowspanRange6853Test extends TestCase
         }
         self::assertCount(1, $repairs);
         $rowStart = strpos($html, '<tr>', strpos($html, '</tr>') + 5);
-        self::assertSame($rowStart, $repairs[0]->startOffset);
-        self::assertSame(strpos($html, '</tr>', $rowStart) + 5, $repairs[0]->endOffset);
+        self::assertSame($rowStart, $repairs[0]->range?->startOffset);
+        self::assertSame(strpos($html, '</tr>', $rowStart) + 5, $repairs[0]->range?->endOffset);
     }
 }

@@ -27,7 +27,8 @@ final class SnippetFindingPathsTest extends TestCase
     {
         $out = [];
         foreach (Carve::renderWithDiagnostics($source, ...Opts::render($options))->diagnostics as $entry) {
-            $range = $entry->startOffset < 0 ? null : substr($source, $entry->startOffset, $entry->endOffset - $entry->startOffset);
+            $at = $entry->range;
+            $range = $at === null ? null : substr($source, $at->startOffset, $at->endOffset - $at->startOffset);
             $out[] = [$entry->code, $entry->path, $range];
         }
 
@@ -97,7 +98,10 @@ final class SnippetFindingPathsTest extends TestCase
         ];
         $source = "hello javascript:a\n\n{{ c.crv }}\n\n{{ \$v }} javascript:a\n";
         $diagnostics = Carve::renderWithDiagnostics($source, ...Opts::render(['includes' => $includes]))->diagnostics;
-        $found = array_map(static fn ($entry): array => [$entry->path, $entry->file, $entry->startOffset, $entry->endOffset], $diagnostics);
+        $found = array_map(
+            static fn ($entry): array => [$entry->path, $entry->file, $entry->range?->startOffset, $entry->range?->endOffset],
+            $diagnostics,
+        );
         self::assertSame([
             ['/children/1/children/1/children/0/href', 'c.crv', 25, 42],
             ['/children/1/children/0/children/0/href', 'c.crv', 6, 23],

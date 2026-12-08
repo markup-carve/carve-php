@@ -92,9 +92,9 @@ final class ProfileSilentNodeReportTest extends TestCase
         $got = [];
         foreach ($result->diagnostics as $diagnostic) {
             self::assertSame('profile-construct-degraded', $diagnostic->code);
-            $before = substr($input, 0, $diagnostic->startOffset);
+            $before = substr($input, 0, $diagnostic->range?->startOffset);
             $line = substr_count($before, "\n") + 1;
-            $column = $diagnostic->startOffset - (int)strrpos("\n" . $before, "\n") + 1;
+            $column = $diagnostic->range?->startOffset - (int)strrpos("\n" . $before, "\n") + 1;
             $got[] = $line . ':' . $column . ' '
                 . substr($diagnostic->message, (int)strrpos($diagnostic->message, ' ') + 1, -1);
         }
@@ -109,6 +109,6 @@ final class ProfileSilentNodeReportTest extends TestCase
         );
 
         self::assertCount(1, $result->diagnostics);
-        self::assertSame(2, $result->diagnostics[0]->startOffset);
+        self::assertSame(2, $result->diagnostics[0]->range?->startOffset);
     }
 }

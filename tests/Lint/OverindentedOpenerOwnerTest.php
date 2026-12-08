@@ -29,7 +29,7 @@ final class OverindentedOpenerOwnerTest extends TestCase
         $found = $this->warnings("  ***\n");
 
         $this->assertCount(1, $found);
-        $this->assertSame([2, 5], [$found[0]->startOffset, $found[0]->endOffset]);
+        $this->assertSame([2, 5], [$found[0]->range?->startOffset, $found[0]->range?->endOffset]);
         $expected = 'This thematic break is indented 2 columns past the content column of the document, ' . self::SUFFIX;
         $this->assertSame($expected, $found[0]->message);
     }
@@ -39,7 +39,7 @@ final class OverindentedOpenerOwnerTest extends TestCase
         $found = $this->warnings("x[^1]\n\n[^1]: n\n\n      ***\n");
 
         $this->assertCount(1, $found);
-        $this->assertSame([22, 25], [$found[0]->startOffset, $found[0]->endOffset]);
+        $this->assertSame([22, 25], [$found[0]->range?->startOffset, $found[0]->range?->endOffset]);
         $expected = 'This thematic break is indented 4 columns past the content column of its footnote body, ' . self::SUFFIX;
         $this->assertSame($expected, $found[0]->message);
     }
@@ -56,7 +56,7 @@ final class OverindentedOpenerOwnerTest extends TestCase
             $found = $this->warnings($source);
 
             $this->assertCount(1, $found, $source);
-            $this->assertSame(strrpos($source, $opener), $found[0]->startOffset, $source);
+            $this->assertSame(strrpos($source, $opener), $found[0]->range?->startOffset, $source);
             $past = $spaces - 2;
             $columns = $past === 1 ? 'column' : 'columns';
             $expected = "This {$kind} is indented {$past} {$columns} past the content column of its footnote body";

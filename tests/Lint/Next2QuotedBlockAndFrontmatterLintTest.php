@@ -47,7 +47,7 @@ final class Next2QuotedBlockAndFrontmatterLintTest extends TestCase
     public function testCoreLint(string $source, array $expected): void
     {
         self::assertSame($expected, array_map(
-            static fn ($diagnostic): array => [$diagnostic->code, $diagnostic->startOffset, $diagnostic->endOffset],
+            static fn ($diagnostic): array => [$diagnostic->code, $diagnostic->range?->startOffset, $diagnostic->range?->endOffset],
             // C2-W-156: the break spelling is a migration notice, on here by id.
             Carve::lint($source, Opts::of(['rules' => ['thematic-break-spelling' => 'on']])),
         ));

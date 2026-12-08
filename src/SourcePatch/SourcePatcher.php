@@ -169,14 +169,12 @@ final class SourcePatcher
 
     private function diagnostic(Diagnostic $entry): SourcePatchDiagnostic
     {
-        $ranged = $entry->startOffset >= 0 && $entry->endOffset >= 0;
-
         return new SourcePatchDiagnostic(
             $entry->code,
             $entry->path ?? '',
             $entry->message,
-            $ranged ? $entry->startOffset : null,
-            $ranged ? $entry->endOffset : null,
+            $entry->range?->startOffset,
+            $entry->range?->endOffset,
         );
     }
 }

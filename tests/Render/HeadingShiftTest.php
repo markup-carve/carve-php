@@ -208,9 +208,10 @@ final class HeadingShiftTest extends TestCase
         foreach ($expected['diagnostics'] as $item) {
             if (is_array($item) && isset($item['line'])) {
                 $entry = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code === $item['code']))[0];
-                $prefix = substr($case['input'], 0, $entry->startOffset);
+                $prefix = substr($case['input'], 0, $entry->range?->startOffset);
                 $lineStart = (int)strrpos("\n" . $prefix, "\n");
-                self::assertSame([$item['line'], $item['column']], [substr_count($prefix, "\n") + 1, $entry->startOffset - $lineStart + 1]);
+                $column = $entry->range?->startOffset - $lineStart + 1;
+                self::assertSame([$item['line'], $item['column']], [substr_count($prefix, "\n") + 1, $column]);
             }
         }
     }

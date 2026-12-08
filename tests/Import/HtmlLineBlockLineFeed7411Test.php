@@ -76,7 +76,7 @@ final class HtmlLineBlockLineFeed7411Test extends TestCase
     private static function entries(string $html): array
     {
         return array_map(
-            static fn ($entry): array => [$entry->code, $entry->foreignType, $entry->startOffset, $entry->endOffset],
+            static fn ($entry): array => [$entry->code, $entry->foreignType, $entry->range?->startOffset, $entry->range?->endOffset],
             Carve::importDocument($html)->diagnostics,
         );
     }

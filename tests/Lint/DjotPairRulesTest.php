@@ -47,7 +47,7 @@ final class DjotPairRulesTest extends TestCase
         $rules = ['djot-emphasis-underscore' => 'on', 'djot-subscript-tilde' => 'on', 'djot-superscript-caret' => 'on'];
         $found = [];
         foreach (Linter::lint($source, ['rules' => $rules]) as $diagnostic) {
-            $data = $diagnostic->toArray();
+            $data = $diagnostic->jsonSerialize();
             $found[] = [$data['code'], $data['range']['startOffset'], $data['range']['endOffset']];
         }
 

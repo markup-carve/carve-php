@@ -47,8 +47,6 @@ final readonly class TypedDiagnostic
         if ($code === null) {
             return null;
         }
-        $range = $entry->startOffset >= 0 && $entry->endOffset >= $entry->startOffset
-            ? new ByteRange($entry->startOffset, $entry->endOffset) : null;
 
         return new self(
             $code,
@@ -56,7 +54,7 @@ final readonly class TypedDiagnostic
             $entry->channel,
             $entry->message,
             $entry->path,
-            $range,
+            $entry->range,
             $entry->file,
             $entry->foreignType,
             $entry->includedBy === null ? null : array_values($entry->includedBy),
@@ -77,8 +75,7 @@ final readonly class TypedDiagnostic
             $this->channel,
             $this->message,
             $this->path,
-            $this->range->startOffset ?? -1,
-            $this->range->endOffset ?? -1,
+            $this->range,
             $this->file,
             $this->foreignType,
             $this->includedBy,
@@ -91,8 +88,8 @@ final readonly class TypedDiagnostic
     /**
      * @return array<string, string|int|array<string, int>|array<array<string, string|array<string, int>>>>
      */
-    public function toArray(): array
+    public function jsonSerialize(): array
     {
-        return $this->toPublic()->toArray();
+        return $this->toPublic()->jsonSerialize();
     }
 }

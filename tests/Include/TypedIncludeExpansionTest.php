@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\IncludeSite;
 use MarkupCarve\Carve\Engine;
@@ -89,7 +90,7 @@ final class TypedIncludeExpansionTest extends TestCase
         self::assertCount(1, $result->diagnostics);
         self::assertSame('include-heading-clamp', $result->diagnostics[0]->code);
         self::assertSame('a.crv', $result->diagnostics[0]->file);
-        self::assertEquals([new IncludeSite(null, 0, 20)], $result->diagnostics[0]->includedBy);
+        self::assertEquals([new IncludeSite(null, new ByteRange(0, 20))], $result->diagnostics[0]->includedBy);
     }
 
     public function testADuplicateIdAfterAByteOrderMarkRangesInTheFile(): void
@@ -98,7 +99,7 @@ final class TypedIncludeExpansionTest extends TestCase
 
         self::assertCount(1, $result->diagnostics);
         self::assertSame('duplicate-id', $result->diagnostics[0]->code);
-        self::assertSame([14, 16], [$result->diagnostics[0]->startOffset, $result->diagnostics[0]->endOffset]);
+        self::assertSame([14, 16], [$result->diagnostics[0]->range?->startOffset, $result->diagnostics[0]->range?->endOffset]);
     }
 
     public function testDuplicateSnippetsCountAcrossIncludedFiles(): void

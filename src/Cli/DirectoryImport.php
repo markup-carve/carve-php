@@ -9,6 +9,7 @@ use DOMElement;
 use DOMXPath;
 use FilesystemIterator;
 use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\HeadingTargets;
@@ -210,7 +211,7 @@ final class DirectoryImport
             $files[] = [
                 'source' => $path,
                 'output' => $dest,
-                'diagnostics' => array_map(static fn ($d): array => $d->toArray(), $result->diagnostics),
+                'diagnostics' => array_map(static fn (Diagnostic $d): array => $d->jsonSerialize(), $result->diagnostics),
             ];
         }
 

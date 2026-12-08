@@ -38,8 +38,11 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
 8. **Diagnostics.** `Diagnostic::$severity` is a `Severity` enum (`Error`, `Warning`, `Hint`, `Info`),
    `$channel` a `Channel` enum, and `$fidelity` and `$confidence` are `Fidelity` and `Confidence` enums, all from
    `MarkupCarve\Carve\Diagnostics`. Compare with the case (`$d->channel === Channel::RenderLoss`) or read `->value`
-   for the old string. `$includedBy` is a list of `IncludeSite` objects (`file`, `startOffset`, `endOffset`).
-   `toArray()` and the JSON output keep their 0.2.0 shape.
+   for the old string. The position is `?ByteRange $range` (`startOffset`, `endOffset`), null where 0.2.0 gave
+   `-1`, and `$includedBy` is a list of `IncludeSite` objects (`file`, `range`). `Diagnostic::knownCode()` gives the
+   `DiagnosticCode` case of a catalog code. Diagnostics and result records are `final readonly` and
+   `JsonSerializable`: `jsonSerialize()` replaces `toArray()` and the JSON output keeps its 0.2.0 shape.
+   `Channel::ImportLoss`, which no entry used, is gone.
 9. **Result records.** `positionOf()` returns a `SourcePosition`, `selectIncludeRegion($source, $name, $mode)` is
    `includeRegion($text, $name, $code)` as in carve-js and returns an `IncludeRegion` (`ok`, `text`, `start`, `end`,
    `reason`) instead of null, `tableGrid()` returns `TableGridRow` objects, `migrateTree()` returns a

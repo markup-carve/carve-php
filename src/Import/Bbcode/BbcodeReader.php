@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Import\Bbcode;
 use LogicException;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\OffsetRange;
 use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
@@ -179,8 +180,7 @@ final class BbcodeReader
             Severity::Warning,
             Channel::RenderLoss,
             $message,
-            startOffset: $offsets->original($tag->start),
-            endOffset: $offsets->original($end),
+            range: (new OffsetRange())($offsets->original($tag->start), $offsets->original($end)),
             foreignType: $foreignType,
         );
     }

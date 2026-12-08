@@ -281,11 +281,11 @@ final class IncludeVectorsTest extends TestCase
     {
         $out = [];
         foreach ($diagnostics as $diagnostic) {
-            if ($diagnostic->startOffset < 0) {
+            if ($diagnostic->range === null) {
                 continue;
             }
             $source = $diagnostic->file === null ? $entry : ($files[$diagnostic->file] ?? '');
-            $before = substr($source, 0, $diagnostic->startOffset);
+            $before = substr($source, 0, $diagnostic->range?->startOffset);
             $line = substr_count($before, "\n") + 1;
             $at = strrpos($before, "\n");
             $column = mb_strlen($at === false ? $before : substr($before, $at + 1), 'UTF-8') + 1;

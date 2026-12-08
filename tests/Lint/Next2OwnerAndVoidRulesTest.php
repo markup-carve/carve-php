@@ -57,7 +57,7 @@ final class Next2OwnerAndVoidRulesTest extends TestCase
     {
         $source = "1. ::::\n    >\n";
         $actual = array_values(array_map(
-            static fn ($diagnostic): array => [$diagnostic->code, $diagnostic->startOffset, $diagnostic->endOffset],
+            static fn ($diagnostic): array => [$diagnostic->code, $diagnostic->range?->startOffset, $diagnostic->range?->endOffset],
             array_filter(Carve::lint($source), static fn ($diagnostic): bool => in_array(
                 $diagnostic->code,
                 ['list-item-block-overindented', 'block-opener-overindented'],

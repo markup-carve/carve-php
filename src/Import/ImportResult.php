@@ -4,16 +4,24 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use JsonSerializable;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\DiagnosticsJson;
+use MarkupCarve\Carve\Json\TreeJsonValue;
 use MarkupCarve\Carve\Json\TreeReader;
 
 /**
- * C2-M-001: the tree of an import, its canonical Carve source and the diagnostics record.
+ * C2-M-001: the tree of an import, its canonical Carve source and the diagnostics record. Not a readonly class: its
+ * `tree` is read on first use (carve-php#5965), which a readonly class cannot unset; every field is readonly.
+ *
+ * @phpstan-import-type DiagnosticJson from \MarkupCarve\Carve\Diagnostics\Diagnostic
  */
-final class ImportResult
+final class ImportResult implements JsonSerializable
 {
+    use DiagnosticsJson;
+
     /**
      * The document, read back by the tree reader (C2-A-188). It is built on its first read.
      */
@@ -55,6 +63,21 @@ final class ImportResult
     public function codes(): array
     {
         return array_map(static fn (Diagnostic $d): string => $d->code, $this->diagnostics);
+    }
+
+    /**
+     * The JSON shape of the result (C2-T-076): `tree` as `Carve::encodeTree()` gives it.
+     *
+     * @return array{tree: \stdClass, source: string, diagnostics: array<DiagnosticJson>, suppressedDiagnostics: int}
+     */
+    public function jsonSerialize(): array
+    {
+        return [
+            'tree' => (new TreeJsonValue())->of($this->tree),
+            'source' => $this->source,
+            'diagnostics' => $this->diagnosticsJson(),
+            'suppressedDiagnostics' => $this->suppressedDiagnostics,
+        ];
     }
 
     /**

@@ -331,6 +331,22 @@ and `parse()` throws `OptionError` for it.
 - `includeDependencies()` returns `IncludeDependency` records (`path`, `from`, `file`, `read`); with
   `ranges: true`, each one whose node has a position carries the directive's byte range in `range`.
 - `PatchError` names the failing tree path in `$path`; 0.2.0 called it `$pointer`.
+- `Diagnostic` carries its position as `?ByteRange $range` (`startOffset`, `endOffset`) instead of the ints
+  `$startOffset` and `$endOffset` with `-1` for no range: read `$d->range?->startOffset` and test
+  `$d->range === null` where 0.2.0 tested `$d->startOffset < 0`. An `IncludeSite` carries `?ByteRange $range` too.
+  `new Diagnostic(..., $path, 2, 5)` becomes `new Diagnostic(..., $path, new ByteRange(2, 5))`.
+- `Diagnostic::$code` stays a string, since importers add codes of their own. `Diagnostic::knownCode()` reads it
+  as a `DiagnosticCode` case, the codes of `data/lint-rules.json`, and gives null for any other code.
+- Every result record (`ParseResult`, `LayoutResult`, `RenderResult`, `WriteResult`, `ExportResult`,
+  `MigrationResult`, `MergeResult`, `SourcePatchResult`), `Diagnostic`, `IncludeSite`, `ByteRange` and
+  `SourcePatchDiagnostic` is a `final readonly class` that implements `JsonSerializable`. `ImportResult` implements
+  it too, with readonly fields; it is no readonly class because it reads `tree` on first use. `toArray()` is gone from `Diagnostic`, `IncludeSite` and
+  `RenderResult`: call `jsonSerialize()` or `json_encode()`, which give the same JSON as before, with a
+  diagnostic's `range` left out where it has none. The results with diagnostics have `codes()`.
+- `Channel::ImportLoss` is gone: no entry used it, and the record has four channels (C2-A-173). Import losses are
+  in `Channel::RenderLoss`.
+- `SourcePatchDiagnostic` stays a separate type with `startByte` and `endByte`: a source patch reports in the
+  shape of C2-T-066, not in the diagnostics record.
 
 ### Exporters and output writers
 

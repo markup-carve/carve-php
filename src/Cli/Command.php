@@ -1899,20 +1899,20 @@ HELP;
         $positions = [];
         foreach ($entries as $finding) {
             [$name, $included] = self::reportSourceName($finding, $display, $root, $sources);
-            $placed = $finding->startOffset >= 0;
-            if ($placed) {
+            $range = $finding->range;
+            if ($range !== null) {
                 $positions[$name] ??= ['offset' => 0, 'line' => 1, 'column' => 1];
-                [$line, $column] = self::location($sources[$name], $finding->startOffset, $positions[$name]);
+                [$line, $column] = self::location($sources[$name], $range->startOffset, $positions[$name]);
             }
             if ($json) {
                 // C2-T-020: `file` only names an included file; the command line places each include site in its file.
-                $row = $finding->toArray();
+                $row = $finding->jsonSerialize();
                 if ($included) {
                     $row['file'] = $name;
                 } else {
                     unset($row['file']);
                 }
-                if ($placed) {
+                if ($range !== null) {
                     $row += ['line' => $line, 'column' => $column];
                 }
                 if ($finding->includedBy !== null) {
@@ -1922,7 +1922,7 @@ HELP;
 
                 continue;
             }
-            $where = $name . ($placed ? ':' . $line . ':' . $column : '') . ': ';
+            $where = $name . ($range !== null ? ':' . $line . ':' . $column : '') . ': ';
             fwrite($out, $where . $finding->severity->value . ' ' . $finding->code . ' ' . $finding->message . "\n");
         }
 
@@ -1962,11 +1962,15 @@ HELP;
     {
         $rows = [];
         foreach ($sites as $site) {
-            $siteName = $site->file ?? $display;
-            $sources[$siteName] ??= (string)@file_get_contents($root . '/' . $siteName);
-            $positions[$siteName] ??= ['offset' => 0, 'line' => 1, 'column' => 1];
-            $at = self::location($sources[$siteName], $site->startOffset, $positions[$siteName]);
-            $rows[] = $site->toArray() + ['line' => $at[0], 'column' => $at[1]];
+            $row = $site->jsonSerialize();
+            if ($site->range !== null) {
+                $siteName = $site->file ?? $display;
+                $sources[$siteName] ??= (string)@file_get_contents($root . '/' . $siteName);
+                $positions[$siteName] ??= ['offset' => 0, 'line' => 1, 'column' => 1];
+                $at = self::location($sources[$siteName], $site->range->startOffset, $positions[$siteName]);
+                $row += ['line' => $at[0], 'column' => $at[1]];
+            }
+            $rows[] = $row;
         }
 
         return $rows;

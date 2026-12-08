@@ -409,7 +409,7 @@ final class HubImporterTest extends TestCase
         $input = "\x1F\n*[ab]: meaning\n\n{.x}\n";
         $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
         $this->assertSame('import-attribute-dropped', $result->diagnostics[0]->code);
-        $this->assertSame(strpos($input, '{.x}'), $result->diagnostics[0]->startOffset);
+        $this->assertSame(strpos($input, '{.x}'), $result->diagnostics[0]->range?->startOffset);
     }
 
     public function testDjotAbbreviationMarkerDoesNotRewriteHtmlTags(): void
@@ -509,7 +509,7 @@ final class HubImporterTest extends TestCase
         $this->assertNotSame([], $result->diagnostics);
         foreach ($result->diagnostics as $entry) {
             $this->assertSame('error', $entry->severity->value);
-            $this->assertSame(-1, $entry->startOffset);
+            $this->assertNull($entry->range);
         }
     }
 

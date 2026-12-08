@@ -52,7 +52,7 @@ final class ReferenceHrefLoss7218Test extends TestCase
             static fn ($entry): bool => $entry->path === '/children/0/children/0/href',
         ));
         self::assertCount(1, $losses);
-        self::assertSame([3, 9], [$losses[0]->startOffset, $losses[0]->endOffset]);
+        self::assertSame([3, 9], [$losses[0]->range?->startOffset, $losses[0]->range?->endOffset]);
     }
 
     public function testFirstDefinitionWinsAndSourceOnlyWriteRefuses(): void

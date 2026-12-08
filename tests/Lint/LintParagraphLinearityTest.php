@@ -35,7 +35,7 @@ final class LintParagraphLinearityTest extends TestCase
         $this->assertCount(1, $found);
         $this->assertSame(
             ['code' => 'deprecated-bare-highlight', 'path' => '/children/0'],
-            array_intersect_key($found[0]->toArray(), ['code' => true, 'path' => true]),
+            array_intersect_key($found[0]->jsonSerialize(), ['code' => true, 'path' => true]),
         );
     }
 }

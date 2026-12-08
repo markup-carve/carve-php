@@ -16,7 +16,7 @@ final class Port7108Test extends TestCase
     {
         $source = "- a\n\n[^f]: t\n[^f]: a\n";
         $found = array_map(
-            static fn ($d): array => [$d->code, $d->startOffset, $d->message],
+            static fn ($d): array => [$d->code, $d->range?->startOffset, $d->message],
             array_values(array_filter(
                 Carve::lint($source),
                 static fn ($d): bool => in_array($d->code, ['unused-footnote-definition', 'duplicate-footnote-definition'], true),

@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Diagnostics;
 
 /**
- * Internal engine type.
- *
- * @internal
+ * The codes of `data/lint-rules.json`, the catalog of the parse, render-loss and lint channels (C2-W-106).
+ * `Diagnostic::knownCode()` reads a code as one; an importer's own codes are not listed.
  */
 enum DiagnosticCode: string
 {

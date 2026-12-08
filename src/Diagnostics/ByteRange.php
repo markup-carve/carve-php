@@ -5,13 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Diagnostics;
 
 use InvalidArgumentException;
+use JsonSerializable;
 
 /**
- * Internal engine type.
- *
- * @internal
+ * The `range` of a diagnostic or include site (C2-T-020): half-open, in UTF-8 bytes of the file it is counted in.
  */
-final readonly class ByteRange
+final readonly class ByteRange implements JsonSerializable
 {
     public function __construct(public int $startOffset, public int $endOffset)
     {
@@ -23,7 +22,7 @@ final readonly class ByteRange
     /**
      * @return array{startOffset: int, endOffset: int}
      */
-    public function toArray(): array
+    public function jsonSerialize(): array
     {
         return ['startOffset' => $this->startOffset, 'endOffset' => $this->endOffset];
     }

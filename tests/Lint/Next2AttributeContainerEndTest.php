@@ -35,7 +35,7 @@ final class Next2AttributeContainerEndTest extends TestCase
             static fn ($diagnostic): bool => $diagnostic->code === 'unattached-block-attribute',
         ));
         self::assertCount(1, $findings);
-        self::assertSame([$start, $end], [$findings[0]->startOffset, $findings[0]->endOffset]);
+        self::assertSame([$start, $end], [$findings[0]->range?->startOffset, $findings[0]->range?->endOffset]);
         self::assertStringStartsWith('This attribute line reaches no block:', $findings[0]->message);
     }
 
