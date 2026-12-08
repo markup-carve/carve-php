@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use MarkupCarve\Carve\Ast\Generated\Autolink;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\Image;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\NodeWalker;
-use MarkupCarve\Carve\Json\TreeReader;
 
 /**
  * The node counts and destinations of an imported tree for `GfmAssessmentFinish`.
@@ -34,7 +34,7 @@ final class GfmCensus
      */
     private ?array $tree = null;
 
-    public function __construct(private string $json)
+    public function __construct(private Document $document, private string $json)
     {
     }
 
@@ -58,7 +58,7 @@ final class GfmCensus
             return;
         }
         $this->destinations = [];
-        foreach ((new NodeWalker(TreeReader::document($this->json)))->walk() as $node) {
+        foreach ((new NodeWalker($this->document))->walk() as $node) {
             $type = $node->type()->value;
             $this->counts[$type] = ($this->counts[$type] ?? 0) + 1;
             $url = match (true) {

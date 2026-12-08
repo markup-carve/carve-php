@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import;
 
 use Closure;
 use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\CarveOptionError;
@@ -28,6 +29,8 @@ use WeakMap;
 
 /**
  * The HTML importer of import-html.md: HTML in, a 0.2 tree, its canonical source and a diagnostics record out (C2-M-001).
+ *
+ * @phpstan-type Assess \Closure(\MarkupCarve\Carve\Ast\Generated\Document, string, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>): void
  *
  * @internal
  */
@@ -110,8 +113,8 @@ final class HtmlImporter
      * @param bool $gfmAbbreviationWords Internal: the GFM hub checks whole-word edges before resolving authored tags.
      * @param bool $markdownEdges The Markdown and GFM hub: a block's edges keep U+000C (carve#7076).
      * @param bool $djotTerminalBreak The Djot hub keeps a hard break at a block's end.
-     * @param \Closure(string, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>): void|null $assess Internal: the GFM hub
-     *   reads the encoded document and its diagnostics (carve#7059).
+     * @param Assess|null $assess
+     *   Internal: the GFM hub reads the document, its encoded text and its diagnostics (carve#7059).
      * @param bool $commentEmptyTerms Internal: a source format through the hub keeps an empty term (carve#7156).
      * @param string|null $djotImageAlt Internal: the Djot hub's carrier for an authored image alt attribute.
      * @param bool $sourceForms Internal: the hub's reference forms are authored in its source format.
@@ -248,10 +251,12 @@ final class HtmlImporter
         $write->write($document);
         $json = $write->json;
         $source = $write->source;
-        $tree = $checksTree ? $write->tree : $json;
+        $typed = $write->tree;
+        $tree = $checksTree ? $typed : $json;
         $diagnostics = array_merge($diagnostics, $write->losses);
         unset($write);
-        self::assess($assess, $json, $diagnostics);
+        self::assess($assess, $typed, $json, $diagnostics);
+        unset($typed);
         if ($report !== null) {
             $diagnostics = $report($diagnostics);
         }
@@ -376,14 +381,15 @@ final class HtmlImporter
     }
 
     /**
-     * @param \Closure(string, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>): void|null $assess
+     * @param Assess|null $assess
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param string $json
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      */
-    private static function assess(?Closure $assess, string $json, array $diagnostics): void
+    private static function assess(?Closure $assess, Document $tree, string $json, array $diagnostics): void
     {
         if ($assess !== null) {
-            $assess($json, $diagnostics);
+            $assess($tree, $json, $diagnostics);
         }
     }
 
