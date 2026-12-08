@@ -1,0 +1,85 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Writer;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Import\HtmlImporter;
+use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Writer\Writer;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * C2-W-161, C2-W-090 (carve-php#6918): item text `+` that would be an effective marker-line plus takes `\+`, also
+ * where only the import's own write, which reads nothing back, decides the escapes.
+ */
+final class MarkerLinePlusEscape6918Test extends TestCase
+{
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function imports(): array
+    {
+        return [
+            'ticket reproduction' => [
+                "<blockquote>\n<ul>\n<li>+</li>\n<li>+\nq</li>\n</ul>\n</blockquote>",
+                "> - +\n> - \\+\n>   q\n",
+            ],
+            'ordered item in a quote' => ["<blockquote><ol><li>+\nq</li></ol></blockquote>", "> . \\+\n>   q\n"],
+            'task item in a quote' => [
+                "<blockquote><ul><li><input type=checkbox>+\nq</li></ul></blockquote>",
+                "> - [ ] \\+\n>   q\n",
+            ],
+            'nested item before the next outer item' => [
+                '<ul><li><ul><li>+</li></ul></li><li>q</li></ul>',
+                "- - \\+\n- q\n",
+            ],
+            'item before a quoted block' => [
+                '<blockquote><ul><li>+</li></ul><p>z</p></blockquote>',
+                "> - \\+\n>\n> z\n",
+            ],
+            'attached line starts with punctuation' => [
+                "<blockquote><ul><li>+\n# q</li></ul></blockquote>",
+                "> - \\+\n>   \\# q\n",
+            ],
+            'attached hyphen run' => ["<blockquote><ul><li>+\n-- q</li></ul></blockquote>", "> - \\+\n>   -\\- q\n"],
+            'attached ordered shape' => ["<blockquote><ul><li>+\nab. q</li></ul></blockquote>", "> - \\+\n>   ab\\. q\n"],
+            'attached lone pipe stays' => ["<blockquote><ul><li>+\n|q</li></ul></blockquote>", "> - \\+\n>   |q\n"],
+            'escaped marker line before an attached line' => [
+                "<blockquote><ul><li>foo\n- +\n+ x</li></ul></blockquote>",
+                "> - foo\n>   \\- +\n>   \\+ x\n",
+            ],
+            'refused plus behind an indented quote' => [
+                "<ol><li><blockquote><p>* +\n- x</p></blockquote></li></ol>",
+                ". > \\* +\n  > \\- x\n",
+            ],
+            'top-level item stays bare' => ["<ul><li>+\nq</li></ul>", "- +\n  q\n"],
+            'next item of the same list stays bare' => [
+                '<blockquote><ul><li>+</li><li>q</li></ul></blockquote>',
+                "> - +\n> - q\n",
+            ],
+        ];
+    }
+
+    #[DataProvider('imports')]
+    public function testImportWritesNoEffectivePlus(string $html, string $expected): void
+    {
+        $result = HtmlImporter::import($html);
+        self::assertSame($expected, $result->source);
+        $tree = TreeEncoder::decodedForWriter(Carve::parse($result->source));
+        $imported = json_decode(json_encode($result->document, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($imported);
+        self::assertTrue(TreeEquality::equal($imported, $tree));
+    }
+
+    public function testWriteWithoutReadBackMatchesWriteWithReadBack(): void
+    {
+        $tree = TreeEncoder::decodedForWriter(Carve::parse("> - \\+\n>   q\n"));
+        foreach ([true, false] as $readsSupplied) {
+            self::assertSame("> - \\+\n>   q\n", Writer::writeWithDiagnostics($tree, readsSupplied: $readsSupplied)->source);
+        }
+    }
+}

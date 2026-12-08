@@ -7394,6 +7394,7 @@ final class Writer
             return new WriteResult($children === [] ? "\n" : '', $w->losses);
         }
         HeapPages::release();
+        PlusFree::escape($w->lines);
         $source = implode("\n", $w->lines) . "\n";
         $joined = $source;
         $source = self::keptAbove($source, $layout, $w);

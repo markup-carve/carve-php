@@ -47,6 +47,11 @@ final class Context
     public bool $inQuote = false;
 
     /**
+     * The continuation lines of this text start with a blank, so a marker-line plus never attaches them (C2-B-241).
+     */
+    public bool $indentedLines = false;
+
+    /**
      * The rest of this source line when the next inline span crosses a line break.
      */
     public ?string $lineTail = null;

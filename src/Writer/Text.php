@@ -4972,7 +4972,7 @@ final class Text
     {
         $mark = self::caretLineMark($line, $c)
             ?? ($c->last === -1 ? self::firstLine($line, $c) : self::laterLine($line, $eol, $c));
-        if ($mark < 0 && $c->last !== -1 && self::opensBehind($c->prevOpenedLine, $line)) {
+        if ($mark < 0 && $c->last !== -1 && self::opensBehind($c->prevOpenedLine, $line, $c->indentedLines)) {
             $mark = self::firstLine($line, $c);
         } elseif ($mark < 0 && $c->last !== -1 && self::belowAttributeLine($c->prevOpenedLine, $line, $c)) {
             // C2-W-088: bare, the attribute line attaches to the block this line starts, which may report its own kind.
@@ -5003,13 +5003,17 @@ final class Text
      *
      * @param string|null $before The line before, where it took a backslash as a block opener.
      * @param string $line
+     * @param bool $indented The written line starts with a blank, which refuses a plus on the line before (C2-B-244).
      *
      * @return bool
      */
-    private static function opensBehind(?string $before, string $line): bool
+    private static function opensBehind(?string $before, string $line, bool $indented): bool
     {
         if ($before === null) {
             return false;
+        }
+        if ($indented && preg_match('/[ \t]\+[ \t]*$/', $before) === 1) {
+            $before = (string)preg_replace('/\+([ \t]*)$/', '\\\\+$1', $before);
         }
         $key = $before . "\n" . $line;
         if (!isset(self::$behindReads[$key])) {
