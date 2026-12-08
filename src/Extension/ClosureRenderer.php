@@ -17,9 +17,7 @@ use TypeError;
 final readonly class ClosureRenderer implements NodeRenderer
 {
     /**
-     * Render callback.
-     *
-     * @param \Closure $callback
+     * @param \Closure $callback `(Ast\Node, RenderHost): Output\OutputNode`.
      */
     public function __construct(private Closure $callback)
     {
@@ -29,7 +27,7 @@ final readonly class ClosureRenderer implements NodeRenderer
     {
         $output = ($this->callback)($node, $host);
         if (!$output instanceof OutputNode) {
-            throw new TypeError('extension renderer must return an OutputNode');
+            throw new TypeError('the renderer closure returned ' . get_debug_type($output) . ', not an Output\\OutputNode');
         }
 
         return $output;
