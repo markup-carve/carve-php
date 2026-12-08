@@ -2,7 +2,7 @@
     "source": {
         "mixed": 2950,
         "undocumented_array": 565,
-        "static_methods": 3269
+        "static_methods": 3268
     },
     "public": {
         "mixed": 27,
