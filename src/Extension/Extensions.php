@@ -179,10 +179,11 @@ final class Extensions
             }
         }
 
-        // A copy never shares its placement link with its original.
+        // A copy never shares its placement links with its original.
         $ownLayout = $a->layout;
         $otherLayout = $b->layout;
-        unset($ownLayout[Placement::REPLACES], $otherLayout[Placement::REPLACES]);
+        unset($ownLayout[Placement::STANDS_FOR], $ownLayout[Placement::REPLACES]);
+        unset($otherLayout[Placement::STANDS_FOR], $otherLayout[Placement::REPLACES]);
 
         // Not get_object_vars(): PHP keeps the property table it builds on every node it reads.
         return $a->start === $b->start && $a->end === $b->end && $a->ownStart === $b->ownStart
