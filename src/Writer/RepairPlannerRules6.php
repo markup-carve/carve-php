@@ -547,7 +547,7 @@ trait RepairPlannerRules6
     private static function noteBracketWalk(NodeRead $nodeRead, array $children, string $path, array &$open): void
     {
         foreach ($children as $index => $child) {
-            if (!is_array($child)) {
+            if (!$child instanceof Node && !is_array($child)) {
                 continue;
             }
             $atPath = $path . '/' . $index;

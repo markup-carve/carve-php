@@ -260,7 +260,7 @@ trait InlineRules9
         $ends = $bareBreaks ? self::KINDS_SOFT_BREAK_HARD_BREAK : self::KINDS_SOFT_BREAK;
         $children = array_values($this->read->childList($node));
         foreach ($children as $at => $child) {
-            if (!is_array($child) || !$this->read->is($child, NodeType::Comment) || $this->read->string($child, 'form') !== 'line') {
+            if (!$this->read->is($child, NodeType::Comment) || $this->read->string($child, 'form') !== 'line') {
                 continue;
             }
             $after = $children[$at + 1] ?? null;

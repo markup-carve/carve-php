@@ -567,7 +567,7 @@ trait BlocksRules2
         $read = $this->w->read;
         $children = $read->children($node);
         if (
-            $children !== null && count($children) === 1 && is_array($children[0])
+            $children !== null && count($children) === 1
                 && $read->is($children[0], NodeType::SnippetUse)
             && !$read->has($node, 'attrs') && !$read->has($node, 'caption')
         ) {
