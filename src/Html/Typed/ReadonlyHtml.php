@@ -26,8 +26,6 @@ use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\Math;
-use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
-use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\NodeWalker;
@@ -120,8 +118,8 @@ final class ReadonlyHtml
 
     /**
      * A tree with no parse behind it (`decodeTree()`, a host's tree): resolved again with the render options on its
-     * readonly nodes (C2-A-188), as the engine resolves a copy. A snippet or an expanded include, whose definitions
-     * resolve per file (carve-php#6605), takes the engine path.
+     * readonly nodes (C2-A-188), as the engine resolves a copy. An expanded include, whose definitions resolve per file
+     * (carve-php#6605), takes the engine path.
      */
     private function unparsed(Document $input, Options $opts, bool $diagnostics): ?RenderResult
     {
@@ -137,7 +135,7 @@ final class ReadonlyHtml
         } catch (UnsupportedNode) {
             return null;
         }
-        $out = $renderer->renderLogged($input, true, $diagnostics, snippets: false, resolution: $resolution);
+        $out = $renderer->renderLogged($input, true, $diagnostics, resolution: $resolution);
 
         return $out === null ? null : $this->withLosses($input, $out, $opts, null, $diagnostics, [], 0);
     }
@@ -146,10 +144,7 @@ final class ReadonlyHtml
     {
         try {
             foreach ((new NodeWalker($doc))->walk() as $node) {
-                if (
-                    $node instanceof SnippetDefinition || $node instanceof SnippetUse
-                    || $node instanceof IncludeNode && $node->children !== null
-                ) {
+                if ($node instanceof IncludeNode && $node->children !== null) {
                     return true;
                 }
             }
