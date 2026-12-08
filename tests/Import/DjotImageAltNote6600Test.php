@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -24,13 +25,13 @@ final class DjotImageAltNote6600Test extends TestCase
     #[DataProvider('images')]
     public function testImageAltSkipsNoteReferences(string $image, string $expected): void
     {
-        $source = Carve::importDocument("See $image\n\n[^1]: Source.\n", ['from' => 'djot'])->source;
+        $source = Carve::importDocument("See $image\n\n[^1]: Source.\n", ...Opts::import(['from' => 'djot']))->source;
         self::assertSame("See $expected\n\n[^1]: Source.\n", $source);
     }
 
     public function testEscapedPunctuationInNoteLabelStaysVisible(): void
     {
-        $source = Carve::importDocument('![T[^a\\[b]c]](/i)', ['from' => 'djot'])->source;
+        $source = Carve::importDocument('![T[^a\\[b]c]](/i)', ...Opts::import(['from' => 'djot']))->source;
         self::assertSame("![Ta\\\\[bc]](/i)\n", $source);
     }
 }
