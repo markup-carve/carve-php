@@ -244,10 +244,11 @@ final class OutputWriter
         foreach ($element->attributes as $attribute) {
             $out .= $this->attribute($attribute, strtolower($name), $svgImage);
         }
-        $out .= '>';
         if (isset(self::VOID[strtolower($name)])) {
-            return $out;
+            // `PhpRender(xhtml: true)` writes every element of the render as XML, the extension's too.
+            return $out . ($this->o->xhtml ? ' />' : '>');
         }
+        $out .= '>';
         foreach ($element->children as $child) {
             $out .= $this->html($child, $svgImage);
         }
@@ -266,7 +267,7 @@ final class OutputWriter
         }
         $value = $attribute->value;
         if ($value === true) {
-            return ' ' . $attribute->name;
+            return ' ' . $attribute->name . ($this->o->xhtml ? '=""' : '');
         }
         if (isset(self::URL_SINKS[$lower]) || isset(Tables::URL_LIST_ATTRIBUTES[$lower])) {
             $value = $this->destination($lower, $value, $svgImage && $element === 'img' && $lower === 'src');

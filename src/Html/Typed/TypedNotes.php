@@ -160,6 +160,11 @@ final class TypedNotes
                 $taken = $taken || isset($this->taken[$id . $suffix]);
             }
         } while ($taken);
+        // C2-X-044: the id and each written id are in use from now on, as carve-js `useId` records them.
+        $this->taken[$id] = true;
+        foreach ($suffixes as $suffix) {
+            $this->taken[$id . $suffix] = true;
+        }
 
         return $id;
     }
