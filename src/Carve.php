@@ -26,7 +26,6 @@ use MarkupCarve\Carve\Html\Typed\ReadonlyTransforms;
 use MarkupCarve\Carve\Html\Typed\RegisteredTransforms;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Include\IncludeRegion;
-use MarkupCarve\Carve\Include\RegionMode;
 use MarkupCarve\Carve\Include\Selection;
 use MarkupCarve\Carve\Include\TypedDependencies;
 use MarkupCarve\Carve\Include\TypedIncludeFallback;
@@ -346,14 +345,13 @@ final class Carve
     }
 
     /**
-     * C2-N-037 to C2-N-041: where the region `$name` of an included file's source lies, as an include directive in
-     * `$mode` selects it; null where the region is invalid (`include-region-invalid`).
+     * C2-N-037 to C2-N-043: the region `$name` of the file text `$text` as an include directive with `@region:name`
+     * selects it, `$code` as `@code` does: its text and its first and last line, from 1, or the reason the directive
+     * reports `include-region-invalid`.
      */
-    public static function selectIncludeRegion(string $source, string $name, RegionMode $mode): ?IncludeRegion
+    public static function includeRegion(string $text, string $name, bool $code = false): IncludeRegion
     {
-        $range = Selection::regionLines($source, $name, $mode === RegionMode::Code);
-
-        return $range === null ? null : new IncludeRegion($range[0], $range[1]);
+        return Selection::includeRegion($text, $name, $code);
     }
 
     /**

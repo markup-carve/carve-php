@@ -94,23 +94,51 @@ final class Selection
     }
 
     /**
-     * C2-N-037 to C2-N-041: the one-based first and last line strictly between the markers of region `$wanted`, or
-     * null where the include would report `include-region-invalid`. An empty region ends one line before it starts.
-     *
-     * @return array{0: int, 1: int}|null
+     * C2-N-037 to C2-N-043: the region `$wanted` of `$text` as an include directive selects it. A code include gets
+     * its payload, one line feed after each line; a Carve include gets the lines as they stand.
      */
-    public static function regionLines(string $text, string $wanted, bool $code): ?array
+    public static function includeRegion(string $text, string $wanted, bool $code): IncludeRegion
     {
         if (str_starts_with($text, "\u{FEFF}")) {
             $text = substr($text, 3);
         }
+        $lines = self::lines($text);
+        $range = self::regionRange($lines, $wanted, $code);
+        if ($range instanceof RegionError) {
+            return IncludeRegion::refused($range);
+        }
+        [$from, $to] = $range;
+        if (!$code) {
+            $start = $lines[$from][1];
+
+            return IncludeRegion::selected(substr($text, $start, $lines[$to][1] - $start), $from + 1, $to);
+        }
+        $selected = '';
+        for ($i = $from; $i < $to; $i++) {
+            $selected .= self::withoutEnding($lines[$i][0]) . "\n";
+        }
+
+        return IncludeRegion::selected($selected, $from + 1, $to);
+    }
+
+    /**
+     * C2-N-041: the 0-based content lines of region `$wanted`, the first included and the last excluded.
+     *
+     * @param array<array{0: string, 1: int}> $lines
+     * @param bool $code
+     * @param string $wanted
+     *
+     * @return \MarkupCarve\Carve\Include\RegionError|array{0: int, 1: int}
+     */
+    private static function regionRange(array $lines, string $wanted, bool $code): RegionError|array
+    {
         $stack = [];
         $opened = [];
         $range = null;
-        foreach (self::lines($text) as $index => [$line]) {
+        foreach ($lines as $index => [$line]) {
             $marker = self::marker($line, $code);
             if ($marker === 'invalid') {
-                return null;
+                return RegionError::Malformed;
             }
             if (!is_array($marker)) {
                 continue;
@@ -118,23 +146,39 @@ final class Selection
             [$closing, $name] = $marker;
             if (!$closing) {
                 if ($name === '' || isset($opened[$name])) {
-                    return null;
+                    return RegionError::Malformed;
                 }
                 $opened[$name] = true;
-                $stack[] = [$name, $index + 1];
+                $stack[] = [$name, $index];
 
                 continue;
             }
             $open = array_pop($stack);
             if ($open === null || $name !== '' && $name !== $open[0]) {
-                return null;
+                return RegionError::Malformed;
             }
             if ($open[0] === $wanted) {
                 $range = [$open[1] + 1, $index];
             }
         }
+        if ($stack !== []) {
+            return RegionError::Malformed;
+        }
 
-        return $stack === [] ? $range : null;
+        return $range ?? RegionError::Missing;
+    }
+
+    /**
+     * C2-B-010: a line without its LF and a CR before that LF; a lone CR stays content.
+     */
+    private static function withoutEnding(string $line): string
+    {
+        if (!str_ends_with($line, "\n")) {
+            return $line;
+        }
+        $line = substr($line, 0, -1);
+
+        return str_ends_with($line, "\r") ? substr($line, 0, -1) : $line;
     }
 
     private static function quoteState(string $line, bool $quoted): bool
@@ -158,7 +202,7 @@ final class Selection
      */
     public static function marker(string $line, bool $code): array|string|null
     {
-        $line = ltrim(rtrim($line, "\r\n"), " \t");
+        $line = ltrim($line, " \t");
         $pattern = $code ? '~^((?:%%|//|--|/\*|<!--)[ \t]*#|#)~' : '~^(%%[ \t]*#)~';
         if (preg_match($pattern, $line, $open) !== 1) {
             return null;
@@ -167,7 +211,7 @@ final class Selection
         if (preg_match('/^(end)?region/', $rest, $keyword) !== 1) {
             return null;
         }
-        $tail = substr($rest, strlen($keyword[0]));
+        $tail = self::withoutEnding(substr($rest, strlen($keyword[0])));
         if ($tail !== '' && preg_match('/^[A-Za-z0-9_]/', $tail) === 1) {
             return null;
         }

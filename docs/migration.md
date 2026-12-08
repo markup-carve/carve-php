@@ -272,7 +272,7 @@ is now a readonly `Document`, or a readonly `Ast\Node` where 0.2.0 took any node
 | `positionOf(string, mixed $offset)` | `positionOf(string, int $offset)`, a `SourcePosition` with `line` and `column` |
 | `plainText(Node\|array)` | `plainText(Ast\Node\|array)` |
 | `tableGrid(Node $table)` | `tableGrid(Ast\Node $table)`, a list of `Ast\TableGridRow` (`row`, `group`, `cells`) |
-| `selectIncludeRegion(string, string, string $mode)` | `selectIncludeRegion(string, string, Include\RegionMode $mode)`, an `Include\IncludeRegion` (`start`, `end`) or null for `include-region-invalid` |
+| `selectIncludeRegion(string $source, string $name, string $mode)` | `includeRegion(string $text, string $name, bool $code = false)`, as carve-js `includeRegion()`: an `Include\IncludeRegion` with `ok`, `text`, `start`, `end` and, for `include-region-invalid`, `reason` (an `Include\RegionError`, `->value` is the message) instead of null. Mode `'code'` is `code: true` |
 | `createEditorSession(string, array)`, `new EditorSession(string, array)` | `createEditorSession(string, ?Options, ?Document $priorTree)`, `new EditorSession(string, ?Options, ?Document)` |
 | `EditorSession::update(array $changes)` with `from`, `to`, `insert` arrays | `update(array $changes)` with `Ast\EditorChange` objects |
 | `snapshot()` and `update()` return arrays (`ast`, `layout`, `nodes`, `identity`, `changedPaths`) | an `Ast\EditorSnapshot` (`tree`, `layout`, `nodes` of `EditorNode`, `identity`, `changedPaths`); `json_encode()` gives the old JSON |
@@ -287,7 +287,7 @@ is now a readonly `Document`, or a readonly `Ast\Node` where 0.2.0 took any node
 | `renderWithTablePreservation(Node\|string, TableTarget\|string, array)` | `renderWithTablePreservation(Document\|string, TableTarget, ?Options, ?TablePreservationOptions)` |
 
 Beyond the calls of C2-T-005, `Carve` keeps `SPEC_VERSION`, `NODE_TYPES`, `version()`, `headingId()`,
-`selectIncludeRegion()`, `plainText()`, `tableGrid()`, `safeCodeFence()`, `writers()`, `writeTo()`,
+`includeRegion()`, `plainText()`, `tableGrid()`, `safeCodeFence()`, `writers()`, `writeTo()`,
 `validateLayout()`, `createEditorSession()`, `renderWithDocumentTransforms()` and `tryRenderHtmlStreaming()`, which
 carve-js and carve-rs offer too. `lint()` keeps one call for source and a `PreparedLint` handle, as the specification
 lists it; options passed with a handle throw `OptionError` because they belong to `prepareLint()`.

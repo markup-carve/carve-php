@@ -4994,6 +4994,7 @@
             "static headingId(string $text, MarkupCarve\\Carve\\Generated\\Option\\HeadingIds $mode = MarkupCarve\\Carve\\Generated\\Option\\HeadingIds::KeepCase): ?string",
             "static importDocument(string $input, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpImport $host = NULL): MarkupCarve\\Carve\\Import\\ImportResult",
             "static includeDependencies(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, bool $ranges = false): array",
+            "static includeRegion(string $text, string $name, bool $code = false): MarkupCarve\\Carve\\Include\\IncludeRegion",
             "static lint(MarkupCarve\\Carve\\PreparedLint|string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): array",
             "static mergeTree(MarkupCarve\\Carve\\Ast\\Generated\\Document $base, MarkupCarve\\Carve\\Ast\\Generated\\Document $ours, MarkupCarve\\Carve\\Ast\\Generated\\Document $theirs, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\Merge\\MergeResult",
             "static migrateTree(string $json, ?string $source = NULL): MarkupCarve\\Carve\\Json\\MigrationResult",
@@ -5010,7 +5011,6 @@
             "static renderWithDocumentTransforms(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, array $transforms, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\RenderResult",
             "static renderWithTablePreservation(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $sourceOrTree, MarkupCarve\\Carve\\Preservation\\TableTarget $target, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Preservation\\TablePreservationOptions $run = NULL): MarkupCarve\\Carve\\Preservation\\TablePreservationOutput",
             "static safeCodeFence(string $content, string $marker = '`'): string",
-            "static selectIncludeRegion(string $source, string $name, MarkupCarve\\Carve\\Include\\RegionMode $mode): ?MarkupCarve\\Carve\\Include\\IncludeRegion",
             "static smartTypographyTree(MarkupCarve\\Carve\\Ast\\Generated\\Document $document, string $locale = 'en', ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\Ast\\Generated\\Document",
             "static sourceFingerprint(string $source): string",
             "static summarizeTreeChanges(MarkupCarve\\Carve\\Ast\\Generated\\Document $before, MarkupCarve\\Carve\\Ast\\Generated\\Document $after, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): array",
@@ -6723,11 +6723,15 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(int $start, int $end)"
+            "static refused(MarkupCarve\\Carve\\Include\\RegionError $reason): MarkupCarve\\Carve\\Include\\IncludeRegion",
+            "static selected(string $text, int $start, int $end): MarkupCarve\\Carve\\Include\\IncludeRegion"
         ],
         "properties": [
+            "readonly ?MarkupCarve\\Carve\\Include\\RegionError $reason",
+            "readonly bool $ok",
             "readonly int $end",
-            "readonly int $start"
+            "readonly int $start",
+            "readonly string $text"
         ]
     },
     "MarkupCarve\\Carve\\Include\\IncludeRequest": {
@@ -6787,7 +6791,7 @@
             "readonly ?string $text"
         ]
     },
-    "MarkupCarve\\Carve\\Include\\RegionMode": {
+    "MarkupCarve\\Carve\\Include\\RegionError": {
         "kind": "enum",
         "modifiers": [
             "final"
@@ -6800,8 +6804,8 @@
         "traits": [],
         "backing": "string",
         "constants": [
-            "case Carve = \"carve\"",
-            "case Code = \"code\""
+            "case Malformed = \"has a malformed or unmatched marker in the file\"",
+            "case Missing = \"is not opened in the file\""
         ],
         "methods": [
             "static cases(): array",
