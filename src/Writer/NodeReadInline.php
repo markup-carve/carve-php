@@ -27,7 +27,9 @@ trait NodeReadInline
      */
     public function str(Node|array|null $node, string $field): string
     {
-        return $this->string($node, $field) ?? '';
+        $value = $node instanceof Node ? $node->{$field} ?? null : $node[$field] ?? null;
+
+        return is_string($value) ? $value : '';
     }
 
     /**
@@ -107,5 +109,48 @@ trait NodeReadInline
         $attrs = $node['attrs'] ?? null;
 
         return is_array($attrs) && Inline::holds($attrs, $mark);
+    }
+
+    /**
+     * `Inline::holds()` of a readonly node: whether one of its strings, at any depth, holds `$mark`. Only value objects
+     * are left out, as `(array)$node` iterated holds them.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string $mark
+     * @param string|null $skip A field of `$node` itself left out.
+     */
+    public function textHolds(Node $node, string $mark, ?string $skip = null): bool
+    {
+        foreach ((array)$node as $key => $value) {
+            if ($key === $skip || $value === null) {
+                continue;
+            }
+            if (
+                is_string($value) ? str_contains($value, $mark)
+                : ($value instanceof Node ? $this->textHolds($value, $mark) : is_array($value) && $this->listHolds($value, $mark))
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<DecodedValue> $list
+     * @param string $mark
+     */
+    private function listHolds(array $list, string $mark): bool
+    {
+        foreach ($list as $item) {
+            if (
+                is_string($item) ? str_contains($item, $mark)
+                : ($item instanceof Node ? $this->textHolds($item, $mark) : is_array($item) && $this->listHolds($item, $mark))
+            ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

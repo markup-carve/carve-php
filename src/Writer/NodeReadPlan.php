@@ -86,7 +86,9 @@ trait NodeReadPlan
      */
     public function glyph(Node|array|null $node): ?string
     {
-        return $this->string($node, 'glyph');
+        $value = $node instanceof Node ? $node->glyph ?? null : $node['glyph'] ?? null;
+
+        return is_string($value) ? $value : null;
     }
 
     /**
@@ -96,7 +98,9 @@ trait NodeReadPlan
      */
     public function smartKind(Node|array|null $node): string
     {
-        return $this->string($node, 'kind') ?? '';
+        $value = $node instanceof Node ? $node->kind ?? null : $node['kind'] ?? null;
+
+        return is_string($value) ? $value : '';
     }
 
     /**
@@ -104,7 +108,9 @@ trait NodeReadPlan
      */
     public function refForm(Node|array|null $node): ?string
     {
-        return $this->string($node, 'refForm');
+        $value = $node instanceof Node ? $node->refForm ?? null : $node['refForm'] ?? null;
+
+        return is_string($value) ? $value : null;
     }
 
     /**
@@ -114,7 +120,9 @@ trait NodeReadPlan
      */
     public function display(Node|array|null $node): bool
     {
-        return $this->bool($node, 'display') === true;
+        $value = $node instanceof Node ? $node->display ?? null : $node['display'] ?? null;
+
+        return $value === true;
     }
 
     /**
@@ -210,7 +218,9 @@ trait NodeReadPlan
      */
     public function lang(Node|array|null $node): ?string
     {
-        return $this->string($node, 'lang');
+        $value = $node instanceof Node ? $node->lang ?? null : $node['lang'] ?? null;
+
+        return is_string($value) ? $value : null;
     }
 
     /**

@@ -5,8 +5,23 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\Delete;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Emphasis;
+use MarkupCarve\Carve\Ast\Generated\Highlight;
+use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\Insert;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\Span;
+use MarkupCarve\Carve\Ast\Generated\Strike;
+use MarkupCarve\Carve\Ast\Generated\Strong;
+use MarkupCarve\Carve\Ast\Generated\Subscript;
+use MarkupCarve\Carve\Ast\Generated\Superscript;
 use MarkupCarve\Carve\Ast\Generated\TableCell;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
+use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
@@ -23,6 +38,29 @@ use MarkupCarve\Carve\Layout\Layout;
  */
 trait WriteCandidateAndSourceRules
 {
+    /**
+     * The classes of `PAIRED_INLINES`.
+     *
+     * @var array<class-string<\MarkupCarve\Carve\Ast\Node>, true>
+     */
+    private const PAIRED_CLASSES = [
+        Superscript::class => true, Subscript::class => true, Emphasis::class => true,
+        Strong::class => true, Underline::class => true, Strike::class => true,
+        Highlight::class => true, Insert::class => true, Delete::class => true,
+        Link::class => true, Span::class => true, InlineFootnote::class => true,
+        InlineExtension::class => true,
+    ];
+
+    /**
+     * The classes of `BRACKETED_INLINES`.
+     *
+     * @var array<class-string<\MarkupCarve\Carve\Ast\Node>, true>
+     */
+    private const BRACKETED_CLASSES = [
+        Link::class => true, Image::class => true, Span::class => true,
+        InlineFootnote::class => true, InlineExtension::class => true,
+    ];
+
     /**
      * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
@@ -241,6 +279,25 @@ trait WriteCandidateAndSourceRules
      */
     private function pairMarkFacts(Node|array $node): array
     {
+        if ($node instanceof ReadonlyText) {
+            return [false, strpbrk($node->value, '/*{') !== false];
+        }
+        if ($node instanceof Node) {
+            $paired = isset(self::PAIRED_CLOSERS[$node->type()->value]);
+            $marked = false;
+            /** @var array<int, \MarkupCarve\Carve\Ast\Node> $children */
+            $children = $node->children ?? [];
+            foreach ($children as $child) {
+                [$p, $m] = $this->pairMarkFacts($child);
+                $paired = $paired || $p;
+                $marked = $marked || $m;
+                if ($paired && $marked) {
+                    break;
+                }
+            }
+
+            return [$paired, $marked];
+        }
         $type = $this->nodeRead->kind($node);
         if ($type === NodeType::Text) {
             return [false, strpbrk($this->nodeRead->value($node), '/*{') !== false];
@@ -269,7 +326,10 @@ trait WriteCandidateAndSourceRules
      */
     private function hasBracedCloserRisk(Node|array $node, string $closers = ''): bool
     {
-        $type = $this->nodeRead->kind($node);
+        if ($closers !== '' && $node instanceof ReadonlyText) {
+            return $this->bracedCloserInText($node->value, $closers);
+        }
+        $type = $node instanceof Node ? $node->type() : $this->nodeRead->kind($node);
         if ($closers !== '' && $type === NodeType::Text) {
             return $this->bracedCloserInText($this->nodeRead->value($node), $closers);
         }
@@ -282,7 +342,9 @@ trait WriteCandidateAndSourceRules
         } elseif (isset(self::PAIRED_CLOSERS[$name])) {
             $closers .= '/*';
         }
-        foreach ($this->nodeRead->childList($node) as $child) {
+        /** @var array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $children */
+        $children = $node instanceof Node ? $node->children ?? [] : $this->nodeRead->childList($node);
+        foreach ($children as $child) {
             if ($this->hasBracedCloserRisk($child, $closers)) {
                 return true;
             }
@@ -330,6 +392,9 @@ trait WriteCandidateAndSourceRules
      */
     private function nodeHasRoundRisk(Node|array $node, bool $pairedBefore, bool $bracketedBefore): bool
     {
+        if ($node instanceof Node) {
+            return $this->readonlyRoundRisk($node, $pairedBefore, $bracketedBefore);
+        }
         $children = $this->nodeRead->childList($node);
         $paired = 0;
         foreach ($children as $child) {
@@ -348,6 +413,36 @@ trait WriteCandidateAndSourceRules
         }
         foreach ($children as $child) {
             if ($this->nodeHasRoundRisk($child, $pairedHere, $bracketed)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * `nodeHasRoundRisk()` of a readonly node.
+     */
+    private function readonlyRoundRisk(Node $node, bool $pairedBefore, bool $bracketedBefore): bool
+    {
+        /** @var array<int, \MarkupCarve\Carve\Ast\Node> $children */
+        $children = $node->children ?? [];
+        $paired = 0;
+        foreach ($children as $child) {
+            if (isset(self::PAIRED_CLASSES[$child::class])) {
+                $paired++;
+                if ($paired >= 2) {
+                    break;
+                }
+            }
+        }
+        $pairedHere = $pairedBefore || $paired >= 2;
+        $bracketed = $bracketedBefore || isset(self::BRACKETED_CLASSES[$node::class]);
+        if ($pairedHere && !$bracketed && $node instanceof ReadonlyText && strpbrk($node->value, '[`<{$:') !== false) {
+            return true;
+        }
+        foreach ($children as $child) {
+            if ($this->readonlyRoundRisk($child, $pairedHere, $bracketed)) {
                 return true;
             }
         }

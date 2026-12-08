@@ -27,17 +27,23 @@ final class NodeRead
     use NodeReadWrite;
 
     /**
+     * The kind of each node class read so far.
+     *
+     * @var array<class-string<\MarkupCarve\Carve\Ast\Node>, \MarkupCarve\Carve\Ast\NodeType>
+     */
+    private array $kinds = [];
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
      */
     public function kind(Node|array|null $node): ?NodeType
     {
-        if (is_array($node)) {
-            $type = $node['type'] ?? null;
-
-            return $type instanceof NodeType ? $type : null;
+        if ($node instanceof Node) {
+            return $this->kinds[$node::class] ??= $node->type();
         }
+        $type = $node['type'] ?? null;
 
-        return $node?->type();
+        return $type instanceof NodeType ? $type : null;
     }
 
     /**
@@ -46,7 +52,11 @@ final class NodeRead
      */
     public function is(Node|array|null $node, NodeType $kind): bool
     {
-        return is_array($node) ? ($node['type'] ?? null) === $kind : $node?->type() === $kind;
+        if ($node instanceof Node) {
+            return ($this->kinds[$node::class] ??= $node->type()) === $kind;
+        }
+
+        return ($node['type'] ?? null) === $kind;
     }
 
     /**
@@ -55,7 +65,7 @@ final class NodeRead
      */
     public function isAny(Node|array|null $node, array $kinds): bool
     {
-        $kind = is_array($node) ? $node['type'] ?? null : $node?->type();
+        $kind = $node instanceof Node ? $this->kinds[$node::class] ??= $node->type() : $node['type'] ?? null;
 
         return $kind instanceof NodeType && in_array($kind, $kinds, true);
     }
@@ -69,7 +79,7 @@ final class NodeRead
      */
     public function children(Node|array|null $node): ?array
     {
-        $children = is_array($node) ? $node['children'] ?? null : $node->children ?? null;
+        $children = $node instanceof Node ? $node->children ?? null : $node['children'] ?? null;
         if (!is_array($children)) {
             return null;
         }
@@ -87,7 +97,10 @@ final class NodeRead
      */
     public function childList(Node|array|null $node): array
     {
-        return $this->children($node) ?? [];
+        $children = $node instanceof Node ? $node->children ?? null : $node['children'] ?? null;
+
+        /** @var array<int, array<DecodedValue>|\MarkupCarve\Carve\Ast\Node> */
+        return is_array($children) ? $children : [];
     }
 
     /**
@@ -97,7 +110,7 @@ final class NodeRead
      */
     public function value(Node|array|null $node): string
     {
-        $value = is_array($node) ? $node['value'] ?? null : $node->value ?? null;
+        $value = $node instanceof Node ? $node->value ?? null : $node['value'] ?? null;
 
         return is_string($value) ? $value : '';
     }
@@ -109,7 +122,9 @@ final class NodeRead
      */
     public function name(Node|array|null $node): ?string
     {
-        return $this->string($node, 'name');
+        $value = $node instanceof Node ? $node->name ?? null : $node['name'] ?? null;
+
+        return is_string($value) ? $value : null;
     }
 
     /**
@@ -119,7 +134,9 @@ final class NodeRead
      */
     public function form(Node|array|null $node): ?string
     {
-        return $this->string($node, 'form');
+        $value = $node instanceof Node ? $node->form ?? null : $node['form'] ?? null;
+
+        return is_string($value) ? $value : null;
     }
 
     /**
@@ -129,7 +146,9 @@ final class NodeRead
      */
     public function source(Node|array|null $node): ?string
     {
-        return $this->string($node, 'source');
+        $value = $node instanceof Node ? $node->source ?? null : $node['source'] ?? null;
+
+        return is_string($value) ? $value : null;
     }
 
     /**
@@ -139,7 +158,9 @@ final class NodeRead
      */
     public function alt(Node|array|null $node): ?string
     {
-        return $this->string($node, 'alt');
+        $value = $node instanceof Node ? $node->alt ?? null : $node['alt'] ?? null;
+
+        return is_string($value) ? $value : null;
     }
 
     /**
@@ -148,7 +169,7 @@ final class NodeRead
      */
     public function string(Node|array|null $node, string $field): ?string
     {
-        $value = is_array($node) ? $node[$field] ?? null : $node->{$field} ?? null;
+        $value = $node instanceof Node ? $node->{$field} ?? null : $node[$field] ?? null;
 
         return is_string($value) ? $value : null;
     }
@@ -159,7 +180,7 @@ final class NodeRead
      */
     public function int(Node|array|null $node, string $field): ?int
     {
-        $value = is_array($node) ? $node[$field] ?? null : $node->{$field} ?? null;
+        $value = $node instanceof Node ? $node->{$field} ?? null : $node[$field] ?? null;
 
         return is_int($value) ? $value : null;
     }
@@ -170,7 +191,7 @@ final class NodeRead
      */
     public function bool(Node|array|null $node, string $field): ?bool
     {
-        $value = is_array($node) ? $node[$field] ?? null : $node->{$field} ?? null;
+        $value = $node instanceof Node ? $node->{$field} ?? null : $node[$field] ?? null;
 
         return is_bool($value) ? $value : null;
     }

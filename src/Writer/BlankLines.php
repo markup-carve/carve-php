@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\Line;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
@@ -50,7 +53,9 @@ final class BlankLines
     public static function lose(array $nodes, string $path, State $w): void
     {
         foreach ($nodes as $i => $node) {
-            if (($node instanceof Node || is_array($node)) && $w->read->kind($node) !== null) {
+            if ($node instanceof Node) {
+                self::node($node, $path . '/' . $i, $w);
+            } elseif (is_array($node) && $w->read->kind($node) !== null) {
                 self::node($node, $path . '/' . $i, $w);
             }
         }
@@ -65,6 +70,25 @@ final class BlankLines
      */
     private static function node(Node|array $node, string $path, State $w): void
     {
+        if ($node instanceof Node) {
+            $holder = $node instanceof Paragraph || $node instanceof Heading || $node instanceof Line;
+            if ($holder) {
+                $scan = new self($w);
+                $scan->inlines($node->children, $path . '/children');
+                if ($scan->blank && $scan->pending !== null) {
+                    $w->lose($scan->pending, 'soft_break', null);
+                }
+            }
+            foreach ($w->read->fieldValues($node) as $key => $value) {
+                if ($value instanceof Node) {
+                    self::node($value, $path . '/' . $key, $w);
+                } elseif (array_is_list($value) && (!$holder || $key !== 'children')) {
+                    self::lose($value, $path . '/' . $key, $w);
+                }
+            }
+
+            return;
+        }
         $read = $w->read;
         $holder = isset(self::HOLDERS[$read->kind($node)->value ?? '']);
         if ($holder) {
@@ -97,10 +121,13 @@ final class BlankLines
     {
         $read = $this->w->read;
         foreach ($nodes as $i => $node) {
-            if (!$node instanceof Node && !is_array($node)) {
+            if ($node instanceof Node) {
+                $type = $node->type();
+            } elseif (is_array($node)) {
+                $type = $read->kind($node);
+            } else {
                 continue;
             }
-            $type = $read->kind($node);
             if ($type === NodeType::SoftBreak) {
                 $at = $path . '/' . $i;
                 if ($this->blank) {
