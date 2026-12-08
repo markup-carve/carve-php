@@ -145,18 +145,6 @@ final class Carve
     }
 
     /**
-     * Reads a source-layout record as JSON, refusing what C2-L-008 and C2-L-058 refuse.
-     *
-     * @param string $json
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $tree The tree the record belongs to, for the order of
-     *   extension slots.
-     */
-    public static function validateLayout(string $json, ?Document $tree = null): Layout
-    {
-        return (new LayoutDecoder())->layout(LayoutReader::read($json, $tree === null ? null : new TreeSlots($tree)));
-    }
-
-    /**
      * C2-T-005 `render`: the HTML of Carve source or of a tree of `parse()` or `decodeTree()`. A tree is validated
      * (C2-A-188) and resolved again with the render options on a copy.
      */
@@ -360,11 +348,12 @@ final class Carve
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param \MarkupCarve\Carve\Generated\Options|null $options
-     * @param \MarkupCarve\Carve\Layout\Layout|null $layout The source-layout record; null writes the defaults (C2-L-015).
+     * @param \MarkupCarve\Carve\Layout\Layout|string|null $layout The source-layout sidecar, typed or as JSON; a record
+     *   C2-L-058 refuses throws `CarveLayoutError` and nothing is written. Null writes the defaults (C2-L-015).
      */
-    public static function write(Document $tree, ?TypedOptions $options = null, ?Layout $layout = null): string
+    public static function write(Document $tree, ?TypedOptions $options = null, Layout|string|null $layout = null): string
     {
-        return Writer::write($tree, $layout, (new OptionsConverter($options))->toFormatArray());
+        return Writer::write($tree, self::sidecar($tree, $layout), (new OptionsConverter($options))->toFormatArray());
     }
 
     /**
@@ -372,11 +361,22 @@ final class Carve
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param \MarkupCarve\Carve\Generated\Options|null $options
-     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|string|null $layout As for `write()`.
      */
-    public static function writeWithDiagnostics(Document $tree, ?TypedOptions $options = null, ?Layout $layout = null): WriteResult
+    public static function writeWithDiagnostics(
+        Document $tree,
+        ?TypedOptions $options = null,
+        Layout|string|null $layout = null,
+    ): WriteResult {
+        return Writer::writeWithDiagnostics($tree, self::sidecar($tree, $layout), (new OptionsConverter($options))->toFormatArray());
+    }
+
+    /**
+     * C2-W-001: the write calls read a supplied sidecar against the tree they write.
+     */
+    private static function sidecar(Document $tree, Layout|string|null $layout): ?Layout
     {
-        return Writer::writeWithDiagnostics($tree, $layout, (new OptionsConverter($options))->toFormatArray());
+        return $layout === null ? null : (new LayoutReader(new TreeSlots($tree)))->read($layout);
     }
 
     /**

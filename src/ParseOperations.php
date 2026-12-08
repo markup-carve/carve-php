@@ -40,9 +40,7 @@ use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Json\ViewCheck;
-use MarkupCarve\Carve\Layout\ArraySlots;
 use MarkupCarve\Carve\Layout\LayoutBuilder;
-use MarkupCarve\Carve\Layout\LayoutReader;
 use MarkupCarve\Carve\Preservation\TablePreservation;
 use MarkupCarve\Carve\Preservation\TablePreservationOutput;
 use MarkupCarve\Carve\Preservation\TableTarget;
@@ -151,19 +149,6 @@ trait ParseOperations
     public static function supportsIncrementalParagraphReuse(): bool
     {
         return true;
-    }
-
-    /**
-     * Reads a source-layout record as JSON, refusing what C2-L-008 and C2-L-058 refuse.
-     *
-     * @param string $json
-     * @param array<mixed>|null $tree The decoded tree the record belongs to, for the order of extension slots.
-     *
-     * @return array<mixed>
-     */
-    public static function validateLayout(string $json, ?array $tree = null): array
-    {
-        return LayoutReader::read($json, $tree === null ? null : new ArraySlots($tree));
     }
 
     /**

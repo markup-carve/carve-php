@@ -56,11 +56,13 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
    only `PatchOperation` objects: read a stored patch with `PatchOperationReader::fromJson()`. `decodeTree()` and
    `validateTree()` take the annotation sidecar as `(new AnnotationRangesReader())->fromJson($json)`, and
    `tryRenderHtmlStreaming()` takes a `Closure` sink.
-10. **Layout record.** `parseWithLayout()->layout` and `validateLayout()` give a `Layout\Layout` (`nodes` of
-    `LayoutNode`, `encoding`, `source`, `lineEndings`, `bom`, with enums for the fixed values), and `write()`,
-    `writeWithDiagnostics()`, `format()` and `formatWithDiagnostics()` take one instead of an array. Build a sidecar
-    with `new Layout([new LayoutNode('/children/0', bare: false)])`; `json_encode()` and `toArray()` give the
-    record's JSON as before.
+10. **Layout record.** `parseWithLayout()->layout` gives a `Layout\Layout` (`nodes` of `LayoutNode`, `encoding`,
+    `source`, `lineEndings`, `bom`, with enums for the fixed values), and `write()`, `writeWithDiagnostics()`,
+    `format()` and `formatWithDiagnostics()` take one instead of an array. Build a sidecar with
+    `new Layout([new LayoutNode('/children/0', bare: false)])`; `json_encode()` and `toArray()` give the record's
+    JSON as before. `validateLayout()` is gone (carve#7849): `write()` and `writeWithDiagnostics()` take the stored
+    JSON too, read the sidecar against the tree they write and throw `Layout\CarveLayoutError` with `path` and
+    `reason` for a record C2-L-058 refuses.
 11. **Include resolvers.** `IncludeResolver::resolve()` takes an `IncludeRequest` (`path`, `budget`, `options` as the
     tree's `IncludeNodeOptions`, `section`, `from`) and returns an `IncludeResponse` (`text` and `id`, or a `failure`
     from `IncludeFailure`). `Includes` takes the resolver object itself, or a closure of the same shape, instead of an

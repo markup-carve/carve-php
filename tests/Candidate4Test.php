@@ -13,6 +13,8 @@ use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\Json\TreeReader;
+use MarkupCarve\Carve\Layout\LayoutReader;
+use MarkupCarve\Carve\Layout\TreeSlots;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -318,7 +320,7 @@ final class Candidate4Test extends TestCase
             $this->assertStringNotContainsString('/fallback', $path);
         }
         $tree = json_decode(Engine::toJson($source, Opts::of(['extensions' => [Tabs::bundle()]])), true);
-        $this->assertCount(count($paths), Carve::validateLayout((string)json_encode($result->layout), $result->tree)->nodes);
+        $this->assertCount(count($paths), (new LayoutReader(new TreeSlots($result->tree)))->read($result->layout)?->nodes ?? []);
     }
 
     public function testC2X045TabsSourceBodyKeepsTheNestedTabDivs(): void

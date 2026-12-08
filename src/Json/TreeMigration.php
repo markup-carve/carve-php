@@ -7,13 +7,14 @@ namespace MarkupCarve\Carve\Json;
 use JsonException;
 use LogicException;
 use MarkupCarve\Carve\Ast\AstVersion;
-use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
+use MarkupCarve\Carve\Layout\LayoutReader;
+use MarkupCarve\Carve\Layout\TreeSlots;
 use stdClass;
 use Throwable;
 
@@ -79,7 +80,7 @@ final class TreeMigration
 
         return new MigrationResult(
             $tree,
-            Carve::validateLayout(json_encode($result['layout'], $flags), $tree),
+            (new LayoutReader(new TreeSlots($tree)))->json(json_encode($result['layout'], $flags)),
             $result['diagnostics'],
             $envelope === null ? null : json_encode($envelope, $flags),
         );

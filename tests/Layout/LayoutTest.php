@@ -7,7 +7,10 @@ namespace MarkupCarve\Carve\Test\Layout;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Layout\ArraySlots;
 use MarkupCarve\Carve\Layout\CarveLayoutError;
+use MarkupCarve\Carve\Layout\LayoutReader;
+use MarkupCarve\Carve\Layout\TreeSlots;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Held;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -38,9 +41,12 @@ final class LayoutTest extends TestCase
     public function testC2L058LayoutCorpusIsReadOrRefused(array $entry): void
     {
         $json = (string)json_encode($entry['layout'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $input = isset($entry['input']) ? (string)hex2bin(str_replace(' ', '', $entry['input'])) : $entry['layout']['source'];
+        // C2-W-001: the write calls read the sidecar, given the tree of its source (trees/README.md).
+        $tree = Carve::parse($input);
         if (isset($entry['refused'])) {
             try {
-                Engine::validateLayout($json);
+                Carve::writeWithDiagnostics($tree, null, $json);
                 $this->fail($entry['id'] . ' is read');
             } catch (CarveLayoutError $e) {
                 $this->assertStringContainsString(' at ', $e->getMessage());
@@ -48,9 +54,9 @@ final class LayoutTest extends TestCase
                 return;
             }
         }
-        $record = Engine::validateLayout($json);
-        $this->assertSame($entry['layout']['nodes'], $record['nodes']);
-        $input = isset($entry['input']) ? (string)hex2bin(str_replace(' ', '', $entry['input'])) : $entry['layout']['source'];
+        // The typed record keeps every fact; its toArray() orders the keys by field.
+        $record = (new LayoutReader(new TreeSlots($tree)))->json($json)->toArray();
+        $this->assertEquals($entry['layout']['nodes'], $record['nodes']);
         $produced = Carve::parseWithLayout($input)->layout->toArray();
         // A fixture may show only the entries under discussion (C2-L-047, layout-wrap-columns): each must be produced.
         $byPath = array_column($produced['nodes'], null, 'path');
@@ -82,7 +88,7 @@ final class LayoutTest extends TestCase
     {
         $result = Engine::parseWithLayout($input);
         $tree = (new TreeEncoder())->encode($result->tree, $input);
-        $record = Engine::validateLayout((string)json_encode($result->layout), $tree);
+        $record = (new LayoutReader(new ArraySlots($tree)))->json((string)json_encode($result->layout))->toArray();
         $this->assertSame($input, $record['source']);
         foreach ($record['nodes'] as $entry) {
             $node = self::at($tree, $entry['path']);
@@ -177,7 +183,32 @@ final class LayoutTest extends TestCase
             ],
         ];
         $this->expectException(CarveLayoutError::class);
-        Engine::validateLayout((string)json_encode($record));
+        (new LayoutReader())->json((string)json_encode($record));
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function schemaRefusedSidecars(): array
+    {
+        $entry = '{"path":"/children/0","startByte":0,"endByte":1,';
+
+        return [
+            'option spelling as a list' => [$entry . '"optionSpelling":[]}', '/nodes/0/optionSpelling'],
+            'wrap row null' => [$entry . '"wraps":[{"line":1,"path":"","offset":0,"row":null}]}', '/nodes/0/wraps/0/row'],
+        ];
+    }
+
+    #[DataProvider('schemaRefusedSidecars')]
+    public function testC2W001WriteRefusesWhatTheLayoutSchemaRefuses(string $entry, string $path): void
+    {
+        $json = '{"version":2,"encoding":"utf-8","source":"a\n","lineEndings":"lf","bom":false,"nodes":[' . $entry . ']}';
+        try {
+            Carve::write(Carve::parse("a\n"), null, $json);
+            $this->fail('written');
+        } catch (CarveLayoutError $e) {
+            $this->assertSame($path, $e->path);
+        }
     }
 
     public function testC2L011ExtensionSlotsFollowTheirDeclaration(): void
@@ -200,10 +231,11 @@ final class LayoutTest extends TestCase
                 ['path' => '/children/0/slots/a/0', 'startByte' => 0, 'endByte' => 1],
             ],
         ];
-        $this->assertCount(3, Engine::validateLayout((string)json_encode($record), $tree)['nodes']);
+        $reader = new LayoutReader(new ArraySlots($tree));
+        $this->assertCount(3, $reader->json((string)json_encode($record))->nodes);
         [$record['nodes'][1], $record['nodes'][2]] = [$record['nodes'][2], $record['nodes'][1]];
         $this->expectException(CarveLayoutError::class);
-        Engine::validateLayout((string)json_encode($record), $tree);
+        $reader->json((string)json_encode($record));
     }
 
     public function testC2L011FallbackHasNoEntry(): void
@@ -220,7 +252,7 @@ final class LayoutTest extends TestCase
             ],
         ];
         $this->expectException(CarveLayoutError::class);
-        Engine::validateLayout((string)json_encode($record));
+        (new LayoutReader())->json((string)json_encode($record));
     }
 
     /**

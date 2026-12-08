@@ -10,6 +10,8 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\CarvePatchError;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Layout\CarveLayoutError;
+use MarkupCarve\Carve\Layout\LayoutReader;
+use MarkupCarve\Carve\Layout\TreeSlots;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -108,7 +110,7 @@ final class ReadonlyTreeReadTest extends TestCase
         Carve::validateTree('{"type":"document","astVersion":"4.0","children":[]}');
     }
 
-    public function testValidateLayoutOrdersSlotsByTheReadonlyTreesDeclaration(): void
+    public function testLayoutReaderOrdersSlotsByTheReadonlyTreesDeclaration(): void
     {
         $tree = Carve::decodeTree(self::EXTENSION_TREE);
         $record = [
@@ -123,10 +125,11 @@ final class ReadonlyTreeReadTest extends TestCase
             ],
         ];
 
-        $this->assertCount(2, Carve::validateLayout((string)json_encode($record), $tree)->nodes);
+        $reader = new LayoutReader(new TreeSlots($tree));
+        $this->assertCount(2, $reader->json((string)json_encode($record))->nodes);
 
         $record['nodes'] = array_reverse($record['nodes']);
         $this->expectException(CarveLayoutError::class);
-        Carve::validateLayout((string)json_encode($record), $tree);
+        $reader->json((string)json_encode($record));
     }
 }

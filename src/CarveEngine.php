@@ -69,18 +69,18 @@ final readonly class CarveEngine
 
     /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
-     * @param \MarkupCarve\Carve\Layout\Layout|null $layout The source-layout record (C2-L-046).
+     * @param \MarkupCarve\Carve\Layout\Layout|string|null $layout The source-layout sidecar, typed or as JSON (C2-L-046).
      */
-    public function write(Document $tree, ?Layout $layout = null): string
+    public function write(Document $tree, Layout|string|null $layout = null): string
     {
         return Carve::write($tree, $this->options, $layout);
     }
 
     /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
-     * @param \MarkupCarve\Carve\Layout\Layout|null $layout The source-layout record (C2-L-046).
+     * @param \MarkupCarve\Carve\Layout\Layout|string|null $layout The source-layout sidecar, typed or as JSON (C2-L-046).
      */
-    public function writeWithDiagnostics(Document $tree, ?Layout $layout = null): WriteResult
+    public function writeWithDiagnostics(Document $tree, Layout|string|null $layout = null): WriteResult
     {
         return Carve::writeWithDiagnostics($tree, $this->options, $layout);
     }
