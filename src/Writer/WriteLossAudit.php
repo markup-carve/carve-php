@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\DocumentData;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
@@ -311,6 +312,9 @@ trait WriteLossAudit
                 $w->lose($here, $type->value, 'dir');
             }
             foreach ($node instanceof Node ? (array)$node : $node as $field => $value) {
+                if ($value instanceof NodeSlots) {
+                    $value = $value->items;
+                }
                 if (($value instanceof Node || is_array($value)) && !isset(self::UNWALKED_FIELDS[$field])) {
                     $this->fieldLosses([$field => $value], $here, $w);
                 }
