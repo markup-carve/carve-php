@@ -363,21 +363,14 @@ final class TypedFrameBuilder
             $this->paired = null;
         }
 
-        return $this->released
-            ? $this->releasedInline($children) : $leaves->inlineParent($this->frame(), $children, $this->generatedId);
-    }
-
-    /**
-     * Positional arguments: this runs once per released block.
-     *
-     * @param list<\MarkupCarve\Carve\Ast\InlineContent> $children
-     */
-    private function releasedInline(array $children): Paragraph|DefinitionTerm
-    {
+        if (!$this->released) {
+            return $leaves->inlineParent($this->frame(), $children, $this->generatedId);
+        }
         $attrs = $this->releasedAttrs;
         $pos = $this->releasedPos;
         $lang = $this->releasedLang;
 
+        // Positional arguments: this runs once per released block.
         return $this->kind === Frame::TERM
             ? new DefinitionTerm($children, $attrs, null, $pos, null, null, null, $lang)
             : new Paragraph($children, null, $attrs, null, $pos, null, null, null, $lang);

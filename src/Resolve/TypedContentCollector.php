@@ -229,7 +229,7 @@ final class TypedContentCollector
         $closes = $item->kind !== Frame::HEADING && $item->caption === null && $item->expansion === null
             && $item->children === [];
         if ($closes) {
-            $item->frozen = $this->leaves->plainText($item->spans(), $mode);
+            $item->frozen = $this->leaves->inlines->plainText($item->spans(), $mode);
             if ($item->frozen !== null) {
                 return true;
             }

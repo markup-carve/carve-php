@@ -59,7 +59,7 @@ final class TypedLeafFactory
 {
     public readonly ?TypedPositions $positions;
 
-    private TypedInlineFactory $inlines;
+    public readonly TypedInlineFactory $inlines;
 
     private TypedTableFactory $tables;
 
@@ -117,17 +117,6 @@ final class TypedLeafFactory
     public function parseInline(array $spans, int $mode): array
     {
         return $this->inlines->parse($spans, $mode);
-    }
-
-    /**
-     * @param array<int> $spans
-     * @param int $mode
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Generated\Text>|null
-     */
-    public function plainText(array $spans, int $mode): ?array
-    {
-        return $this->inlines->plainText($spans, $mode);
     }
 
     /**
