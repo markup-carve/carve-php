@@ -218,17 +218,6 @@ final class InlineRunner
     }
 
     /**
-     * The inline nodes of one content.
-     *
-     * @param string $s
-     * @param array<int> $spans
-     * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
-     * @param int $depth
-     * @param int $mode Bits of the Scanner mode constants.
-     *
-     * @return array<\MarkupCarve\Carve\Node>
-     */
-    /**
      * The text of a one-span content that is a single run of plain text, starting at `$start`; null for any other
      * content. Without abbreviations only: those expand inside plain words.
      */
@@ -250,6 +239,17 @@ final class InlineRunner
         return null;
     }
 
+    /**
+     * The inline nodes of one content.
+     *
+     * @param string $s
+     * @param array<int> $spans
+     * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
+     * @param int $depth
+     * @param int $mode Bits of the Scanner mode constants.
+     *
+     * @return array<\MarkupCarve\Carve\Node>
+     */
     public static function parse(
         string $s,
         array $spans,

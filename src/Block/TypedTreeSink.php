@@ -285,7 +285,7 @@ final class TypedTreeSink implements Sink
     public function exit(Frame $frame): void
     {
         $builder = array_pop($this->stack);
-        if (!$builder instanceof TypedFrameBuilder || !$builder->holds($frame)) {
+        if (!$builder instanceof TypedFrameBuilder || $frame->handle !== $builder) {
             throw new LogicException('Typed container closure is not implemented');
         }
         if ($frame->kind === Frame::DOCUMENT) {

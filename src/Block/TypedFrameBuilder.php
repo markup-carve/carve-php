@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Block;
 
 use LogicException;
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Generated\DefinitionList;
@@ -163,11 +164,6 @@ final class TypedFrameBuilder
         return $this->frame ?? throw new LogicException('The frame of a released block is gone');
     }
 
-    public function holds(Frame $frame): bool
-    {
-        return $this->frame === $frame;
-    }
-
     /**
      * Released blocks never carry an authored id.
      */
@@ -231,7 +227,7 @@ final class TypedFrameBuilder
             $leaves->quoteFact($frame);
         }
         $this->releasedAttrs = $frame->attrs?->finishTyped();
-        $this->releasedPos = $leaves->position($frame);
+        $this->releasedPos = $leaves->positions?->typedPosition($frame->start, $frame->end);
         $this->releasedLang = $frame->attrs?->lang;
         if ($this->inline) {
             $this->spans = $frame->spans;
@@ -258,7 +254,7 @@ final class TypedFrameBuilder
     {
         if ($this->released && $this->leaves === null && !$this->claimable) {
             return $this->inline
-                ? $this->inlineNode($enclosing) : $this->releasedContainer($enclosing, $this->closeChildren($enclosing));
+                ? $this->inlineNode($enclosing) : $this->releasedContainer($enclosing);
         }
         $leaves = $this->leaves ?? $enclosing;
         if ($this->claimable) {
@@ -273,8 +269,8 @@ final class TypedFrameBuilder
                 $node = $node->withChildren($leaves->blockChildren($this->closeAll($this->expansion->children, $leaves)));
             }
         } else {
-            $children = $this->closeChildren($leaves);
-            $node = $this->released ? $this->releasedContainer($leaves, $children) : $leaves->container($this->frame(), $children);
+            $node = $this->released
+                ? $this->releasedContainer($leaves) : $leaves->container($this->frame(), $this->closeChildren($leaves));
         }
         if ($frame === null) {
             return $node;
@@ -308,10 +304,32 @@ final class TypedFrameBuilder
         $items = $this->children;
         $this->children = [];
         $children = [];
-        foreach (array_keys($items) as $at) {
+        for ($at = 0, $count = count($items); $at < $count; $at++) {
             $child = $items[$at];
             unset($items[$at]);
             $children[] = $child instanceof self ? $child->toNode($leaves) : $child;
+        }
+
+        return $children;
+    }
+
+    /**
+     * `closeChildren()` for a block that holds block content only.
+     *
+     * @throws \LogicException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\BlockContent>
+     */
+    private function closeBlockChildren(TypedLeafFactory $leaves): array
+    {
+        $items = $this->children;
+        $this->children = [];
+        $children = [];
+        for ($at = 0, $count = count($items); $at < $count; $at++) {
+            $child = $items[$at];
+            unset($items[$at]);
+            $node = $child instanceof self ? $child->toNode($leaves) : $child;
+            $children[] = $node instanceof BlockContent ? $node : throw new LogicException('Typed block content is required');
         }
 
         return $children;
@@ -366,12 +384,9 @@ final class TypedFrameBuilder
     }
 
     /**
-     * @param \MarkupCarve\Carve\Block\TypedLeafFactory $leaves
-     * @param list<\MarkupCarve\Carve\Ast\Node> $children
-     *
      * @throws \LogicException
      */
-    private function releasedContainer(TypedLeafFactory $leaves, array $children): Node
+    private function releasedContainer(TypedLeafFactory $leaves): Node
     {
         $attrs = $this->releasedAttrs;
         $pos = $this->releasedPos;
@@ -379,7 +394,7 @@ final class TypedFrameBuilder
 
         return match ($this->kind) {
             Frame::LIST => new ListNode(
-                $children,
+                $this->closeChildren($leaves),
                 $this->releasedMarker ?? throw new LogicException('List marker is missing'),
                 $this->releasedLoose ? 'loose' : 'tight',
                 $attrs,
@@ -390,10 +405,10 @@ final class TypedFrameBuilder
                 null,
                 $lang,
             ),
-            Frame::ITEM => new ListItem($leaves->blockChildren($children), $this->releasedTask, $attrs, null, $pos, null, null, null, $lang),
-            Frame::QUOTE => new BlockQuote($leaves->blockChildren($children), null, $attrs, null, $pos, null, null, null, $lang),
-            Frame::DESC => new DefinitionDescription($leaves->blockChildren($children), $attrs, null, $pos, null, null, null, $lang),
-            Frame::DLIST => new DefinitionList($children, $attrs, null, $pos, null, null, null, $lang),
+            Frame::ITEM => new ListItem($this->closeBlockChildren($leaves), $this->releasedTask, $attrs, null, $pos, null, null, null, $lang),
+            Frame::QUOTE => new BlockQuote($this->closeBlockChildren($leaves), null, $attrs, null, $pos, null, null, null, $lang),
+            Frame::DESC => new DefinitionDescription($this->closeBlockChildren($leaves), $attrs, null, $pos, null, null, null, $lang),
+            Frame::DLIST => new DefinitionList($this->closeChildren($leaves), $attrs, null, $pos, null, null, null, $lang),
             default => throw new LogicException('Only released containers take their children later'),
         };
     }

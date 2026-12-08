@@ -57,7 +57,7 @@ use WeakMap;
  */
 final class TypedLeafFactory
 {
-    private ?TypedPositions $positions;
+    public readonly ?TypedPositions $positions;
 
     private TypedInlineFactory $inlines;
 
@@ -614,7 +614,7 @@ final class TypedLeafFactory
      */
     public function quoteFact(Frame $frame): void
     {
-        $this->fact(NodeType::BlockQuote, $frame->start, $frame->end, ['fenced' => false]);
+        $this->layout?->add(NodeType::BlockQuote, $frame->start, $frame->end, ['fenced' => false]);
     }
 
     /**

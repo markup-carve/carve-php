@@ -104,9 +104,16 @@ final class TypedContentCollector
 
             return null;
         }
-        // A released block holds no id and is no include, snippet definition or footnote.
+        // A released block holds no id, caption, title or expansion and is no include, snippet definition or footnote.
         if ($item->released && $item->leaves === null && !$item->claimable) {
-            return $this->visitBuilder($item, $out);
+            if ($item->inline) {
+                return $this->visitBuilder($item, $out);
+            }
+            $open = $item->children;
+            $item->children = [];
+            $item->children = $this->visitAll($open, $out);
+
+            return null;
         }
         if ($item->kind !== Frame::INCLUDE) {
             $this->reserveId($item->authoredId());
@@ -196,7 +203,7 @@ final class TypedContentCollector
     private function visitAll(array &$open, array &$out): array
     {
         $blocks = [];
-        foreach (array_keys($open) as $at) {
+        for ($at = 0, $count = count($open); $at < $count; $at++) {
             $block = $open[$at];
             unset($open[$at]);
             $blocks[] = $this->visit($block, $out) ?? $block;
