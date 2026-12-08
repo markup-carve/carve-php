@@ -25,7 +25,7 @@ trait WriteLossAndStandaloneChecks
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
-    private function writeLossChecked(array $tree, ?Layout $layout, array $options): WriteResult
+    private function writeLossChecked(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $options): WriteResult
     {
         $parsed = $this->parsedSource;
         $outer = $this->firstUndecided;
@@ -59,7 +59,7 @@ trait WriteLossAndStandaloneChecks
      * @param \MarkupCarve\Carve\Writer\WriteResult $lossy
      * @param string|null $parsed
      */
-    private function withLossTarget(array $tree, ?Layout $layout, array $options, ?string $parsed, WriteResult $lossy): ?WriteResult
+    private function withLossTarget(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $options, ?string $parsed, WriteResult $lossy): ?WriteResult
     {
         $escaped = $this->localWrite($tree, $layout, $options, true)[0]->source;
         $target = $this->compare->print($this->compare->unpositioned($escaped, $options));
@@ -97,7 +97,7 @@ trait WriteLossAndStandaloneChecks
      *     array<int, array{int, int, int, int, bool}>|null
      * }
      */
-    private function firstWrite(array $tree, ?Layout $layout, array $options, bool $risk, bool $supplied = false): array
+    private function firstWrite(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $options, bool $risk, bool $supplied = false): array
     {
         // A nested write (an extension's read-back) must not reset the flag of the outer write.
         $outer = $this->text->suppliedTree;
@@ -137,7 +137,7 @@ trait WriteLossAndStandaloneChecks
      * @return \MarkupCarve\Carve\Writer\WriteResult|null
      */
     private function settled(
-        array $tree,
+        \MarkupCarve\Carve\Ast\Node|array $tree,
         ?Layout $layout,
         array $options,
         WriteResult $result,
@@ -170,7 +170,7 @@ trait WriteLossAndStandaloneChecks
      * @return \MarkupCarve\Carve\Writer\WriteResult|null
      */
     private function settledAlone(
-        array $tree,
+        \MarkupCarve\Carve\Ast\Node|array $tree,
         ?Layout $layout,
         array $options,
         WriteResult $result,
@@ -202,14 +202,14 @@ trait WriteLossAndStandaloneChecks
      * @param array<string, mixed> $tree
      * @param array<string, mixed> $options
      */
-    private function plainGroups(array $tree, array $options): bool
+    private function plainGroups(\MarkupCarve\Carve\Ast\Node|array $tree, array $options): bool
     {
         $children = $this->nodeRead->childList($tree);
         if (count($children) < 2 || isset($options['extensions'])) {
             return false;
         }
         foreach ($children as $child) {
-            if (!is_array($child) || !$this->plain($child)) {
+            if (!($child instanceof \MarkupCarve\Carve\Ast\Node || is_array($child)) || !$this->plain($child)) {
                 return false;
             }
         }
@@ -227,7 +227,7 @@ trait WriteLossAndStandaloneChecks
      * @param string|null $parsed
      */
     private function canonicalRepeatedGroups(
-        array $tree,
+        \MarkupCarve\Carve\Ast\Node|array $tree,
         ?Layout $layout,
         array $options,
         ?string $parsed,
@@ -285,12 +285,14 @@ trait WriteLossAndStandaloneChecks
      *
      * @return array{array<int, mixed>, array<int, string>, array<int, string>}|null
      */
-    private function canonicalGroupInputs(array $tree, ?Layout $layout, array $options, ?string $parsed): ?array
+    private function canonicalGroupInputs(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $options, ?string $parsed): ?array
     {
         $children = array_values($this->nodeRead->childList($tree));
+        $fields = $tree instanceof \MarkupCarve\Carve\Ast\Node
+            ? array_filter((array)$tree, static fn ($value): bool => $value !== null) : $tree;
         if (
             $parsed === null || $layout === null || $this->inGroups || $this->lossTarget !== null
-            || array_diff(array_keys($tree), ['type', 'astVersion', 'children', 'srcByteLength', 'stages']) !== []
+            || array_diff(array_keys($fields), ['type', 'astVersion', 'children', 'srcByteLength', 'stages']) !== []
             || count($children) < 32 || strlen($parsed) < 4096
             || !$this->plainGroups($tree, $options)
         ) {
@@ -307,7 +309,7 @@ trait WriteLossAndStandaloneChecks
         $kinds = [];
         foreach ($children as $at => $child) {
             $texts[$at] = substr($parsed, $spans[$at][0], $spans[$at][1] - $spans[$at][0]) . "\n";
-            $kinds[$at] = hash('xxh128', TreeEquality::fingerprint($child) . "\0" . $texts[$at]);
+            $kinds[$at] = hash('xxh128', $this->compare->fingerprint($child) . "\0" . $texts[$at]);
         }
 
         return count(array_unique($kinds)) * 2 > count($children) ? null : [$children, $texts, $kinds];
@@ -391,7 +393,7 @@ trait WriteLossAndStandaloneChecks
      * @return \MarkupCarve\Carve\Writer\WriteResult|null
      */
     private function checkedGroups(
-        array $tree,
+        \MarkupCarve\Carve\Ast\Node|array $tree,
         ?Layout $layout,
         array $options,
         string $source,
@@ -465,7 +467,7 @@ trait WriteLossAndStandaloneChecks
      * @param bool $parsed Whether the tree is the parse of its sidecar source, so each group is the parse of its slice.
      */
     private function checkedAlone(
-        array $tree,
+        \MarkupCarve\Carve\Ast\Node|array $tree,
         ?Layout $layout,
         array $options,
         string $source,
@@ -499,7 +501,7 @@ trait WriteLossAndStandaloneChecks
             $authored = $this->authoredGroup($subLayout);
             $key = str_contains($text, 'carve-lint-')
                 ? null
-                : md5(serialize([$sub['children'], $this->facts($subLayout), $text, $authored]));
+                : md5(serialize([$this->nodeRead->childList($sub), $this->facts($subLayout), $text, $authored]));
             $groupParsed = $parsed && $authored !== null ? $authored . "\n" : null;
             $verbatim = $this->verbatimLayout === null ? null : $this->remapRange($this->verbatimLayout, $verbatimIndex, $first, $last);
             $form = $key !== null && array_key_exists($key, $forms)
@@ -558,8 +560,9 @@ trait WriteLossAndStandaloneChecks
             for ($i = $first; $i <= $last; $i++) {
                 $grouped[$i] = true;
                 $child = $children[$i] ?? null;
-                $risk = $risk || (is_array($child) && $this->nodeHasRoundRisk($child, false, false));
-                $plain = $plain && is_array($child) && $this->plain($child);
+                $risk = $risk || (($child instanceof \MarkupCarve\Carve\Ast\Node || is_array($child))
+                    && $this->nodeHasRoundRisk($child, false, false));
+                $plain = $plain && ($child instanceof \MarkupCarve\Carve\Ast\Node || is_array($child)) && $this->plain($child);
             }
             if (!$risk && !$plain) {
                 return null;
@@ -567,7 +570,8 @@ trait WriteLossAndStandaloneChecks
             $risky += $risk ? [$g => true] : [];
         }
         foreach ($children as $i => $child) {
-            if (!isset($grouped[$i]) && (!is_array($child) || !$this->plain($child))) {
+            if (!isset($grouped[$i])
+                && (!($child instanceof \MarkupCarve\Carve\Ast\Node || is_array($child)) || !$this->plain($child))) {
                 return null;
             }
         }
@@ -590,7 +594,7 @@ trait WriteLossAndStandaloneChecks
      *   `formatWithDiagnostics()` gives it, and the group's part of the layout with the verbatim reference texts.
      */
     private function aloneForm(
-        array $sub,
+        \MarkupCarve\Carve\Ast\Node|array $sub,
         ?Layout $layout,
         array $options,
         string $text,

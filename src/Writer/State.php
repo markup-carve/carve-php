@@ -226,7 +226,7 @@ final class State
     /**
      * @var array<mixed>|null
      */
-    private ?array $repairGroup = null;
+    private \MarkupCarve\Carve\Ast\Node|array|null $repairGroup = null;
 
     /**
      * @var array<mixed>|null
@@ -279,7 +279,7 @@ final class State
      *
      * @param array<mixed> $node
      */
-    public function beginRepairGroup(array $node): void
+    public function beginRepairGroup(\MarkupCarve\Carve\Ast\Node|array $node): void
     {
         $this->repairGroup = $node;
         $this->repairStates = [];

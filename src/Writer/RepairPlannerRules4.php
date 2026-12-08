@@ -94,7 +94,7 @@ trait RepairPlannerRules4
         $asked = CompareRound::inspect($this->tree, $read, $this->escapes, $candidate, $this->probed, $firsts, $differs, $keys, $stops);
         $missing = self::missingSiblings($this->nodeRead, $candidate, $read, $this->layout !== null);
         // carve-js compares in source order, so a node missing behind the comparison's stop takes no trial this round.
-        $reached = array_values(array_filter($missing, static fn (array $node): bool => !self::behindStop($node[0], $stops)));
+        $reached = array_values(array_filter($missing, static fn (\MarkupCarve\Carve\Ast\Node|array $node): bool => !self::behindStop($node[0], $stops)));
         $trials = $this->keyTrials($this->nextTrials($candidate, $read, $reached), $keys);
         // Only a stop at a node that did not form bounds the openers this comparison reached.
         $comparison['openers'] = $this->reachedOpeners($comparison['openers'], $missing, $stops);

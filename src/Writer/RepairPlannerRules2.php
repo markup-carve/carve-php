@@ -48,7 +48,7 @@ trait RepairPlannerRules2
      *
      * @return array<string, array<int, true>>|null
      */
-    private function retestedLeaf(array $tree, ?Layout $layout, array $escapes, array $log, string $leaf, string $want): ?array
+    private function retestedLeaf(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $escapes, array $log, string $leaf, string $want): ?array
     {
         $current = $this->writer->bareSource($tree, $layout, $this->options, $escapes);
         if (!$this->charge($current)) {
@@ -131,7 +131,7 @@ trait RepairPlannerRules2
      *
      * @return array<string, array<int, true>>
      */
-    public static function expandedKindEscapes(NodeRead $nodeRead, array $tree, array $reported, array $localEscapes): array
+    public static function expandedKindEscapes(NodeRead $nodeRead, \MarkupCarve\Carve\Ast\Node|array $tree, array $reported, array $localEscapes): array
     {
         if ($reported === []) {
             return $localEscapes;
@@ -187,7 +187,7 @@ trait RepairPlannerRules2
      */
     private static function expandReportedKind(
         NodeRead $nodeRead,
-        array $tree,
+        \MarkupCarve\Carve\Ast\Node|array $tree,
         string $path,
         string $value,
         int $at,
@@ -241,7 +241,7 @@ trait RepairPlannerRules2
      */
     private static function expandKindInLeaf(
         NodeRead $nodeRead,
-        array $tree,
+        \MarkupCarve\Carve\Ast\Node|array $tree,
         array $texts,
         string $leaf,
         string $kind,
@@ -273,7 +273,7 @@ trait RepairPlannerRules2
      * @param array<string> $texts
      * @param array<string, array<int, true>> $expanded
      */
-    private static function expandHeadingLines(NodeRead $nodeRead, array $tree, array $texts, array &$expanded): void
+    private static function expandHeadingLines(NodeRead $nodeRead, \MarkupCarve\Carve\Ast\Node|array $tree, array $texts, array &$expanded): void
     {
         foreach ($texts as $path) {
             $value = $nodeRead->string(self::nodeAt($tree, $path), 'value');
@@ -301,7 +301,7 @@ trait RepairPlannerRules2
      * @param array<string> $texts
      * @param array<string, array<int, true>> $escapes
      */
-    private static function hasEscapedHash(NodeRead $nodeRead, array $tree, array $texts, array $escapes): bool
+    private static function hasEscapedHash(NodeRead $nodeRead, \MarkupCarve\Carve\Ast\Node|array $tree, array $texts, array $escapes): bool
     {
         foreach ($texts as $path) {
             $value = $nodeRead->string(self::nodeAt($tree, $path), 'value');
@@ -339,7 +339,7 @@ trait RepairPlannerRules2
      * @param array<string, array<int, true>> $escapes
      * @param string $characters
      */
-    public static function escapesOnly(NodeRead $nodeRead, array $tree, array $escapes, string $characters): bool
+    public static function escapesOnly(NodeRead $nodeRead, \MarkupCarve\Carve\Ast\Node|array $tree, array $escapes, string $characters): bool
     {
         if ($escapes === []) {
             return false;
@@ -367,8 +367,11 @@ trait RepairPlannerRules2
      *
      * @return array{string, array<string, string>}
      */
-    public static function readPrints(array $read): array
+    public static function readPrints(\MarkupCarve\Carve\Ast\Node|array $read): array
     {
+        if ($read instanceof \MarkupCarve\Carve\Ast\Generated\Document) {
+            return (new CompareSession(new TextWriteContext()))->parts($read);
+        }
         return TreeEquality::fingerprintParts($read, array_fill_keys(self::INLINE_CONTAINERS, true));
     }
 

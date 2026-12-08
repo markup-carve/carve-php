@@ -60,7 +60,7 @@ trait WriteLocalAndUnspelledRepair
      * }|\MarkupCarve\Carve\Writer\WriteResult
      */
     private function checkedLocalRound(
-        array $tree,
+        \MarkupCarve\Carve\Ast\Node|array $tree,
         ?Layout $layout,
         array $options,
         WriteResult $result,
@@ -172,7 +172,7 @@ trait WriteLocalAndUnspelledRepair
      * }
      */
     private function checkedInitialBare(
-        array $tree,
+        \MarkupCarve\Carve\Ast\Node|array $tree,
         ?Layout $layout,
         array $options,
         array $removed,
@@ -226,8 +226,8 @@ trait WriteLocalAndUnspelledRepair
      */
     private function finishCheckedRepair(
         ?string $repaired,
-        array $tree,
-        array $original,
+        \MarkupCarve\Carve\Ast\Node|array $tree,
+        \MarkupCarve\Carve\Ast\Node|array $original,
         ?Layout $originalLayout,
         array $options,
         WriteResult $result,
@@ -271,7 +271,7 @@ trait WriteLocalAndUnspelledRepair
      * @param string|null $parsed
      */
     private function checkedPairsOnly(
-        array $tree,
+        \MarkupCarve\Carve\Ast\Node|array $tree,
         ?Layout $layout,
         array $options,
         WriteResult $result,
@@ -312,7 +312,7 @@ trait WriteLocalAndUnspelledRepair
      * @param string|null $treePrint
      */
     private function checkedTrimmedTree(
-        array &$tree,
+        \MarkupCarve\Carve\Ast\Node|array &$tree,
         ?Layout &$layout,
         array $options,
         array &$removed,
@@ -364,7 +364,7 @@ trait WriteLocalAndUnspelledRepair
      * @return array{string, bool, bool} The source, whether a group lost a node or field, and whether one refused.
      */
     private function passesRepair(
-        array $tree,
+        \MarkupCarve\Carve\Ast\Node|array $tree,
         ?Layout $layout,
         array $options,
         array &$losses = [],
@@ -382,7 +382,10 @@ trait WriteLocalAndUnspelledRepair
             ? $this->unspelledSettled($tree, $layout, $options, $local[0], $local[1], $bare, $ranges)
             : [];
         $ranges ??= $children === [] ? [] : [[0, count($children) - 1, 0, strlen($bare), false]];
-        $document = Node::mirror($this->nodeRead->document($children));
+        $positions = $this->parsedSource === null;
+        $document = $tree instanceof \MarkupCarve\Carve\Ast\Node
+            ? Node::mirrorReadonly($tree, new ReadbackPrint(new ReadonlyInput(kinds: true, positions: $positions, nodeIds: false)), positions: $positions)
+            : Node::mirror($this->nodeRead->document($children));
         $nodes = $document->children();
         [$linkKeys, $abbreviations, $foldedScope] = $this->passesScope($children);
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
@@ -467,7 +470,7 @@ trait WriteLocalAndUnspelledRepair
      * @param array{string, array<int, array{int, int, int, int, bool}>|null, bool}|null $plainBare
      */
     private function passesResult(
-        array $tree,
+        \MarkupCarve\Carve\Ast\Node|array $tree,
         ?Layout $layout,
         array $options,
         ?string $parsed,
@@ -501,7 +504,7 @@ trait WriteLocalAndUnspelledRepair
      * @param array<string, mixed> $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      */
-    private function onlyUnspelledLosses(array $tree, WriteResult $result): bool
+    private function onlyUnspelledLosses(\MarkupCarve\Carve\Ast\Node|array $tree, WriteResult $result): bool
     {
         if ($result->diagnostics === [] || getenv('CARVE_LEGACY_REPAIR') !== false) {
             return false;
@@ -538,7 +541,7 @@ trait WriteLocalAndUnspelledRepair
      * @return array<int, true>
      */
     private function unspelledSettled(
-        array $tree,
+        \MarkupCarve\Carve\Ast\Node|array $tree,
         ?Layout $layout,
         array $options,
         WriteResult $local,

@@ -106,7 +106,7 @@ trait BlocksRules2
      *
      * @return int
      */
-    private function blankLinesBeforeComment(array $before, array $node, string $path): int
+    private function blankLinesBeforeComment(\MarkupCarve\Carve\Ast\Node|array $before, \MarkupCarve\Carve\Ast\Node|array $node, string $path): int
     {
         if ($this->isReadIntoContainer($before, $node)) {
             $this->w->lose($path, 'comment', null);
@@ -123,7 +123,7 @@ trait BlocksRules2
      *
      * @return bool
      */
-    private function isReadIntoContainer(array $before, array $node): bool
+    private function isReadIntoContainer(\MarkupCarve\Carve\Ast\Node|array $before, \MarkupCarve\Carve\Ast\Node|array $node): bool
     {
         if (!$this->isCommentLine($node) || $this->isRegionMarker($node)) {
             return false;
@@ -146,7 +146,7 @@ trait BlocksRules2
      *
      * @return int
      */
-    private function commentBlankLines(array $before, array $node, bool $openFence = false): int
+    private function commentBlankLines(\MarkupCarve\Carve\Ast\Node|array $before, \MarkupCarve\Carve\Ast\Node|array $node, bool $openFence = false): int
     {
         $read = $this->w->read;
         if ($read->is($before, NodeType::CodeBlock) && $this->hasCaption($before) && $read->form($node) === 'line') {
@@ -173,7 +173,7 @@ trait BlocksRules2
      *
      * @return bool
      */
-    private function takesLineBelow(array $node): bool
+    private function takesLineBelow(\MarkupCarve\Carve\Ast\Node|array $node): bool
     {
         $read = $this->w->read;
         $type = $read->kind($node);
@@ -189,7 +189,7 @@ trait BlocksRules2
         $children = $read->childList($node);
         $last = end($children);
 
-        return is_array($last) && $this->takesLineBelow($last);
+        return ($last instanceof \MarkupCarve\Carve\Ast\Node || is_array($last)) && $this->takesLineBelow($last);
     }
 
     /**
@@ -199,7 +199,7 @@ trait BlocksRules2
      *
      * @return bool
      */
-    private function hasCaption(array $node): bool
+    private function hasCaption(\MarkupCarve\Carve\Ast\Node|array $node): bool
     {
         $caption = $this->writtenCaption($node);
 
@@ -211,7 +211,7 @@ trait BlocksRules2
      *
      * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null
      */
-    private function writtenCaption(array $node): Node|array|null
+    private function writtenCaption(\MarkupCarve\Carve\Ast\Node|array $node): Node|array|null
     {
         $read = $this->w->read;
         $caption = $read->node($node, 'caption');
@@ -221,7 +221,8 @@ trait BlocksRules2
         $fallback = $read->nodes($node, 'fallback');
         if (
             !$read->is($node, NodeType::BlockExtension) || $read->sourceForm($node) !== 'fence'
-            || $fallback === null || count($fallback) !== 1 || !is_array($fallback[0] ?? null)
+            || $fallback === null || count($fallback) !== 1
+            || (!$fallback[0] instanceof \MarkupCarve\Carve\Ast\Node && !is_array($fallback[0]))
             || !$read->is($fallback[0], NodeType::CodeBlock)
         ) {
             return null;
@@ -256,16 +257,16 @@ trait BlocksRules2
      *
      * @param array<mixed> $node
      *
-     * @return array<mixed>|null
+     * @return \MarkupCarve\Carve\Ast\Node|array<mixed>|null
      */
-    private function lastFence(array $node): ?array
+    private function lastFence(\MarkupCarve\Carve\Ast\Node|array $node): \MarkupCarve\Carve\Ast\Node|array|null
     {
         $read = $this->w->read;
         $at = $node;
         while ($this->holdsTerminalFence($at)) {
             $children = $read->childList($at);
             $last = end($children);
-            if (!is_array($last)) {
+            if (!$last instanceof \MarkupCarve\Carve\Ast\Node && !is_array($last)) {
                 return null;
             }
             $at = $last;
@@ -285,7 +286,7 @@ trait BlocksRules2
      *
      * @return void
      */
-    private function markFenceBeforeComment(array $node, string $path, ?array $next): void
+    private function markFenceBeforeComment(\MarkupCarve\Carve\Ast\Node|array $node, string $path, \MarkupCarve\Carve\Ast\Node|array|null $next): void
     {
         if (
             $next === null || !$this->isCommentLine($next) || $this->isRegionMarker($next) || !$this->isOpenContainer($node)
@@ -301,7 +302,7 @@ trait BlocksRules2
             $children = $this->w->read->childList($at);
             $path .= '/children/' . (count($children) - 1);
             $last = end($children);
-            if (!is_array($last)) {
+            if (!$last instanceof \MarkupCarve\Carve\Ast\Node && !is_array($last)) {
                 return;
             }
             $at = $last;
@@ -317,7 +318,7 @@ trait BlocksRules2
      *
      * @return string
      */
-    private function followingAttributes(array $node, string $path): string
+    private function followingAttributes(\MarkupCarve\Carve\Ast\Node|array $node, string $path): string
     {
         $type = $this->w->read->kind($node);
         if ($type === NodeType::ListNode) {
@@ -352,7 +353,7 @@ trait BlocksRules2
      *
      * @return bool
      */
-    private function isNestedList(array $before, array $node, int $at, string $path): bool
+    private function isNestedList(\MarkupCarve\Carve\Ast\Node|array $before, \MarkupCarve\Carve\Ast\Node|array $node, int $at, string $path): bool
     {
         $read = $this->w->read;
         if ($at !== 1 || !$read->is($node, NodeType::ListNode) || !$read->is($before, NodeType::Paragraph)) {
@@ -373,7 +374,7 @@ trait BlocksRules2
      *
      * @return void
      */
-    public function block(array $node, string $path, string $prefix): void
+    public function block(\MarkupCarve\Carve\Ast\Node|array $node, string $path, string $prefix): void
     {
         $type = $this->w->read->kind($node);
         $this->w->starts[] = [count($this->w->lines), $path, $type->value ?? ''];
@@ -392,7 +393,7 @@ trait BlocksRules2
      *
      * @return void
      */
-    private function leafBlock(NodeType $type, array $node, string $path, string $prefix): void
+    private function leafBlock(NodeType $type, \MarkupCarve\Carve\Ast\Node|array $node, string $path, string $prefix): void
     {
         match ($type) {
             NodeType::Paragraph => $this->paragraph($node, $path, $prefix),
@@ -431,7 +432,7 @@ trait BlocksRules2
      *
      * @return void
      */
-    private function containerBlock(?NodeType $type, array $node, string $path, string $prefix): void
+    private function containerBlock(?NodeType $type, \MarkupCarve\Carve\Ast\Node|array $node, string $path, string $prefix): void
     {
         match ($type) {
             NodeType::Footnote => $this->footnote($node, $path, $prefix),
@@ -502,7 +503,7 @@ trait BlocksRules2
      *
      * @return void
      */
-    private function leafExtension(array $node, string $path, string $prefix): void
+    private function leafExtension(\MarkupCarve\Carve\Ast\Node|array $node, string $path, string $prefix): void
     {
         $this->checkAttrs($node, $path);
         $writer = new LeafExtension($this->w, $this->inline, fn (array $nodes): Context => $this->context($nodes, false, $prefix));
@@ -561,7 +562,7 @@ trait BlocksRules2
      *
      * @return void
      */
-    private function paragraph(array $node, string $path, string $prefix): void
+    private function paragraph(\MarkupCarve\Carve\Ast\Node|array $node, string $path, string $prefix): void
     {
         // C2-W-159: a paragraph whose only child is an inline use reads as a block use, so it is written as one.
         $read = $this->w->read;

@@ -84,7 +84,7 @@ final class ExtensionSource
      *
      * @return bool
      */
-    public static function readsBack(array $node, string $text, array $extensions, ?State $state = null, string $path = ''): bool
+    public static function readsBack(\MarkupCarve\Carve\Ast\Node|array $node, string $text, array $extensions, ?State $state = null, string $path = ''): bool
     {
         // The state fixes registrations and link keys for this write. The complete
         // node and spelling distinguish source records with different read-backs.
@@ -115,8 +115,11 @@ final class ExtensionSource
      *
      * @return bool
      */
-    private static function checkReadBack(array $node, string $text, array $extensions, ?State $state, string $path): bool
+    private static function checkReadBack(\MarkupCarve\Carve\Ast\Node|array $node, string $text, array $extensions, ?State $state, string $path): bool
     {
+        if ($node instanceof \MarkupCarve\Carve\Ast\Node) {
+            $node = (new ReadonlyInput(kinds: true, positions: false, nodeIds: false))->subtree($node);
+        }
         $source = is_array($node['source'] ?? null) ? $node['source'] : [];
         $form = Inline::str($source, 'form');
         $keys = $state === null ? [] : $state->labels;

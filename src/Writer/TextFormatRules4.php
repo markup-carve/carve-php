@@ -256,7 +256,7 @@ trait TextFormatRules4
      */
     protected function holdsCloser(mixed $node): bool
     {
-        if (!is_array($node)) {
+        if (!$node instanceof \MarkupCarve\Carve\Ast\Node && !is_array($node)) {
             return true;
         }
 
@@ -264,12 +264,13 @@ trait TextFormatRules4
         if ($type instanceof NodeType && isset(self::SEALED[$type->value])) {
             return false;
         }
-        foreach ($node as $key => $value) {
+        foreach ($node instanceof \MarkupCarve\Carve\Ast\Node ? (array)$node : $node as $key => $value) {
             // An attribute value stands inside its braces, where no `]` closes an outer bracket.
             if ($key === 'attrs' || $key === 'type') {
                 continue;
             }
-            if (is_string($value) ? str_contains($value, ']') : is_array($value) && $this->holdsCloser($value)) {
+            if (is_string($value) ? str_contains($value, ']')
+                : ($value instanceof \MarkupCarve\Carve\Ast\Node || is_array($value)) && $this->holdsCloser($value)) {
                 return true;
             }
         }

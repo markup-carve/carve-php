@@ -179,7 +179,7 @@ trait WriteCandidateAndSourceRules
      * @param array{string, bool|null}|null $known The bare form already written, and whether it reads back where known.
      */
     private function bareNestedLink(
-        array $tree,
+        \MarkupCarve\Carve\Ast\Node|array $tree,
         ?Layout $layout,
         array $options,
         string $treePrint,
@@ -368,13 +368,13 @@ trait WriteCandidateAndSourceRules
      * }
      */
     public function bareCandidate(
-        array $tree,
+        \MarkupCarve\Carve\Ast\Node|array $tree,
         ?Layout $layout = null,
         array $options = [],
         array $escapes = [],
         bool $mark = true,
     ): array {
-        if (is_string($tree['type'] ?? null)) {
+        if (is_array($tree) && is_string($tree['type'] ?? null)) {
             $tree = (new Kinds())->tree($tree);
         }
         if (!$mark) {
@@ -409,7 +409,7 @@ trait WriteCandidateAndSourceRules
      *     nodeTypes?: list<string>
      * }
      */
-    public function rangeCandidate(array $tree, ?Layout $layout, array $options, array $escapes, ?array $known = null): array
+    public function rangeCandidate(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $options, array $escapes, ?array $known = null): array
     {
         if ($known !== null) {
             [$bare, $this->bareRepaired] = $known;
@@ -433,7 +433,7 @@ trait WriteCandidateAndSourceRules
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $escapes
      */
-    public function bareSource(array $tree, ?Layout $layout, array $options, array $escapes): string
+    public function bareSource(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $options, array $escapes): string
     {
         $active = $this->text->group->active();
         $write = function () use ($tree, $layout, $options, $escapes, $active): array {
@@ -505,7 +505,7 @@ trait WriteCandidateAndSourceRules
      *     ranges: array<string, array{int, int}>
      * }
      */
-    public function markedCandidate(array $tree, ?Layout $layout, array $options, array $escapes, string $bare): array
+    public function markedCandidate(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $options, array $escapes, string $bare): array
     {
         $write = function () use ($tree, $layout, $options, $escapes, $bare): array {
             do {
@@ -542,7 +542,7 @@ trait WriteCandidateAndSourceRules
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\RepairTrace|null $trace
      */
-    private function writeInternal(array $tree, ?Layout $layout, array $options, ?RepairTrace $trace): WriteResult
+    private function writeInternal(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $options, ?RepairTrace $trace): WriteResult
     {
         $w = new State(
             $this->facts($layout),
@@ -578,7 +578,7 @@ trait WriteCandidateAndSourceRules
         $joined = $source;
         $source = $this->keptAbove($source, $layout, $w);
         // C2-W-099: a first block that would read as another tree on line 1 stands below one blank line.
-        $first = is_array($children[0] ?? null) ? $children[0] : [];
+        $first = $children[0] ?? [];
         $opener = LineShapes::frontmatter($source, 0, (int)strpos($source, "\n")) !== null;
         if ($opener && !$this->nodeRead->is($first, NodeType::Frontmatter)) {
             $source = "\n" . $source;
@@ -646,7 +646,7 @@ trait WriteCandidateAndSourceRules
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
-    private function planCandidate(array $tree, ?Layout $layout, array $options): ?WriteResult
+    private function planCandidate(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout, array $options): ?WriteResult
     {
         $nodes = $this->nodeRead->childList($tree);
         if (count($nodes) !== 1) {

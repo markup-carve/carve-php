@@ -48,7 +48,7 @@ final class LeafExtension
      *
      * @return string The line without its prefix.
      */
-    public function line(array $node, string $path): string
+    public function line(\MarkupCarve\Carve\Ast\Node|array $node, string $path): string
     {
         $name = $this->w->read->str($node, 'name');
         $children = $this->w->read->childList($node);

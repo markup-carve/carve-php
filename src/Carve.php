@@ -55,6 +55,7 @@ use MarkupCarve\Carve\SourcePatch\SourcePatcher;
 use MarkupCarve\Carve\SourcePatch\SourcePatchResult;
 use MarkupCarve\Carve\SourcePatch\SourceSnapshot;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
+use MarkupCarve\Carve\Writer\Writer;
 use MarkupCarve\Carve\Writer\WriteResult;
 
 /**
@@ -406,7 +407,7 @@ final class Carve
      */
     public static function write(Document $tree, ?Layout $layout = null, ?TypedOptions $options = null): string
     {
-        return Engine::write((new ReadonlyInput(kinds: true, nodeIds: false))->tree($tree), $layout, $options ?? []);
+        return Writer::write($tree, $layout, ($options ?? TypedOptions::defaults())->toFormatArray());
     }
 
     /**
@@ -418,7 +419,7 @@ final class Carve
      */
     public static function writeWithDiagnostics(Document $tree, ?Layout $layout = null, ?TypedOptions $options = null): WriteResult
     {
-        return Engine::writeWithDiagnostics((new ReadonlyInput(kinds: true, nodeIds: false))->tree($tree), $layout, $options ?? []);
+        return Writer::writeWithDiagnostics($tree, $layout, ($options ?? TypedOptions::defaults())->toFormatArray());
     }
 
     /**

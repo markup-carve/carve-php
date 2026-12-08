@@ -108,7 +108,7 @@ trait InlineRules5
             $c->lineStart = false;
         }
         // C2-I-117: `+-` needs its exact run, so a `+` or `-` behind it takes the backslash.
-        $plusMinus = is_array($before) && $this->read->is($before, NodeType::SmartPunctuation)
+        $plusMinus = ($before instanceof \MarkupCarve\Carve\Ast\Node || is_array($before)) && $this->read->is($before, NodeType::SmartPunctuation)
             && $this->read->string($before, 'source') === '+-';
         if ($plusMinus && $value !== '' && str_contains('+-', $value[0])) {
             $prefix .= '\\' . $value[0];
@@ -134,7 +134,7 @@ trait InlineRules5
      */
     private function tailCanFollow(mixed $before): bool
     {
-        if (!is_array($before)) {
+        if (!$before instanceof \MarkupCarve\Carve\Ast\Node && !is_array($before)) {
             return true;
         }
 
@@ -209,7 +209,7 @@ trait InlineRules5
      *
      * @return string|null
      */
-    private function own(array $node, ?NodeType $type, string $path, Context $c, int $next, mixed $before): ?string
+    private function own(\MarkupCarve\Carve\Ast\Node|array $node, ?NodeType $type, string $path, Context $c, int $next, mixed $before): ?string
     {
         if ($type === NodeType::Ruby) {
             return $this->ruby($node, $path, $c, $before);
@@ -242,7 +242,7 @@ trait InlineRules5
      *
      * @return string|null
      */
-    private function spelledFromFields(array $node, ?NodeType $type, string $path, Context $c, int $next): ?string
+    private function spelledFromFields(\MarkupCarve\Carve\Ast\Node|array $node, ?NodeType $type, string $path, Context $c, int $next): ?string
     {
         if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
             $this->loseBreakInLine($type, $path, $c, $next);
@@ -274,7 +274,7 @@ trait InlineRules5
      *
      * @return string|null
      */
-    private function spelledWithContent(array $node, ?NodeType $type, string $path, Context $c, int $next): ?string
+    private function spelledWithContent(\MarkupCarve\Carve\Ast\Node|array $node, ?NodeType $type, string $path, Context $c, int $next): ?string
     {
         return match ($type) {
             NodeType::Link => $this->link($node, $path, $c),
@@ -302,7 +302,7 @@ trait InlineRules5
      *
      * @return string
      */
-    private function ruby(array $node, string $path, Context $c, mixed $before): string
+    private function ruby(\MarkupCarve\Carve\Ast\Node|array $node, string $path, Context $c, mixed $before): string
     {
         $this->w->lose($path, 'ruby', null);
         $out = '';
@@ -342,7 +342,7 @@ trait InlineRules5
      *
      * @return string|null
      */
-    private function extensionOrCitation(array $node, ?NodeType $type, string $path, Context $c, int $next): ?string
+    private function extensionOrCitation(\MarkupCarve\Carve\Ast\Node|array $node, ?NodeType $type, string $path, Context $c, int $next): ?string
     {
         if ($type === NodeType::InlineExtension) {
             return $this->extension($node, $path, $c, $next);
@@ -358,9 +358,9 @@ trait InlineRules5
      *
      * @return string
      */
-    public static function strOr(array $node, string $field, string $default): string
+    public static function strOr(\MarkupCarve\Carve\Ast\Node|array $node, string $field, string $default): string
     {
-        return is_string($node[$field] ?? null) ? $node[$field] : $default;
+        return (new NodeRead())->string($node, $field) ?? $default;
     }
 
     /**
@@ -369,9 +369,9 @@ trait InlineRules5
      *
      * @return string
      */
-    public static function str(array $node, string $field): string
+    public static function str(\MarkupCarve\Carve\Ast\Node|array $node, string $field): string
     {
-        return is_string($node[$field] ?? null) ? $node[$field] : '';
+        return (new NodeRead())->string($node, $field) ?? '';
     }
 
     /**
@@ -428,7 +428,7 @@ trait InlineRules5
      *
      * @return string
      */
-    private function paired(array $node, NodeType $type, string $path, Context $c, int $next): string
+    private function paired(\MarkupCarve\Carve\Ast\Node|array $node, NodeType $type, string $path, Context $c, int $next): string
     {
         $mark = (string)self::bareMark($type->value);
         // The attached attribute block immediately follows this closer; the next sibling follows the block.
@@ -463,7 +463,7 @@ trait InlineRules5
         $c->open = $open;
         $c->marks = $marks;
         $visibleInner = $this->w->repairTrace?->decode($inner)['source'] ?? $inner;
-        $form = $node[self::BRACED_FORM] ?? null;
+        $form = is_array($node) ? ($node[self::BRACED_FORM] ?? null) : null;
         $bare = $this->bareForm($form, $children, $type, isset($open[$type->value]), $visibleInner, [$prev, $next], $path, $c);
         if ($bare) {
             if ($this->w->plan !== null) {
@@ -503,7 +503,7 @@ trait InlineRules5
     ): void {
         $last = count($children) - 1;
         foreach ($children as $k => $child) {
-            if (is_array($child) && $this->read->is($child, NodeType::Text)) {
+            if (($child instanceof Node || is_array($child)) && $this->read->is($child, NodeType::Text)) {
                 $c->spanTexts[$path . '/' . $k] = [$mark, $k < $last, $k > 0, $braced, $next, array_slice($children, $k + 1)];
             }
         }

@@ -550,10 +550,20 @@ final class CompareSession
      * @param array<string, mixed> $expected
      * @param string|null $expectedPrint `TreeEquality::fingerprint()` of `$expected`.
      */
-    public function equal(Document $read, array $expected, ?string $expectedPrint = null): bool
+    public function equal(Document $read, Node|array $expected, ?string $expectedPrint = null): bool
     {
         // C2-A-161: two trees with one fingerprint are equal.
-        return $this->print($read) === ($expectedPrint ?? TreeEquality::fingerprint($expected));
+        return $this->print($read) === ($expectedPrint ?? $this->fingerprint($expected));
+    }
+
+    /**
+     * The same normalized fingerprint for a readonly node or a legacy decoded node.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $expected
+     */
+    public function fingerprint(Node|array $expected): string
+    {
+        return $expected instanceof Node ? $this->prints->printNode($expected) : TreeEquality::fingerprint($expected);
     }
 
     /**
@@ -581,7 +591,7 @@ final class CompareSession
     public function compare(
         array $candidate,
         Document $read,
-        array $expected,
+        Node|array $expected,
         ?string $expectedPrint = null,
         ?bool $equal = null,
         bool $lines = false,

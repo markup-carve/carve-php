@@ -37,7 +37,7 @@ trait WriteUnspelledGroupChecks
      * @param array<string, mixed> $marked The paths of its escapes and decisions.
      */
     private function unspelledRepair(
-        array $tree,
+        \MarkupCarve\Carve\Ast\Node|array $tree,
         ?Layout $layout,
         array $options,
         WriteResult $result,
@@ -159,7 +159,7 @@ trait WriteUnspelledGroupChecks
         $shape = 0;
         for ($i = $first; $i <= $last; $i++) {
             $child = $children[$i] ?? null;
-            if (isset($skip[$i]) || !is_array($child)) {
+            if (isset($skip[$i]) || (!$child instanceof Node && !is_array($child))) {
                 return null;
             }
             $shape |= $this->keptShape($child, false);
@@ -194,7 +194,7 @@ trait WriteUnspelledGroupChecks
                 continue;
             }
             for ($i = $first; $i <= $last; $i++) {
-                $block = is_array($children[$i]) ? $children[$i] : [];
+                $block = $children[$i];
                 $print = RepairPlanner::readPrints(
                     $this->nodeRead->document([isset($lost[$i]) ? $this->lostContentRead($block) : $block]),
                 )[1]['/children/0'] ?? null;
@@ -233,7 +233,7 @@ trait WriteUnspelledGroupChecks
      * @param array<mixed> $node
      * @param bool $bracketed Whether `$node` stands in a bracketed node.
      */
-    private function keptShape(array $node, bool $bracketed): int
+    private function keptShape(\MarkupCarve\Carve\Ast\Node|array $node, bool $bracketed): int
     {
         $type = $this->nodeRead->kind($node);
         if ($type === NodeType::Ruby || $type === NodeType::SmallCaps) {
@@ -257,12 +257,10 @@ trait WriteUnspelledGroupChecks
      *
      * @param array<mixed> $node
      */
-    private function notPlainNode(array $node): bool
+    private function notPlainNode(\MarkupCarve\Carve\Ast\Node|array $node): bool
     {
         $type = $this->nodeRead->kind($node);
-        $attrs = $node['attrs'] ?? null;
-
-        return !$type instanceof NodeType || !isset(self::PLAIN[$type->value]) || (is_array($attrs) && isset($attrs['id']))
+        return !$type instanceof NodeType || !isset(self::PLAIN[$type->value]) || $this->nodeRead->attrId($node) !== null
             || $this->nodeRead->has($node, 'caption') || $this->nodeRead->has($node, 'longDescription')
             || ($this->nodeRead->has($node, 'key') && ($this->nodeRead->string($node, 'namespace')) === 'footnote');
     }
@@ -279,7 +277,7 @@ trait WriteUnspelledGroupChecks
         $shape = 0;
         $opens = true;
         foreach ($nodes as $k => $child) {
-            if (!is_array($child)) {
+            if (!$child instanceof Node && !is_array($child)) {
                 return self::SHAPE_TYPE;
             }
             $type = $this->nodeRead->kind($child);
@@ -305,7 +303,7 @@ trait WriteUnspelledGroupChecks
      * @param bool $bracketed
      * @param string|int $k
      */
-    private function inlineShape(array $child, array $nodes, string|int $k, bool $bracketed): int
+    private function inlineShape(Node|array $child, array $nodes, string|int $k, bool $bracketed): int
     {
         $type = $this->nodeRead->kind($child);
         if ($type === NodeType::Ruby || $type === NodeType::SmallCaps) {
@@ -351,7 +349,7 @@ trait WriteUnspelledGroupChecks
             return 0;
         }
         $next = $nodes[(int)$k + 1] ?? null;
-        $next = is_array($next) ? $this->nodeRead->kind($next) : null;
+        $next = $next instanceof Node || is_array($next) ? $this->nodeRead->kind($next) : null;
 
         return $next === null || $next === NodeType::SoftBreak || $next === NodeType::HardBreak ? self::SHAPE_TEXT : 0;
     }
@@ -375,7 +373,7 @@ trait WriteUnspelledGroupChecks
      */
     private function touchesBracket(mixed $node, bool $after): bool
     {
-        if (!is_array($node)) {
+        if (!$node instanceof Node && !is_array($node)) {
             return false;
         }
         $type = $this->nodeRead->kind($node);
@@ -393,7 +391,7 @@ trait WriteUnspelledGroupChecks
      *
      * @param array<mixed> $node
      */
-    private function holdsBracket(array $node): bool
+    private function holdsBracket(\MarkupCarve\Carve\Ast\Node|array $node): bool
     {
         $type = $this->nodeRead->kind($node);
         if (
@@ -404,7 +402,7 @@ trait WriteUnspelledGroupChecks
         }
         foreach ($this->contentParts($node) as $part) {
             foreach ($part as $child) {
-                if (is_array($child) && $this->holdsBracket($child)) {
+                if (($child instanceof Node || is_array($child)) && $this->holdsBracket($child)) {
                     return true;
                 }
             }
@@ -420,10 +418,17 @@ trait WriteUnspelledGroupChecks
      *
      * @return list<array<mixed>>
      */
-    private function contentParts(array $node): array
+    private function contentParts(\MarkupCarve\Carve\Ast\Node|array $node): array
     {
         $parts = $this->nodeRead->children($node) !== null ? [$this->nodeRead->children($node)] : [];
-        foreach (is_array($node['pairs'] ?? null) ? $node['pairs'] : [] as $pair) {
+        $pairs = $node instanceof \MarkupCarve\Carve\Ast\Generated\Ruby ? $node->pairs : (is_array($node['pairs'] ?? null) ? $node['pairs'] : []);
+        foreach ($pairs as $pair) {
+            if ($pair instanceof \MarkupCarve\Carve\Ast\Generated\RubyPair) {
+                $parts[] = $pair->base;
+                $parts[] = $pair->annotation;
+
+                continue;
+            }
             $parts[] = is_array($pair) && is_array($pair['base'] ?? null) ? $pair['base'] : [];
             $parts[] = is_array($pair) && is_array($pair['annotation'] ?? null) ? $pair['annotation'] : [];
         }
@@ -439,7 +444,7 @@ trait WriteUnspelledGroupChecks
      *
      * @return array<mixed>
      */
-    private function lostContentRead(array $node): array
+    private function lostContentRead(\MarkupCarve\Carve\Ast\Node|array $node): array
     {
         if ($this->nodeRead->children($node) === null) {
             return $node;
@@ -448,8 +453,8 @@ trait WriteUnspelledGroupChecks
         $text = null;
         $textValue = '';
         foreach ($this->lostContentInlines($this->nodeRead->children($node)) as $inline) {
-            $inline = is_array($inline) ? $this->lostContentRead($inline) : $inline;
-            $value = is_array($inline) && $this->nodeRead->is($inline, NodeType::Text) ? $this->nodeRead->string($inline, 'value') : null;
+            $inline = $inline instanceof Node || is_array($inline) ? $this->lostContentRead($inline) : $inline;
+            $value = ($inline instanceof Node || is_array($inline)) && $this->nodeRead->is($inline, NodeType::Text) ? $this->nodeRead->string($inline, 'value') : null;
             if ($value !== null) {
                 if ($text !== null) {
                     $value = $textValue . $value;
@@ -484,7 +489,7 @@ trait WriteUnspelledGroupChecks
     {
         $inlines = [];
         foreach ($children as $child) {
-            $type = is_array($child) ? $this->nodeRead->kind($child) : null;
+            $type = $child instanceof Node || is_array($child) ? $this->nodeRead->kind($child) : null;
             if ($type === NodeType::SmallCaps) {
                 array_push($inlines, ...$this->contentParts($child)[0] ?? []);
 
@@ -550,7 +555,7 @@ trait WriteUnspelledGroupChecks
         $linkKeys = [];
         $abbreviations = [];
         foreach ($children as $child) {
-            if (!is_array($child)) {
+            if (!$child instanceof Node && !is_array($child)) {
                 continue;
             }
             if ($this->nodeRead->is($child, NodeType::LinkReferenceDefinition) && $this->nodeRead->string($child, 'key') !== null) {
@@ -580,7 +585,7 @@ trait WriteUnspelledGroupChecks
      * @param string|null $authored
      */
     private function passesPlanWhy(
-        array $tree,
+        \MarkupCarve\Carve\Ast\Node|array $tree,
         ?Layout $layout,
         array $options,
         array $children,

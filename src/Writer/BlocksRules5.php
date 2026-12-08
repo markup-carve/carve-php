@@ -36,7 +36,7 @@ trait BlocksRules5
      *
      * @return void
      */
-    private function listItem(array $node, string $path, string $prefix, string $marker, bool $tight): void
+    private function listItem(\MarkupCarve\Carve\Ast\Node|array $node, string $path, string $prefix, string $marker, bool $tight): void
     {
         $this->checkAttrs($node, $path);
         // C2-W-051: the attributes of an item are glued to its marker.
@@ -65,7 +65,7 @@ trait BlocksRules5
      *
      * @return void
      */
-    private function definitionList(array $node, string $path, string $prefix): void
+    private function definitionList(\MarkupCarve\Carve\Ast\Node|array $node, string $path, string $prefix): void
     {
         $read = $this->w->read;
         $entries = $read->childList($node);
@@ -74,9 +74,9 @@ trait BlocksRules5
 
             return;
         }
-        $first = array_values(array_filter($entries, static fn ($e): bool => is_array($e)
+        $first = array_values(array_filter($entries, static fn ($e): bool => ($e instanceof Node || is_array($e))
             && !$read->is($e, NodeType::Comment)))[0] ?? null;
-        if (!is_array($first) || !$read->is($first, NodeType::DefinitionTerm)) {
+        if ((!$first instanceof Node && !is_array($first)) || !$read->is($first, NodeType::DefinitionTerm)) {
             // C2-W-117: a list that opens with a description reads back as a paragraph.
             $this->w->lose($path, 'definition_list', null);
         }
@@ -98,18 +98,18 @@ trait BlocksRules5
      *
      * @return int
      */
-    private function runsBelow(array $node, string $path): int
+    private function runsBelow(\MarkupCarve\Carve\Ast\Node|array $node, string $path): int
     {
         if (isset($this->longestRunByPath[$path])) {
             return $this->longestRunByPath[$path];
         }
-        if (is_string($node['type'] ?? null)) {
+        if (is_array($node) && is_string($node['type'] ?? null)) {
             $node = (new Kinds())->decoded($node);
         }
         $read = $this->w->read;
         $longest = 0;
         foreach ($read->childList($node) as $at => $child) {
-            if (!is_array($child)) {
+            if (!$child instanceof \MarkupCarve\Carve\Ast\Node && !is_array($child)) {
                 continue;
             }
             if ($read->is($child, NodeType::BlockExtension)) {
@@ -173,7 +173,7 @@ trait BlocksRules5
      *
      * @return void
      */
-    private function fenced(array $node, string $path, string $prefix, string $opener, bool $blankWhenEmpty, Closure $write): void
+    private function fenced(\MarkupCarve\Carve\Ast\Node|array $node, string $path, string $prefix, string $opener, bool $blankWhenEmpty, Closure $write): void
     {
         $run = str_repeat(':', max(3, $this->runsBelow($node, $path) + 1));
         $this->w->emit($prefix, $run . $opener);
@@ -208,7 +208,7 @@ trait BlocksRules5
      *
      * @return void
      */
-    private function blockQuote(array $node, string $path, string $prefix): void
+    private function blockQuote(\MarkupCarve\Carve\Ast\Node|array $node, string $path, string $prefix): void
     {
         $this->attributeLine($node, $path, $prefix);
         $children = $this->w->read->childList($node);
@@ -235,7 +235,7 @@ trait BlocksRules5
      *
      * @return string
      */
-    private function titleTail(array $node, string $path): string
+    private function titleTail(\MarkupCarve\Carve\Ast\Node|array $node, string $path): string
     {
         $title = null;
         $inlines = $this->w->read->nodes($node, 'title');
@@ -349,7 +349,7 @@ trait BlocksRules5
      *
      * @return void
      */
-    private function div(array $node, string $path, string $prefix): void
+    private function div(\MarkupCarve\Carve\Ast\Node|array $node, string $path, string $prefix): void
     {
         $classes = $this->w->read->classes($node);
         $children = $this->w->read->childList($node);
@@ -380,7 +380,7 @@ trait BlocksRules5
      *
      * @return void
      */
-    private function namedDiv(array $node, string $path, string $prefix): void
+    private function namedDiv(\MarkupCarve\Carve\Ast\Node|array $node, string $path, string $prefix): void
     {
         $this->attributeLine($node, $path, $prefix);
         $read = $this->w->read;
@@ -401,7 +401,7 @@ trait BlocksRules5
      *
      * @return void
      */
-    private function figureGroup(array $node, string $path, string $prefix): void
+    private function figureGroup(\MarkupCarve\Carve\Ast\Node|array $node, string $path, string $prefix): void
     {
         if ($this->figureGroupDepth > 0) {
             $this->w->lose($path, 'figure_group', null);
@@ -475,7 +475,7 @@ trait BlocksRules5
      *
      * @return void
      */
-    private function lineBlock(array $node, string $path, string $prefix): void
+    private function lineBlock(\MarkupCarve\Carve\Ast\Node|array $node, string $path, string $prefix): void
     {
         $this->attributeLine($node, $path, $prefix);
         $read = $this->w->read;

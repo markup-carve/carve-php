@@ -42,6 +42,12 @@ final class Node
      */
     private ?ReadonlyNode $read = null;
 
+    /** Whether a readonly node is the writer's input, whose descendants retain their tree paths. */
+    private bool $writtenReadonly = false;
+
+    /** Whether the readonly writer input includes source positions. */
+    private bool $writtenPositions = true;
+
     /**
      * The fingerprints of read-back nodes and the array form of their fields, which the comparison sets beside the
      * written array nodes.
@@ -181,6 +187,21 @@ final class Node
         return $view;
     }
 
+    /** The writer's readonly input as a comparison node, without an array mirror. */
+    public static function mirrorReadonly(ReadonlyNode $node, ?ReadbackPrint $prints, string $path = '', bool $positions = true): self
+    {
+        $mirror = self::view($node, $prints, $path);
+        $mirror->writtenReadonly = true;
+        $mirror->writtenPositions = $positions;
+        // A written node's position record is a field, not a read-back offset.
+        $mirror->start = null;
+        $mirror->end = null;
+        $mirror->line = null;
+        $mirror->column = null;
+
+        return $mirror;
+    }
+
     /**
      * Makes the views of every node below this one now, so that they share heap pages.
      */
@@ -208,13 +229,17 @@ final class Node
         foreach ((array)$node as $name => $field) {
             $name = (string)$name;
             if ($field instanceof ReadonlyNode) {
-                $slots[$name] = [self::view($field, $this->prints, $name === 'caption' ? "{$this->path}/caption" : '')];
+                $slots[$name] = [$this->writtenReadonly
+                    ? self::mirrorReadonly($field, $this->prints, "{$this->path}/{$name}", $this->writtenPositions)
+                    : self::view($field, $this->prints, $name === 'caption' ? "{$this->path}/caption" : '')];
             } elseif (is_array($field) && $field !== [] && array_is_list($field) && $field[0] instanceof ReadonlyNode) {
                 // The generated nodes hold lists of one element type.
                 $list = [];
-                foreach ($field as $child) {
+                foreach ($field as $at => $child) {
                     if ($child instanceof ReadonlyNode) {
-                        $list[] = self::view($child, $this->prints);
+                        $list[] = $this->writtenReadonly
+                            ? self::mirrorReadonly($child, $this->prints, "{$this->path}/{$name}/{$at}", $this->writtenPositions)
+                            : self::view($child, $this->prints);
                     }
                 }
                 if ($name === 'children') {
@@ -375,6 +400,9 @@ final class Node
         if ($this->writtenTree !== null) {
             return $this->writtenTree[$name] ?? null;
         }
+        if ($this->writtenReadonly) {
+            return (new \MarkupCarve\Carve\Writer\ReadonlyInput(kinds: true, positions: $this->writtenPositions, nodeIds: false))->fields($this->read)[$name] ?? null;
+        }
         if ($name !== self::ARRAY_LAST[0] && in_array($name, self::ARRAY_LAST, true)) {
             return $this->ownField($name);
         }
@@ -428,6 +456,14 @@ final class Node
         if ($this->read === null) {
             return ['type' => $this->kind];
         }
+        if ($this->writtenReadonly) {
+            $fields = (new \MarkupCarve\Carve\Writer\ReadonlyInput(kinds: true, positions: $this->writtenPositions, nodeIds: false))->fields($this->read);
+            foreach ($this->slotLists() as $name => $_) {
+                unset($fields[$name]);
+            }
+
+            return $fields;
+        }
 
         // A read-back gives its fields in the order of its array form, then its type, value and offsets.
         $fields = [];
@@ -474,10 +510,17 @@ final class Node
             return $this->writtenTree;
         }
         $node = $this->fieldMap();
+        $position = $this->writtenReadonly ? ($node['pos'] ?? null) : null;
+        if ($this->writtenReadonly) {
+            unset($node['pos']);
+        }
         foreach ($this->slotLists() as $name => $list) {
             $node[$name] = $name === 'caption' && count($list) === 1 && $list[0]->path === "{$this->path}/caption"
                 ? $list[0]->toArray()
                 : array_map(static fn (self $child): array => $child->toArray(), $list);
+        }
+        if ($position !== null) {
+            $node['pos'] = $position;
         }
 
         return $node;

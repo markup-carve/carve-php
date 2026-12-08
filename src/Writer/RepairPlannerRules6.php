@@ -374,7 +374,7 @@ trait RepairPlannerRules6
      * @param array{string, int, string} $node Its type, its start and the packed path of the sibling before it.
      * @param bool $afterNode Whether the sibling before it is a node of the candidate.
      */
-    private static function heldAsText(array $ranges, array $ends, array $node, bool $afterNode): bool
+    private static function heldAsText(array $ranges, array $ends, \MarkupCarve\Carve\Ast\Node|array $node, bool $afterNode): bool
     {
         [$type, $start, $prior] = $node;
         if (isset($ends[$type . ':' . $start])) {

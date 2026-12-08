@@ -92,14 +92,15 @@ final class AltSource
      *
      * @return bool
      */
-    public static function spells(string $raw, array $node, ?AltReadbackCache $cache = null): bool
+    public static function spells(string $raw, \MarkupCarve\Carve\Ast\Node|array $node, ?AltReadbackCache $cache = null): bool
     {
-        $key = $node['key'] ?? null;
+        $read = new NodeRead();
+        $key = $read->string($node, 'key');
         if (!is_string($key)) {
             return false;
         }
-        $alt = is_string($node['alt'] ?? null) ? $node['alt'] : '';
-        $form = is_string($node['refForm'] ?? null) ? $node['refForm'] : 'full';
+        $alt = $read->alt($node) ?? '';
+        $form = $read->string($node, 'refForm') ?? 'full';
 
         $source = '!' . $raw;
         $expected = $key . "\0" . $form . "\0" . $alt;

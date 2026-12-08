@@ -21,7 +21,7 @@ trait InlineRules8
      *
      * @return string
      */
-    private function image(array $node, string $path, Context $c): string
+    private function image(\MarkupCarve\Carve\Ast\Node|array $node, string $path, Context $c): string
     {
         // C2-W-011: `decorative: true` alone writes as `![](x)` with no report; an unknown alt is reported at the image.
         $decorative = $this->read->has($node, 'decorative');
@@ -500,7 +500,7 @@ trait InlineRules8
             NodeType::Mention => 'target',
             default => null,
         };
-        if ($field === null || !($following instanceof Node || is_array($following)) || !$this->read->is($following, NodeType::Text)) {
+        if ($field === null || !($following instanceof Node || ($following instanceof \MarkupCarve\Carve\Ast\Node || is_array($following))) || !$this->read->is($following, NodeType::Text)) {
             return;
         }
         if (!$this->w->lostAt($path . '/' . $at . '/' . $field)) {

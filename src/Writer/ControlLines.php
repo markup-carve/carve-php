@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -113,7 +112,7 @@ final class ControlLines
      *
      * @return string
      */
-    private function dropBlanks(string $written, array $tree, array $live, array $extensions): string
+    private function dropBlanks(string $written, \MarkupCarve\Carve\Ast\Node|array $tree, array $live, array $extensions): string
     {
         $lines = explode("\n", $written);
         $below = [];
@@ -163,7 +162,7 @@ final class ControlLines
      *
      * @return string
      */
-    private function restoreBlanks(string $written, array $tree, array $live, array $extensions): string
+    private function restoreBlanks(string $written, \MarkupCarve\Carve\Ast\Node|array $tree, array $live, array $extensions): string
     {
         if (!in_array(false, $live, true)) {
             return $written;
@@ -203,11 +202,18 @@ final class ControlLines
      *
      * @return bool
      */
-    private function sameControls(string $candidate, array $tree, array $live, array $extensions): bool
+    private function sameControls(string $candidate, \MarkupCarve\Carve\Ast\Node|array $tree, array $live, array $extensions): bool
     {
         $parsed = $this->parsed($candidate, $extensions);
-        if (!TreeEquality::equal($parsed['children'] ?? [], $tree['children'] ?? [])) {
+        $actual = $this->read->childList($tree);
+        $expected = $this->read->childList($parsed);
+        if (count($actual) !== count($expected)) {
             return false;
+        }
+        foreach ($actual as $at => $block) {
+            if (!$this->read->equal($block, $expected[$at])) {
+                return false;
+            }
         }
         $lines = explode("\n", $candidate);
         $controls = $this->controls($parsed);

@@ -349,20 +349,20 @@ trait TextFormatRules2
      *
      * @return array<string, array<int, true>>
      */
-    public static function treePairOpeners(array $tree, array $escapes): array
+    public static function treePairOpeners(Node|array $tree, array $escapes): array
     {
         $read = new NodeRead();
         $asked = [];
         $pending = [['', $tree]];
         while ($pending !== []) {
             [$path, $node] = array_pop($pending);
-            foreach ($node as $key => $list) {
+            foreach ($read->fieldValues($node) as $key => $list) {
                 if (!is_array($list) || !array_is_list($list)) {
                     continue;
                 }
                 $run = [];
                 foreach ([...$list, null] as $at => $child) {
-                    $child = is_array($child) ? $child : null;
+                    $child = $child instanceof Node || is_array($child) ? $child : null;
                     $type = $read->kind($child);
                     $childPath = $path . '/' . $key . '/' . $at;
                     $value = $type === NodeType::Text ? $read->string($child, 'value') : null;
@@ -378,7 +378,7 @@ trait TextFormatRules2
                     }
                     self::askRunPairs($run, $asked);
                     $run = [];
-                    if (is_array($child)) {
+                    if ($child !== null) {
                         $pending[] = [$childPath, $child];
                     }
                 }

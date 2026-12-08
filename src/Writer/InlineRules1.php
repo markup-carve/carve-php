@@ -24,7 +24,7 @@ trait InlineRules1
     /**
      * The counts of `/` and `*` in the leaf, for the pairing test (C2-W-093).
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      *
      * @return array<string, int>
      */
@@ -37,7 +37,7 @@ trait InlineRules1
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param array<string, int> $counts
      *
      * @return void
@@ -46,7 +46,7 @@ trait InlineRules1
     {
         $read = new NodeRead();
         foreach ($nodes as $node) {
-            if (!is_array($node)) {
+            if (!$node instanceof \MarkupCarve\Carve\Ast\Node && !is_array($node)) {
                 continue;
             }
             $type = $read->kind($node);
@@ -71,7 +71,7 @@ trait InlineRules1
     /**
      * Writes a list of inline nodes behind what `$c` says was written last.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param string $path Path of the list, such as `/children/0/children`.
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next First character written behind the list, -1 at the end of the content.
@@ -151,7 +151,7 @@ trait InlineRules1
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
@@ -235,7 +235,7 @@ trait InlineRules1
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
@@ -287,7 +287,7 @@ trait InlineRules1
     /**
      * `contentPairs()` of content the leaf wrote before.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
@@ -336,17 +336,18 @@ trait InlineRules1
     /**
      * The shape of the tree's own inline nodes, spelled as `shape()` spells parsed ones.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param bool $numbered Without it the footnote numbers stay out, as an inline read alone gives none.
      */
     private function treeShape(array $nodes, bool $numbered = true): string
     {
         $out = '';
         foreach ($nodes as $node) {
-            if (!is_array($node)) {
+            if (!$node instanceof \MarkupCarve\Carve\Ast\Node && !is_array($node)) {
                 return '';
             }
-            $fields = $node;
+            $fields = $node instanceof \MarkupCarve\Carve\Ast\Node
+                ? (new ReadonlyInput(kinds: true, nodeIds: false))->fields($node) : $node;
             unset($fields['type'], $fields['children'], $fields['pos'], $fields[self::BRACED_FORM]);
             if (!$numbered) {
                 unset($fields['number']);
@@ -462,7 +463,7 @@ trait InlineRules1
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
@@ -493,7 +494,7 @@ trait InlineRules1
         [$dotted, $dotsAhead] = $this->contentDotsAhead($nodes, $traced);
         for ($at = 0; $at < $count; $at++) {
             $node = $nodes[$at];
-            if (!is_array($node)) {
+            if (!$node instanceof \MarkupCarve\Carve\Ast\Node && !is_array($node)) {
                 continue;
             }
             $type = $this->read->kind($node);
@@ -519,7 +520,7 @@ trait InlineRules1
             );
             $first = $at;
             if (
-                $type === NodeType::Code && BraceBlock::of($node) === '' && is_array($following)
+                $type === NodeType::Code && BraceBlock::of($node) === '' && ($following instanceof \MarkupCarve\Carve\Ast\Node || is_array($following))
                 && $this->read->is($following, NodeType::Code)
             ) {
                 [$part, $at] = $this->codeRun($nodes, $at, $path, $c);
@@ -547,7 +548,7 @@ trait InlineRules1
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param bool $traced
      *
      * @return array{bool, array<int, int>}
@@ -568,7 +569,7 @@ trait InlineRules1
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param array{array<int, int>, array<int, int>, array<int, int>} $parts
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param string $path

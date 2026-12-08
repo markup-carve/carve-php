@@ -35,7 +35,7 @@ final class ReferenceHrefLosses
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      * @param array<string, mixed> $options
      */
-    public static function apply(NodeRead $nodeRead, array $tree, WriteResult $written, array $options): WriteResult
+    public static function apply(NodeRead $nodeRead, \MarkupCarve\Carve\Ast\Node|array $tree, WriteResult $written, array $options): WriteResult
     {
         if (!str_contains($written->source, '[')) {
             return $written;
@@ -67,7 +67,7 @@ final class ReferenceHrefLosses
      */
     private static function withLosses(
         NodeRead $nodeRead,
-        array $tree,
+        \MarkupCarve\Carve\Ast\Node|array $tree,
         WriteResult $written,
         array $options,
         array $definitions,

@@ -30,7 +30,7 @@ final class Writer
      * @return \MarkupCarve\Carve\Writer\WriteResult
      */
     public static function writeWithDiagnostics(
-        array $tree,
+        \MarkupCarve\Carve\Ast\Node|array $tree,
         ?Layout $layout = null,
         array $options = [],
         bool $readsSupplied = true,
@@ -58,7 +58,7 @@ final class Writer
      * }
      */
     public static function bareCandidate(
-        array $tree,
+        \MarkupCarve\Carve\Ast\Node|array $tree,
         ?Layout $layout = null,
         array $options = [],
         array $escapes = [],
@@ -121,7 +121,7 @@ final class Writer
      *
      * @return string
      */
-    public static function write(array $tree, ?Layout $layout = null, array $options = []): string
+    public static function write(\MarkupCarve\Carve\Ast\Node|array $tree, ?Layout $layout = null, array $options = []): string
     {
         $session = new WriteSession();
 

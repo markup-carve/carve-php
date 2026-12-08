@@ -134,7 +134,7 @@ trait InlineRules6
      * takes (C2-I-055, C2-I-058). A node behind the text that spells no bare `$mark` keeps it, and its texts may hold
      * the closer.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param string|int $k
      * @param string $value
      * @param int $at
@@ -185,7 +185,7 @@ trait InlineRules6
     /**
      * C2-W-070: the content holds its own kind.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param \MarkupCarve\Carve\Ast\NodeType $type
      *
      * @return bool
@@ -193,7 +193,7 @@ trait InlineRules6
     private function holdsKind(array $nodes, NodeType $type): bool
     {
         foreach ($nodes as $node) {
-            if (!is_array($node)) {
+            if (!$node instanceof \MarkupCarve\Carve\Ast\Node && !is_array($node)) {
                 continue;
             }
             if ($this->read->is($node, $type) || $this->holdsKind($this->read->childList($node), $type)) {
@@ -210,7 +210,7 @@ trait InlineRules6
      * characters inside a braced span is text for the pair around it (C2-I-053). A mark between two spaces and a run of
      * two (C2-I-049) are text, unless a brace beside the run takes an escape that leaves one mark alone.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param string $mark
      * @param bool $words Whether a mark between two word characters counts.
      * @param string $path The path of `$nodes`, to look up `$braced`.
@@ -237,7 +237,7 @@ trait InlineRules6
         $last = array_key_last($nodes);
         $siblingsHold = $this->textsHold($nodes, $mark);
         foreach ($nodes as $k => $node) {
-            if (!is_array($node)) {
+            if (!$node instanceof \MarkupCarve\Carve\Ast\Node && !is_array($node)) {
                 continue;
             }
             $type = Kinds::of($node);
@@ -312,7 +312,7 @@ trait InlineRules6
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param string $mark
      *
      * @return bool
@@ -349,7 +349,7 @@ trait InlineRules6
     /**
      * At the end of a pair's content a mark stands next to that pair's own delimiter, elsewhere what `breakAfter` reads.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param string|int $k
      * @param bool $last
      * @param int $edge
@@ -367,7 +367,7 @@ trait InlineRules6
      * lets a mark before it open (C2-I-047), else a line edge. Written as the bare line ending (C2-W-080), a hard
      * break is a line edge too.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param string|int $k
      * @param bool $bareBreaks
      *
