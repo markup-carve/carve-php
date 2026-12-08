@@ -12,6 +12,11 @@ use MarkupCarve\Carve\Ast\Generated\Strong;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\Fragment;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Text;
 use MarkupCarve\Carve\Generated\Option\RenderMode;
 
 /**
@@ -21,8 +26,8 @@ final class Details
 {
     public static function bundle(): Bundle
     {
-        $render = static function (TypedNode $node, RenderHost $host): string {
-            return self::disclosure($node, $host, $host->label('details', 'Details'));
+        $render = static function (TypedNode $node, RenderHost $host): OutputNode {
+            return self::disclosure($node, $host, $host->labels['details'] ?? 'Details');
         };
 
         return new Bundle([self::definition('carve.details', 'details', $render, $render)]);
@@ -33,8 +38,8 @@ final class Details
      *
      * @param string $name
      * @param string $source
-     * @param \Closure(\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Extension\RenderHost): string $render
-     * @param \Closure(\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Extension\RenderHost): string $static
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Extension\RenderHost): \MarkupCarve\Carve\Extension\Output\OutputNode $render
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Extension\RenderHost): \MarkupCarve\Carve\Extension\Output\OutputNode $static
      *
      * @return \MarkupCarve\Carve\Extension\ExtensionDefinition
      */
@@ -79,40 +84,42 @@ final class Details
     }
 
     /**
-     * Writes `head`, `inner` and the body one level in, then `tail`; the body is rendered at its actual depth.
+     * Writes `head`, `inner` and the body one level in, then the end of `head`; the body is rendered at its actual
+     * depth.
      *
      * @internal Called by the extension bundle; hosts use the bundle.
      *
-     * @param string $head
-     * @param string $inner
+     * @param \MarkupCarve\Carve\Extension\Output\Element $head
+     * @param \MarkupCarve\Carve\Extension\Output\OutputNode $inner
      * @param array<\MarkupCarve\Carve\Ast\Node> $body
-     * @param string $tail
      * @param \MarkupCarve\Carve\Extension\RenderHost $host
      */
-    public static function container(
-        string $head,
-        string $inner,
-        array $body,
-        string $tail,
-        RenderHost $host,
-    ): string {
+    public static function container(Element $head, OutputNode $inner, array $body, RenderHost $host): Element
+    {
         $pad = str_repeat('  ', $host->blockDepth);
-        $html = ($host->blocks)($body, $host->blockDepth + 1);
+        $blocks = $host->blocks($body, $host->blockDepth + 1);
+        $children = [new Text("\n" . $pad . '  '), $inner];
+        if ($blocks->nodes !== []) {
+            $children[] = new Text("\n");
+            $children[] = $blocks;
+        }
+        $children[] = new Text("\n" . $pad);
 
-        return $head . "\n" . $pad . '  ' . $inner
-            . ($html === '' ? '' : "\n" . $html)
-            . "\n" . $pad . $tail;
+        return new Element($head->name, $head->attributes, $children);
     }
 
     /**
      * The authored attributes with an optional first class, then the generated source line of the node.
      *
      * @internal Called by the extension bundle; hosts use the bundle.
+     *
+     * @return array<\MarkupCarve\Carve\Extension\Output\Attribute>
      */
-    public static function attrs(TypedNode $node, ?Attributes $attrs, RenderHost $host, ?string $base = null): string
+    public static function attrs(BlockExtension $node, ?Attributes $attrs, RenderHost $host, ?string $base = null): array
     {
-        return AuthorAttrs::write($base === null ? $attrs : AuthorAttrs::withClass($attrs, $base), $host)
-            . $host->attributes($node, true, true);
+        $attrs = $base === null ? $attrs : AuthorAttrs::withClass($attrs, $base);
+
+        return $host->attributes($node->withAttrs($attrs), true);
     }
 
     /**
@@ -120,22 +127,20 @@ final class Details
      *
      * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function disclosure(TypedNode $node, RenderHost $host, string $label, ?string $base = null): string
+    public static function disclosure(TypedNode $node, RenderHost $host, string $label, ?string $base = null): OutputNode
     {
         if (!$node instanceof BlockExtension) {
-            return '';
+            return new Fragment();
         }
         $slots = $node->slots->items ?? [];
-        $summary = $slots['title'] ?? $slots['summary'] ?? [];
-        $text = $summary === [] ? '' : trim(($host->inlines)($summary));
+        $summary = TitleInlines::trimmed($slots['title'] ?? $slots['summary'] ?? []);
         $authoredOpen = AuthorAttrs::value($node->attrs, 'open') !== null;
-        $open = $host->mode === RenderMode::Static->value && !$authoredOpen ? ' open' : '';
+        $open = $host->mode === RenderMode::Static && !$authoredOpen ? [new Attribute('open', true)] : [];
 
         return self::container(
-            '<details' . $open . self::attrs($node, $node->attrs, $host, $base) . '>',
-            '<summary>' . ($text === '' ? RenderHost::escapeText($label) : $text) . '</summary>',
+            new Element('details', [...$open, ...self::attrs($node, $node->attrs, $host, $base)]),
+            new Element('summary', [], [$summary === [] ? new Text($label) : $host->inlines($summary)]),
             $slots['body'] ?? [],
-            '</details>',
             $host,
         );
     }
