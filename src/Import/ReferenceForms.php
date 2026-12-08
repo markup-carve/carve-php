@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Inline\Chars;
+use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Writer\Writer;
 use Throwable;
 use UnexpectedValueException;
@@ -406,7 +407,8 @@ final class ReferenceForms
                 $blocks[] = ['type' => 'link_reference_definition', 'key' => $key, 'namespace' => 'link', 'href' => '/'];
             }
             self::strip($blocks);
-            $written = Writer::writeWithDiagnostics(['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $blocks]);
+            $document = ['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $blocks];
+            $written = Writer::writeWithDiagnostics(TypedTree::consumeArray($document));
             $lost = self::losses($written->diagnostics);
             $read = Carve::parse($written->source, positions: false)->children;
             if (count($read) !== count($blocks)) {

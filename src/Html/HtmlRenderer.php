@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedNodeMap;
+use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
@@ -449,7 +450,7 @@ final class HtmlRenderer
         }
         $doc = new Node('document', $children);
         $doc->f['astVersion'] = AstVersion::CURRENT;
-        $written = Writer::writeWithDiagnostics((new TreeEncoder())->encode($doc, null));
+        $written = Writer::writeWithDiagnostics(TypedTree::fromInternal($doc, null));
         foreach ($written->diagnostics as $entry) {
             $this->log->loss($entry->code, 'warning', [], $run[0]->file, node: $run[0]);
             $this->log->lastMessage($entry->message);
