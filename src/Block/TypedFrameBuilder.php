@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Block;
 
 use LogicException;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\ListSpacing;
+use MarkupCarve\Carve\Ast\Enum\TaskMark;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Generated\DefinitionList;
@@ -222,7 +224,7 @@ final class TypedFrameBuilder
             $this->releasedMarker = $leaves->listMarker($frame);
             $this->releasedLoose = $frame->loose;
         } elseif ($frame->kind === Frame::ITEM && $frame->task !== null) {
-            $this->releasedTask = new ListItemTask($frame->task);
+            $this->releasedTask = new ListItemTask(TaskMark::from($frame->task));
         } elseif ($frame->kind === Frame::QUOTE) {
             $leaves->quoteFact($frame);
         }
@@ -389,7 +391,7 @@ final class TypedFrameBuilder
             Frame::LIST => new ListNode(
                 $this->closeChildren($leaves),
                 $this->releasedMarker ?? throw new LogicException('List marker is missing'),
-                $this->releasedLoose ? 'loose' : 'tight',
+                $this->releasedLoose ? ListSpacing::Loose : ListSpacing::Tight,
                 $attrs,
                 null,
                 $pos,
