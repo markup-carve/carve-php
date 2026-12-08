@@ -11,8 +11,10 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedTree;
+use MarkupCarve\Carve\Writer\CarveWriteError;
 use MarkupCarve\Carve\Writer\Writer;
 use MarkupCarve\Carve\Writer\WriteResult;
 use TypeError;
@@ -221,10 +223,16 @@ final class ProseMirrorToCarve
     {
         $tree = Kit::map($this->withRoles($this->savedTree($doc)['tree']));
         $document = $this->readonly($tree);
+        if ($document !== null) {
+            return Carve::write($document, $options);
+        }
+        $written = $this->unholdable($tree, $options);
+        $refused = Writer::refusing($written->diagnostics);
+        if ($refused !== []) {
+            throw new CarveWriteError($refused);
+        }
 
-        return $document !== null
-            ? Carve::write($document, $options)
-            : Writer::write($tree, null, (new OptionsConverter($options))->toFormatArray());
+        return $written->source;
     }
 
     /**
@@ -238,14 +246,31 @@ final class ProseMirrorToCarve
         $tree = Kit::map($this->withRoles($this->savedTree($doc)['tree']));
         $document = $this->readonly($tree);
 
-        return $document !== null
-            ? Carve::writeWithDiagnostics($document, $options)
-            : Writer::writeWithDiagnostics($tree, null, (new OptionsConverter($options))->toFormatArray());
+        return $document !== null ? Carve::writeWithDiagnostics($document, $options) : $this->unholdable($tree, $options);
+    }
+
+    /**
+     * The write of a tree with nodes no readonly node can hold: those are reported as `structure-unspellable`, the
+     * rest is written.
+     *
+     * @param array<string, mixed> $tree
+     *
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError Where no node of the tree can be taken out to make it holdable.
+     */
+    private function unholdable(array $tree, ?TypedOptions $options): WriteResult
+    {
+        $nodes = new UnholdableNodes();
+        $document = $this->readonly($nodes->strip($tree));
+        if ($document === null) {
+            throw new CarveTreeError('', TreeErrorReason::InvalidValue);
+        }
+
+        return $nodes->report(Carve::writeWithDiagnostics($document, $options));
     }
 
     /**
      * The readonly document of the tree, or null for a tree no readonly node can hold. A host `toTree` result can be
-     * one; the writer then reads it as it is and reports what it cannot spell (structure-unspellable).
+     * one; `unholdable()` then reports what no node holds (structure-unspellable).
      *
      * @param array<string, mixed> $tree
      */

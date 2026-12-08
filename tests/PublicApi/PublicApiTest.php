@@ -304,7 +304,7 @@ final class PublicApiTest extends TestCase
                 static fn () => Engine::write([
                     'type' => 'document',
                     'astVersion' => '3.0',
-                    'children' => [['type' => 'raw_inline', 'format' => 'html', 'value' => 'x']],
+                    'children' => [['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'x', 'dir' => 'rtl']]]],
                 ]),
                 CarveWriteError::class,
             ],
