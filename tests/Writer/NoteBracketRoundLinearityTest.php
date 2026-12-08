@@ -32,7 +32,7 @@ final class NoteBracketRoundLinearityTest extends TestCase
         );
         $formatted = Carve::format($source);
 
-        $this->assertSame(Carve::toHtml($source), Carve::toHtml($formatted));
+        $this->assertSame(Carve::render($source), Carve::render($formatted));
         $this->assertSame($formatted, Carve::format($formatted));
     }
 }

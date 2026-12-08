@@ -178,6 +178,7 @@ final class PublicSurface
         'MarkupCarve\Carve\RenderResult' => 'result',
         'MarkupCarve\Carve\LayoutResult' => 'result',
         'MarkupCarve\Carve\RenderView' => 'result',
+        'MarkupCarve\Carve\StreamOutcome' => 'result',
         'MarkupCarve\Carve\PreparedLint' => 'result',
         'MarkupCarve\Carve\Writer\WriteResult' => 'result',
         'MarkupCarve\Carve\Import\ImportResult' => 'result',

@@ -18,7 +18,7 @@ final class RedundantEmptyBodyKeyTest extends TestCase
             . '<tfoot><tr><th colspan="2" scope="row">h</th></tr></tfoot></table>';
         $expected = "{header-rows=1 footer-rows=1}\n|= h | d |\n|= h | < |\n";
 
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
 
         self::assertSame($expected, $result->source);
         self::assertSame([], $result->diagnostics);

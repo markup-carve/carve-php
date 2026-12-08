@@ -17,7 +17,7 @@ final class HtmlSigilLengtheningText6398Test extends TestCase
 {
     public function testHtmlImport(): void
     {
-        $result = Carve::importHtml("<p>{<span class=\"tag\"><strong>#ins</strong></span>ztall .featured}\n## Setup</p>");
+        $result = Carve::importDocument("<p>{<span class=\"tag\"><strong>#ins</strong></span>ztall .featured}\n## Setup</p>");
 
         self::assertSame("\\{#insztall .featured}\n## Setup\n", $result->source);
         self::assertSame(['field-unspellable', 'field-unspellable'], $result->codes());

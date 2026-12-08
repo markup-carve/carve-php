@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Block;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -152,7 +153,7 @@ final class LeafLabelCodeSpanTest extends TestCase
      */
     private static function blocks(string $source): array
     {
-        $tree = json_decode(Carve::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Engine::toJson($source), true, 512, JSON_THROW_ON_ERROR);
         self::assertIsArray($tree);
         self::assertIsArray($tree['children']);
 

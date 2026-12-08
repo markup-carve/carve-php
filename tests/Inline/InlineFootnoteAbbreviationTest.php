@@ -35,7 +35,7 @@ final class InlineFootnoteAbbreviationTest extends TestCase
     #[DataProvider('sources')]
     public function testTheNoteIsAFlowOfItsOwn(string $line, string $before, string $note): void
     {
-        $html = Carve::toHtml("*[HTML]: HyperText\n\n" . $line . "\n");
+        $html = Carve::render("*[HTML]: HyperText\n\n" . $line . "\n");
 
         $this->assertStringContainsString('<p>' . $before . '<a id="fnref1"', $html);
         $this->assertStringContainsString('<p>' . $note . '<a href="#fnref1"', $html);
@@ -45,7 +45,7 @@ final class InlineFootnoteAbbreviationTest extends TestCase
     {
         $this->assertStringContainsString(
             '<sup>1</sup></a>' . self::ABBR . '</p>',
-            Carve::toHtml("*[HTML]: HyperText\n\nx^[aHTML]HTML\n"),
+            Carve::render("*[HTML]: HyperText\n\nx^[aHTML]HTML\n"),
         );
     }
 }

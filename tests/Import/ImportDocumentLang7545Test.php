@@ -87,7 +87,7 @@ final class ImportDocumentLang7545Test extends TestCase
 
     public function testTheLibraryStillCallsItARefusingLoss(): void
     {
-        self::assertTrue(Carve::importHtml('<html lang="de"><body><p>y</p></body></html>')->hasRefusingLoss);
+        self::assertTrue(Carve::importDocument('<html lang="de"><body><p>y</p></body></html>')->hasRefusingLoss);
     }
 
     public function testTheLibxmlParserReportsOnlyADoctypeOfTheInput(): void

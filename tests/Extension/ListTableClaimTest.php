@@ -29,7 +29,7 @@ final class ListTableClaimTest extends TestCase
      */
     private static function html(string $source): string
     {
-        return Carve::toHtml(
+        return Carve::render(
             $source,
             ...Opts::render(['extensions' => ['carve.listTable'], 'renderers' => ['carve.listTable' => 'standard']]),
         );
@@ -85,13 +85,13 @@ final class ListTableClaimTest extends TestCase
         $source = "::: list-table\n" . $rows . ":::\n";
         $html = self::html($source);
         $this->assertStringNotContainsString('<table', $html);
-        $this->assertSame(Carve::toHtml($source), $html);
+        $this->assertSame(Carve::render($source), $html);
     }
 
     public function testARowItemWithMoreThanItsListInsideAQuoteLeavesACoreDiv(): void
     {
         $source = "> ::: list-table\n> - - a\n>\n>   extra\n> :::\n";
-        $this->assertSame(Carve::toHtml($source), self::html($source));
+        $this->assertSame(Carve::render($source), self::html($source));
     }
 
     public function testABlockIndentedIntoTheCellStaysClaimed(): void

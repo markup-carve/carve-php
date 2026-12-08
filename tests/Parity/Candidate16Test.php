@@ -69,7 +69,7 @@ final class Candidate16Test extends TestCase
     {
         $options = Corpus::caseOptions($case);
         $result = match ($case['kind']) {
-            'import' => Carve::importHtml($case['html'], Opts::of($options)),
+            'import' => Carve::importDocument($case['html'], Opts::of($options)),
             'parse' => Carve::parseWithDiagnostics($case['input'], Opts::of($options)),
             default => Carve::renderWithDiagnostics(Opts::doc($case['input']), ...Opts::render($options)),
         };
@@ -81,7 +81,7 @@ final class Candidate16Test extends TestCase
 
     public function testAllowedImporterCodeDoesNotFailStrictImport(): void
     {
-        $result = Carve::importHtml('<p>a<wbr>b</p>', Opts::of(['allowLosses' => ['import-element-dropped'], 'strictLosses' => true]));
+        $result = Carve::importDocument('<p>a<wbr>b</p>', Opts::of(['allowLosses' => ['import-element-dropped'], 'strictLosses' => true]));
         self::assertSame("ab\n", $result->source);
         self::assertSame([], $result->diagnostics);
     }
@@ -89,9 +89,9 @@ final class Candidate16Test extends TestCase
     public function testAllowedLossDoesNotFailStrictRender(): void
     {
         $options = ['allowLosses' => ['destination-denied'], 'strictLosses' => true];
-        self::assertSame('<p><a href="">a</a></p>', Carve::toHtml("[a](javascript:x)\n", ...Opts::render($options)));
+        self::assertSame('<p><a href="">a</a></p>', Carve::render("[a](javascript:x)\n", ...Opts::render($options)));
         $this->expectException(RenderError::class);
-        Carve::toHtml("[a](javascript:x)\n\n``` =latex\nb\n```\n", ...Opts::render($options));
+        Carve::render("[a](javascript:x)\n\n``` =latex\nb\n```\n", ...Opts::render($options));
     }
 
     public function testIncludeDiagnosticsCap(): void
@@ -129,7 +129,7 @@ final class Candidate16Test extends TestCase
     public function testCodeBlockRendererSeesTheNodeAndDefault(): void
     {
         $seen = [];
-        $html = Carve::toHtml("- a\n\n  ``` ts\n  x\n  ```\n", ...Opts::render([
+        $html = Carve::render("- a\n\n  ``` ts\n  x\n  ```\n", ...Opts::render([
 
             'codeBlockRenderer' => static function (CodeBlock $node, string $default) use (&$seen): ?string {
                 $seen[] = [$node->type()->value, $node->syntax, $default];
@@ -145,7 +145,7 @@ final class Candidate16Test extends TestCase
     {
         $this->expectException(OptionError::class);
         $this->expectExceptionMessage('codeBlockRenderer');
-        Carve::toHtml("``` ts\nx\n```\n", ...Opts::render(['codeBlockRenderer' => static fn (CodeBlock $node, string $default): int => 1]));
+        Carve::render("``` ts\nx\n```\n", ...Opts::render(['codeBlockRenderer' => static fn (CodeBlock $node, string $default): int => 1]));
     }
 
     public function testSoftBreakFlag(): void

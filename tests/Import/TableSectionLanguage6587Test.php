@@ -25,7 +25,7 @@ final class TableSectionLanguage6587Test extends TestCase
     public function testUnspellableSectionFieldIsReported(string $tag, string $field, string $value, string $source): void
     {
         $html = '<table><' . $tag . ' ' . $field . '="' . $value . '"><tr><td>y</td></tr></' . $tag . '></table>';
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
 
         self::assertSame($source, $result->source);
         self::assertSame(['field-unspellable'], $result->codes());

@@ -61,7 +61,7 @@ final class WriterSuppliedTreeEscapeTest extends TestCase
         self::assertSame(self::print($source), self::print($expected));
         // The sidecar keeps spellings such as the digits of an ordered marker, and adds no backslash either.
         $layout = Carve::parseWithLayout($source);
-        self::assertSame(Carve::format($source), Carve::write($layout->tree, $layout->layout));
+        self::assertSame(Carve::format($source), Carve::write($layout->tree, null, $layout->layout));
     }
 
     private static function print(string $source): string

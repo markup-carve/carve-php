@@ -34,12 +34,12 @@ final class EmptyEndnote7321Test extends TestCase
     public function testRenderedNoteReachesFixedPoint(string $input, string $expected): void
     {
         $html = Carve::render($input);
-        $first = Carve::importHtml($html);
+        $first = Carve::importDocument($html);
 
         self::assertSame($expected, $first->source);
         self::assertSame([], $first->codes());
         self::assertSame($html, Carve::render($first->source));
-        self::assertSame($expected, Carve::importHtml(Carve::render($first->source))->source);
+        self::assertSame($expected, Carve::importDocument(Carve::render($first->source))->source);
     }
 
     /**
@@ -62,7 +62,7 @@ final class EmptyEndnote7321Test extends TestCase
     #[DataProvider('emptyEndnotes')]
     public function testEmptyEndnoteItem(string $html): void
     {
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
         self::assertSame("a[^1]\n\n[^1]: {%%}\n", $result->source);
         self::assertSame([], $result->codes());
     }
@@ -70,13 +70,13 @@ final class EmptyEndnote7321Test extends TestCase
     public function testRoundtripPreservesEmptyInlineNote(): void
     {
         $html = Carve::render("x ^[]\n", ...Opts::render(['roundtrip' => true]));
-        self::assertSame("x ^[]\n", Carve::importHtml($html)->source);
+        self::assertSame("x ^[]\n", Carve::importDocument($html)->source);
     }
 
     public function testNoteWithContentIsLeftAlone(): void
     {
         $source = "a[^1]\n\n[^1]: n\n";
-        self::assertSame($source, Carve::importHtml(Carve::render($source))->source);
+        self::assertSame($source, Carve::importDocument(Carve::render($source))->source);
     }
 
     public function testEmptyCommentDefinitionFormatsUnchanged(): void

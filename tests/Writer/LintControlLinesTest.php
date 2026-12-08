@@ -64,7 +64,7 @@ final class LintControlLinesTest extends TestCase
         $c = self::CONTROL;
         $tree = Carve::parse("x\n\n$c\n\n## See [a]()\n");
         $layout = (new LayoutDecoder())->layout(['nodes' => [], 'source' => 'eA==', 'encoding' => 'base64']);
-        self::assertSame("x\n\n$c\n== See [a]()\n", Carve::write(Opts::doc($tree), $layout));
+        self::assertSame("x\n\n$c\n== See [a]()\n", Carve::write(Opts::doc($tree), null, $layout));
     }
 
     public function testASuppliedTreeHasTheCommentDirectlyAboveTheNextBlock(): void

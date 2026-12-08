@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Support;
 
 use Closure;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Import\Alignments;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Inline\Chars;
@@ -77,8 +78,8 @@ final class RoundTrip
      */
     public static function check(string $source, array $options = []): array
     {
-        $parsed = json_decode(Carve::toJson($source, Opts::of(Corpus::parseOptions($options))), true, 4096, JSON_THROW_ON_ERROR);
-        $html = Carve::toHtml($source, ...Opts::render(['roundtrip' => true] + $options));
+        $parsed = json_decode(Engine::toJson($source, Opts::of(Corpus::parseOptions($options))), true, 4096, JSON_THROW_ON_ERROR);
+        $html = Carve::render($source, ...Opts::render(['roundtrip' => true] + $options));
         $imported = HtmlImporter::import($html, ['rawHtml' => true])->treeArray();
         $trip = new self();
         $trip->rawHtml = ($options['rawHtml'] ?? false) === true;

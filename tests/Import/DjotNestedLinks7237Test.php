@@ -19,7 +19,7 @@ final class DjotNestedLinks7237Test extends TestCase
         $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame($input, $result->source);
-        self::assertSame('<p><a href="outer">[a][] y</a></p>', Carve::toHtml($result->source));
+        self::assertSame('<p><a href="outer">[a][] y</a></p>', Carve::render($result->source));
     }
 
     public function testKeepsBothResolvedLinkNodesInsideAReferencedOuterLink(): void
@@ -27,7 +27,7 @@ final class DjotNestedLinks7237Test extends TestCase
         $result = Carve::importDocument("[a [b](u\nv) c][]\n\n[a b c]: x\n", ...Opts::import(['from' => 'djot']));
 
         self::assertSame("[a [b](uv) c](x)\n", $result->source);
-        self::assertSame('<p><a href="x">a b c</a></p>', Carve::toHtml($result->source));
+        self::assertSame('<p><a href="x">a b c</a></p>', Carve::render($result->source));
         self::assertSame([], $result->diagnostics);
     }
 
@@ -36,7 +36,7 @@ final class DjotNestedLinks7237Test extends TestCase
         $result = Carve::importDocument("[[a][missing] y][]\n\n[a y]: outer\n", ...Opts::import(['from' => 'djot']));
 
         self::assertSame("[[a][missing] y][a y]\n\n[a y]: outer\n", $result->source);
-        self::assertSame('<p><a href="outer">[a][missing] y</a></p>', Carve::toHtml($result->source));
+        self::assertSame('<p><a href="outer">[a][missing] y</a></p>', Carve::render($result->source));
     }
 
     /**
@@ -58,7 +58,7 @@ final class DjotNestedLinks7237Test extends TestCase
         $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame($source, $result->source);
-        self::assertStringContainsString('<a href="outer">[a][] y</a>', Carve::toHtml($result->source));
+        self::assertStringContainsString('<a href="outer">[a][] y</a>', Carve::render($result->source));
     }
 
     /**

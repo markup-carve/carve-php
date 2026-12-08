@@ -293,7 +293,7 @@ final class WriterClausesTest extends TestCase
     #[DataProvider('importedLosses')]
     public function testImportedTreeLossIsReported(string $html, array $codes): void
     {
-        $this->assertSame($codes, Carve::importHtml($html)->codes());
+        $this->assertSame($codes, Carve::importDocument($html)->codes());
     }
 
     public function testC2A093SpanCountsFromMarksAreSpelled(): void
@@ -362,8 +362,8 @@ final class WriterClausesTest extends TestCase
 
         // C2-L-030, C2-L-031, C2-W-127
         $this->assertSame(". a\n. b\n", Carve::write(Opts::doc($tree)));
-        $this->assertSame("1. a\n2. b\n", Carve::write(Opts::doc($tree), $layout));
-        $this->assertSame(". a\n. b\n", Carve::write(Opts::doc($tree), $layout, Opts::of(['normalize' => true])));
+        $this->assertSame("1. a\n2. b\n", Carve::write(Opts::doc($tree), null, $layout));
+        $this->assertSame(". a\n. b\n", Carve::write(Opts::doc($tree), Opts::of(['normalize' => true]), $layout));
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -70,7 +71,7 @@ final class TypedOpenerBelowListComment7367Test extends TestCase
      */
     private static function shape(string $source): mixed
     {
-        return self::strip(json_decode(Carve::toJson($source), true));
+        return self::strip(json_decode(Engine::toJson($source), true));
     }
 
     private static function strip(mixed $value): mixed

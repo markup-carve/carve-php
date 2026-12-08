@@ -27,7 +27,7 @@ final class LineBlockNoBreakSpaceTest extends TestCase
         $result = Carve::formatWithDiagnostics($source);
         self::assertSame($expected, $result->source);
         self::assertSame(['unclosed-container-fence'], $result->codes());
-        self::assertSame(Carve::toHtml($source), Carve::toHtml($expected));
+        self::assertSame(Carve::render($source), Carve::render($expected));
         self::assertSame($expected, Carve::formatWithDiagnostics($expected)->source);
     }
 }

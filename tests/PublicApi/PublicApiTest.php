@@ -70,7 +70,7 @@ final class PublicApiTest extends TestCase
         $this->assertSame($want, Carve::render(Opts::doc($tree), ...Opts::render(['headingIds' => 'lower', 'sections' => false])));
         $decoded = Carve::decodeTree(Carve::encodeTree($tree));
         $this->assertSame($want, Carve::render(Opts::doc($decoded), ...Opts::render(['headingIds' => 'lower', 'sections' => false])));
-        $array = json_decode(Carve::toJson("# T\n\n[T][]\n"), true);
+        $array = json_decode(Engine::toJson("# T\n\n[T][]\n"), true);
         $this->assertIsArray($array);
         $this->assertSame($want, Carve::render(Opts::doc($array), ...Opts::render(['headingIds' => 'lower', 'sections' => false])));
     }
@@ -126,7 +126,7 @@ final class PublicApiTest extends TestCase
     {
         $result = Carve::importDocument('<p>Hi <em>there</em></p>', ...Opts::import(['from' => 'html']));
         $this->assertSame("Hi /there/\n", $result->source);
-        $this->assertSame($result->source, Carve::importHtml('<p>Hi <em>there</em></p>')->source);
+        $this->assertSame($result->source, Carve::importDocument('<p>Hi <em>there</em></p>')->source);
     }
 
     public function testEnvelopeRoundTrip(): void
@@ -185,7 +185,7 @@ final class PublicApiTest extends TestCase
         $this->assertSame($want, Carve::render(Opts::doc($decoded), ...Opts::render(['extensions' => [$embed]])));
         // Without the renderer the fallback, the core code block, is written.
         $this->assertStringContainsString('<code class="language-embed">', Carve::render(Opts::doc($tree)));
-        $this->assertSame(self::EMBED, Carve::write(Opts::doc($tree), null, Opts::of(['extensions' => [$embed]])));
+        $this->assertSame(self::EMBED, Carve::write(Opts::doc($tree), Opts::of(['extensions' => [$embed]])));
         $this->assertSame(self::EMBED, Carve::format(self::EMBED, Opts::of(['extensions' => [$embed]])));
         $this->assertSame([], Carve::lint(self::EMBED, Opts::of(['extensions' => [$embed]])));
         $this->assertStringContainsString('<input type="radio"', Carve::render(
@@ -220,7 +220,7 @@ final class PublicApiTest extends TestCase
         $want = "<p data-source-line=\"1\">a</p>\n<p data-source-line=\"3\">b</p>";
         $this->assertSame($want, Carve::render(Carve::parseWithDiagnostics("a\n\nb\n")->tree, ...Opts::render(['sourceLines' => true])));
         $this->assertSame($want, Carve::render(Carve::parseWithLayout("a\n\nb\n")->tree, ...Opts::render(['sourceLines' => true])));
-        $this->assertSame(Carve::toJson("a\n"), Carve::encodeTree(Carve::parseWithDiagnostics("a\n")->tree));
+        $this->assertSame(Engine::toJson("a\n"), Carve::encodeTree(Carve::parseWithDiagnostics("a\n")->tree));
     }
 
     public function testWriterRegistry(): void
@@ -281,7 +281,7 @@ final class PublicApiTest extends TestCase
                 ), InputError::class,
             ],
             'strict losses' => [
-                static fn () => Carve::toHtml(
+                static fn () => Carve::render(
                     '{{ a.crv }}',
                     ...Opts::render(['strictLosses' => true]),
                 ), RenderError::class,

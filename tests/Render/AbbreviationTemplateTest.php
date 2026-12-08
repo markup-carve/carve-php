@@ -19,8 +19,8 @@ final class AbbreviationTemplateTest extends RenderTestCase
             . "<template data-carve-abbreviations>*[B]: Beta</template>\n"
             . "<section data-carve-generated-id id=\"H\">\n  <h1>H</h1>\n"
             . "  <template data-carve-abbreviations>*[C]: Gamma</template>\n</section>";
-        self::assertSame($want, Carve::toHtml($src, ...Opts::render(['roundtrip' => true])));
-        self::assertStringNotContainsString('<template', Carve::toHtml($src));
+        self::assertSame($want, Carve::render($src, ...Opts::render(['roundtrip' => true])));
+        self::assertStringNotContainsString('<template', Carve::render($src));
     }
 
     public function testC2H179CanonicalTextAndEscaping(): void
@@ -31,13 +31,13 @@ final class AbbreviationTemplateTest extends RenderTestCase
             . "*[RnD]: R&amp;D &lt;research&gt; \"and\" development\n\n"
             . "*[U]: Unused\n\n*[U]: Second</template>\n"
             . '<p><abbr title="R&amp;D &lt;research&gt; &quot;and&quot; development">RnD</abbr>.</p>';
-        self::assertSame($want, Carve::toHtml($src, ...Opts::render(['roundtrip' => true])));
+        self::assertSame($want, Carve::render($src, ...Opts::render(['roundtrip' => true])));
     }
 
     public function testC2H172BidiRemainsInTemplateText(): void
     {
         $src = "*[A]: x\u{202E}y\n\nA.";
-        self::assertStringContainsString("*[A]: x\u{202E}y</template>", Carve::toHtml($src, ...Opts::render(['roundtrip' => true])));
+        self::assertStringContainsString("*[A]: x\u{202E}y</template>", Carve::render($src, ...Opts::render(['roundtrip' => true])));
     }
 
     public function testC2H181UnspellableExpansionReportsLoss(): void

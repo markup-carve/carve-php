@@ -53,7 +53,7 @@ final class ImportClausesTest extends TestCase
 
     public function testC2M001ResultHoldsAValidTreeAndTheRenderLossChannel(): void
     {
-        $result = Carve::importHtml('<p onclick="x()">a</p>');
+        $result = Carve::importDocument('<p onclick="x()">a</p>');
         $this->assertInstanceOf(ImportResult::class, $result);
         $this->assertSame('document', $result->tree->type()->value);
         $this->assertSame(['import-attribute-dropped'], $result->codes());

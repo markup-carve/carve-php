@@ -77,13 +77,13 @@ final class LineBlockHardBreakImportTest extends TestCase
 
     private function assertRoundTrip(string $source): void
     {
-        $html = Carve::toHtml($source, ...Opts::render(['roundtrip' => true]));
+        $html = Carve::render($source, ...Opts::render(['roundtrip' => true]));
 
-        $this->assertSame($html, Carve::toHtml($this->back($source), ...Opts::render(['roundtrip' => true])), $source);
+        $this->assertSame($html, Carve::render($this->back($source), ...Opts::render(['roundtrip' => true])), $source);
     }
 
     private function back(string $source): string
     {
-        return Carve::write(Carve::importHtml(Carve::toHtml($source, ...Opts::render(['roundtrip' => true])))->tree);
+        return Carve::write(Carve::importDocument(Carve::render($source, ...Opts::render(['roundtrip' => true])))->tree);
     }
 }

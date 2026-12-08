@@ -141,7 +141,7 @@ final class TypedOptionsStageBTest extends TestCase
     public function testHtmlImportAdapterCarriesTheNodeBudget(): void
     {
         $this->expectException(ImportLimitError::class);
-        Carve::importHtml('<p>hello</p>', Opts::of((new Options(maxNodes: 0))->toHtmlImportArray()));
+        Carve::importDocument('<p>hello</p>', Opts::of((new Options(maxNodes: 0))->toHtmlImportArray()));
     }
 
     public function testRendererAndPhpImportCompanionsValidateTheirOwnFields(): void

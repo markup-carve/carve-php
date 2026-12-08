@@ -15,7 +15,7 @@ final class VisibleFootnoteHeadingsPortTest extends TestCase
 {
     public function testHeadingIdsFollowFirstReferenceOrder(): void
     {
-        $html = Carve::toHtml("x[^b] y[^a]\n\n[^a]: # H\n\n[^b]: # H\n\n[H][]\n");
+        $html = Carve::render("x[^b] y[^a]\n\n[^a]: # H\n\n[^b]: # H\n\n[H][]\n");
 
         self::assertStringContainsString('<p><a href="#H">H</a></p>', $html);
         self::assertMatchesRegularExpression('/<li id="fn1">\s*<h1 id="H">H<\/h1>/', $html);
@@ -24,6 +24,6 @@ final class VisibleFootnoteHeadingsPortTest extends TestCase
 
     public function testAnUnusedNoteSuppliesNoHeadingTarget(): void
     {
-        self::assertSame('<p>[H][]</p>', Carve::toHtml("[H][]\n\n[^a]: {#x}\n  # H\n"));
+        self::assertSame('<p>[H][]</p>', Carve::render("[H][]\n\n[^a]: {#x}\n  # H\n"));
     }
 }

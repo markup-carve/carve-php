@@ -136,9 +136,8 @@ gate: it rewrites them only under `--upgrade`, in such a document, or when `--ru
 
 ## Import
 
-Pass the 0.1 HTML importer's `maxNodes` budget as `Carve::importDocument($html, ['from' => 'html', 'maxNodes' => $limit])`
-or to `Carve::importHtml()`. An exceeded budget throws `Import\ImportLimitError`, an `ImportInputError` with
-`$limit === 'nodes'`. The 0.1 `maxDepth` budget is `['maxDepth' => $limit]` on the same calls (HTML only): an element
+Pass the 0.1 HTML importer's `maxNodes` budget as `Carve::importDocument($html, ['from' => 'html', 'maxNodes' => $limit])`. An exceeded budget throws `Import\ImportLimitError`, an `ImportInputError` with
+`$limit === 'nodes'`. The 0.1 `maxDepth` budget is `['maxDepth' => $limit]` on the same call (HTML only): an element
 nested deeper than the limit, the body's top level being 1, throws `ImportLimitError` with `$limit === 'depth'` before
 conversion. HTML `colspan` above 1,000 is clamped to 1,000 before table allocation, as in 0.1.
 
@@ -152,7 +151,7 @@ conversion. HTML `colspan` above 1,000 is clamped to 1,000 before table allocati
 | `MarkdownToCarve::preserveHeadingIds()` or `DjotToCarve::preserveHeadingIds()` with `MapIds` | `Carve::importDocument($source, ['from' => 'gfm', 'preserveHeadingIds' => $ids])` (also `markdown` or `djot`): one id per heading in document order; each id the renderer would not generate becomes the heading's authored id, and a list of another length throws `ImportInputError` |
 | `carve migrate --from markdown --directory SRC --output DST` | `carve import --from gfm --directory SRC --output DST`; writes converted `.crv` files, copies assets, checks links, and writes `migration-report.json` |
 | `DjotToCarve::convert($djot)` | `Carve::importDocument($djot, ['from' => 'djot'])->source` |
-| `HtmlToCarve` option `maxDiagnostics` (default 1000) | `maxLosses` (default 100) on `Carve::importDocument()` or `Carve::importHtml()`; inspect `suppressedDiagnostics` for losses past the cap. The old name is refused. |
+| `HtmlToCarve` option `maxDiagnostics` (default 1000) | `maxLosses` (default 100) on `Carve::importDocument()`; inspect `suppressedDiagnostics` for losses past the cap. The old name is refused. |
 | `HtmlToCarve` option `alignmentClasses` | No 0.2 option yet; transform the imported alignment attributes to classes in the host until an opt-in option is specified. The old name is refused. |
 | `HtmlToCarve::convertToAstWithReport($html)` | `Carve::importDocument($html)`: read `tree` and `diagnostics` from the same `ImportResult` |
 | `HtmlToCarve::convertFile($path)` | `Carve::importDocument(file_get_contents($path))->source`; read the file in the host |

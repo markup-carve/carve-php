@@ -37,7 +37,7 @@ final class CaretLineEscapeTest extends TestCase
         if ($case['kind'] === 'write') {
             $tree = $case['tree'];
             $this->assertIsArray($tree);
-            $result = Carve::writeWithDiagnostics(Opts::doc($tree), null, Opts::of($options));
+            $result = Carve::writeWithDiagnostics(Opts::doc($tree), Opts::of($options));
         } else {
             $input = $case['input'];
             $this->assertIsString($input);
@@ -72,7 +72,7 @@ final class CaretLineEscapeTest extends TestCase
         $written = Carve::format($source);
 
         $this->assertSame($expected, $written);
-        $this->assertSame(Carve::toHtml($source), Carve::toHtml($written));
+        $this->assertSame(Carve::render($source), Carve::render($written));
         $codes = array_map(static fn ($d): string => $d->code, Carve::lint($written));
         $this->assertNotContains('unattached-caption', $codes);
     }

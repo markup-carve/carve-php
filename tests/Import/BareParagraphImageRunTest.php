@@ -57,7 +57,7 @@ final class BareParagraphImageRunTest extends TestCase
     #[DataProvider('renders')]
     public function testRenderImportRenderIsAFixedPoint(string $source, string $html): void
     {
-        self::assertSame($html, Carve::render(Carve::importHtml($html)->source));
+        self::assertSame($html, Carve::render(Carve::importDocument($html)->source));
     }
 
     /**
@@ -100,7 +100,7 @@ final class BareParagraphImageRunTest extends TestCase
 
     private static function spacing(string $html): mixed
     {
-        $children = Carve::importHtml($html)->treeArray()['children'] ?? null;
+        $children = Carve::importDocument($html)->treeArray()['children'] ?? null;
         $list = is_array($children) ? $children[0] ?? null : null;
 
         return is_array($list) ? $list['spacing'] ?? null : null;
@@ -111,6 +111,6 @@ final class BareParagraphImageRunTest extends TestCase
         $source = "- ![](i.png)![](j.png)\n- c\n";
         $html = Carve::render($source, ...Opts::render(['roundtrip' => true]));
         self::assertStringContainsString('<ul data-carve-tight>', $html);
-        self::assertSame($html, Carve::render(Carve::importHtml($html)->source, ...Opts::render(['roundtrip' => true])));
+        self::assertSame($html, Carve::render(Carve::importDocument($html)->source, ...Opts::render(['roundtrip' => true])));
     }
 }

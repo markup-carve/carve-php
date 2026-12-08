@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Block;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -34,7 +34,7 @@ final class CodePointMarkerColumnTest extends TestCase
     #[DataProvider('markers')]
     public function testMarkerSpanCountsCodePoints(string $source, string $value): void
     {
-        $tree = json_decode(Carve::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Engine::toJson($source), true, 512, JSON_THROW_ON_ERROR);
         self::assertIsArray($tree);
         self::assertSame($value, self::codeValue($tree));
     }

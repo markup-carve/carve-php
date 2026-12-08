@@ -5,13 +5,19 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveEngine;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\ReversiblePatch\PatchDirection;
+use MarkupCarve\Carve\StreamOutcome;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
+use ReflectionMethod;
+use ReflectionNamedType;
 
 final class CarveEngineTest extends TestCase
 {
@@ -58,5 +64,49 @@ final class CarveEngineTest extends TestCase
         $this->expectException(OptionError::class);
         $this->expectExceptionMessage('option profile is not read by this call');
         (new CarveEngine(new Options(profile: RenderProfile::Article)))->format("Text.\n");
+    }
+
+    /**
+     * Every `Carve` call that takes options has a `CarveEngine` call of the same name. `applyPatch` waits for the typed
+     * patch of carve-php#6881.
+     */
+    public function testEveryCallThatTakesOptionsIsMirrored(): void
+    {
+        $missing = [];
+        foreach ((new ReflectionClass(Carve::class))->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+            foreach ($method->getParameters() as $parameter) {
+                $type = $parameter->getType();
+                if (
+                    $type instanceof ReflectionNamedType && $type->getName() === Options::class
+                    && $method->getName() !== 'applyPatch' && !method_exists(CarveEngine::class, $method->getName())
+                ) {
+                    $missing[] = $method->getName();
+                }
+            }
+        }
+        self::assertSame([], $missing);
+    }
+
+    public function testMirroredCallsNarrowTheEngineOptions(): void
+    {
+        $engine = new CarveEngine(new Options(headingIds: HeadingIds::Lower));
+        $before = $engine->parse("a\n");
+        $after = $engine->parse("b\n");
+
+        $quoted = $engine->decodeTree(
+            '{"type":"document","astVersion":"3.0","children":[{"type":"paragraph","children":[{"type":"text","value":"\\"a\\""}]}]}',
+        );
+        self::assertSame("\u{201C}a\u{201D}\n", Carve::write($engine->smartTypographyTree($quoted, 'en')));
+        self::assertNotSame([], $engine->summarizeTreeChanges($before, $after));
+        self::assertSame(Carve::encodeTree($after), Carve::encodeTree($engine->applyReversibleTreePatch(
+            $before,
+            $engine->createReversibleTreePatch($before, $after),
+            PatchDirection::Forward,
+        )));
+        self::assertSame(Carve::encodeTree($after), Carve::encodeTree($engine->decodeTree(Carve::encodeTree($after))));
+        self::assertSame(StreamOutcome::Complete, $engine->tryRenderHtmlStreaming("hi\n", static function (string $html): void {
+            self::assertSame('<p>hi</p>', $html);
+        }));
+        self::assertSame('<p>hi</p>', $engine->writeTo('html', $engine->parse("hi\n")));
     }
 }

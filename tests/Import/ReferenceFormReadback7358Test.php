@@ -87,7 +87,7 @@ final class ReferenceFormReadback7358Test extends TestCase
     #[DataProvider('forms')]
     public function testForm(string $html, string $source, array $codes): void
     {
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
         self::assertSame($source, $result->source);
         self::assertSame($codes, $result->codes());
     }

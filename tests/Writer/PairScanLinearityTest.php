@@ -70,7 +70,7 @@ final class PairScanLinearityTest extends TestCase
     {
         foreach ([['{_', ''], ['{=', ''], ['{~', ''], ['{=', '=}'], ['*', 'a*'], ['a_', ''], ['=a', '= ']] as [$unit, $tail]) {
             $source = self::source($unit, $tail, 40);
-            $this->assertSame(Carve::toHtml($source), Carve::toHtml(Carve::format($source)), $unit . $tail);
+            $this->assertSame(Carve::render($source), Carve::render(Carve::format($source)), $unit . $tail);
         }
     }
 

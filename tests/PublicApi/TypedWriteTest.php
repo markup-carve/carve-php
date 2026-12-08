@@ -19,10 +19,10 @@ final class TypedWriteTest extends TestCase
         $legacy = ['alignTables' => true];
         $typed = new Options(alignTables: true);
 
-        self::assertSame(Carve::write(Opts::doc($tree), null, Opts::of($legacy)), Carve::write(Opts::doc($tree), null, Opts::of($typed)));
+        self::assertSame(Carve::write(Opts::doc($tree), Opts::of($legacy)), Carve::write(Opts::doc($tree), Opts::of($typed)));
         self::assertEquals(
-            Carve::writeWithDiagnostics(Opts::doc($tree), null, Opts::of($legacy)),
-            Carve::writeWithDiagnostics(Opts::doc($tree), null, Opts::of($typed)),
+            Carve::writeWithDiagnostics(Opts::doc($tree), Opts::of($legacy)),
+            Carve::writeWithDiagnostics(Opts::doc($tree), Opts::of($typed)),
         );
     }
 
@@ -30,7 +30,7 @@ final class TypedWriteTest extends TestCase
     {
         $tree = Carve::parse('Text.');
         try {
-            Carve::write(Opts::doc($tree), null, new Options(profile: RenderProfile::Full));
+            Carve::write(Opts::doc($tree), new Options(profile: RenderProfile::Full));
             self::fail('a render option must be refused by write');
         } catch (OptionError $error) {
             self::assertSame('/profile', $error->path);

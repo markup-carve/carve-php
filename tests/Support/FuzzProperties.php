@@ -8,6 +8,7 @@ use Closure;
 use ErrorException;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveException;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Node;
 use Throwable;
 
@@ -89,11 +90,11 @@ final class FuzzProperties
         $lintOptions = $parseOptions;
         // Results are dropped as soon as they are compared: memory_limit applies to one operation, not to the sum.
         $parsed = $this->run('parse', static fn (): bool => Carve::parse($source, Opts::of($parseOptions)) instanceof Node);
-        $html = $this->run('html', static fn (): string => Carve::toHtml($source, ...Opts::render($renderOptions)));
+        $html = $this->run('html', static fn (): string => Carve::render($source, ...Opts::render($renderOptions)));
         if ($parsed === null || !is_string($html)) {
             return $this->finds;
         }
-        $json = $this->run('json', static fn (): string => Carve::toJson($source, Opts::of($parseOptions)));
+        $json = $this->run('json', static fn (): string => Engine::toJson($source, Opts::of($parseOptions)));
         if (is_string($json)) {
             // The tree repeats data such as an abbreviation's expansion on every use, so its size sets the budget here.
             $treeSize = max($this->size, intdiv(strlen($json), self::TREE_BYTES_PER_BYTE));
@@ -115,7 +116,7 @@ final class FuzzProperties
         }
         // A DOM costs about 100 bytes per byte of HTML, so a large page would test memory_limit rather than the importer.
         if (strlen($html) <= self::IMPORT_HTML_BYTES) {
-            $this->run('import-html', static fn (): string => Carve::importHtml($html)->source);
+            $this->run('import-html', static fn (): string => Carve::importDocument($html)->source);
         }
         if ($this->size <= self::IMPORT_HUB_BYTES) {
             $from = self::HUB[crc32($source) % count(self::HUB)];
@@ -133,7 +134,7 @@ final class FuzzProperties
         // Formatting can move source-line annotations without changing the document's HTML.
         if ($renderOptions['sourceLines'] ?? false) {
             unset($renderOptions['sourceLines']);
-            $unannotated = $this->run('fmt-html-original', static fn (): string => Carve::toHtml($source, ...Opts::render($renderOptions)));
+            $unannotated = $this->run('fmt-html-original', static fn (): string => Carve::render($source, ...Opts::render($renderOptions)));
             $html = $unannotated;
         }
         $once = $this->run('fmt', static fn (): string => Carve::format($source, Opts::of($formatOptions)));
@@ -144,7 +145,7 @@ final class FuzzProperties
         if (is_string($twice) && $twice !== $once) {
             $this->finds[] = ['fmt-idempotent', 'fmt-idempotent: fmt(fmt(x)) differs from fmt(x)', $this->diff($once, $twice)];
         }
-        $after = $this->run('fmt-html', static fn (): string => Carve::toHtml($once, ...Opts::render($renderOptions)));
+        $after = $this->run('fmt-html', static fn (): string => Carve::render($once, ...Opts::render($renderOptions)));
         if (is_string($after) && is_string($html) && $after !== $html) {
             $this->finds[] = ['fmt-html', 'fmt-html: fmt changes the HTML', $this->diff($html, $after)];
         }

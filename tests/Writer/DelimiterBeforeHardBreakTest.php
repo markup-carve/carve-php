@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -54,7 +55,7 @@ final class DelimiterBeforeHardBreakTest extends TestCase
      */
     private static function tree(string $source): array
     {
-        $tree = json_decode(Carve::toJson($source), true);
+        $tree = json_decode(Engine::toJson($source), true);
         self::assertIsArray($tree);
 
         return self::stripPositions($tree);

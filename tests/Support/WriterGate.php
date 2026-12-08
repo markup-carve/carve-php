@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Support;
 
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Writer\Writer;
 use Throwable;
@@ -125,7 +125,7 @@ final class WriterGate
      */
     public static function tree(string $source): array
     {
-        $tree = json_decode(Carve::toJson($source), true, 100000, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Engine::toJson($source), true, 100000, JSON_THROW_ON_ERROR);
 
         return is_array($tree) ? $tree : [];
     }

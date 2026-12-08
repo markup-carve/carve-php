@@ -42,14 +42,14 @@ final class PlusHyphenRun6275Test extends TestCase
 
     public function testHtmlImportReadsBack(): void
     {
-        $source = Carve::importHtml('<p>a +--+ b</p>')->source;
+        $source = Carve::importDocument('<p>a +--+ b</p>')->source;
         self::assertSame("a \\+-\\-\\+ b\n", $source);
         self::assertSame('<p>a +--+ b</p>', Carve::render($source));
     }
 
     public function testPlusMinusBeforeInsertCloserReadsBack(): void
     {
-        $source = Carve::importHtml('<p><ins>a+-</ins></p>')->source;
+        $source = Carve::importDocument('<p><ins>a+-</ins></p>')->source;
         self::assertSame("{+a\\+-+}\n", $source);
         self::assertSame('<p><ins>a+-</ins></p>', Carve::render($source));
     }

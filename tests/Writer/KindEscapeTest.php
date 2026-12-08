@@ -37,7 +37,7 @@ final class KindEscapeTest extends TestCase
     public function testFormat(string $source, string $canonical): void
     {
         self::assertSame($canonical, Carve::format($source));
-        self::assertSame(Carve::toHtml($source), Carve::toHtml($canonical));
+        self::assertSame(Carve::render($source), Carve::render($canonical));
     }
 
     public function testABracedOpenerSplitOverTextNodesIsEscapedToo(): void
@@ -62,6 +62,6 @@ final class KindEscapeTest extends TestCase
     {
         $source = "x [{*/x/[a]](u)\\[:\n\n[a]: /u\n";
 
-        self::assertSame(Carve::toHtml($source), Carve::toHtml(Carve::format($source)));
+        self::assertSame(Carve::render($source), Carve::render(Carve::format($source)));
     }
 }

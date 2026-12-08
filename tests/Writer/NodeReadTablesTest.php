@@ -42,7 +42,7 @@ final class NodeReadTablesTest extends TestCase
 
     public function testImportedSpanCounts(): void
     {
-        $document = Carve::importHtml('<table><tr><td colspan="2" rowspan="2">a</td><td>b</td></tr></table>')->tree;
+        $document = Carve::importDocument('<table><tr><td colspan="2" rowspan="2">a</td><td>b</td></tr></table>')->tree;
         $array = (new ReadonlyInput(kinds: true))->tree($document);
 
         $this->assertGreaterThan(3, $this->compare(new NodeRead(), $array, $document));

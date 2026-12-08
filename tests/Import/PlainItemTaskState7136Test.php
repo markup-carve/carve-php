@@ -15,14 +15,14 @@ final class PlainItemTaskState7136Test extends TestCase
 {
     public function testAttributeIsKeptAsKey(): void
     {
-        $result = Carve::importHtml('<ul><li data-task-state="-">plain</li></ul>');
+        $result = Carve::importDocument('<ul><li data-task-state="-">plain</li></ul>');
         self::assertSame("-{data-task-state=-} plain\n", $result->source);
         self::assertSame([], $result->codes());
     }
 
     public function testTaskItemStillReadsItIntoItsMark(): void
     {
-        $result = Carve::importHtml('<ul><li data-task-state="x"><input type="checkbox"> t</li></ul>');
+        $result = Carve::importDocument('<ul><li data-task-state="x"><input type="checkbox"> t</li></ul>');
         self::assertSame("- [x] t\n", $result->source);
     }
 }

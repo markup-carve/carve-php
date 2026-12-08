@@ -16,21 +16,21 @@ final class DefinitionLanguagePortTest extends TestCase
     {
         $source = "[a][r]\n\n[r]: /u {:x}\n";
 
-        self::assertSame('<p><a href="/u" lang="x">a</a></p>', Carve::toHtml($source));
+        self::assertSame('<p><a href="/u" lang="x">a</a></p>', Carve::render($source));
     }
 
     public function testAuthoredReferenceLanguageWinsOverDefinitionLanguage(): void
     {
         $source = "[a][r]{lang=y}\n\n[r]: /u {:x}\n";
-        self::assertSame('<p><a href="/u" lang="y">a</a></p>', Carve::toHtml($source));
+        self::assertSame('<p><a href="/u" lang="y">a</a></p>', Carve::render($source));
         $image = "![a][r]{lang=y}\n\n[r]: /u {:x}\n";
-        self::assertSame('<img src="/u" alt="a" lang="y">', Carve::toHtml($image));
+        self::assertSame('<img src="/u" alt="a" lang="y">', Carve::render($image));
     }
 
     public function testDefinitionLanguageAlsoReachesImage(): void
     {
         $source = "![a][r]\n\n[r]: /u {:x}\n";
 
-        self::assertSame('<img src="/u" alt="a" lang="x">', Carve::toHtml($source));
+        self::assertSame('<img src="/u" alt="a" lang="x">', Carve::render($source));
     }
 }

@@ -32,7 +32,7 @@ final class DjotOrderedDelimiter7214Test extends TestCase
         $source = Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source;
 
         self::assertStringContainsString($marker . ' a', $source);
-        self::assertStringContainsString('data-delim=")"', Carve::toHtml($source));
+        self::assertStringContainsString('data-delim=")"', Carve::render($source));
     }
 
     public function testTheReproductionReadsBackExactly(): void
@@ -40,7 +40,7 @@ final class DjotOrderedDelimiter7214Test extends TestCase
         $source = Carve::importDocument("1) a\n2) b\n", ...Opts::import(['from' => 'djot']))->source;
 
         self::assertSame("1) a\n2) b\n", $source);
-        self::assertSame("<ol data-delim=\")\">\n  <li>a</li>\n  <li>b</li>\n</ol>", trim(Carve::toHtml($source)));
+        self::assertSame("<ol data-delim=\")\">\n  <li>a</li>\n  <li>b</li>\n</ol>", trim(Carve::render($source)));
     }
 
     public function testOtherDelimitersTakeNoParenthesis(): void

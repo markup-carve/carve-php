@@ -29,7 +29,7 @@ final class LayoutRecordTest extends TestCase
         $sidecar = new Layout([new LayoutNode('/children/0', bare: false)]);
 
         self::assertSame(['nodes' => [['path' => '/children/0', 'bare' => false]]], $sidecar->toArray());
-        self::assertSame("1. a\n2. b\n", Carve::write(Carve::parse("1. a\n2. b\n"), $sidecar));
+        self::assertSame("1. a\n2. b\n", Carve::write(Carve::parse("1. a\n2. b\n"), null, $sidecar));
     }
 
     public function testTheParseRecordEncodesAsBefore(): void

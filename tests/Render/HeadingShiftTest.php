@@ -71,8 +71,8 @@ final class HeadingShiftTest extends TestCase
         $source = "= A\n\n> == B\n\n- === C\n\n====== D\n";
         foreach ([[], ['roundtrip' => true], ['sections' => false], ['profile' => 'comment']] as $options) {
             self::assertSame(
-                Carve::toHtml($source, ...Opts::render($options)),
-                Carve::toHtml($source, ...Opts::render($options + ['headingShift' => 0])),
+                Carve::render($source, ...Opts::render($options)),
+                Carve::render($source, ...Opts::render($options + ['headingShift' => 0])),
             );
             self::assertEquals(
                 Carve::renderWithDiagnostics($source, ...Opts::render($options)),
@@ -84,7 +84,7 @@ final class HeadingShiftTest extends TestCase
     public function testTransformsSeeTheShiftedLevels(): void
     {
         $options = ['headingShift' => 1, 'extensions' => [Navigation::headingPermalinks(levels: [2])]];
-        $html = Carve::toHtml("= A\n\n== B\n", ...Opts::render($options));
+        $html = Carve::render("= A\n\n== B\n", ...Opts::render($options));
         self::assertStringContainsString('<h2>A <a', $html);
         self::assertStringNotContainsString('<h3>B <a', $html);
     }
@@ -131,7 +131,7 @@ final class HeadingShiftTest extends TestCase
     {
         $tree = Carve::parse("= A\n");
         $expected = "<section id=\"A\">\n  <h2>A</h2>\n</section>";
-        self::assertSame($expected, Carve::toHtml("= A\n", ...Opts::render(['headingShift' => 1])));
+        self::assertSame($expected, Carve::render("= A\n", ...Opts::render(['headingShift' => 1])));
         self::assertSame($expected, Carve::render(Opts::doc($tree), ...Opts::render(['headingShift' => 1])));
         self::assertSame($expected, Carve::renderWithDiagnostics(Opts::doc($tree), ...Opts::render(['headingShift' => 1]))->html);
         self::assertSame(1, $tree->children[0]->level, 'the caller tree keeps its level');
@@ -144,7 +144,7 @@ final class HeadingShiftTest extends TestCase
         $opts = Options::from(['headingShift' => 1]);
         $facts = Resolver::resolve($doc, $source, $opts, true)->facts;
         $html = HtmlRenderer::render($doc, $opts, $source, $facts);
-        self::assertSame(Carve::toHtml($source, ...Opts::render(['headingShift' => 1])), $html);
+        self::assertSame(Carve::render($source, ...Opts::render(['headingShift' => 1])), $html);
         self::assertSame(1, $doc->children[0]->f['level']);
     }
 
@@ -178,7 +178,7 @@ final class HeadingShiftTest extends TestCase
      */
     private function import(array $case, array $expected): void
     {
-        $result = Carve::importHtml($case['html'], Opts::of($case['options']));
+        $result = Carve::importDocument($case['html'], Opts::of($case['options']));
         self::assertSame($expected['carve'], $result->source);
         self::assertSame(Corpus::sorted($expected['children']), Corpus::sorted($result->treeArray()['children']));
         $this->codes($expected, $result->codes());

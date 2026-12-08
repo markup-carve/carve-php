@@ -13,12 +13,12 @@ final class Candidate15Test extends TestCase
 {
     public function testMalformedRegionMarkerDoesNotSplitParagraph(): void
     {
-        self::assertSame("<p>a\nb</p>", Carve::toHtml("a\n%% #region-x\nb"));
+        self::assertSame("<p>a\nb</p>", Carve::render("a\n%% #region-x\nb"));
     }
 
     public function testGluedItemAttributesMerge(): void
     {
-        self::assertSame("<ul>\n  <li class=\"a b\">x</li>\n</ul>", Carve::toHtml('-{.a}{.b} x'));
+        self::assertSame("<ul>\n  <li class=\"a b\">x</li>\n</ul>", Carve::render('-{.a}{.b} x'));
     }
 
     public function testNestedParagraphBraceReportsAtFirstText(): void
@@ -61,13 +61,13 @@ final class Candidate15Test extends TestCase
 
     public function testDroppedRawBlockAddsNoExtraItemBlank(): void
     {
-        self::assertSame("<ul>\n  <li>a\n  </li>\n</ul>", Carve::toHtml("- a\n \n ```=latex\n x"));
+        self::assertSame("<ul>\n  <li>a\n  </li>\n</ul>", Carve::render("- a\n \n ```=latex\n x"));
     }
 
     public function testPanelTargetUsesGroupNumberWithoutGroupId(): void
     {
         $source = "::: figure\n{#p}\n![a](a)\n^ (a) One\n:::\n^ Figure #: Both\n\nSee </#p>.";
-        self::assertStringContainsString('<a href="#p">Figure 1a</a>', Carve::toHtml($source));
+        self::assertStringContainsString('<a href="#p">Figure 1a</a>', Carve::render($source));
     }
 
     public function testCatalogLintRangesAcrossContainers(): void

@@ -15,21 +15,21 @@ final class TaskName6928Test extends TestCase
 {
     public function testCaptionOfDirectImageParagraphNamesTask(): void
     {
-        $html = Carve::toHtml("- [ ] ![](a.png)\n  ^ Caption text");
+        $html = Carve::render("- [ ] ![](a.png)\n  ^ Caption text");
 
         self::assertStringContainsString('disabled aria-label="Caption text"', $html);
     }
 
     public function testNonBreakingSpaceUsesDefaultName(): void
     {
-        $html = Carve::toHtml("- [ ] \u{00A0}");
+        $html = Carve::render("- [ ] \u{00A0}");
 
         self::assertStringContainsString('disabled aria-label="Task"', $html);
     }
 
     public function testWhitespaceOnlyLocalizedNameUsesEnglishDefault(): void
     {
-        $html = Carve::toHtml('- [x] %% hidden', ...Opts::render(['labels' => ['task' => "\u{00A0}"]]));
+        $html = Carve::render('- [x] %% hidden', ...Opts::render(['labels' => ['task' => "\u{00A0}"]]));
 
         self::assertStringContainsString('checked disabled aria-label="Task"', $html);
     }

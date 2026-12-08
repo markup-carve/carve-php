@@ -24,7 +24,7 @@ final class ListTableAlignTest extends TestCase
      */
     private static function html(string $source): string
     {
-        return Carve::toHtml(
+        return Carve::render(
             $source,
             ...Opts::render(['extensions' => ['carve.listTable'], 'renderers' => ['carve.listTable' => 'standard']]),
         );

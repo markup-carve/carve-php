@@ -36,7 +36,7 @@ final class NestedFigureGroup6432Test extends TestCase
     #[DataProvider('htmlCases')]
     public function testHtmlImportRepairsTheInnerGroup(string $html, string $source, string $report): void
     {
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
         self::assertSame([], self::losses($result->diagnostics));
         self::assertSame($source, $result->source);
         [$status, $out, $err] = self::call(['import', '--from', 'html', '-'], $html);

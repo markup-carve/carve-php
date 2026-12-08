@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
+use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\TestCase;
 
 final class FmtCommandTest extends TestCase
@@ -63,7 +63,7 @@ final class FmtCommandTest extends TestCase
 
     public function testC2W100FromAst(): void
     {
-        $this->assertSame([0, "a\n", ''], self::call(['fmt', '--from-ast'], Carve::toJson('a')));
+        $this->assertSame([0, "a\n", ''], self::call(['fmt', '--from-ast'], Engine::toJson('a')));
     }
 
     public function testC2W101Failures(): void

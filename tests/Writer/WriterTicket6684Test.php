@@ -32,7 +32,7 @@ final class WriterTicket6684Test extends TestCase
 
         self::assertSame($source, $result->source);
         self::assertSame([], $result->diagnostics);
-        $written = Carve::writeWithDiagnostics($parsed->tree, $parsed->layout);
+        $written = Carve::writeWithDiagnostics($parsed->tree, null, $parsed->layout);
         self::assertSame($source, $written->source);
         self::assertSame([], $written->diagnostics);
     }

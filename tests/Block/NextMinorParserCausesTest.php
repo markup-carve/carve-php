@@ -77,7 +77,7 @@ final class NextMinorParserCausesTest extends TestCase
     #[DataProvider('renders')]
     public function testRender(string $source, string $html): void
     {
-        $this->assertSame($html, Carve::toHtml($source));
+        $this->assertSame($html, Carve::render($source));
     }
 
     /**

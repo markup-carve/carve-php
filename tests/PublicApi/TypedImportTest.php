@@ -21,13 +21,13 @@ final class TypedImportTest extends TestCase
         $legacy = ['adapter' => 'generic', 'rawHtml' => false, 'maxNodes' => 20];
         $typed = new Options(adapter: Adapter::Generic, rawHtml: false, maxNodes: 20);
 
-        self::assertEquals(Carve::importHtml($html, Opts::of($legacy)), Carve::importHtml($html, Opts::of($typed)));
+        self::assertEquals(Carve::importDocument($html, Opts::of($legacy)), Carve::importDocument($html, Opts::of($typed)));
     }
 
     public function testHtmlImportRefusesASelectedRenderOption(): void
     {
         try {
-            Carve::importHtml('<p>Text.</p>', new Options(sections: true));
+            Carve::importDocument('<p>Text.</p>', new Options(sections: true));
             self::fail('a render-only option must be refused');
         } catch (OptionError $error) {
             self::assertSame('/sections', $error->path);

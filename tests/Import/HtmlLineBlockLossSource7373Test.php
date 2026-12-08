@@ -19,7 +19,7 @@ final class HtmlLineBlockLossSource7373Test extends TestCase
     public function testChangedTextOwnsLineBlockLineEndingLoss(): void
     {
         $html = self::OPEN . "<p>a<picture> b </picture>\nc</p></div>";
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
 
         self::assertSame("::: |\na b\nc\n:::\n", $result->source);
         self::assertSame(['#text', 62, 65], self::whitespaceRange($html));
@@ -74,7 +74,7 @@ final class HtmlLineBlockLossSource7373Test extends TestCase
     private static function whitespaceRanges(string $html): array
     {
         $entries = array_values(array_filter(
-            Carve::importHtml($html)->diagnostics,
+            Carve::importDocument($html)->diagnostics,
             static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized',
         ));
 

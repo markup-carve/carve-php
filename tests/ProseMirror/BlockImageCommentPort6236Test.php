@@ -35,7 +35,7 @@ final class BlockImageCommentPort6236Test extends TestCase
         $tree = $bridge->toTree($pm);
 
         $this->assertSame('image', $tree['children'][0]['role'] ?? null);
-        $this->assertSame(Carve::toHtml($source), Carve::render(Opts::doc($tree)));
-        $this->assertSame(Carve::toHtml($source), Carve::toHtml($bridge->convert($pm)));
+        $this->assertSame(Carve::render($source), Carve::render(Opts::doc($tree)));
+        $this->assertSame(Carve::render($source), Carve::render($bridge->convert($pm)));
     }
 }

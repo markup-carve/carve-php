@@ -34,12 +34,12 @@ final class LineBlockVerseWhitespaceTest extends TestCase
     {
         $this->assertSame(
             "<div class=\"line-block\">\n  <p>" . $html . "</p>\n</div>",
-            Carve::toHtml("::: |\n" . $line . "\n:::\n"),
+            Carve::render("::: |\n" . $line . "\n:::\n"),
         );
     }
 
     public function testParagraphKeepsItsSpaces(): void
     {
-        $this->assertSame("<p>a  b\tc</p>", Carve::toHtml("a  b\tc\n"));
+        $this->assertSame("<p>a  b\tc</p>", Carve::render("a  b\tc\n"));
     }
 }

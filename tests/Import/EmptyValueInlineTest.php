@@ -78,7 +78,7 @@ final class EmptyValueInlineTest extends TestCase
     #[DataProvider('shapes')]
     public function testEmptyValueInlineIsDropped(string $html, string $source, array $codes): void
     {
-        $result = Carve::importHtml($html, Opts::of(['rawHtml' => false]));
+        $result = Carve::importDocument($html, Opts::of(['rawHtml' => false]));
 
         $this->assertSame($source, $result->source);
         $this->assertSame($codes, $result->codes());
@@ -86,7 +86,7 @@ final class EmptyValueInlineTest extends TestCase
 
     public function testEmptyRawSpanIsDroppedWithRawHtmlOn(): void
     {
-        $result = Carve::importHtml('<p>a<span data-carve-raw="html"></span>b</p>', Opts::of(['rawHtml' => true]));
+        $result = Carve::importDocument('<p>a<span data-carve-raw="html"></span>b</p>', Opts::of(['rawHtml' => true]));
 
         $this->assertSame("ab\n", $result->source);
         $this->assertSame([], $result->codes());

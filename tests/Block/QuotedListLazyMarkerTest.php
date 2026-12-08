@@ -61,7 +61,7 @@ final class QuotedListLazyMarkerTest extends TestCase
     #[DataProvider('cases')]
     public function testMarkerOwnership(string $source, string $expected): void
     {
-        $html = preg_replace('/>\s+</', '><', Carve::toHtml($source));
+        $html = preg_replace('/>\s+</', '><', Carve::render($source));
 
         $this->assertSame($expected, $html);
     }

@@ -46,7 +46,7 @@ final class CaseFivePlanTest extends TestCase
     public function testImportsWriteTheEscapes(): void
     {
         $expected = "\\[a [b\\] c](x) \\[a [b\\] c](x)\n";
-        $this->assertSame($expected, Carve::importHtml('<p>[a <a href="x">b] c</a> [a <a href="x">b] c</a></p>')->source);
+        $this->assertSame($expected, Carve::importDocument('<p>[a <a href="x">b] c</a> [a <a href="x">b] c</a></p>')->source);
         $this->assertSame($expected, Carve::importDocument("[a [b] c](x) [a [b] c](x)\n", ...Opts::import(['from' => 'djot']))->source);
     }
 

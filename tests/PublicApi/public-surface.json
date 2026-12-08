@@ -4993,7 +4993,6 @@
             "static formatWithDiagnostics(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Layout\\Layout $layout = NULL): MarkupCarve\\Carve\\Writer\\WriteResult",
             "static headingId(string $text, MarkupCarve\\Carve\\Generated\\Option\\HeadingIds $mode = MarkupCarve\\Carve\\Generated\\Option\\HeadingIds::KeepCase): ?string",
             "static importDocument(string $input, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpImport $host = NULL): MarkupCarve\\Carve\\Import\\ImportResult",
-            "static importHtml(string $html, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpImport $host = NULL): MarkupCarve\\Carve\\Import\\ImportResult",
             "static includeDependencies(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): array",
             "static lint(MarkupCarve\\Carve\\PreparedLint|string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): array",
             "static mergeTree(MarkupCarve\\Carve\\Ast\\Generated\\Document $base, MarkupCarve\\Carve\\Ast\\Generated\\Document $ours, MarkupCarve\\Carve\\Ast\\Generated\\Document $theirs, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\Merge\\MergeResult",
@@ -5012,20 +5011,18 @@
             "static renderWithTablePreservation(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $sourceOrTree, MarkupCarve\\Carve\\Preservation\\TableTarget $target, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Preservation\\TablePreservationOptions $run = NULL): MarkupCarve\\Carve\\Preservation\\TablePreservationOutput",
             "static safeCodeFence(string $content, string $marker = '`'): string",
             "static selectIncludeRegion(string $source, string $name, MarkupCarve\\Carve\\Include\\RegionMode $mode): ?MarkupCarve\\Carve\\Include\\IncludeRegion",
+            "static smartTypographyTree(MarkupCarve\\Carve\\Ast\\Generated\\Document $document, string $locale = 'en', ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\Ast\\Generated\\Document",
             "static sourceFingerprint(string $source): string",
             "static summarizeTreeChanges(MarkupCarve\\Carve\\Ast\\Generated\\Document $before, MarkupCarve\\Carve\\Ast\\Generated\\Document $after, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): array",
-            "static supportsIncrementalParagraphReuse(): bool",
             "static tableGrid(MarkupCarve\\Carve\\Ast\\Node $table): array",
-            "static toHtml(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): string",
-            "static toJson(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): string",
             "static treeFingerprint(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree): string",
-            "static tryRenderHtmlStreaming(string $source, callable $sink, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): string",
+            "static tryRenderHtmlStreaming(string $source, Closure $sink, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\StreamOutcome",
             "static validateLayout(string $json, ?MarkupCarve\\Carve\\Ast\\Generated\\Document $tree = NULL): MarkupCarve\\Carve\\Layout\\Layout",
             "static validateTree(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $tree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?array $annotations = NULL): void",
             "static version(): ?string",
-            "static write(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Layout\\Layout $layout = NULL, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): string",
+            "static write(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Layout\\Layout $layout = NULL): string",
             "static writeTo(string $target, MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Output\\WriterRegistry $registry = NULL): string",
-            "static writeWithDiagnostics(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Layout\\Layout $layout = NULL, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\Writer\\WriteResult",
+            "static writeWithDiagnostics(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Layout\\Layout $layout = NULL): MarkupCarve\\Carve\\Writer\\WriteResult",
             "static writers(): MarkupCarve\\Carve\\Output\\WriterRegistry"
         ],
         "properties": []
@@ -5043,17 +5040,35 @@
         "constants": [],
         "methods": [
             "__construct(?MarkupCarve\\Carve\\Generated\\Options $options = NULL)",
+            "applyReversibleTreePatch(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, MarkupCarve\\Carve\\ReversiblePatch\\ReversibleTreePatch $patch, MarkupCarve\\Carve\\ReversiblePatch\\PatchDirection $direction): MarkupCarve\\Carve\\Ast\\Generated\\Document",
+            "assessTablePreservation(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, MarkupCarve\\Carve\\Preservation\\TableTarget $target, ?MarkupCarve\\Carve\\Preservation\\TablePreservationOptions $run = NULL): MarkupCarve\\Carve\\Preservation\\TablePreservationReport",
+            "createEditorSession(string $source, ?MarkupCarve\\Carve\\Ast\\Generated\\Document $priorTree = NULL): MarkupCarve\\Carve\\Ast\\EditorSession",
+            "createReversibleTreePatch(MarkupCarve\\Carve\\Ast\\Generated\\Document $before, MarkupCarve\\Carve\\Ast\\Generated\\Document $after): MarkupCarve\\Carve\\ReversiblePatch\\ReversibleTreePatch",
+            "createSourcePatch(MarkupCarve\\Carve\\SourcePatch\\SourceSnapshot $snapshot, MarkupCarve\\Carve\\Ast\\Generated\\Document $targetTree): MarkupCarve\\Carve\\SourcePatch\\SourcePatchResult",
+            "decodeTree(string $json): MarkupCarve\\Carve\\Ast\\Generated\\Document",
             "format(string $source): string",
+            "formatSourcePatch(string $source): MarkupCarve\\Carve\\SourcePatch\\SourcePatchResult",
             "formatWithDiagnostics(string $source): MarkupCarve\\Carve\\Writer\\WriteResult",
             "importDocument(string $input, ?MarkupCarve\\Carve\\Generated\\Option\\PhpImport $host = NULL): MarkupCarve\\Carve\\Import\\ImportResult",
+            "includeDependencies(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input): array",
             "lint(MarkupCarve\\Carve\\PreparedLint|string $source): array",
+            "mergeTree(MarkupCarve\\Carve\\Ast\\Generated\\Document $base, MarkupCarve\\Carve\\Ast\\Generated\\Document $ours, MarkupCarve\\Carve\\Ast\\Generated\\Document $theirs): MarkupCarve\\Carve\\Merge\\MergeResult",
             "parse(string $source, bool $positions = true): MarkupCarve\\Carve\\Ast\\Generated\\Document",
             "parseWithDiagnostics(string $source, bool $positions = true): MarkupCarve\\Carve\\ParseResult",
+            "parseWithLayout(string $source, bool $positions = true): MarkupCarve\\Carve\\LayoutResult",
             "prepareLint(string $source): MarkupCarve\\Carve\\PreparedLint",
             "render(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): string",
+            "renderDiff(MarkupCarve\\Carve\\Ast\\Generated\\Document $before, MarkupCarve\\Carve\\Ast\\Generated\\Document $after): string",
+            "renderView(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\RenderView",
             "renderWithDiagnostics(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\RenderResult",
+            "renderWithDocumentTransforms(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, array $transforms, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\RenderResult",
+            "renderWithTablePreservation(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $sourceOrTree, MarkupCarve\\Carve\\Preservation\\TableTarget $target, ?MarkupCarve\\Carve\\Preservation\\TablePreservationOptions $run = NULL): MarkupCarve\\Carve\\Preservation\\TablePreservationOutput",
             "smartTypographyTree(MarkupCarve\\Carve\\Ast\\Generated\\Document $document, string $locale = 'en'): MarkupCarve\\Carve\\Ast\\Generated\\Document",
+            "summarizeTreeChanges(MarkupCarve\\Carve\\Ast\\Generated\\Document $before, MarkupCarve\\Carve\\Ast\\Generated\\Document $after): array",
+            "tryRenderHtmlStreaming(string $source, Closure $sink, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\StreamOutcome",
+            "validateTree(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $tree): void",
             "write(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Layout\\Layout $layout = NULL): string",
+            "writeTo(string $target, MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Output\\WriterRegistry $registry = NULL): string",
             "writeWithDiagnostics(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Layout\\Layout $layout = NULL): MarkupCarve\\Carve\\Writer\\WriteResult"
         ],
         "properties": []
@@ -8093,6 +8108,32 @@
         "properties": [
             "readonly int $column",
             "readonly int $line"
+        ]
+    },
+    "MarkupCarve\\Carve\\StreamOutcome": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Complete = \"complete\"",
+            "case NeedsAst = \"needs-ast\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
         ]
     },
     "MarkupCarve\\Carve\\Writer\\CarveWriteError": {

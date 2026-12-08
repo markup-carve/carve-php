@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\StreamOutcome;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
@@ -23,7 +24,7 @@ final class StreamingRenderTest extends TestCase
             $outcome = Carve::tryRenderHtmlStreaming($row['input'], static function (string $html) use (&$chunks): void {
                 $chunks[] = $html;
             }, ...Opts::render($options));
-            self::assertSame('complete', $outcome, $row['case']);
+            self::assertSame(StreamOutcome::Complete, $outcome, $row['case']);
             self::assertSame([Carve::render(Opts::doc($row['input']), ...Opts::render($options))], $chunks, $row['case']);
         }
     }
@@ -31,7 +32,7 @@ final class StreamingRenderTest extends TestCase
     public function testEmptyOutputStillCallsTheSinkOnce(): void
     {
         $chunks = [];
-        self::assertSame('complete', Carve::tryRenderHtmlStreaming('', static function (string $html) use (&$chunks): void {
+        self::assertSame(StreamOutcome::Complete, Carve::tryRenderHtmlStreaming('', static function (string $html) use (&$chunks): void {
             $chunks[] = $html;
         }));
         self::assertSame([Carve::render('')], $chunks);

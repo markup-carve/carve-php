@@ -12,7 +12,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
     public function testWhitespaceLossNamesTheTextTokenBeforeASibling(): void
     {
         foreach (['<div> &amp;<p>after</p></div>', '<blockquote> &amp;<p>after</p></blockquote>'] as $html) {
-            $result = Carve::importHtml($html);
+            $result = Carve::importDocument($html);
             $entry = array_values(array_filter(
                 $result->diagnostics,
                 static fn ($d): bool => $d->code === 'import-whitespace-normalized',
@@ -28,7 +28,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
     {
         $html = "<div> \n&amp;<p>after</p></div>";
         $entries = array_values(array_filter(
-            Carve::importHtml($html)->diagnostics,
+            Carve::importDocument($html)->diagnostics,
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(2, $entries);
@@ -46,7 +46,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         foreach ([' abc', ' &amp;'] as $text) {
             $html = '<table>' . $text . '<tr><td>x</td></tr></table>';
             $entries = array_values(array_filter(
-                Carve::importHtml($html)->diagnostics,
+                Carve::importDocument($html)->diagnostics,
                 static fn ($d): bool => $d->code === 'import-whitespace-normalized',
             ));
             self::assertCount(1, $entries);
@@ -60,7 +60,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $this->requiresHtml5();
         $html = "<table> \nabc<tr><td>x</td></tr></table>";
         $entries = array_values(array_filter(
-            Carve::importHtml($html)->diagnostics,
+            Carve::importDocument($html)->diagnostics,
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(2, $entries);
@@ -74,7 +74,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $this->requiresHtml5();
         $html = '<table> a <tr><td>x</td></tr> b <tr><td>y</td></tr></table>';
         $entries = array_values(array_filter(
-            Carve::importHtml($html)->diagnostics,
+            Carve::importDocument($html)->diagnostics,
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
@@ -86,7 +86,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $this->requiresHtml5();
         $html = '<table> a <tr><td> b </td></tr> b </table>';
         $entries = array_values(array_filter(
-            Carve::importHtml($html)->diagnostics,
+            Carve::importDocument($html)->diagnostics,
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(2, $entries);
@@ -99,7 +99,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $this->requiresHtml5();
         $html = '<table><script> abc</script> abc<tr><td>x</td></tr></table>';
         $entries = array_values(array_filter(
-            Carve::importHtml($html)->diagnostics,
+            Carve::importDocument($html)->diagnostics,
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
@@ -111,7 +111,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $this->requiresHtml5();
         $html = '<table><tr><td><table> abc<tr><td>x</td></tr></table></td></tr></table>';
         $entries = array_values(array_filter(
-            Carve::importHtml($html)->diagnostics,
+            Carve::importDocument($html)->diagnostics,
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
@@ -123,7 +123,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $this->requiresHtml5();
         $html = '<table> a < b<tr><td>x</td></tr></table>';
         $entries = array_values(array_filter(
-            Carve::importHtml($html)->diagnostics,
+            Carve::importDocument($html)->diagnostics,
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
@@ -133,7 +133,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
     public function testTrailingBreakDiagnosticNamesTheBreak(): void
     {
         $entries = array_values(array_filter(
-            Carve::importHtml('<p>x<br></p>')->diagnostics,
+            Carve::importDocument('<p>x<br></p>')->diagnostics,
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
@@ -145,7 +145,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $this->requiresHtml5();
         $html = '<table> &amp<tr><td>x</td></tr></table>';
         $entries = array_values(array_filter(
-            Carve::importHtml($html)->diagnostics,
+            Carve::importDocument($html)->diagnostics,
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
@@ -157,7 +157,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $this->requiresHtml5();
         $html = '<table><tr><td>x<tr> abc</table>';
         $entries = array_values(array_filter(
-            Carve::importHtml($html)->diagnostics,
+            Carve::importDocument($html)->diagnostics,
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
@@ -169,7 +169,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $this->requiresHtml5();
         $html = '<table><script></table> abc</script> abc<tr><td>x</td></tr></table>';
         $entries = array_values(array_filter(
-            Carve::importHtml($html)->diagnostics,
+            Carve::importDocument($html)->diagnostics,
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
@@ -181,7 +181,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $this->requiresHtml5();
         $html = "before<table> \nabc<tr><td>x</td></tr></table>";
         $entries = array_values(array_filter(
-            Carve::importHtml($html)->diagnostics,
+            Carve::importDocument($html)->diagnostics,
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
@@ -193,7 +193,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $this->requiresHtml5();
         $html = '<article>before<table> &amp; <tr><td>x</td></tr></table></article>';
         $entries = array_values(array_filter(
-            Carve::importHtml($html)->diagnostics,
+            Carve::importDocument($html)->diagnostics,
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
@@ -205,7 +205,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $this->requiresHtml5();
         $html = '<!doctype html><title>x</title> leading <p>x</p>';
         $entries = array_values(array_filter(
-            Carve::importHtml($html)->diagnostics,
+            Carve::importDocument($html)->diagnostics,
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
@@ -216,7 +216,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
     {
         $html = '<p><script>abc</script> x</p>';
         $entries = array_values(array_filter(
-            Carve::importHtml($html)->diagnostics,
+            Carve::importDocument($html)->diagnostics,
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
@@ -227,7 +227,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
     {
         $html = "<em>a\nb</em> c \nd";
         $entries = array_values(array_filter(
-            Carve::importHtml($html)->diagnostics,
+            Carve::importDocument($html)->diagnostics,
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
@@ -239,7 +239,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $this->requiresHtml5();
         $html = '<table data-x=">"> abc<tr><td>x</td></tr></table>';
         $entries = array_values(array_filter(
-            Carve::importHtml($html)->diagnostics,
+            Carve::importDocument($html)->diagnostics,
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
@@ -250,7 +250,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
     {
         $html = "<em>a \nb</em> c \nd";
         $entries = array_values(array_filter(
-            Carve::importHtml($html)->diagnostics,
+            Carve::importDocument($html)->diagnostics,
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(2, $entries);
@@ -263,7 +263,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $this->requiresHtml5();
         $html = '<table><script/> abc</script> abc<tr><td>x</td></tr></table>';
         $entries = array_values(array_filter(
-            Carve::importHtml($html)->diagnostics,
+            Carve::importDocument($html)->diagnostics,
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
@@ -275,7 +275,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $this->requiresHtml5();
         $html = '<table> a <em>z</em> b <tr><td>x</td></tr></table>';
         $entries = array_values(array_filter(
-            Carve::importHtml($html)->diagnostics,
+            Carve::importDocument($html)->diagnostics,
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
@@ -286,7 +286,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
     {
         $html = "x\n<br>y\nz";
         $entries = array_values(array_filter(
-            Carve::importHtml($html)->diagnostics,
+            Carve::importDocument($html)->diagnostics,
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
@@ -297,7 +297,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
     {
         $html = "<em>x\n<br></em> a \nb";
         $entries = array_values(array_filter(
-            Carve::importHtml($html)->diagnostics,
+            Carve::importDocument($html)->diagnostics,
             static fn ($d): bool => $d->code === 'import-whitespace-normalized',
         ));
         self::assertCount(2, $entries);

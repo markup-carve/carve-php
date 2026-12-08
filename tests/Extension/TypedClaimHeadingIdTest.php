@@ -46,7 +46,7 @@ final class TypedClaimHeadingIdTest extends TestCase
 
         self::assertSame($engine, Carve::render($source, $options));
         self::assertSame(1, $calls);
-        self::assertSame($engine, Carve::toHtml($source, $options));
+        self::assertSame($engine, Carve::render($source, $options));
         self::assertSame($engine, Carve::renderWithDiagnostics($source, $options)->html);
         self::assertStringContainsString($id, $engine);
     }

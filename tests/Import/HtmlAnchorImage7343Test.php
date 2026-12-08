@@ -34,14 +34,14 @@ final class HtmlAnchorImage7343Test extends TestCase
     #[DataProvider('imageFlows')]
     public function testImageRoleAfterInlineNormalization(string $html, string $source): void
     {
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
         self::assertSame($source, $result->source);
         self::assertSame([], $result->diagnostics);
     }
 
     public function testListImageHasAnImageRoleParagraph(): void
     {
-        $result = Carve::importHtml('<ul><li><a><img src="i.png" alt="a"></a></li></ul>');
+        $result = Carve::importDocument('<ul><li><a><img src="i.png" alt="a"></a></li></ul>');
         $paragraph = $result->treeArray()['children'][0]['children'][0]['children'][0];
         self::assertSame('image', $paragraph['role'] ?? null);
         self::assertSame('image', $paragraph['children'][0]['type']);

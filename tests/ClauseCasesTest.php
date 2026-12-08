@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -45,8 +46,8 @@ final class ClauseCasesTest extends TestCase
         $options = $case['options'];
         $this->assertIsString($source);
         $this->assertIsArray($options);
-        $this->assertSame($case['html'], Carve::toHtml($source, ...Opts::render($options)));
-        $tree = json_decode(Carve::toJson($source, Opts::of(Corpus::parseOptions($options))), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame($case['html'], Carve::render($source, ...Opts::render($options)));
+        $tree = json_decode(Engine::toJson($source, Opts::of(Corpus::parseOptions($options))), true, 512, JSON_THROW_ON_ERROR);
         $this->assertSame(self::stripFacts($case['tree']), self::stripFacts($tree));
     }
 

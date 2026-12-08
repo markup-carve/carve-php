@@ -50,7 +50,7 @@ final class TypedAbbreviationTemplateTest extends TestCase
      */
     public function testAnUnspellableDefinitionIsALoss(): void
     {
-        $json = str_replace('"expansion":"Alpha"', '"expansion":"Alpha "', Carve::toJson("*[A]: Alpha\n\nA.\n"));
+        $json = str_replace('"expansion":"Alpha"', '"expansion":"Alpha "', Engine::toJson("*[A]: Alpha\n\nA.\n"));
         $doc = Carve::decodeTree($json);
         $options = new Options(roundtrip: true);
 

@@ -32,7 +32,7 @@ final class CommentInUnformedImageTest extends TestCase
     #[DataProvider('cases')]
     public function testRenders(string $source, string $html): void
     {
-        $this->assertSame($html, Carve::toHtml($source));
+        $this->assertSame($html, Carve::render($source));
     }
 
     /**

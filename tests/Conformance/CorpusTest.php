@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Conformance;
 use Closure;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\AssertionFailedError;
@@ -182,9 +183,9 @@ final class CorpusTest extends TestCase
     public function testClauseCase(array $case): void
     {
         $this->gate($case['id'], function () use ($case): void {
-            $this->assertSame($case['expected']['html'], Carve::toHtml($case['input'], ...Opts::render($case['options'])));
+            $this->assertSame($case['expected']['html'], Carve::render($case['input'], ...Opts::render($case['options'])));
             $tree = json_decode(
-                Carve::toJson($case['input'], Opts::of(Corpus::parseOptions($case['options']))),
+                Engine::toJson($case['input'], Opts::of(Corpus::parseOptions($case['options']))),
                 true,
                 4096,
                 JSON_THROW_ON_ERROR,
@@ -217,7 +218,7 @@ final class CorpusTest extends TestCase
     private function render(array $example): void
     {
         $expected = $example['expected'];
-        $html = Carve::toHtml($example['input'], ...Opts::render($example['options']));
+        $html = Carve::render($example['input'], ...Opts::render($example['options']));
         if (isset($expected['html'])) {
             $this->assertSame($expected['html'], $html);
         }
@@ -262,7 +263,7 @@ final class CorpusTest extends TestCase
      */
     private function assertTree(array $expected, string $input, array $options): void
     {
-        $tree = json_decode(Carve::toJson($input, Opts::of(Corpus::parseOptions($options))), true, 4096, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Engine::toJson($input, Opts::of(Corpus::parseOptions($options))), true, 4096, JSON_THROW_ON_ERROR);
         $this->assertSame(Corpus::sorted($expected), Corpus::sorted($tree));
     }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -39,7 +40,7 @@ final class CaptionWithoutText7502Test extends TestCase
     public function testImportedCaptionIsLeftOut(string $html, string $source): void
     {
         foreach (self::CAPTIONS as $caption) {
-            $written = Carve::importHtml(sprintf($html, $caption));
+            $written = Carve::importDocument(sprintf($html, $caption));
             self::assertSame($source, $written->source, $caption);
             $losses = array_values(array_filter(
                 $written->diagnostics,
@@ -55,7 +56,7 @@ final class CaptionWithoutText7502Test extends TestCase
     #[DataProvider('hosts')]
     public function testImageIsKeptAsCaption(string $html, string $source): void
     {
-        $written = Carve::importHtml(sprintf($html, '<img src="j.png" alt="y">'));
+        $written = Carve::importDocument(sprintf($html, '<img src="j.png" alt="y">'));
         self::assertSame($source . "^ ![y](j.png)\n", $written->source);
     }
 
@@ -88,7 +89,7 @@ final class CaptionWithoutText7502Test extends TestCase
             $expected[] = 'structure-unspellable /children/0/caption/children/0' . $path;
         }
         foreach (["![x](i.png)\n", "| x |\n", "```\nx\n```\n%% c\n", "> x\n"] as $source) {
-            $tree = json_decode(Carve::toJson($source), true);
+            $tree = json_decode(Engine::toJson($source), true);
             $tree['children'][0]['caption'] = $caption;
             $written = Carve::writeWithDiagnostics(Opts::doc($tree));
             self::assertSame($source, $written->source);

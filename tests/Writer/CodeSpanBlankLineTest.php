@@ -45,7 +45,7 @@ final class CodeSpanBlankLineTest extends TestCase
 
     public function testHtmlImportReportsTheCodeNode(): void
     {
-        $result = Carve::importHtml("<p><code>a\n\nb</code></p>");
+        $result = Carve::importDocument("<p><code>a\n\nb</code></p>");
 
         $this->assertSame("`a\n\nb`\n", $result->source);
         $this->assertSame(

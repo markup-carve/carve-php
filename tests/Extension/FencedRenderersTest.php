@@ -241,7 +241,7 @@ final class FencedRenderersTest extends TestCase
         );
         $source = "{#c1 .x}\n```mermaid\ngraph TD; A-->B\n```\n";
         $options = ['extensions' => [FencedRender::mermaid()]];
-        $this->assertSame($source, Carve::write(Carve::parse($source, Opts::of($options)), null, Opts::of($options)));
+        $this->assertSame($source, Carve::write(Carve::parse($source, Opts::of($options)), Opts::of($options)));
     }
 
     public function testWithoutARendererTheFallbackIsWrittenOnce(): void
@@ -394,7 +394,7 @@ final class FencedRenderersTest extends TestCase
         $only = CodeGroup::bundle()->withoutRenderers();
         $this->assertSame(self::pre('js', 'npm i') . "\n" . self::pre('sh', 'yarn add'), self::html(self::GROUP, $only));
         $options = ['extensions' => [$only]];
-        $this->assertSame(self::GROUP, Carve::write(Carve::parse(self::GROUP, Opts::of($options)), null, Opts::of($options)));
+        $this->assertSame(self::GROUP, Carve::write(Carve::parse(self::GROUP, Opts::of($options)), Opts::of($options)));
     }
 
     public function testCodeCallouts(): void

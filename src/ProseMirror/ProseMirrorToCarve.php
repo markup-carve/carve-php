@@ -221,7 +221,7 @@ final class ProseMirrorToCarve
         $document = $this->readonly($tree);
 
         return $document !== null
-            ? Carve::write($document, null, $options)
+            ? Carve::write($document, $options)
             : Writer::write($tree, null, $options?->toFormatArray() ?? []);
     }
 
@@ -237,7 +237,7 @@ final class ProseMirrorToCarve
         $document = $this->readonly($tree);
 
         return $document !== null
-            ? Carve::writeWithDiagnostics($document, null, $options)
+            ? Carve::writeWithDiagnostics($document, $options)
             : Writer::writeWithDiagnostics($tree, null, $options?->toFormatArray() ?? []);
     }
 

@@ -56,7 +56,7 @@ final class Next2ParityTicketsRoundThreeTest extends TestCase
 
     public function testGluedQuoteDoesNotCloseCommentOrRetainQuote(): void
     {
-        $html = Carve::toHtml("> %%%\n>%%%\n> |\n");
+        $html = Carve::render("> %%%\n>%%%\n> |\n");
         self::assertStringContainsString("<p>&gt;%%%\n&gt; |</p>", $html);
         self::assertStringNotContainsString('<p>|</p>', $html);
     }

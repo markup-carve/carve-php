@@ -122,13 +122,13 @@ trait OutputOperations
      * Carve source to the bare tree as JSON (C2-A-012), with positions.
      *
      * @param string $source
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed>|null $options
      *
      * @return string
      */
-    public static function toJson(string $source, TypedOptions|array $options = []): string
+    public static function toJson(string $source, TypedOptions|array|null $options = []): string
     {
-        return TreeEncoder::json(self::parse($source, $options), $source);
+        return TreeEncoder::json(self::parse($source, $options ?? []), $source);
     }
 
     /**
@@ -359,28 +359,6 @@ trait OutputOperations
     public static function renderDiff(Node $before, Node $after, array $options = []): string
     {
         return DiffRenderer::render($before, $after, $options);
-    }
-
-    /**
-     * Render the complete document before delivering it to the sink. A failed render never calls the sink.
-     *
-     * @param string $source
-     * @param callable(string): void $sink
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
-     *
-     * @return 'complete'
-     */
-    public static function tryRenderHtmlStreaming(
-        string $source,
-        callable $sink,
-        TypedOptions|array $options = [],
-        ?PhpRender $host = null,
-    ): string {
-        $html = self::render($source, $options, $host);
-        $sink($html);
-
-        return 'complete';
     }
 
     /**

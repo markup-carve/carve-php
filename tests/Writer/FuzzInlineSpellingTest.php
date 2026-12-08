@@ -13,8 +13,8 @@ final class FuzzInlineSpellingTest extends TestCase
     {
         foreach (range(3, 15) as $length) {
             $text = 'a' . str_repeat('.', $length) . 'b';
-            $source = Carve::importHtml('<p>' . $text . '</p>')->source;
-            self::assertSame('<p>' . $text . '</p>', trim(Carve::toHtml($source)), $text);
+            $source = Carve::importDocument('<p>' . $text . '</p>')->source;
+            self::assertSame('<p>' . $text . '</p>', trim(Carve::render($source)), $text);
         }
     }
 

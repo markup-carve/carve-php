@@ -41,9 +41,8 @@ $layout = Carve::parseWithLayout("- a\n");
 check(Carve::validateLayout((string)json_encode($layout->layout)) == $layout->layout, 'parseWithLayout, validateLayout');
 check(str_contains(Carve::render($tree), '<p>Part.</p>'), 'render tree');
 check(Carve::render("a\n") === '<p>a</p>', 'render source');
-check(Carve::toHtml("a\n") === '<p>a</p>', 'toHtml');
 check(Carve::renderWithDiagnostics('{{ x.crv }}')->codes() === ['include-no-resolver', 'include-unresolved'], 'renderWithDiagnostics');
-check(json_decode(Carve::toJson("a\n"), true, 512, JSON_THROW_ON_ERROR)['type'] === 'document', 'toJson');
+check(json_decode(Carve::encodeTree(Carve::parse("a\n")), true, 512, JSON_THROW_ON_ERROR)['type'] === 'document', 'encodeTree');
 check(Carve::lint("{#a}\nx\n\n{#a}\ny\n")[0]->code === 'duplicate-id', 'lint');
 check(Carve::includeDependencies($tree)[0]['read'] === true, 'includeDependencies');
 check(Carve::format("a  \nb\n") === "a\nb\n", 'format');
@@ -51,7 +50,6 @@ check(Carve::formatWithDiagnostics("a\n")->diagnostics === [], 'formatWithDiagno
 check(Carve::write(Carve::parse("x\n")) === "x\n", 'write');
 check(Carve::writeWithDiagnostics(Carve::parse("x\n"))->source === "x\n", 'writeWithDiagnostics');
 check(Carve::importDocument('<p>Hi</p>')->source === "Hi\n", 'importDocument');
-check(Carve::importHtml('<p>Hi</p>')->source === "Hi\n", 'importHtml');
 // The consumer installs no suggested importer library.
 foreach (['markdown' => 'league/commonmark', 'gfm' => 'league/commonmark', 'djot' => 'php-collective/djot'] as $from => $package) {
     try {

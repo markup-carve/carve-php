@@ -29,6 +29,6 @@ final class LinkDefinitionEmptyTitleTest extends TestCase
     #[DataProvider('sources')]
     public function testTheDefinitionIsRead(string $source, string $expected): void
     {
-        $this->assertSame($expected, Carve::toHtml($source));
+        $this->assertSame($expected, Carve::render($source));
     }
 }

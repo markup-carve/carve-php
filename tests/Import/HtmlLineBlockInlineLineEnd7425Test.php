@@ -67,7 +67,7 @@ final class HtmlLineBlockInlineLineEnd7425Test extends TestCase
     public function testReportsARemovedLineFeedAtItsOwnText(): void
     {
         $html = self::stanza("<em>\n<u>b</u>\nc</em>");
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
 
         self::assertSame("::: |\n/{_b_}/\n/c/\n:::\n", $result->source);
         self::assertSame([strpos($html, "\n")], array_column($result->diagnostics, 'startOffset'));
@@ -77,16 +77,16 @@ final class HtmlLineBlockInlineLineEnd7425Test extends TestCase
     {
         $html = self::stanza("<em>a\nb</em>") . "<p><em>a\nb</em></p>";
 
-        self::assertSame("::: |\n/a/\n/b/\n:::\n\n/a\nb/\n", Carve::importHtml($html)->source);
+        self::assertSame("::: |\n/a/\n/b/\n:::\n\n/a\nb/\n", Carve::importDocument($html)->source);
     }
 
     public function testCountsTheCopiesAgainstMaxNodes(): void
     {
         $html = self::stanza('<em>' . str_repeat("a\n", 50) . 'b</em>');
-        self::assertNotSame('', Carve::importHtml($html, Opts::of(['maxNodes' => 1000]))->source);
+        self::assertNotSame('', Carve::importDocument($html, Opts::of(['maxNodes' => 1000]))->source);
 
         $this->expectException(ImportLimitError::class);
-        Carve::importHtml($html, Opts::of(['maxNodes' => 20]));
+        Carve::importDocument($html, Opts::of(['maxNodes' => 20]));
     }
 
     public function testNestedVariantsAreNeverRefused(): void
@@ -137,6 +137,6 @@ final class HtmlLineBlockInlineLineEnd7425Test extends TestCase
 
     private static function read(string $html): ImportResult
     {
-        return Carve::importHtml(self::stanza($html));
+        return Carve::importDocument(self::stanza($html));
     }
 }

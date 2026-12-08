@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Spoiler;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -21,7 +22,7 @@ final class RefusedTransformTest extends TestCase
 {
     public function testNestedSpoilerClaimsTheOuterOneAndLowersTheInner(): void
     {
-        $json = Carve::toJson("A :spoiler[nested :spoiler[in]] word.\n", Opts::of(['extensions' => [Spoiler::bundle()]]));
+        $json = Engine::toJson("A :spoiler[nested :spoiler[in]] word.\n", Opts::of(['extensions' => [Spoiler::bundle()]]));
         $tree = self::withoutPositions(json_decode($json, true, 512, JSON_THROW_ON_ERROR));
         self::assertIsArray($tree);
         $blocks = $tree['children'];
@@ -85,7 +86,7 @@ final class RefusedTransformTest extends TestCase
     public function testTreeReadsBack(string $source, string $html): void
     {
         $options = ['extensions' => [Spoiler::bundle()]];
-        $read = Carve::decodeTree(Carve::toJson($source, Opts::of($options)), ...Opts::tree($options));
+        $read = Carve::decodeTree(Engine::toJson($source, Opts::of($options)), ...Opts::tree($options));
 
         self::assertSame($html, trim(Carve::render($source, ...Opts::render($options))));
         self::assertSame($html, trim(Carve::render(Opts::doc($read), ...Opts::render($options))));

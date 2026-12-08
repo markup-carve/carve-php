@@ -18,7 +18,7 @@ final class HtmlLineBlockNbspLineFeed7424Test extends TestCase
 
     public function testNoBreakSpaceRunBeforeLineFeedKeepsItsHardBreak(): void
     {
-        $result = Carve::importHtml(self::OPEN . "<p>a&nbsp;&nbsp;\nb</p></div>");
+        $result = Carve::importDocument(self::OPEN . "<p>a&nbsp;&nbsp;\nb</p></div>");
 
         self::assertSame("::: |\na  \\\nb\n:::\n", $result->source);
         self::assertSame([], $result->diagnostics);
@@ -26,7 +26,7 @@ final class HtmlLineBlockNbspLineFeed7424Test extends TestCase
 
     public function testRunAtStanzaEndStaysDropped(): void
     {
-        self::assertSame("::: |\na\n:::\n", Carve::importHtml(self::OPEN . '<p>a&nbsp;&nbsp;</p></div>')->source);
+        self::assertSame("::: |\na\n:::\n", Carve::importDocument(self::OPEN . '<p>a&nbsp;&nbsp;</p></div>')->source);
     }
 
     public function testLineFeedAndBreakReadAlikeAfterNoBreakSpaceRun(): void
@@ -41,9 +41,9 @@ final class HtmlLineBlockNbspLineFeed7424Test extends TestCase
                     foreach ([['', ''], ['<blockquote>', '</blockquote>']] as [$open, $close]) {
                         $before = $open . self::OPEN . '<p>' . $head . $run;
                         $after = $tail . '</p></div>' . $close;
-                        $lineFeed = Carve::importHtml($before . "\n" . $after);
+                        $lineFeed = Carve::importDocument($before . "\n" . $after);
 
-                        self::assertSame(Carve::importHtml($before . '<br>' . $after)->source, $lineFeed->source, $before);
+                        self::assertSame(Carve::importDocument($before . '<br>' . $after)->source, $lineFeed->source, $before);
                         self::assertNotContains('structure-unspellable', array_column($lineFeed->diagnostics, 'code'), $before);
                         $count++;
                     }

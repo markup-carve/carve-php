@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\EditorChange;
 use MarkupCarve\Carve\Ast\EditorToken;
 use MarkupCarve\Carve\Ast\EditorTokenRole;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\TestCase;
 
 final class EditorSessionTest extends TestCase
@@ -50,7 +51,7 @@ final class EditorSessionTest extends TestCase
         self::assertSame('😀 two', $after->source);
         self::assertSame(1, $after->revision);
         self::assertFalse($after->reusedPreviousTree);
-        self::assertSame(Carve::toJson('😀 two'), Carve::encodeTree($after->tree));
+        self::assertSame(Engine::toJson('😀 two'), Carve::encodeTree($after->tree));
         self::assertContains('/children/0/children/0', $after->changedPaths ?? []);
     }
 
@@ -62,7 +63,7 @@ final class EditorSessionTest extends TestCase
             new EditorChange(0, 3, 'ONE'),
             new EditorChange(10, 15, 'four'),
         ]);
-        self::assertSame(Carve::toJson($after->source), Carve::encodeTree($after->tree));
+        self::assertSame(Engine::toJson($after->source), Carve::encodeTree($after->tree));
         $before = $session->snapshot();
         foreach ([[new EditorChange(2, 1, '')], [new EditorChange(0, 0, "\xff")]] as $changes) {
             try {
@@ -76,13 +77,12 @@ final class EditorSessionTest extends TestCase
 
     public function testPlainParagraphEditReusesOtherParagraphs(): void
     {
-        self::assertTrue(Carve::supportsIncrementalParagraphReuse());
         $source = "first\n\nMiddle\n\nlast\n";
         $session = Carve::createEditorSession($source);
         $after = $session->update([new EditorChange(7, 13, 'Edited')]);
         self::assertTrue($after->reusedPreviousTree);
         self::assertLessThan(strlen($after->source), $after->parsedSourceBytes);
-        self::assertSame(Carve::toJson($after->source), Carve::encodeTree($after->tree));
+        self::assertSame(Engine::toJson($after->source), Carve::encodeTree($after->tree));
         self::assertSame(Carve::parseWithLayout($after->source)->layout->toArray(), $after->layout->toArray());
     }
 
@@ -115,7 +115,7 @@ final class EditorSessionTest extends TestCase
             self::assertNotFalse($end);
             $after = $session->update([new EditorChange(7, $end, 'paragraph ' . $index)]);
             self::assertTrue($after->reusedPreviousTree);
-            self::assertSame(Carve::toJson($after->source), Carve::encodeTree($after->tree));
+            self::assertSame(Engine::toJson($after->source), Carve::encodeTree($after->tree));
             self::assertSame(Carve::parseWithLayout($after->source)->layout->toArray(), $after->layout->toArray());
         }
     }
@@ -132,7 +132,7 @@ final class EditorSessionTest extends TestCase
                 }
                 $session = Carve::createEditorSession($source);
                 $inserted = $session->update([new EditorChange($at, $at, 'x')]);
-                self::assertSame(Carve::toJson($inserted->source), Carve::encodeTree($inserted->tree));
+                self::assertSame(Engine::toJson($inserted->source), Carve::encodeTree($inserted->tree));
                 if ($at === $length) {
                     continue;
                 }
@@ -142,7 +142,7 @@ final class EditorSessionTest extends TestCase
                 }
                 $session = Carve::createEditorSession($source);
                 $deleted = $session->update([new EditorChange($at, $end, '')]);
-                self::assertSame(Carve::toJson($deleted->source), Carve::encodeTree($deleted->tree));
+                self::assertSame(Engine::toJson($deleted->source), Carve::encodeTree($deleted->tree));
             }
         }
     }

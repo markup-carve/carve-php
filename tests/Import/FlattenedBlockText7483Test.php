@@ -39,7 +39,7 @@ final class FlattenedBlockText7483Test extends TestCase
     public function testTextOfBlock(string $html, string $text): void
     {
         $figure = '<figure><img src=i alt=x><figcaption>' . $html . '</figcaption></figure>';
-        self::assertSame("![x](i)\n^ " . $text . "\n", Carve::importHtml($figure)->source);
+        self::assertSame("![x](i)\n^ " . $text . "\n", Carve::importDocument($figure)->source);
         self::assertSame('| ' . $text . " |\n", self::cell($html));
     }
 
@@ -55,7 +55,7 @@ final class FlattenedBlockText7483Test extends TestCase
 
     public function testCaptionWithoutTextIsLeftOut(): void
     {
-        $result = Carve::importHtml('<figure><img src=i alt=x><figcaption><hr></figcaption></figure>');
+        $result = Carve::importDocument('<figure><img src=i alt=x><figcaption><hr></figcaption></figure>');
         self::assertSame("![x](i)\n", $result->source);
         self::assertSame(['/children/0/caption', '/children/0/caption/children/0'], self::paths($result->diagnostics));
     }
@@ -115,7 +115,7 @@ final class FlattenedBlockText7483Test extends TestCase
 
     private static function cell(string $html): string
     {
-        return Carve::importHtml('<table><tr><td>' . $html . '</td></tr></table>')->source;
+        return Carve::importDocument('<table><tr><td>' . $html . '</td></tr></table>')->source;
     }
 
     /**
