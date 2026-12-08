@@ -232,27 +232,32 @@ final class HtmlImporter
         $diagnostics = $context->diagnostics;
         // C2-M-074: the writer's loss entries follow the importer's.
         $readsSupplied = self::readsBack($html, $document, $context);
-        // The writer reads node kinds as cases; converted in place, the long tree is not copied.
+        // The loss scans read node kinds as cases; converted in place, the long tree is not copied.
         unset($children);
         (new Kinds())->convert($document);
-        $written = Writer::writeWithDiagnostics($document, readsSupplied: $readsSupplied);
+        $abbreviationLosses = self::abbreviationLosses($document, $context->abbreviations);
+        // The writer reads the caption roles that the returned tree drops.
+        $writtenJson = $context->captionRole ? self::encode($document) : null;
+        $captionLosses = (new CaptionRoles($context->captionRole))->take($document);
+        $autolinkLosses = (new AutolinkLosses($context->autolink))->find($document);
+        $json = self::encode($document);
+        unset($document, $context, $sourceForms, $definitions, $html);
+        // The arrays and the tree are never held together: the tree is read from the JSON text alone.
+        HeapPages::release(self::FREED);
+        $tree = self::readJson($json);
+        $written = Writer::writeWithDiagnostics(
+            $writtenJson === null ? $tree : self::readJson($writtenJson),
+            readsSupplied: $readsSupplied,
+        );
+        unset($writtenJson);
         $source = $written->source;
         $losses = new ImportLossDedupe($written->diagnostics);
-        $losses->append(self::abbreviationLosses($document, $context->abbreviations));
-        $losses->append((new CaptionRoles($context->captionRole))->take($document));
-        $losses->append((new AutolinkLosses($context->autolink))->find($document));
+        $losses->append($abbreviationLosses);
+        $losses->append($captionLosses);
+        $losses->append($autolinkLosses);
         $diagnostics = array_merge($diagnostics, $losses->all());
         unset($written);
-        // The arrays and the tree are never held together: the tree is read from the JSON text alone.
-        $json = self::encode($document);
         self::assess($assess, $json, $diagnostics);
-        unset($document, $context, $sourceForms, $definitions, $html);
-        $tree = null;
-        if ($checksTree) {
-            // Return the pages the arrays held, so the tree's nodes can take them.
-            HeapPages::release(self::FREED);
-            $tree = self::readJson($json);
-        }
         if ($report !== null) {
             $diagnostics = $report($diagnostics);
         }
