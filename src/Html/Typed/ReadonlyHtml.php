@@ -39,6 +39,7 @@ use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\CoreLayout;
@@ -233,7 +234,9 @@ final class ReadonlyHtml
         }
         // A host code block renderer reads the positions of the nodes it is handed. A reported loss names the range of
         // its node, and a render with host callbacks parses once (carve-php#6860), so its parse keeps positions.
-        $positions = $opts->sourceLines || $opts->typedCodeBlockRenderer !== null || ($lossless && $this->callsHost($opts));
+        // A profile other than `full` reports a loss for nearly every document, which would parse again with them.
+        $positions = $opts->sourceLines || $opts->typedCodeBlockRenderer !== null
+            || ($lossless && ($this->callsHost($opts) || $opts->profile !== RenderProfile::Full));
         try {
             [$parsed, $out] = $this->parsedAndRendered($parse, $renderer, $source, $positions, $lossless);
             if ($out !== null && $out->losses !== [] && $lossless && !$positions) {
