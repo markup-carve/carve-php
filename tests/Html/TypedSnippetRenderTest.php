@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
+use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Json\TypedSources;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -110,6 +112,49 @@ final class TypedSnippetRenderTest extends TestCase
         self::assertNotSame([], $result->diagnostics);
         self::assertSame($expected->html, $result->html);
         self::assertEquals($expected->diagnostics, $result->diagnostics);
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string, 2: array<array{0: string, 1: string}>}>
+     */
+    public static function unresolvedOnly(): array
+    {
+        return [
+            'one use' => [
+                'a {{ $missing }}' . "\n",
+                '<p>a {{ $missing }}</p>',
+                [['/children/0/children/1', 'No snippet is named "$missing". Wrote the use as text.']],
+            ],
+            'two uses and a paragraph' => [
+                'a {{ $x }} b {{ $y }}' . "\n\n" . 'c' . "\n",
+                '<p>a {{ $x }} b {{ $y }}</p>' . "\n" . '<p>c</p>',
+                [
+                    ['/children/0/children/1', 'No snippet is named "$x". Wrote the use as text.'],
+                    ['/children/0/children/3', 'No snippet is named "$y". Wrote the use as text.'],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * C2-N-093: when no use expands, the unresolved uses are reported first, in document order, from the readonly
+     * nodes. The expected records are the engine path's on typed-api 259e6920.
+     *
+     * @param string $source
+     * @param string $html
+     * @param array<array{0: string, 1: string}> $entries
+     */
+    #[DataProvider('unresolvedOnly')]
+    public function testUnresolvedUsesAreReportedFromReadonlyNodes(string $source, string $html, array $entries): void
+    {
+        $result = Carve::renderWithDiagnostics($source);
+
+        self::assertNotNull((new ReadonlyHtml())->ofSource($source, null, true));
+        self::assertSame($html, $result->html);
+        self::assertSame($entries, array_map(
+            static fn (Diagnostic $d): array => [$d->path, $d->message],
+            $result->diagnostics,
+        ));
     }
 
     /**
