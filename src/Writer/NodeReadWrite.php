@@ -25,7 +25,8 @@ use ReflectionUnionType;
 trait NodeReadWrite
 {
     /**
-     * @var array<class-string, array<int, string>> `nodeFields()` by node class, shared by every reader.
+     * @var array<class-string, array{array<int, string>, array<int, string>}> `nodeFields()` and `walkFields()` by
+     *   node class, shared by every reader.
      */
     private static array $nodeFields = [];
 
@@ -67,22 +68,43 @@ trait NodeReadWrite
      */
     private function nodeFields(Node $node): array
     {
-        return self::$nodeFields[$node::class] ??= $this->classifyNodeFields(new ReflectionClass($node));
+        return (self::$nodeFields[$node::class] ??= $this->classifyNodeFields(new ReflectionClass($node)))[0];
+    }
+
+    /**
+     * The properties of a node class whose declared type admits a node, a list or extension slots, in declaration
+     * order: the fields a walk over `(array)$node` reaches a node through.
+     *
+     * @return array<int, string>
+     */
+    public function walkFields(Node $node): array
+    {
+        return (self::$nodeFields[$node::class] ??= $this->classifyNodeFields(new ReflectionClass($node)))[1];
     }
 
     /**
      * @param \ReflectionClass<\MarkupCarve\Carve\Ast\Node> $class
      *
-     * @return array<int, string>
+     * @return array{array<int, string>, array<int, string>}
      */
     private function classifyNodeFields(ReflectionClass $class): array
     {
         $names = [];
+        $walked = [];
         $children = false;
         foreach ($class->getProperties(ReflectionProperty::IS_PUBLIC) as $property) {
-            if ($property->isStatic() || !$this->holdsNodes($property->getType())) {
+            if ($property->isStatic()) {
                 continue;
             }
+            $type = $property->getType();
+            if (!$this->holdsNodes($type)) {
+                if ($type instanceof ReflectionNamedType && $type->getName() === NodeSlots::class) {
+                    $walked[] = $property->getName();
+                }
+
+                continue;
+            }
+            $walked[] = $property->getName();
             if ($property->getName() === 'children') {
                 $children = true;
             } else {
@@ -93,7 +115,7 @@ trait NodeReadWrite
             $names[] = 'children';
         }
 
-        return $names;
+        return [$names, $walked];
     }
 
     private function holdsNodes(?ReflectionType $type): bool

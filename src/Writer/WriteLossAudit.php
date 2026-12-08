@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\DocumentData;
@@ -257,7 +259,20 @@ trait WriteLossAudit
     private function collect(array $nodes, State $w): void
     {
         foreach ($nodes as $node) {
-            if (!$node instanceof Node && !is_array($node)) {
+            if ($node instanceof Node) {
+                if ($node instanceof AbbreviationDef) {
+                    $w->abbreviations[$node->key] ??= $node->expansion;
+                } elseif ($node instanceof LinkReferenceDefinition) {
+                    $w->labels[$node->key] = true;
+                }
+                $children = $node->children ?? null;
+                if (is_array($children)) {
+                    $this->collect($children, $w);
+                }
+
+                continue;
+            }
+            if (!is_array($node)) {
                 continue;
             }
             $type = $this->nodeRead->kind($node);
@@ -292,6 +307,11 @@ trait WriteLossAudit
                 continue;
             }
             $here = $path . '/' . $at;
+            if ($node instanceof Node) {
+                $this->nodeFieldLosses($node, $here, $w);
+
+                continue;
+            }
             $type = $this->nodeRead->kind($node);
             if ($type === null) {
                 if (is_array($node)) {
@@ -318,6 +338,37 @@ trait WriteLossAudit
                 if (($value instanceof Node || is_array($value)) && !isset(self::UNWALKED_FIELDS[$field])) {
                     $this->fieldLosses([$field => $value], $here, $w);
                 }
+            }
+        }
+    }
+
+    /**
+     * `fieldLosses()` of one readonly node at `$here`.
+     */
+    private function nodeFieldLosses(Node $node, string $here, State $w): void
+    {
+        $type = $this->nodeRead->kind($node);
+        foreach (self::UNSPELLED_FIELDS[$type->value] ?? [] as $field) {
+            if (isset($node->{$field})) {
+                $w->lose($here, $type->value, $field);
+            }
+        }
+        $hostsDir = isset(Inline::NO_HOSTS[$type->value]) && (isset($node->attrs) || isset($node->lang));
+        if (isset($node->dir) && !$hostsDir) {
+            $w->lose($here, $type->value, 'dir');
+        }
+        foreach ($this->nodeRead->walkFields($node) as $field) {
+            if (isset(self::UNWALKED_FIELDS[$field])) {
+                continue;
+            }
+            $value = $node->{$field};
+            if ($value instanceof NodeSlots) {
+                $value = $value->items;
+            }
+            if ($value instanceof Node) {
+                $this->nodeFieldLosses($value, $here . '/' . $field, $w);
+            } elseif (is_array($value)) {
+                $this->fieldLosses($value, $here . '/' . $field, $w);
             }
         }
     }

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use Closure;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\TableCell;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
@@ -330,6 +331,9 @@ trait WriteCandidateAndSourceRules
      */
     private function nodeHasRoundRisk(Node|array $node, bool $pairedBefore, bool $bracketedBefore): bool
     {
+        if ($node instanceof Node) {
+            return $this->readonlyRoundRisk($node, $pairedBefore, $bracketedBefore);
+        }
         $children = $this->nodeRead->childList($node);
         $paired = 0;
         foreach ($children as $child) {
@@ -348,6 +352,36 @@ trait WriteCandidateAndSourceRules
         }
         foreach ($children as $child) {
             if ($this->nodeHasRoundRisk($child, $pairedHere, $bracketed)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * `nodeHasRoundRisk()` of a readonly node.
+     */
+    private function readonlyRoundRisk(Node $node, bool $pairedBefore, bool $bracketedBefore): bool
+    {
+        $children = $node->children ?? [];
+        $paired = 0;
+        foreach ($children as $child) {
+            if (in_array($child->type(), self::PAIRED_INLINES, true)) {
+                $paired++;
+                if ($paired >= 2) {
+                    break;
+                }
+            }
+        }
+        $pairedHere = $pairedBefore || $paired >= 2;
+        $type = $node->type();
+        $bracketed = $bracketedBefore || in_array($type, self::BRACKETED_INLINES, true);
+        if ($pairedHere && !$bracketed && $node instanceof ReadonlyText && strpbrk($node->value, '[`<{$:') !== false) {
+            return true;
+        }
+        foreach ($children as $child) {
+            if ($this->readonlyRoundRisk($child, $pairedHere, $bracketed)) {
                 return true;
             }
         }

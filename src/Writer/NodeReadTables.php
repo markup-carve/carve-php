@@ -24,7 +24,9 @@ trait NodeReadTables
      */
     public function header(Node|array|null $cell): bool
     {
-        return $this->bool($cell, 'header') === true;
+        $value = $cell instanceof Node ? $cell->header ?? null : $cell['header'] ?? null;
+
+        return $value === true;
     }
 
     /**
@@ -34,7 +36,9 @@ trait NodeReadTables
      */
     public function span(Node|array|null $cell): ?string
     {
-        return $this->string($cell, 'span');
+        $value = $cell instanceof Node ? $cell->span ?? null : $cell['span'] ?? null;
+
+        return is_string($value) ? $value : null;
     }
 
     /**
@@ -42,7 +46,9 @@ trait NodeReadTables
      */
     public function colspan(Node|array|null $cell): ?int
     {
-        return $this->int($cell, 'colspan');
+        $value = $cell instanceof Node ? $cell->colspan ?? null : $cell['colspan'] ?? null;
+
+        return is_int($value) ? $value : null;
     }
 
     /**
@@ -50,7 +56,9 @@ trait NodeReadTables
      */
     public function rowspan(Node|array|null $cell): ?int
     {
-        return $this->int($cell, 'rowspan');
+        $value = $cell instanceof Node ? $cell->rowspan ?? null : $cell['rowspan'] ?? null;
+
+        return is_int($value) ? $value : null;
     }
 
     /**
@@ -60,7 +68,9 @@ trait NodeReadTables
      */
     public function align(Node|array|null $node): ?string
     {
-        return $this->string($node, 'align');
+        $value = $node instanceof Node ? $node->align ?? null : $node['align'] ?? null;
+
+        return is_string($value) ? $value : null;
     }
 
     /**
@@ -70,7 +80,9 @@ trait NodeReadTables
      */
     public function valign(Node|array|null $node): ?string
     {
-        return $this->string($node, 'valign');
+        $value = $node instanceof Node ? $node->valign ?? null : $node['valign'] ?? null;
+
+        return is_string($value) ? $value : null;
     }
 
     /**
@@ -90,7 +102,9 @@ trait NodeReadTables
      */
     public function rowHeadColumns(Node|array|null $body): ?int
     {
-        return $this->int($body, 'rowHeadColumns');
+        $value = $body instanceof Node ? $body->rowHeadColumns ?? null : $body['rowHeadColumns'] ?? null;
+
+        return is_int($value) ? $value : null;
     }
 
     /**

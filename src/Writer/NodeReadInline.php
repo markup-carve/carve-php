@@ -27,7 +27,9 @@ trait NodeReadInline
      */
     public function str(Node|array|null $node, string $field): string
     {
-        return $this->string($node, $field) ?? '';
+        $value = $node instanceof Node ? $node->{$field} ?? null : $node[$field] ?? null;
+
+        return is_string($value) ? $value : '';
     }
 
     /**
