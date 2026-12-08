@@ -66,7 +66,7 @@ final class TypedTree
     private static array $classes = [];
 
     /**
-     * The fields each node class holds, `type` included.
+     * The fields each class holds, with the `type` of a node and the `kind` of a variant.
      *
      * @var array<class-string, array<string, true>>
      */
@@ -97,8 +97,9 @@ final class TypedTree
 
     /**
      * @param bool $readsJson Whether the values come from tree JSON, where a NUL reads as U+FFFD.
+     * @param bool $strict
      */
-    private function __construct(private readonly bool $readsJson = false)
+    private function __construct(private readonly bool $readsJson = false, private readonly bool $strict = false)
     {
     }
 
@@ -159,7 +160,7 @@ final class TypedTree
      */
     public static function consumeArray(array &$tree): Document
     {
-        $node = (new self(true))->taken($tree);
+        $node = (new self(true, true))->taken($tree);
         if (!$node instanceof Document) {
             throw new TreeError('tree root is not a document', '');
         }
@@ -303,7 +304,6 @@ final class TypedTree
         if (($value['type'] ?? null) instanceof NodeType) {
             $value['type'] = $value['type']->value;
         }
-        $this->checkFields($value);
         $node = $this->node($value);
         $value = [];
         // The pages the released arrays leave go back to the allocator for the readonly nodes.
@@ -312,28 +312,6 @@ final class TypedTree
         }
 
         return $node;
-    }
-
-    /**
-     * The schema allows a node no field its class does not hold; the constructors check the rest.
-     *
-     * @param array<array-key, DecodedValue> $value
-     *
-     * @throws \MarkupCarve\Carve\Json\TreeError
-     */
-    private function checkFields(array $value): void
-    {
-        $type = $value['type'] ?? null;
-        if (!is_string($type)) {
-            throw new TreeError('schema', '/type');
-        }
-        $class = self::$classes[$type] ??= $this->nodeClass($type);
-        $fields = self::$fields[$class] ??= array_fill_keys(array_column($this->plan($class), 0), true) + ['type' => true];
-        foreach ($value as $key => $_) {
-            if (!isset($fields[$key])) {
-                throw new TreeError('schema', '/' . $key);
-            }
-        }
     }
 
     /**
@@ -415,6 +393,9 @@ final class TypedTree
     private function construct(string $class, stdClass|array $value): object
     {
         $args = [];
+        if (is_array($value) && $this->strict) {
+            return $this->constructChecked($class, $value);
+        }
         if (is_array($value)) {
             foreach ($this->plan($class) as [$name, $types]) {
                 if (array_key_exists($name, $value)) {
@@ -430,6 +411,39 @@ final class TypedTree
                 $field = $value->{$name};
                 unset($value->{$name});
                 $args[$name] = $this->decode($types, $field, $class);
+            }
+        }
+
+        return new $class(...$args);
+    }
+
+    /**
+     * `construct()` of an array that only fields of `$class` may hold, as the schema allows; a refused field names its
+     * pointer below the value.
+     *
+     * @param class-string $class
+     * @param array<array-key, DecodedValue> $value
+     *
+     * @throws \MarkupCarve\Carve\Json\TreeError
+     */
+    private function constructChecked(string $class, array $value): object
+    {
+        $fields = self::$fields[$class] ??= array_fill_keys(array_column($this->plan($class), 0), true)
+            + ['type' => true, 'kind' => true];
+        foreach ($value as $key => $_) {
+            if (!isset($fields[$key])) {
+                throw new TreeError('schema', '/' . $key);
+            }
+        }
+        $args = [];
+        foreach ($this->plan($class) as [$name, $types]) {
+            if (!array_key_exists($name, $value)) {
+                continue;
+            }
+            try {
+                $args[$name] = $this->decode($types, $value[$name], $class);
+            } catch (TreeError $e) {
+                throw new TreeError($e->reason, '/' . $name . $e->pointer);
             }
         }
 

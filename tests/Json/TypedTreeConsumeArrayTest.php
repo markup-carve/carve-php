@@ -88,6 +88,19 @@ final class TypedTreeConsumeArrayTest extends TestCase
         TypedTree::consumeArray($tree);
     }
 
+    public function testAFieldAnAttributeRecordDoesNotHoldIsRefusedWithItsPointer(): void
+    {
+        $tree = [
+            'type' => 'document',
+            'astVersion' => AstVersion::CURRENT,
+            'children' => [['type' => 'paragraph', 'attrs' => ['id' => 'x', 'bogus' => 'y'], 'children' => []]],
+        ];
+
+        $this->expectException(TreeError::class);
+        $this->expectExceptionMessage('schema at /children/0/attrs/bogus');
+        TypedTree::consumeArray($tree);
+    }
+
     public function testAnImportWhoseHubAddsAFieldTheNodeDoesNotHoldIsRefused(): void
     {
         $finish = static function (array $children): array {
