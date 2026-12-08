@@ -696,7 +696,8 @@ trait WriteReferenceAndAttributeChecks
             }
         }
         $include = $this->nodeRead->is($node, NodeType::IncludeNode);
-        foreach ($this->nodeRead->fieldValues($node) as $slot => $value) {
+        $fields = $node instanceof Node ? $this->nodeRead->walkedFields($node) : $this->nodeRead->fieldValues($node);
+        foreach ($fields as $slot => $value) {
             $slot = (string)$slot;
             if (isset(self::UNSCANNED_FIELDS[$slot]) || ($include && $slot === 'children')) {
                 continue;

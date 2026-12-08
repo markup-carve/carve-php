@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Extension\Details;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\TestCase;
@@ -46,6 +48,24 @@ final class ReadonlySlotLossTest extends TestCase
         self::assertEquals($array->diagnostics, $typed->diagnostics);
         self::assertContains(
             '/children/0/slots/s/0/dir',
+            array_map(static fn (Diagnostic $diagnostic): string => $diagnostic->path, $typed->diagnostics),
+        );
+    }
+
+    public function testAttributeLineFeedInExtensionSlotMatchesArrayWriter(): void
+    {
+        $source = "::: details \"More\"\nHidden.\n:::\n";
+        $tree = json_decode(Engine::encodeTree(Engine::parse($source, ['extensions' => [Details::bundle()]])), true);
+        self::assertIsArray($tree);
+        $tree['children'][0]['slots']['body'][0]['attrs'] = ['keyValues' => [['k', "a\nb"]]];
+        $document = Carve::decodeTree((string)json_encode($tree));
+        $typed = Carve::writeWithDiagnostics($document);
+        $array = Writer::writeWithDiagnostics((new ReadonlyInput(kinds: true, nodeIds: false))->tree($document));
+
+        self::assertSame($array->source, $typed->source);
+        self::assertEquals($array->diagnostics, $typed->diagnostics);
+        self::assertContains(
+            '/children/0/slots/body/0/attrs/keyValues/0/1',
             array_map(static fn (Diagnostic $diagnostic): string => $diagnostic->path, $typed->diagnostics),
         );
     }
