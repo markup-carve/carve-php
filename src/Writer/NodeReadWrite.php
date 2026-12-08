@@ -83,6 +83,24 @@ trait NodeReadWrite
     }
 
     /**
+     * The fields of `walkFields()` the node holds a value in, with that value, in declaration order.
+     *
+     * @return array<string, DecodedValue>
+     */
+    public function walkedValues(Node $node): array
+    {
+        $values = [];
+        foreach ((self::$nodeFields[$node::class] ??= $this->classifyNodeFields(new ReflectionClass($node)))[1] as $name) {
+            $value = $node->{$name};
+            if ($value !== null) {
+                $values[$name] = $value;
+            }
+        }
+
+        return $values;
+    }
+
+    /**
      * @param \ReflectionClass<\MarkupCarve\Carve\Ast\Node> $class
      *
      * @return array{array<int, string>, array<int, string>}

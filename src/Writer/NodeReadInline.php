@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use BackedEnum;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node;
@@ -28,9 +27,7 @@ trait NodeReadInline
      */
     public function str(Node|array|null $node, string $field): string
     {
-        $value = $node instanceof Node ? $node->{$field} ?? null : $node[$field] ?? null;
-
-        return $value instanceof BackedEnum ? (string)$value->value : (is_string($value) ? $value : '');
+        return $this->stringOf($node instanceof Node ? $node->{$field} ?? null : $node[$field] ?? null) ?? '';
     }
 
     /**
@@ -109,27 +106,27 @@ trait NodeReadInline
         }
         $attrs = $node['attrs'] ?? null;
 
-        return is_array($attrs) && Inline::holds($attrs, $mark);
+        return is_array($attrs) && $this->textHolds($attrs, $mark);
     }
 
     /**
-     * `Inline::holds()` of a readonly node: whether one of its strings, at any depth, holds `$mark`. Only value objects
-     * are left out, as `(array)$node` iterated holds them.
+     * Whether one of the strings of a node, at any depth, holds `$mark`; an enum case holds its schema value. Value
+     * objects of a readonly node are left out.
      *
-     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
      * @param string $mark
      * @param string|null $skip A field of `$node` itself left out.
      */
-    public function textHolds(Node $node, string $mark, ?string $skip = null): bool
+    public function textHolds(Node|array $node, string $mark, ?string $skip = null): bool
     {
-        foreach ((array)$node as $key => $value) {
+        foreach ($node instanceof Node ? (array)$node : $node as $key => $value) {
             if ($key === $skip || $value === null) {
                 continue;
             }
-            $value = $value instanceof BackedEnum ? $value->value : $value;
             if (
                 is_string($value) ? str_contains($value, $mark)
-                : ($value instanceof Node ? $this->textHolds($value, $mark) : is_array($value) && $this->listHolds($value, $mark))
+                : ($value instanceof Node ? $this->textHolds($value, $mark)
+                : (is_array($value) ? $this->listHolds($value, $mark) : str_contains($this->stringOf($value) ?? '', $mark)))
             ) {
                 return true;
             }
@@ -145,10 +142,10 @@ trait NodeReadInline
     private function listHolds(array $list, string $mark): bool
     {
         foreach ($list as $item) {
-            $item = $item instanceof BackedEnum ? $item->value : $item;
             if (
                 is_string($item) ? str_contains($item, $mark)
-                : ($item instanceof Node ? $this->textHolds($item, $mark) : is_array($item) && $this->listHolds($item, $mark))
+                : ($item instanceof Node ? $this->textHolds($item, $mark)
+                : (is_array($item) ? $this->listHolds($item, $mark) : str_contains($this->stringOf($item) ?? '', $mark)))
             ) {
                 return true;
             }

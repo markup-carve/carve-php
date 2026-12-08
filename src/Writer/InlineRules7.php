@@ -52,7 +52,7 @@ trait InlineRules7
         bool &$capped = false,
     ): array {
         // No pair forms without an opening bracket.
-        if (!self::holds($nodes, '[')) {
+        if (!$this->read->textHolds($nodes, '[')) {
             return [];
         }
         $open = [];
@@ -106,7 +106,7 @@ trait InlineRules7
             }
             if (
                 !in_array($type, self::KINDS_TEXT_SOFT_BREAK_AND_3, true)
-                || $this->read->has($node, 'attrs') || self::holds($node, '}', 'children')
+                || $this->read->has($node, 'attrs') || $this->read->textHolds($node, '}', 'children')
                 || $this->mayWriteBrace($this->read->childList($node))
             ) {
                 return true;

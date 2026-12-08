@@ -581,7 +581,7 @@ trait InlineRules1
         // C2-I-114: a list whose nodes hold no dot of their own has no dot runs.
         $dotted = false;
         foreach ($traced ? [] : $nodes as $node) {
-            if (($node instanceof Node || is_array($node)) && self::holds($node, '.', 'children')) {
+            if (($node instanceof Node || is_array($node)) && $this->read->textHolds($node, '.', 'children')) {
                 $dotted = true;
 
                 break;

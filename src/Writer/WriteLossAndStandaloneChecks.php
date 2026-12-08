@@ -289,7 +289,7 @@ trait WriteLossAndStandaloneChecks
     {
         $children = array_values($this->nodeRead->childList($tree));
         $fields = $tree instanceof Node
-            ? array_filter((array)$tree, static fn ($value): bool => $value !== null) : $tree;
+            ? array_filter($this->nodeRead->fields($tree), static fn ($value): bool => $value !== null) : $tree;
         if (
             $parsed === null || $layout === null || $this->inGroups || $this->lossTarget !== null
             || array_diff(array_keys($fields), ['type', 'astVersion', 'children', 'srcByteLength', 'stages']) !== []

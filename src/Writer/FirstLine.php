@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Ast\NodeType;
  * C2-W-092: the first line of a paragraph that goes on is tested for every block opener, as a one-line paragraph is.
  * A line that ends in a hard break is tested with its backslash, which keeps it from being a row (C2-B-167).
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
  * @internal
  */
 final class FirstLine
@@ -142,7 +144,7 @@ final class FirstLine
             }
             if (
                 $type === NodeType::Comment || ($type !== NodeType::Text
-                && ($child instanceof Node || is_array($child)) && self::holdsLineBreak($child))
+                && ($child instanceof Node || is_array($child)) && self::holdsLineBreak($read, $child))
             ) {
                 return null;
             }
@@ -152,22 +154,20 @@ final class FirstLine
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
      *
      * @return bool
      */
-    private static function holdsLineBreak(Node|array $node): bool
+    private static function holdsLineBreak(NodeRead $read, Node|array $node): bool
     {
-        if ($node instanceof Node && ($node->type() === NodeType::SoftBreak || $node->type() === NodeType::HardBreak)) {
+        if ($read->isAny($node, [NodeType::SoftBreak, NodeType::HardBreak])) {
             return true;
         }
-        foreach ($node instanceof Node ? (array)$node : $node as $field => $value) {
-            if ($field === 'type' && ($value === NodeType::SoftBreak || $value === NodeType::HardBreak)) {
-                return true;
-            }
+        foreach ($read->fields($node) as $field => $value) {
             if (
                 is_string($value) ? $field !== 'type' && str_contains($value, "\n")
-                : ($value instanceof Node || is_array($value)) && self::holdsLineBreak($value)
+                : ($value instanceof Node || is_array($value)) && self::holdsLineBreak($read, $value)
             ) {
                 return true;
             }

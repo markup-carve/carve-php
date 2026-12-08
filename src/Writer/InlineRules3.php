@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use BackedEnum;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
@@ -430,36 +429,6 @@ trait InlineRules3
         });
 
         return $out;
-    }
-
-    /**
-     * Whether one of `strings()` of `$node` holds `$mark`, a single character, without building them.
-     *
-     * @param array<mixed> $node
-     * @param string $mark
-     * @param string|null $skip A field of `$node` itself left out.
-     *
-     * @return bool
-     */
-    public static function holds(Node|array $node, string $mark, ?string $skip = null): bool
-    {
-        if ($node instanceof Node) {
-            return (new NodeRead())->textHolds($node, $mark, $skip);
-        }
-        foreach ($node as $key => $value) {
-            if ($key === $skip) {
-                continue;
-            }
-            $value = $value instanceof BackedEnum ? $value->value : $value;
-            if (
-                is_string($value) ? str_contains($value, $mark)
-                : ($value instanceof Node || is_array($value)) && self::holds($value, $mark)
-            ) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**
