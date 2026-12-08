@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Diagnostics\Findings;
+use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Snippet\Placement;
 
 /**
  * The source range a render loss reports: the node's, narrowed to the dropped key or the denied URL.
@@ -14,15 +17,33 @@ use MarkupCarve\Carve\Ast\NodeType;
 final class RenderLossRange
 {
     /**
+     * The render losses of `$log`, each noted at its node; a loss on a node the snippet expansion placed is noted at the
+     * authored node it stands for (C2-A-173).
+     */
+    public function findings(RenderLog $log, ?string $source): Findings
+    {
+        $losses = new Findings();
+        $placement = new Placement();
+        foreach ($log->entries as $entry) {
+            $node = $entry['node'] === null ? null : $placement->standIn($entry['node']);
+            [$start, $end] = $this->of($source, $entry, $node);
+            $losses->add($entry['code'], $node, $entry['file'] ?? $node?->file, $start, $end, $entry['message']);
+        }
+
+        return $losses;
+    }
+
+    /**
      * @param string|null $source
-     * @param array{code: string, node: \MarkupCarve\Carve\Node|null, slots: array<string, string|int>} $entry
+     * @param array{code: string, slots: array<string, string|int>} $entry
+     * @param \MarkupCarve\Carve\Node|null $node The node the loss is located at.
      *
      * @return array{int, int}
      */
-    public function of(?string $source, array $entry): array
+    private function of(?string $source, array $entry, ?Node $node): array
     {
-        $node = $entry['node'];
-        if ($source === null || $node === null || $node->start < 0) {
+        // C2-N-063: a node of an included file is ranged in that file, by its own position, not by a search of the source.
+        if ($source === null || $node === null || $node->start < 0 || $node->file !== null) {
             return [-1, -1];
         }
         $start = $node->start;

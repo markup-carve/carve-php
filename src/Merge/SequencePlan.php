@@ -63,6 +63,91 @@ final class SequencePlan
     }
 
     /**
+     * @return array<int> Base indexes deleted opposite a move.
+     */
+    public function deletedMoves(): array
+    {
+        return array_values(array_unique([
+            ...$this->deletedMovesIn($this->oursMatches, $this->theirsMatches),
+            ...$this->deletedMovesIn($this->theirsMatches, $this->oursMatches),
+        ]));
+    }
+
+    public function ambiguousDeletedMove(int $index): bool
+    {
+        $gaps = isset($this->oursMatches[$index]) ? $this->theirsGaps : $this->oursGaps;
+
+        return ($gaps[$index] ?? []) !== [] || ($gaps[$index + 1] ?? []) !== [];
+    }
+
+    /**
+     * A deleted sibling participates in a move when it crosses another paired
+     * base sibling. Both sides of a swap count as moved candidates.
+     *
+     * @param array<int, int> $moving
+     * @param array<int, int> $deleting
+     *
+     * @return array<int>
+     */
+    private function deletedMovesIn(array $moving, array $deleting): array
+    {
+        $order = $this->orderOf($moving);
+        if ($this->monotone($order)) {
+            return [];
+        }
+        $forward = $this->increasingLengths($order);
+        $backward = $this->increasingLengths(array_map(static fn (int $value): int => -$value, array_reverse($order)));
+        $longest = max(0, ...$forward);
+        $count = count($order);
+        $inLongest = [];
+        $rankCounts = [];
+        foreach ($order as $at => $index) {
+            $inLongest[$at] = $forward[$at] + $backward[$count - $at - 1] - 1 === $longest;
+            if ($inLongest[$at]) {
+                $rankCounts[$forward[$at]] = ($rankCounts[$forward[$at]] ?? 0) + 1;
+            }
+        }
+        $result = [];
+        foreach ($order as $at => $index) {
+            $ambiguousRank = ($rankCounts[$forward[$at]] ?? 0) > 1;
+            if (!isset($deleting[$index]) && (!$inLongest[$at] || $ambiguousRank)) {
+                $result[] = $index;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Longest increasing subsequence ending at each position.
+     *
+     * @param array<int> $order
+     *
+     * @return array<int>
+     */
+    private function increasingLengths(array $order): array
+    {
+        $tails = [];
+        $lengths = [];
+        foreach ($order as $value) {
+            $low = 0;
+            $high = count($tails);
+            while ($low < $high) {
+                $mid = intdiv($low + $high, 2);
+                if ($tails[$mid] < $value) {
+                    $low = $mid + 1;
+                } else {
+                    $high = $mid;
+                }
+            }
+            $tails[$low] = $value;
+            $lengths[] = $low + 1;
+        }
+
+        return $lengths;
+    }
+
+    /**
      * Base gaps of insertions whose anchors the other side separates by a move (C2-T-064), ascending.
      *
      * @return array<int>

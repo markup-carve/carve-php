@@ -355,24 +355,11 @@ trait ParseOperations
         [$html, $log] = HtmlRenderer::renderWithLog($doc, $opts, $source, $facts, true, $shiftAbove, true);
         $entries = $findings->finish($findingsRoot);
         array_push($entries, ...$transformEntries);
-        $losses = new Findings();
-        $lossRange = new RenderLossRange();
-        foreach ($log->entries as $entry) {
-            [$start, $end] = $lossRange->of($source, $entry);
-            $losses->add(
-                $entry['code'],
-                $entry['node'],
-                $entry['file'] ?? $entry['node']?->file,
-                $start,
-                $end,
-                $entry['message'],
-            );
-        }
-        foreach ($losses->finish($doc) as $i => $loss) {
+        foreach ((new RenderLossRange())->findings($log, $source)->finish($doc) as $i => $loss) {
             $entry = $log->entries[$i];
             $severity = $opts->strictLosses ? Severity::Error : Severity::from($entry['severity']);
             $path = $entry['code'] === HeadingShift::CODE ? $shiftPath : $loss->path;
-            if ($source === null && $path !== null && $entry['field'] !== null) {
+            if ($path !== null && $entry['field'] !== null) {
                 $path .= '/' . str_replace(['~', '/'], ['~0', '~1'], $entry['field']);
             }
             $entries[] = new Diagnostic(

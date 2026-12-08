@@ -29,6 +29,13 @@ final class Finisher
     private const NODE_END = 0x110000;
 
     /**
+     * C2-I-040: the hosts whose glued attribute run takes an empty block.
+     *
+     * @var array<string, true>
+     */
+    private const EMPTY_BLOCK_HOSTS = ['span' => true, 'inline_extension' => true];
+
+    /**
      * The abbreviation nodes made so far; a parse that made none has no expansion to limit.
      */
     private string $t;
@@ -247,9 +254,9 @@ final class Finisher
             $attrs = $item[1];
             assert($attrs instanceof Attrs && is_int($item[2]) && is_int($item[3]));
             $last = count($out) - 1;
-            if ($last >= 0 && $out[$last][0] === Scanner::NODE && $out[$last][4] === true && $out[$last][3] === $item[2]) {
-                $host = $out[$last][1];
-                assert($host instanceof Node);
+            $host = $last >= 0 && $out[$last][0] === Scanner::NODE && $out[$last][4] === true && $out[$last][3] === $item[2]
+                ? $out[$last][1] : null;
+            if ($host instanceof Node && (($item[4] ?? false) !== true || isset(self::EMPTY_BLOCK_HOSTS[$host->type]))) {
                 $attrs->applyTo($host);
                 $host->end = $this->sc->c->src($item[3]);
                 $out[$last][3] = $item[3];

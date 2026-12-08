@@ -106,7 +106,7 @@ final class TypedMarkdownExport
     {
         $output = $this->write($doc);
 
-        return $output === null ? null : $this->run->losses->finish($this->doc, $output, $this->o);
+        return $output === null ? null : $this->run->losses->finish($this->doc, $output, $this->o, $doc);
     }
 
     private function write(Document $doc, bool $expanded = false): ?string

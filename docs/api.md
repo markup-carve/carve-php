@@ -76,6 +76,7 @@ Class. An engine with reusable, validated options: the calls of `Carve` (C2-T-00
 - `formatWithDiagnostics(string $source): WriteResult`
 - `lint(PreparedLint|string $source): array`: The lint diagnostics in source order.
 - `prepareLint(string $source): PreparedLint`
+- `smartTypographyTree(Document $document, string $locale = 'en'): Document`: C2-T-061 (staged): a fresh tree with literal Unicode punctuation in its prose text; `$document` is unchanged. The engine's `extensions` read the tree.
 - `importDocument(string $input, ?PhpImport $host = null): ImportResult`
 
 ### `MarkupCarve\Carve\Generated\Options`

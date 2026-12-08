@@ -35,10 +35,11 @@ final class LossFieldPathTest extends TestCase
         self::assertSame('Blanked a denied image source', $result->diagnostics[0]->message);
     }
 
-    public function testSourceLossStillNamesOwningNode(): void
+    public function testSourceLossNamesHrefField(): void
     {
+        // CC-3338 (carve#7791): a source render names the field too.
         $result = Carve::renderWithDiagnostics('[a](javascript:x)');
-        self::assertSame('/children/0/children/0', $result->diagnostics[0]->path);
+        self::assertSame('/children/0/children/0/href', $result->diagnostics[0]->path);
     }
 
     public function testGeneratedSocialDestinationHasNoField(): void

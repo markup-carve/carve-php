@@ -67,7 +67,7 @@ final class TypedRenderLosses
         foreach ($losses as $loss) {
             $node = $loss->at;
             $path = $node === null ? '' : ($paths[$node] ?? null);
-            if ($source === null && $path !== null && $loss->field !== null) {
+            if ($path !== null && $loss->field !== null) {
                 $path .= '/' . str_replace(['~', '/'], ['~0', '~1'], $loss->field);
             }
             [$start, $end] = $this->range($source, $loss);
@@ -100,7 +100,8 @@ final class TypedRenderLosses
         }
         $start = $pos->startOffset;
         $end = $pos->endOffset;
-        if ($source === null) {
+        // C2-N-063: a node of an included file is ranged in that file, by its own position, not by a search of the source.
+        if ($source === null || $pos->file !== null) {
             return [$start, $end];
         }
 

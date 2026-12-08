@@ -30,7 +30,8 @@ final class InlineSourceFacts
                 $limit = $feed === false ? $length : $feed;
             }
             $end = AttributeParser::read($source, $at, $limit, new Attrs());
-            if ($end < 0) {
+            // C2-I-040: an empty block is valid only in a span or extension run, so it stays a candidate.
+            if ($end < 0 || strspn($source, ' ', $at + 1, $end - $at - 2) === $end - $at - 2) {
                 return true;
             }
             $at = strpos($source, '{', $end);

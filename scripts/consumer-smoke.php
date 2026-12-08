@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveEngine;
 use MarkupCarve\Carve\CarveException;
 use MarkupCarve\Carve\Extension\Tabs;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
@@ -67,6 +68,9 @@ check(
 );
 Carve::validateTree($decoded);
 check(true, 'validateTree');
+$typed = (new CarveEngine())->smartTypographyTree(Carve::decodeTree('{"type":"document","astVersion":"3.0","children":[{"type":"paragraph",'
+    . '"children":[{"type":"text","value":"\\"a\\" -- b..."}]}]}'), 'de');
+check(Carve::write($typed) === "„a“ – b…\n", 'smartTypographyTree');
 $position = Carve::positionOf("\u{e4}\nb", 3);
 check($position->line === 2 && $position->column === 1, 'positionOf');
 $before = Carve::parse("a b\n");

@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Walk;
+use MarkupCarve\Carve\Snippet\Placement;
 use MarkupCarve\Carve\Writer\ExtensionSource;
 
 /**
@@ -110,14 +111,16 @@ final class Extensions
      */
     public static function copy(Node $node): Node
     {
-        $ids = [];
-        $origins = [];
-        $out = self::copyNode($node, $ids, $origins);
-        foreach ($origins as $copy) {
-            $origin = $copy->layout['snippetOriginScope'];
-            if (is_int($origin) && isset($ids[$origin])) {
-                $copy->layout['snippetOriginScope'] = $ids[$origin];
+        $copies = [];
+        $linked = [];
+        $out = self::copyNode($node, $copies, $linked);
+        $placement = new Placement();
+        foreach ($linked as $copy) {
+            $origin = $copy->layout['snippetOriginScope'] ?? null;
+            if (is_int($origin) && isset($copies[$origin])) {
+                $copy->layout['snippetOriginScope'] = spl_object_id($copies[$origin]);
             }
+            $placement->remap($copy, $copies);
         }
 
         return $out;
@@ -125,29 +128,29 @@ final class Extensions
 
     /**
      * @param \MarkupCarve\Carve\Node $node
-     * @param array<int, int> $ids
-     * @param array<\MarkupCarve\Carve\Node> $origins
+     * @param array<int, \MarkupCarve\Carve\Node> $copies The copy of each node, by the object id of the node.
+     * @param array<\MarkupCarve\Carve\Node> $linked The copies that link to another node of the tree.
      *
      * @return \MarkupCarve\Carve\Node
      */
-    private static function copyNode(Node $node, array &$ids, array &$origins): Node
+    private static function copyNode(Node $node, array &$copies, array &$linked): Node
     {
         $out = clone $node;
         // A caller may have edited `type` on the tree it hands in; the copy reads the kind of its current type.
         if ($out->kind?->value !== $out->type) {
             $out->kind = NodeType::tryFrom($out->type);
         }
-        $ids[spl_object_id($node)] = spl_object_id($out);
-        if (is_int($out->layout['snippetOriginScope'] ?? null)) {
-            $origins[] = $out;
+        $copies[spl_object_id($node)] = $out;
+        if (is_int($out->layout['snippetOriginScope'] ?? null) || (new Placement())->isLinked($out)) {
+            $linked[] = $out;
         }
         if ($node->children !== null) {
             foreach ($node->children as $i => $child) {
-                $out->children[$i] = self::copyNode($child, $ids, $origins);
+                $out->children[$i] = self::copyNode($child, $copies, $linked);
             }
         }
         foreach ($node->f as $key => $value) {
-            $out->f[$key] = self::copyValue($value, $ids, $origins);
+            $out->f[$key] = self::copyValue($value, $copies, $linked);
         }
 
         return $out;
@@ -176,11 +179,17 @@ final class Extensions
             }
         }
 
+        // A copy never shares its placement link with its original.
+        $ownLayout = $a->layout;
+        $otherLayout = $b->layout;
+        unset($ownLayout[Placement::REPLACES], $otherLayout[Placement::REPLACES]);
+
         // Not get_object_vars(): PHP keeps the property table it builds on every node it reads.
         return $a->start === $b->start && $a->end === $b->end && $a->ownStart === $b->ownStart
             && $a->lines === $b->lines && $a->file === $b->file && $a->includeChain === $b->includeChain
             && $a->noteDefinition === $b->noteDefinition && $a->linkDefinition === $b->linkDefinition
-            && $a->slotView === $b->slotView && $a->sourceName === $b->sourceName && $a->layout === $b->layout
+            && $a->slotView === $b->slotView && $a->sourceName === $b->sourceName
+            && $ownLayout === $otherLayout
             && $a->includeSources === $b->includeSources && $a->treePos === $b->treePos;
     }
 
@@ -229,22 +238,22 @@ final class Extensions
 
     /**
      * @param mixed $value
-     * @param array<int, int> $ids
-     * @param array<\MarkupCarve\Carve\Node> $origins
+     * @param array<int, \MarkupCarve\Carve\Node> $copies
+     * @param array<\MarkupCarve\Carve\Node> $linked
      *
      * @return mixed
      */
-    private static function copyValue(mixed $value, array &$ids, array &$origins): mixed
+    private static function copyValue(mixed $value, array &$copies, array &$linked): mixed
     {
         if ($value instanceof Node) {
-            return self::copyNode($value, $ids, $origins);
+            return self::copyNode($value, $copies, $linked);
         }
         if ($value instanceof Attrs) {
             return clone $value;
         }
         if (is_array($value)) {
             foreach ($value as $key => $item) {
-                $value[$key] = self::copyValue($item, $ids, $origins);
+                $value[$key] = self::copyValue($item, $copies, $linked);
             }
         }
 

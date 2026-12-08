@@ -154,6 +154,25 @@ final class MergePlanner
     }
 
     /**
+     * Records deletion against a moved sibling at its base index.
+     *
+     * @param \MarkupCarve\Carve\Merge\SequencePlan $plan
+     * @param array<int, Json> $base
+     * @param string $path
+     */
+    private function deletedMoveConflict(SequencePlan $plan, array $base, string $path): bool
+    {
+        $indexes = $plan->deletedMoves();
+        foreach ($indexes as $index) {
+            $reason = $plan->ambiguousDeletedMove($index)
+                ? ConflictReason::ConcurrentSequenceEdit : ConflictReason::DeleteEdit;
+            $this->conflict($this->json->pointer($path, $index), $reason, $base[$index]);
+        }
+
+        return $indexes !== [];
+    }
+
+    /**
      * @param array<array-key, Json> $base
      * @param array<array-key, Json> $ours
      * @param array<array-key, Json> $theirs
@@ -172,7 +191,9 @@ final class MergePlanner
             return $base;
         }
         $plan = new SequencePlan($this->json, $base, $ours, $theirs);
-        if ($this->sequenceConflict($plan, $path)) {
+        $deletedMoveConflict = $this->deletedMoveConflict($plan, $base, $path);
+        $sequenceConflict = $this->sequenceConflict($plan, $path);
+        if ($deletedMoveConflict || $sequenceConflict) {
             return $base;
         }
         if ($this->insertionCollision($path, $plan->oursGaps, $plan->theirsGaps)) {

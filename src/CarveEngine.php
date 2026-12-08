@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\TreeTypography;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Import\ImportResult;
+use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\WriteResult;
 
@@ -95,6 +98,22 @@ final readonly class CarveEngine
     public function prepareLint(string $source): PreparedLint
     {
         return Carve::prepareLint($source, $this->options);
+    }
+
+    /**
+     * C2-T-061 (staged): a fresh tree with literal Unicode punctuation in its prose text; `$document` is unchanged. The
+     * engine's `extensions` read the tree.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $document
+     * @param string $locale Matched as C2-X-075.
+     */
+    public function smartTypographyTree(Document $document, string $locale = 'en'): Document
+    {
+        $reader = Engine::readerOptions($this->options->extensions === [] ? [] : ['extensions' => $this->options->extensions]);
+        $copy = TreeReader::read(Carve::encodeTree($document), $reader);
+        (new TreeTypography($locale))->apply($copy);
+
+        return TreeReader::document(TreeEncoder::json($copy, null), $reader);
     }
 
     public function importDocument(string $input, ?PhpImport $host = null): ImportResult

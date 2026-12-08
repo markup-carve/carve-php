@@ -82,7 +82,7 @@ final class TypedExports
         } catch (UnsupportedNode) {
             return null;
         }
-        $result = $run->losses()->finish($run->document(), $output, $o);
+        $result = $run->losses()->finish($run->document(), $output, $o, $tree);
 
         return $colors ? $result : new ExportResult(Sgr::stripAnsi($result->output), $result->diagnostics, $result->suppressedDiagnostics);
     }

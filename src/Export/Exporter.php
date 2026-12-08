@@ -29,6 +29,7 @@ use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Facts;
 use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Snippet\Placement;
 
 /**
  * One run of an export (carve-js `src/export/common.ts`): the resolved copy of the tree, the losses, the derived-text
@@ -212,6 +213,7 @@ final class Exporter
         if ($this->losses !== []) {
             $paths = Findings::paths($this->document);
             foreach ($this->losses as [$code, $severity, $message, $node]) {
+                $node = $node === null ? null : (new Placement())->standIn($node);
                 $path = $node === null ? '' : ($paths[$node] ?? null);
                 $start = -1;
                 $end = -1;
