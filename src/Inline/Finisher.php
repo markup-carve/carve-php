@@ -123,15 +123,8 @@ final class Finisher
             assert($node instanceof Node);
             $closed = $this->active === null
                 ? null : $this->typedItem($node, $item[5] instanceof TokenList ? $item[5] : null, $this->active);
-            if ($closed !== null) {
-                $out[] = $closed;
-                $prev = self::NODE_END;
-                $k++;
-
-                continue;
-            }
-            $prev = $this->nodeItem($item, $node, $prev, $items, $k + 1, $after);
-            $out[] = $node;
+            $prev = $closed === null ? $this->nodeItem($item, $node, $prev, $items, $k + 1, $after) : self::NODE_END;
+            $out[] = $closed ?? $node;
             $k++;
         }
         $this->active = $outer;
