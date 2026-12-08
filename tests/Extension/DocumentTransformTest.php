@@ -22,7 +22,7 @@ final class DocumentTransformTest extends TestCase
     public static function clauseCases(): array
     {
         $path = dirname(__DIR__, 2) . '/spec/conformance/clause-cases.json';
-        $cases = json_decode((string)file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+        $cases = json_decode((string)file_get_contents($path), true, 4096, JSON_THROW_ON_ERROR);
         $wanted = ['CC-1221' => true, 'CC-1229' => true, 'CC-1230' => true];
         $out = [];
         foreach ($cases['cases'] ?? $cases as $case) {

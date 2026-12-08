@@ -49,12 +49,6 @@ parameters:
 			path: ../../src/Cli/Command.php
 
 		-
-			message: '#^Parameter \#1 \$catalog of static method MarkupCarve\\Carve\\Cli\\Command\:\:flagSources\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Cli/Command.php
-
-		-
 			message: '#^Parameter \#1 \$string of function strlen expects string, mixed given\.$#'
 			identifier: argument.type
 			count: 1
