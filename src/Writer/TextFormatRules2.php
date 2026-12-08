@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\SoftBreak as ReadonlySoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Inline\Chars;
@@ -363,9 +365,15 @@ trait TextFormatRules2
                 $run = [];
                 foreach ([...$list, null] as $at => $child) {
                     $child = $child instanceof Node || is_array($child) ? $child : null;
-                    $type = $read->kind($child);
                     $childPath = $path . '/' . $key . '/' . $at;
-                    $value = $type === NodeType::Text ? $read->string($child, 'value') : null;
+                    if ($child instanceof Node) {
+                        $type = $child instanceof ReadonlyText ? NodeType::Text
+                            : ($child instanceof ReadonlySoftBreak ? NodeType::SoftBreak : null);
+                        $value = $child instanceof ReadonlyText ? $child->value : null;
+                    } else {
+                        $type = $read->kind($child);
+                        $value = $type === NodeType::Text ? $read->string($child, 'value') : null;
+                    }
                     if ($value !== null) {
                         $run[] = self::spelledEntry($childPath, $value, $escapes[$childPath] ?? []);
 

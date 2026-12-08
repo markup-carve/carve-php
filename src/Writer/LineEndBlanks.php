@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
@@ -162,6 +164,9 @@ final class LineEndBlanks
      */
     private function node(Node|array $node, string $path, array $formats, array &$removed): Node|array|null
     {
+        if ($node instanceof ReadonlyText) {
+            return null;
+        }
         $type = $this->read->kind($node);
         if ($type === NodeType::Text) {
             return null;
@@ -173,7 +178,7 @@ final class LineEndBlanks
                 continue;
             }
             $slot = $path . '/' . $key;
-            if ($this->read->kind($value) !== null) {
+            if ($value instanceof Node || $this->read->kind($value) !== null) {
                 $changed = $this->node($value, $slot, $formats, $removed);
                 if ($changed !== null) {
                     $node = $this->read->with($node, [$key => $changed]);
@@ -275,11 +280,12 @@ final class LineEndBlanks
     private function kept(Node|array $text, Node|array|null $after, bool $atLineEnd): ?string
     {
         foreach (self::KEEPING_FIELDS as $field) {
-            if ($this->read->has($text, $field)) {
+            if ($text instanceof Node ? isset($text->{$field}) : isset($text[$field])) {
                 return null;
             }
         }
-        $endsLine = $after === null ? $atLineEnd : $this->read->is($after, NodeType::SoftBreak);
+        $endsLine = $after === null ? $atLineEnd
+            : ($after instanceof Node ? $after instanceof SoftBreak : $this->read->is($after, NodeType::SoftBreak));
         if (!$endsLine) {
             return null;
         }
@@ -310,7 +316,7 @@ final class LineEndBlanks
             $child = $nodes[$i];
             $after = $next;
             $next = $child;
-            if (!$this->read->is($child, NodeType::Text)) {
+            if ($child instanceof Node ? !$child instanceof ReadonlyText : !$this->read->is($child, NodeType::Text)) {
                 $changed = $this->node($child, $slot . '/' . $i, $formats, $removed);
                 if ($changed !== null) {
                     $nodes[$i] = $changed;

@@ -162,7 +162,9 @@ trait NodeReadBlocks
     public function hasId(Node|array|null $node): bool
     {
         if ($node instanceof Node) {
-            return $this->attributes($node)?->id !== null;
+            $attrs = $node->attrs ?? null;
+
+            return $attrs instanceof Attributes && $attrs->id !== null;
         }
         $attrs = $node['attrs'] ?? null;
 
@@ -259,7 +261,7 @@ trait NodeReadBlocks
 
     private function attributes(Node $node): ?Attributes
     {
-        $attrs = property_exists($node, 'attrs') ? $node->attrs : null;
+        $attrs = $node->attrs ?? null;
 
         return $attrs instanceof Attributes ? $attrs : null;
     }

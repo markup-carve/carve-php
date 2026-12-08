@@ -194,6 +194,9 @@ trait WriteGroupReadback
      */
     private function plain(Node|array $node): bool
     {
+        if ($node instanceof Node) {
+            return $this->readonlyPlain($node);
+        }
         $type = $this->nodeRead->kind($node);
         $hasId = $this->nodeRead->hasId($node);
         if (
@@ -205,6 +208,27 @@ trait WriteGroupReadback
         }
         foreach ($this->nodeRead->childList($node) as $child) {
             if (!$this->plain($child)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * `plain()` of a readonly node.
+     */
+    private function readonlyPlain(Node $node): bool
+    {
+        if (
+            !isset(self::PLAIN[$this->nodeRead->kind($node)->value]) || isset($node->caption)
+            || isset($node->longDescription) || (isset($node->key) && ($node->namespace ?? null) === 'footnote')
+            || $this->nodeRead->hasId($node)
+        ) {
+            return false;
+        }
+        foreach ($node->children ?? [] as $child) {
+            if (!$this->readonlyPlain($child)) {
                 return false;
             }
         }
