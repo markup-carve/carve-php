@@ -69,11 +69,10 @@ final class LinkCarriers
         if ($key === null && !$collapsed && !$shortcut) {
             return null;
         }
-        $fault = $this->referenceFault($node, $key, $collapsed);
+        $fault = $this->referenceFault($node, $key);
         if ($fault !== null || $key === null) {
-            if ($fault !== null) {
-                $this->context->ignoredCarrier($node, $fault[0], $fault[1]);
-            }
+            $attribute = $key !== null ? 'data-carve-ref' : ($collapsed ? 'data-carve-ref-collapsed' : 'data-carve-ref-shortcut');
+            $this->context->ignoredCarrier($node, $attribute, $fault ?? 'there is no reference key');
 
             return null;
         }
@@ -91,18 +90,16 @@ final class LinkCarriers
     }
 
     /**
-     * Why the reference carriers of an element are not read; null when they are well formed.
-     *
-     * @return array{string, string}|null
+     * Why the `data-carve-ref` key of an element is not read; null when it is well formed or absent.
      */
-    private function referenceFault(HtmlNode $node, ?string $key, bool $collapsed): ?array
+    private function referenceFault(HtmlNode $node, ?string $key): ?string
     {
         return match (true) {
-            $key === null => [$collapsed ? 'data-carve-ref-collapsed' : 'data-carve-ref-shortcut', 'there is no reference key'],
-            $key === '' || Chars::fold($key) !== $key => ['data-carve-ref', 'the key is not folded'],
-            count(self::linkForms($node)) > 1 => ['data-carve-ref', 'the link has one form'],
-            ReferenceKeys::unspelled($node, $key) => ['data-carve-ref', ReferenceKeys::UNSPELLABLE],
-            $this->definesNothing($node, $key) => ['data-carve-ref', 'a definition needs a destination'],
+            $key === null => null,
+            $key === '' || Chars::fold($key) !== $key => 'the key is not folded',
+            count(self::linkForms($node)) > 1 => 'the link has one form',
+            ReferenceKeys::unspelled($node, $key) => ReferenceKeys::UNSPELLABLE,
+            $this->definesNothing($node, $key) => 'a definition needs a destination',
             default => null,
         };
     }
