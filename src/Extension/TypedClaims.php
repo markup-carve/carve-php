@@ -41,9 +41,9 @@ use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
 use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
 use MarkupCarve\Carve\Ast\Value\InlineExtensionSource;
 use MarkupCarve\Carve\Ast\Value\Position;
-use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Resolve\TypedPlainText;
 use MarkupCarve\Carve\Writer\ExtensionSource;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Writer;
 use WeakMap;
 
@@ -424,8 +424,9 @@ final class TypedClaims
      */
     private function written(array $blocks): string
     {
-        $tree = json_decode(Carve::encodeTree(new Document(array_values($blocks), AstVersion::CURRENT)), true, 512, JSON_THROW_ON_ERROR);
-        $children = is_array($tree) ? $tree['children'] ?? [] : [];
+        // The writer reads no positions, which a render parse gives the nodes a claim is handed (`ClaimScope`).
+        $tree = (new ReadonlyInput(positions: false))->tree(new Document(array_values($blocks), AstVersion::CURRENT));
+        $children = $tree['children'] ?? [];
 
         return Writer::writeBlocks(is_array($children) ? $children : [], ['linkKeys' => $this->linkKeys]);
     }

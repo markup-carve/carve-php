@@ -114,13 +114,33 @@ final class TypedContentCollector
         $leaves = $this->leaves;
         $this->leaves = $item->leaves ?? $leaves;
         $from = count($out);
-        $closed = $this->visitBuilder($item, $out);
+        $closed = $item->claimable ? $this->visitClaimable($item, $out) : $this->visitBuilder($item, $out);
         if ($item->kind === Frame::FOOTNOTE) {
             $this->byFootnote[spl_object_id($item)] = array_slice($out, $from);
         }
         $this->leaves = $leaves;
 
         return $closed;
+    }
+
+    /**
+     * Content a claim transform may be handed closes with positions (`ClaimScope`).
+     *
+     * @param \MarkupCarve\Carve\Block\TypedFrameBuilder $item
+     * @param list<\MarkupCarve\Carve\Resolve\TypedContent> $out
+     */
+    private function visitClaimable(TypedFrameBuilder $item, array &$out): ?AstNode
+    {
+        $scope = $this->leaves->claimScope();
+        if ($scope === null) {
+            return $this->visitBuilder($item, $out);
+        }
+        $scope->depth++;
+        try {
+            return $this->visitBuilder($item, $out);
+        } finally {
+            $scope->depth--;
+        }
     }
 
     /**

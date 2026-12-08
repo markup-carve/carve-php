@@ -102,6 +102,11 @@ final class TypedFrameBuilder
     ];
 
     /**
+     * A node a claim transform may be handed (`ClaimScope`): its subtree closes with positions.
+     */
+    public bool $claimable = false;
+
+    /**
      * @param \MarkupCarve\Carve\Block\Frame $frame
      * @param bool $hardBreaks
      * @param bool $leaf A leaf whose node is made when the document closes, after its definitions are known.
@@ -206,6 +211,9 @@ final class TypedFrameBuilder
     public function toNode(TypedLeafFactory $enclosing): Node
     {
         $leaves = $this->leaves ?? $enclosing;
+        if ($this->claimable) {
+            return $this->claimedNode($leaves);
+        }
         $frame = $this->frame;
         if ($this->inline) {
             $node = $this->inlineNode($leaves);
@@ -226,6 +234,21 @@ final class TypedFrameBuilder
             ? $node : $leaves->withCaption($node, $this->caption, $frame, $this->hardBreaks);
 
         return $frame->handle;
+    }
+
+    private function claimedNode(TypedLeafFactory $leaves): Node
+    {
+        $this->claimable = false;
+        $scope = $leaves->claimScope();
+        if ($scope === null) {
+            return $this->toNode($leaves);
+        }
+        $scope->depth++;
+        try {
+            return $this->toNode($leaves);
+        } finally {
+            $scope->depth--;
+        }
     }
 
     /**

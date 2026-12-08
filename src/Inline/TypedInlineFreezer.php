@@ -46,6 +46,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Block\ClaimScope;
 use MarkupCarve\Carve\Block\TypedPositions;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Layout\LayoutFacts;
@@ -73,11 +74,17 @@ use MarkupCarve\Carve\Node;
  */
 final class TypedInlineFreezer
 {
+    /**
+     * Set in a parse that writes positions only inside claimable nodes; read inline, as this runs once per node.
+     */
+    private ?ClaimScope $scope;
+
     public function __construct(
         private ?TypedPositions $positions,
         private ?TypedFindings $findings = null,
         private ?LayoutFacts $layout = null,
     ) {
+        $this->scope = $positions?->scope;
     }
 
     /**
@@ -128,7 +135,8 @@ final class TypedInlineFreezer
             $f['value'],
             null,
             null,
-            $node->start < 0 ? null : $this->positions?->typedPosition($node->start, $node->end),
+            $node->start < 0 || $this->positions === null || $this->scope?->depth === 0
+                ? null : $this->positions->typedPosition($node->start, $node->end),
             null,
             null,
             null,
@@ -143,7 +151,8 @@ final class TypedInlineFreezer
     {
         /** @var TextFields $f */
         $f = $node->f;
-        $pos = $node->start < 0 ? null : $this->positions?->typedPosition($node->start, $node->end);
+        $pos = $node->start < 0 || $this->positions === null || $this->scope?->depth === 0
+            ? null : $this->positions->typedPosition($node->start, $node->end);
         if ($node->kind === NodeType::Text && !isset($f['attrs'])) {
             // Positional: named arguments that skip defaults take a slower call path, once per text node.
             return new Text($f['value'], null, null, $pos, null, null, null, $f['lang'] ?? null);
@@ -332,15 +341,32 @@ final class TypedInlineFreezer
             ),
             NodeType::SnippetUse => new SnippetUse($f['name'], $f['mode'], pos: $pos),
             NodeType::CaptionNumber => new CaptionNumber($f['n'] ?? null, attrs: $attrs, pos: $pos, lang: $lang),
-            NodeType::InlineExtension => new InlineExtension(
-                $this->freezeAll($node->children ?? []),
-                $f['name'],
-                attrs: $attrs,
-                pos: $pos,
-                lang: $lang,
-            ),
+            NodeType::InlineExtension => $this->extension($node, $f['name'], $attrs, $pos, $lang),
             default => throw new LogicException('Typed inline closure is not implemented for ' . $node->type),
         };
+    }
+
+    /**
+     * An extension a claim transform may be handed closes its subtree with positions (`ClaimScope`).
+     */
+    private function extension(Node $node, string $name, ?Attributes $attrs, ?Position $pos, ?string $lang): InlineExtension
+    {
+        $scope = $this->scope;
+        if ($scope === null || !$scope->claimsInline($name)) {
+            return new InlineExtension($this->freezeAll($node->children ?? []), $name, attrs: $attrs, pos: $pos, lang: $lang);
+        }
+        $scope->depth++;
+        try {
+            return new InlineExtension(
+                $this->freezeAll($node->children ?? []),
+                $name,
+                attrs: $attrs,
+                pos: $node->start < 0 ? null : $this->positions?->typedPosition($node->start, $node->end),
+                lang: $lang,
+            );
+        } finally {
+            $scope->depth--;
+        }
     }
 
     private function attrs(Attrs $attrs): ?Attributes
