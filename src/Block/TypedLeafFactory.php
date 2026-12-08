@@ -426,40 +426,6 @@ final class TypedLeafFactory
     }
 
     /**
-     * The node of a released container (`TypedFrameBuilder::close()`) with its closed children.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $head
-     * @param list<\MarkupCarve\Carve\Ast\Node> $children
-     *
-     * @throws \LogicException
-     */
-    public function withChildren(Node $head, array $children): Node
-    {
-        return match (true) {
-            $head instanceof ListNode, $head instanceof DefinitionList => $head->withChildren($children),
-            $head instanceof ListItem, $head instanceof BlockQuote, $head instanceof DefinitionDescription
-                => $head->withChildren($this->blockChildren($children)),
-            default => throw new LogicException('Only released containers take their children later'),
-        };
-    }
-
-    /**
-     * The node of a released inline block with its closed content.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $head
-     * @param list<\MarkupCarve\Carve\Ast\InlineContent> $children
-     *
-     * @throws \LogicException
-     */
-    public function withInline(Node $head, array $children): Paragraph|DefinitionTerm
-    {
-        return match (true) {
-            $head instanceof Paragraph, $head instanceof DefinitionTerm => $head->withChildren($children),
-            default => throw new LogicException('Only released paragraphs and terms take their content later'),
-        };
-    }
-
-    /**
      * @param \MarkupCarve\Carve\Block\Frame $frame
      * @param list<\MarkupCarve\Carve\Ast\Node> $children
      *
@@ -509,8 +475,7 @@ final class TypedLeafFactory
      */
     private function quote(Frame $frame, array $children): BlockQuote
     {
-        // C2-L-017
-        $this->fact(NodeType::BlockQuote, $frame->start, $frame->end, ['fenced' => false]);
+        $this->quoteFact($frame);
 
         return new BlockQuote(
             children: $this->blockChildren($children),
@@ -623,6 +588,31 @@ final class TypedLeafFactory
      */
     private function listNode(Frame $frame, array $children): ListNode
     {
+        return new ListNode(
+            children: $children,
+            marker: $this->listMarker($frame),
+            spacing: $frame->loose ? 'loose' : 'tight',
+            attrs: $this->attributes($frame),
+            pos: $this->position($frame),
+            lang: $frame->attrs?->lang,
+        );
+    }
+
+    /**
+     * C2-L-017: the layout fact of a quote, recorded when it closes.
+     */
+    public function quoteFact(Frame $frame): void
+    {
+        $this->fact(NodeType::BlockQuote, $frame->start, $frame->end, ['fenced' => false]);
+    }
+
+    /**
+     * A list's marker; a `start` attribute it takes as its value leaves the attributes. Read before them.
+     *
+     * @throws \LogicException
+     */
+    public function listMarker(Frame $frame): ListNodeMarkerOrdered|ListNodeMarkerBullet
+    {
         $marker = $frame->marker;
         if ($marker === null) {
             throw new LogicException('List marker is missing');
@@ -640,18 +630,10 @@ final class TypedLeafFactory
             // C2-L-016: the form of the first marker.
             $this->fact(NodeType::ListNode, $frame->start, $frame->end, ['bare' => $marker->value < 0]);
         }
-        $typed = $marker->ordered
+
+        return $marker->ordered
             ? new ListNodeMarkerOrdered('ordered', $marker->style, $marker->delimiter, $value === 1 ? null : $value)
             : new ListNodeMarkerBullet('bullet', $marker->char);
-
-        return new ListNode(
-            children: $children,
-            marker: $typed,
-            spacing: $frame->loose ? 'loose' : 'tight',
-            attrs: $this->attributes($frame),
-            pos: $this->position($frame),
-            lang: $frame->attrs?->lang,
-        );
     }
 
     /**
@@ -726,7 +708,7 @@ final class TypedLeafFactory
         );
     }
 
-    private function attributes(Frame $frame): ?Attributes
+    public function attributes(Frame $frame): ?Attributes
     {
         return $frame->attrs?->finishTyped();
     }
@@ -758,7 +740,7 @@ final class TypedLeafFactory
         return $this->positions?->scope;
     }
 
-    private function position(Frame $frame): ?Position
+    public function position(Frame $frame): ?Position
     {
         return $this->positions === null || $this->positions->scope?->depth === 0
             ? null : $this->positions->typedPosition($frame->start, $frame->end);

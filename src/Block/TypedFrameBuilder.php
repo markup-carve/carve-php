@@ -5,9 +5,21 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Block;
 
 use LogicException;
+use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
+use MarkupCarve\Carve\Ast\Generated\DefinitionList;
+use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\ListItem;
+use MarkupCarve\Carve\Ast\Generated\ListNode;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\ListItemTask;
+use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
+use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
+use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Include\TypedExpansion;
 
 /**
@@ -63,9 +75,21 @@ final class TypedFrameBuilder
     private ?Frame $frame;
 
     /**
-     * The node of a released block without its children, made when the block closed.
+     * Whether the block closed without needing its frame again: its node is made from the facts below.
      */
-    private ?Node $head = null;
+    private bool $released = false;
+
+    private ?Attributes $releasedAttrs = null;
+
+    private ?Position $releasedPos = null;
+
+    private ?string $releasedLang = null;
+
+    private ListNodeMarkerOrdered|ListNodeMarkerBullet|null $releasedMarker = null;
+
+    private ?ListItemTask $releasedTask = null;
+
+    private bool $releasedLoose = false;
 
     /**
      * The spans of a released block's inline content.
@@ -152,15 +176,18 @@ final class TypedFrameBuilder
         return $this->frame->spans ?? $this->spans;
     }
 
-    public function head(): ?Node
-    {
-        return $this->head;
-    }
-
     public function nodeType(): ?NodeType
     {
-        if ($this->head !== null) {
-            return $this->head->type();
+        if ($this->released) {
+            return match ($this->kind) {
+                Frame::TERM => NodeType::DefinitionTerm,
+                Frame::LIST => NodeType::ListNode,
+                Frame::ITEM => NodeType::ListItem,
+                Frame::DESC => NodeType::DefinitionDescription,
+                Frame::DLIST => NodeType::DefinitionList,
+                Frame::QUOTE => NodeType::BlockQuote,
+                default => NodeType::Paragraph,
+            };
         }
 
         return match ($this->kind) {
@@ -173,7 +200,8 @@ final class TypedFrameBuilder
     }
 
     /**
-     * A closed block makes its head now and lets the parser frame go, unless findings, ids or a role read it later.
+     * A closed block keeps the facts of its node and lets the parser frame go, unless findings, ids or a role read it
+     * later. The node itself is made once, with its children, in `toNode()`.
      */
     public function close(TypedLeafFactory $leaves): void
     {
@@ -185,12 +213,22 @@ final class TypedFrameBuilder
         ) {
             return;
         }
-        if ($this->inline) {
-            $this->head = $leaves->inlineParent($frame, []);
-            $this->spans = $frame->spans;
-        } else {
-            $this->head = $leaves->container($frame, []);
+        if ($frame->kind === Frame::LIST) {
+            // Before the attributes: a `start` the marker takes leaves them.
+            $this->releasedMarker = $leaves->listMarker($frame);
+            $this->releasedLoose = $frame->loose;
+        } elseif ($frame->kind === Frame::ITEM && $frame->task !== null) {
+            $this->releasedTask = new ListItemTask($frame->task);
+        } elseif ($frame->kind === Frame::QUOTE) {
+            $leaves->quoteFact($frame);
         }
+        $this->releasedAttrs = $leaves->attributes($frame);
+        $this->releasedPos = $leaves->position($frame);
+        $this->releasedLang = $frame->attrs?->lang;
+        if ($this->inline) {
+            $this->spans = $frame->spans;
+        }
+        $this->released = true;
         $this->frame = null;
     }
 
@@ -200,7 +238,7 @@ final class TypedFrameBuilder
     public function retain(Frame $frame): void
     {
         $this->frame = $frame;
-        $this->head = null;
+        $this->released = false;
     }
 
     /**
@@ -224,8 +262,7 @@ final class TypedFrameBuilder
             }
         } else {
             $children = $this->closeChildren($leaves);
-            $node = $this->head === null
-                ? $leaves->container($this->frame(), $children) : $leaves->withChildren($this->head, $children);
+            $node = $this->released ? $this->releasedContainer($leaves, $children) : $leaves->container($this->frame(), $children);
         }
         if ($frame === null) {
             return $node;
@@ -293,9 +330,57 @@ final class TypedFrameBuilder
             $this->paired = null;
         }
 
-        return $this->head === null
-            ? $leaves->inlineParent($this->frame(), $children, $this->generatedId)
-            : $leaves->withInline($this->head, $children);
+        return $this->released
+            ? $this->releasedInline($children) : $leaves->inlineParent($this->frame(), $children, $this->generatedId);
+    }
+
+    /**
+     * Positional arguments: this runs once per released block.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\InlineContent> $children
+     */
+    private function releasedInline(array $children): Paragraph|DefinitionTerm
+    {
+        $attrs = $this->releasedAttrs;
+        $pos = $this->releasedPos;
+        $lang = $this->releasedLang;
+
+        return $this->kind === Frame::TERM
+            ? new DefinitionTerm($children, $attrs, null, $pos, null, null, null, $lang)
+            : new Paragraph($children, null, $attrs, null, $pos, null, null, null, $lang);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Block\TypedLeafFactory $leaves
+     * @param list<\MarkupCarve\Carve\Ast\Node> $children
+     *
+     * @throws \LogicException
+     */
+    private function releasedContainer(TypedLeafFactory $leaves, array $children): Node
+    {
+        $attrs = $this->releasedAttrs;
+        $pos = $this->releasedPos;
+        $lang = $this->releasedLang;
+
+        return match ($this->kind) {
+            Frame::LIST => new ListNode(
+                $children,
+                $this->releasedMarker ?? throw new LogicException('List marker is missing'),
+                $this->releasedLoose ? 'loose' : 'tight',
+                $attrs,
+                null,
+                $pos,
+                null,
+                null,
+                null,
+                $lang,
+            ),
+            Frame::ITEM => new ListItem($leaves->blockChildren($children), $this->releasedTask, $attrs, null, $pos, null, null, null, $lang),
+            Frame::QUOTE => new BlockQuote($leaves->blockChildren($children), null, $attrs, null, $pos, null, null, null, $lang),
+            Frame::DESC => new DefinitionDescription($leaves->blockChildren($children), $attrs, null, $pos, null, null, null, $lang),
+            Frame::DLIST => new DefinitionList($children, $attrs, null, $pos, null, null, null, $lang),
+            default => throw new LogicException('Only released containers take their children later'),
+        };
     }
 
     public function append(Node|self $child, int $start): void
