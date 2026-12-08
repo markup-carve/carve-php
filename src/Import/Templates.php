@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 
 /**
  * C2-H-187: the abbreviation template of a render holds the Carve source of a run of definitions.
@@ -74,7 +77,7 @@ final class Templates
      */
     private static function read(HtmlNode $node, ImportContext $context, string $carrier): ?array
     {
-        $type = $carrier === 'data-carve-snippets' ? 'snippet_definition' : 'abbreviation_def';
+        $type = $carrier === 'data-carve-snippets' ? SnippetDefinition::class : AbbreviationDef::class;
         $text = '';
         foreach ($node->content ?? [] as $child) {
             if (!$child->isText()) {
@@ -84,15 +87,15 @@ final class Templates
             }
             $text .= $child->name;
         }
-        $tree = json_decode(Engine::toJson($text), true, 4096, JSON_THROW_ON_ERROR);
+        $input = new ReadonlyInput(positions: false);
         $out = [];
-        foreach (J::nodes(is_array($tree) ? $tree : []) as $child) {
-            if ($child['type'] !== $type) {
+        foreach (Carve::parse($text, positions: false)->children as $child) {
+            if (!$child instanceof $type) {
                 $out = [];
 
                 break;
             }
-            $out[] = self::withoutPositions($child);
+            $out[] = $input->subtree($child);
         }
         if ($out === []) {
             $context->ignoredCarrier($node, $carrier, 'the template holds more than definitions');
@@ -104,22 +107,5 @@ final class Templates
         }
 
         return $out;
-    }
-
-    /**
-     * @param array<mixed> $node
-     *
-     * @return array<mixed>
-     */
-    public static function withoutPositions(array $node): array
-    {
-        unset($node['pos'], $node['segments']);
-        foreach ($node as $key => $value) {
-            if (is_array($value)) {
-                $node[$key] = self::withoutPositions($value);
-            }
-        }
-
-        return $node;
     }
 }

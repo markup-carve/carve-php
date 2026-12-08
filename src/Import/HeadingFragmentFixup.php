@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Ast\AstVersion;
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
+use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Resolve\Slug;
 
 /**
@@ -34,7 +36,8 @@ final class HeadingFragmentFixup
             $rewrite = new HeadingFragmentRewrite([$simple => true], [self::lower($simple) => $simple]);
         } else {
             $document = ['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $children];
-            [$ids, $aliases] = HeadingTargets::fromHtml(Engine::render($document, ['rawHtml' => true]));
+            $read = $document;
+            [$ids, $aliases] = HeadingTargets::fromHtml(Carve::render(TypedTree::consumeArray($read), new Options(rawHtml: true)));
             // carve-js resolves the tree for this check, which leaves each heading's `generatedId` on the imported tree.
             $tree = json_encode($document, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
             $rewrite = new HeadingFragmentRewrite($ids, $aliases, $tree === false ? null : $tree);

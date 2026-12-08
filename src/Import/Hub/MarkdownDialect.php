@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Import\HtmlNode;
 use MarkupCarve\Carve\Import\HtmlParser;
 use MarkupCarve\Carve\Import\Notes;
@@ -71,7 +72,7 @@ final class MarkdownDialect
             self::$attributeCache = [];
         }
         try {
-            $root = HtmlParser::parse(Engine::render('[x]' . $payload));
+            $root = HtmlParser::parse(Carve::render('[x]' . $payload));
         } catch (Throwable) {
             return self::$attributeCache[$payload] = null;
         }
@@ -297,9 +298,9 @@ final class MarkdownDialect
             self::$divCache = [];
         }
 
-        return self::$divCache[$line] = Engine::render(
+        return self::$divCache[$line] = Carve::render(
             $line . "\n" . self::BODY . "\n" . str_repeat(':', $size) . "\n",
-            ['roundtrip' => true],
+            new Options(roundtrip: true),
         );
     }
 

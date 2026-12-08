@@ -18,7 +18,7 @@ final class GfmAdmonitionFrame
 
     /**
      * @param array{payload: string, width: int, closer: bool} $marker
-     * @param array{element: \MarkupCarve\Carve\Import\HtmlNode, fields: array<string, mixed>} $template
+     * @param array{element: \MarkupCarve\Carve\Import\HtmlNode, fields: \MarkupCarve\Carve\Ast\Generated\Admonition} $template
      */
     public function __construct(public array $marker, public array $template)
     {
