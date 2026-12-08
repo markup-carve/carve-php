@@ -154,6 +154,8 @@ final class DjotBlockParser extends BlockParser
 
     private DjotAttributeLines $attributeLines;
 
+    private DjotListParser $djotLists;
+
     public function __construct()
     {
         parent::__construct();
@@ -162,8 +164,8 @@ final class DjotBlockParser extends BlockParser
         $this->tableParser = new DjotTableParser();
         // The library's own test for a line that ends a list instead of continuing its paragraph.
         $this->opensBlock = Closure::bind(fn (string $line): bool => $this->opensBlock($line), $this, BlockParser::class);
-        $this->listParser = new DjotListParser($this->opensBlock);
-        $this->attributeLines = new DjotAttributeLines($this->listParser, $this->opensBlock);
+        $this->listParser = $this->djotLists = new DjotListParser($this->opensBlock);
+        $this->attributeLines = new DjotAttributeLines($this->djotLists, $this->opensBlock);
         $this->labels = new WeakMap();
         $this->ownClasses = new WeakMap();
         $this->notes = new WeakMap();
@@ -649,7 +651,12 @@ final class DjotBlockParser extends BlockParser
             $lines[$start] = $opener;
         }
         $marker = $this->listParser->parseListItemMarker(ltrim($lines[$start], " \t"));
-        $end = $marker === null ? null : $this->listEnd($lines, $start, $marker);
+        $breaks = [];
+        $end = $marker === null ? null : $this->listEnd($lines, $start, $marker, $breaks);
+        if ($breaks !== []) {
+            $lines = array_replace($lines, $breaks);
+            $marker = $this->listParser->parseListItemMarker(ltrim($lines[$start], " \t"));
+        }
         $region = $marker !== null
             ? $this->attributeLines->region($lines, $start, $end ?? count($lines), $marker)
             : null;
@@ -843,14 +850,20 @@ final class DjotBlockParser extends BlockParser
 
     /**
      * The line that opens such an attribute block below the list at `$start`, looked for until the list has ended.
+     * Collects the item lines whose content is a thematic break, rewritten so the library does not read a sublist.
+     * djot.js keeps a list at its first item's column, so after a less indented item the list still ends at a line
+     * back at that column; the library measures from the less indented item and would keep the line.
      *
      * @param array<string> $lines
      * @param int $start
-     * @param array<string, mixed> $marker
+     * @param array{content: string} $marker
+     * @param array<int, string> $breaks
      */
-    private function listEnd(array $lines, int $start, array $marker): ?int
+    private function listEnd(array $lines, int $start, array $marker, array &$breaks): ?int
     {
         $base = IndentationHelper::getLeadingSpaces($lines[$start]);
+        $this->djotLists->collectBreakItem($lines, $start, $marker, $breaks);
+        $low = $base;
         $blank = false;
         $count = count($lines);
         for ($i = $start + 1; $i < $count; $i++) {
@@ -871,7 +884,13 @@ final class DjotBlockParser extends BlockParser
             }
             $item = $this->listParser->parseListItemMarker($text);
             if ($item !== null ? !$this->listParser->itemMatchesList($marker, $item) : $blank || ($this->opensBlock)($text)) {
-                return null;
+                return $indent > $low ? $i : null;
+            }
+            if ($item !== null) {
+                $low = $indent < $low ? $indent : $low;
+                if (str_contains('-*', $item['content'][0] ?? '_')) {
+                    $this->djotLists->collectBreakItem($lines, $i, $item, $breaks);
+                }
             }
             $blank = false;
         }
