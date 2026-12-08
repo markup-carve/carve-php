@@ -46,6 +46,7 @@ use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Html\Escape;
+use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Snippet\Expander;
 use MarkupCarve\Carve\Snippet\Syntax;
 
@@ -123,6 +124,11 @@ final class TypedSnippets
      */
     public bool $expanded = false;
 
+    /**
+     * The unresolved uses were reported up front, so admitted() writes them as their spelling.
+     */
+    private bool $reportedUnresolved = false;
+
     public function __construct(
         private readonly Document $doc,
         private readonly TypedHtmlRenderer $r,
@@ -152,6 +158,59 @@ final class TypedSnippets
         }
         $this->register($this->doc->children);
         $this->readProse();
+    }
+
+    /**
+     * C2-N-093: when losses are reported and no use expands, each unresolved use is reported before the render's own
+     * losses, in document order, as the engine's expansion stage reports it. A use that expands keeps the engine path,
+     * whose expansion order and copies decide the order of its findings. A tree this walk cannot read is left to the
+     * render, which meets its uses as before.
+     */
+    public function reportUnresolved(RenderLog $log): void
+    {
+        if (!$this->strict || !$log->tracking) {
+            return;
+        }
+        $uses = [];
+        try {
+            $this->registered();
+            $this->uses($this->doc->children, $uses);
+        } catch (UnsupportedNode) {
+            $this->registered = false;
+            $this->proseRead = false;
+            $this->retitled = false;
+            $this->registry = [];
+            $this->topUses = [];
+            $this->proseUses = [];
+
+            return;
+        }
+        foreach ($uses as $use) {
+            if (isset($this->registry[$use->name])) {
+                return;
+            }
+        }
+        foreach ($uses as $use) {
+            $log->loss('snippet-unresolved', 'warning', ['name' => $use->name, 'limit' => Expander::DEPTH], $use->pos?->file, at: $use);
+        }
+        $this->reportedUnresolved = true;
+    }
+
+    /**
+     * The snippet uses outside the definitions, in document order.
+     *
+     * @param array<object> $nodes
+     * @param list<\MarkupCarve\Carve\Ast\Generated\SnippetUse> $uses
+     */
+    private function uses(array $nodes, array &$uses): void
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof SnippetUse) {
+                $uses[] = $node;
+            } elseif (!$node instanceof SnippetDefinition) {
+                $this->uses($this->childrenOf($node)[1], $uses);
+            }
+        }
     }
 
     /**
@@ -371,7 +430,7 @@ final class TypedSnippets
         $def = $this->registry[$use->name] ?? null;
         if ($def === null || isset($this->stack[spl_object_id($def)]) || count($this->stack) + 1 > Expander::DEPTH) {
             // C2-N-093: unresolved, a cycle or past the depth limit, each reported.
-            if ($this->strict) {
+            if ($this->strict && !($def === null && $this->reportedUnresolved)) {
                 throw new UnsupportedNode();
             }
 

@@ -350,6 +350,9 @@ final class TypedHtmlRenderer
         $this->useProfile($doc);
         $this->inline->extensionRenderer?->admit($doc);
         $this->inline->snippets = new TypedSnippets($doc, $this, $this->inline, $this->strict);
+        if ($this->snippetDefinitions) {
+            $this->inline->snippets->reportUnresolved($this->log);
+        }
         $this->inline->plain->useText = $this->inline->snippets->text(...);
         if ($this->resolution->changed()) {
             $this->headingIds->resolvedBy($this->resolution);
