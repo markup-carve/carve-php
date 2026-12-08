@@ -239,14 +239,14 @@ trait NodeReadWrite
     }
 
     /**
-     * `TreeEquality::equal()` of two nodes of the same form.
+     * `TreeEquality::equal()` of two nodes of the same form; a readonly node is read without its ids (C2-A-228).
      *
      * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $a
      * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $b
      */
     public function equal(Node|array $a, Node|array $b): bool
     {
-        $arrays = new ReadonlyInput(kinds: true);
+        $arrays = new ReadonlyInput(kinds: true, nodeIds: false);
 
         return TreeEquality::equal(
             $a instanceof Node ? $arrays->subtree($a) : $a,
