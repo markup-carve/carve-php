@@ -29,14 +29,14 @@ final class DjotNestedItemOwnership
      */
     public static function restore(ListBlock $list, array $lines, int $start, int $consumed, ListParser $markers): void
     {
-        $base = DjotIndent::width($lines[$start]);
+        $base = strspn($lines[$start], " \t");
         $first = $markers->parseListItemMarker(ltrim($lines[$start], " \t"));
         if ($first === null) {
             return;
         }
         $starts = [$start];
         for ($i = $start + 1; $i < $start + $consumed; $i++) {
-            if (DjotIndent::width($lines[$i]) !== $base) {
+            if (strspn($lines[$i], " \t") !== $base) {
                 continue;
             }
             $marker = $markers->parseListItemMarker(ltrim($lines[$i], " \t"));
@@ -80,7 +80,7 @@ final class DjotNestedItemOwnership
      */
     private static function parentColumnAfterFence(array $lines, int $start, int $end, array $marker, ListParser $markers): array
     {
-        $column = DjotIndent::width($lines[$start])
+        $column = strspn($lines[$start], " \t")
             + strlen(ltrim($lines[$start], " \t")) - strlen($marker['content']);
         $fences = new FencedBlockParser();
         $open = null;
@@ -101,11 +101,11 @@ final class DjotNestedItemOwnership
                 continue;
             }
             $lineMarker = $markers->parseListItemMarker($text);
-            if (DjotIndent::width($line) === $column && $lineMarker !== null) {
+            if (strspn($line, " \t") === $column && $lineMarker !== null) {
                 $innerIndex += $seenInner ? 1 : 0;
                 $seenInner = true;
             }
-            if ($closed && trim($line) !== '' && DjotIndent::width($line) === $column) {
+            if ($closed && trim($line) !== '' && strspn($line, " \t") === $column) {
                 if ($lineMarker === null) {
                     $candidates[$innerIndex] = $innerIndex;
                 }
