@@ -5050,7 +5050,7 @@
             "formatSourcePatch(string $source): MarkupCarve\\Carve\\SourcePatch\\SourcePatchResult",
             "formatWithDiagnostics(string $source): MarkupCarve\\Carve\\Writer\\WriteResult",
             "importDocument(string $input, ?MarkupCarve\\Carve\\Generated\\Option\\PhpImport $host = NULL): MarkupCarve\\Carve\\Import\\ImportResult",
-            "includeDependencies(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input): array",
+            "includeDependencies(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, bool $ranges = false): array",
             "lint(MarkupCarve\\Carve\\PreparedLint|string $source): array",
             "mergeTree(MarkupCarve\\Carve\\Ast\\Generated\\Document $base, MarkupCarve\\Carve\\Ast\\Generated\\Document $ours, MarkupCarve\\Carve\\Ast\\Generated\\Document $theirs): MarkupCarve\\Carve\\Merge\\MergeResult",
             "parse(string $source, bool $positions = true): MarkupCarve\\Carve\\Ast\\Generated\\Document",

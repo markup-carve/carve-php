@@ -173,11 +173,11 @@ final readonly class CarveEngine
     }
 
     /**
-     * @return array<array{path: string, from: string|null, file: string|null, read: bool}>
+     * @return array<\MarkupCarve\Carve\Include\IncludeDependency>
      */
-    public function includeDependencies(Document|string $input): array
+    public function includeDependencies(Document|string $input, bool $ranges = false): array
     {
-        return Carve::includeDependencies($input, $this->options);
+        return Carve::includeDependencies($input, $this->options, $ranges);
     }
 
     public function mergeTree(Document $base, Document $ours, Document $theirs): MergeResult

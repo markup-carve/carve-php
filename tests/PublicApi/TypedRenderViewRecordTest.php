@@ -64,4 +64,18 @@ final class TypedRenderViewRecordTest extends TestCase
 
         return array_map(self::withoutOrigins(...), $value);
     }
+
+    public function testExtensionDataKeepsItsOriginField(): void
+    {
+        $data = ['org.example.x' => ['origin' => 'keep', 'type' => 'thing']];
+        $tree = Carve::decodeTree((string)json_encode([
+            'astVersion' => '3.0',
+            'extensions' => [['name' => 'org.example.x', 'version' => '1', 'required' => false, 'slots' => []]],
+            'document' => ['type' => 'document', 'astVersion' => '3.0', 'data' => $data, 'children' => []],
+        ]));
+
+        $view = Carve::renderView($tree)->tree();
+
+        self::assertSame($data, json_decode(Carve::encodeTree($view), true)['data'] ?? null);
+    }
 }

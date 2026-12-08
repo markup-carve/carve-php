@@ -28,7 +28,8 @@ final class TypedMigrationResultTest extends TestCase
                 continue;
             }
             $source = is_array($case['options'] ?? null) ? ($case['options']['source'] ?? null) : null;
-            $out[$case['id']] = [(string)json_encode($case['tree'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), is_string($source) ? $source : null];
+            $json = (string)json_encode($case['tree'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            $out[$case['id']] = [$json, is_string($source) ? $source : null];
         }
 
         return $out;
@@ -57,5 +58,21 @@ final class TypedMigrationResultTest extends TestCase
         self::assertSame('root', Carve::decodeTree($result->envelope)->id);
         self::assertSame($input['vocabulary'], json_decode($result->envelope, true)['vocabulary'] ?? null);
         self::assertSame('root', $result->tree->id);
+    }
+
+    public function testAnEnvelopeDeclarationAdmitsTheDocumentData(): void
+    {
+        $document = [
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'data' => ['org.example.x' => ['n' => 1]],
+            'children' => [],
+        ];
+        $declaration = ['name' => 'org.example.x', 'version' => '1', 'required' => false, 'slots' => []];
+        $input = ['astVersion' => '3.0', 'extensions' => [$declaration], 'document' => $document];
+
+        $result = Carve::migrateTree((string)json_encode($input));
+
+        self::assertSame(['org.example.x' => ['n' => 1]], json_decode(Carve::encodeTree($result->tree), true)['data'] ?? null);
     }
 }

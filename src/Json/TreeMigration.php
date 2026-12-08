@@ -70,13 +70,15 @@ final class TreeMigration
     {
         $result = $this->arrays($json, $options);
         $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR;
-        $tree = TreeReader::document(TreeEncoder::canonical($result['document']));
+        $envelope = $result['envelope'] === null ? null : json_encode($result['envelope'], $flags);
+        // An envelope is read whole: its extension declarations admit the document's `data` (C2-A-013).
+        $tree = TreeReader::document($envelope ?? TreeEncoder::canonical($result['document']));
 
         return new MigrationResult(
             $tree,
             Carve::validateLayout(json_encode($result['layout'], $flags), $tree),
             $result['diagnostics'],
-            $result['envelope'] === null ? null : json_encode($result['envelope'], $flags),
+            $envelope,
         );
     }
 

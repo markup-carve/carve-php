@@ -81,7 +81,7 @@ Class. An engine with reusable, validated options: every call of `Carve` (C2-T-0
 - `renderView(Document|string $input, ?PhpRender $host = null): RenderView`
 - `renderDiff(Document $before, Document $after): string`
 - `tryRenderHtmlStreaming(string $source, Closure $sink, ?PhpRender $host = null): StreamOutcome`
-- `includeDependencies(Document|string $input): array`
+- `includeDependencies(Document|string $input, bool $ranges = false): array`
 - `mergeTree(Document $base, Document $ours, Document $theirs): MergeResult`
 - `createReversibleTreePatch(Document $before, Document $after): ReversibleTreePatch`
 - `applyReversibleTreePatch(Document $tree, ReversibleTreePatch $patch, PatchDirection $direction): Document`
