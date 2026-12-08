@@ -30,6 +30,13 @@ final class TypedSpans
     public int $derivedRemaining = 0;
 
     /**
+     * C2-H-201: the derived-text budget of the document.
+     */
+    private int $derivedBudget = 0;
+
+    private bool $budgetReported = false;
+
+    /**
      * Every loss sends the render to the engine path (TypedHtmlRenderer::strict()).
      */
     public bool $strict = false;
@@ -117,7 +124,7 @@ final class TypedSpans
 
     /**
      * C2-H-098, C2-H-099: an abbreviation with its expansion as title; the expansion draws on the derived-text budget,
-     * whose overrun the engine path reports.
+     * and past it the term is written alone (C2-H-201).
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
@@ -133,12 +140,49 @@ final class TypedSpans
         if ($this->abbrSpan > 0 || $expansion === null) {
             return $term;
         }
-        $this->spend(strlen($expansion));
+        if (!$this->fits(strlen($expansion))) {
+            return $term;
+        }
         $attrs = $this->inline->attrsOf($node->attrs);
 
         $built = $this->aw->build([['title', $expansion]], null, $attrs, $node->lang, dir: $node->dir?->value);
 
         return '<abbr' . $built . '>' . $term . '</abbr>';
+    }
+
+    /**
+     * C2-H-201: the derived-text budget of one render.
+     */
+    public function startBudget(int $budget): void
+    {
+        $this->derivedBudget = $budget;
+        $this->derivedRemaining = $budget;
+        $this->budgetReported = false;
+    }
+
+    /**
+     * C2-H-201: whether derived text fits the budget, which it then draws on; the first overrun is reported, and the
+     * caller writes the text the derived text stands for. The engine charges every snippet copy before the render, so
+     * in a document that defines a snippet an overrun is the engine path's.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    public function fits(int $cost): bool
+    {
+        if ($cost <= $this->derivedRemaining) {
+            $this->derivedRemaining -= $cost;
+
+            return true;
+        }
+        if ($this->inline->snippetNodes && $this->inline->snippets?->defines() !== false) {
+            throw new UnsupportedNode();
+        }
+        if (!$this->budgetReported) {
+            $this->budgetReported = true;
+            $this->inline->log->loss('derived-text-budget', 'warning', ['budget' => $this->derivedBudget]);
+        }
+
+        return false;
     }
 
     /**

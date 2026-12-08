@@ -161,6 +161,16 @@ final class TypedSnippets
     }
 
     /**
+     * Whether the document defines a snippet, whose copies the engine charges to the budgets before the render.
+     */
+    public function defines(): bool
+    {
+        $this->registered();
+
+        return $this->registry !== [];
+    }
+
+    /**
      * C2-N-093: when losses are reported and no use expands, each unresolved use is reported before the render's own
      * losses, in document order, as the engine's expansion stage reports it. A use that expands keeps the engine path,
      * whose expansion order and copies decide the order of its findings. A tree this walk cannot read is left to the
