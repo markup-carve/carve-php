@@ -64,6 +64,11 @@ final class TypedContentCollector
     public array $byFootnote = [];
 
     /**
+     * Whether a content is a caption or holds numbered display math: only then do captions and equations take numbers.
+     */
+    public bool $numbered = false;
+
+    /**
      * @var list<\MarkupCarve\Carve\Node>
      */
     private array $maths = [];
@@ -297,6 +302,7 @@ final class TypedContentCollector
     private function register(array &$out, TypedFrameBuilder $owner, array $nodes, array $notes, bool $caption = false): void
     {
         $content = new TypedContent($nodes, $owner, $caption, $notes, $this->maths, $this->refs, $this->scope);
+        $this->numbered = $this->numbered || $caption || $this->maths !== [];
         $out[] = $content;
         $this->byOwner[spl_object_id($owner)][] = $content;
     }
