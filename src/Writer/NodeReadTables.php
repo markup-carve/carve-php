@@ -161,7 +161,7 @@ trait NodeReadTables
         $names = ['type'];
         $tail = [];
         foreach (get_object_vars($node) as $field => $value) {
-            if ($value === null) {
+            if ($value === null || $field === 'id') {
                 continue;
             }
             if ($field === 'children' || $field === 'pos') {
@@ -171,7 +171,9 @@ trait NodeReadTables
             }
         }
         ksort($tail);
+        // `id` is declared on the base node, so it comes first in the fields; the schema order has it after the others.
+        $id = $node->id === null ? [] : ['id'];
 
-        return [...$names, ...array_values($tail)];
+        return [...$names, ...$id, ...array_values($tail)];
     }
 }

@@ -145,7 +145,7 @@ final class ReadonlyInput
         $children = $withChildren && is_array($fields['children'] ?? null) ? $this->list($fields['children']) : null;
         $out = ['type' => $this->kinds ? $node->type() : $node->type()->value];
         foreach ($fields as $key => $item) {
-            if ($item === null || $key === 'children' || $key === 'pos' || ($key === 'id' && !$this->nodeIds)) {
+            if ($item === null || $key === 'children' || $key === 'pos' || $key === 'id') {
                 continue;
             }
             $value = is_string($item) || is_int($item) || is_bool($item) ? $item
@@ -153,6 +153,10 @@ final class ReadonlyInput
             if ($value !== [] || !isset(TreeEncoder::OMIT_EMPTY[$key])) {
                 $out[(string)$key] = $value;
             }
+        }
+        // `id` is declared on the base node, so the cast lists it first; the encoder writes it after the other fields.
+        if ($this->nodeIds && $node->id !== null) {
+            $out['id'] = $node->id;
         }
         if ($node instanceof Abbreviation && $node->expansion !== null && !$this->spendExpansion($node->expansion)) {
             unset($out['expansion']);
