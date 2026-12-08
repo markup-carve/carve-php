@@ -322,7 +322,8 @@ final class PlusFree
 
     /**
      * C2-W-088: puts the backslashes of attached lines, then verifies those lines: a construct a backslash exposed, as
-     * a brace that no longer holds `#a` in `{#a}`, takes the backslash on its opener in turn.
+     * a brace that no longer holds `#a` in `{#a}`, takes the backslash on its opener in turn. A dash or other smart
+     * punctuation the lines spell is that node, not text, and stays bare.
      *
      * @param array<int, int> $texts Ascending.
      *
@@ -333,14 +334,18 @@ final class PlusFree
         if ($texts === []) {
             return;
         }
+        $starts = $this->lineStarts();
         $lines = [];
         foreach ($texts as $at) {
-            $lines[$this->lineOf($at)] = true;
+            $lines[self::before($starts, $at + 1) - 1] = true;
         }
-        $before = $this->inlineStarts($lines);
-        $this->insert($texts);
+        [$before, $spans] = $this->inlineStarts($lines);
+        $this->insert(array_values(array_filter(
+            $texts,
+            static fn (int $at): bool => array_filter($spans, static fn (array $span): bool => $span[0] <= $at && $at < $span[1]) === [],
+        )));
         for ($round = 0; $round < self::EXPOSE_ROUNDS; $round++) {
-            $exposed = array_values(array_diff_key($this->inlineStarts($lines), $before));
+            $exposed = array_values(array_diff_key($this->inlineStarts($lines)[0], $before));
             sort($exposed);
             if ($exposed === []) {
                 return;
@@ -350,57 +355,65 @@ final class PlusFree
     }
 
     /**
-     * The opener offsets of the inline constructs on the lines, by line, type and the column they had before this
-     * pass, for those whose opener is punctuation.
+     * The inline constructs on the lines: their punctuation openers by line, type and the column they had before this
+     * pass, and the spans of their smart punctuation.
      *
      * @param array<int, true> $lines
      *
-     * @return array<string, int>
+     * @return array{0: array<string, int>, 1: array<int, array{0: int, 1: int}>}
      */
     private function inlineStarts(array $lines): array
     {
         $source = $this->source();
+        $lineStarts = $this->lineStarts();
+        $first = min([...array_keys($lines), count($lineStarts) - 1]);
+        $last = max([...array_keys($lines), 0]);
+        $from = $lineStarts[$first] ?? 0;
+        $to = $lineStarts[$last + 1] ?? strlen($source);
         $starts = [];
-        $pending = [Carve::parse($source)];
-        while (($node = array_pop($pending)) !== null) {
+        $spans = [];
+        $pending = [[Carve::parse($source), false]];
+        while ($pending !== []) {
+            [$node, $inline] = array_pop($pending);
+            $inline = $inline || isset(Node::INLINE_PARENTS[$node->type]);
             foreach ($node->children ?? [] as $child) {
-                $pending[] = $child;
-                if (isset(self::PLAIN[$child->type]) || $child->start < 0 || !ctype_punct($source[$child->start] ?? '')) {
+                if ($child->end <= $from || $child->start >= $to) {
                     continue;
                 }
-                $line = $this->lineOf($child->start);
-                if (isset($lines[$line])) {
-                    $column = $child->start - $this->lineStart($line);
-                    $before = count(array_filter($this->added[$line] ?? [], static fn (int $at): bool => $at < $column));
-                    $starts[$line . ':' . $child->type . ':' . ($column - $before)] = $child->start;
+                $pending[] = [$child, $inline];
+                $line = self::before($lineStarts, $child->start + 1) - 1;
+                if (!$inline || isset(self::PLAIN[$child->type]) || !isset($lines[$line])) {
+                    continue;
+                }
+                if ($child->type === 'smart_punctuation') {
+                    $spans[] = [$child->start, $child->end];
+                }
+                if (ctype_punct($source[$child->start] ?? '')) {
+                    $column = $child->start - $lineStarts[$line];
+                    $column -= self::before($this->added[$line] ?? [], $column);
+                    $starts[$line . ':' . $child->type . ':' . $column] = $child->start;
                 }
             }
+        }
+
+        return [$starts, $spans];
+    }
+
+    /**
+     * The offset each line starts at in the joined lines.
+     *
+     * @return array<int, int>
+     */
+    private function lineStarts(): array
+    {
+        $starts = [];
+        $start = 0;
+        foreach ($this->lines as $line) {
+            $starts[] = $start;
+            $start += strlen($line) + 1;
         }
 
         return $starts;
-    }
-
-    private function lineOf(int $at): int
-    {
-        $start = 0;
-        foreach ($this->lines as $i => $line) {
-            $start += strlen($line) + 1;
-            if ($at < $start) {
-                return $i;
-            }
-        }
-
-        return count($this->lines);
-    }
-
-    private function lineStart(int $index): int
-    {
-        $start = 0;
-        for ($i = 0; $i < $index; $i++) {
-            $start += strlen($this->lines[$i]) + 1;
-        }
-
-        return $start;
     }
 
     /**
@@ -427,7 +440,9 @@ final class PlusFree
             for ($at = $k - 1; $at >= $from; $at--) {
                 $column = $offsets[$at] - $start;
                 $this->lines[$i] = substr_replace($this->lines[$i], '\\', $column, 0);
-                $this->added[$i] = [...array_map(static fn (int $c): int => $c >= $column ? $c + 1 : $c, $this->added[$i] ?? []), $column];
+                $added = [...array_map(static fn (int $c): int => $c >= $column ? $c + 1 : $c, $this->added[$i] ?? []), $column];
+                sort($added);
+                $this->added[$i] = $added;
             }
             $start = $end + 1;
         }

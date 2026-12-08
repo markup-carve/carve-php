@@ -79,11 +79,25 @@ final class MarkerLinePlusEscape6918Test extends TestCase
         self::assertTrue(TreeEquality::equal($imported, $tree));
     }
 
-    public function testWriteWithoutReadBackMatchesWriteWithReadBack(): void
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function writes(): array
     {
-        $tree = TreeEncoder::decodedForWriter(Carve::parse("> - \\+\n>   q\n"));
+        return [
+            'quoted item' => ["> - \\+\n>   q\n", "> - \\+\n>   q\n"],
+            'dash below an escaped marker stays a dash' => ["> - +\n\\- +\n-- q\n", "> - \\- +\n>   -- q\n"],
+        ];
+    }
+
+    #[DataProvider('writes')]
+    public function testWriteWithoutReadBackMatchesWriteWithReadBack(string $source, string $expected): void
+    {
+        $tree = TreeEncoder::decodedForWriter(Carve::parse($source));
         foreach ([true, false] as $readsSupplied) {
-            self::assertSame("> - \\+\n>   q\n", Writer::writeWithDiagnostics($tree, readsSupplied: $readsSupplied)->source);
+            $written = Writer::writeWithDiagnostics($tree, readsSupplied: $readsSupplied)->source;
+            self::assertSame($expected, $written);
+            self::assertTrue(TreeEquality::equal($tree, TreeEncoder::decodedForWriter(Carve::parse($written))));
         }
     }
 }
