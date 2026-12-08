@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Import\ImportResult;
@@ -155,7 +156,7 @@ final class HtmlBreakAttributes7250Test extends TestCase
      */
     private static function children(ImportResult $result): array
     {
-        $document = $result->treeArray();
+        $document = ImportTree::array($result);
         self::assertIsArray($document);
 
         return $document['children'];

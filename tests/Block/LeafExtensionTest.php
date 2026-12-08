@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\Exports;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -127,16 +128,16 @@ final class LeafExtensionTest extends TestCase
     public function testImportsADivWithAnExtClassAndInlineContentAsALeaf(): void
     {
         $result = Engine::importDocument('<div class="ext-a wide">x <strong>y</strong></div>', ['from' => 'html']);
-        $node = $result->treeArray()['children'][0] ?? null;
+        $node = ImportTree::array($result)['children'][0] ?? null;
         self::assertIsArray($node);
         self::assertSame('leaf_extension', $node['type'] ?? null);
         self::assertSame('a', $node['name'] ?? null);
         self::assertSame(['classes' => ['wide']], $node['attrs'] ?? null);
         self::assertSame('<div class="ext-a wide">x <strong>y</strong></div>', Engine::render($result->source));
-        $div = Engine::importDocument(
+        $div = ImportTree::array(Engine::importDocument(
             '<div class="ext-a"><p>x</p></div>',
             ['from' => 'html'],
-        )->treeArray()['children'][0] ?? null;
+        ))['children'][0] ?? null;
         self::assertIsArray($div);
         self::assertSame('div', $div['type'] ?? null);
     }

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -15,6 +14,7 @@ use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -37,18 +37,14 @@ final class ImportLazyDocumentTest extends TestCase
     }
 
     #[DataProvider('imports')]
-    public function testTheDocumentIsDecodedOnFirstRead(string $from, string $input): void
+    public function testTheResultHoldsNoDocumentArray(string $from, string $input): void
     {
         $result = Carve::importDocument($input, ...Opts::import(['from' => $from]));
-        $property = new ReflectionProperty(ImportResult::class, 'decodedTree');
 
-        $this->assertFalse($property->isInitialized($result));
+        $this->assertFalse(property_exists($result, 'decodedTree'));
         $this->assertFalse(property_exists($result, 'document'));
-        $document = $result->treeArray();
-        $this->assertTrue($property->isInitialized($result));
-        $this->assertSame($document, $result->treeArray());
-        $this->assertSame('document', $document['type']);
-        $this->assertSame(Corpus::sorted(json_decode(Carve::encodeTree($result->tree), true)), Corpus::sorted($document));
+        $this->assertFalse(method_exists($result, 'treeArray'));
+        $this->assertSame('document', ImportTree::array($result)['type']);
     }
 
     public function testImportAndLayoutResultsExposeTreeWithoutDocumentAlias(): void
@@ -67,7 +63,7 @@ final class ImportLazyDocumentTest extends TestCase
     {
         $result = HtmlImporter::import('<p lang="fr">a <strong>b</strong></p>');
 
-        $this->assertSame([
+        $this->assertSame(Corpus::sorted([
             'type' => 'document',
             'astVersion' => '3.0',
             'children' => [
@@ -80,36 +76,34 @@ final class ImportLazyDocumentTest extends TestCase
                     'lang' => 'fr',
                 ],
             ],
-        ], $result->treeArray());
+        ]), Corpus::sorted(ImportTree::array($result)));
     }
 
-    public function testTheConstructorStillTakesAnArray(): void
+    public function testTheConstructorTakesTheTreeJson(): void
     {
-        $document = ['type' => 'document', 'astVersion' => '3.0', 'children' => []];
-        $result = new ImportResult(new Document([], '3.0'), $document, [], '', 0);
+        $result = new ImportResult('{"type":"document","astVersion":"3.0","children":[]}', [], '');
 
-        $this->assertSame($document, $result->treeArray());
-        $this->assertTrue((new ReflectionProperty(ImportResult::class, 'decodedTree'))->isInitialized($result));
+        $this->assertSame([], $result->tree->children);
     }
 
     public function testASerializedResultKeepsItsDocument(): void
     {
         $html = '<p><em>a</em></p>';
-        $expected = HtmlImporter::import($html)->treeArray();
+        $expected = ImportTree::array(HtmlImporter::import($html));
 
         $copy = unserialize(serialize(HtmlImporter::import($html)));
         $clone = clone HtmlImporter::import($html);
 
         $this->assertInstanceOf(ImportResult::class, $copy);
-        $this->assertSame($expected, $copy->treeArray());
+        $this->assertSame($expected, ImportTree::array($copy));
         $this->assertSame('document', $copy->tree->type()->value);
-        $this->assertSame($expected, $clone->treeArray());
+        $this->assertSame($expected, ImportTree::array($clone));
     }
 
     public function testAPayloadWithTheUndecodedDocumentIsRead(): void
     {
         $result = HtmlImporter::import('<p><em>a</em></p>');
-        $expected = $result->treeArray();
+        $expected = ImportTree::array($result);
         $json = (string)json_encode($expected);
         // The payload a lazy result gave before it had `__serialize()`: the private JSON field, no document.
         $payload = 'O:' . strlen(ImportResult::class) . ':"' . ImportResult::class . '":3:{'
@@ -120,7 +114,7 @@ final class ImportLazyDocumentTest extends TestCase
         $copy = unserialize($payload);
 
         $this->assertInstanceOf(ImportResult::class, $copy);
-        $this->assertSame($expected, $copy->treeArray());
+        $this->assertSame($expected, ImportTree::array($copy));
     }
 
     /**
@@ -129,7 +123,7 @@ final class ImportLazyDocumentTest extends TestCase
     public function testLegacySerializedResultKeepsItsArray(): void
     {
         $result = HtmlImporter::import('<p><em>a</em></p>');
-        $expected = $result->treeArray();
+        $expected = ImportTree::array($result);
         $payload = 'O:' . strlen(ImportResult::class) . ':"' . ImportResult::class . '":2:{'
             . 's:4:"tree";' . serialize($result->tree)
             . 's:8:"document";' . serialize($expected) . '}';
@@ -137,7 +131,7 @@ final class ImportLazyDocumentTest extends TestCase
         $copy = unserialize($payload);
 
         $this->assertInstanceOf(ImportResult::class, $copy);
-        $this->assertSame($expected, $copy->treeArray());
+        $this->assertSame($expected, ImportTree::array($copy));
         $this->assertFalse(property_exists($copy, 'document'));
     }
 
@@ -156,7 +150,7 @@ final class ImportLazyDocumentTest extends TestCase
         $this->assertTrue($property->isInitialized($result));
         $this->assertSame($tree, $result->tree);
         $this->assertSame(Carve::encodeTree($checked->tree), Carve::encodeTree($tree));
-        $this->assertSame($checked->treeArray(), $result->treeArray());
+        $this->assertSame(ImportTree::array($checked), ImportTree::array($result));
     }
 
     public function testAResultWithoutTheCheckSerializesItsTree(): void
@@ -171,7 +165,7 @@ final class ImportLazyDocumentTest extends TestCase
     public function testASerializedResultKeepsItsDiagnosticKeys(): void
     {
         $result = HtmlImporter::import('<p><em>a</em></p>');
-        $keyed = new ImportResult($result->tree, [], ['first' => new Diagnostic('c', Severity::Warning, Channel::ImportLoss, 'm', '')], '');
+        $keyed = new ImportResult($result->tree, ['first' => new Diagnostic('c', Severity::Warning, Channel::ImportLoss, 'm', '')], '');
 
         $copy = unserialize(serialize($keyed));
 

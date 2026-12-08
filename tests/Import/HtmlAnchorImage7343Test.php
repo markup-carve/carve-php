@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -42,7 +43,7 @@ final class HtmlAnchorImage7343Test extends TestCase
     public function testListImageHasAnImageRoleParagraph(): void
     {
         $result = Carve::importDocument('<ul><li><a><img src="i.png" alt="a"></a></li></ul>');
-        $paragraph = $result->treeArray()['children'][0]['children'][0]['children'][0];
+        $paragraph = ImportTree::array($result)['children'][0]['children'][0]['children'][0];
         self::assertSame('image', $paragraph['role'] ?? null);
         self::assertSame('image', $paragraph['children'][0]['type']);
     }

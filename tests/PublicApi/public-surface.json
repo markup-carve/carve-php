@@ -4993,7 +4993,7 @@
             "static formatWithDiagnostics(string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Layout\\Layout $layout = NULL): MarkupCarve\\Carve\\Writer\\WriteResult",
             "static headingId(string $text, MarkupCarve\\Carve\\Generated\\Option\\HeadingIds $mode = MarkupCarve\\Carve\\Generated\\Option\\HeadingIds::KeepCase): ?string",
             "static importDocument(string $input, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpImport $host = NULL): MarkupCarve\\Carve\\Import\\ImportResult",
-            "static includeDependencies(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): array",
+            "static includeDependencies(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $input, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, bool $ranges = false): array",
             "static lint(MarkupCarve\\Carve\\PreparedLint|string $source, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): array",
             "static mergeTree(MarkupCarve\\Carve\\Ast\\Generated\\Document $base, MarkupCarve\\Carve\\Ast\\Generated\\Document $ours, MarkupCarve\\Carve\\Ast\\Generated\\Document $theirs, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\Merge\\MergeResult",
             "static migrateTree(string $json, ?string $source = NULL): MarkupCarve\\Carve\\Json\\MigrationResult",
@@ -6611,19 +6611,16 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(?MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, array $document, array $diagnostics, string $source, int $suppressedDiagnostics = 0, ?string $documentJson = NULL, bool $hasRefusingLoss = false, bool $hasUnallowedLoss = false)",
+            "__construct(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $tree, array $diagnostics, string $source, int $suppressedDiagnostics = 0)",
             "__get(string $name): ?MarkupCarve\\Carve\\Ast\\Generated\\Document",
             "__isset(string $name): bool",
             "__serialize(): array",
             "__unserialize(array $data): void",
-            "codes(): array",
-            "treeArray(): array"
+            "codes(): array"
         ],
         "properties": [
             "readonly MarkupCarve\\Carve\\Ast\\Generated\\Document $tree",
             "readonly array $diagnostics",
-            "readonly bool $hasRefusingLoss",
-            "readonly bool $hasUnallowedLoss",
             "readonly int $suppressedDiagnostics",
             "readonly string $source"
         ]
@@ -6643,6 +6640,28 @@
             "static forRoot(string $root, bool $allowAbsolute = true): MarkupCarve\\Carve\\Include\\IncludeResolver"
         ],
         "properties": []
+    },
+    "MarkupCarve\\Carve\\Include\\IncludeDependency": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $path, ?string $from, ?string $file, bool $read, ?MarkupCarve\\Carve\\Include\\IncludeRange $range = NULL)"
+        ],
+        "properties": [
+            "readonly ?MarkupCarve\\Carve\\Include\\IncludeRange $range",
+            "readonly ?string $file",
+            "readonly ?string $from",
+            "readonly bool $read",
+            "readonly string $path"
+        ]
     },
     "MarkupCarve\\Carve\\Include\\IncludeFailure": {
         "kind": "enum",
@@ -6671,6 +6690,25 @@
         "properties": [
             "readonly string $name",
             "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\Include\\IncludeRange": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(int $startOffset, int $endOffset)"
+        ],
+        "properties": [
+            "readonly int $endOffset",
+            "readonly int $startOffset"
         ]
     },
     "MarkupCarve\\Carve\\Include\\IncludeRegion": {
@@ -6886,13 +6924,13 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(array $document, array $layout, array $diagnostics, ?array $envelope = NULL)"
+            "__construct(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, MarkupCarve\\Carve\\Layout\\Layout $layout, array $diagnostics, ?string $envelope = NULL)"
         ],
         "properties": [
-            "readonly ?array $envelope",
-            "readonly array $diagnostics",
-            "readonly array $document",
-            "readonly array $layout"
+            "readonly ?string $envelope",
+            "readonly MarkupCarve\\Carve\\Ast\\Generated\\Document $tree",
+            "readonly MarkupCarve\\Carve\\Layout\\Layout $layout",
+            "readonly array $diagnostics"
         ]
     },
     "MarkupCarve\\Carve\\Json\\PatchError": {
@@ -7839,12 +7877,33 @@
             "convertWithDiagnostics(array|string $doc, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): MarkupCarve\\Carve\\Writer\\WriteResult",
             "ignoredAttributes(): array",
             "pointerFor(string $treePath): ?string",
+            "savedTree(array|string $doc): array",
             "static carveTypeFor(string $proseMirrorName): ?string",
             "static proseMirrorNames(): array",
-            "toTree(array|string $doc): array",
-            "toTreeWithOrigins(array|string $doc): array"
+            "toTree(array|string $doc): MarkupCarve\\Carve\\Ast\\Generated\\Document",
+            "toTreeWithOrigins(array|string $doc): MarkupCarve\\Carve\\ProseMirror\\ProseMirrorTree"
         ],
         "properties": []
+    },
+    "MarkupCarve\\Carve\\ProseMirror\\ProseMirrorTree": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, array $origins, array $pointers)"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\Ast\\Generated\\Document $tree",
+            "readonly array $origins",
+            "readonly array $pointers"
+        ]
     },
     "MarkupCarve\\Carve\\RenderError": {
         "kind": "class",
@@ -7891,8 +7950,7 @@
     "MarkupCarve\\Carve\\RenderView": {
         "kind": "class",
         "modifiers": [
-            "final",
-            "readonly"
+            "final"
         ],
         "parent": null,
         "interfaces": [],
@@ -7900,11 +7958,11 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $json)"
+            "__construct(string $json)",
+            "json(): string",
+            "tree(): MarkupCarve\\Carve\\Ast\\Generated\\Document"
         ],
-        "properties": [
-            "readonly string $json"
-        ]
+        "properties": []
     },
     "MarkupCarve\\Carve\\ReversiblePatch\\CarveReversiblePatchError": {
         "kind": "class",
@@ -8251,11 +8309,11 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $source, MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, array $layout)"
+            "__construct(string $source, MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, MarkupCarve\\Carve\\Layout\\Layout $layout)"
         ],
         "properties": [
             "readonly MarkupCarve\\Carve\\Ast\\Generated\\Document $tree",
-            "readonly array $layout",
+            "readonly MarkupCarve\\Carve\\Layout\\Layout $layout",
             "readonly string $source"
         ]
     },

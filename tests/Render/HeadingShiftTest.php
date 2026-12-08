@@ -20,6 +20,7 @@ use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -180,7 +181,7 @@ final class HeadingShiftTest extends TestCase
     {
         $result = Carve::importDocument($case['html'], Opts::of($case['options']));
         self::assertSame($expected['carve'], $result->source);
-        self::assertSame(Corpus::sorted($expected['children']), Corpus::sorted($result->treeArray()['children']));
+        self::assertSame(Corpus::sorted($expected['children']), Corpus::sorted(ImportTree::array($result)['children']));
         $this->codes($expected, $result->codes());
     }
 

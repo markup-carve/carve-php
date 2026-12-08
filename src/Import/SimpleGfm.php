@@ -55,7 +55,7 @@ final class SimpleGfm
         ];
         $json = json_encode($document, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
-        return new ImportResult(TreeReader::document($json), $document, $diagnostics, $source);
+        return new ImportResult(TreeReader::document($json), $diagnostics, $source);
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -49,7 +50,7 @@ final class ImageOnlyCaption7528Test extends TestCase
         self::assertIsArray($readback);
         self::assertSame(
             Corpus::sorted(Corpus::withoutPositions($readback['children'])),
-            Corpus::sorted(Corpus::withoutPositions($result->treeArray()['children'])),
+            Corpus::sorted(Corpus::withoutPositions(ImportTree::array($result)['children'])),
         );
     }
 
@@ -58,7 +59,7 @@ final class ImageOnlyCaption7528Test extends TestCase
         $html = '<figure><img src="outer" alt="o"><figcaption>'
             . '<figure><img src="inner" alt="i"><figcaption>inner cap</figcaption></figure>'
             . '</figcaption></figure>';
-        $tree = Carve::importDocument($html)->treeArray();
+        $tree = ImportTree::array(Carve::importDocument($html));
         $outerChildren = $tree['children'];
         self::assertIsArray($outerChildren);
         $outer = $outerChildren[0];

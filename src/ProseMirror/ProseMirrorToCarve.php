@@ -287,9 +287,6 @@ final class ProseMirrorToCarve
      * The Carve 0.2 tree of a ProseMirror document.
      *
      * @param array<string, mixed>|string $doc The editor's `getJSON()`, decoded or as JSON.
-     *
-     * @throws \InvalidArgumentException
-     * @throws \MarkupCarve\Carve\Json\TreeError A host mapping gave a tree the reader refuses.
      */
     public function toTree(array|string $doc): Document
     {
@@ -300,9 +297,6 @@ final class ProseMirrorToCarve
      * The tree with where its nodes came from.
      *
      * @param array<string, mixed>|string $doc The editor's `getJSON()`, decoded or as JSON.
-     *
-     * @throws \InvalidArgumentException
-     * @throws \MarkupCarve\Carve\Json\TreeError A host mapping gave a tree the reader refuses.
      */
     public function toTreeWithOrigins(array|string $doc): ProseMirrorTree
     {
@@ -313,8 +307,6 @@ final class ProseMirrorToCarve
 
     /**
      * @param array<string, mixed> $tree
-     *
-     * @throws \MarkupCarve\Carve\Json\TreeError
      */
     private function read(array $tree): Document
     {

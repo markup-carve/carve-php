@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\ImportResult;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -78,7 +79,7 @@ final class DjotSiteFrontmatter6407Test extends TestCase
      */
     private static function types(ImportResult $result): array
     {
-        $children = $result->treeArray()['children'] ?? null;
+        $children = ImportTree::array($result)['children'] ?? null;
         self::assertIsArray($children);
 
         return array_map(

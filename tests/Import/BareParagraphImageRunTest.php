@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -100,7 +101,7 @@ final class BareParagraphImageRunTest extends TestCase
 
     private static function spacing(string $html): mixed
     {
-        $children = Carve::importDocument($html)->treeArray()['children'] ?? null;
+        $children = ImportTree::array(Carve::importDocument($html))['children'] ?? null;
         $list = is_array($children) ? $children[0] ?? null : null;
 
         return is_array($list) ? $list['spacing'] ?? null : null;

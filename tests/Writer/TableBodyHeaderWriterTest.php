@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -18,8 +19,8 @@ final class TableBodyHeaderWriterTest extends TestCase
 
         self::assertSame("{body-rows=1 body-header-rows=1}\n| A | B |\n| m | n |\n", $result->source);
         self::assertSame([], $result->diagnostics);
-        self::assertSame('table_body', $result->treeArray()['children'][0]['children'][0]['type']);
-        self::assertTrue($result->treeArray()['children'][0]['children'][0]['children'][0]['children'][0]['header']);
+        self::assertSame('table_body', ImportTree::array($result)['children'][0]['children'][0]['type']);
+        self::assertTrue(ImportTree::array($result)['children'][0]['children'][0]['children'][0]['children'][0]['header']);
     }
 
     public function testBodyHeaderCountsAreWrittenForEveryBody(): void
@@ -30,7 +31,7 @@ final class TableBodyHeaderWriterTest extends TestCase
 
         self::assertSame("{body-rows=1,1 body-header-rows=1,0}\n| A |\n| a |\n| b |\n", $result->source);
         self::assertSame([], $result->diagnostics);
-        self::assertCount(2, $result->treeArray()['children'][0]['children']);
+        self::assertCount(2, ImportTree::array($result)['children'][0]['children']);
     }
 
     public function testRowHeadColumnsAreWrittenWithTheBodyPartition(): void

@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Conformance\ImportClauseCasesTest;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -61,7 +62,7 @@ final class EditorAdapterTest extends TestCase
         }
         $result = HtmlImporter::import($case['html'], $case['options']);
         if (isset($expected['children'])) {
-            $this->assertSame(Corpus::sorted($expected['children']), Corpus::sorted($result->treeArray()['children']));
+            $this->assertSame(Corpus::sorted($expected['children']), Corpus::sorted(ImportTree::array($result)['children']));
         }
         foreach ($expected['diagnostics'] ?? [] as $code) {
             $this->assertContains(is_array($code) ? $code['code'] : $code, $result->codes());

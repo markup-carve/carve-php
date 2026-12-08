@@ -340,7 +340,9 @@ final class Carve
             ? self::$defaultParseOptions ??= (new OptionsConverter(TypedOptions::defaults()))->toInternalFor(['parse', 'resolve'])
             : (new OptionsConverter($options))->toInternalFor(['parse', 'resolve']);
 
-        return (new TypedDependencies())->of(is_string($input) ? self::parse($input, $options, $ranges) : $input, $opts->includeFile, $ranges);
+        $tree = is_string($input) ? self::parse($input, $options, $ranges) : $input;
+
+        return (new TypedDependencies())->of($tree, $opts->includeFile, $ranges);
     }
 
     /**

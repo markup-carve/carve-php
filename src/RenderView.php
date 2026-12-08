@@ -54,29 +54,31 @@ final class RenderView
         $json = $this->json;
         if (str_contains($json, '"origin"')) {
             $view = json_decode($json, false, self::JSON_DEPTH, JSON_THROW_ON_ERROR);
-            $json = (string)json_encode(self::withoutOrigins($view), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR, self::JSON_DEPTH);
+            if ($view instanceof stdClass) {
+                $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR;
+                $json = (string)json_encode($this->withoutOrigins($view), $flags, self::JSON_DEPTH);
+            }
         }
 
         return $this->tree = TreeReader::document($json);
     }
 
     /**
-     * The decoded view without the `origin` field of a node (C2-T-054).
+     * A decoded node of the view without its `origin` field, nor that of any node below it (C2-T-054).
      */
-    private static function withoutOrigins(mixed $value): mixed
+    private function withoutOrigins(stdClass $node): stdClass
     {
-        if (is_array($value)) {
-            return array_map(self::withoutOrigins(...), $value);
-        }
-        if (!$value instanceof stdClass) {
-            return $value;
-        }
         $out = new stdClass();
-        foreach (get_object_vars($value) as $key => $item) {
-            if ($key === 'origin' && is_string($value->type ?? null)) {
+        foreach (get_object_vars($node) as $key => $value) {
+            if ($key === 'origin' && is_string($node->type ?? null)) {
                 continue;
             }
-            $out->{$key} = self::withoutOrigins($item);
+            if ($value instanceof stdClass) {
+                $value = $this->withoutOrigins($value);
+            } elseif (is_array($value)) {
+                $value = array_map(fn ($item) => $item instanceof stdClass ? $this->withoutOrigins($item) : $item, $value);
+            }
+            $out->{$key} = $value;
         }
 
         return $out;

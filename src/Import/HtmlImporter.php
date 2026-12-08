@@ -44,9 +44,9 @@ final class HtmlImporter
     private const FREED = 4 * 1024 * 1024;
 
     /**
-     * @var \WeakMap<\MarkupCarve\Carve\Import\ImportResult, bool>|null
+     * @var \WeakMap<\MarkupCarve\Carve\Import\ImportResult, \MarkupCarve\Carve\Import\LossFlags>|null
      */
-    private static ?WeakMap $refusals = null;
+    private static ?WeakMap $losses = null;
 
     /**
      * The input bytes up to which the writer reads a titled import back. A larger import keeps the local write: a parse
@@ -248,7 +248,7 @@ final class HtmlImporter
         $json = self::encode($document);
         self::assess($assess, $json, $diagnostics);
         unset($document, $context, $sourceForms, $definitions, $html);
-        $tree = null;
+        $tree = $json;
         if ($checksTree) {
             // Return the pages the arrays held, so the tree's nodes can take them.
             HeapPages::release(self::FREED);
@@ -268,9 +268,9 @@ final class HtmlImporter
             $diagnostics = array_map(self::strict(...), $diagnostics);
         }
 
-        $result = new ImportResult($tree, [], $diagnostics, $source, $suppressed, $json, $hasRefusingLoss, $hasUnallowedLoss);
+        $result = new ImportResult($tree, $diagnostics, $source, $suppressed);
 
-        return self::withRefusal($result, self::sourceRefusals($unallowed) !== []);
+        return self::withLosses($result, new LossFlags(self::sourceRefusals($unallowed) !== [], $hasRefusingLoss, $hasUnallowedLoss));
     }
 
     /**
@@ -286,7 +286,7 @@ final class HtmlImporter
      */
     public static function refuseStrictLosses(ImportResult $result, array $options): ImportResult
     {
-        if (($options['strictLosses'] ?? false) !== true || !$result->hasUnallowedLoss) {
+        if (($options['strictLosses'] ?? false) !== true || !self::lossFlags($result)->unallowed) {
             return $result;
         }
 
@@ -296,20 +296,20 @@ final class HtmlImporter
         )));
     }
 
-    private static function withRefusal(ImportResult $result, bool $refuses): ImportResult
+    private static function withLosses(ImportResult $result, LossFlags $flags): ImportResult
     {
-        self::$refusals ??= new WeakMap();
-        self::$refusals[$result] = $refuses;
+        self::$losses ??= new WeakMap();
+        self::$losses[$result] = $flags;
 
         return $result;
     }
 
     /**
-     * Whether a loss refuses the source-only command line (C2-T-034), including one past the loss cap.
+     * What the losses of an import refuse, including those past the loss cap; none for a result no importer built.
      */
-    public static function refusesSource(ImportResult $result): bool
+    public static function lossFlags(ImportResult $result): LossFlags
     {
-        return self::$refusals[$result] ?? false;
+        return self::$losses[$result] ?? new LossFlags();
     }
 
     /**

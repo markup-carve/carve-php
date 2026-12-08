@@ -25,17 +25,19 @@ final class ImportResult
     private ?string $treeJson = null;
 
     /**
+     * @internal Built by the importers.
+     *
      * @param \MarkupCarve\Carve\Ast\Generated\Document|string $tree The document, or its JSON text read on the first
      *   read of `tree` (carve-php#5965).
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics The importer's entries, then the writer's.
      * @param string $source The canonical source (C2-M-074).
      * @param int $suppressedDiagnostics The losses `maxLosses` held back (C2-H-205).
      */
-    private function __construct(
+    public function __construct(
         Document|string $tree,
         public readonly array $diagnostics,
         public readonly string $source,
-        public readonly int $suppressedDiagnostics,
+        public readonly int $suppressedDiagnostics = 0,
     ) {
         if ($tree instanceof Document) {
             $this->tree = $tree;
@@ -45,19 +47,6 @@ final class ImportResult
         $this->treeJson = $tree;
         // Unset while uninitialized, the property sends its first read to `__get()`.
         unset($this->tree);
-    }
-
-    /**
-     * @internal Built by the importers.
-     *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|string $tree The document, or its JSON text.
-     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
-     * @param string $source
-     * @param int $suppressedDiagnostics
-     */
-    public static function of(Document|string $tree, array $diagnostics, string $source, int $suppressedDiagnostics = 0): self
-    {
-        return new self($tree, $diagnostics, $source, $suppressedDiagnostics);
     }
 
     /**

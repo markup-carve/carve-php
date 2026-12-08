@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Test\Support\Corpus;
@@ -91,7 +92,7 @@ final class ImageAltStatesTest extends TestCase
             $rendered = Carve::render(Opts::doc($tree));
             $this->assertSame($html, trim($rendered), $name);
             $imported = Carve::importDocument($rendered);
-            $this->assertSame([$image], $imported->treeArray()['children'][0]['children'], $name);
+            $this->assertSame([$image], ImportTree::array($imported)['children'][0]['children'], $name);
             $this->assertSame($carve, $imported->source, $name);
             $this->assertSame($codes, $imported->codes(), $name);
         }

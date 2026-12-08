@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HtmlParser;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Held;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -55,7 +56,7 @@ final class ImportCorpusTest extends TestCase
             $this->markTestSkipped(self::LEGACY_DIFFERS[$example['id']]);
         }
         $result = HtmlImporter::import($example['html'], $example['options']);
-        $this->assertSame(Corpus::sorted($example['expected']['children']), Corpus::sorted($result->treeArray()['children']));
+        $this->assertSame(Corpus::sorted($example['expected']['children']), Corpus::sorted(ImportTree::array($result)['children']));
         foreach ($example['expected']['diagnostics'] ?? [] as $code) {
             $this->assertContains($code, $result->codes());
         }
@@ -79,14 +80,14 @@ final class ImportCorpusTest extends TestCase
         $legacy = HtmlImporter::import($example['html'], $example['options'], true);
         if (isset(self::LEGACY_DIFFERS[$example['id']])) {
             $this->assertNotSame(
-                Corpus::sorted($html5->treeArray()),
-                Corpus::sorted($legacy->treeArray()),
+                Corpus::sorted(ImportTree::array($html5)),
+                Corpus::sorted(ImportTree::array($legacy)),
                 self::LEGACY_DIFFERS[$example['id']],
             );
 
             return;
         }
-        $this->assertSame(Corpus::sorted($html5->treeArray()), Corpus::sorted($legacy->treeArray()));
+        $this->assertSame(Corpus::sorted(ImportTree::array($html5)), Corpus::sorted(ImportTree::array($legacy)));
         $this->assertSame($html5->codes(), $legacy->codes());
     }
 

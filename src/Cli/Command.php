@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Cli;
 
 use JsonException;
 use MarkupCarve\Carve\Ast\AstVersion;
-use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;

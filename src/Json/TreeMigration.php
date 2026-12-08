@@ -65,9 +65,6 @@ final class TreeMigration
      *
      * @param string $json
      * @param array<string, mixed> $options
-     *
-     * @throws \MarkupCarve\Carve\Json\TreeError
-     * @throws \MarkupCarve\Carve\Layout\LayoutError
      */
     public function migrate(string $json, array $options = []): MigrationResult
     {
@@ -89,7 +86,12 @@ final class TreeMigration
      * @param array<string, mixed>|string $input
      * @param array<string, mixed> $options
      *
-     * @return array{document: array<array-key, Json>, layout: array<array-key, Json>, diagnostics: array<\MarkupCarve\Carve\Diagnostics\Diagnostic>, envelope: array<array-key, Json>|null}
+     * @return array{
+     *     document: array<array-key, Json>,
+     *     layout: array<array-key, Json>,
+     *     diagnostics: array<\MarkupCarve\Carve\Diagnostics\Diagnostic>,
+     *     envelope: array<array-key, Json>|null,
+     * }
      */
     public function arrays(array|string $input, array $options = []): array
     {

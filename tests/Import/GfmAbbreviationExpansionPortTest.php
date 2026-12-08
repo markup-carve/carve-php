@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\ImportLosses;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -54,8 +55,8 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
 
         self::assertSame("*[A]: {$expected}\n\nA\n", $result->source);
         self::assertSame([], ImportLosses::codes($result));
-        self::assertSame('abbreviation', $result->treeArray()['children'][1]['children'][0]['type']);
-        self::assertSame($expected, $result->treeArray()['children'][1]['children'][0]['expansion']);
+        self::assertSame('abbreviation', ImportTree::array($result)['children'][1]['children'][0]['type']);
+        self::assertSame($expected, ImportTree::array($result)['children'][1]['children'][0]['expansion']);
     }
 
     /**
@@ -138,7 +139,7 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
 
         $decorated = Carve::importDocument("*[A]: a\n\n<abbr title=\"a\" class=\"x\">A</abbr>\n", ...Opts::import(['from' => 'gfm']));
         self::assertSame("*[A]: a\n\n[A]{.x abbr=a}\n", $decorated->source);
-        self::assertSame(['x'], $decorated->treeArray()['children'][1]['children'][0]['attrs']['classes']);
+        self::assertSame(['x'], ImportTree::array($decorated)['children'][1]['children'][0]['attrs']['classes']);
         self::assertSame([], ImportLosses::codes($decorated));
     }
 
@@ -149,7 +150,7 @@ final class GfmAbbreviationExpansionPortTest extends TestCase
 
             self::assertSame("*[A]: a\n\n[A]{abbr={$title}}A\n", $result->source);
             self::assertSame([], ImportLosses::codes($result));
-            self::assertSame('text', $result->treeArray()['children'][1]['children'][1]['type']);
+            self::assertSame('text', ImportTree::array($result)['children'][1]['children'][1]['type']);
         }
     }
 

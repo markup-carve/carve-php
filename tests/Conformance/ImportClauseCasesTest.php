@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Import\ImportLimitError;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -184,7 +185,7 @@ final class ImportClauseCasesTest extends TestCase
         }
         if (isset($expected['children'])) {
             $children = Corpus::hasPositions($expected['children'])
-                ? $result->treeArray()['children'] : Corpus::withoutPositions($result->treeArray()['children']);
+                ? ImportTree::array($result)['children'] : Corpus::withoutPositions(ImportTree::array($result)['children']);
             if (Corpus::sorted($expected['children']) !== Corpus::sorted($children)) {
                 $out[] = 'children differ: got ' . json_encode($children);
             }
