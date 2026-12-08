@@ -209,6 +209,11 @@ final class TypedProfile
                     $level++;
                 }
                 $verdict = $this->verdict($node, $level, $strict);
+                // A comment among the inline nodes of a paragraph that writes them is the inline renderer's, which
+                // reports it and drops it with its line break (C2-H-069).
+                if ($verdict === false && $node instanceof Comment && !$this->places($parent) && $this->writesInlines($parent)) {
+                    continue;
+                }
                 // Only the blocks of the document, a quote and a list item are degraded here; the other containers lay
                 // a degraded block out beside its siblings on the engine path.
                 if ($verdict === null || ($verdict === false && !$this->places($parent))) {
@@ -230,6 +235,23 @@ final class TypedProfile
         }
 
         return true;
+    }
+
+    /**
+     * Whether a paragraph writes its inline nodes: one of comments and breaks only writes nothing (C2-H-018).
+     */
+    private function writesInlines(?object $parent): bool
+    {
+        if (!$parent instanceof Paragraph) {
+            return true;
+        }
+        foreach ($parent->children as $kid) {
+            if (!$kid instanceof Comment && !$kid instanceof SoftBreak && !$kid instanceof HardBreak) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -394,16 +416,38 @@ final class TypedProfile
      * @param \MarkupCarve\Carve\Html\Typed\TypedInlineRenderer $inline
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
      * @param bool $nested
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     public function inlines(TypedInlineRenderer $inline, array $nodes, bool $nested): string
     {
-        $out = '';
-        try {
+        $comments = false;
+        foreach ($nodes as $node) {
+            if ($node instanceof Comment) {
+                $comments = true;
+
+                break;
+            }
+        }
+        if (!$comments) {
+            $out = '';
             foreach ($nodes as $node) {
                 $out .= $this->inline($inline, $node);
             }
-        } catch (CommentInList) {
-            return count($nodes) > 1 ? $inline->withoutCommentLines($nodes, $nested) : '';
+
+            return $out;
+        }
+        // A use's copy joins the lines that C2-H-069 judges.
+        if ($inline->snippets?->holds($nodes) === true) {
+            throw new UnsupportedNode();
+        }
+        $out = '';
+        foreach ($inline->dropCommentLineBreaks($nodes, $nested, $this) as $node) {
+            try {
+                $out .= $this->inline($inline, $node);
+            } catch (CommentInList) {
+                // A comment writes nothing, reported where the profile does not admit it.
+            }
         }
 
         return $out;
