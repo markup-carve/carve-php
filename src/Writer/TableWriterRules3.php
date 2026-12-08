@@ -10,6 +10,8 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\TableBuilder;
 
 /**
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
  * @internal
  */
 trait TableWriterRules3
@@ -385,7 +387,7 @@ trait TableWriterRules3
     {
         $rows = [];
         foreach ($items as $at => $item) {
-            if ($this->w->read->is($item, NodeType::TableRow)) {
+            if (($item instanceof Node || is_array($item)) && $this->w->read->is($item, NodeType::TableRow)) {
                 $rows[$path . '/children/' . $at] = $item;
             }
         }
@@ -426,7 +428,7 @@ trait TableWriterRules3
     }
 
     /**
-     * @param array<array<mixed>> $rows By row path.
+     * @param array<\MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $rows By row path.
      *
      * @return bool
      */

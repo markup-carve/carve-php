@@ -15,6 +15,8 @@ use MarkupCarve\Carve\Writer\WriterInput;
  * The nodes of a host tree that no readonly node can hold: a host `toTree` result can be one. Each is taken out of the
  * tree and reported as `structure-unspellable` at its path in the tree as the host gave it; the writer writes the rest.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
  * @internal
  */
 final class UnholdableNodes
@@ -34,17 +36,17 @@ final class UnholdableNodes
     /**
      * The tree without the nodes no readonly node can hold.
      *
-     * @param array<string, mixed> $tree
+     * @param array<string, DecodedValue> $tree
      *
      * @throws \MarkupCarve\Carve\Json\CarveTreeError Where the root itself cannot be held.
      *
-     * @return array<string, mixed>
+     * @return array<string, DecodedValue>
      */
     public function strip(array $tree): array
     {
         while (true) {
             try {
-                WriterInput::node($tree);
+                (new WriterInput())->node($tree);
 
                 return $tree;
             } catch (CarveTreeError $e) {
@@ -64,7 +66,7 @@ final class UnholdableNodes
         foreach ($written->diagnostics as $entry) {
             $diagnostics[] = $entry->path === null || $entry->path === '' ? $entry : $this->withPath($entry, $this->original($entry->path));
         }
-        usort($diagnostics, static fn (Diagnostic $a, Diagnostic $b): int => self::compare((string)$a->path, (string)$b->path));
+        usort($diagnostics, fn (Diagnostic $a, Diagnostic $b): int => $this->compare((string)$a->path, (string)$b->path));
 
         return new WriteResult($written->source, $diagnostics);
     }
@@ -72,7 +74,8 @@ final class UnholdableNodes
     /**
      * Takes out the deepest list item on `$pointer`, or the item of the list it names that is no node.
      *
-     * @param array<mixed> $tree
+     * @param array<DecodedValue> $tree
+     * @param string $pointer
      */
     private function take(array &$tree, string $pointer): bool
     {
@@ -103,7 +106,7 @@ final class UnholdableNodes
                 }
             }
         }
-        if ($list === null || $at === null) {
+        if ($list === null) {
             return false;
         }
         $parent = $this->original('/' . implode('/', array_slice($segments, 0, $depth)));
@@ -169,7 +172,7 @@ final class UnholdableNodes
     /**
      * Pointer order: segment by segment, list indices by number.
      */
-    private static function compare(string $a, string $b): int
+    private function compare(string $a, string $b): int
     {
         $left = explode('/', $a);
         $right = explode('/', $b);

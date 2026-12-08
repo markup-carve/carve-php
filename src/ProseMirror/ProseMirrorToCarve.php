@@ -218,6 +218,8 @@ final class ProseMirrorToCarve
      *
      * @param array<string, mixed>|string $doc The editor's `getJSON()`, decoded or as JSON.
      * @param \MarkupCarve\Carve\Generated\Options|null $options Passed to `Carve::write()`.
+     *
+     * @throws \MarkupCarve\Carve\Writer\CarveWriteError
      */
     public function convert(array|string $doc, ?TypedOptions $options = null): string
     {
@@ -254,6 +256,7 @@ final class ProseMirrorToCarve
      * rest is written.
      *
      * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Generated\Options|null $options
      *
      * @throws \MarkupCarve\Carve\Json\CarveTreeError Where no node of the tree can be taken out to make it holdable.
      */

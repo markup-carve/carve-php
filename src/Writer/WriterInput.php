@@ -22,9 +22,9 @@ final class WriterInput
      * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree A readonly tree, or a decoded one whose
      *   kinds are names or `NodeType` cases.
      */
-    public static function node(Node|array $tree): Node
+    public function node(Node|array $tree): Node
     {
-        return $tree instanceof Node ? $tree : self::document($tree);
+        return $tree instanceof Node ? $tree : $this->document($tree);
     }
 
     /**
@@ -32,10 +32,10 @@ final class WriterInput
      *
      * @param array<string, DecodedValue> $tree
      */
-    public static function document(array $tree): Document
+    public function document(array $tree): Document
     {
         // `consumeArray()` empties what it reads; a copy built item by item shares no reference with the caller's tree.
-        $copy = self::detached($tree);
+        $copy = $this->detached($tree);
         // The array writer never read `astVersion`, so a decoded tree without one still writes.
         $copy['astVersion'] ??= AstVersion::CURRENT;
 
@@ -47,11 +47,11 @@ final class WriterInput
      *
      * @return array<DecodedValue>
      */
-    private static function detached(array $value): array
+    private function detached(array $value): array
     {
         $copy = [];
         foreach ($value as $key => $item) {
-            $copy[$key] = is_array($item) ? self::detached($item) : $item;
+            $copy[$key] = is_array($item) ? $this->detached($item) : $item;
         }
 
         return $copy;

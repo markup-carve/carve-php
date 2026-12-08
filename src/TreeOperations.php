@@ -596,11 +596,9 @@ trait TreeOperations
      * The readonly tree the writer reads.
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree
-     *
-     * @throws \MarkupCarve\Carve\Json\CarveTreeError A decoded tree no readonly node can hold.
      */
     private static function writerTree(Node|array $tree): Document
     {
-        return $tree instanceof Node ? TypedTree::fromInternal($tree, self::sourceOf($tree)) : WriterInput::document($tree);
+        return $tree instanceof Node ? TypedTree::fromInternal($tree, self::sourceOf($tree)) : (new WriterInput())->document($tree);
     }
 }

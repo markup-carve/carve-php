@@ -475,7 +475,7 @@ trait WriteCandidateAndSourceRules
         array $escapes = [],
         bool $mark = true,
     ): array {
-        $tree = WriterInput::node($tree);
+        $tree = (new WriterInput())->node($tree);
         if (!$mark) {
             $write = function () use ($tree, $layout, $options, $escapes): array {
                 $trace = new RepairTrace($escapes, false);
