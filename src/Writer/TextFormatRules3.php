@@ -144,7 +144,10 @@ trait TextFormatRules3
             $node = $c->flatNodes[$at] ?? null;
             if (
                 isset($c->flatAtoms[$at]) || (($node instanceof Node || is_array($node)) && !$this->read->has($node, 'attrs')
-                && (($type !== null && isset(self::SEALED[$type->value]) && !$this->openComment($node)) || !Inline::holds($node, ']')))
+                && (
+                    ($type !== null && isset(self::SEALED[$type->value]) && !$this->openComment($node))
+                    || !$this->read->textHolds($node, ']')
+                ))
             ) {
                 $out[$at] = true;
             }

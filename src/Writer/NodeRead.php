@@ -135,9 +135,7 @@ final class NodeRead
      */
     public function form(Node|array|null $node): ?string
     {
-        $value = $node instanceof Node ? $node->form ?? null : $node['form'] ?? null;
-
-        return $value instanceof BackedEnum ? (string)$value->value : (is_string($value) ? $value : null);
+        return $this->stringOf($node instanceof Node ? $node->form ?? null : $node['form'] ?? null);
     }
 
     /**
@@ -170,9 +168,7 @@ final class NodeRead
      */
     public function string(Node|array|null $node, string $field): ?string
     {
-        $value = $node instanceof Node ? $node->{$field} ?? null : $node[$field] ?? null;
-
-        return $value instanceof BackedEnum ? (string)$value->value : (is_string($value) ? $value : null);
+        return $this->stringOf($node instanceof Node ? $node->{$field} ?? null : $node[$field] ?? null);
     }
 
     /**
@@ -213,6 +209,58 @@ final class NodeRead
     }
 
     /**
+     * Whether the node holds a non-null value in one of `$fields`.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param array<string> $fields
+     */
+    public function hasAny(Node|array $node, array $fields): bool
+    {
+        foreach ($fields as $field) {
+            if ($node instanceof Node ? isset($node->{$field}) : isset($node[$field])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The names of `$fields` the node holds a non-null value in, in the order of `$fields`.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<string> $fields
+     *
+     * @return array<string>
+     */
+    public function setFields(Node $node, array $fields): array
+    {
+        $set = [];
+        foreach ($fields as $field) {
+            if (isset($node->{$field})) {
+                $set[] = $field;
+            }
+        }
+
+        return $set;
+    }
+
+    /**
+     * Whether every field of the node is a scalar or an enum case: no attributes, nodes, lists or value objects.
+     */
+    public function scalarOnly(Node $node): bool
+    {
+        // Generated nodes hold public properties only, so the cast keys them by name, without access checks.
+        foreach ((array)$node as $field) {
+            if (is_array($field) || (is_object($field) && !$field instanceof BackedEnum)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * A node held in `$field` (a caption, a term), null where there is none.
      *
      * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
@@ -222,7 +270,7 @@ final class NodeRead
      */
     public function node(Node|array|null $node, string $field): Node|array|null
     {
-        $value = $this->raw($node, $field);
+        $value = $node instanceof Node ? $node->{$field} ?? null : $node[$field] ?? null;
         if ($value instanceof Node || (is_array($value) && ($value['type'] ?? null) instanceof NodeType)) {
             /** @var \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $value */
             return $value;
@@ -241,7 +289,7 @@ final class NodeRead
      */
     public function nodes(Node|array|null $node, string $field): ?array
     {
-        $value = $this->raw($node, $field);
+        $value = $node instanceof Node ? $node->{$field} ?? null : $node[$field] ?? null;
         if (!is_array($value) || ($value !== [] && !array_is_list($value))) {
             return null;
         }
@@ -251,22 +299,48 @@ final class NodeRead
     }
 
     /**
-     * The field as one of the shapes the reads above take; any other value (a value object of a readonly node, a
-     * decoded record) reads as null.
+     * The value of `$field`, an enum case as its schema value: the one read of a field by a computed name.
      *
      * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
      * @param string $field
      *
-     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|string|int|bool|null
+     * @return DecodedValue
      */
-    private function raw(Node|array|null $node, string $field): Node|array|string|int|bool|null
+    public function field(Node|array|null $node, string $field): mixed
     {
-        $value = $node instanceof Node ? ($node->{$field} ?? null) : ($node[$field] ?? null);
-        if ($value instanceof BackedEnum) {
-            return $value->value;
+        $value = $node instanceof Node ? $node->{$field} ?? null : $node[$field] ?? null;
+
+        return $value instanceof BackedEnum ? $value->value : $value;
+    }
+
+    /**
+     * The fields of a node or a value object by name, each enum case as its schema value: the one walk over all fields
+     * of a node. A readonly node gives its public properties, with null for the unset ones.
+     *
+     * @param object|array<DecodedValue> $node
+     *
+     * @return array<DecodedValue>
+     */
+    public function fields(object|array $node): array
+    {
+        // Generated nodes and value objects hold public properties only, so the cast keys them by name.
+        $fields = is_array($node) ? $node : (array)$node;
+        foreach ($fields as $name => $value) {
+            if ($value instanceof BackedEnum) {
+                $fields[$name] = $value->value;
+            }
         }
 
-        return $value instanceof Node || is_array($value) || is_string($value) || is_int($value) || is_bool($value)
-            ? $value : null;
+        return $fields;
+    }
+
+    /**
+     * A field value read as a string: a string as it is, an enum case as its schema value, anything else null.
+     *
+     * @param DecodedValue $value
+     */
+    public function stringOf(mixed $value): ?string
+    {
+        return is_string($value) ? $value : ($value instanceof BackedEnum ? (string)$value->value : null);
     }
 }

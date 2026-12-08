@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use BackedEnum;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -99,9 +98,7 @@ trait NodeReadPlan
      */
     public function smartKind(Node|array|null $node): string
     {
-        $value = $node instanceof Node ? $node->kind ?? null : $node['kind'] ?? null;
-
-        return $value instanceof BackedEnum ? (string)$value->value : (is_string($value) ? $value : '');
+        return $this->stringOf($node instanceof Node ? $node->kind ?? null : $node['kind'] ?? null) ?? '';
     }
 
     /**
@@ -109,9 +106,7 @@ trait NodeReadPlan
      */
     public function refForm(Node|array|null $node): ?string
     {
-        $value = $node instanceof Node ? $node->refForm ?? null : $node['refForm'] ?? null;
-
-        return $value instanceof BackedEnum ? (string)$value->value : (is_string($value) ? $value : null);
+        return $this->stringOf($node instanceof Node ? $node->refForm ?? null : $node['refForm'] ?? null);
     }
 
     /**

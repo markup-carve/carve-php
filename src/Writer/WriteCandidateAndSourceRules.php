@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use BackedEnum;
 use Closure;
 use MarkupCarve\Carve\Ast\Generated\Delete;
 use MarkupCarve\Carve\Ast\Generated\Document;
@@ -161,17 +160,17 @@ trait WriteCandidateAndSourceRules
     /**
      * Whether a string field of the tree that the writer spells holds ASCII punctuation.
      *
-     * @param array<mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $tree
      */
     private function hasPunctuation(Node|array $tree): bool
     {
         $pending = [$tree];
         while (($node = array_pop($pending)) !== null) {
-            foreach (is_array($node) ? $node : (array)$node as $key => $value) {
-                if ($value instanceof NodeType) {
+            foreach ($this->nodeRead->fields($node) as $key => $value) {
+                // The `type` of an array node is its kind, which the writer does not spell as text.
+                if ($key === 'type' && is_array($node) && $this->nodeRead->kind($node) !== null) {
                     continue;
                 }
-                $value = $value instanceof BackedEnum ? $value->value : $value;
                 if (is_object($value) || is_array($value)) {
                     $pending[] = $value;
                 } elseif (!isset(self::NO_SPELLING[$key]) && is_string($value) && strpbrk($value, self::PUNCTUATION) !== false) {

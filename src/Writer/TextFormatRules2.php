@@ -286,7 +286,7 @@ trait TextFormatRules2
     {
         foreach ($c->flatNodes as $node) {
             $type = $this->read->kind($node);
-            if ($type instanceof NodeType && !isset(self::WHOLE[$type->value]) && Inline::holds($node, '`')) {
+            if ($type instanceof NodeType && !isset(self::WHOLE[$type->value]) && $this->read->textHolds($node, '`')) {
                 return true;
             }
         }

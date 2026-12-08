@@ -142,7 +142,7 @@ trait InlineRules5
             // C2-I-066: the bracket of an inline extension is no link text, so no tail follows it.
             NodeType::FootnoteRef, NodeType::InlineExtension => false,
             // Bare, a bracket inside the note pairs with its closer, and the tail makes a link of that pair.
-            NodeType::InlineFootnote => self::holds($before, '['),
+            NodeType::InlineFootnote => $this->read->textHolds($before, '['),
             NodeType::Link, NodeType::Image => !$this->read->has($before, 'key') || $this->read->string($before, 'refForm') === 'shortcut',
             default => true,
         };

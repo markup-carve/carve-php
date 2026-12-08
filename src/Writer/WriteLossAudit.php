@@ -346,20 +346,18 @@ trait WriteLossAudit
     private function nodeFieldLosses(Node $node, string $here, State $w): void
     {
         $type = $node->type();
-        foreach (self::UNSPELLED_FIELDS[$type->value] ?? [] as $field) {
-            if (isset($node->{$field})) {
-                $w->lose($here, $type->value, $field);
-            }
+        $unspelled = self::UNSPELLED_FIELDS[$type->value] ?? null;
+        foreach ($unspelled === null ? [] : $this->nodeRead->setFields($node, $unspelled) as $field) {
+            $w->lose($here, $type->value, $field);
         }
         $hostsDir = isset(Inline::NO_HOSTS[$type->value]) && (isset($node->attrs) || isset($node->lang));
         if (isset($node->dir) && !$hostsDir) {
             $w->lose($here, $type->value, 'dir');
         }
-        foreach ($this->nodeRead->walkFields($node) as $field) {
+        foreach ($this->nodeRead->walkedValues($node) as $field => $value) {
             if (isset(self::UNWALKED_FIELDS[$field])) {
                 continue;
             }
-            $value = $node->{$field};
             if ($value instanceof NodeSlots) {
                 $value = $value->items;
             }
@@ -762,7 +760,7 @@ trait WriteLossAudit
             }
         }
         foreach (['attrs', 'lang', 'dir'] as $field) {
-            if ($tree->{$field} !== null) {
+            if ($this->nodeRead->has($tree, $field)) {
                 $w->lose('', 'document', $field);
             }
         }

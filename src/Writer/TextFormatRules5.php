@@ -227,7 +227,7 @@ trait TextFormatRules5
             return chr($first) . ($tick ? 'x`' : 'x');
         }
 
-        return Inline::holds($node, '`') ? null : chr($first) . 'x';
+        return $this->read->textHolds($node, '`') ? null : chr($first) . 'x';
     }
 
     /**

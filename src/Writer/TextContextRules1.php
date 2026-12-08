@@ -533,7 +533,7 @@ trait TextContextRules1
         $atoms = [];
         $tails = [];
         if (
-            $c->leafNodes === null || !Inline::holds($c->leafNodes, '`')
+            $c->leafNodes === null || !$this->read->textHolds($c->leafNodes, '`')
             || !$this->planNodes($c->leafNodes, $c->leafPath, $flat, $owners, true, $shielded, $atoms, $tails) || $owners === []
         ) {
             return null;

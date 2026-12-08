@@ -461,7 +461,7 @@ trait TextFormatRules1
                 $spelled = (string)$this->plannedAtom($node);
                 $atomSpans[] = [strlen($flat) + (int)strpos($spelled, '`'), strlen($flat) + (int)strrpos($spelled, '`') + 1];
                 $flat .= $spelled;
-            } elseif (in_array($type, self::TICK_ATOMS, true) || Inline::holds($node, '`')) {
+            } elseif (in_array($type, self::TICK_ATOMS, true) || $this->read->textHolds($node, '`')) {
                 return false;
             } else {
                 $flat .= "\1";
@@ -532,7 +532,7 @@ trait TextFormatRules1
         array &$tails,
     ): bool {
         $link = $atoms ? $this->linkTail($node) : null;
-        if ($link === null && Inline::holds($node, '`', 'children')) {
+        if ($link === null && $this->read->textHolds($node, '`', 'children')) {
             return false;
         }
         $flat .= "\1";
@@ -567,7 +567,7 @@ trait TextFormatRules1
         $fields = $node instanceof Node
             ? (new ReadonlyInput(kinds: true, nodeIds: false))->fields($node) : $node;
 
-        return Inline::holds(array_diff_key($fields, ['children' => 0, 'href' => 0, 'tooltip' => 0]), '`')
+        return $this->read->textHolds(array_diff_key($fields, ['children' => 0, 'href' => 0, 'tooltip' => 0]), '`')
             ? null : $href . ' ' . $tooltip;
     }
 

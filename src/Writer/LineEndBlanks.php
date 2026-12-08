@@ -279,11 +279,6 @@ final class LineEndBlanks
      */
     private function kept(Node|array $text, Node|array|null $after, bool $atLineEnd): ?string
     {
-        foreach (self::KEEPING_FIELDS as $field) {
-            if ($text instanceof Node ? isset($text->{$field}) : isset($text[$field])) {
-                return null;
-            }
-        }
         $endsLine = $after === null ? $atLineEnd
             : ($after instanceof Node ? $after instanceof SoftBreak : $this->read->is($after, NodeType::SoftBreak));
         if (!$endsLine) {
@@ -292,7 +287,7 @@ final class LineEndBlanks
         $value = $this->read->value($text);
         $kept = rtrim($value, " \t");
 
-        return $kept === $value ? null : $kept;
+        return $kept === $value || $this->read->hasAny($text, self::KEEPING_FIELDS) ? null : $kept;
     }
 
     /**

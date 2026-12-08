@@ -523,7 +523,7 @@ trait WriteGroupReadback
             ) {
                 return false;
             }
-            foreach ($node instanceof Node ? (array)$node : $node as $value) {
+            foreach ($this->nodeRead->fields($node) as $value) {
                 if ($value instanceof Node || is_array($value)) {
                     $pending[] = $value;
                 }

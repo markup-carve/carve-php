@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
-use BackedEnum;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node as ReadonlyNode;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -12,6 +11,7 @@ use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Writer\Kinds;
+use MarkupCarve\Carve\Writer\NodeRead;
 use MarkupCarve\Carve\Writer\ReadbackPrint;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 
@@ -52,6 +52,11 @@ final class Node
     private ?ReadbackPrint $prints = null;
 
     private ?string $print = null;
+
+    /**
+     * The read layer the views share; it holds no state of a comparison.
+     */
+    private static ?NodeRead $reader = null;
 
     /**
      * A sole child is held directly; other node lists keep their named slots.
@@ -222,9 +227,7 @@ final class Node
     {
         $slots = [];
         $children = null;
-        // Generated nodes hold public properties only, so the cast keys them by name, without access checks.
-        foreach ((array)$node as $name => $field) {
-            $name = (string)$name;
+        foreach ((self::$reader ??= new NodeRead())->walkedValues($node) as $name => $field) {
             if ($field instanceof ReadonlyNode) {
                 $slots[$name] = [
                     $this->prints !== null && $this->prints->written
@@ -406,15 +409,12 @@ final class Node
         if ($name !== self::ARRAY_LAST[0] && in_array($name, self::ARRAY_LAST, true)) {
             return $this->ownField($name);
         }
-        $field = $this->read !== null && property_exists($this->read, $name) ? $this->read->{$name} : null;
+        $field = $this->read !== null ? (self::$reader ??= new NodeRead())->field($this->read, $name) : null;
         if (
             $field === null || $field instanceof ReadonlyNode
             || (is_array($field) && $field !== [] && array_is_list($field) && $field[0] instanceof ReadonlyNode)
         ) {
             return null;
-        }
-        if ($field instanceof BackedEnum) {
-            return $field->value;
         }
         $value = is_string($field) || is_int($field) || is_bool($field) ? $field : $this->prints?->arrays()->value($field);
 
@@ -432,7 +432,7 @@ final class Node
         if ($name === 'id' || ($name === 'pos' && !$arrays->positions())) {
             return null;
         }
-        $field = property_exists($node, $name) ? $node->{$name} : null;
+        $field = (self::$reader ??= new NodeRead())->field($node, $name);
         if (is_string($field) || is_int($field) || is_bool($field)) {
             return $field;
         }
@@ -489,7 +489,7 @@ final class Node
 
         // A read-back gives its fields in the order of its array form, then its type, value and offsets.
         $fields = [];
-        foreach ((array)$this->read as $name => $_) {
+        foreach ((self::$reader ??= new NodeRead())->fields($this->read) as $name => $_) {
             $name = (string)$name;
             $value = in_array($name, self::ARRAY_LAST, true) ? null : $this->field($name);
             if ($value !== null) {
