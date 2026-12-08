@@ -122,6 +122,7 @@ final class Compare
         'cell_paragraph' => true,
         'line' => true,
         'citation_definition' => true,
+        'snippet_definition' => true,
         'emphasis' => true,
         'strong' => true,
         'underline' => true,
