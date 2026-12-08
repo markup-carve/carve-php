@@ -30,6 +30,8 @@ use stdClass;
  * The codec between the readonly tree and its AST JSON shape (ast-schema.json). Each generated class is read once
  * from its constructor and documented parameter types, so the codec covers every kind the generator emits.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
  * @internal
  */
 final class TypedTree
@@ -144,7 +146,7 @@ final class TypedTree
      * first: each node array leaves its parent before it is read, so the arrays are released while the nodes are built
      * and no decoded copy is held. Node kinds may be `NodeType` cases. The arrays are emptied.
      *
-     * @param array<array-key, mixed> $tree
+     * @param array<array-key, DecodedValue> $tree
      *
      * @throws \MarkupCarve\Carve\Json\TreeError
      */
@@ -269,7 +271,7 @@ final class TypedTree
     }
 
     /**
-     * @param array<array-key, mixed> $value
+     * @param array<array-key, DecodedValue> $value
      */
     private function taken(array &$value): TypedNode
     {
@@ -279,7 +281,7 @@ final class TypedTree
             }
             $field = $value[$key];
             $value[$key] = null;
-            if (self::isNode($field)) {
+            if ($this->isNode($field)) {
                 $value[$key] = $this->taken($field);
 
                 continue;
@@ -303,7 +305,7 @@ final class TypedTree
     /**
      * A list or map with the node arrays in it read, at any depth.
      *
-     * @param array<array-key, mixed> $items
+     * @param array<array-key, DecodedValue> $items
      */
     private function takeItems(array &$items): void
     {
@@ -313,7 +315,7 @@ final class TypedTree
                 continue;
             }
             $items[$key] = null;
-            if (self::isNode($item)) {
+            if ($this->isNode($item)) {
                 $items[$key] = $this->taken($item);
 
                 continue;
@@ -324,9 +326,9 @@ final class TypedTree
     }
 
     /**
-     * @param array<array-key, mixed> $value
+     * @param array<array-key, DecodedValue> $value
      */
-    private static function isNode(array $value): bool
+    private function isNode(array $value): bool
     {
         $type = $value['type'] ?? null;
 

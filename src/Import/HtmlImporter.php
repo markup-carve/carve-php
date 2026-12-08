@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Import;
 
 use Closure;
 use MarkupCarve\Carve\Ast\AstVersion;
-use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Diagnostics\Cap;
@@ -546,22 +545,6 @@ final class HtmlImporter
         return false;
     }
 
-    /**
-     * C2-M-001, C2-M-006: the tree passes the reader; one deeper than its limits is refused.
-     *
-     * @param array<string, mixed> $document
-     *
-     * @throws \MarkupCarve\Carve\Import\ImportInputError
-     */
-    private static function read(array $document): Document
-    {
-        if (TreeDepth::exceeds($document)) {
-            throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
-        }
-
-        return ImportWrite::readJson(ImportWrite::encode($document));
-    }
-
     private static function rootLanguage(HtmlNode $root, ImportContext $context): void
     {
         foreach ($root->children as $html) {
@@ -717,6 +700,8 @@ final class HtmlImporter
      * @param \MarkupCarve\Carve\Import\ImportContext $context
      * @param array<array<string, mixed>> $children
      *
+     * @throws \MarkupCarve\Carve\Import\ImportInputError
+     *
      * @return array<array<string, mixed>>
      */
     private static function rebuilt(ImportContext $context, array &$children): array
@@ -733,7 +718,12 @@ final class HtmlImporter
         if ($context->referenceAttrs->recorded()) {
             $context->referenceAttrs->strip($probe);
         }
-        $probe = self::read(['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $probe]);
+        $probe = ['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $probe];
+        // C2-M-001, C2-M-006: the tree passes the reader; one deeper than its limits is refused.
+        if (TreeDepth::exceeds($probe)) {
+            throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
+        }
+        $probe = ImportWrite::readJson(ImportWrite::encode($probe));
         $resolution = (new TypedViewResolver(Options::from([]), wholeTree: true))->resolve($probe);
         $found = [];
         foreach ((new NodeWalker($probe))->walk() as $node) {

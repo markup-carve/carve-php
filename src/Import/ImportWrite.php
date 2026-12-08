@@ -21,6 +21,8 @@ use MarkupCarve\Carve\Writer\Writer;
  * The tree is built from the arrays, which it releases as it goes, so the arrays and the tree are never held in full
  * together and no decoded copy of the text exists.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
  * @internal
  */
 final class ImportWrite
@@ -56,8 +58,9 @@ final class ImportWrite
     /**
      * Builds and writes the tree. The arrays, node kinds as cases, are emptied.
      *
-     * @param array<string, mixed> $document
-     * @param-out array<mixed> $document
+     * @param-out array<DecodedValue> $document
+     *
+     * @param array<string, DecodedValue> $document
      *
      * @throws \MarkupCarve\Carve\Json\TreeError ! An engine defect.
      */
@@ -67,20 +70,20 @@ final class ImportWrite
         // Checked here so a document that cannot need the class does not compile it.
         $abbreviationLosses = $abbreviations === [] ? [] : AbbreviationLosses::find($document, $abbreviations);
         // The writer reads the caption roles the returned tree drops.
-        $writerTree = $this->context->captionRole ? self::copied($document) : null;
+        $writerTree = $this->context->captionRole ? $this->copied($document) : null;
         $captionLosses = (new CaptionRoles($this->context->captionRole))->take($document);
         $autolinkLosses = (new AutolinkLosses($this->context->autolink))->find($document);
         $json = self::encode($document);
-        if (self::dropsExpansions($json, $document)) {
+        if ($this->dropsExpansions($json, $document)) {
             // The tree keeps the expansions the reader's budget allows (C2-A-171); the writer reads them all.
-            $writerTree ??= self::copied($document);
+            $writerTree ??= $this->copied($document);
             $document = [];
             $tree = self::readJson($json);
         } else {
             HeapPages::release(self::FREED);
             $tree = TypedTree::consumeArray($document);
         }
-        $parked = JsonPark::park($json);
+        $parked = new JsonPark($json);
         $written = Writer::writeWithDiagnostics($writerTree ?? $tree, readsSupplied: $this->readsSupplied);
         unset($writerTree);
         $this->json = $parked->take();
@@ -94,7 +97,7 @@ final class ImportWrite
     }
 
     /**
-     * @param array<mixed> $document
+     * @param array<DecodedValue> $document
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError
      */
@@ -132,9 +135,9 @@ final class ImportWrite
      * Whether the tree reader would drop an abbreviation expansion past its budget: only a text over the budget can.
      *
      * @param string $json
-     * @param array<string, mixed> $document
+     * @param array<DecodedValue> $document
      */
-    private static function dropsExpansions(string $json, array $document): bool
+    private function dropsExpansions(string $json, array $document): bool
     {
         if (strlen($json) <= DecodedExpansions::MIN_BUDGET || !str_contains($json, '"expansion":')) {
             return false;
@@ -159,11 +162,11 @@ final class ImportWrite
     /**
      * The tree of the arrays, which stay as they are.
      *
-     * @param array<string, mixed> $document
+     * @param array<DecodedValue> $document
      *
      * @throws \MarkupCarve\Carve\Json\TreeError ! An engine defect.
      */
-    private static function copied(array $document): Document
+    private function copied(array $document): Document
     {
         return TypedTree::consumeArray($document);
     }

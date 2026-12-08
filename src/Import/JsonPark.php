@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 use RuntimeException;
+use SplTempFileObject;
 
 /**
  * Holds a large tree text outside the heap while the writer runs: the writer's allocations do not fit in the holes
@@ -19,51 +20,44 @@ final class JsonPark
      */
     private const MIN_BYTES = 1024 * 1024;
 
-    /**
-     * @param string|null $json The text, where the heap keeps it.
-     * @param resource|null $stream The temporary stream that holds it otherwise.
-     * @param int $length The length of the text.
-     */
-    private function __construct(private ?string $json, private mixed $stream, private int $length)
-    {
-    }
+    private string $json = '';
+
+    private ?SplTempFileObject $file = null;
+
+    private int $length;
 
     /**
-     * Takes the text; a text below the threshold, or one the stream does not take whole, stays on the heap.
+     * Takes the text; a text below the threshold, or one the file does not take whole, stays on the heap.
      */
-    public static function park(string &$json): self
+    public function __construct(string &$json)
     {
-        if (strlen($json) < self::MIN_BYTES) {
-            $parked = new self($json, null, strlen($json));
-            $json = '';
+        $this->length = strlen($json);
+        if ($this->length >= self::MIN_BYTES) {
+            $file = new SplTempFileObject(0);
+            if ($file->fwrite($json) === $this->length) {
+                $this->file = $file;
+                $json = '';
 
-            return $parked;
+                return;
+            }
         }
-        $stream = fopen('php://temp/maxmemory:0', 'w+b');
-        if ($stream === false || fwrite($stream, $json) !== strlen($json)) {
-            $parked = new self($json, null, strlen($json));
-        } else {
-            $parked = new self(null, $stream, strlen($json));
-        }
+        $this->json = $json;
         $json = '';
-
-        return $parked;
     }
 
     /**
-     * @throws \RuntimeException The temporary stream did not give the text back whole.
+     * @throws \RuntimeException The temporary file did not give the text back whole.
      */
     public function take(): string
     {
-        if ($this->json !== null || !is_resource($this->stream)) {
-            return (string)$this->json;
+        if ($this->file === null) {
+            return $this->json;
         }
-        rewind($this->stream);
-        $json = stream_get_contents($this->stream);
-        fclose($this->stream);
-        $this->stream = null;
+        $this->file->rewind();
+        $json = $this->file->fread($this->length);
+        $this->file = null;
         if (!is_string($json) || strlen($json) !== $this->length) {
-            throw new RuntimeException('The temporary stream lost the tree text');
+            throw new RuntimeException('The temporary file lost the tree text');
         }
 
         return $json;
