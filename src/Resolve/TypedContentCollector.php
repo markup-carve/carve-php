@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Block\TypedFrameBuilder;
 use MarkupCarve\Carve\Block\TypedLeafFactory;
 use MarkupCarve\Carve\Inline\Scanner;
+use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Utf8;
 
 /**
@@ -295,7 +296,7 @@ final class TypedContentCollector
     /**
      * @param list<\MarkupCarve\Carve\Resolve\TypedContent> $out
      * @param \MarkupCarve\Carve\Block\TypedFrameBuilder $owner
-     * @param list<\MarkupCarve\Carve\Node> $nodes
+     * @param list<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent> $nodes
      * @param list<\MarkupCarve\Carve\Node> $notes
      * @param bool $caption
      */
@@ -322,7 +323,7 @@ final class TypedContentCollector
     /**
      * Lists the nodes resolution visits in one content, and reserves the ids authored in it.
      *
-     * @param array<\MarkupCarve\Carve\Node> $nodes
+     * @param array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent> $nodes
      *
      * @return list<\MarkupCarve\Carve\Node> Footnote references and inline footnotes outside any inline footnote.
      */
@@ -340,12 +341,16 @@ final class TypedContentCollector
      * One walk per content: reserves authored ids and lists the nodes resolution visits, so its passes skip the
      * rest of the tree.
      *
-     * @param array<\MarkupCarve\Carve\Node> $nodes
+     * @param array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent> $nodes
      * @param list<\MarkupCarve\Carve\Node> $notes
      */
     private function walk(array $nodes, array &$notes): void
     {
         foreach ($nodes as $node) {
+            if (!$node instanceof Node) {
+                // A readonly text or break holds no key, note or attribute.
+                continue;
+            }
             $f = $node->f;
             if (isset($f['attrs']) && $f['attrs'] instanceof Attrs) {
                 $this->reserveAttrs($f['attrs']);

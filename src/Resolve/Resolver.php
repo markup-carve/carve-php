@@ -1100,7 +1100,7 @@ final class Resolver
     /**
      * C2-B-208: the plain text of the label without trailing whitespace.
      *
-     * @param array<\MarkupCarve\Carve\Node> $label
+     * @param array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent> $label
      * @param array<string, string> $symbols
      *
      * @return string

@@ -218,15 +218,21 @@ final class InlineRunner
     }
 
     /**
-     * The inline nodes of one content.
+     * The inline nodes of one content. With `$texts` (a typed parse), what resolution never touches is built readonly
+     * (`TypedTexts`); the rest stays engine nodes the typed parse freezes after resolution.
+     *
+     * @phpstan-return ($texts is null
+     *     ? array<\MarkupCarve\Carve\Node>
+     *     : array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent>)
      *
      * @param string $s
      * @param array<int> $spans
      * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
      * @param int $depth
      * @param int $mode Bits of the Scanner mode constants.
+     * @param \MarkupCarve\Carve\Inline\TypedTexts|null $texts
      *
-     * @return array<\MarkupCarve\Carve\Node>
+     * @return array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent>
      */
     public static function parse(
         string $s,
@@ -234,8 +240,10 @@ final class InlineRunner
         InlineContext $ctx,
         int $depth = 0,
         int $mode = 0,
+        ?TypedTexts $texts = null,
     ): array {
         if (($mode & Scanner::CELL) !== 0 && count($spans) > 2) {
+            // Fragments join their texts in place, on engine nodes.
             return self::cellFragments($s, $spans, $ctx, $depth, $mode);
         }
         if (
@@ -244,17 +252,19 @@ final class InlineRunner
         ) {
             $single = self::singleToken($s, $spans[0], $spans[1]);
             if ($single !== null) {
-                return [$single];
+                return [$texts === null ? $single : $texts->single($single)];
             }
         }
         if (count($spans) === 2) {
             $value = $ctx->plainRun($s, $spans[0], $spans[1]);
             if ($value !== null) {
-                return $value === '' ? [] : [$ctx->text($value, $spans[0], $spans[0] + strlen($value))];
+                $end = $spans[0] + strlen($value);
+
+                return $value === '' ? [] : [$texts === null ? $ctx->text($value, $spans[0], $end) : $texts->text($value, $spans[0], $end)];
             }
         }
         if ($depth === 0 && count($spans) > 2 && $ctx->abbreviations === []) {
-            $plain = self::plainLines($s, $spans, $mode, $ctx);
+            $plain = self::plainLines($s, $spans, $mode, $ctx, $texts);
             if ($plain !== null) {
                 return $plain;
             }
@@ -266,13 +276,21 @@ final class InlineRunner
         }
         $len = strlen($t);
         if ($ctx->abbreviations === [] && strcspn($t, Scanner::SPECIALS) === $len && !Finisher::replaces($t)) {
-            return [$ctx->text($t, $content->src(0), $content->src($len))];
+            $start = $content->src(0);
+            $end = $content->src($len);
+
+            return [$texts === null ? $ctx->text($t, $start, $end) : $texts->text($t, $start, $end)];
         }
         [$scanner, $tokens] = self::scan($content, $ctx, $depth, $mode);
         // Handed over whole: `Delimiters::run()` frees each token as it reads it only while no list here holds it.
         $items = Delimiters::run($scanner, array_splice($tokens, 0), $depth);
-
-        $nodes = (new Finisher($scanner, $ctx))->build($items, -1, true);
+        $finisher = new Finisher($scanner, $ctx, $texts);
+        if ($texts !== null) {
+            return $finisher->build($items, -1, true);
+        }
+        // Without typed texts the finisher makes engine nodes only.
+        /** @var array<\MarkupCarve\Carve\Node> $nodes */
+        $nodes = $finisher->build($items, -1, true);
 
         return $nodes;
     }
@@ -418,14 +436,19 @@ final class InlineRunner
     /**
      * Lines with no special character and nothing to replace: the nodes the scanner and finisher make, without them.
      *
+     * @phpstan-return ($texts is null
+     *     ? array<\MarkupCarve\Carve\Node>|null
+     *     : array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent>|null)
+     *
      * @param string $s
      * @param array<int> $spans
      * @param int $mode
      * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
+     * @param \MarkupCarve\Carve\Inline\TypedTexts|null $texts
      *
-     * @return array<\MarkupCarve\Carve\Node>|null Null when a line needs the scanner.
+     * @return array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent>|null Null when a line needs the scanner.
      */
-    private static function plainLines(string $s, array $spans, int $mode, InlineContext $ctx): ?array
+    private static function plainLines(string $s, array $spans, int $mode, InlineContext $ctx, ?TypedTexts $texts): ?array
     {
         $type = ($mode & Scanner::HARD_BREAKS) !== 0 ? NodeType::HardBreak : NodeType::SoftBreak;
         $out = [];
@@ -452,10 +475,10 @@ final class InlineRunner
                 return null;
             }
             if ($k > 0) {
-                $out[] = $ctx->node($type, $end, $start);
+                $out[] = $texts === null ? $ctx->node($type, $end, $start) : $texts->lineBreak($type === NodeType::HardBreak, $end, $start);
             }
             $end = $start + strlen($value);
-            $out[] = $ctx->text($value, $start, $end);
+            $out[] = $texts === null ? $ctx->text($value, $start, $end) : $texts->text($value, $start, $end);
         }
 
         return $out;

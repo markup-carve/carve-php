@@ -59,9 +59,10 @@ final class TypedFrameBuilder
     public ?string $generatedId = null;
 
     /**
-     * The scanner's builders of this block's own inline content, once resolution has paired them.
+     * The scanner's builders of this block's own inline content, once resolution has paired them; plain texts and
+     * breaks are readonly already.
      *
-     * @var array<\MarkupCarve\Carve\Node>|null
+     * @var array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent>|null
      */
     public ?array $paired = null;
 

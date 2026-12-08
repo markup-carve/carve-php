@@ -95,7 +95,7 @@ final class TypedInlineFreezer
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Node> $nodes
+     * @param array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent> $nodes
      *
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>
      */
@@ -113,7 +113,7 @@ final class TypedInlineFreezer
      * Like `freezeAll()`, but empties the list as it goes: each builder is released once its node exists, so a long
      * content never holds both forms in full.
      *
-     * @param array<\MarkupCarve\Carve\Node> $nodes
+     * @param array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent> $nodes
      *
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>
      */
@@ -142,8 +142,12 @@ final class TypedInlineFreezer
         );
     }
 
-    private function freezeTop(Node $node): InlineContent
+    private function freezeTop(Node|InlineContent $node): InlineContent
     {
+        if (!$node instanceof Node) {
+            // Built readonly by the scanner (`TypedTexts`).
+            return $node;
+        }
         // Plain text, most of any content, closes here without a call.
         if ($node->kind !== NodeType::Text || isset($node->f['attrs'])) {
             return $this->freeze($node);
@@ -193,18 +197,19 @@ final class TypedInlineFreezer
 
     private function closed(Node $node, ?Attributes $attrs, ?Position $pos): InlineContent
     {
-        return match ($node->kind) {
-            NodeType::Text => $this->text($node, $attrs, $pos),
-            NodeType::SoftBreak => new SoftBreak(null, null, $pos),
-            NodeType::HardBreak => new HardBreak(attrs: $attrs, pos: $pos),
-            NodeType::NonBreakingSpace => new NonBreakingSpace(attrs: $attrs, pos: $pos),
-            NodeType::Emphasis, NodeType::Strong, NodeType::Underline, NodeType::Strike, NodeType::Highlight,
-            NodeType::Superscript, NodeType::Subscript, NodeType::Insert, NodeType::Delete,
-            NodeType::Span, NodeType::SmallCaps => $this->wrapper($node, $attrs, $pos),
-            NodeType::Code, NodeType::LiteralInline, NodeType::CriticComment, NodeType::RawInline, NodeType::Math,
-            NodeType::Comment => $this->leaf($node, $attrs, $pos),
-            NodeType::Link => $this->link($node, $attrs, $pos),
-            NodeType::Image => $this->image($node, $attrs, $pos),
+        // The dispatches here match the type string: a match on enum cases compares them one by one.
+        return match ($node->type) {
+            'text' => $this->text($node, $attrs, $pos),
+            'soft_break' => new SoftBreak(null, null, $pos),
+            'hard_break' => new HardBreak(attrs: $attrs, pos: $pos),
+            'non_breaking_space' => new NonBreakingSpace(attrs: $attrs, pos: $pos),
+            'emphasis', 'strong', 'underline', 'strike', 'highlight',
+            'superscript', 'subscript', 'insert', 'delete',
+            'span', 'small_caps' => $this->wrapper($node, $attrs, $pos),
+            'code', 'literal_inline', 'critic_comment', 'raw_inline', 'math',
+            'comment' => $this->leaf($node, $attrs, $pos),
+            'link' => $this->link($node, $attrs, $pos),
+            'image' => $this->image($node, $attrs, $pos),
             default => $this->reference($node, $attrs, $pos),
         };
     }
@@ -224,17 +229,17 @@ final class TypedInlineFreezer
         $f = $node->f;
         $lang = $f['lang'] ?? null;
 
-        return match ($node->kind) {
-            NodeType::Emphasis => new Emphasis($children, $attrs, null, $pos, null, null, null, $lang),
-            NodeType::Strong => new Strong($children, $attrs, null, $pos, null, null, null, $lang),
-            NodeType::Underline => new Underline($children, $attrs, null, $pos, null, null, null, $lang),
-            NodeType::Strike => new Strike($children, $attrs, null, $pos, null, null, null, $lang),
-            NodeType::Highlight => new Highlight($children, $attrs, null, $pos, null, null, null, $lang),
-            NodeType::Superscript => new Superscript($children, $attrs, null, $pos, null, null, null, $lang),
-            NodeType::Subscript => new Subscript($children, $attrs, null, $pos, null, null, null, $lang),
-            NodeType::Insert => new Insert($children, $attrs, null, $pos, null, null, null, $lang),
-            NodeType::Delete => new Delete($children, $attrs, null, $pos, null, null, null, $lang),
-            NodeType::SmallCaps => new SmallCaps($children, $attrs, null, $pos, null, null, null, $lang),
+        return match ($node->type) {
+            'emphasis' => new Emphasis($children, $attrs, null, $pos, null, null, null, $lang),
+            'strong' => new Strong($children, $attrs, null, $pos, null, null, null, $lang),
+            'underline' => new Underline($children, $attrs, null, $pos, null, null, null, $lang),
+            'strike' => new Strike($children, $attrs, null, $pos, null, null, null, $lang),
+            'highlight' => new Highlight($children, $attrs, null, $pos, null, null, null, $lang),
+            'superscript' => new Superscript($children, $attrs, null, $pos, null, null, null, $lang),
+            'subscript' => new Subscript($children, $attrs, null, $pos, null, null, null, $lang),
+            'insert' => new Insert($children, $attrs, null, $pos, null, null, null, $lang),
+            'delete' => new Delete($children, $attrs, null, $pos, null, null, null, $lang),
+            'small_caps' => new SmallCaps($children, $attrs, null, $pos, null, null, null, $lang),
             default => new Span($children, $attrs, null, $pos, null, null, null, $lang),
         };
     }
@@ -245,12 +250,12 @@ final class TypedInlineFreezer
         $f = $node->f;
         $lang = $f['lang'] ?? null;
 
-        return match ($node->kind) {
-            NodeType::Code => new Code($f['value'], attrs: $attrs, pos: $pos, lang: $lang),
-            NodeType::LiteralInline => new LiteralInline($f['value'], attrs: $attrs, pos: $pos, lang: $lang),
-            NodeType::CriticComment => new CriticComment($f['value'], attrs: $attrs, pos: $pos, lang: $lang),
-            NodeType::RawInline => new RawInline($f['format'], $f['value'], attrs: $attrs, pos: $pos, lang: $lang),
-            NodeType::Math => new Math(
+        return match ($node->type) {
+            'code' => new Code($f['value'], attrs: $attrs, pos: $pos, lang: $lang),
+            'literal_inline' => new LiteralInline($f['value'], attrs: $attrs, pos: $pos, lang: $lang),
+            'critic_comment' => new CriticComment($f['value'], attrs: $attrs, pos: $pos, lang: $lang),
+            'raw_inline' => new RawInline($f['format'], $f['value'], attrs: $attrs, pos: $pos, lang: $lang),
+            'math' => new Math(
                 $f['display'] === true,
                 $f['value'],
                 number: $f['number'] ?? null,
@@ -269,8 +274,8 @@ final class TypedInlineFreezer
         $f = $node->f;
         $lang = $f['lang'] ?? null;
 
-        return match ($node->kind) {
-            NodeType::Xref => new Xref(
+        return match ($node->type) {
+            'xref' => new Xref(
                 $f['key'],
                 XrefNamespace::from($f['namespace']),
                 href: $f['href'] ?? null,
@@ -279,10 +284,10 @@ final class TypedInlineFreezer
                 pos: $pos,
                 lang: $lang,
             ),
-            NodeType::Symbol => new Symbol($f['name'], attrs: $attrs, pos: $pos, lang: $lang),
-            NodeType::Tag => new Tag($f['name'], attrs: $attrs, pos: $pos, lang: $lang),
-            NodeType::FootnoteRef => new FootnoteRef($f['key'], $f['namespace'], $f['number'] ?? null, $attrs, pos: $pos, lang: $lang),
-            NodeType::InlineFootnote => new InlineFootnote(
+            'symbol' => new Symbol($f['name'], attrs: $attrs, pos: $pos, lang: $lang),
+            'tag' => new Tag($f['name'], attrs: $attrs, pos: $pos, lang: $lang),
+            'footnote_ref' => new FootnoteRef($f['key'], $f['namespace'], $f['number'] ?? null, $attrs, pos: $pos, lang: $lang),
+            'inline_footnote' => new InlineFootnote(
                 $this->freezeAll($node->children ?? []),
                 number: $f['number'] ?? null,
                 attrs: $attrs,
@@ -340,8 +345,8 @@ final class TypedInlineFreezer
         $f = $node->f;
         $lang = $f['lang'] ?? null;
 
-        return match ($node->kind) {
-            NodeType::Abbreviation => new Abbreviation(
+        return match ($node->type) {
+            'abbreviation' => new Abbreviation(
                 $f['key'],
                 $f['namespace'],
                 expansion: $f['expansion'] ?? null,
@@ -349,9 +354,9 @@ final class TypedInlineFreezer
                 pos: $pos,
                 lang: $lang,
             ),
-            NodeType::Autolink => new Autolink($f['href'], text: $f['text'] ?? null, attrs: $attrs, pos: $pos, lang: $lang),
-            NodeType::Mention => new Mention($f['target'], $f['kind'], label: $f['label'] ?? null, attrs: $attrs, pos: $pos, lang: $lang),
-            NodeType::SmartPunctuation => new SmartPunctuation(
+            'autolink' => new Autolink($f['href'], text: $f['text'] ?? null, attrs: $attrs, pos: $pos, lang: $lang),
+            'mention' => new Mention($f['target'], $f['kind'], label: $f['label'] ?? null, attrs: $attrs, pos: $pos, lang: $lang),
+            'smart_punctuation' => new SmartPunctuation(
                 SmartPunctuationKind::from($f['kind']),
                 $f['source'],
                 $f['glyph'],
@@ -359,9 +364,9 @@ final class TypedInlineFreezer
                 pos: $pos,
                 lang: $lang,
             ),
-            NodeType::SnippetUse => new SnippetUse($f['name'], SnippetMode::from($f['mode']), pos: $pos),
-            NodeType::CaptionNumber => new CaptionNumber($f['n'] ?? null, attrs: $attrs, pos: $pos, lang: $lang),
-            NodeType::InlineExtension => $this->extension($node, $f['name'], $attrs, $pos, $lang),
+            'snippet_use' => new SnippetUse($f['name'], SnippetMode::from($f['mode']), pos: $pos),
+            'caption_number' => new CaptionNumber($f['n'] ?? null, attrs: $attrs, pos: $pos, lang: $lang),
+            'inline_extension' => $this->extension($node, $f['name'], $attrs, $pos, $lang),
             default => throw new LogicException('Typed inline closure is not implemented for ' . $node->type),
         };
     }

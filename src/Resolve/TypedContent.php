@@ -15,7 +15,7 @@ use MarkupCarve\Carve\Block\TypedFrameBuilder;
 final readonly class TypedContent
 {
     /**
-     * @param list<\MarkupCarve\Carve\Node> $nodes
+     * @param list<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent> $nodes
      * @param \MarkupCarve\Carve\Block\TypedFrameBuilder $owner The block whose content or caption this is.
      * @param bool $caption Whether this is the owner's caption.
      * @param list<\MarkupCarve\Carve\Node> $notes Footnote references and inline footnotes outside any inline
