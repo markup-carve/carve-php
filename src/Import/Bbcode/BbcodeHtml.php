@@ -196,7 +196,8 @@ final class BbcodeHtml
         $value = $tag->value ?? '';
         $type = in_array($value, ['a', 'A', 'i', 'I'], true) ? ' type="' . $value . '"' : '';
         $start = ctype_digit($value) ? ' start="' . $value . '"' : '';
-        $ordered = $start !== '' || $type !== '';
+        // C2-T-077: any list value makes an ordered list; only a number also sets its start.
+        $ordered = $value !== '';
         $list = $body === '' ? '' : ($ordered ? '<ol' . $type . $start . '>' . $body . '</ol>' : '<ul>' . $body . '</ul>');
 
         return $this->outside($tag->children, ['*']) . $list;

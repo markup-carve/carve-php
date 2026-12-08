@@ -142,6 +142,8 @@ final class ImportFixturesTest extends TestCase
     {
         $expected = self::CORRECTED[$case['id']] ?? $case['expected'];
         $input = self::input($case);
+        // `constructs` only adds carve-js construct assessments, which the fixture contract does not compare.
+        unset($case['options']['constructs']);
         try {
             $result = $from === 'html'
                 ? HtmlImporter::refuseStrictLosses(HtmlImporter::import($input, $case['options']), $case['options'])
