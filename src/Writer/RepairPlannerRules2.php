@@ -375,7 +375,7 @@ trait RepairPlannerRules2
             return (new CompareSession(new TextWriteContext()))->parts($read);
         }
 
-        $array = $read instanceof Node ? (new ReadonlyInput(kinds: true, positions: false))->subtree($read) : $read;
+        $array = $read instanceof Node ? (new ReadonlyInput(kinds: true, positions: false, nodeIds: false))->subtree($read) : $read;
 
         return TreeEquality::fingerprintParts($array, array_fill_keys(self::INLINE_CONTAINERS, true));
     }
