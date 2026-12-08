@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\Findings;
@@ -41,6 +42,8 @@ final class Extensions
     private array $claimants = [];
 
     private ?TreeEncoder $encoder = null;
+
+    private ?ClaimReplay $replay = null;
 
     /**
      * @param array<\MarkupCarve\Carve\Extension\ExtensionDefinition> $definitions
@@ -82,6 +85,8 @@ final class Extensions
             return;
         }
         $pass = new self($definitions, $body, $findings, $source === null ? [] : ['' => $source] + $doc->includeSources);
+        $pass->replay = ClaimReplay::$pending;
+        ClaimReplay::$pending = null;
         $pass->replaceIn($doc);
         $used = [];
         $pass->used($doc, $used);
@@ -325,7 +330,7 @@ final class Extensions
             if ($transform === null || $claim === null) {
                 continue;
             }
-            $typed = $transform->transform($claim);
+            $typed = $this->transformed($transform, $claim, $site);
             if ($typed === null) {
                 continue;
             }
@@ -407,6 +412,20 @@ final class Extensions
         $span->end = $node->end;
 
         return $span;
+    }
+
+    /**
+     * What the transform gives for the claim, or what it gave the typed pass that fell back before this one.
+     */
+    private function transformed(ClaimTransform $transform, Claim $claim, EngineClaimSite $site): ?TypedNode
+    {
+        $record = $this->replay?->next($transform, $claim);
+        if ($record === null) {
+            return $transform->transform($claim);
+        }
+        $site->adopt($record->claim->typedNode());
+
+        return $record->result;
     }
 
     private function claim(Node $node, ExtensionDefinition $definition, EngineClaimSite $site): ?Claim

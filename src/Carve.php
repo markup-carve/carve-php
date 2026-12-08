@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Block\TypedParse;
+use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
@@ -165,8 +166,17 @@ final class Carve
             return (new RegisteredTransforms())->html($source, $options, $host);
         }
 
-        return (new ReadonlyHtml())->ofSource($source, $options, false, $host)->html
-            ?? Engine::toHtml($source, $options ?? [], $host);
+        $readonly = new ReadonlyHtml();
+        $html = $readonly->ofSource($source, $options, false, $host)?->html;
+        if ($html !== null) {
+            return $html;
+        }
+        ClaimReplay::$pending = $readonly->claimReplay();
+        try {
+            return Engine::toHtml($source, $options ?? [], $host);
+        } finally {
+            ClaimReplay::$pending = null;
+        }
     }
 
     /**
@@ -178,11 +188,19 @@ final class Carve
         if ((new RegisteredTransforms())->apply($options)) {
             return (new RegisteredTransforms())->html($input, $options, $host);
         }
+        $readonly = new ReadonlyHtml();
         $html = $input instanceof Document
-            ? (new ReadonlyHtml())->html($input, $options, $host)
-            : (new ReadonlyHtml())->ofSource($input, $options, false, $host)?->html;
-
-        return $html ?? Engine::render(TypedSources::input($input), $options ?? [], $host);
+            ? $readonly->html($input, $options, $host)
+            : $readonly->ofSource($input, $options, false, $host)?->html;
+        if ($html !== null) {
+            return $html;
+        }
+        ClaimReplay::$pending = $readonly->claimReplay();
+        try {
+            return Engine::render(TypedSources::input($input), $options ?? [], $host);
+        } finally {
+            ClaimReplay::$pending = null;
+        }
     }
 
     /**
@@ -197,8 +215,17 @@ final class Carve
             return (new RegisteredTransforms())->result($input, $options, $host);
         }
         if (is_string($input)) {
-            return (new ReadonlyHtml())->ofSource($input, $options, true, $host)
-                ?? Engine::renderWithDiagnostics($input, $options ?? [], $host);
+            $readonly = new ReadonlyHtml();
+            $result = $readonly->ofSource($input, $options, true, $host);
+            if ($result !== null) {
+                return $result;
+            }
+            ClaimReplay::$pending = $readonly->claimReplay();
+            try {
+                return Engine::renderWithDiagnostics($input, $options ?? [], $host);
+            } finally {
+                ClaimReplay::$pending = null;
+            }
         }
 
         return (new ReadonlyHtml())->result($input, $options, $host)
@@ -721,14 +748,23 @@ final class Carve
             ? self::$defaultParseOptions ??= TypedOptions::defaults()->toInternalFor(['parse', 'resolve'])
             : $options->toInternalFor(['parse', 'resolve']);
         $parse = new TypedParse($opts);
+        $replay = null;
         if ($parse->takes($source) || $parse->takesClaimed($source)) {
             try {
                 return $parse->parse($source, $positions);
-            } catch (TypedIncludeFallback|TypedClaimFallback) {
-                // An include or a claim the typed parse does not read yet: the engine parse below reads it.
+            } catch (TypedClaimFallback $fallback) {
+                // A claim the typed parse does not read yet: the engine parse below reads it, with the transform calls made.
+                $replay = $fallback->replay;
+            } catch (TypedIncludeFallback) {
+                // An include the typed parse does not read yet: the engine parse below reads it.
             }
         }
-        $parsed = Engine::parseWithDiagnostics($source, $options ?? []);
+        ClaimReplay::$pending = $replay;
+        try {
+            $parsed = Engine::parseWithDiagnostics($source, $options ?? []);
+        } finally {
+            ClaimReplay::$pending = null;
+        }
         // Expanded includes are all the readonly renderer needs the engine parse for; it writes them itself.
         $readable = !str_contains($source, "\0") && mb_check_encoding($source, 'UTF-8');
 

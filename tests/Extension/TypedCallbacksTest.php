@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Extension;
 
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
@@ -411,6 +412,171 @@ final class TypedCallbacksTest extends TestCase
             array_map(static fn ($d): array => $d->toArray(), $result->diagnostics),
         );
         self::assertSame('extension-renderer-failed', $result->diagnostics[0]->code);
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function sourceOperations(): array
+    {
+        return [
+            'render' => ['render'],
+            'toHtml' => ['toHtml'],
+            'renderWithDiagnostics' => ['renderWithDiagnostics'],
+            'parseWithDiagnostics' => ['parseWithDiagnostics'],
+        ];
+    }
+
+    /**
+     * The block claim keeps the div in its fallback, which holds a core inline extension the typed claims refuse, so
+     * the engine path takes over after the transform ran (carve-php#6861).
+     */
+    #[DataProvider('sourceOperations')]
+    public function testAClaimFallbackReusesTheTransformResults(string $operation): void
+    {
+        $calls = ['block' => 0, 'inline' => 0];
+        $inline = new ExtensionDefinition(
+            'shop.product',
+            '1',
+            matcher: ['form' => 'inline', 'name' => 'product'],
+            transform: static function (Claim $claim) use (&$calls): InlineExtension {
+                $calls['inline']++;
+
+                return new InlineExtension(children: [], name: 'shop.product', version: '1', fallback: $claim->fallbackInlines());
+            },
+            renderer: static fn (InlineExtension $node, RenderHost $host): string => '<i>i</i>',
+        );
+        $box = new ExtensionDefinition(
+            'media.box',
+            '1',
+            matcher: ['form' => 'div', 'name' => 'box'],
+            transform: static function (Claim $claim) use (&$calls): BlockExtension {
+                $calls['block']++;
+
+                return new BlockExtension(children: [], name: 'media.box', version: '1', fallback: [$claim->typedNode()]);
+            },
+            renderer: static fn (BlockExtension $node, RenderHost $host): string => '<b>x</b>',
+        );
+        $options = new Options(extensions: [$inline, $box]);
+        $source = "::: box\n:product[x]\n:::\n";
+        $result = Carve::$operation($source, $options);
+        $typed = $calls;
+        $calls = ['block' => 0, 'inline' => 0];
+        $engine = Engine::$operation($source, $options);
+
+        self::assertSame(['block' => 1, 'inline' => 0], $typed);
+        self::assertSame($calls, $typed);
+        if ($operation === 'parseWithDiagnostics') {
+            self::assertSame(Engine::encodeTree($engine->tree), Carve::encodeTree($result->tree));
+        } else {
+            self::assertSame(is_string($engine) ? $engine : $engine->html, is_string($result) ? $result : $result->html);
+        }
+    }
+
+    /**
+     * The typed pass offers both outer divs before the inner one; the engine pass offers the inner one between them.
+     */
+    public function testAClaimFallbackReusesTheTransformResultsOfNestedClaims(): void
+    {
+        $calls = [];
+        $inner = new ExtensionDefinition(
+            'media.inner',
+            '1',
+            matcher: ['form' => 'div', 'name' => 'inner'],
+            transform: static function (Claim $claim) use (&$calls): BlockExtension {
+                $calls[] = 'inner';
+
+                return new BlockExtension(children: [], name: 'media.inner', version: '1', fallback: []);
+            },
+            renderer: static fn (BlockExtension $node, RenderHost $host): string => '<i>i</i>',
+        );
+        $outer = new ExtensionDefinition(
+            'media.outer',
+            '1',
+            matcher: ['form' => 'div', 'name' => 'outer'],
+            transform: static function (Claim $claim) use (&$calls): BlockExtension {
+                $calls[] = 'outer';
+                $node = $claim->typedNode();
+                $refused = str_contains($claim->source['body'] ?? '', ':x[');
+
+                return new BlockExtension(
+                    children: !$refused && $node instanceof Div ? $node->children : [],
+                    name: 'media.outer',
+                    version: '1',
+                    fallback: $refused ? [$node] : [],
+                );
+            },
+            renderer: static fn (BlockExtension $node, RenderHost $host): string => '<o>' . ($host->blocks)($node->children) . '</o>',
+        );
+        $options = new Options(extensions: [$inner, $outer]);
+        $source = ":::: outer\n::: inner\na\n:::\n::::\n\n:::: outer\n:x[b]\n::::\n";
+        $html = Carve::render($source, $options);
+        $typed = $calls;
+        $calls = [];
+
+        self::assertSame(Engine::render($source, $options), $html);
+        self::assertSame(['outer', 'outer', 'inner'], $typed);
+        self::assertSame(['outer', 'inner', 'outer'], $calls);
+    }
+
+    /**
+     * Two claims with the same body and different attributes, met in different orders by the two passes, each get
+     * their own recorded result.
+     */
+    public function testAReplayedClaimIsTheSameClaimNotOnlyTheSameBody(): void
+    {
+        $calls = [];
+        $item = new ExtensionDefinition(
+            'media.item',
+            '1',
+            matcher: ['form' => 'div', 'name' => 'item'],
+            transform: static function (Claim $claim) use (&$calls): BlockExtension {
+                $node = $claim->typedNode();
+                $id = $node instanceof Div ? (string)$node->attrs?->id : '';
+                $calls[] = $id;
+
+                return new BlockExtension(children: [new Paragraph([new Text($id)])], name: 'media.item', version: '1', fallback: []);
+            },
+            renderer: static fn (BlockExtension $node, RenderHost $host): string => '<i>' . ($host->blocks)($node->children) . '</i>',
+        );
+        $outer = new ExtensionDefinition(
+            'media.outer',
+            '1',
+            matcher: ['form' => 'div', 'name' => 'outer'],
+            transform: static function (Claim $claim) use (&$calls): BlockExtension {
+                $node = $claim->typedNode();
+                $calls[] = 'outer';
+
+                return new BlockExtension(
+                    children: $node instanceof Div ? $node->children : [],
+                    name: 'media.outer',
+                    version: '1',
+                    fallback: [],
+                );
+            },
+            renderer: static fn (BlockExtension $node, RenderHost $host): string => '<o>' . ($host->blocks)($node->children) . '</o>',
+        );
+        $refused = new ExtensionDefinition(
+            'media.bad',
+            '1',
+            matcher: ['form' => 'div', 'name' => 'bad'],
+            transform: static function (Claim $claim) use (&$calls): BlockExtension {
+                $calls[] = 'bad';
+
+                return new BlockExtension(children: [], name: 'media.bad', version: '1', fallback: [$claim->typedNode()]);
+            },
+            renderer: static fn (BlockExtension $node, RenderHost $host): string => '<b>bad</b>',
+        );
+        $options = new Options(extensions: [$item, $outer, $refused]);
+        $source = ":::: outer\n{#inside}\n::: item\nx\n:::\n::::\n\n{#outside}\n::: item\nx\n:::\n\n::: bad\n:x[y]\n:::\n";
+        $html = Carve::render($source, $options);
+        $typed = $calls;
+        $calls = [];
+
+        self::assertSame(Engine::render($source, $options), $html);
+        self::assertStringContainsString('<o><i><p>inside</p></i></o>', $html);
+        self::assertSame(['outer', 'outside', 'bad', 'inside'], $typed);
+        self::assertSame(['outer', 'inside', 'outside', 'bad'], $calls);
     }
 
     /**

@@ -31,6 +31,7 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Diagnostics\Cap;
+use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
@@ -53,6 +54,8 @@ use WeakMap;
  */
 final class ReadonlyHtml
 {
+    private ?ClaimReplay $claimReplay = null;
+
     /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document $input
      * @param \MarkupCarve\Carve\Generated\Options|null $options
@@ -187,7 +190,11 @@ final class ReadonlyHtml
             if ($out !== null && $out->losses !== [] && $lossless && !$positions) {
                 [$parsed, $out] = $this->parsedAndRendered($parse, $renderer, $source, true, true);
             }
-        } catch (TypedIncludeFallback|TypedClaimFallback) {
+        } catch (TypedClaimFallback $fallback) {
+            $this->claimReplay = $fallback->replay;
+
+            return null;
+        } catch (TypedIncludeFallback) {
             return null;
         }
         if ($out === null) {
@@ -203,6 +210,14 @@ final class ReadonlyHtml
             $parsed->diagnostics,
             $parsed->suppressedDiagnostics,
         );
+    }
+
+    /**
+     * The transform calls of the last `ofSource()` that took the engine path after its claims ran, for that path.
+     */
+    public function claimReplay(): ?ClaimReplay
+    {
+        return $this->claimReplay;
     }
 
     /**

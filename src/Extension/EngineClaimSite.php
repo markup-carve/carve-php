@@ -61,6 +61,15 @@ final class EngineClaimSite implements ClaimSite
         return $this->map()->engineOf($node);
     }
 
+    /**
+     * Pairs the readonly node a replayed transform got with the claimed node, so the nodes its result keeps are the
+     * engine's own.
+     */
+    public function adopt(TypedNode $typed): void
+    {
+        $this->map()->adopt($typed, $this->claimed);
+    }
+
     private function map(): TypedNodeMap
     {
         return $this->map ??= new TypedNodeMap($this->texts, true, $this->encoder);
