@@ -103,6 +103,11 @@ final class ImportContext
     public bool $djotTerminalBreak = false;
 
     /**
+     * A resolved reference use carries its definition's title as `tooltip`, as the Markdown and GFM hub reads it (C2-A-106).
+     */
+    public bool $referenceTooltips = false;
+
+    /**
      * The elements with a reported line break in a value, by object id and attribute name.
      *
      * @var array<int, array<string, \MarkupCarve\Carve\Import\HtmlNode>>

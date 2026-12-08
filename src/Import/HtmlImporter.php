@@ -113,6 +113,7 @@ final class HtmlImporter
      * @param string|null $djotImageAlt Internal: the Djot hub's carrier for an authored image alt attribute.
      * @param bool $sourceForms Internal: the hub's reference forms are authored in its source format.
      * @param string|null $sourceText Internal: the hub's source text, whose length gives the copy budget (C2-M-119).
+     * @param bool $referenceTooltips Internal: the Markdown and GFM hub resolves a reference use's title as its tooltip.
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError C2-M-006, or without `ext-dom`.
      * @throws \MarkupCarve\Carve\OptionError ! An option the importer reads has a value it refuses.
@@ -136,6 +137,7 @@ final class HtmlImporter
         ?string $djotImageAlt = null,
         bool $sourceForms = false,
         ?string $sourceText = null,
+        bool $referenceTooltips = false,
     ): ImportResult {
         if (!HtmlParser::available()) {
             throw new ImportInputError('HTML import requires the PHP DOM extension (ext-dom)');
@@ -183,6 +185,7 @@ final class HtmlImporter
         $context->listTable = $opts->listTable;
         $context->markdownEdges = $markdownEdges;
         $context->djotTerminalBreak = $djotTerminalBreak;
+        $context->referenceTooltips = $referenceTooltips;
         $context->commentEmptyTerms = $commentEmptyTerms;
         $context->djotImageAlt = $djotImageAlt;
         $context->nodeBudget = $nodeBudget;
