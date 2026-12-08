@@ -279,7 +279,9 @@ final class TypedNotes
             } catch (UnsupportedNode $refused) {
                 [$attrs, $children] = $this->snippetNode($node, $refused);
             }
-            $id = $node instanceof Heading ? $attrs->id ?? $this->headingIds?->generated($node) ?? $node->generatedId : $attrs?->id;
+            $id = $node instanceof Heading
+                ? $attrs->id ?? ($this->headingIds === null ? $node->generatedId : $this->headingIds->generated($node))
+                : $attrs?->id;
             if ($id !== null) {
                 $this->taken[$id] = true;
             }
