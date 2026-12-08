@@ -179,18 +179,22 @@ final class Extensions
             }
         }
 
-        // A copy never shares its placement links with its original.
-        $ownLayout = $a->layout;
-        $otherLayout = $b->layout;
-        unset($ownLayout[Placement::STANDS_FOR], $ownLayout[Placement::REPLACES]);
-        unset($otherLayout[Placement::STANDS_FOR], $otherLayout[Placement::REPLACES]);
+        $sameLayout = $a->layout === $b->layout;
+        if (!$sameLayout) {
+            // A copy never shares its placement links with its original.
+            $ownLayout = $a->layout;
+            $otherLayout = $b->layout;
+            unset($ownLayout[Placement::STANDS_FOR], $ownLayout[Placement::REPLACES]);
+            unset($otherLayout[Placement::STANDS_FOR], $otherLayout[Placement::REPLACES]);
+            $sameLayout = $ownLayout === $otherLayout;
+        }
 
         // Not get_object_vars(): PHP keeps the property table it builds on every node it reads.
         return $a->start === $b->start && $a->end === $b->end && $a->ownStart === $b->ownStart
             && $a->lines === $b->lines && $a->file === $b->file && $a->includeChain === $b->includeChain
             && $a->noteDefinition === $b->noteDefinition && $a->linkDefinition === $b->linkDefinition
             && $a->slotView === $b->slotView && $a->sourceName === $b->sourceName
-            && $ownLayout === $otherLayout
+            && $sameLayout
             && $a->includeSources === $b->includeSources && $a->treePos === $b->treePos;
     }
 
