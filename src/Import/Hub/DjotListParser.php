@@ -43,7 +43,9 @@ final class DjotListParser extends ListParser
     /**
      * @param string $line
      *
-     * @return array<string, mixed>|null
+     * @return array{type: string, marker: string, content: string, start?: int, checked?: bool, taskMarker?: string,
+     *     style?: string, marker_indent?: int, ambiguous?: bool, alpha_start?: int, alpha_style?: string,
+     *     attrs?: string}|null
      */
     public function parseListItemMarker(string $line): ?array
     {
@@ -81,7 +83,7 @@ final class DjotListParser extends ListParser
         $base = IndentationHelper::getLeadingSpaces($lines[$start]);
         $fence = null;
         $this->heading = false;
-        $open = $this->opensParagraph(self::content($listInfo), false, $fence);
+        $open = $this->opensParagraph($this->content($listInfo), false, $fence);
         $blank = false;
         $count = count($lines);
         for ($i = $start + 1; $i < $count; $i++) {
@@ -111,7 +113,7 @@ final class DjotListParser extends ListParser
             $fence = null;
             $alpha = self::narrows($listInfo, $item);
             if ($alpha === null) {
-                $open = $this->opensParagraph(self::content($item), false, $fence);
+                $open = $this->opensParagraph($this->content($item), false, $fence);
 
                 continue;
             }
@@ -125,6 +127,26 @@ final class DjotListParser extends ListParser
         unset($listInfo['ambiguous'], $listInfo['alpha_start'], $listInfo['alpha_style']);
 
         return $listInfo;
+    }
+
+    /**
+     * djot.js reads a thematic break before a list marker where a block opens, so `1. - ***` holds a break and no
+     * sublist. Records the line with that content as a same-length run that the library reads as a break only.
+     *
+     * @param array<string> $lines
+     * @param int $at
+     * @param array{content: string} $item The item marker read from the line.
+     * @param array<int, string> $breaks
+     */
+    public function collectBreakItem(array $lines, int $at, array $item, array &$breaks): void
+    {
+        $content = rtrim($item['content'], " \t");
+        if (preg_match('/\A[-*][ \t]*[-*][ \t]*[-*][-* \t]*\z/', $content) !== 1) {
+            return;
+        }
+        $char = substr_count($content, '*') >= substr_count($content, '-') ? '*' : '-';
+        $line = rtrim($lines[$at], " \t\r\n");
+        $breaks[$at] = substr($line, 0, strlen($line) - strlen($content)) . str_repeat($char, strlen($content));
     }
 
     /**
@@ -148,7 +170,7 @@ final class DjotListParser extends ListParser
     /**
      * @param array<string, mixed> $info
      */
-    private static function content(array $info): string
+    private function content(array $info): string
     {
         return is_string($info['content'] ?? null) ? $info['content'] : '';
     }
@@ -192,7 +214,7 @@ final class DjotListParser extends ListParser
         // A nested item leaves open what its own content opens.
         $item = $this->parseListItemMarker($text);
         if ($item !== null) {
-            return $this->opensParagraph(self::content($item), false, $fence);
+            return $this->opensParagraph($this->content($item), false, $fence);
         }
 
         return !($this->opensBlock)($text);
