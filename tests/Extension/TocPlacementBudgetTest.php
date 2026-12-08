@@ -29,6 +29,17 @@ final class TocPlacementBudgetTest extends TestCase
      */
     private const FIRST_ENTRY = '<li><a href="#Heading-number-0-with-length">';
 
+    private string|false $previousMemoryLimit = false;
+
+    protected function tearDown(): void
+    {
+        // Later tests in the same CI shard must not inherit this test's limit.
+        if ($this->previousMemoryLimit !== false) {
+            ini_set('memory_limit', $this->previousMemoryLimit);
+        }
+        parent::tearDown();
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -94,7 +105,7 @@ final class TocPlacementBudgetTest extends TestCase
     public function testKeepsTheBudgetThroughALaterTransform(): void
     {
         // A view past the budget holds about 1 MB of entries; its checked copy does not fit 128 MB.
-        ini_set('memory_limit', '512M');
+        $this->previousMemoryLimit = ini_set('memory_limit', '512M');
         $input = self::source(210);
         $noop = new DocumentTransform('noop', static fn ($view) => $view);
         $copied = Carve::renderWithDocumentTransforms($input, [$noop], ...Opts::render(self::options()))->html;
