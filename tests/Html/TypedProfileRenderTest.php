@@ -66,6 +66,12 @@ final class TypedProfileRenderTest extends TestCase
             ],
             'comment: nesting past the limit' => ["> > > > > deep\n\n- > > > > item\n", RenderProfile::Comment],
             'article: notes are written' => ["# H\n\nA[^n] B^[inline].\n\n[^n]: One.\n", RenderProfile::Article],
+            'comment: a block image is a paragraph of its alt text' => ["![a *b*](i.png){.c}\n\nText.\n", RenderProfile::Comment],
+            'minimal: a captioned block image degrades with its caption' => ["![a](i.png)\n^ Figure #: cap\n", RenderProfile::Minimal],
+            'comment: block images in a tight and a loose list' => [
+                "- ![x](i.png)\n- y\n\n---\n\n- a\n\n  ![x](i.png)\n",
+                RenderProfile::Comment,
+            ],
             'article: raw content is denied' => [
                 "Text `<b>x</b>`{=html} here.\n\n``` =html\n<div>raw</div>\n```\n",
                 RenderProfile::Article,
