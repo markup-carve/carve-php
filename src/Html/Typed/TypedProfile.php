@@ -43,6 +43,8 @@ use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\RawInline;
 use MarkupCarve\Carve\Ast\Generated\SmallCaps;
 use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
+use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Span;
 use MarkupCarve\Carve\Ast\Generated\Strike;
@@ -193,6 +195,14 @@ final class TypedProfile
         }
         while ($stack !== []) {
             [$node, $level, $inDegraded, $parent] = array_pop($stack);
+            // C2-N-090: a definition writes nothing at its place; a use writes its copy, judged where it is written. A
+            // degraded block writes a use as text, without the findings of the engine's expansion pass.
+            if ($node instanceof SnippetUse && ($inDegraded || $this->verdict($node, $level, $strict) === null)) {
+                return false;
+            }
+            if ($node instanceof SnippetDefinition || $node instanceof SnippetUse) {
+                continue;
+            }
             if (!$inDegraded) {
                 if ($node instanceof ListNode || $node instanceof BlockQuote || $node instanceof Div || $node instanceof Admonition) {
                     $level++;
@@ -405,7 +415,7 @@ final class TypedProfile
      */
     public function inline(TypedInlineRenderer $inline, InlineContent $node): string
     {
-        if ($this->allowsInline($node)) {
+        if ($node instanceof SnippetUse || $this->allowsInline($node)) {
             return match (true) {
                 $node instanceof Text => Escape::text($node->value),
                 $node instanceof SoftBreak => $inline->softBreak,

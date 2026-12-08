@@ -383,10 +383,14 @@ final class TypedSnippets
         $this->enter($def);
         $this->inline->copies++;
         try {
-            return $this->inline->inlines(
-                $def->attrs === null ? $def->children : [new Span($def->children, attrs: $this->attributes($def))],
-                true,
-            );
+            if ($def->attrs === null) {
+                return $this->inline->inlines($def->children, true);
+            }
+            $span = new Span($def->children, attrs: $this->attributes($def), pos: $use->pos);
+            // The engine's copy stands at the use, so a loss on its wrapper names the use.
+            $this->inline->log->standIn($span, $use);
+
+            return $this->inline->inlines([$span], true);
         } finally {
             $this->inline->copies--;
             unset($this->stack[spl_object_id($def)]);
@@ -413,7 +417,10 @@ final class TypedSnippets
         try {
             $this->inline->copies++;
 
-            return $this->r->paragraph(new Paragraph($def->children, attrs: $this->attributes($def), pos: $use->pos), $depth, false);
+            $paragraph = new Paragraph($def->children, attrs: $this->attributes($def), pos: $use->pos);
+            $this->inline->log->standIn($paragraph, $use);
+
+            return $this->r->paragraph($paragraph, $depth, false);
         } finally {
             $this->inline->copies--;
             unset($this->stack[spl_object_id($def)]);
