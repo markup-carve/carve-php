@@ -9,6 +9,10 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 
 ## [Unreleased]
 
+### Breaking
+
+- `carve import` no longer refuses a file for a `field-unspellable` or `structure-unspellable` loss: it writes the nearest source, reports the loss on standard error and exits 0. Only a `writer-refused` loss still fails without `--strict-losses`; pipelines that relied on exit 1 pass `--strict-losses` (C2-T-034, markup-carve/carve#7524).
+
 ### Fixes
 
 - A list marker without the quote mark below a quoted list in a description or footnote stays a lazy line of the quoted item instead of ending the description or footnote (C2-B-020).

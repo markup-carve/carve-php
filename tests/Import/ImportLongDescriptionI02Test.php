@@ -40,9 +40,11 @@ final class ImportLongDescriptionI02Test extends TestCase
         $lost = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code === 'field-unspellable'));
         self::assertCount(1, $lost);
         self::assertSame('/children/0/children/0/longDescription', $lost[0]->path);
+        // C2-T-034 (carve#7524): the loss is reported and the nearest source is written.
         [$status, $out, $err] = self::cli([], $html);
-        self::assertSame(1, $status);
-        self::assertSame('', $out);
-        self::assertStringStartsWith('carve[writer-refused]:', $err);
+        self::assertSame(0, $status);
+        self::assertSame($result->source, $out);
+        self::assertStringContainsString('warning field-unspellable', $err);
+        self::assertStringNotContainsString('carve[', $err);
     }
 }

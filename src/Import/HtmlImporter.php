@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Generated\Option\Adapter;
 use MarkupCarve\Carve\Generated\Tables;
@@ -312,7 +313,8 @@ final class HtmlImporter
     }
 
     /**
-     * C2-T-034: the writer losses without the `lang` and `dir` of the document node, which never refuse an import.
+     * C2-T-034: only a `writer-refused` loss, a block group the writer stopped (C2-W-133), refuses an import; every
+     * other writer loss keeps the nearest source.
      *
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      *
@@ -321,8 +323,9 @@ final class HtmlImporter
     public static function sourceRefusals(array $diagnostics): array
     {
         return array_values(array_filter(
-            Writer::refusing($diagnostics),
-            static fn (Diagnostic $d): bool => $d->code !== 'field-unspellable' || !in_array($d->path, ['/lang', '/dir'], true),
+            $diagnostics,
+            static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss
+                && $d->code === DiagnosticCode::WriterRefused->value,
         ));
     }
 
