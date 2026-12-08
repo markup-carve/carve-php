@@ -51,11 +51,14 @@ final class ImportWrite
      * @param \MarkupCarve\Carve\Import\ImportContext $context
      * @param bool $readsSupplied False for the importer's own trees (`$readsSupplied` of the writer).
      * @param bool $keepsJson Whether the caller reads the JSON text; otherwise `json` stays empty.
+     * @param bool $checksText Whether the tree reader checks the JSON text first: a hub's hook changed the arrays the
+     *   importer built, so every check of the reader still guards them.
      */
     public function __construct(
         private ImportContext $context,
         private bool $readsSupplied,
         private bool $keepsJson = true,
+        private bool $checksText = false,
     ) {
     }
 
@@ -78,13 +81,16 @@ final class ImportWrite
         $returned = $document;
         $captionLosses = $roles->take($returned);
         $autolinkLosses = (new AutolinkLosses($this->context->autolink))->find($returned);
-        $json = self::encode($returned);
+        $json = $this->encode($returned);
         unset($returned);
+        if ($this->checksText) {
+            $this->check($json);
+        }
         $drops = $this->dropsExpansions($json, $document);
         HeapPages::release(self::FREED);
         $writerTree = TypedTree::consumeArray($document);
         // The returned tree keeps the expansions the reader's budget allows (C2-A-171); the writer reads them all.
-        $tree = $drops ? self::readJson($json) : $roles->stripped($writerTree);
+        $tree = $drops ? $this->readJson($json) : $roles->stripped($writerTree);
         if (!$this->keepsJson) {
             $json = '';
         }
@@ -106,7 +112,7 @@ final class ImportWrite
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError
      */
-    public static function encode(array $document): string
+    public function encode(array $document): string
     {
         $json = json_encode($document, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE, 100000);
         if ($json === false) {
@@ -120,20 +126,53 @@ final class ImportWrite
      * @throws \MarkupCarve\Carve\Import\ImportInputError
      * @throws \MarkupCarve\Carve\Json\TreeError
      */
-    public static function readJson(string $json): Document
+    public function readJson(string $json): Document
     {
         try {
             return TreeReader::document($json);
         } catch (TreeError $e) {
-            if (
-                $e->reason === 'depth'
-                || ($e->pointer === '' && $e->getPrevious() instanceof JsonException)
-            ) {
-                throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
-            }
-
-            throw $e;
+            throw $this->refusal($e);
         }
+    }
+
+    /**
+     * Every check of `readJson()` without the tree.
+     *
+     * @throws \MarkupCarve\Carve\Import\ImportInputError
+     * @throws \MarkupCarve\Carve\Json\TreeError
+     */
+    private function check(string $json): void
+    {
+        try {
+            TreeReader::check($json);
+        } catch (TreeError $e) {
+            throw $this->refusal($e);
+        }
+    }
+
+    /**
+     * A refused tree deeper than the reader takes is the input's (C2-A-171); any other refusal is an engine defect.
+     */
+    private function refusal(TreeError $e): ImportInputError|TreeError
+    {
+        if ($e->reason === 'depth' || ($e->pointer === '' && $e->getPrevious() instanceof JsonException)) {
+            return new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
+        }
+
+        return $e;
+    }
+
+    /**
+     * The text as the JSON text spells it: each malformed UTF-8 sequence as U+FFFD.
+     */
+    private function substituted(string $text): string
+    {
+        if (mb_check_encoding($text, 'UTF-8')) {
+            return $text;
+        }
+        $decoded = json_decode((string)json_encode($text, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE));
+
+        return is_string($decoded) ? $decoded : '';
     }
 
     /**
@@ -152,7 +191,8 @@ final class ImportWrite
         while (($value = array_pop($pending)) !== null) {
             $expansion = $value['expansion'] ?? null;
             if (Kinds::of($value) === NodeType::Abbreviation && is_string($expansion)) {
-                $total += strlen(str_replace("\0", "\u{FFFD}", $expansion));
+                // The cost is the text the tree holds: NUL and invalid UTF-8 read as U+FFFD.
+                $total += strlen(str_replace("\0", "\u{FFFD}", $this->substituted($expansion)));
             }
             foreach ($value as $key => $item) {
                 if (is_array($item) && !isset(TreeDepth::OPAQUE_FIELDS[$key])) {

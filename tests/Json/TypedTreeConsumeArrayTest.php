@@ -126,4 +126,17 @@ final class TypedTreeConsumeArrayTest extends TestCase
         $this->expectExceptionMessage('schema at /children/0/bogus');
         HtmlImporter::import('<p>x</p>', finish: $finish);
     }
+
+    public function testAnImportWhoseHubChangedTheTreeKeepsEveryCheckOfTheReader(): void
+    {
+        $finish = static function (array $children): array {
+            $children[0]['attrs'] = ['keyValues' => [['x', '1'], ['X', '2']]];
+
+            return $children;
+        };
+
+        $this->expectException(TreeError::class);
+        $this->expectExceptionMessage('duplicate-attribute-key at /children/0/attrs/keyValues/1/0');
+        HtmlImporter::import('<p>x</p>', finish: $finish);
+    }
 }

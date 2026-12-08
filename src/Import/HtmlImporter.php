@@ -233,7 +233,7 @@ final class HtmlImporter
         unset($children);
         (new Kinds())->convert($document);
         // The command line writes only the source: its result reads the tree from the text on first read.
-        $write = new ImportWrite($context, $readsSupplied, $assess !== null || !$checksTree);
+        $write = new ImportWrite($context, $readsSupplied, $assess !== null || !$checksTree, $finish !== null);
         unset($context, $sourceForms, $definitions, $html);
         $write->write($document);
         $json = $write->json;
@@ -723,7 +723,8 @@ final class HtmlImporter
         if (TreeDepth::exceeds($probe)) {
             throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
         }
-        $probe = ImportWrite::readJson(ImportWrite::encode($probe));
+        $read = new ImportWrite($context, false);
+        $probe = $read->readJson($read->encode($probe));
         $resolution = (new TypedViewResolver(Options::from([]), wholeTree: true))->resolve($probe);
         $found = [];
         foreach ((new NodeWalker($probe))->walk() as $node) {
