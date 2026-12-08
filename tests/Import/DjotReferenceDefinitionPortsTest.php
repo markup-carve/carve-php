@@ -23,6 +23,18 @@ final class DjotReferenceDefinitionPortsTest extends TestCase
         $this->assertSame("{#x}\n= T\n\n[t](#x)\n", $source);
     }
 
+    public function testFirstEmptyIdFallsBackToGeneratedHeadingReference(): void
+    {
+        $source = Carve::importDocument("{id=\"\" ID=x}\n# T\n\n[t][T]\n", ...Opts::import(['from' => 'djot']))->source;
+        $this->assertSame("= T\n\n[t](#T)\n", $source);
+    }
+
+    public function testFirstNonemptyIdWinsOverLaterEmptyCaseVariant(): void
+    {
+        $source = Carve::importDocument("{id=x ID=\"\"}\n# T\n\n[t][T]\n", ...Opts::import(['from' => 'djot']))->source;
+        $this->assertSame("{#x}\n= T\n\n[t](#x)\n", $source);
+    }
+
     /**
      * Port of carve-php 0.1.18 DjotLossReportTest::testAdjacentFootnotesRemainFootnotesBesideCaretReference (carve#7045).
      */

@@ -46,23 +46,30 @@ final class DjotHeadingIdTracker extends HeadingIdTracker
 
             return $id;
         }
+        if ($node->getFoldedAttribute('id') !== null) {
+            // The first authored id was empty. The library would read a later case variant as an explicit id.
+            $withoutId = clone $node;
+            foreach (array_keys($node->getAttributes()) as $name) {
+                if (strcasecmp($name, 'id') === 0) {
+                    $withoutId->removeAttribute($name);
+                }
+            }
+
+            return parent::generateId($withoutId);
+        }
 
         return parent::generateId($node);
     }
 
     private function effectiveId(Node $node): ?string
     {
-        $id = null;
         foreach ($node->getAttributes() as $name => $value) {
             if (strtolower($name) === 'id') {
-                $id ??= $value;
-                if ($value === '') {
-                    return '';
-                }
+                return $value === '' ? null : $value;
             }
         }
 
-        return $id;
+        return null;
     }
 
     /**
