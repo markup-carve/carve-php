@@ -18,7 +18,7 @@ use MarkupCarve\Carve\Generated\Option\UrlPolicy as UrlPolicyOption;
 use MarkupCarve\Carve\Html\UrlPolicy;
 
 /**
- * Provisional. The standard `:wiki[Page#anchor|Display]` matcher (C2-X-057) with a link renderer.
+ * The standard `:wiki[Page#anchor|Display]` matcher (C2-X-057) with a link renderer.
  */
 final class Wikilinks
 {

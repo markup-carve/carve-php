@@ -13,13 +13,16 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveException;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
+use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Output\Attribute;
 use MarkupCarve\Carve\Extension\Output\Element;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Extension\Tabs;
+use MarkupCarve\Carve\Extension\TabsMode;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Import\ImportInputError;
@@ -195,7 +198,7 @@ final class PublicApiTest extends TestCase
         $this->assertSame([], Carve::lint(self::EMBED, Opts::of(['extensions' => [$embed]])));
         $this->assertStringContainsString('<input type="radio"', Carve::render(
             ":::: tabs\n::: tab \"A\"\nx\n:::\n::::\n",
-            ...Opts::render(['extensions' => Tabs::extensions(true)]),
+            ...Opts::render(['extensions' => [Tabs::bundle(TabsMode::Css)]]),
         ));
     }
 
@@ -348,12 +351,12 @@ final class PublicApiTest extends TestCase
                         'media.embed',
                         '1',
                         ['caption'],
-                        matcher: ['form' => 'fence', 'name' => 'embed'],
+                        matcher: new Matcher(ClaimForm::Fence, 'embed'),
                         transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
                             children: [],
                             name: 'media.embed',
                             version: '1',
-                            props: new JsonValue((string)json_encode(['url' => trim($claim->source['body'] ?? '')])),
+                            props: new JsonValue((string)json_encode(['url' => trim($claim->source->body)])),
                             slots: new NodeSlots(['caption' => []]),
                             fallback: [$claim->typedNode()],
                         ),

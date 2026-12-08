@@ -2248,32 +2248,61 @@ final class HtmlRenderer
     private function services(TypedNodeMap $map): TypedRenderHelpers
     {
         return new TypedRenderHelpers(
-            function (array $nodes, int $depth = 0): string {
-                if ($depth === 0) {
-                    return implode("\n", $this->blocks($nodes, 0));
-                }
-
-                return implode("\n", array_filter($this->blocks($nodes, $depth), static fn (string $block): bool => $block !== ''));
-            },
-            fn (array $nodes): string => $this->inline->inlines($nodes, 0),
-            static fn (array $nodes): string => PlainText::of($nodes),
-            function (Node $node, bool $block, bool $bare, ?string $style): array {
-                $line = $block ? $this->line($node) : null;
-                if ($bare) {
-                    return $line === null ? [] : [['data-source-line', (string)$line]];
-                }
-                $attrs = $node->attrs();
-                $lang = $node->f['lang'] ?? null;
-
-                $lang = is_string($lang) ? $lang : null;
-
-                return $this->aw->pairs($attrs instanceof Attrs ? $attrs : null, $lang, $style, $line, AttrWriter::dirOf($node));
-            },
-            fn (string $prefix, ?array $suffixes): string => $suffixes === null
-                ? $this->state->nextExtensionId($prefix)
-                : $this->state->nextSuffixedId($prefix, $suffixes),
+            $this->hostBlocks(...),
+            $this->hostInlines(...),
+            PlainText::of(...),
+            $this->hostAttributes(...),
+            $this->hostNextId(...),
             $map,
         );
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $nodes
+     * @param int $depth
+     */
+    private function hostBlocks(array $nodes, int $depth = 0): string
+    {
+        if ($depth === 0) {
+            return implode("\n", $this->blocks($nodes, 0));
+        }
+
+        return implode("\n", array_filter($this->blocks($nodes, $depth), static fn (string $block): bool => $block !== ''));
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $nodes
+     */
+    private function hostInlines(array $nodes): string
+    {
+        return $this->inline->inlines($nodes, 0);
+    }
+
+    /**
+     * @return array<array{0: string, 1: string|null}>
+     */
+    private function hostAttributes(Node $node, bool $block, bool $bare, ?string $style): array
+    {
+        $line = $block ? $this->line($node) : null;
+        if ($bare) {
+            return $line === null ? [] : [['data-source-line', (string)$line]];
+        }
+        $attrs = $node->attrs();
+        $lang = $node->f['lang'] ?? null;
+        $lang = is_string($lang) ? $lang : null;
+
+        return $this->aw->pairs($attrs instanceof Attrs ? $attrs : null, $lang, $style, $line, AttrWriter::dirOf($node));
+    }
+
+    /**
+     * @param string $prefix
+     * @param array<string>|null $suffixes
+     */
+    private function hostNextId(string $prefix, ?array $suffixes): string
+    {
+        return $suffixes === null
+            ? $this->state->nextExtensionId($prefix)
+            : $this->state->nextSuffixedId($prefix, $suffixes);
     }
 
     /**

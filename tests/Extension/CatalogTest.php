@@ -43,7 +43,9 @@ final class CatalogTest extends TestCase
         self::assertContains($row['name'], $names);
         foreach ($definitions as $definition) {
             if ($definition->name === $row['name']) {
-                self::assertSame($row['matcher'] ?? null, $definition->matcher);
+                $matcher = $definition->matcher;
+                $pair = $matcher === null ? null : ['form' => $matcher->form->value, 'name' => $matcher->name];
+                self::assertSame($row['matcher'] ?? null, $pair);
             }
         }
     }

@@ -16,7 +16,7 @@ use MarkupCarve\Carve\Extension\Output\Raw;
 use MarkupCarve\Carve\Node;
 
 /**
- * Provisional. The diagram fences (`carve.fencedRender.<word>`): the fence body goes to a client library as text, or
+ * The diagram fences (`carve.fencedRender.<word>`): the fence body goes to a client library as text, or
  * as JSON in a script element; a host `build` function registers the static channel (C2-X-052).
  */
 final class FencedRender
@@ -33,7 +33,7 @@ final class FencedRender
      * @param array<string>|string $language Fence language word(s) this instance claims.
      * @param string|null $cssClass Class on the output element. Default: the first `language` word.
      * @param string|null $tag `pre` or `div`. Default `div` in json mode, else `pre`.
-     * @param string $contentMode `text` or `json`.
+     * @param \MarkupCarve\Carve\Extension\FenceContent $contentMode
      * @param bool $wrapInFigure
      * @param string|null $figureClass Default `{cssClass}-figure`.
      * @param string|null $label Accessible name written with `role="img"`. Default the css class; `''` writes neither.
@@ -48,7 +48,7 @@ final class FencedRender
         array|string $language,
         ?string $cssClass = null,
         ?string $tag = null,
-        string $contentMode = 'text',
+        FenceContent $contentMode = FenceContent::Text,
         bool $wrapInFigure = false,
         ?string $figureClass = null,
         ?string $label = null,
@@ -58,28 +58,24 @@ final class FencedRender
         if ($words === []) {
             throw new InvalidArgumentException('fencedRender requires at least one non-empty language word');
         }
-        if ($contentMode !== 'text' && $contentMode !== 'json') {
-            throw new InvalidArgumentException('fencedRender: unknown content mode ' . $contentMode);
-        }
         $cssClass ??= $words[0];
-        $tag ??= $contentMode === 'json' ? 'div' : 'pre';
+        $tag ??= $contentMode === FenceContent::Json ? 'div' : 'pre';
         $figureClass ??= $cssClass . '-figure';
         $label ??= $cssClass;
         $figure = static fn (Element $element, RenderHost $host): OutputNode => $wrapInFigure && !$host->captioned
             ? new Element('figure', [new Attribute('class', $figureClass)], [$element]) : $element;
-        $attributes = static fn (TypedNode $node, RenderHost $host): array => self::attributes($node, $host, $cssClass, $label);
         // C2-X-086: the code text escaped as `&` and `<` only, and the JSON script element, are raw output.
-        $render = static function (TypedNode $node, RenderHost $host) use ($contentMode, $tag, $figure, $attributes): OutputNode {
+        $render = static function (TypedNode $node, RenderHost $host) use ($contentMode, $tag, $figure, $cssClass, $label): OutputNode {
             $source = self::source($node);
-            $body = $contentMode === 'json'
+            $body = $contentMode === FenceContent::Json
                 ? '<script type="application/json">' . str_replace('</', '<\\/', $source) . '</script>'
                 : str_replace(['&', '<'], ['&amp;', '&lt;'], $source);
 
-            return $figure(new Element($tag, $attributes($node, $host), [new Raw($body)]), $host);
+            return $figure(new Element($tag, self::attributes($node, $host, $cssClass, $label), [new Raw($body)]), $host);
         };
         // A `<div>` in static mode: the output is a rendered image, not source text.
         $static = $build === null ? null : static fn (TypedNode $node, RenderHost $host): OutputNode => $figure(
-            new Element('div', $attributes($node, $host), [new Raw($build(self::source($node)))]),
+            new Element('div', self::attributes($node, $host, $cssClass, $label), [new Raw($build(self::source($node)))]),
             $host,
         );
         $definitions = [];
@@ -87,7 +83,7 @@ final class FencedRender
             $definitions[] = new ExtensionDefinition(
                 self::name($word),
                 '1',
-                matcher: ['form' => 'fence', 'name' => $word],
+                matcher: new Matcher(ClaimForm::Fence, $word),
                 transform: new ClosureTransform(self::transform(...)),
                 renderer: new ClosureRenderer($render),
                 buildTimeRenderer: $static === null ? null : new ClosureRenderer($static),
@@ -103,7 +99,7 @@ final class FencedRender
      */
     public static function transform(Claim $claim): ?TypedNode
     {
-        return $claim->form === 'fence' ? (new FenceExtension(self::name($claim->name), 'text/plain'))->of($claim) : null;
+        return $claim->form === ClaimForm::Fence ? (new FenceExtension(self::name($claim->name), 'text/plain'))->of($claim) : null;
     }
 
     /**
@@ -184,7 +180,7 @@ final class FencedRender
         ?string $label = null,
         ?Closure $build = null,
     ): Bundle {
-        return self::bundle('mermaid', $cssClass, $tag, 'text', $wrapInFigure, $figureClass, $label, $build);
+        return self::bundle('mermaid', $cssClass, $tag, FenceContent::Text, $wrapInFigure, $figureClass, $label, $build);
     }
 
     /**
@@ -198,7 +194,7 @@ final class FencedRender
         ?string $label = null,
         ?Closure $build = null,
     ): Bundle {
-        return self::bundle('d2', $cssClass, $tag, 'text', $wrapInFigure, $figureClass, $label, $build);
+        return self::bundle('d2', $cssClass, $tag, FenceContent::Text, $wrapInFigure, $figureClass, $label, $build);
     }
 
     /**
@@ -212,7 +208,9 @@ final class FencedRender
         ?string $label = null,
         ?Closure $build = null,
     ): Bundle {
-        return self::bundle(['dot', 'graphviz'], $cssClass ?? 'graphviz', $tag, 'text', $wrapInFigure, $figureClass, $label, $build);
+        $class = $cssClass ?? 'graphviz';
+
+        return self::bundle(['dot', 'graphviz'], $class, $tag, FenceContent::Text, $wrapInFigure, $figureClass, $label, $build);
     }
 
     /**
@@ -226,7 +224,7 @@ final class FencedRender
         ?string $label = null,
         ?Closure $build = null,
     ): Bundle {
-        return self::bundle('wavedrom', $cssClass, $tag, 'text', $wrapInFigure, $figureClass, $label, $build);
+        return self::bundle('wavedrom', $cssClass, $tag, FenceContent::Text, $wrapInFigure, $figureClass, $label, $build);
     }
 
     /**
@@ -240,7 +238,7 @@ final class FencedRender
         ?string $label = null,
         ?Closure $build = null,
     ): Bundle {
-        return self::bundle('abc', $cssClass, $tag, 'text', $wrapInFigure, $figureClass, $label, $build);
+        return self::bundle('abc', $cssClass, $tag, FenceContent::Text, $wrapInFigure, $figureClass, $label, $build);
     }
 
     /**
@@ -254,7 +252,9 @@ final class FencedRender
         ?string $label = null,
         ?Closure $build = null,
     ): Bundle {
-        return self::bundle(['plantuml', 'puml'], $cssClass ?? 'plantuml', $tag, 'text', $wrapInFigure, $figureClass, $label, $build);
+        $class = $cssClass ?? 'plantuml';
+
+        return self::bundle(['plantuml', 'puml'], $class, $tag, FenceContent::Text, $wrapInFigure, $figureClass, $label, $build);
     }
 
     /**
@@ -268,7 +268,7 @@ final class FencedRender
         ?string $label = null,
         ?Closure $build = null,
     ): Bundle {
-        return self::bundle('vega-lite', $cssClass, $tag, 'json', $wrapInFigure, $figureClass, $label, $build);
+        return self::bundle('vega-lite', $cssClass, $tag, FenceContent::Json, $wrapInFigure, $figureClass, $label, $build);
     }
 
     /**
@@ -282,7 +282,7 @@ final class FencedRender
         ?string $label = null,
         ?Closure $build = null,
     ): Bundle {
-        return self::bundle('chart', $cssClass, $tag, 'json', $wrapInFigure, $figureClass, $label, $build);
+        return self::bundle('chart', $cssClass, $tag, FenceContent::Json, $wrapInFigure, $figureClass, $label, $build);
     }
 
     /**

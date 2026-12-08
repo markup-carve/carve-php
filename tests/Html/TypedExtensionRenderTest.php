@@ -12,7 +12,9 @@ use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Output\Attribute;
 use MarkupCarve\Carve\Extension\Output\Element;
 use MarkupCarve\Carve\Extension\Output\Fragment;
@@ -210,7 +212,7 @@ final class TypedExtensionRenderTest extends TestCase
         $definition = new ExtensionDefinition(
             'shop.card',
             '1',
-            matcher: ['form' => 'div', 'name' => 'card'],
+            matcher: new Matcher(ClaimForm::Div, 'card'),
             transform: static function (Claim $claim): ?BlockExtension {
                 $core = $claim->typedNode();
 
@@ -232,7 +234,7 @@ final class TypedExtensionRenderTest extends TestCase
         return new ExtensionDefinition(
             'shop.item',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'shop'],
+            matcher: new Matcher(ClaimForm::Inline, 'shop'),
             transform: static function (Claim $claim): ?InlineExtension {
                 $core = $claim->typedNode();
 

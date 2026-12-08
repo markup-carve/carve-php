@@ -22,7 +22,7 @@ use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\Output\Text as TextOut;
 
 /**
- * Provisional. `::: list-table` (`carve.listTable`): a list of rows, each a list of cells, as a table; `^` and `<`
+ * `::: list-table` (`carve.listTable`): a list of rows, each a list of cells, as a table; `^` and `<`
  * cells span from above and from the left. Both channels write the same HTML.
  */
 final class ListTable
@@ -46,7 +46,7 @@ final class ListTable
                 'carve.listTable',
                 '1',
                 ['rows', 'caption'],
-                matcher: ['form' => 'div', 'name' => 'list-table'],
+                matcher: new Matcher(ClaimForm::Div, 'list-table'),
                 transform: new ClosureTransform(self::transform(...)),
                 renderer: new ClosureRenderer(self::render(...)),
                 buildTimeRenderer: new ClosureRenderer(self::render(...)),
@@ -60,7 +60,7 @@ final class ListTable
     public static function transform(Claim $claim): ?BlockExtension
     {
         $div = $claim->typedNode();
-        if ($claim->form !== 'div' || !$div instanceof Div) {
+        if ($claim->form !== ClaimForm::Div || !$div instanceof Div) {
             return null;
         }
         $list = self::tableList($div->children);

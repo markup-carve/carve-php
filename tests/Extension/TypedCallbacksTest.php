@@ -18,11 +18,13 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\ExportHost;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ClosureRenderer;
 use MarkupCarve\Carve\Extension\ClosureTransform;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Output\Attribute;
 use MarkupCarve\Carve\Extension\Output\Element;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
@@ -52,7 +54,7 @@ final class TypedCallbacksTest extends TestCase
         $definition = new ExtensionDefinition(
             'shop.product',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'product'],
+            matcher: new Matcher(ClaimForm::Inline, 'product'),
             transform: static fn (Claim $claim): InlineExtension => new InlineExtension(
                 children: [],
                 name: 'shop.product',
@@ -77,12 +79,12 @@ final class TypedCallbacksTest extends TestCase
             'media.embed',
             '1',
             ['caption'],
-            matcher: ['form' => 'fence', 'name' => 'embed'],
+            matcher: new Matcher(ClaimForm::Fence, 'embed'),
             transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
                 children: [],
                 name: 'media.embed',
                 version: '1',
-                props: new JsonValue((string)json_encode(['url' => trim($claim->source['body'] ?? '')])),
+                props: new JsonValue((string)json_encode(['url' => trim($claim->source->body)])),
                 slots: new NodeSlots(['caption' => []]),
                 fallback: [$claim->typedNode()],
             ),
@@ -104,7 +106,7 @@ final class TypedCallbacksTest extends TestCase
         $definition = (new ExtensionDefinition(
             'carve.card',
             '1',
-            matcher: ['form' => 'div', 'name' => 'card'],
+            matcher: new Matcher(ClaimForm::Div, 'card'),
             transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
                 children: [],
                 name: 'carve.card',
@@ -141,7 +143,7 @@ final class TypedCallbacksTest extends TestCase
         $definition = new ExtensionDefinition(
             'x.y',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'y'],
+            matcher: new Matcher(ClaimForm::Inline, 'y'),
             transform: static fn (Claim $claim): InlineExtension => new InlineExtension(
                 children: [],
                 name: 'x.y',
@@ -162,7 +164,7 @@ final class TypedCallbacksTest extends TestCase
         $definition = new ExtensionDefinition(
             'x.y',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'y'],
+            matcher: new Matcher(ClaimForm::Inline, 'y'),
             transform: static fn ($claim) => new InlineExtension(
                 children: [],
                 name: 'x.y',
@@ -199,7 +201,7 @@ final class TypedCallbacksTest extends TestCase
         $definition = new ExtensionDefinition(
             'carve.card',
             '1',
-            matcher: ['form' => 'div', 'name' => 'card'],
+            matcher: new Matcher(ClaimForm::Div, 'card'),
             transform: static function (Claim $claim) use (&$lines): BlockExtension {
                 $node = $claim->typedNode();
                 $lines[] = $node->pos?->startLine;
@@ -257,7 +259,7 @@ final class TypedCallbacksTest extends TestCase
         $definition = new ExtensionDefinition(
             'x.y',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'y'],
+            matcher: new Matcher(ClaimForm::Inline, 'y'),
             transform: static fn (Claim $claim): InlineExtension => new InlineExtension(
                 children: [],
                 name: 'x.y',
@@ -303,7 +305,7 @@ final class TypedCallbacksTest extends TestCase
         $definition = (new ExtensionDefinition(
             'carve.card',
             '1',
-            matcher: ['form' => 'div', 'name' => 'card'],
+            matcher: new Matcher(ClaimForm::Div, 'card'),
             transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
                 children: [],
                 name: 'carve.card',
@@ -326,7 +328,7 @@ final class TypedCallbacksTest extends TestCase
         $definition = new ExtensionDefinition(
             'x.y',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'y'],
+            matcher: new Matcher(ClaimForm::Inline, 'y'),
             transform: static fn (Claim $claim): Node|InlineExtension => new InlineExtension(
                 children: [],
                 name: 'x.y',
@@ -361,7 +363,7 @@ final class TypedCallbacksTest extends TestCase
         $definition = new ExtensionDefinition(
             'shop.product',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'product'],
+            matcher: new Matcher(ClaimForm::Inline, 'product'),
             transform: static function (Claim $claim) use (&$calls): InlineExtension {
                 $calls['transform']++;
 
@@ -399,7 +401,7 @@ final class TypedCallbacksTest extends TestCase
         $definition = new ExtensionDefinition(
             'shop.product',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'product'],
+            matcher: new Matcher(ClaimForm::Inline, 'product'),
             transform: static function (Claim $claim) use (&$calls): InlineExtension {
                 $calls['transform']++;
 
@@ -450,7 +452,7 @@ final class TypedCallbacksTest extends TestCase
         $inline = new ExtensionDefinition(
             'shop.product',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'product'],
+            matcher: new Matcher(ClaimForm::Inline, 'product'),
             transform: static function (Claim $claim) use (&$calls): InlineExtension {
                 $calls['inline']++;
 
@@ -461,7 +463,7 @@ final class TypedCallbacksTest extends TestCase
         $box = new ExtensionDefinition(
             'media.box',
             '1',
-            matcher: ['form' => 'div', 'name' => 'box'],
+            matcher: new Matcher(ClaimForm::Div, 'box'),
             transform: static function (Claim $claim) use (&$calls): BlockExtension {
                 $calls['block']++;
 
@@ -494,7 +496,7 @@ final class TypedCallbacksTest extends TestCase
         $inner = new ExtensionDefinition(
             'media.inner',
             '1',
-            matcher: ['form' => 'div', 'name' => 'inner'],
+            matcher: new Matcher(ClaimForm::Div, 'inner'),
             transform: static function (Claim $claim) use (&$calls): BlockExtension {
                 $calls[] = 'inner';
 
@@ -505,11 +507,11 @@ final class TypedCallbacksTest extends TestCase
         $outer = new ExtensionDefinition(
             'media.outer',
             '1',
-            matcher: ['form' => 'div', 'name' => 'outer'],
+            matcher: new Matcher(ClaimForm::Div, 'outer'),
             transform: static function (Claim $claim) use (&$calls): BlockExtension {
                 $calls[] = 'outer';
                 $node = $claim->typedNode();
-                $refused = str_contains($claim->source['body'] ?? '', ':x[');
+                $refused = str_contains($claim->source->body, ':x[');
 
                 return new BlockExtension(
                     children: !$refused && $node instanceof Div ? $node->children : [],
@@ -545,7 +547,7 @@ final class TypedCallbacksTest extends TestCase
         $item = new ExtensionDefinition(
             'media.item',
             '1',
-            matcher: ['form' => 'div', 'name' => 'item'],
+            matcher: new Matcher(ClaimForm::Div, 'item'),
             transform: static function (Claim $claim) use (&$calls): BlockExtension {
                 $node = $claim->typedNode();
                 $id = $node instanceof Div ? (string)$node->attrs?->id : '';
@@ -562,7 +564,7 @@ final class TypedCallbacksTest extends TestCase
         $outer = new ExtensionDefinition(
             'media.outer',
             '1',
-            matcher: ['form' => 'div', 'name' => 'outer'],
+            matcher: new Matcher(ClaimForm::Div, 'outer'),
             transform: static function (Claim $claim) use (&$calls): BlockExtension {
                 $node = $claim->typedNode();
                 $calls[] = 'outer';
@@ -583,7 +585,7 @@ final class TypedCallbacksTest extends TestCase
         $refused = new ExtensionDefinition(
             'media.bad',
             '1',
-            matcher: ['form' => 'div', 'name' => 'bad'],
+            matcher: new Matcher(ClaimForm::Div, 'bad'),
             transform: static function (Claim $claim) use (&$calls): BlockExtension {
                 $calls[] = 'bad';
 

@@ -197,7 +197,7 @@ final class OutputWriter
     }
 
     /**
-     * @param array<mixed> $children
+     * @param array<object|scalar|null> $children Typed as output nodes; a host may still pass anything.
      * @param bool $trustedRaw
      * @param int $depth
      *

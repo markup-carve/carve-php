@@ -14,8 +14,10 @@ use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\Typed\TypedExports;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownExport;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ListTable;
+use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\NodeExporter;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
@@ -273,7 +275,7 @@ final class TypedMarkdownExportTest extends TestCase
         $definition = new ExtensionDefinition(
             'x.wiki',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'wiki'],
+            matcher: new Matcher(ClaimForm::Inline, 'wiki'),
             transform: $transform,
         );
         $typed = $definition->withExporter(

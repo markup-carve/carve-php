@@ -6,7 +6,9 @@ namespace MarkupCarve\Carve\Test\Extension;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Spoiler;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
@@ -58,7 +60,7 @@ HTML;
             $extension = new ExtensionDefinition(
                 'test.ping',
                 '1',
-                matcher: ['form' => 'inline', 'name' => 'ping'],
+                matcher: new Matcher(ClaimForm::Inline, 'ping'),
                 transform: static function () use (&$calls): null {
                     $calls++;
 

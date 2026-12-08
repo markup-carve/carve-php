@@ -177,7 +177,7 @@ final class Context
         $keys = Options::SEMANTIC_KEYS;
         foreach (is_array($this->options['extensions'] ?? null) ? $this->options['extensions'] : [] as $item) {
             if ($item instanceof ExtensionDefinition && $item->semanticKeys !== null) {
-                $keys = $item->semanticKeys;
+                $keys = Options::semanticPairs($item->semanticKeys);
             }
         }
 

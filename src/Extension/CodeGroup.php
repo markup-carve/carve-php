@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Comment;
@@ -21,7 +20,7 @@ use MarkupCarve\Carve\Extension\Output\Raw;
 use MarkupCarve\Carve\Extension\Output\Text;
 
 /**
- * Provisional. `::: code-group` of code blocks as one switcher with a panel per block (`carve.codeGroup`).
+ * `::: code-group` of code blocks as one switcher with a panel per block (`carve.codeGroup`).
  */
 final class CodeGroup
 {
@@ -46,7 +45,7 @@ final class CodeGroup
     }
 
     /**
-     * @param string $mode `css`: radio inputs, no script. `aria`: tab roles, needs a script to switch panels.
+     * @param \MarkupCarve\Carve\Extension\TabsMode $mode
      * @param string $wrapperClass
      * @param string $panelClass
      * @param string $labelClass
@@ -56,12 +55,10 @@ final class CodeGroup
      * @param (\Closure(string, string|null): string)|null $highlighter Replaces the core code block HTML of a panel; its
      *   HTML is written unchanged (C2-X-086).
      *
-     * @throws \InvalidArgumentException
-     *
      * @return \MarkupCarve\Carve\Extension\Bundle
      */
     public static function bundle(
-        string $mode = 'css',
+        TabsMode $mode = TabsMode::Css,
         string $wrapperClass = 'code-group',
         string $panelClass = 'code-group-panel',
         string $labelClass = 'code-group-label',
@@ -70,9 +67,6 @@ final class CodeGroup
         ?string $groupLabel = null,
         ?Closure $highlighter = null,
     ): Bundle {
-        if ($mode !== 'css' && $mode !== 'aria') {
-            throw new InvalidArgumentException('codeGroup: unknown mode ' . $mode);
-        }
         $group = new self($wrapperClass, $panelClass, $labelClass, $radioClass, $idPrefix, $groupLabel, $highlighter);
 
         return new Bundle([
@@ -80,9 +74,9 @@ final class CodeGroup
                 'carve.codeGroup',
                 '1',
                 ['panels'],
-                matcher: ['form' => 'div', 'name' => 'code-group'],
+                matcher: new Matcher(ClaimForm::Div, 'code-group'),
                 transform: new ClosureTransform(self::transform(...)),
-                renderer: new ClosureRenderer($mode === 'aria' ? $group->renderAria(...) : $group->renderCss(...)),
+                renderer: new ClosureRenderer($mode === TabsMode::Aria ? $group->renderAria(...) : $group->renderCss(...)),
                 buildTimeRenderer: new ClosureRenderer($group->renderStatic(...)),
                 trustedRaw: $highlighter !== null,
             ),
@@ -237,7 +231,7 @@ final class CodeGroup
     public static function transform(Claim $claim): ?BlockExtension
     {
         $div = $claim->typedNode();
-        if ($claim->form !== 'div' || !$div instanceof Div) {
+        if ($claim->form !== ClaimForm::Div || !$div instanceof Div) {
             return null;
         }
         $panels = array_values(array_filter($div->children, static fn (object $n): bool => !$n instanceof Comment));

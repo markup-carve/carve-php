@@ -10,8 +10,10 @@ use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ClaimTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Generated\Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -122,6 +124,6 @@ final class FallbackInlinesTest extends TestCase
 
     private static function definition(ClaimTransform|Closure $transform): ExtensionDefinition
     {
-        return new ExtensionDefinition('shop.product', '1', matcher: ['form' => 'inline', 'name' => 'product'], transform: $transform);
+        return new ExtensionDefinition('shop.product', '1', matcher: new Matcher(ClaimForm::Inline, 'product'), transform: $transform);
     }
 }

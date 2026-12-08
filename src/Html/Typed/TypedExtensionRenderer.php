@@ -328,6 +328,11 @@ final class TypedExtensionRenderer implements HostServices
             is_string($dir) ? $dir : null,
         );
 
-        return array_map(static fn (array $pair): Attribute => new Attribute($pair[0], $pair[1] ?? true), $pairs);
+        $attributes = [];
+        foreach ($pairs as [$name, $value]) {
+            $attributes[] = new Attribute($name, $value ?? true);
+        }
+
+        return $attributes;
     }
 }

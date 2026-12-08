@@ -724,7 +724,7 @@ final class Options
     }
 
     /**
-     * The provisional semantic keys a definition carries for the host: lowercase names, each once, the core three among
+     * The semantic keys (C2-X-066) a definition carries for the host: lowercase names, each once, the core three among
      * them.
      *
      * @throws \MarkupCarve\Carve\OptionError
@@ -740,9 +740,25 @@ final class Options
         if ($item->quotes === null) {
             return null;
         }
-        [$openDouble, $closeDouble, $openSingle, $closeSingle] = $item->quotes;
 
-        return [$openDouble, $closeDouble, $openSingle, $closeSingle, $item->apostrophe ?? Tables::SMART_GLYPHS['apostrophe']];
+        return [...$item->quotes->toArray(), $item->apostrophe ?? Tables::SMART_GLYPHS['apostrophe']];
+    }
+
+    /**
+     * @internal
+     *
+     * @param array<\MarkupCarve\Carve\Extension\SemanticKey> $keys
+     *
+     * @return array<array{0: string, 1: string|null}>
+     */
+    public static function semanticPairs(array $keys): array
+    {
+        $pairs = [];
+        foreach ($keys as $key) {
+            $pairs[] = [$key->key, $key->attribute];
+        }
+
+        return $pairs;
     }
 
     private static function checkHostFields(ExtensionDefinition $item): void
@@ -751,7 +767,8 @@ final class Options
             return;
         }
         $names = [];
-        foreach ($item->semanticKeys as [$key, $target]) {
+        foreach ($item->semanticKeys as $semantic) {
+            [$key, $target] = [$semantic->key, $semantic->attribute];
             if (
                 preg_match('/^[a-z]+$/', $key) !== 1 || isset($names[$key])
                 || ($target !== null && preg_match('/^[a-z-]+$/', $target) !== 1)
@@ -810,13 +827,13 @@ final class Options
             $names[$item->name] = true;
             self::checkHostFields($item);
             if ($item->semanticKeys !== null) {
-                $this->semanticKeys = $item->semanticKeys;
+                $this->semanticKeys = self::semanticPairs($item->semanticKeys);
             }
             if ($item->quotes !== null) {
                 $this->quotes = self::quotesOf($item);
             }
             // C2-X-014: two enabled matchers cannot claim one core node.
-            $claim = $item->matcher === null ? null : $item->matcher['form'] . ':' . $item->matcher['name'];
+            $claim = $item->matcher === null ? null : $item->matcher->form->value . ':' . $item->matcher->name;
             if ($claim !== null && isset($claims[$claim])) {
                 throw new OptionError('option extensions: duplicate claim ' . $claim);
             }

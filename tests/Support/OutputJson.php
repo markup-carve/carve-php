@@ -2,14 +2,21 @@
 
 declare(strict_types=1);
 
-namespace MarkupCarve\Carve\Extension\Output;
+namespace MarkupCarve\Carve\Test\Support;
 
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Content;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\Fragment;
+use MarkupCarve\Carve\Extension\Output\InvalidOutput;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Raw;
+use MarkupCarve\Carve\Extension\Output\Text;
 use MarkupCarve\Carve\Json\TypedTree;
 use Throwable;
 
 /**
- * C2-X-083: the JSON spelling of an output node, as a binding that crosses a JSON boundary and the conformance corpus
- * write it, read into the typed nodes.
+ * C2-X-083: the JSON spelling of an output node, as the conformance corpus writes it, read into the typed nodes.
  */
 final class OutputJson
 {

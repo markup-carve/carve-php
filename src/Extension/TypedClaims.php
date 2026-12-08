@@ -101,7 +101,7 @@ final class TypedClaims
         $this->headed = new WeakMap();
         $types = ['div' => Div::class, 'fence' => CodeBlock::class, 'inline' => InlineExtension::class, 'leaf' => LeafExtension::class];
         foreach ($definitions as $definition) {
-            $type = $types[$definition->matcher['form'] ?? ''] ?? null;
+            $type = $types[$definition->matcher?->form->value ?? ''] ?? null;
             if ($type === null || $definition->transform === null) {
                 continue;
             }
@@ -179,11 +179,12 @@ final class TypedClaims
         foreach ($this->claimants[$node::class] ?? [] as $definition) {
             $matcher = $definition->matcher;
             $transform = $definition->transform;
-            if ($matcher === null || $transform === null || !$this->matches($node, $matcher['form'], $matcher['name'])) {
+            if ($matcher === null || $transform === null || !$this->matches($node, $matcher->form->value, $matcher->name)) {
                 continue;
             }
-            $source = $this->source($node, $matcher['form'], $matcher['name']);
-            $claim = new Claim($matcher['form'], $matcher['name'], $source, new TypedClaimSite($node, $this), $this->quotes);
+            $source = $this->source($node, $matcher->form->value, $matcher->name);
+            $site = new TypedClaimSite($node, $this);
+            $claim = new Claim($matcher->form, $matcher->name, ClaimSource::fromRecord($source), $site, $this->quotes);
             $transformed = $transform->transform($claim);
             $this->calls[] = new ClaimRecord($transform, $claim, $transformed);
             if ($transformed === null) {
@@ -195,7 +196,7 @@ final class TypedClaims
                 throw new TypedClaimFallback();
             }
 
-            return $this->attach($this->valid($transformed, $claim, $definition), $source, $node, $matcher['form']);
+            return $this->attach($this->valid($transformed, $claim, $definition), $source, $node, $matcher->form->value);
         }
 
         return $node;
@@ -234,8 +235,8 @@ final class TypedClaims
     private function valid(Node $node, Claim $claim, ExtensionDefinition $definition): BlockExtension|InlineExtension
     {
         $extension = match (true) {
-            $claim->form === 'inline' && $node instanceof InlineExtension => $node,
-            $claim->form !== 'inline' && $node instanceof BlockExtension => $node,
+            $claim->form === ClaimForm::Inline && $node instanceof InlineExtension => $node,
+            $claim->form !== ClaimForm::Inline && $node instanceof BlockExtension => $node,
             default => throw new TypedClaimFallback(),
         };
         if ($extension->name !== $definition->name || $extension->version !== $definition->version) {
@@ -276,7 +277,8 @@ final class TypedClaims
     private function attach(BlockExtension|InlineExtension $node, array $source, Node $claimed, string $form): Node
     {
         $attrs = $form === 'div' && $claimed instanceof Div
-            ? (new Claim($form, '', $source, new TypedClaimSite($claimed, $this)))->divAttrs($claimed->attrs)
+            ? (new Claim(ClaimForm::from($form), '', ClaimSource::fromRecord($source), new TypedClaimSite($claimed, $this)))
+                ->divAttrs($claimed->attrs)
             : $this->attrsOf($claimed);
         $node = $attrs === null ? $node : $node->withAttrs($attrs);
 

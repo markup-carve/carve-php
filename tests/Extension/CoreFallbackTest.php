@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Extension\Details;
 use MarkupCarve\Carve\Extension\ListTable;
 use MarkupCarve\Carve\Extension\Spoiler;
 use MarkupCarve\Carve\Extension\Tabs;
+use MarkupCarve\Carve\Extension\TabsMode;
 use MarkupCarve\Carve\Extension\Wikilinks;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -32,7 +33,7 @@ final class CoreFallbackTest extends TestCase
                 "<details>\n  <summary>X</summary>\n  <p>Y <a href=\"z\" class=\"wikilink\" data-wikilink=\"Z\">Z</a>.</p>\n</details>",
             ],
             'tabs' => [
-                ":::: tabs\n::: tab \"A\"\nY :foo[Z].\n:::\n::::\n", Tabs::extensions(true),
+                ":::: tabs\n::: tab \"A\"\nY :foo[Z].\n:::\n::::\n", [Tabs::bundle(TabsMode::Css)],
                 '<div class="tabs" role="group" aria-label="Tabs"><input type="radio" name="tabs-1" id="tabs-1-0" checked>'
                 . '<label for="tabs-1-0">A</label><div class="tab-panel" role="group" aria-label="A">'
                 . '<p>Y <span class="ext-foo">Z</span>.</p></div></div>',

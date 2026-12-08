@@ -13,7 +13,7 @@ use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\View\IndexTransform;
 
 /**
- * Provisional. Invisible `:index[term]` markers (`carve.indexTerm`), collected into a sorted list by a `::: index`
+ * Invisible `:index[term]` markers (`carve.indexTerm`), collected into a sorted list by a `::: index`
  * directive (`carve.index`).
  */
 final class IndexTerms
@@ -50,10 +50,10 @@ final class IndexTerms
             self::MARKER,
             '1',
             ['term'],
-            matcher: ['form' => 'inline', 'name' => 'index'],
+            matcher: new Matcher(ClaimForm::Inline, 'index'),
             transform: new ClosureTransform(static function (Claim $claim): ?InlineExtension {
                 $core = $claim->typedNode();
-                if ($claim->form !== 'inline' || !$core instanceof InlineExtension) {
+                if ($claim->form !== ClaimForm::Inline || !$core instanceof InlineExtension) {
                     return null;
                 }
                 $term = array_values(array_filter($core->children, static fn (object $n): bool => $n instanceof TypedNode));

@@ -20,7 +20,7 @@ use MarkupCarve\Carve\Extension\Output\Text;
 use MarkupCarve\Carve\Generated\Option\RenderMode;
 
 /**
- * Provisional. `::: details "Title"` as a native disclosure (`carve.details`); static mode writes it expanded.
+ * `::: details "Title"` as a native disclosure (`carve.details`); static mode writes it expanded.
  */
 final class Details
 {
@@ -36,6 +36,8 @@ final class Details
     /**
      * The definition of a titled div with the slots `title` and `body`.
      *
+     * @internal
+     *
      * @param string $name
      * @param string $source
      * @param \Closure $render `(Ast\Node, RenderHost): Output\OutputNode`.
@@ -49,10 +51,10 @@ final class Details
             $name,
             '1',
             ['title', 'body'],
-            matcher: ['form' => 'div', 'name' => $source],
+            matcher: new Matcher(ClaimForm::Div, $source),
             transform: new ClosureTransform(static function (Claim $claim) use ($name): ?BlockExtension {
                 $div = $claim->typedNode();
-                if ($claim->form !== 'div' || !$div instanceof Div) {
+                if ($claim->form !== ClaimForm::Div || !$div instanceof Div) {
                     return null;
                 }
                 $title = $div->title ?? [];

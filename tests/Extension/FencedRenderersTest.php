@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Extension\CodeCallouts;
 use MarkupCarve\Carve\Extension\CodeGroup;
 use MarkupCarve\Carve\Extension\FencedRender;
 use MarkupCarve\Carve\Extension\MathBlock;
+use MarkupCarve\Carve\Extension\TabsMode;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
@@ -206,7 +207,7 @@ final class FencedRenderersTest extends TestCase
     public function testPresetsRegisterEveryFenceWord(): void
     {
         $all = FencedRender::presets();
-        $words = array_map(static fn ($d): ?string => $d->matcher['name'] ?? null, $all->definitions());
+        $words = array_map(static fn ($d): ?string => $d->matcher?->name, $all->definitions());
         $this->assertSame(['mermaid', 'd2', 'dot', 'graphviz', 'wavedrom', 'abc', 'plantuml', 'puml', 'vega-lite', 'chart'], $words);
         $this->assertSame(
             '<pre class="graphviz" role="img" aria-label="graphviz">digraph { a -> b }</pre>',
@@ -335,15 +336,8 @@ final class FencedRenderersTest extends TestCase
             . self::pre('js', 'npm i') . '</div>'
             . '<div role="tabpanel" id="codegroup-1-panel-2" aria-labelledby="codegroup-1-tab-2" class="code-group-panel" hidden>'
             . self::pre('sh', 'yarn add') . '</div></div>',
-            self::html(self::GROUP, CodeGroup::bundle(mode: 'aria')),
+            self::html(self::GROUP, CodeGroup::bundle(mode: TabsMode::Aria)),
         );
-    }
-
-    public function testCodeGroupRefusesAnUnknownMode(): void
-    {
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessageMatches('/mode/');
-        CodeGroup::bundle(mode: 'js');
     }
 
     public function testCodeGroupSelectionLabelsAndAttributes(): void

@@ -10,7 +10,9 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\Exports;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Test\Support\ImportTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -196,10 +198,10 @@ final class LeafExtensionTest extends TestCase
         return new ExtensionDefinition(
             'test.leaf',
             '1',
-            matcher: ['form' => 'leaf', 'name' => 'a'],
+            matcher: new Matcher(ClaimForm::Leaf, 'a'),
             transform: static function (Claim $claim): ?BlockExtension {
                 $core = $claim->typedNode();
-                if ($claim->form !== 'leaf' || !$core instanceof LeafExtension) {
+                if ($claim->form !== ClaimForm::Leaf || !$core instanceof LeafExtension) {
                     return null;
                 }
 

@@ -6,10 +6,14 @@ namespace MarkupCarve\Carve\Test\Extension;
 
 use Closure;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\Bundle;
+use MarkupCarve\Carve\Extension\CrossReference;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Navigation;
+use MarkupCarve\Carve\Extension\TocListType;
+use MarkupCarve\Carve\Extension\TocPosition;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -142,7 +146,7 @@ final class NavigationTest extends TestCase
      */
     private const TOC_RENDERERS = ['carve.toc' => 'standard', 'carve.tocPlacement' => 'standard'];
 
-    private static function html(string $source, ExtensionDefinition ...$extensions): string
+    private static function html(string $source, ExtensionDefinition|Bundle ...$extensions): string
     {
         return Carve::render($source, ...Opts::render(['extensions' => $extensions, 'renderers' => self::TOC_RENDERERS]));
     }
@@ -250,7 +254,13 @@ final class NavigationTest extends TestCase
 
     public function testTableOfContentsOptions(): void
     {
-        $toc = Navigation::tableOfContents(minLevel: 2, maxLevel: 2, listType: 'ol', cssClass: 'contents', position: 'bottom');
+        $toc = Navigation::tableOfContents(
+            minLevel: 2,
+            maxLevel: 2,
+            listType: TocListType::Ol,
+            cssClass: 'contents',
+            position: TocPosition::Bottom,
+        );
         // The 0.2 sections close at the end of the document, so the last section holds a table placed at the bottom.
         $this->assertStringEndsWith(
             "    <nav class=\"contents\" aria-label=\"Table of contents\">\n      <ol>\n        <li><a href=\"#Usage\">Usage</a></li>\n"
@@ -304,12 +314,12 @@ final class NavigationTest extends TestCase
     }
 
     /**
-     * @return array<string, array{\Closure(): \MarkupCarve\Carve\Extension\ExtensionDefinition, string, string, string|null}>
+     * @return array<string, array{\Closure(): \MarkupCarve\Carve\Extension\Bundle, string, string, string|null}>
      */
     public static function tocRendererCases(): array
     {
-        $toc = static fn (): ExtensionDefinition => Navigation::tableOfContents();
-        $placement = static fn (): ExtensionDefinition => Navigation::tocPlacement();
+        $toc = static fn (): Bundle => Navigation::tableOfContents();
+        $placement = static fn (): Bundle => Navigation::tocPlacement();
 
         return [
             'toc default' => [$toc, 'carve.toc', "= A\n\n== B\n", null],
@@ -323,7 +333,7 @@ final class NavigationTest extends TestCase
      * carve-js#5309, EXT-117 to EXT-123: without a `renderers` entry the fallback is written and reported in both modes
      * (C2-X-052, C2-X-035); with `standard` the bundled renderer writes the `<nav>`.
      *
-     * @param \Closure(): \MarkupCarve\Carve\Extension\ExtensionDefinition $make
+     * @param \Closure(): \MarkupCarve\Carve\Extension\Bundle $make
      * @param string $name
      * @param string $source
      * @param string|null $mode
@@ -395,14 +405,15 @@ final class NavigationTest extends TestCase
         $this->assertStringContainsString('<section id="Deep">', $html);
         $this->assertStringContainsString('<p>See <a href="#Deep">Section 1.1.1 - Deep</a>.</p>', $html);
         $source = "= Title\n\n== A\n\n{.unnumbered}\n== B\n\n> = Quoted\n\n== C\n\nSee </#C> and </#B>.\n";
-        $html = self::html($source, Navigation::headingNumbers(minLevel: 2, label: '§', crossref: 'number'));
+        $html = self::html($source, Navigation::headingNumbers(minLevel: 2, label: '§', crossref: CrossReference::Number));
         $this->assertStringContainsString('<h1>Title</h1>', $html);
         $this->assertStringContainsString('<h2><span class="section-number">1</span> A</h2>', $html);
         $this->assertStringContainsString('<h2 class="unnumbered">B</h2>', $html);
         $this->assertStringContainsString('<h1 id="Quoted">Quoted</h1>', $html);
         $this->assertStringContainsString('<h2><span class="section-number">2</span> C</h2>', $html);
         $this->assertStringContainsString('See <a href="#C">§ 2</a> and <a href="#B">B</a>.', $html);
-        $this->assertStringContainsString('See <a href="#C">C</a>', self::html($source, Navigation::headingNumbers(crossref: 'title')));
+        $titles = self::html($source, Navigation::headingNumbers(crossref: CrossReference::Title));
+        $this->assertStringContainsString('See <a href="#C">C</a>', $titles);
         $this->assertStringContainsString(
             '<li><a href="#A">A</a></li>',
             self::html("= A\n", Navigation::headingNumbers(), Navigation::tableOfContents()),
@@ -457,7 +468,7 @@ final class NavigationTest extends TestCase
     }
 
     /**
-     * @return array<string, array{\MarkupCarve\Carve\Extension\ExtensionDefinition, string}>
+     * @return array<string, array{\MarkupCarve\Carve\Extension\Bundle, string}>
      */
     public static function headingReferenceReaders(): array
     {
@@ -472,7 +483,7 @@ final class NavigationTest extends TestCase
      * carve#7556, EXT-150 to EXT-152: keys are compared as written.
      */
     #[DataProvider('headingReferenceReaders')]
-    public function testDefinitionInAnotherCaseLeavesTheHeadingReference(ExtensionDefinition $extension, string $attrs): void
+    public function testDefinitionInAnotherCaseLeavesTheHeadingReference(Bundle $extension, string $attrs): void
     {
         $this->assertStringContainsString(
             '<p>See <a href="#Foo"' . $attrs . '>Foo</a> and <a href="https://e.com">foo</a>.</p>',
@@ -484,7 +495,7 @@ final class NavigationTest extends TestCase
      * carve#7571, EXT-153: a key is looked up in the file of the reference, then outward.
      */
     #[DataProvider('headingReferenceReaders')]
-    public function testDefinitionOfAnotherFileLeavesTheHeadingReference(ExtensionDefinition $extension, string $attrs): void
+    public function testDefinitionOfAnotherFileLeavesTheHeadingReference(Bundle $extension, string $attrs): void
     {
         $files = ['own' => "In [Foo][].\n\n[Foo]: #own\n", 'bare' => "Out [Foo][] [Bar][].\n"];
         $html = Carve::render("= Foo\n\nSee [Foo][].\n\n{{ own }}\n\n{{ bare }}\n\n[Bar]: #bar\n", ...Opts::render([

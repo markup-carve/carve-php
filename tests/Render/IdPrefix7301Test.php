@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\CodeGroup;
+use MarkupCarve\Carve\Extension\TabsMode;
 use MarkupCarve\Carve\Html\IdPrefix;
 use MarkupCarve\Carve\OptionError;
 use PHPUnit\Framework\TestCase;
@@ -64,7 +65,7 @@ final class IdPrefix7301Test extends TestCase
     {
         $source = "::: code-group\n```js [Install]\nnpm i\n```\n:::\n";
         foreach (['css', 'aria'] as $mode) {
-            $html = Engine::render($source, ['extensions' => [CodeGroup::bundle(mode: $mode)], 'idPrefix' => 'u-']);
+            $html = Engine::render($source, ['extensions' => [CodeGroup::bundle(mode: TabsMode::from($mode))], 'idPrefix' => 'u-']);
             self::assertStringContainsString('id="u-codegroup-1-tab-1"', $html);
             if ($mode === 'css') {
                 self::assertStringContainsString('name="u-codegroup-1"', $html);

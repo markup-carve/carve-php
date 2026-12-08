@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 /**
- * Provisional. Locale quote glyphs for smart typography (`carve.smartQuotes`); the `smartTypography` option still turns
+ * Locale quote glyphs for smart typography (`carve.smartQuotes`); the `smartTypography` option still turns
  * it on. Quote nodes that carry the default glyph of their kind take the locale glyph.
  */
 final class SmartQuotes
@@ -58,12 +58,12 @@ final class SmartQuotes
         $quotes = self::LOCALES[$exact] ?? self::LOCALES[$language] ?? self::LOCALES['en'];
 
         return new Bundle([
-            new ExtensionDefinition('carve.smartQuotes', '1', quotes: [
+            new ExtensionDefinition('carve.smartQuotes', '1', quotes: new QuoteGlyphs(
                 $openDoubleQuote ?? $quotes[0],
                 $closeDoubleQuote ?? $quotes[1],
                 $openSingleQuote ?? $quotes[2],
                 $closeSingleQuote ?? $quotes[3],
-            ], apostrophe: $closeSingleQuote),
+            ), apostrophe: $closeSingleQuote),
         ]);
     }
 

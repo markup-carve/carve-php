@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Export\Exports;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\Bundle;
+use MarkupCarve\Carve\Extension\CitationMode;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Generated\Option\RenderMode;
@@ -722,21 +723,24 @@ HELP;
      *
      * @throws \MarkupCarve\Carve\OptionError
      *
-     * @return string
+     * @return \MarkupCarve\Carve\Extension\CitationMode
      */
-    private static function citeMode(array $settings): string
+    private static function citeMode(array $settings): CitationMode
     {
         foreach (array_keys($settings) as $option) {
             if ($option !== 'mode') {
                 throw new OptionError('--extension-options: ' . Citations::CITE . ' has no option ' . $option);
             }
         }
-        $mode = array_key_exists('mode', $settings) ? $settings['mode'] : Citations::MODES[0];
-        if (!is_string($mode) || !in_array($mode, Citations::MODES, true)) {
-            throw new OptionError('--extension-options: ' . Citations::CITE . ' mode is ' . implode(' or ', Citations::MODES));
+        $mode = array_key_exists('mode', $settings) ? $settings['mode'] : CitationMode::Numbered->value;
+        $case = is_string($mode) ? CitationMode::tryFrom($mode) : null;
+        if ($case === null) {
+            $values = array_map(static fn (CitationMode $case): string => $case->value, CitationMode::cases());
+
+            throw new OptionError('--extension-options: ' . Citations::CITE . ' mode is ' . implode(' or ', $values));
         }
 
-        return $mode;
+        return $case;
     }
 
     /**

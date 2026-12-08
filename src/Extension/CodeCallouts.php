@@ -16,7 +16,7 @@ use MarkupCarve\Carve\Extension\Output\Text as OutText;
 use MarkupCarve\Carve\Extension\View\CodeCalloutsTransform;
 
 /**
- * Provisional. `<n>` markers that end a code line become callout bubbles, and a following `<n> text` paragraph their
+ * `<n>` markers that end a code line become callout bubbles, and a following `<n> text` paragraph their
  * list: a document transform (C2-X-053, C2-X-054) that inserts `carve.codeCallouts.code` and `carve.codeCallouts.list`.
  */
 final class CodeCallouts

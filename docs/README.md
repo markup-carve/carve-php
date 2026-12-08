@@ -409,8 +409,10 @@ same option goes to `parse`, `render`, `lint`, `format`, `write` and `decodeTree
 ```php
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
+use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Output\Attribute;
 use MarkupCarve\Carve\Extension\Output\Element;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
@@ -428,12 +430,12 @@ $embed = new class implements ExtensionProvider {
             'media.embed',
             '1',
             ['caption'],
-            matcher: ['form' => 'fence', 'name' => 'embed'],
+            matcher: new Matcher(ClaimForm::Fence, 'embed'),
             transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
                 children: [],
                 name: 'media.embed',
                 version: '1',
-                props: new JsonValue((string)json_encode(['url' => trim($claim->source['body'] ?? '')])),
+                props: new JsonValue((string)json_encode(['url' => trim($claim->source->body)])),
                 slots: new NodeSlots(['caption' => []]),
                 fallback: [$claim->typedNode()],
             ),

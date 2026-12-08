@@ -14,7 +14,7 @@ use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\View\GlossaryTransform;
 
 /**
- * Provisional. `:term[word]` (`carve.term`) links a use to its entry in a `::: glossary` description list
+ * `:term[word]` (`carve.term`) links a use to its entry in a `::: glossary` description list
  * (`carve.glossary`).
  */
 final class Glossary
@@ -43,10 +43,10 @@ final class Glossary
             self::TERM,
             '1',
             ['text'],
-            matcher: ['form' => 'inline', 'name' => 'term'],
+            matcher: new Matcher(ClaimForm::Inline, 'term'),
             transform: new ClosureTransform(static function (Claim $claim): ?InlineExtension {
                 $core = $claim->typedNode();
-                if ($claim->form !== 'inline' || !$core instanceof InlineExtension) {
+                if ($claim->form !== ClaimForm::Inline || !$core instanceof InlineExtension) {
                     return null;
                 }
                 $slot = array_values(array_filter($core->children, static fn (object $n): bool => $n instanceof TypedNode));

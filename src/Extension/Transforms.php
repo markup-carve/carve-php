@@ -10,7 +10,7 @@ use MarkupCarve\Carve\Extension\View\InlineFootnotesToParentheses;
 use MarkupCarve\Carve\Extension\View\TabNormalize;
 
 /**
- * Provisional. The standard document transforms (C2-X-053): each returns a bundle with one transform and no
+ * The standard document transforms (C2-X-053): each returns a bundle with one transform and no
  * definitions; pass `$bundle->transforms()` to `Engine::renderWithDocumentTransforms()`.
  */
 final class Transforms

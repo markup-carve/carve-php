@@ -43,7 +43,12 @@ final class TypedRenderHelpers implements HostServices
     {
         $pairs = ($this->attributes)($this->map->engineNode($node), $block, $bare, $style);
 
-        return array_map(static fn (array $pair): Attribute => new Attribute($pair[0], $pair[1] ?? true), $pairs);
+        $attributes = [];
+        foreach ($pairs as [$name, $value]) {
+            $attributes[] = new Attribute($name, $value ?? true);
+        }
+
+        return $attributes;
     }
 
     /**

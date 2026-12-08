@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\Text;
@@ -22,7 +21,7 @@ use MarkupCarve\Carve\Resolve\PlainText;
 use SplObjectStorage;
 
 /**
- * Provisional. `:cite[key]` (`carve.cite`, C2-X-058) resolved against the entries of a `bibliography` or `references`
+ * `:cite[key]` (`carve.cite`, C2-X-058) resolved against the entries of a `bibliography` or `references`
  * directive and an optional CSL-JSON pool, with a generated list of the cited entries (`carve.references`).
  */
 final class Citations
@@ -38,13 +37,6 @@ final class Citations
     public const REFERENCES = 'carve.references';
 
     /**
-     * C2-X-068: the values of the host option `mode`; the first is the default.
-     *
-     * @var array<string>
-     */
-    public const MODES = ['numbered', self::AUTHOR_DATE];
-
-    /**
      * @var string
      */
     private const AUTHOR_DATE = 'author-date';
@@ -57,20 +49,16 @@ final class Citations
     private const OWN = ['locator', 'prefix', 'suffix', 'mode'];
 
     /**
-     * @param string $mode `numbered` writes `[1]`; `author-date` writes `(Author Year)`.
+     * @param \MarkupCarve\Carve\Extension\CitationMode $mode
      * @param array<mixed>|null $bibliography An external CSL-JSON pool (decoded). Keys resolve against the document's
      *   entries first, then this pool. When it is given, even empty, each use gets an id and each listed entry
      *   back-links to its uses. The extension reads no file.
      *
-     * @throws \InvalidArgumentException
-     *
      * @return \MarkupCarve\Carve\Extension\Bundle
      */
-    public static function bundle(string $mode = 'numbered', ?array $bibliography = null): Bundle
+    public static function bundle(CitationMode $mode = CitationMode::Numbered, ?array $bibliography = null): Bundle
     {
-        if (!in_array($mode, self::MODES, true)) {
-            throw new InvalidArgumentException('citations: unknown mode ' . $mode);
-        }
+        $mode = $mode->value;
         $render = new ClosureRenderer(static fn (TypedNode $node, RenderHost $host): OutputNode => self::render($node, $host, $mode));
 
         return new Bundle(
@@ -91,10 +79,13 @@ final class Citations
      * C2-X-058: the standard renderer as `renderers` names it, with the transform on the cite definition so a render
      * without `renderWithDocumentTransforms()` runs it.
      *
+     * @internal
+     *
      * @return array<\MarkupCarve\Carve\Extension\ExtensionDefinition>
      */
-    public static function standardDefinitions(string $mode): array
+    public static function standardDefinitions(CitationMode $mode): array
     {
+        $mode = $mode->value;
         $render = new ClosureRenderer(static fn (TypedNode $node, RenderHost $host): OutputNode => self::render($node, $host, $mode));
         $cite = self::citeDefinition();
 
@@ -120,7 +111,7 @@ final class Citations
         return new ExtensionDefinition(
             self::CITE,
             '1',
-            matcher: ['form' => 'inline', 'name' => 'cite'],
+            matcher: new Matcher(ClaimForm::Inline, 'cite'),
             transform: new ClosureTransform(self::claim(...)),
         );
     }
@@ -131,7 +122,7 @@ final class Citations
     public static function claim(Claim $claim): ?InlineExtension
     {
         $core = $claim->typedNode();
-        if ($claim->form !== 'inline' || !$core instanceof InlineExtension) {
+        if ($claim->form !== ClaimForm::Inline || !$core instanceof InlineExtension) {
             return null;
         }
         $text = (new TypedPlainText(false, null))->of($core->children);

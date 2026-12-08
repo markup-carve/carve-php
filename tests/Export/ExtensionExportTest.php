@@ -17,7 +17,9 @@ use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
@@ -29,7 +31,7 @@ final class ExtensionExportTest extends TestCase
         return new ExtensionDefinition(
             'media.embed',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'embed'],
+            matcher: new Matcher(ClaimForm::Inline, 'embed'),
             transform: static function (Claim $claim): ?InlineExtension {
                 $core = $claim->typedNode();
 
@@ -45,7 +47,7 @@ final class ExtensionExportTest extends TestCase
         return new ExtensionDefinition(
             'media.card',
             '1',
-            matcher: ['form' => 'div', 'name' => 'card'],
+            matcher: new Matcher(ClaimForm::Div, 'card'),
             transform: static function (Claim $claim): ?BlockExtension {
                 $core = $claim->typedNode();
 
@@ -84,7 +86,7 @@ final class ExtensionExportTest extends TestCase
         $definition = new ExtensionDefinition(
             'media.youtube',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'youtube'],
+            matcher: new Matcher(ClaimForm::Inline, 'youtube'),
             transform: static fn (Claim $claim): InlineExtension => new InlineExtension(
                 [],
                 'media.youtube',

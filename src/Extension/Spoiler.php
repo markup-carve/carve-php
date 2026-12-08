@@ -14,7 +14,7 @@ use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\Output\Text;
 
 /**
- * Provisional. `:spoiler[text]` (`carve.spoiler`) and `::: spoiler "Title"` (`carve.spoilerBlock`): hidden by the host
+ * `:spoiler[text]` (`carve.spoiler`) and `::: spoiler "Title"` (`carve.spoilerBlock`): hidden by the host
  * stylesheet or a disclosure, revealed in static mode.
  */
 final class Spoiler
@@ -24,7 +24,7 @@ final class Spoiler
         $inline = new ExtensionDefinition(
             'carve.spoiler',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'spoiler'],
+            matcher: new Matcher(ClaimForm::Inline, 'spoiler'),
             transform: new ClosureTransform(self::transform(...)),
             renderer: new ClosureRenderer(
                 static fn (TypedNode $node, RenderHost $host): OutputNode => self::span($node, $host, ['spoiler']),
@@ -57,7 +57,7 @@ final class Spoiler
     public static function transform(Claim $claim): ?InlineExtension
     {
         $core = $claim->typedNode();
-        if ($claim->form !== 'inline' || !$core instanceof InlineExtension) {
+        if ($claim->form !== ClaimForm::Inline || !$core instanceof InlineExtension) {
             return null;
         }
 

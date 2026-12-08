@@ -397,7 +397,7 @@ and `parse()` throws `OptionError` for it.
   (C2-X-022). The claimed nodes it keeps retain their source positions. A claim holds no engine node:
   `Claim::copyNode()`, `Claim::apply()` and the engine node of a claim are gone.
 - The renderer and transform methods of the standard extensions (`Tabs::render()`, `Citations::transform()`,
-  `ImgFence::render()` and the like) are internal. Register the bundles instead: `Tabs::extensions()`,
+  `ImgFence::render()` and the like) are internal. Register the bundles instead: `Tabs::bundle()`,
   `Citations::bundle()`, `ImgFence::bundle()`.
 - `Options(extensions: ...)` takes bundles (`ExtensionProvider`) as well as single `ExtensionDefinition`s and names.
 
@@ -441,6 +441,34 @@ $renderer = static fn (BlockExtension $node, RenderHost $host): OutputNode => ne
 Two attributes with one name fail the check, so a renderer that adds a generated attribute an author may also write
 merges it into the node first (`$node->withAttrs(...)`) and passes that node to `attributes()`. The standard
 renderers write the same HTML byte for byte.
+
+### Extension registrations and factories
+
+The extension host is frozen as of 0.2.1. Its registration fields and the factories of the standard extensions take
+typed values instead of arrays and strings.
+
+| 0.2.0 | Typed API |
+|---|---|
+| `matcher: ['form' => 'fence', 'name' => 'embed']` | `matcher: new Matcher(ClaimForm::Fence, 'embed')` |
+| `parent: ['name' => 'carve.tabs', 'slot' => 'body']` | `parent: new ParentSlot('carve.tabs', 'body')` |
+| `$claim->form === 'div'` | `$claim->form === ClaimForm::Div` |
+| `$claim->source['body']`, `['title']`, `['groupLabel']` | `$claim->source->body`, `->title`, `->groupLabel` (`ClaimSource`); `toArray()` gives the AST record |
+| `semanticKeys: [['abbr', 'title'], ['kbd', null]]` | `semanticKeys: [new SemanticKey('abbr', 'title'), new SemanticKey('kbd')]` |
+| `quotes: ['„', '“', '‚', '‘']` | `quotes: new QuoteGlyphs('„', '“', '‚', '‘')`; `apostrophe` stays a string |
+| `Citations::bundle('author-date')`, `Citations::MODES` | `Citations::bundle(CitationMode::AuthorDate)`; `MODES` is gone, `CitationMode::cases()` lists the modes |
+| `FencedRender::bundle(..., contentMode: 'json')` | `contentMode: FenceContent::Json` |
+| `SvgSanitizer::sanitize($svg, ['allowLinks' => true])`, `SvgSanitizeOptions::fromArray()` | `SvgSanitizer::sanitize($svg, new SvgSanitizeOptions(allowLinks: true))`; `urlPolicy` is a `Generated\Option\UrlPolicy` |
+| `Navigation::headingPermalinks()`, `headingNumbers()`, `headingReference()`, `externalLinks()`, `linkPolicy()`, `autolink()`, `tableOfContents()`, `tocPlacement()` returning an `ExtensionDefinition` | each returns a `Bundle`; pass it in `extensions` as before |
+| `headingNumbers(crossref: 'number-title')` | `crossref: CrossReference::NumberTitle` (`Number`, `NumberTitle`, `Title`) |
+| `tableOfContents(listType: 'ol', position: 'bottom')` | `listType: TocListType::Ol, position: TocPosition::Bottom` |
+| `Tabs::extensions(true, 'aria')`, `Tabs::extensions()` | `Tabs::bundle(TabsMode::Aria)`, `Tabs::bundle()` (claims only, no renderer) |
+| `CodeGroup::bundle('aria')` | `CodeGroup::bundle(TabsMode::Aria)` |
+| `ColorSwatch::bundle('after', 'round')` | `ColorSwatch::bundle(SwatchPosition::After, SwatchShape::Round)` |
+| `Name::...->create($options)` returning a list | returns one `Bundle`; drop the `...` spread in `extensions`. A configuration value for an enum parameter is its case value (`'list_type' => 'ol'`) |
+| `Details::definition()`, `Citations::standardDefinitions()` | internal |
+
+A closed option set given an unknown string used to throw `InvalidArgumentException`; an enum makes that state
+unwritable, so those checks are gone.
 
 ### Removed
 

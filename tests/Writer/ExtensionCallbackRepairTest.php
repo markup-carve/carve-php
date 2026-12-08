@@ -6,7 +6,9 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Spoiler;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
@@ -33,7 +35,7 @@ final class ExtensionCallbackRepairTest extends TestCase
         $extension = new ExtensionDefinition(
             'review.example',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'review'],
+            matcher: new Matcher(ClaimForm::Inline, 'review'),
             transform: static function (Claim $claim) use ($owner): null {
                 return null;
             },

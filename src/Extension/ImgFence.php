@@ -87,7 +87,7 @@ final class ImgFence
         return new ExtensionDefinition(
             'carve.imgFence.' . $language,
             '1',
-            matcher: ['form' => 'fence', 'name' => $language],
+            matcher: new Matcher(ClaimForm::Fence, $language),
             transform: new ClosureTransform(self::transform(...)),
         );
     }

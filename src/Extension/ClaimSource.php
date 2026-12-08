@@ -26,6 +26,22 @@ final readonly class ClaimSource
     }
 
     /**
+     * @internal The engine reads the record of a claimed node.
+     *
+     * @param array<string, string> $record
+     */
+    public static function fromRecord(array $record): self
+    {
+        return new self(
+            ClaimForm::from($record['form'] ?? 'div'),
+            $record['name'] ?? '',
+            $record['body'] ?? '',
+            $record['title'] ?? null,
+            $record['groupLabel'] ?? null,
+        );
+    }
+
+    /**
      * The record as the AST `source` field writes it.
      *
      * @return array<string, string>

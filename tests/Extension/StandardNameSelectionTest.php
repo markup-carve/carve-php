@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Extension\FencedRender;
 use MarkupCarve\Carve\Extension\ImgFence;
 use MarkupCarve\Carve\Extension\MathBlock;
 use MarkupCarve\Carve\Extension\Spoiler;
+use MarkupCarve\Carve\Extension\TabsMode;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -58,7 +59,7 @@ final class StandardNameSelectionTest extends TestCase
     public function testCodeGroupNamedRendererAcceptsItsAriaMode(): void
     {
         $source = "::: code-group\n```js [A]\na\n```\n:::\n";
-        $expected = Carve::render($source, ...Opts::render(['extensions' => [CodeGroup::bundle('aria')]]));
+        $expected = Carve::render($source, ...Opts::render(['extensions' => [CodeGroup::bundle(TabsMode::Aria)]]));
         self::assertSame($expected, Carve::render($source, ...Opts::render([
             'extensions' => ['carve.codeGroup'],
             'renderers' => ['carve.codeGroup' => ['standard' => ['mode' => 'aria']]],

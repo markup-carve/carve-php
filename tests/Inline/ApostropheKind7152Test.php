@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Inline;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\QuoteGlyphs;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -83,7 +84,7 @@ final class ApostropheKind7152Test extends TestCase
             '<p>It!s ‚x!</p>',
             Carve::render("It's 'x'\n", ...Opts::render(['extensions' => [$call], 'smartTypography' => true])),
         );
-        $bare = new ExtensionDefinition('my.quotes', '1', quotes: ['a', 'b', 'c', 'd']);
+        $bare = new ExtensionDefinition('my.quotes', '1', quotes: new QuoteGlyphs('a', 'b', 'c', 'd'));
         $this->assertSame(
             '<p>It’s cxd</p>',
             Carve::render("It's 'x'\n", ...Opts::render(['extensions' => [$bare], 'smartTypography' => true])),

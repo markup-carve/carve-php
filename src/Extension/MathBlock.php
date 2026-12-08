@@ -13,7 +13,7 @@ use MarkupCarve\Carve\Extension\Output\Raw;
 use MarkupCarve\Carve\Extension\Output\Text;
 
 /**
- * Provisional. A `math` fence as `<div class="math display">\[…\]</div>`, the delimiters KaTeX and MathJax read.
+ * A `math` fence as `<div class="math display">\[…\]</div>`, the delimiters KaTeX and MathJax read.
  */
 final class MathBlock
 {
@@ -40,7 +40,7 @@ final class MathBlock
             new ExtensionDefinition(
                 'carve.mathBlock',
                 '1',
-                matcher: ['form' => 'fence', 'name' => $language],
+                matcher: new Matcher(ClaimForm::Fence, $language),
                 transform: new ClosureTransform(self::transform(...)),
                 renderer: new ClosureRenderer($render),
                 buildTimeRenderer: $static === null ? null : new ClosureRenderer($static),
@@ -66,6 +66,6 @@ final class MathBlock
      */
     public static function transform(Claim $claim): ?TypedNode
     {
-        return $claim->form === 'fence' ? (new FenceExtension('carve.mathBlock', 'application/x-tex', false))->of($claim) : null;
+        return $claim->form === ClaimForm::Fence ? (new FenceExtension('carve.mathBlock', 'application/x-tex', false))->of($claim) : null;
     }
 }

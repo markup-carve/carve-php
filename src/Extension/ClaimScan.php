@@ -42,7 +42,7 @@ final readonly class ClaimScan
             return false;
         }
         foreach ($this->definitions as $definition) {
-            $name = $definition->matcher['name'] ?? null;
+            $name = $definition->matcher?->name;
             if ($name !== null && str_contains($source, $name)) {
                 return false;
             }

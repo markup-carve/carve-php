@@ -10,7 +10,9 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Output\Element;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\Output\Text;
@@ -110,7 +112,7 @@ final class PhpFix16Test extends TestCase
         return new ExtensionDefinition(
             'media.embed',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'embed'],
+            matcher: new Matcher(ClaimForm::Inline, 'embed'),
             transform: static function (Claim $claim): InlineExtension {
                 $core = $claim->typedNode();
 
