@@ -16,7 +16,8 @@ use MarkupCarve\Carve\Extension\Output\OutputNode;
 final readonly class ClosureRenderer implements NodeRenderer
 {
     /**
-     * @param \Closure(\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Extension\RenderHost): \MarkupCarve\Carve\Extension\Output\OutputNode $callback
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Extension\RenderHost):
+     *     \MarkupCarve\Carve\Extension\Output\OutputNode $callback
      */
     public function __construct(private Closure $callback)
     {
