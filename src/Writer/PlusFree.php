@@ -100,8 +100,9 @@ final class PlusFree
     }
 
     /**
-     * The offsets of the `+` of every plus form that attaches in the bare text, and the first line each marker-line
-     * plus attaches, by the offset of its plus.
+     * The offsets of the `+` of every plus form that attaches, and the first line each marker-line plus attaches, by
+     * the offset of its plus. C2-W-088 reads the bare text, where an escaped item marker before a lone `+` is a
+     * marker-line plus too; its attached line is taken from that reading, every other plus from the written text.
      *
      * @param string $source
      *
@@ -109,30 +110,49 @@ final class PlusFree
      */
     private static function effective(string $source): array
     {
+        [$pluses, $attached] = self::events($source, [], true);
         preg_match_all(self::ESCAPED_MARKER, $source, $found, PREG_OFFSET_CAPTURE);
-        $removed = array_map(static fn (array $match): int => $match[1], $found[0]);
+        if ($found[0] === []) {
+            return [$pluses, $attached];
+        }
         $bare = '';
         $from = 0;
         // Each removed backslash, as the offset in the bare text the character behind it takes.
         $behind = [];
-        foreach ($removed as $k => $at) {
+        foreach ($found[0] as $k => [, $at]) {
             $bare .= substr($source, $from, $at - $from);
             $from = $at + 1;
             $behind[] = $at - $k;
         }
         $bare .= substr($source, $from);
-        $sink = new TreeSink($bare);
+
+        return [$pluses, $attached + self::events($bare, $behind, false)[1]];
+    }
+
+    /**
+     * The effective plus forms of `text`: with `live`, those on lines that kept their marker escape; else those whose
+     * marker line lost a backslash at `behind`. Offsets are mapped back to the written text.
+     *
+     * @param string $text
+     * @param array<int, int> $behind Ascending.
+     * @param bool $live
+     *
+     * @return array{0: array<int, int>, 1: array<int, array{0: int, 1: int}>}
+     */
+    private static function events(string $text, array $behind, bool $live): array
+    {
+        $sink = new TreeSink($text);
         $parser = new BlockParser($sink);
-        $parser->parse($bare);
+        $parser->parse($text);
         $pluses = [];
         $attached = [];
         foreach ($parser->plusEvents as $event) {
-            if ($event->refused !== null) {
+            $dead = self::before($behind, $event->at + 1) !== self::before($behind, $event->ls);
+            if ($event->refused !== null || $dead === $live) {
                 continue;
             }
             $at = $event->at + self::before($behind, $event->at + 1);
-            // The escaped marker already keeps this plus from attaching.
-            if (self::before($behind, $event->at + 1) === self::before($behind, $event->ls)) {
+            if ($live) {
                 $pluses[$at] = $at;
             }
             [$ls, $le] = $event->lines[0] ?? [-1, -1];

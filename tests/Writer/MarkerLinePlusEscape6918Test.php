@@ -51,6 +51,10 @@ final class MarkerLinePlusEscape6918Test extends TestCase
                 "<blockquote><ul><li>+\n{#a}q</li></ul></blockquote>",
                 "> - \\+\n>   \\{\\#a}q\n",
             ],
+            'escaped marker item before a plus item' => [
+                "<blockquote><ul><li>- +</li><li>+\nq</li></ul></blockquote>",
+                "> - \\- +\n> - \\+\n>   q\n",
+            ],
             'attached lone pipe stays' => ["<blockquote><ul><li>+\n|q</li></ul></blockquote>", "> - \\+\n>   |q\n"],
             'escaped marker line before an attached line' => [
                 "<blockquote><ul><li>foo\n- +\n+ x</li></ul></blockquote>",
