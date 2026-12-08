@@ -40,7 +40,7 @@ final class ListSpacingPort7475Test extends TestCase
         return [
             'carve#7548' => ["- <!-- c -->\n  y\n- z\n", "- %% c\n\n  y\n- z\n"],
             'comment alone in the item' => ["- <!-- c -->\n- z\n", "- %% c\n- z\n"],
-            'single item keeps the comment in its paragraph' => ["- <!-- c -->\n  y\n", "- %% c\n  y\n"],
+            'carve-js#6397: a single item splits the comment off too' => ["- <!-- c -->\n  y\n", "- %% c\n\n  y\n"],
             'ordered list' => ["1. <!-- c -->\n   y\n2. z\n", ". %% c\n\n  y\n. z\n"],
             'comment run' => ["- <!-- c -->\n  <!-- d -->\n  y\n- z\n", "- %% c\n  %% d\n\n  y\n- z\n"],
             'comment run alone' => ["- <!-- c -->\n  <!-- d -->\n- z\n", "- %% c\n  %% d\n- z\n"],

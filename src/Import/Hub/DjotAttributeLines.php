@@ -233,7 +233,7 @@ final class DjotAttributeLines
             $item = preg_match('/^:[ \t]+/', $text, $match) === 1 ? ['content' => substr($text, strlen($match[0]))]
                 : $this->listParser->parseListItemMarker($text);
             $content = $item['content'] ?? '';
-            if (!is_string($content) || $content === '') {
+            if ($content === '') {
                 break;
             }
             $marker = $column;
