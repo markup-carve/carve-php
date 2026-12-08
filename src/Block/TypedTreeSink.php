@@ -36,6 +36,20 @@ use SplObjectStorage;
  */
 final class TypedTreeSink implements Sink
 {
+    /**
+     * @var array<int, true>
+     */
+    private const CONTAINERS = [
+        Frame::DOCUMENT => true,
+        Frame::QUOTE => true,
+        Frame::FOOTNOTE => true,
+        Frame::LIST => true,
+        Frame::ITEM => true,
+        Frame::DLIST => true,
+        Frame::DESC => true,
+        Frame::DIV => true,
+    ];
+
     public ?Document $root = null;
 
     public bool $hasDefinition = false;
@@ -162,12 +176,7 @@ final class TypedTreeSink implements Sink
 
     public function enter(Frame $frame, Frame $parent): void
     {
-        if (
-            !in_array($frame->kind, [
-                Frame::DOCUMENT, Frame::QUOTE, Frame::FOOTNOTE, Frame::LIST,
-                Frame::ITEM, Frame::DLIST, Frame::DESC, Frame::DIV,
-            ], true)
-        ) {
+        if (!isset(self::CONTAINERS[$frame->kind])) {
             throw new LogicException('Typed container closure is not implemented');
         }
         $inherited = $parent->handle instanceof TypedFrameBuilder && $parent->handle->hardBreaks;
@@ -191,7 +200,9 @@ final class TypedTreeSink implements Sink
         if (!$builder instanceof TypedFrameBuilder) {
             throw new LogicException('Typed parent frame is missing');
         }
-        $this->findings->authored($frame);
+        if ($frame->attrs?->id !== null) {
+            $this->findings->authored($frame);
+        }
         if (isset(TypedFrameBuilder::INLINE_KINDS[$frame->kind])) {
             $inline = new TypedFrameBuilder($frame, $builder->hardBreaks);
             $frame->handle = $inline;
@@ -274,41 +285,11 @@ final class TypedTreeSink implements Sink
     public function exit(Frame $frame): void
     {
         $builder = array_pop($this->stack);
-        if (!$builder instanceof TypedFrameBuilder || !$builder->holds($frame)) {
+        if (!$builder instanceof TypedFrameBuilder || $frame->handle !== $builder) {
             throw new LogicException('Typed container closure is not implemented');
         }
         if ($frame->kind === Frame::DOCUMENT) {
-            $included = $this->included;
-            if ($included !== null) {
-                $this->inherit($included);
-                if (!$included->standalone) {
-                    $this->open = $builder;
-
-                    return;
-                }
-            }
-            $this->applyScope();
-            $this->leaves->useContext($this->context);
-            if ($this->hasInclude) {
-                $this->expander?->expand($builder, $this);
-            }
-            (new TypedResolver($this->leaves, $this->definitions, $this->headingIds, strlen($this->source), $this->symbols))
-                ->resolve($builder);
-            $children = $builder->closeChildren($this->leaves);
-            $root = new Document(
-                $this->leaves->blockChildren($children),
-                AstVersion::CURRENT,
-                strlen($this->source),
-                stages: $this->includeResolverConfigured
-                    ? ['includeExpansion', ...Resolver::STAGES] : Resolver::STAGES,
-            );
-            $this->root = $root;
-            // The document frame and its builder point at each other; left in place, the cycle holds every closed
-            // child until the collector runs.
-            $frame->handle = null;
-            $this->recordIncludeFindings();
-            $this->findings->finishDefinitions($root);
-            $this->findings->duplicateAuthoredIds($root);
+            $this->closeDocument($frame, $builder);
 
             return;
         }
@@ -317,15 +298,13 @@ final class TypedTreeSink implements Sink
             throw new LogicException('Typed parent frame is missing');
         }
         if ($frame->kind === Frame::FOOTNOTE) {
-            $this->context->footnoteKeys[Chars::fold($frame->value)] = true;
-            if ($parent->kind === Frame::DOCUMENT) {
-                $this->definitions->addFootnote(Utf8::repairIfNeeded($frame->value), $builder);
-            }
+            $this->footnote($frame, $builder, $parent->kind === Frame::DOCUMENT);
         }
         // Titles are inline content too: every container closes once the definitions are known.
         $parent->append($builder, $frame->start);
-        $this->findings->authored($frame);
-        $this->findings->definition($frame, $parent->kind === Frame::DOCUMENT);
+        if ($frame->attrs?->id !== null) {
+            $this->findings->authored($frame);
+        }
         if ($frame->kind === Frame::DIV) {
             $this->findings->noteFrame($frame);
             if (!$frame->closed) {
@@ -336,6 +315,53 @@ final class TypedTreeSink implements Sink
         if ($builder->claimable) {
             $this->leaves->leaveClaim();
         }
+    }
+
+    /**
+     * A footnote's key and, at the top level, its definition. Of the containers, only a footnote is a definition.
+     */
+    private function footnote(Frame $frame, TypedFrameBuilder $builder, bool $topLevel): void
+    {
+        $this->context->footnoteKeys[Chars::fold($frame->value)] = true;
+        if ($topLevel) {
+            $this->definitions->addFootnote(Utf8::repairIfNeeded($frame->value), $builder);
+        }
+        $this->findings->definition($frame, $topLevel);
+    }
+
+    private function closeDocument(Frame $frame, TypedFrameBuilder $builder): void
+    {
+        $included = $this->included;
+        if ($included !== null) {
+            $this->inherit($included);
+            if (!$included->standalone) {
+                $this->open = $builder;
+
+                return;
+            }
+        }
+        $this->applyScope();
+        $this->leaves->useContext($this->context);
+        if ($this->hasInclude) {
+            $this->expander?->expand($builder, $this);
+        }
+        (new TypedResolver($this->leaves, $this->definitions, $this->headingIds, strlen($this->source), $this->symbols))
+            ->resolve($builder);
+        $children = $builder->closeChildren($this->leaves);
+        $root = new Document(
+            $this->leaves->blockChildren($children),
+            AstVersion::CURRENT,
+            strlen($this->source),
+            stages: $this->includeResolverConfigured
+                ? ['includeExpansion', ...Resolver::STAGES] : Resolver::STAGES,
+        );
+        $this->root = $root;
+        // The document frame and its builder point at each other; left in place, the cycle holds every closed
+        // child until the collector runs.
+        $frame->handle = null;
+        $this->recordIncludeFindings();
+        $this->findings->finishDefinitions($root);
+        $this->findings->duplicateAuthoredIds($root);
     }
 
     /**

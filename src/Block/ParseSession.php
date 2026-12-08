@@ -143,7 +143,14 @@ final class ParseSession
 
                 continue;
             }
-            $this->feed($pos, $end);
+            // feed() inlined: this runs once per line.
+            if ($this->region !== null) {
+                $this->regionLine($pos, $end);
+            } elseif ($pos === $end && ($this->leaf === null || !isset(self::OPAQUE[$this->leaf->kind]))) {
+                $this->emptyLine();
+            } else {
+                $this->line($pos, $end);
+            }
             $pos = $next;
         }
         $this->plusAtEnd();

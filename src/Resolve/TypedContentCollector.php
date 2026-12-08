@@ -64,6 +64,11 @@ final class TypedContentCollector
     public array $byFootnote = [];
 
     /**
+     * Whether a content is a caption or holds numbered display math: only then do captions and equations take numbers.
+     */
+    public bool $numbered = false;
+
+    /**
      * @var list<\MarkupCarve\Carve\Node>
      */
     private array $maths = [];
@@ -101,6 +106,17 @@ final class TypedContentCollector
     {
         if ($item instanceof AstNode) {
             $this->reserveClosed($item);
+
+            return null;
+        }
+        // A released block holds no id, caption, title or expansion and is no include, snippet definition or footnote.
+        if ($item->released && $item->leaves === null && !$item->claimable) {
+            if ($item->inline) {
+                return $this->visitBuilder($item, $out);
+            }
+            $open = $item->children;
+            $item->children = [];
+            $item->children = $this->visitAll($open, $out);
 
             return null;
         }
@@ -192,7 +208,7 @@ final class TypedContentCollector
     private function visitAll(array &$open, array &$out): array
     {
         $blocks = [];
-        foreach (array_keys($open) as $at) {
+        for ($at = 0, $count = count($open); $at < $count; $at++) {
             $block = $open[$at];
             unset($open[$at]);
             $blocks[] = $this->visit($block, $out) ?? $block;
@@ -210,13 +226,18 @@ final class TypedContentCollector
      */
     private function own(array &$out, TypedFrameBuilder $item, int $mode): bool
     {
+        $closes = $item->kind !== Frame::HEADING && $item->caption === null && $item->expansion === null
+            && $item->children === [];
+        if ($closes) {
+            $item->frozen = $this->leaves->inlines->plainText($item->spans(), $mode);
+            if ($item->frozen !== null) {
+                return true;
+            }
+        }
         $nodes = $this->leaves->parseInline($item->spans(), $mode);
         $notes = $this->index($nodes);
         $item->paired = $nodes;
-        if (
-            $notes === [] && $this->maths === [] && $this->refs === [] && $item->kind !== Frame::HEADING
-            && $item->caption === null && $item->expansion === null && $item->children === []
-        ) {
+        if ($closes && $notes === [] && $this->maths === [] && $this->refs === []) {
             return true;
         }
         $this->register($out, $item, $nodes, $notes);
@@ -281,6 +302,7 @@ final class TypedContentCollector
     private function register(array &$out, TypedFrameBuilder $owner, array $nodes, array $notes, bool $caption = false): void
     {
         $content = new TypedContent($nodes, $owner, $caption, $notes, $this->maths, $this->refs, $this->scope);
+        $this->numbered = $this->numbered || $caption || $this->maths !== [];
         $out[] = $content;
         $this->byOwner[spl_object_id($owner)][] = $content;
     }

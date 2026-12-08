@@ -122,6 +122,19 @@ final class TypedInlineFreezer
         return $out;
     }
 
+    /**
+     * A text a content holds as its only run, without a scanner node (`TypedInlineFactory::plainText()`).
+     */
+    public function plainText(string $value, int $start, int $end): Text
+    {
+        return new Text(
+            $value,
+            null,
+            null,
+            $this->positions === null || $this->scope?->depth === 0 ? null : $this->positions->typedPosition($start, $end),
+        );
+    }
+
     private function freezeTop(Node $node): InlineContent
     {
         // Plain text, most of any content, closes here without a call.

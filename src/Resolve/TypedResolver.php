@@ -145,9 +145,11 @@ final class TypedResolver
         foreach ($ranges as $contents) {
             $this->collectHeadings($contents);
         }
-        $captions = new TypedCaptions($this->byOwner, $this->symbols);
-        $captions->number($bodyBlocks, $this->noteBlocksInOrder());
-        $this->xrefIds += $captions->xrefIds;
+        if ($collector->numbered) {
+            $captions = new TypedCaptions($this->byOwner, $this->symbols);
+            $captions->number($bodyBlocks, $this->noteBlocksInOrder());
+            $this->xrefIds += $captions->xrefIds;
+        }
         foreach ($all as $content) {
             $this->references($content->refs, $content->scope ?? $this->definitions);
         }

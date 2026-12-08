@@ -18,6 +18,20 @@ use MarkupCarve\Carve\Json\TreeEncoder;
  */
 final class TypedPositions
 {
+    /**
+     * Lines the cursor steps over one by one before it searches.
+     *
+     * @var int
+     */
+    private const STEPS = 4;
+
+    /**
+     * Bytes `scan()` reads past the line it was asked for.
+     *
+     * @var int
+     */
+    private const SCAN_AHEAD = 4096;
+
     private ?TreeEncoder $encoder = null;
 
     private bool $ascii;
@@ -84,21 +98,55 @@ final class TypedPositions
         if ($start < $this->lineFrom || $start >= $this->lineTo) {
             $this->seek($start);
         }
-        $startLine = $this->line + 1;
-        $startColumn = $start - $this->lineFrom + 1;
+        $startLine = $this->line;
+        $startFrom = $this->lineFrom;
         if ($end >= $this->lineTo) {
             $this->seek($end);
         }
 
-        return new Position($startLine, $this->line + 1, $startColumn, $end - $this->lineFrom + 1, $start, $end, $this->file);
+        $endFrom = $this->lineFrom;
+
+        return new Position($startLine + 1, $this->line + 1, $start - $startFrom + 1, $end - $endFrom + 1, $start, $end, $this->file);
     }
 
     /**
-     * Moves the cursor to the line holding `$offset`: a search among the line starts found so far, a scan past them.
-     *
-     * Containers close after their children, so the cursor moves back and forth over lines it has already seen.
+     * Moves the cursor to the line holding `$offset`. Containers close after their children, so the cursor moves back
+     * and forth, mostly by a line or two: those steps run here without a call, farther moves search.
      */
     private function seek(int $offset): void
+    {
+        $line = $this->line;
+        if ($offset >= $this->lineTo) {
+            for ($step = 0; $step < self::STEPS; $step++) {
+                $line++;
+                $next = $this->lineStarts[$line + 1] ?? ($this->allLines ? PHP_INT_MAX : $this->scan($line));
+                if ($next > $offset) {
+                    $this->line = $line;
+                    $this->lineFrom = $this->lineStarts[$line];
+                    $this->lineTo = $next;
+
+                    return;
+                }
+            }
+        } else {
+            for ($step = 0; $step < self::STEPS && $line > 0; $step++) {
+                $line--;
+                if ($this->lineStarts[$line] <= $offset) {
+                    $this->line = $line;
+                    $this->lineFrom = $this->lineStarts[$line];
+                    $this->lineTo = $this->lineStarts[$line + 1];
+
+                    return;
+                }
+            }
+        }
+        $this->search($offset);
+    }
+
+    /**
+     * A far move: a scan past the line starts found so far, or a search among them.
+     */
+    private function search(int $offset): void
     {
         $last = $this->lastStart;
         if ($offset >= $this->lineStarts[$last] && !$this->allLines) {
@@ -107,7 +155,16 @@ final class TypedPositions
                 $line++;
             }
         } else {
-            $line = $this->near($offset, $last);
+            [$lo, $hi] = [0, $last];
+            while ($lo < $hi) {
+                $mid = ($lo + $hi + 1) >> 1;
+                if ($this->lineStarts[$mid] <= $offset) {
+                    $lo = $mid;
+                } else {
+                    $hi = $mid - 1;
+                }
+            }
+            $line = $lo;
         }
         $this->line = $line;
         $this->lineFrom = $this->lineStarts[$line];
@@ -115,52 +172,34 @@ final class TypedPositions
     }
 
     /**
-     * The line holding `$offset` among the line starts found so far: a few steps from the cursor, then a search.
-     */
-    private function near(int $offset, int $last): int
-    {
-        $line = $this->line;
-        $back = $offset < $this->lineFrom;
-        for ($step = 0; $step < 4; $step++) {
-            $line += $back ? -1 : 1;
-            if ($back ? $this->lineStarts[$line] <= $offset : ($this->lineStarts[$line + 1] ?? PHP_INT_MAX) > $offset) {
-                return $line;
-            }
-        }
-        [$lo, $hi] = $back ? [0, $line] : [$line, $last];
-        while ($lo < $hi) {
-            $mid = ($lo + $hi + 1) >> 1;
-            if ($this->lineStarts[$mid] <= $offset) {
-                $lo = $mid;
-            } else {
-                $hi = $mid - 1;
-            }
-        }
-
-        return $lo;
-    }
-
-    /**
      * The start of the line after `$line`, or `PHP_INT_MAX` behind the last line.
      */
     private function nextLineStart(int $line): int
     {
-        $next = $this->lineStarts[$line + 1] ?? null;
-        if ($next !== null) {
-            return $next;
-        }
-        if ($this->allLines) {
-            return PHP_INT_MAX;
-        }
-        $feed = strpos($this->source, "\n", $this->lineStarts[$line]);
-        if ($feed === false) {
-            $this->allLines = true;
+        return $this->lineStarts[$line + 1] ?? ($this->allLines ? PHP_INT_MAX : $this->scan($line));
+    }
 
-            return PHP_INT_MAX;
-        }
-        $this->lineStarts[$line + 1] = $feed + 1;
-        $this->lastStart = $line + 1;
+    /**
+     * Finds the line starts after `$line`, the last line found so far, a few KiB ahead in one loop; returns the start of
+     * the line after `$line`. Only as far as asked, so a position early in a large included file stays cheap.
+     */
+    private function scan(int $line): int
+    {
+        $source = $this->source;
+        $at = $this->lineStarts[$line];
+        $until = $at + self::SCAN_AHEAD;
+        do {
+            $feed = strpos($source, "\n", $at);
+            if ($feed === false) {
+                $this->allLines = true;
 
-        return $feed + 1;
+                break;
+            }
+            $at = $feed + 1;
+            $this->lineStarts[] = $at;
+        } while ($at <= $until);
+        $this->lastStart = count($this->lineStarts) - 1;
+
+        return $this->lineStarts[$line + 1] ?? PHP_INT_MAX;
     }
 }
