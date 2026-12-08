@@ -867,7 +867,9 @@ final class DjotBlockParser extends BlockParser
         $base = IndentationHelper::getLeadingSpaces($lines[$start]);
         $sublist = $this->sublistLines;
         $active = $this->startListItem($lines, $start, $base, $marker, $rewrites);
-        $low = $base;
+        // djot.js columns: a tab counts as one, unlike in the library.
+        $first = strspn($lines[$start], " \t");
+        $low = $first;
         $blank = false;
         $count = count($lines);
         for ($i = $start + 1; $i < $count; $i++) {
@@ -888,16 +890,17 @@ final class DjotBlockParser extends BlockParser
 
                 continue;
             }
-            $text = substr($lines[$i], $indent);
+            $text = ltrim($lines[$i], " \t");
             if (DjotAttributeOpener::opens($text)) {
                 return $i;
             }
             $item = $this->listParser->parseListItemMarker($text);
+            $column = strlen($lines[$i]) - strlen($text);
             if ($item !== null ? !$this->listParser->itemMatchesList($marker, $item) : $blank || ($this->opensBlock)($text)) {
-                return $indent > $low ? $i : null;
+                return $column > $low && $column <= $first ? $i : null;
             }
             if ($item !== null) {
-                $low = $indent < $low ? $indent : $low;
+                $low = $column < $low ? $column : $low;
                 $active = $this->startListItem($lines, $i, $indent, $item, $rewrites);
             }
             $blank = false;
