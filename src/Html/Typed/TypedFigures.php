@@ -70,7 +70,8 @@ final class TypedFigures
     {
         foreach ($node->children as $kid) {
             if ($kid instanceof Image && !($kid->key !== null && $this->inline->resolution->destination($kid) === null)) {
-                return $kid;
+                // C2-H-165: an image the profile degrades is text, and its paragraph a paragraph.
+                return $this->inline->profile?->allowsInline($kid) === false ? null : $kid;
             }
         }
 
