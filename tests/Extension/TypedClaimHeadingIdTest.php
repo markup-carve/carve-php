@@ -40,7 +40,7 @@ final class TypedClaimHeadingIdTest extends TestCase
     public function testTheTypedRenderSlugsTheClaimedNode(string $source, string $id): void
     {
         $calls = 0;
-        $options = new Options(extensions: [self::product($calls)]);
+        $options = new Options(extensions: [$this->product($calls)]);
         $engine = Engine::render($source, $options);
         $calls = 0;
 
@@ -54,14 +54,14 @@ final class TypedClaimHeadingIdTest extends TestCase
     public function testTheTypedParseSlugsTheClaimedNode(): void
     {
         $calls = 0;
-        $heading = Carve::parse("# H :product[z]\n", new Options(extensions: [self::product($calls)]))->children[0];
+        $heading = Carve::parse("# H :product[z]\n", new Options(extensions: [$this->product($calls)]))->children[0];
 
         self::assertInstanceOf(Heading::class, $heading);
         self::assertSame('H', $heading->generatedId);
         self::assertSame(1, $calls);
     }
 
-    private static function product(int &$calls): ExtensionDefinition
+    private function product(int &$calls): ExtensionDefinition
     {
         return new ExtensionDefinition(
             'shop.product',
