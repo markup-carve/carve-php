@@ -41,7 +41,7 @@ final class DjotHeadingSection7542Test extends TestCase
         yield 'only a class' => ["{.lead}\n# T\n", "{.lead}\n= T\n", []];
         yield 'an empty id' => ["{id=\"\" .lead}\n# T\n", "{.lead}\n= T\n", []];
         yield 'an id in upper case' => ["{ID=i .a}\n# T\n", "{#i .a}\n= T\n", []];
-        yield 'an id emptied in upper case' => ["{#i ID=\"\" .a}\n# T\n", "{.a}\n= T\n", []];
+        yield 'an id emptied in upper case' => ["{#i ID=\"\" .a}\n# T\n", "{#i}\n= T\n", [$dropped('class')]];
         yield 'in a quote' => ["> {#i .a}\n> # T\n", "> {#i .a}\n> = T\n", []];
         yield 'in a div' => ["::: x\n{#i .a}\n# T\n:::\n", "::: x\n{#i .a}\n= T\n:::\n", []];
         yield 'in an item' => ["- {#i .a}\n  # T\n", "- {#i .a}\n  = T\n", []];

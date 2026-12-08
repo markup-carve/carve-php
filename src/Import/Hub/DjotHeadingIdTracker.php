@@ -27,6 +27,51 @@ final class DjotHeadingIdTracker extends HeadingIdTracker
         return $node instanceof Heading ? $this->inlineParser->headingKey($node) : parent::getPlainText($node);
     }
 
+    public function reserveExplicitIds(Node $node): void
+    {
+        $id = $this->effectiveId($node);
+        if ($id !== null) {
+            $this->trackId($id);
+        }
+        foreach ($node->getChildren() as $child) {
+            $this->reserveExplicitIds($child);
+        }
+    }
+
+    protected function generateId(Heading $node): string
+    {
+        $id = $this->effectiveId($node);
+        if ($id !== null) {
+            $this->trackId($id);
+
+            return $id;
+        }
+        if ($node->getFoldedAttribute('id') !== null) {
+            // The first authored id was empty. The library would read a later case variant as an explicit id.
+            $withoutId = clone $node;
+            foreach (array_keys($node->getAttributes()) as $name) {
+                if (strcasecmp($name, 'id') === 0) {
+                    $withoutId->removeAttribute($name);
+                }
+            }
+
+            return parent::generateId($withoutId);
+        }
+
+        return parent::generateId($node);
+    }
+
+    private function effectiveId(Node $node): ?string
+    {
+        foreach ($node->getAttributes() as $name => $value) {
+            if (strtolower($name) === 'id') {
+                return $value === '' ? null : $value;
+            }
+        }
+
+        return null;
+    }
+
     /**
      * The library leaves escaped characters out of an id, so a reference would miss its heading.
      */

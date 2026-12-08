@@ -11,6 +11,36 @@ use PHPUnit\Framework\TestCase;
 
 final class DjotReferenceDefinitionPortsTest extends TestCase
 {
+    public function testGeneratedReferenceKeyWinsOverAuthoredCaseVariant(): void
+    {
+        $source = Carve::importDocument("[t][u]{DATA-CARVE-REF=evil}\n", ...Opts::import(['from' => 'djot']))->source;
+        $this->assertSame("[t][u]\n", $source);
+
+        $source = Carve::importDocument("[t][u]{data-carve-ref=evil DATA-CARVE-REF=bad}\n", ...Opts::import(['from' => 'djot']))->source;
+        $this->assertSame("[t][u]\n", $source);
+
+        $source = Carve::importDocument("[t][u]{DATA-CARVE-REF=bad data-carve-ref=evil}\n", ...Opts::import(['from' => 'djot']))->source;
+        $this->assertSame("[t][u]\n", $source);
+    }
+
+    public function testHeadingReferenceUsesTheFirstDuplicateId(): void
+    {
+        $source = Carve::importDocument("{#x ID=y}\n# T\n\n[t][T]\n", ...Opts::import(['from' => 'djot']))->source;
+        $this->assertSame("{#x}\n= T\n\n[t](#x)\n", $source);
+    }
+
+    public function testFirstEmptyIdFallsBackToGeneratedHeadingReference(): void
+    {
+        $source = Carve::importDocument("{id=\"\" ID=x}\n# T\n\n[t][T]\n", ...Opts::import(['from' => 'djot']))->source;
+        $this->assertSame("= T\n\n[t](#T)\n", $source);
+    }
+
+    public function testFirstNonemptyIdWinsOverLaterEmptyCaseVariant(): void
+    {
+        $source = Carve::importDocument("{id=x ID=\"\"}\n# T\n\n[t][T]\n", ...Opts::import(['from' => 'djot']))->source;
+        $this->assertSame("{#x}\n= T\n\n[t](#x)\n", $source);
+    }
+
     /**
      * Port of carve-php 0.1.18 DjotLossReportTest::testAdjacentFootnotesRemainFootnotesBesideCaretReference (carve#7045).
      */

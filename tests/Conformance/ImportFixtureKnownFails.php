@@ -52,11 +52,7 @@ final class ImportFixtureKnownFails
             'ticket-carve-7683' => true,
             'ticket-carve-php-6396' => true,
         ],
-        'bbcode' => [
-            'ticket-carve-7705-image-size' => true,
-            'ticket-carve-7705-list-start' => true,
-            'ticket-carve-7705-spoiler-title' => true,
-        ],
+        'bbcode' => [],
         'djot' => [
             'shared-cc-2760' => true,
             'shared-cc-3117' => true,
@@ -226,7 +222,6 @@ final class ImportFixtureKnownFails
             'test-djot-ca2af13eff' => true,
             'test-djot-caa03b11de' => true,
             'test-djot-cbad06d5c5' => true,
-            'test-djot-ccb449cfc8' => true,
             'test-djot-ccd7f64fd1' => true,
             'test-djot-ceec227c83' => true,
             'test-djot-cf095fd273' => true,
@@ -286,7 +281,6 @@ final class ImportFixtureKnownFails
             'ticket-carve-php-6529' => true,
             'ticket-carve-php-6585-raw-format' => true,
             'ticket-carve-php-6585-term-group' => true,
-            'ticket-carve-php-6589-twice' => true,
             'ticket-carve-php-6594-empty-id' => true,
             'ticket-carve-php-6594-image' => true,
             'ticket-carve-php-6600' => true,
