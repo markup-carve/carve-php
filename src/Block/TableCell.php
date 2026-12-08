@@ -55,6 +55,13 @@ final class TableCell
     public array $wrapAt = [];
 
     /**
+     * The scanned content of a one-line cell, from resolution until the typed table closes.
+     *
+     * @var array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent>|null
+     */
+    public ?array $inline = null;
+
+    /**
      * @param int $start
      * @param int $end
      */

@@ -274,7 +274,8 @@ final class TypedContentCollector
                         $this->add($out, $leaf, [$cell->lines[$at], $cell->lines[$at + 1]], Scanner::CELL);
                     }
                 } elseif ($cell->ce > $cell->cs) {
-                    $this->add($out, $leaf, [$cell->cs, $cell->ce], Scanner::CELL);
+                    $cell->inline = $this->leaves->parseInline([$cell->cs, $cell->ce], Scanner::CELL);
+                    $this->collected($out, $leaf, $cell->inline);
                 }
             }
         }
@@ -289,7 +290,17 @@ final class TypedContentCollector
      */
     private function add(array &$out, TypedFrameBuilder $owner, array $spans, int $mode, bool $caption = false): void
     {
-        $nodes = $this->leaves->pair($spans, $mode);
+        $this->collected($out, $owner, $this->leaves->pair($spans, $mode), $caption);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Resolve\TypedContent> $out
+     * @param \MarkupCarve\Carve\Block\TypedFrameBuilder $owner
+     * @param list<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param bool $caption
+     */
+    private function collected(array &$out, TypedFrameBuilder $owner, array $nodes, bool $caption = false): void
+    {
         $notes = $this->index($nodes);
         // Resolution reads a content for its notes, maths, references or caption mark; a cell or line without them
         // closes from the pairing alone.

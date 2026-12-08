@@ -469,11 +469,16 @@ final class TypedTableFactory
             $children[] = $this->cell($cell);
         }
 
+        // Positional, as for cells: named arguments that skip defaults take a slower call path.
         $row = new TableRow(
             $children,
-            attrs: $item->attrs?->finishTyped(),
-            pos: $item->cont === [] ? $this->positions?->typedPosition($item->start, $item->end) : null,
-            lang: $item->attrs?->lang,
+            $item->attrs?->finishTyped(),
+            null,
+            $item->cont === [] ? $this->positions?->typedPosition($item->start, $item->end) : null,
+            null,
+            null,
+            null,
+            $item->attrs?->lang,
         );
         if ($item->cont !== []) {
             $this->joinedRowRanges[spl_object_id($row)] = [$item->start, max($item->end, $item->continuationEnd)];
@@ -501,17 +506,23 @@ final class TypedTableFactory
         }
         $joins = [];
         $paragraph = $this->cellParagraph($cell, $joins);
+        // Positional: this runs once per cell.
         $closed = new ClosedCell(
-            children: [$paragraph],
-            header: $cell->header,
-            colspan: $cell->colspan > 1 ? $cell->colspan : null,
-            rowspan: $cell->rowspan > 1 ? $cell->rowspan : null,
-            align: $cell->align === null ? null : TableAlign::from($cell->align),
-            valign: $cell->valign === null ? null : TableVerticalAlign::from($cell->valign),
-            attrs: $cell->attrs?->finishTyped(),
-            pos: $cell->joined || $cell->start < 0 || $cell->end < $cell->start
+            [$paragraph],
+            $cell->header,
+            null,
+            $cell->colspan > 1 ? $cell->colspan : null,
+            $cell->rowspan > 1 ? $cell->rowspan : null,
+            $cell->align === null ? null : TableAlign::from($cell->align),
+            $cell->valign === null ? null : TableVerticalAlign::from($cell->valign),
+            $cell->attrs?->finishTyped(),
+            null,
+            $cell->joined || $cell->start < 0 || $cell->end < $cell->start
                 ? null : $this->positions?->typedPosition($cell->start, $cell->end),
-            lang: $cell->attrs?->lang,
+            null,
+            null,
+            null,
+            $cell->attrs?->lang,
         );
         $this->findings?->authoredNode($closed, $cell->attrs, $cell->start, $cell->end);
         if ($cell->joined && $this->layout !== null) {
@@ -533,9 +544,15 @@ final class TypedTableFactory
             return new CellParagraph($this->joinedInline($cell, $joins));
         }
         if ($cell->ce > $cell->cs) {
+            $children = $cell->inline === null
+                ? $this->inlines->plainInline([$cell->cs, $cell->ce], mode: Scanner::CELL) : $this->inlines->drain($cell->inline);
+            $cell->inline = null;
+
             return new CellParagraph(
-                children: $this->inlines->plainInline([$cell->cs, $cell->ce], mode: Scanner::CELL),
-                pos: $this->positions?->typedPosition($cell->cs, $cell->ce),
+                $children,
+                null,
+                null,
+                $this->positions?->typedPosition($cell->cs, $cell->ce),
             );
         }
 
