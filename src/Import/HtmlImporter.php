@@ -102,7 +102,7 @@ final class HtmlImporter
      * @param \Closure(array<array<string, mixed>>): array<array<string, mixed>>|null $finish The hub's changes to the imported children.
      * @param \Closure(array<\MarkupCarve\Carve\Diagnostics\Diagnostic>): array<\MarkupCarve\Carve\Diagnostics\Diagnostic>|null $report
      *   The hub's changes to the final diagnostics.
-     * @param bool $checksTree Internal: false leaves the returned tree to its first read (carve-php#5965). The
+     * @param bool $checksTree Internal: false leaves the tree check to the first read of `tree` (carve-php#5965). The
      *   command line writes only the source.
      * @param bool $gfmAbbreviationWords Internal: the GFM hub checks whole-word edges before resolving authored tags.
      * @param bool $markdownEdges The Markdown and GFM hub: a block's edges keep U+000C (carve#7076).
@@ -232,32 +232,27 @@ final class HtmlImporter
         $diagnostics = $context->diagnostics;
         // C2-M-074: the writer's loss entries follow the importer's.
         $readsSupplied = self::readsBack($html, $document, $context);
-        // The loss scans read node kinds as cases; converted in place, the long tree is not copied.
+        // The writer reads node kinds as cases; converted in place, the long tree is not copied.
         unset($children);
         (new Kinds())->convert($document);
-        $abbreviationLosses = self::abbreviationLosses($document, $context->abbreviations);
-        // The writer reads the caption roles that the returned tree drops.
-        $writtenJson = $context->captionRole ? self::encode($document) : null;
-        $captionLosses = (new CaptionRoles($context->captionRole))->take($document);
-        $autolinkLosses = (new AutolinkLosses($context->autolink))->find($document);
-        $json = self::encode($document);
-        unset($document, $context, $sourceForms, $definitions, $html);
-        // The arrays and the tree are never held together: the tree is read from the JSON text alone.
-        HeapPages::release(self::FREED);
-        $tree = self::readJson($json);
-        $written = Writer::writeWithDiagnostics(
-            $writtenJson === null ? $tree : self::readJson($writtenJson),
-            readsSupplied: $readsSupplied,
-        );
-        unset($writtenJson);
+        $written = Writer::writeWithDiagnostics($document, readsSupplied: $readsSupplied);
         $source = $written->source;
         $losses = new ImportLossDedupe($written->diagnostics);
-        $losses->append($abbreviationLosses);
-        $losses->append($captionLosses);
-        $losses->append($autolinkLosses);
+        $losses->append(self::abbreviationLosses($document, $context->abbreviations));
+        $losses->append((new CaptionRoles($context->captionRole))->take($document));
+        $losses->append((new AutolinkLosses($context->autolink))->find($document));
         $diagnostics = array_merge($diagnostics, $losses->all());
         unset($written);
+        // The arrays and the tree are never held together: the tree is read from the JSON text alone.
+        $json = self::encode($document);
         self::assess($assess, $json, $diagnostics);
+        unset($document, $context, $sourceForms, $definitions, $html);
+        $tree = null;
+        if ($checksTree) {
+            // Return the pages the arrays held, so the tree's nodes can take them.
+            HeapPages::release(self::FREED);
+            $tree = self::readJson($json);
+        }
         if ($report !== null) {
             $diagnostics = $report($diagnostics);
         }
@@ -272,16 +267,7 @@ final class HtmlImporter
             $diagnostics = array_map(self::strict(...), $diagnostics);
         }
 
-        $result = new ImportResult(
-            $checksTree ? $tree : null,
-            [],
-            $diagnostics,
-            $source,
-            $suppressed,
-            $json,
-            $hasRefusingLoss,
-            $hasUnallowedLoss,
-        );
+        $result = new ImportResult($tree, [], $diagnostics, $source, $suppressed, $json, $hasRefusingLoss, $hasUnallowedLoss);
 
         return self::withRefusal($result, self::sourceRefusals($unallowed) !== []);
     }
