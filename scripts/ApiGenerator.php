@@ -622,6 +622,7 @@ PHP
         if (!is_array($definition)) {
             throw new RuntimeException("Unknown schema definition $name");
         }
+        $name = ApiValueNames::of($name);
         $this->records[$name] ??= ['schema' => $definition];
         return $this->info('\\MarkupCarve\\Carve\\Ast\\Value\\' . $name);
     }
@@ -647,12 +648,13 @@ PHP
         }
         $objectVariants = array_filter($options, static fn (array $option): bool => isset($option['properties']['kind']['const']));
         if (count($objectVariants) === count($options)) {
-            $this->records[$owner] ??= ['schema' => ['oneOf' => $options]];
+            $base = ApiValueNames::of($owner);
+            $this->records[$base] ??= ['schema' => ['oneOf' => $options]];
             foreach ($options as $option) {
-                $variant = $owner . $this->name($option['properties']['kind']['const']);
-                $this->records[$variant] ??= ['schema' => $option, 'base' => $owner];
+                $variant = ApiValueNames::of($owner . $this->name($option['properties']['kind']['const']));
+                $this->records[$variant] ??= ['schema' => $option, 'base' => $base];
             }
-            return $this->info('\\MarkupCarve\\Carve\\Ast\\Value\\' . $owner);
+            return $this->info('\\MarkupCarve\\Carve\\Ast\\Value\\' . $base);
         }
         $described = array_map(fn (array $option): array => $this->describe($option, $owner), $options);
         $types = array_map(static fn (array $info): string => $info['php'], $described);
@@ -695,8 +697,9 @@ PHP
             return $this->info('\\MarkupCarve\\Carve\\Ast\\Value\\' . $name);
         }
         if (is_array($schema['additionalProperties'] ?? null) && !isset($schema['properties'])) {
-            $this->records[$owner] ??= ['schema' => $schema];
-            return $this->info('\\MarkupCarve\\Carve\\Ast\\Value\\' . $owner);
+            $name = ApiValueNames::of($owner);
+            $this->records[$name] ??= ['schema' => $schema];
+            return $this->info('\\MarkupCarve\\Carve\\Ast\\Value\\' . $name);
         }
         if (!isset($schema['properties']) || $schema['properties'] === []) {
             return $this->info('\\MarkupCarve\\Carve\\Ast\\Value\\JsonValue');
@@ -712,6 +715,7 @@ PHP
         if (isset($this->records[$name]) && $this->records[$name]['schema'] !== $schema) {
             $name = $owner;
         }
+        $name = ApiValueNames::of($name);
         $this->records[$name] ??= ['schema' => $schema];
         return $this->info('\\MarkupCarve\\Carve\\Ast\\Value\\' . $name);
     }

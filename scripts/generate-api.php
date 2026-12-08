@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/ApiGenerator.php';
 require_once __DIR__ . '/ApiEnumGenerator.php';
+require_once __DIR__ . '/ApiValueNames.php';
 require_once __DIR__ . '/ApiRelations.php';
 require_once __DIR__ . '/ApiMapGenerator.php';
 require_once __DIR__ . '/ApiDataGenerator.php';
