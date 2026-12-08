@@ -37,7 +37,7 @@ final class PlusFree
      * @var string
      */
     private const ESCAPED_MARKER = '/(?:^|[ \t])(?:[0-9]{1,9}|[A-Za-z]|[IVXLCDMivxlcdm]{2,9})?\K\\\\'
-        . '(?=[-*.)][ \t]+(?:\[.\][ \t]+)?\+[ \t]*$)/m';
+        . '(?=[-*.)](?:\{[^\n]*\})?[ \t]+(?:\[.\][ \t]+)?\+[ \t]*$)/m';
 
     /**
      * Inline nodes that are text in any spelling, so a backslash cannot expose them.
