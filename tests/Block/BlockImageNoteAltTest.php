@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Block;
 
+use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
+use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -52,11 +55,10 @@ final class BlockImageNoteAltTest extends TestCase
     #[DataProvider('roleLines')]
     public function testRoleMatchesInlineParse(string $line): void
     {
-        $paragraph = (Carve::parse($line . "\n\n[k]: /u\n\n[^n]: x\n")->children ?? [])[0] ?? null;
-        $this->assertNotNull($paragraph);
-        $children = $paragraph->children ?? [];
-        $only = count($children) === 1 && $children[0]->type === 'image';
+        $paragraph = Carve::parse($line . "\n\n[k]: /u\n\n[^n]: x\n")->children[0] ?? null;
+        $this->assertInstanceOf(Paragraph::class, $paragraph);
+        $only = count($paragraph->children) === 1 && $paragraph->children[0] instanceof Image;
 
-        $this->assertSame($only, ($paragraph->f['role'] ?? null) === 'image');
+        $this->assertSame($only, $paragraph->role === ParagraphRole::Image);
     }
 }
