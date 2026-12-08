@@ -10,7 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Empty Djot headings disappear in the HTML bridge, so the hub must report them before that handoff.
+ * A top-level empty Djot heading stays in the tree, and the writer reports it at its path.
  */
 final class DjotEmptyHeadingLoss6525Test extends TestCase
 {
@@ -37,7 +37,7 @@ final class DjotEmptyHeadingLoss6525Test extends TestCase
         self::assertSame(array_fill(0, $losses, 'structure-unspellable'), $result->codes());
         foreach ($result->diagnostics as $diagnostic) {
             self::assertSame('render-loss', $diagnostic->channel->value);
-            self::assertSame('djot', $diagnostic->foreignType);
+            self::assertNotNull($diagnostic->path);
         }
     }
 

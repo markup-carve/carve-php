@@ -195,10 +195,8 @@ final class DjotHtmlRenderer extends HtmlRenderer
         $tag = 'h' . $node->getLevel();
         $body = $this->renderChildren($node);
         if ($body === '' && $node->getParent() instanceof Document) {
-            $this->reportLoss('An empty Djot heading has no Carve spelling.');
-
-            // The heading is dropped. Its attributes cannot also be an HTML-import loss.
-            return '<' . $tag . '></' . $tag . ">\n";
+            // As in djot.js output, the empty heading opens a section, so the tree keeps it and the writer reports it.
+            return '<section><' . $tag . $this->renderAttributesExcluding($node, []) . '></' . $tag . "></section>\n";
         }
         $content = $body . '</' . $tag . '>';
         if (!$node->getParent() instanceof Document) {
