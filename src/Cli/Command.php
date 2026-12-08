@@ -1529,6 +1529,10 @@ HELP;
         }
         self::validateReportFormat($parsed);
         self::validateOutputCombination($parsed);
+        $root = $v['include-root'] ?? null;
+        if (is_string($root)) {
+            (new IncludeRoot($root))->check();
+        }
     }
 
     /**
