@@ -151,6 +151,34 @@ trait NodeReadWrite
     }
 
     /**
+     * The fields of `$node` a tree walk follows, as its decoded form holds them: `fieldValues()` of a readonly node with
+     * its extension slots by slot name, or every field of an array node.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     *
+     * @return array<array-key, DecodedValue>
+     */
+    public function walkedFields(Node|array $node): array
+    {
+        if (is_array($node)) {
+            return $node;
+        }
+        $fields = $this->fieldValues($node);
+        $slots = $this->slots($node);
+        if ($slots === []) {
+            return $fields;
+        }
+        $children = $fields['children'] ?? null;
+        unset($fields['children']);
+        $fields['slots'] = $slots;
+        if ($children !== null) {
+            $fields['children'] = $children;
+        }
+
+        return $fields;
+    }
+
+    /**
      * The named block lists of an extension's `slots`, empty where it has none.
      *
      * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node

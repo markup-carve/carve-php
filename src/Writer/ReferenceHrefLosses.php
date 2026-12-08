@@ -132,7 +132,7 @@ final class ReferenceHrefLosses
                 return false;
             }
         }
-        foreach ($node instanceof ReadonlyNode ? $nodeRead->fieldValues($node) : $node as $field => $value) {
+        foreach ($nodeRead->walkedFields($node) as $field => $value) {
             if (
                 ($value instanceof ReadonlyNode || is_array($value)) && !isset(TreeDepth::OPAQUE_FIELDS[$field])
                 && !in_array($field, ['attrs', 'pos'], true) && !self::allLinksMatch($nodeRead, $value, $definitions)
@@ -184,7 +184,7 @@ final class ReferenceHrefLosses
                 $start, $end,
             ];
         }
-        foreach ($value instanceof ReadonlyNode ? $nodeRead->fieldValues($value) : $value as $field => $child) {
+        foreach ($nodeRead->walkedFields($value) as $field => $child) {
             if (
                 (!$child instanceof ReadonlyNode && !is_array($child)) || isset(TreeDepth::OPAQUE_FIELDS[$field])
                 || in_array($field, ['attrs', 'pos'], true)

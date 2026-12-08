@@ -49,4 +49,42 @@ final class ReadonlySlotLossTest extends TestCase
             array_map(static fn (Diagnostic $diagnostic): string => $diagnostic->path, $typed->diagnostics),
         );
     }
+
+    public function testReferenceHrefLossInExtensionSlotMatchesArrayWriter(): void
+    {
+        $link = [
+            'type' => 'link',
+            'href' => '/b',
+            'key' => 'x',
+            'namespace' => 'link',
+            'refForm' => 'full',
+            'children' => [['type' => 'text', 'value' => 't']],
+        ];
+        $tree = [
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'extensions' => [['name' => 'ex.box', 'version' => '1', 'required' => false, 'slots' => ['s']]],
+            'children' => [
+                [
+                    'type' => 'block_extension',
+                    'name' => 'ex.box',
+                    'version' => '1',
+                    'children' => [],
+                    'slots' => ['s' => [['type' => 'paragraph', 'children' => [$link]]]],
+                    'fallback' => [['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'f']]]],
+                ],
+                ['type' => 'link_reference_definition', 'key' => 'x', 'namespace' => 'link', 'href' => '/a'],
+            ],
+        ];
+        $document = Carve::decodeTree((string)json_encode($tree));
+        $typed = Carve::writeWithDiagnostics($document);
+        $array = Writer::writeWithDiagnostics((new ReadonlyInput(kinds: true, nodeIds: false))->tree($document));
+
+        self::assertSame($array->source, $typed->source);
+        self::assertEquals($array->diagnostics, $typed->diagnostics);
+        self::assertContains(
+            '/children/0/slots/s/0/children/0/href',
+            array_map(static fn (Diagnostic $diagnostic): string => $diagnostic->path, $typed->diagnostics),
+        );
+    }
 }
