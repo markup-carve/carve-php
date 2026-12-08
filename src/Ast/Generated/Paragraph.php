@@ -96,8 +96,6 @@ final readonly class Paragraph extends BlockNode implements Attributed
 
     public ?ParagraphRole $role;
 
-    public ?string $id;
-
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $children
      * @param \MarkupCarve\Carve\Ast\Value\Position|null $pos
@@ -194,7 +192,7 @@ final readonly class Paragraph extends BlockNode implements Attributed
         if ($id !== null && $id === '') {
             throw new InvalidArgumentException('Invalid id');
         }
-        $this->id = $id;
+        parent::__construct($id);
         $this->validateRelations();
     }
 

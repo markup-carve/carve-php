@@ -45,8 +45,6 @@ final readonly class Ruby extends InlineNode implements Attributed
 
     public ?string $lang;
 
-    public ?string $id;
-
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\Generated\RubyPair> $pairs
      * @param \MarkupCarve\Carve\Ast\Value\Position|null $pos
@@ -92,7 +90,7 @@ final readonly class Ruby extends InlineNode implements Attributed
         if ($id !== null && $id === '') {
             throw new InvalidArgumentException('Invalid id');
         }
-        $this->id = $id;
+        parent::__construct($id);
     }
 
     public function type(): NodeType

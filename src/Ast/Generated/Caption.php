@@ -123,8 +123,6 @@ final readonly class Caption extends Node implements Attributed
 
     public ?string $lang;
 
-    public ?string $id;
-
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\BlockContent> $children
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent>|null $short
@@ -243,7 +241,7 @@ final readonly class Caption extends Node implements Attributed
         $this->metadata = $metadata;
         $this->dir = $dir;
         $this->lang = $lang;
-        $this->id = $this->validateId($id);
+        parent::__construct($this->validateId($id));
     }
 
     public function type(): NodeType

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use MarkupCarve\Carve\Ast\Enum\RefForm;
+use MarkupCarve\Carve\Ast\Enum\XrefNamespace;
+use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
 use Closure;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
@@ -69,10 +72,10 @@ final class ReadonlyReresolutionTest extends TestCase
                         [new Image(src: 'n.png', alt: 'n')],
                         caption: new Caption([new Paragraph([new Text('Figure '), new CaptionNumber(), new Text(': new')])]),
                         attrs: new Attributes(id: 'p0'),
-                        role: 'image',
+                        role: ParagraphRole::Image,
                     ),
-                    new Paragraph([new Xref('p0', 'heading')]),
-                    new Paragraph([new Math(true, 'x', numberPrefix: 'Eq.')], role: 'math'),
+                    new Paragraph([new Xref('p0', XrefNamespace::Heading)]),
+                    new Paragraph([new Math(true, 'x', numberPrefix: 'Eq.')], role: ParagraphRole::Math),
                     ...$v->children,
                 ]), null,
             ],
@@ -87,7 +90,7 @@ final class ReadonlyReresolutionTest extends TestCase
                 "[x][] here.\n", static fn (Document $v): Document => $v->withChildren([
                     ...$v->children,
                     new LinkReferenceDefinition('/new', 'x', 'link', tooltip: 'New'),
-                    new Paragraph([new Link([new Text('again')], key: 'x', namespace: 'link', refForm: 'full')]),
+                    new Paragraph([new Link([new Text('again')], key: 'x', namespace: 'link', refForm: RefForm::Full)]),
                 ]), null,
             ],
             'abbreviation definition replaced' => [
@@ -110,9 +113,9 @@ final class ReadonlyReresolutionTest extends TestCase
                         [new Image(src: 'a.png', alt: 'a')],
                         caption: new Caption([new Heading([new Text('Figure '), new CaptionNumber()], 1)]),
                         attrs: new Attributes(id: 'f'),
-                        role: 'image',
+                        role: ParagraphRole::Image,
                     ),
-                    new Paragraph([new Xref('f', 'heading')]),
+                    new Paragraph([new Xref('f', XrefNamespace::Heading)]),
                     ...$v->children,
                 ]),
                 null,

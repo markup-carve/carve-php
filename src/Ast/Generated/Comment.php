@@ -47,8 +47,6 @@ final readonly class Comment extends Node implements BlockContent, InlineContent
 
     public ?string $lang;
 
-    public ?string $id;
-
     /**
      * @param \MarkupCarve\Carve\Ast\Enum\CommentForm $form
      * @param string $value
@@ -93,7 +91,7 @@ final readonly class Comment extends Node implements BlockContent, InlineContent
         if ($id !== null && $id === '') {
             throw new InvalidArgumentException('Invalid id');
         }
-        $this->id = $id;
+        parent::__construct($id);
     }
 
     public function type(): NodeType

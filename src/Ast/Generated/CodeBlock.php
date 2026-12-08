@@ -98,8 +98,6 @@ final readonly class CodeBlock extends BlockNode implements Attributed
 
     public ?string $lang;
 
-    public ?string $id;
-
     /**
      * @param string $value
      * @param \MarkupCarve\Carve\Ast\Generated\Caption|null $caption
@@ -204,7 +202,7 @@ final readonly class CodeBlock extends BlockNode implements Attributed
         if ($id !== null && $id === '') {
             throw new InvalidArgumentException('Invalid id');
         }
-        $this->id = $id;
+        parent::__construct($id);
     }
 
     public function type(): NodeType

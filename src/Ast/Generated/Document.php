@@ -101,8 +101,6 @@ final readonly class Document extends Node
 
     public ?string $lang;
 
-    public ?string $id;
-
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\BlockContent> $children
      * @param int|null $srcByteLength
@@ -211,7 +209,7 @@ final readonly class Document extends Node
         $this->metadata = $metadata;
         $this->dir = $dir;
         $this->lang = $lang;
-        $this->id = $this->validateId($id);
+        parent::__construct($this->validateId($id));
     }
 
     public function type(): NodeType

@@ -162,8 +162,6 @@ final readonly class InlineExtension extends InlineNode implements Attributed
 
     public ?InlineExtensionSource $source;
 
-    public ?string $id;
-
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $children
      * @param \MarkupCarve\Carve\Ast\Value\NodeSlots|null $slots
@@ -283,7 +281,7 @@ final readonly class InlineExtension extends InlineNode implements Attributed
         $this->dir = $dir;
         $this->lang = $lang;
         $this->source = $source;
-        $this->id = $this->validateId($id);
+        parent::__construct($this->validateId($id));
         $slots?->assertInline();
         $this->validateRelations();
     }

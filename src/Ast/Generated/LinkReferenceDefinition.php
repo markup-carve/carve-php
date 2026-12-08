@@ -48,8 +48,6 @@ final readonly class LinkReferenceDefinition extends BlockNode implements Attrib
 
     public ?string $tooltip;
 
-    public ?string $id;
-
     /**
      * @param string $href
      * @param string $key
@@ -103,7 +101,7 @@ final readonly class LinkReferenceDefinition extends BlockNode implements Attrib
         if ($id !== null && $id === '') {
             throw new InvalidArgumentException('Invalid id');
         }
-        $this->id = $id;
+        parent::__construct($id);
     }
 
     public function type(): NodeType

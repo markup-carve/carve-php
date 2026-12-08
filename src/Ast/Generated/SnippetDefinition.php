@@ -92,8 +92,6 @@ final readonly class SnippetDefinition extends BlockNode
 
     public ?string $lang;
 
-    public ?string $id;
-
     /**
      * @param string $name
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $children
@@ -198,7 +196,7 @@ final readonly class SnippetDefinition extends BlockNode
         if ($id !== null && $id === '') {
             throw new InvalidArgumentException('Invalid id');
         }
-        $this->id = $id;
+        parent::__construct($id);
     }
 
     public function type(): NodeType

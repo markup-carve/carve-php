@@ -96,8 +96,6 @@ final readonly class IncludeNode extends BlockNode implements Attributed
 
     public ?string $lang;
 
-    public ?string $id;
-
     /**
      * @param string $path
      * @param string|null $section
@@ -197,7 +195,7 @@ final readonly class IncludeNode extends BlockNode implements Attributed
         $this->metadata = $metadata;
         $this->dir = $dir;
         $this->lang = $lang;
-        $this->id = $this->validateId($id);
+        parent::__construct($this->validateId($id));
         $this->validateRelations();
     }
 

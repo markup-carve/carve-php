@@ -97,8 +97,6 @@ final readonly class TableCell extends Node implements Attributed
      */
     public ?array $headerIds;
 
-    public ?string $id;
-
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param \MarkupCarve\Carve\Ast\Value\Position|null $pos
@@ -200,7 +198,7 @@ final readonly class TableCell extends Node implements Attributed
         $this->lang = $lang;
         $this->scope = $scope;
         $this->headerIds = $this->validateHeaderIds($headerIds);
-        $this->id = $this->validateId($id);
+        parent::__construct($this->validateId($id));
     }
 
     public function type(): NodeType

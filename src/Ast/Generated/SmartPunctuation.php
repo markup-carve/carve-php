@@ -47,8 +47,6 @@ final readonly class SmartPunctuation extends InlineNode implements Attributed
 
     public ?string $lang;
 
-    public ?string $id;
-
     /**
      * @param \MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind $kind
      * @param string $source
@@ -96,7 +94,7 @@ final readonly class SmartPunctuation extends InlineNode implements Attributed
         if ($id !== null && $id === '') {
             throw new InvalidArgumentException('Invalid id');
         }
-        $this->id = $id;
+        parent::__construct($id);
     }
 
     public function type(): NodeType

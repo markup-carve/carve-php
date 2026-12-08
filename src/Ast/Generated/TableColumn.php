@@ -52,8 +52,6 @@ final readonly class TableColumn extends Node implements Attributed
 
     public ?string $lang;
 
-    public ?string $id;
-
     /**
      * @param \MarkupCarve\Carve\Ast\Enum\TableAlign|null $align
      * @param \MarkupCarve\Carve\Ast\Enum\TableVerticalAlign|null $valign
@@ -116,7 +114,7 @@ final readonly class TableColumn extends Node implements Attributed
         if ($id !== null && $id === '') {
             throw new InvalidArgumentException('Invalid id');
         }
-        $this->id = $id;
+        parent::__construct($id);
     }
 
     public function type(): NodeType

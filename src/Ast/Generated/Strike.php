@@ -91,8 +91,6 @@ final readonly class Strike extends InlineNode implements Attributed
 
     public ?string $lang;
 
-    public ?string $id;
-
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $children
      * @param \MarkupCarve\Carve\Ast\Value\Position|null $pos
@@ -183,7 +181,7 @@ final readonly class Strike extends InlineNode implements Attributed
         if ($id !== null && $id === '') {
             throw new InvalidArgumentException('Invalid id');
         }
-        $this->id = $id;
+        parent::__construct($id);
     }
 
     public function type(): NodeType

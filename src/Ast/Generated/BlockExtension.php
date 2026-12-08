@@ -129,8 +129,6 @@ final readonly class BlockExtension extends BlockNode implements Attributed
 
     public ?BlockExtensionSource $source;
 
-    public ?string $id;
-
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\BlockContent> $children
      * @param string $name
@@ -261,7 +259,7 @@ final readonly class BlockExtension extends BlockNode implements Attributed
         $this->dir = $dir;
         $this->lang = $lang;
         $this->source = $source;
-        $this->id = $this->validateId($id);
+        parent::__construct($this->validateId($id));
         if ($name === 'carve.tab') {
             $slots?->assertTab();
         } else {

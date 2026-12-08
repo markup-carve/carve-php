@@ -50,8 +50,6 @@ final readonly class Xref extends InlineNode implements Attributed
 
     public ?XrefDisplay $display;
 
-    public ?string $id;
-
     /**
      * @param string $key
      * @param \MarkupCarve\Carve\Ast\Enum\XrefNamespace $namespace
@@ -102,7 +100,7 @@ final readonly class Xref extends InlineNode implements Attributed
         if ($id !== null && $id === '') {
             throw new InvalidArgumentException('Invalid id');
         }
-        $this->id = $id;
+        parent::__construct($id);
     }
 
     public function type(): NodeType

@@ -138,8 +138,6 @@ final readonly class RubyPair extends Node implements Attributed
 
     public ?string $lang;
 
-    public ?string $id;
-
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $base
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $annotation
@@ -279,7 +277,7 @@ final readonly class RubyPair extends Node implements Attributed
         $this->metadata = $metadata;
         $this->dir = $dir;
         $this->lang = $lang;
-        $this->id = $this->validateId($id);
+        parent::__construct($this->validateId($id));
     }
 
     public function type(): NodeType

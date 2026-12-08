@@ -35,8 +35,6 @@ final readonly class SnippetUse extends Node implements BlockContent, InlineCont
      */
     public ?array $segments;
 
-    public ?string $id;
-
     /**
      * @param string $name
      * @param \MarkupCarve\Carve\Ast\Enum\SnippetMode $mode
@@ -77,7 +75,7 @@ final readonly class SnippetUse extends Node implements BlockContent, InlineCont
         if ($id !== null && $id === '') {
             throw new InvalidArgumentException('Invalid id');
         }
-        $this->id = $id;
+        parent::__construct($id);
     }
 
     public function type(): NodeType

@@ -152,8 +152,6 @@ final readonly class Citation extends Node implements Attributed
 
     public ?string $lang;
 
-    public ?string $id;
-
     /**
      * @param string $key
      * @param string $namespace
@@ -270,7 +268,7 @@ final readonly class Citation extends Node implements Attributed
         $this->metadata = $metadata;
         $this->dir = $dir;
         $this->lang = $lang;
-        $this->id = $this->validateId($id);
+        parent::__construct($this->validateId($id));
     }
 
     public function type(): NodeType

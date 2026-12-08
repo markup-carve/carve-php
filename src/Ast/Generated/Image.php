@@ -94,8 +94,6 @@ final readonly class Image extends InlineNode implements Attributed
      */
     public ?array $longDescription;
 
-    public ?string $id;
-
     /**
      * @param string|null $src
      * @param string|null $alt
@@ -202,7 +200,7 @@ final readonly class Image extends InlineNode implements Attributed
         if ($id !== null && $id === '') {
             throw new InvalidArgumentException('Invalid id');
         }
-        $this->id = $id;
+        parent::__construct($id);
         $this->validateRelations();
     }
 

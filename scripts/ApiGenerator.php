@@ -226,9 +226,10 @@ final class ApiGenerator
     {
         $extends = $parent === null ? '' : " extends $parent";
         $implements = in_array($name, ['BlockNode', 'InlineNode'], true) ? ' implements ' . str_replace('Node', 'Content', $name) : '';
-        // Every generated node redeclares and sets `$id`; the base declares it for code that holds any node.
+        // The base declares and sets `id` for every node, so code that holds any node reads it.
         $method = $parent === null
             ? "\n    /**\n     * The host node id (C2-A-224), or null.\n     */\n    public ?string \$id;\n\n"
+                . "    protected function __construct(?string \$id)\n    {\n        \$this->id = \$id;\n    }\n\n"
                 . "    abstract public function type(): NodeType;\n"
             : '';
         return $this->header('MarkupCarve\\Carve\\Ast') . $this->pendingSurfaceDoc()
@@ -380,6 +381,11 @@ PHP
         $args = [];
         $params = [];
         foreach ($fields as $field) {
+            $args[] = $field['arg'];
+            if ($typeBody !== null && $field['name'] === 'id') {
+                // The base node declares `id`; a redeclared property would take a second slot in every node.
+                continue;
+            }
             if ($field['doc'] !== null) {
                 $documented = $field['doc'] . (str_contains($field['php'], 'null') || str_starts_with($field['php'], '?') ? '|null' : '');
                 $code .= "    /** @var $documented */\n    public {$field['php']} \${$field['name']};\n\n";
@@ -388,7 +394,6 @@ PHP
             } else {
                 $code .= "    public {$field['php']} \${$field['name']};\n\n";
             }
-            $args[] = $field['arg'];
         }
         if ($params !== []) {
             $code .= "    /**\n" . implode("\n", $params) . "\n     */\n";
@@ -420,7 +425,9 @@ PHP
                 $methods[] = $field;
                 $value = '$this->validate' . $this->name($field['name']) . '(' . $value . ')';
             }
-            $code .= "        \$this->{$field['name']} = $value;\n";
+            $code .= $typeBody !== null && $field['name'] === 'id'
+                ? "        parent::__construct($value);\n"
+                : "        \$this->{$field['name']} = $value;\n";
         }
         if ($name === 'InlineExtension') {
             $code .= "        \$slots?->assertInline();\n";

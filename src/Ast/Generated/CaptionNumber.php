@@ -42,8 +42,6 @@ final readonly class CaptionNumber extends InlineNode implements Attributed
 
     public ?string $lang;
 
-    public ?string $id;
-
     /**
      * @param int|null $n
      * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
@@ -88,7 +86,7 @@ final readonly class CaptionNumber extends InlineNode implements Attributed
         if ($id !== null && $id === '') {
             throw new InvalidArgumentException('Invalid id');
         }
-        $this->id = $id;
+        parent::__construct($id);
     }
 
     public function type(): NodeType

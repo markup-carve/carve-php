@@ -44,8 +44,6 @@ final readonly class RawBlock extends BlockNode implements Attributed
 
     public ?string $lang;
 
-    public ?string $id;
-
     /**
      * @param string $format
      * @param string $value
@@ -90,7 +88,7 @@ final readonly class RawBlock extends BlockNode implements Attributed
         if ($id !== null && $id === '') {
             throw new InvalidArgumentException('Invalid id');
         }
-        $this->id = $id;
+        parent::__construct($id);
     }
 
     public function type(): NodeType

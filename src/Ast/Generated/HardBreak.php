@@ -40,8 +40,6 @@ final readonly class HardBreak extends InlineNode implements Attributed
 
     public ?string $lang;
 
-    public ?string $id;
-
     /**
      * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
      * @param \MarkupCarve\Carve\Ast\Value\NodeData|null $data
@@ -80,7 +78,7 @@ final readonly class HardBreak extends InlineNode implements Attributed
         if ($id !== null && $id === '') {
             throw new InvalidArgumentException('Invalid id');
         }
-        $this->id = $id;
+        parent::__construct($id);
     }
 
     public function type(): NodeType

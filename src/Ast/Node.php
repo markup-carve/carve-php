@@ -17,5 +17,10 @@ abstract readonly class Node
      */
     public ?string $id;
 
+    protected function __construct(?string $id)
+    {
+        $this->id = $id;
+    }
+
     abstract public function type(): NodeType;
 }
