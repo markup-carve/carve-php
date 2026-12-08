@@ -75,9 +75,10 @@ final class TypedFrameBuilder
     private ?Frame $frame;
 
     /**
-     * Whether the block closed without needing its frame again: its node is made from the facts below.
+     * Whether the block closed without needing its frame again: its node is made from the facts below. Such a block
+     * has no authored id, caption, title or include expansion.
      */
-    private bool $released = false;
+    public bool $released = false;
 
     private ?Attributes $releasedAttrs = null;
 
@@ -222,7 +223,7 @@ final class TypedFrameBuilder
         } elseif ($frame->kind === Frame::QUOTE) {
             $leaves->quoteFact($frame);
         }
-        $this->releasedAttrs = $leaves->attributes($frame);
+        $this->releasedAttrs = $frame->attrs?->finishTyped();
         $this->releasedPos = $leaves->position($frame);
         $this->releasedLang = $frame->attrs?->lang;
         if ($this->inline) {
@@ -248,6 +249,10 @@ final class TypedFrameBuilder
      */
     public function toNode(TypedLeafFactory $enclosing): Node
     {
+        if ($this->released && $this->leaves === null && !$this->claimable) {
+            return $this->inline
+                ? $this->inlineNode($enclosing) : $this->releasedContainer($enclosing, $this->closeChildren($enclosing));
+        }
         $leaves = $this->leaves ?? $enclosing;
         if ($this->claimable) {
             return $this->claimedNode($leaves);

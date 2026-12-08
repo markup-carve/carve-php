@@ -104,6 +104,10 @@ final class TypedContentCollector
 
             return null;
         }
+        // A released block holds no id and is no include, snippet definition or footnote.
+        if ($item->released && $item->leaves === null && !$item->claimable) {
+            return $this->visitBuilder($item, $out);
+        }
         if ($item->kind !== Frame::INCLUDE) {
             $this->reserveId($item->authoredId());
         }
