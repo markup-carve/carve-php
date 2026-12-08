@@ -7,11 +7,12 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveEngine;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\OptionErrorReason;
 use MarkupCarve\Carve\ReversiblePatch\PatchDirection;
 use MarkupCarve\Carve\StreamOutcome;
 use PHPUnit\Framework\TestCase;
@@ -61,9 +62,13 @@ final class CarveEngineTest extends TestCase
             $engine->render("![alt](x.png)\n", new PhpRender(xhtml: true)),
         );
 
-        $this->expectException(OptionError::class);
-        $this->expectExceptionMessage('option profile is not read by this call');
-        (new CarveEngine(new Options(profile: RenderProfile::Article)))->format("Text.\n");
+        try {
+            (new CarveEngine(new Options(profile: RenderProfile::Article)))->format("Text.\n");
+            self::fail('a render option must be refused by format');
+        } catch (CarveOptionError $error) {
+            self::assertSame(['profile', '/profile', OptionErrorReason::UnreadOption], [$error->option, $error->path, $error->reason]);
+            self::assertSame('option profile: not read by this call', $error->getMessage());
+        }
     }
 
     /**

@@ -11,7 +11,7 @@ Each example below runs in the test suite (`tests/PublicApi/DocsExamplesTest.php
 ## Render and parse
 
 `render()` takes Carve source or a tree. Options are one array, validated against the option table of the
-specification; an unknown name or a bad value throws `OptionError`.
+specification; an unknown name or a bad value throws `CarveOptionError`.
 
 ```php
 use MarkupCarve\Carve\Ast\Generated\Heading;
@@ -46,19 +46,39 @@ assert($findings[0]->code === 'duplicate-id');
 
 ## Errors
 
-Every error a call throws implements `MarkupCarve\Carve\CarveException`: `OptionError`, `InputError`,
-`RenderError`, `Writer\CarveWriteError`, `Json\TreeError`, `Layout\LayoutError` and `Import\ImportInputError`.
+Every error a call throws implements `MarkupCarve\Carve\CarveException`. The errors carry the fields and reason
+codes of the spec error table (`data/errors.json`, C2-T-006, C2-T-080); the message is engine text, so a host
+branches on the class and its fields, never on the message.
+
+| Error | Fields |
+|---|---|
+| `CarveInputError` | `profile` (`RenderProfile`), `limit` (bytes) |
+| `CarveOptionError` | `option`, `path`, `reason` (`OptionErrorReason`) |
+| `CarveRenderError`, `Writer\CarveWriteError` | `diagnostics` |
+| `Json\CarveTreeError` | `path`, `reason` (`Json\TreeErrorReason`) |
+| `Json\CarvePatchError` | `path`, `reason` (`Json\PatchErrorReason`) |
+| `Layout\CarveLayoutError` | `path`, `reason` (`Layout\LayoutErrorReason`) |
+| `Merge\CarveMergeError` | `reason` (`Merge\MergeErrorReason`) |
+| `SourcePatch\CarveSourcePatchError` | `path`, `reason` (`SourcePatch\SourcePatchErrorReason`) |
+| `ReversiblePatch\CarveReversiblePatchError` | `path`, `reason` (`ReversiblePatch\ReversiblePatchReason`) |
+| `Preservation\CarvePreservationError` | `report` |
+| `Import\ImportInputError` | `from` (`ImportFormat`), `reason` (`Import\ImportInputReason`) |
+| `Import\ImportLimitError` | `from`, `option` (`Import\ImportLimitOption`), `limit` |
+
+`path` is an RFC 6901 pointer, empty for the whole value. Each `reason` is a backed enum whose values are the codes
+of the table. A later contract version may add a code, so a `match` on a reason keeps a default arm.
 
 ```php
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveException;
 use MarkupCarve\Carve\Generated\Options;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\CarveOptionError;
 
 try {
     Carve::render('a', new Options(headingShift: -1));
 } catch (CarveException $e) {
-    assert($e instanceof OptionError);
+    assert($e instanceof CarveOptionError);
+    // $e->option === 'headingShift', $e->path === '/headingShift', $e->reason === OptionErrorReason::InvalidValue
 }
 ```
 
@@ -96,7 +116,7 @@ of `[code]`, `[c]`, `[icode]` and `[noparse]` is never read as tags. `[color]`, 
 content and report `import-attribute-dropped`, as does a quote field the `name (date) #id` caption leaves out; these
 findings carry the byte range of the tag in the input. An unknown tag keeps its content and reports
 `import-element-mapped`. Every list is tight, as in 0.1. Inputs over 262,144 bytes throw
-`MarkupCarve\Carve\Import\Bbcode\BbcodeInputTooLargeError` (an `ImportInputError`). Only the loss options (`strictLosses`, `allowLosses`, `maxLosses`) apply; the
+`Import\ImportInputError` with `reason` `ImportInputReason::InputTooLong`. Only the loss options (`strictLosses`, `allowLosses`, `maxLosses`) apply; the
 HTML and Markdown options are refused. The command line is `carve import --from bbcode FILE`.
 
 A GFM import also returns one `import-assessment` entry for each source construct, as the 0.1 Markdown importer's
@@ -116,7 +136,7 @@ limit it stays under about 40 MB. Code blocks do not count, and each block count
 ## Tree JSON
 
 `encodeTree()` gives the bare tree, `encodeEnvelope()` the envelope for storage, and `decodeTree()` reads either one
-back, refusing a tree the reader checks refuse with `Json\TreeError`. Reading an envelope appends the extension
+back, refusing a tree the reader checks refuse with `Json\CarveTreeError`. Reading an envelope appends the extension
 declarations its root lacks to the root `extensions` (C2-A-013), so the decoded tree is valid on its own.
 
 ```php
@@ -237,7 +257,7 @@ The callback receives the resolved readonly extension node and an `Export\Export
 current target and `$host->fallback()` writes the node's core fallback through that target. An object implementing
 `Extension\NodeExporter` (`export(Node $node, ExportHost $host): string`) works in place of the closure. Its returned text replaces
 the fallback for that target. A target without a callback still writes the core fallback. An unknown option
-throws `OptionError`.
+throws `CarveOptionError`.
 
 `profile` (`full`, `article`, `comment`, or `minimal`) applies the same degradation policy to Markdown, plain text, and ANSI export.
 For ANSI, `useColors => false` retains terminal layout without SGR codes:
@@ -308,7 +328,7 @@ assert($rendered->preservation->totalDiagnostics === 0);
 `diffTree($a, $b)` returns the RFC 6902 operations that turn the encoded tree `$a` into `$b`, as
 `Json\PatchOperation` objects; a value is a `Json\PatchValue` holding its JSON text. `json_encode()` of the list
 gives the patch, and `PatchOperationReader::fromJson()` reads a stored one back. `applyPatch($tree, $patch,
-$fingerprint)` replays the operations on a copy and refuses with a `Json\PatchError` whose `path` points into the
+$fingerprint)` replays the operations on a copy and refuses with a `Json\CarvePatchError` whose `path` points into the
 patch or the result (C2-T-044, C2-T-045).
 
 ```php
@@ -356,7 +376,7 @@ assert($change->path === '/children/0/children/0' && $change->field === 'value')
 
 `Carve::writers()` returns a registry with the `html` and `carve` targets and the exports under the reserved targets
 `markdown`, `plain` and `ansi`, which no other writer may take. A host adds its own `OutputWriter`. An unknown target
-throws `OptionError`, whose message lists the known targets.
+throws `CarveOptionError`, whose message lists the known targets.
 
 ```php
 use MarkupCarve\Carve\Ast\Generated\Document;

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Include;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Include\FileResolver;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -36,7 +36,7 @@ final class FileResolverTest extends TestCase
 
     public function testC2N014RelativeRootIsRefused(): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         FileResolver::closure('relative/root');
     }
 

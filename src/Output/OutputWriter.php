@@ -9,7 +9,7 @@ use MarkupCarve\Carve\Generated\Options;
 
 /**
  * A writer of one output target. It reads a tree and the typed options; it validates its own options and throws
- * `OptionError` for one it does not take.
+ * `CarveOptionError` for one it does not take.
  */
 interface OutputWriter
 {

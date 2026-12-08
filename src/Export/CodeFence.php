@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export;
 
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\CarveOptionError;
 
 /**
  * A code fence that the fenced content cannot close.
@@ -20,14 +20,14 @@ final class CodeFence
      * @param string $content
      * @param string $marker A backtick or a tilde.
      *
-     * @throws \MarkupCarve\Carve\OptionError For another marker.
+     * @throws \MarkupCarve\Carve\CarveOptionError For another marker.
      *
      * @return string
      */
     public static function safe(string $content, string $marker = '`'): string
     {
         if ($marker !== '`' && $marker !== '~') {
-            throw new OptionError('safeCodeFence: the marker is a backtick or a tilde');
+            throw new CarveOptionError('marker', 'a backtick or a tilde');
         }
         $longest = 0;
         if (preg_match_all('/^ {0,3}(' . preg_quote($marker, '/') . '+)/m', $content, $m) > 0) {

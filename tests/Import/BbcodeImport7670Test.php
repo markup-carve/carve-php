@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
-use MarkupCarve\Carve\Import\Bbcode\BbcodeInputTooLargeError;
 use MarkupCarve\Carve\Import\ImportInputError;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Import\ImportInputReason;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -113,8 +113,13 @@ final class BbcodeImport7670Test extends TestCase
             262144,
             strlen(Carve::importDocument(str_repeat('a', 262144), null, new PhpImport(ImportFormat::Bbcode))->source) - 1,
         );
-        $this->expectException(BbcodeInputTooLargeError::class);
-        Carve::importDocument(str_repeat('a', 262143) . 'é', null, new PhpImport(ImportFormat::Bbcode));
+        try {
+            Carve::importDocument(str_repeat('a', 262143) . 'é', null, new PhpImport(ImportFormat::Bbcode));
+            $this->fail('an input past the byte limit was accepted');
+        } catch (ImportInputError $error) {
+            $this->assertSame([ImportFormat::Bbcode, ImportInputReason::InputTooLong], [$error->from, $error->reason]);
+            $this->assertSame('BBCode input exceeds maximum length of 262144 bytes (got 262145)', $error->getMessage());
+        }
     }
 
     public function testInvalidUtf8IsRefused(): void
@@ -143,7 +148,7 @@ final class BbcodeImport7670Test extends TestCase
     #[DataProvider('htmlOptions')]
     public function testHtmlAndHubOptionsAreRefused(array $options): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         Carve::importDocument('x', ...Opts::import(['from' => 'bbcode'] + $options));
     }
 }

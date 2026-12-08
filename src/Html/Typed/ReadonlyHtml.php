@@ -30,6 +30,8 @@ use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\Block\TypedParse;
+use MarkupCarve\Carve\CarveInputError;
+use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\TypedClaimFallback;
@@ -39,11 +41,9 @@ use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\CoreLayout;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Include\TypedIncludeFallback;
-use MarkupCarve\Carve\InputError;
 use MarkupCarve\Carve\Json\ParseOrigin;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
-use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Carve\RenderResult;
 use WeakMap;
 
@@ -123,7 +123,7 @@ final class ReadonlyHtml
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      * @param int $suppressed
      *
-     * @throws \MarkupCarve\Carve\RenderError
+     * @throws \MarkupCarve\Carve\CarveRenderError
      */
     private function withLosses(
         Document $doc,
@@ -138,7 +138,7 @@ final class ReadonlyHtml
         $counted = $losses->counted($out->losses);
         $refused = $opts->strictLosses && $counted !== [];
         if (!$diagnostics) {
-            return $refused ? throw new RenderError() : new RenderResult($out->html, []);
+            return $refused ? throw new CarveRenderError() : new RenderResult($out->html, []);
         }
         if ($counted !== []) {
             [$entries, $capped] = Cap::apply([...$entries, ...$losses->diagnostics($doc, $counted, $source)], $opts, true);
@@ -157,8 +157,8 @@ final class ReadonlyHtml
      * @param bool $lossless The caller reports losses.
      * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
      *
-     * @throws \MarkupCarve\Carve\InputError
-     * @throws \MarkupCarve\Carve\RenderError
+     * @throws \MarkupCarve\Carve\CarveInputError
+     * @throws \MarkupCarve\Carve\CarveRenderError
      *
      * @return \MarkupCarve\Carve\RenderResult|null Null for the engine path.
      */
@@ -167,7 +167,7 @@ final class ReadonlyHtml
         $opts = $this->options($options, $host);
         $max = Profile::maxLength($opts->profile);
         if ($max !== null && strlen($source) > $max) {
-            throw new InputError('the source exceeds the profile byte limit');
+            throw new CarveInputError($opts->profile, $max);
         }
         $renderer = new TypedHtmlRenderer($opts);
         // A claim of the render writes plain text with the render's quotes, as the engine's claim pass does.

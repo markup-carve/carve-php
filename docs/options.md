@@ -2,7 +2,7 @@
 
 The public methods and signatures are in the [API reference](api.md).
 
-All entry points are static methods on `MarkupCarve\Carve\Carve`, or methods of a `CarveEngine` that keeps one set of options. Options are a readonly `MarkupCarve\Carve\Generated\Options` with one named argument per option of the specification, such as `smartTypography`, `rawHtml`, `extensions` and `urlPolicy`; enum options take the enums under `MarkupCarve\Carve\Generated\Option`. PHP-only switches have their own objects: `PhpRender` (`xhtml`, `stripAuthoredStyle`) for the render calls and `PhpImport` for import. A malformed option throws `OptionError` when the object is built, and a call throws it for an option it does not read; every engine error implements `CarveException`.
+All entry points are static methods on `MarkupCarve\Carve\Carve`, or methods of a `CarveEngine` that keeps one set of options. Options are a readonly `MarkupCarve\Carve\Generated\Options` with one named argument per option of the specification, such as `smartTypography`, `rawHtml`, `extensions` and `urlPolicy`; enum options take the enums under `MarkupCarve\Carve\Generated\Option`. PHP-only switches have their own objects: `PhpRender` (`xhtml`, `stripAuthoredStyle`) for the render calls and `PhpImport` for import. A malformed option throws `CarveOptionError` when the object is built, and a call throws it for an option it does not read; every engine error implements `CarveException`.
 
 Rendering, formatting and linting need no optional extension. Import needs `ext-dom`: PHP 8.4 and later use `Dom\HTMLDocument`, while earlier supported versions use `DOMDocument`. The optional importer libraries are listed in the [library guide](README.md#format-write-and-import).
 

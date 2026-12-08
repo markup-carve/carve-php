@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Extension;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\ColorSwatch;
@@ -22,7 +23,6 @@ use MarkupCarve\Carve\Extension\SwatchPosition;
 use MarkupCarve\Carve\Extension\Transforms;
 use MarkupCarve\Carve\Extension\TrustedRawRenderer;
 use MarkupCarve\Carve\Extension\Wikilinks;
-use MarkupCarve\Carve\OptionError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -464,7 +464,7 @@ final class BlocksInlineTest extends TestCase
 
     public function testInvalidSemanticKeysAreRefused(): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         $this->expectExceptionMessageMatches('/semantic keys/');
         Engine::render('a', ['extensions' => [new ExtensionDefinition('a.b', '1', semanticKeys: [new SemanticKey('samp')])]]);
     }

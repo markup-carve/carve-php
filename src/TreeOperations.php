@@ -50,17 +50,21 @@ trait TreeOperations
  *
  * @param array<string, mixed> $options
  *
- * @throws \MarkupCarve\Carve\OptionError
+ * @throws \MarkupCarve\Carve\CarveOptionError
  */
     private static function refuseHtmlBudgets(array $options): void
     {
         if (array_key_exists('maxNodes', $options)) {
-            throw new OptionError('option maxNodes: HTML only');
+            throw new CarveOptionError('maxNodes', 'HTML only', OptionErrorReason::UnreadOption);
         }
         if (array_key_exists('maxDepth', $options)) {
             $depth = $options['maxDepth'];
 
-            throw new OptionError(is_int($depth) && $depth >= 0 ? 'option maxDepth: HTML only' : 'option maxDepth: not a count');
+            if (!is_int($depth) || $depth < 0) {
+                throw new CarveOptionError('maxDepth', 'not a count');
+            }
+
+            throw new CarveOptionError('maxDepth', 'HTML only', OptionErrorReason::UnreadOption);
         }
     }
 
@@ -72,7 +76,7 @@ trait TreeOperations
      * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $from
      * @param bool $default Value when the flag is absent.
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     private static function hubFlag(array &$options, string $name, ImportFormat $from, bool $default = false): bool
     {
@@ -81,10 +85,10 @@ trait TreeOperations
         }
         $value = $options[$name];
         if (!is_bool($value)) {
-            throw new OptionError('option ' . $name . ': not a boolean');
+            throw new CarveOptionError($name, 'not a boolean');
         }
         if ($from !== ImportFormat::Markdown && $from !== ImportFormat::Gfm) {
-            throw new OptionError('option ' . $name . ': Markdown or GFM only');
+            throw new CarveOptionError($name, 'Markdown or GFM only', OptionErrorReason::UnreadOption);
         }
         unset($options[$name]);
 
@@ -97,7 +101,7 @@ trait TreeOperations
      * @param string $source The source bytes, as `parse` takes them.
      * @param mixed $offset
      *
-     * @throws \MarkupCarve\Carve\OptionError An offset outside the source, or inside one code point or one ill-formed
+     * @throws \MarkupCarve\Carve\CarveOptionError An offset outside the source, or inside one code point or one ill-formed
      *   sequence that a U+FFFD replaces (C2-B-218).
      *
      * @return array{line: int, column: int}
@@ -106,7 +110,7 @@ trait TreeOperations
     {
         $length = strlen($source);
         if (!is_int($offset) || $offset < 0 || $offset > $length) {
-            throw new OptionError('option offset: ' . json_encode($offset) . ' is no offset into ' . $length . ' bytes');
+            throw new CarveOptionError('offset', json_encode($offset) . ' is no offset into ' . $length . ' bytes');
         }
         $line = 1;
         $column = 1;
@@ -121,7 +125,7 @@ trait TreeOperations
             $at += Utf8::unitLength($source, $at);
         }
         if ($at !== $offset) {
-            throw new OptionError('option offset: ' . $offset . ' is inside the bytes of one code point');
+            throw new CarveOptionError('offset', $offset . ' is inside the bytes of one code point');
         }
 
         return ['line' => $line, 'column' => $column];
@@ -148,7 +152,7 @@ trait TreeOperations
      * @param string $text
      * @param array<string, mixed> $options `headingIds`, `keep-case` unless given.
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return string|null
      */
@@ -156,7 +160,7 @@ trait TreeOperations
     {
         foreach (array_keys($options) as $name) {
             if ($name !== 'headingIds') {
-                throw new OptionError('option ' . $name . ': not an option of headingId');
+                throw new CarveOptionError($name, 'not an option of headingId', OptionErrorReason::UnreadOption);
             }
         }
         $mode = Options::from($options)->headingIds;
@@ -211,7 +215,7 @@ trait TreeOperations
      * @param array<string, mixed> $options `fingerprint`, the `treeFingerprint` of the tree the patch was made against,
      *   and `extensions` as for `decodeTree`.
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return \MarkupCarve\Carve\Node
      */
@@ -219,7 +223,7 @@ trait TreeOperations
     {
         $fingerprint = $options['fingerprint'] ?? null;
         if ($fingerprint !== null && !is_string($fingerprint)) {
-            throw new OptionError('option fingerprint: not a string');
+            throw new CarveOptionError('fingerprint', 'not a string');
         }
         unset($options['fingerprint']);
         $reader = self::readerOptions($options);
@@ -339,7 +343,7 @@ trait TreeOperations
      *
      * @param \MarkupCarve\Carve\Node $table
      *
-     * @throws \MarkupCarve\Carve\OptionError For a node that is not a table.
+     * @throws \MarkupCarve\Carve\CarveOptionError For a node that is not a table.
      *
      * @return array<int, array{
      *     row: \MarkupCarve\Carve\Node,
@@ -351,7 +355,7 @@ trait TreeOperations
     {
         $table->syncKinds();
         if ($table->kind !== NodeType::Table) {
-            throw new OptionError('tableGrid: not a table node but ' . $table->type);
+            throw new CarveOptionError('table', 'not a table node but ' . $table->type);
         }
 
         return TableGrid::expand($table);
@@ -395,7 +399,7 @@ trait TreeOperations
      * @param \MarkupCarve\Carve\Node $tree
      * @param array<string, mixed> $options
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     public static function writeTo(string $target, Node $tree, array $options = []): string
     {
@@ -403,7 +407,7 @@ trait TreeOperations
             'html' => self::render($tree, $options),
             'carve' => self::write($tree, null, $options),
             'markdown', 'plain', 'ansi' => Exports::run($target, $tree, $options)->output,
-            default => throw new OptionError('unknown output target ' . $target),
+            default => throw new CarveOptionError('target', 'unknown output target ' . $target),
         };
     }
 

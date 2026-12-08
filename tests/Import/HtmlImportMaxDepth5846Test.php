@@ -6,8 +6,9 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use Closure;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Import\ImportLimitError;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Import\ImportLimitOption;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -45,8 +46,8 @@ final class HtmlImportMaxDepth5846Test extends TestCase
     public function testRefusesAnElementNestedPastMaxDepth(Closure $run): void
     {
         $input = '<p><code><template><b>x</b></template>word</code></p>';
-        self::assertSame('depth', self::limitOf($run, $input, ['maxDepth' => 3]));
-        self::assertSame('nodes', self::limitOf($run, $input, ['maxNodes' => 5]));
+        self::assertSame(ImportLimitOption::MaxDepth, self::limitOf($run, $input, ['maxDepth' => 3]));
+        self::assertSame(ImportLimitOption::MaxNodes, self::limitOf($run, $input, ['maxNodes' => 5]));
         self::assertSame("`word`\n", $run($input, ['maxNodes' => 6, 'maxDepth' => 4])->source);
         self::assertSame("`word`\n", $run($input, [])->source);
     }
@@ -58,13 +59,13 @@ final class HtmlImportMaxDepth5846Test extends TestCase
     public function testCountsElementsOnlyFromTheBodysTopLevel(Closure $run): void
     {
         $spans = '<pre><code>' . str_repeat('<span>x</span>', 10) . '</code></pre>';
-        self::assertSame('nodes', self::limitOf($run, $spans, ['maxNodes' => 10]));
-        self::assertSame('depth', self::limitOf($run, $spans, ['maxDepth' => 2]));
+        self::assertSame(ImportLimitOption::MaxNodes, self::limitOf($run, $spans, ['maxNodes' => 10]));
+        self::assertSame(ImportLimitOption::MaxDepth, self::limitOf($run, $spans, ['maxDepth' => 2]));
         self::assertSame($run($spans, [])->source, $run($spans, ['maxDepth' => 3])->source);
         $full = '<!doctype html><html><head><title>t</title></head><body><p>a<b>b</b></p></body></html>';
-        self::assertSame('depth', self::limitOf($run, $full, ['maxDepth' => 1]));
+        self::assertSame(ImportLimitOption::MaxDepth, self::limitOf($run, $full, ['maxDepth' => 1]));
         self::assertSame($run($full, [])->source, $run($full, ['maxDepth' => 2])->source);
-        self::assertSame('none', self::limitOf($run, 'text only', ['maxDepth' => 0]));
+        self::assertNull(self::limitOf($run, 'text only', ['maxDepth' => 0]));
     }
 
     /**
@@ -74,10 +75,10 @@ final class HtmlImportMaxDepth5846Test extends TestCase
     public function testChecksTheCallerBudgetsBeforeTheEngineDepthGuard(Closure $run): void
     {
         $deep = str_repeat('<div>', 1000) . 'x' . str_repeat('</div>', 1000);
-        self::assertSame('depth', self::limitOf($run, $deep, ['maxDepth' => 1]));
-        self::assertSame('nodes', self::limitOf($run, $deep, ['maxNodes' => 10]));
-        self::assertSame('depth', self::limitOf($run, $deep, ['maxDepth' => 1, 'maxNodes' => 10_000]));
-        self::assertSame('nodes', self::limitOf($run, $deep, ['maxDepth' => 500, 'maxNodes' => 10]));
+        self::assertSame(ImportLimitOption::MaxDepth, self::limitOf($run, $deep, ['maxDepth' => 1]));
+        self::assertSame(ImportLimitOption::MaxNodes, self::limitOf($run, $deep, ['maxNodes' => 10]));
+        self::assertSame(ImportLimitOption::MaxDepth, self::limitOf($run, $deep, ['maxDepth' => 1, 'maxNodes' => 10_000]));
+        self::assertSame(ImportLimitOption::MaxNodes, self::limitOf($run, $deep, ['maxDepth' => 500, 'maxNodes' => 10]));
     }
 
     /**
@@ -87,8 +88,8 @@ final class HtmlImportMaxDepth5846Test extends TestCase
     public function testRefusesADeepPrefixUnderOneBudgetWithoutParsingIt(Closure $run): void
     {
         $deep = str_repeat('<div>', 20_000) . 'x';
-        self::assertSame('depth', self::limitOf($run, $deep, ['maxDepth' => 1]));
-        self::assertSame('nodes', self::limitOf($run, $deep, ['maxNodes' => 200]));
+        self::assertSame(ImportLimitOption::MaxDepth, self::limitOf($run, $deep, ['maxDepth' => 1]));
+        self::assertSame(ImportLimitOption::MaxNodes, self::limitOf($run, $deep, ['maxNodes' => 200]));
     }
 
     /**
@@ -101,7 +102,7 @@ final class HtmlImportMaxDepth5846Test extends TestCase
             try {
                 $run('<p>x</p>', ['maxDepth' => $value]);
                 self::fail('maxDepth ' . var_export($value, true) . ' must be refused');
-            } catch (OptionError $error) {
+            } catch (CarveOptionError $error) {
                 self::assertSame('option maxDepth: not a count', $error->getMessage());
             }
         }
@@ -109,7 +110,7 @@ final class HtmlImportMaxDepth5846Test extends TestCase
 
     public function testRefusesMaxDepthForAFormatOtherThanHtml(): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         $this->expectExceptionMessage('option maxDepth: HTML only');
         Carve::importDocument("# x\n", ...Opts::import(['from' => 'gfm', 'maxDepth' => 3]));
     }
@@ -118,15 +119,19 @@ final class HtmlImportMaxDepth5846Test extends TestCase
      * @param \Closure(string, array<string, mixed>): \MarkupCarve\Carve\Import\ImportResult $run
      * @param string $input
      * @param array<string, mixed> $options
+     *
+     * @return \MarkupCarve\Carve\Import\ImportLimitOption|null The budget the import exceeded, null when it was read.
      */
-    private static function limitOf(Closure $run, string $input, array $options): string
+    private static function limitOf(Closure $run, string $input, array $options): ?ImportLimitOption
     {
         try {
             $run($input, $options);
         } catch (ImportLimitError $error) {
-            return $error->limit;
+            self::assertSame($options[$error->option->value] ?? null, $error->limit);
+
+            return $error->option;
         }
 
-        return 'none';
+        return null;
     }
 }

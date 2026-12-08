@@ -43,7 +43,7 @@ final class HeaderReferences
     }
 
     /**
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     public function check(): void
     {
@@ -51,7 +51,7 @@ final class HeaderReferences
             if (!isset($this->headers[$id])) {
                 $quoted = json_encode($id, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
-                throw new TreeError('no header cell has the id ' . $quoted, $path);
+                throw new CarveTreeError($path, TreeErrorReason::ReaderCheck, 'no header cell has the id ' . $quoted);
             }
         }
     }

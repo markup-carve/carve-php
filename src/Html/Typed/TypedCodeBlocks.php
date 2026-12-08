@@ -6,9 +6,9 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
-use MarkupCarve\Carve\OptionError;
 
 /**
  * The code blocks of one readonly render: each `<pre>`, and the HTML a host `codeBlockRenderer` gives in its place
@@ -44,7 +44,7 @@ final class TypedCodeBlocks
     /**
      * Asks the `codeBlockRenderer` for each code block in render order and puts its HTML in the block's place.
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     public function withHostedCode(string $html): string
     {
@@ -56,7 +56,7 @@ final class TypedCodeBlocks
         foreach ($this->hosted as $at => [$node, $default]) {
             $host = $renderer === null ? null : $renderer($node, $default);
             if ($host !== null && !is_string($host)) {
-                throw new OptionError('option codeBlockRenderer: returned a value that is neither text nor nothing');
+                throw new CarveOptionError('codeBlockRenderer', 'returned a value that is neither text nor nothing');
             }
             $written["\0" . $at . "\0"] = $host ?? $default;
         }

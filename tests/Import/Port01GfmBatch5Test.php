@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -22,7 +22,7 @@ final class Port01GfmBatch5Test extends TestCase
 
     public function testHighlightIsGfmOnly(): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         Carve::importDocument('==hot==', ...Opts::import(['from' => 'djot', 'highlight' => true]));
     }
 

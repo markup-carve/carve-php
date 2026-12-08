@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve\Generated\Option;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\CarveOptionError;
 
 /**
  * A host closure `(CodeBlock, string): ?string` as a code block renderer.
@@ -20,13 +20,13 @@ final readonly class ClosureCodeBlockRenderer implements CodeBlockRenderer
     }
 
     /**
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     public function render(CodeBlock $node, string $defaultHtml): ?string
     {
         $html = ($this->callback)($node, $defaultHtml);
         if ($html !== null && !is_string($html)) {
-            throw new OptionError('option codeBlockRenderer: returned a value that is neither text nor nothing');
+            throw new CarveOptionError('codeBlockRenderer', 'returned a value that is neither text nor nothing');
         }
 
         return $html;

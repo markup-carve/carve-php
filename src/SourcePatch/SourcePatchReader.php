@@ -26,25 +26,45 @@ final class SourcePatchReader
     /**
      * @param array<array-key, Json> $data
      *
-     * @throws \MarkupCarve\Carve\SourcePatch\SourcePatchError
+     * @throws \MarkupCarve\Carve\SourcePatch\CarveSourcePatchError
      */
     public function read(array $data): SourcePatch
     {
         foreach (array_keys($data) as $key) {
             if (!in_array($key, self::FIELDS, true)) {
-                throw new SourcePatchError('/' . $key, 'unknown patch field');
+                throw new CarveSourcePatchError('/' . $key, SourcePatchErrorReason::InvalidPatch, 'unknown patch field');
             }
         }
         $edits = $data['edits'] ?? null;
         if (!is_array($edits) || !array_is_list($edits)) {
-            throw new SourcePatchError('/edits', 'edits must be a list');
+            throw new CarveSourcePatchError('/edits', SourcePatchErrorReason::InvalidPatch, 'edits must be a list');
         }
 
         return new SourcePatch(
-            $this->integer($data['version'] ?? null, '/version', 'unsupported source patch version'),
-            $this->text($data['sourceFingerprint'] ?? null, '/sourceFingerprint', 'invalid fingerprint'),
-            $this->integer($data['sourceBytes'] ?? null, '/sourceBytes', 'invalid byte count'),
-            $this->text($data['targetTreeFingerprint'] ?? null, '/targetTreeFingerprint', 'invalid fingerprint'),
+            $this->integer(
+                $data['version'] ?? null,
+                '/version',
+                SourcePatchErrorReason::UnsupportedVersion,
+                'unsupported source patch version',
+            ),
+            $this->text(
+                $data['sourceFingerprint'] ?? null,
+                '/sourceFingerprint',
+                SourcePatchErrorReason::InvalidFingerprint,
+                'invalid fingerprint',
+            ),
+            $this->integer(
+                $data['sourceBytes'] ?? null,
+                '/sourceBytes',
+                SourcePatchErrorReason::InvalidPatch,
+                'invalid byte count',
+            ),
+            $this->text(
+                $data['targetTreeFingerprint'] ?? null,
+                '/targetTreeFingerprint',
+                SourcePatchErrorReason::InvalidFingerprint,
+                'invalid fingerprint',
+            ),
             array_map($this->edit(...), $edits, array_keys($edits)),
         );
     }
@@ -53,38 +73,53 @@ final class SourcePatchReader
      * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $edit
      * @param int $index
      *
-     * @throws \MarkupCarve\Carve\SourcePatch\SourcePatchError
+     * @throws \MarkupCarve\Carve\SourcePatch\CarveSourcePatchError
      */
     private function edit(stdClass|array|string|float|int|bool|null $edit, int $index): SourceEdit
     {
         $path = '/edits/' . $index;
         if (!is_array($edit) || ($edit !== [] && array_is_list($edit))) {
-            throw new SourcePatchError($path, 'edit must be an object');
+            throw new CarveSourcePatchError($path, SourcePatchErrorReason::InvalidPatch, 'edit must be an object');
         }
         foreach (array_keys($edit) as $key) {
             if (!in_array($key, self::EDIT_FIELDS, true)) {
-                throw new SourcePatchError($path . '/' . $key, 'unknown edit field');
+                throw new CarveSourcePatchError($path . '/' . $key, SourcePatchErrorReason::InvalidPatch, 'unknown edit field');
             }
         }
 
         return new SourceEdit(
-            $this->integer($edit['startByte'] ?? null, $path . '/startByte', 'invalid start'),
-            $this->integer($edit['endByte'] ?? null, $path . '/endByte', 'invalid end'),
-            $this->text($edit['replacement'] ?? null, $path . '/replacement', 'invalid UTF-8 replacement'),
+            $this->integer(
+                $edit['startByte'] ?? null,
+                $path . '/startByte',
+                SourcePatchErrorReason::OutOfBounds,
+                'invalid start',
+            ),
+            $this->integer($edit['endByte'] ?? null, $path . '/endByte', SourcePatchErrorReason::OutOfBounds, 'invalid end'),
+            $this->text(
+                $edit['replacement'] ?? null,
+                $path . '/replacement',
+                SourcePatchErrorReason::InvalidPatch,
+                'invalid UTF-8 replacement',
+            ),
         );
     }
 
     /**
      * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $value
      * @param string $path
-     * @param string $reason
+     * @param \MarkupCarve\Carve\SourcePatch\SourcePatchErrorReason $reason
+     * @param string $detail
      *
-     * @throws \MarkupCarve\Carve\SourcePatch\SourcePatchError
+     * @throws \MarkupCarve\Carve\SourcePatch\CarveSourcePatchError
      */
-    private function integer(stdClass|array|string|float|int|bool|null $value, string $path, string $reason): int
-    {
+    private function integer(
+        stdClass|array|string|float|int|bool|null $value,
+        string $path,
+        SourcePatchErrorReason $reason,
+        string $detail,
+    ): int {
         if (!is_int($value)) {
-            throw new SourcePatchError($path, $reason);
+            throw new CarveSourcePatchError($path, $reason, $detail);
         }
 
         return $value;
@@ -93,14 +128,19 @@ final class SourcePatchReader
     /**
      * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $value
      * @param string $path
-     * @param string $reason
+     * @param \MarkupCarve\Carve\SourcePatch\SourcePatchErrorReason $reason
+     * @param string $detail
      *
-     * @throws \MarkupCarve\Carve\SourcePatch\SourcePatchError
+     * @throws \MarkupCarve\Carve\SourcePatch\CarveSourcePatchError
      */
-    private function text(stdClass|array|string|float|int|bool|null $value, string $path, string $reason): string
-    {
+    private function text(
+        stdClass|array|string|float|int|bool|null $value,
+        string $path,
+        SourcePatchErrorReason $reason,
+        string $detail,
+    ): string {
         if (!is_string($value)) {
-            throw new SourcePatchError($path, $reason);
+            throw new CarveSourcePatchError($path, $reason, $detail);
         }
 
         return $value;

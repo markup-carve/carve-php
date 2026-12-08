@@ -10,12 +10,13 @@ use MarkupCarve\Carve\Json\AnnotationEndpoint;
 use MarkupCarve\Carve\Json\AnnotationRange;
 use MarkupCarve\Carve\Json\AnnotationRanges;
 use MarkupCarve\Carve\Json\AnnotationRangesReader;
-use MarkupCarve\Carve\Json\PatchError;
+use MarkupCarve\Carve\Json\CarvePatchError;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\PatchOp;
 use MarkupCarve\Carve\Json\PatchOperation;
 use MarkupCarve\Carve\Json\PatchOperationReader;
 use MarkupCarve\Carve\Json\PatchValue;
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\ReversiblePatch\CarveReversiblePatchError;
 use MarkupCarve\Carve\ReversiblePatch\PatchDirection;
 use MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatch;
@@ -82,7 +83,7 @@ final class TypedPatchApiTest extends TestCase
         try {
             $build();
             self::fail('accepted');
-        } catch (PatchError $e) {
+        } catch (CarvePatchError $e) {
             self::assertSame($path, $e->path);
         }
     }
@@ -160,9 +161,10 @@ final class TypedPatchApiTest extends TestCase
             try {
                 $build();
                 self::fail('accepted: ' . $pointer);
-            } catch (TreeError $e) {
-                self::assertSame('annotation-range-schema', $e->reason);
-                self::assertSame($pointer, $e->pointer);
+            } catch (CarveTreeError $e) {
+                self::assertSame(TreeErrorReason::InvalidAnnotations, $e->reason);
+                self::assertSame($pointer, $e->path);
+                self::assertStringStartsWith('annotation-range-schema at ', $e->getMessage());
             }
         }
     }

@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Output;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Generated\Options;
-use MarkupCarve\Carve\OptionError;
 
 /**
  * The output targets by name. `Engine::writers()` gives a registry with `html`, `carve` and the exports `markdown`,
@@ -49,7 +49,7 @@ final class WriterRegistry
      *
      * @param \MarkupCarve\Carve\Output\OutputWriter $writer
      *
-     * @throws \MarkupCarve\Carve\OptionError For another writer of a reserved target.
+     * @throws \MarkupCarve\Carve\CarveOptionError For another writer of a reserved target.
      *
      * @return $this
      */
@@ -58,7 +58,7 @@ final class WriterRegistry
         $target = $writer->target();
         $reserved = self::RESERVED_TARGETS[$target] ?? null;
         if ($reserved !== null && !$writer instanceof $reserved) {
-            throw new OptionError('the output target ' . $target . ' is reserved');
+            throw new CarveOptionError('target', 'the output target ' . $target . ' is reserved');
         }
         $this->writers[$target] = $writer;
 
@@ -73,14 +73,17 @@ final class WriterRegistry
     /**
      * @param string $target
      *
-     * @throws \MarkupCarve\Carve\OptionError For a target no writer is registered for; the message lists the known ones.
+     * @throws \MarkupCarve\Carve\CarveOptionError For a target no writer is registered for; the message lists the known ones.
      *
      * @return \MarkupCarve\Carve\Output\OutputWriter
      */
     public function get(string $target): OutputWriter
     {
         return $this->writers[$target]
-            ?? throw new OptionError('unknown output target ' . $target . '; known targets: ' . implode(', ', $this->targets()));
+            ?? throw new CarveOptionError(
+                'target',
+                'unknown output target ' . $target . '; known targets: ' . implode(', ', $this->targets()),
+            );
     }
 
     /**

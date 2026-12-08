@@ -292,7 +292,7 @@ final class Carve
      * C2-W-103, C2-W-109: the lint findings of a source, with the catalog messages, byte ranges and tree paths. A
      * prepared handle carries its own options.
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
@@ -300,7 +300,7 @@ final class Carve
     {
         if ($source instanceof PreparedLint) {
             if ($options !== null) {
-                throw new OptionError('option lint: options belong to prepareLint');
+                throw new CarveOptionError('lint', 'options belong to prepareLint', OptionErrorReason::UnreadOption);
             }
 
             return Engine::lint($source);
@@ -677,14 +677,14 @@ final class Carve
      * in order (head, body, foot), the row, its group and, per column, the cell that occupies the slot. A spanning cell
      * fills every slot it covers and a slot no cell reaches is null.
      *
-     * @throws \MarkupCarve\Carve\OptionError For a node that is not a table.
+     * @throws \MarkupCarve\Carve\CarveOptionError For a node that is not a table.
      *
      * @return array<int, \MarkupCarve\Carve\Ast\TableGridRow>
      */
     public static function tableGrid(TypedNode $table): array
     {
         if (!$table instanceof Table) {
-            throw new OptionError('tableGrid: not a table node but ' . $table->type()->value);
+            throw new CarveOptionError('table', 'not a table node but ' . $table->type()->value);
         }
 
         return (new TypedTableGrid())->expand($table);

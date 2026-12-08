@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use Closure;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\IncludeSite;
@@ -13,7 +14,6 @@ use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Include\Selection;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Snippet\Expander;
 
@@ -202,13 +202,13 @@ final class Includes
      * Validate the resolver and its limits without parsing a document that has
      * no include opener.
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     public static function validate(mixed $includes): void
     {
         $config = $includes instanceof Closure ? ['resolver' => $includes] : $includes;
         if (!is_array($config) || !($config['resolver'] ?? null) instanceof Closure) {
-            throw new OptionError('option includes: not a resolver or an object with a resolver');
+            throw new CarveOptionError('includes', 'not a resolver or an object with a resolver');
         }
         Options::from(['includes' => $config], ['parse', 'resolve']);
     }
@@ -218,7 +218,7 @@ final class Includes
      *
      * @param mixed $includes
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array<string, mixed>
      */
@@ -226,7 +226,7 @@ final class Includes
     {
         $config = $includes instanceof Closure ? ['resolver' => $includes] : $includes;
         if (!is_array($config) || !($config['resolver'] ?? null) instanceof Closure) {
-            throw new OptionError('option includes: not a resolver or an object with a resolver');
+            throw new CarveOptionError('includes', 'not a resolver or an object with a resolver');
         }
         $resolver = $config['resolver'];
         $config['resolver'] = function (array $request) use ($resolver): mixed {

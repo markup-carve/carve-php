@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 
 use Closure;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -47,7 +47,7 @@ final class OptionPointerTest extends TestCase
         try {
             $call();
             self::fail('Expected an option refusal');
-        } catch (OptionError $error) {
+        } catch (CarveOptionError $error) {
             self::assertSame($path, $error->path);
         }
     }

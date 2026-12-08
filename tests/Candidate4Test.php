@@ -9,8 +9,9 @@ use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Tabs;
 use MarkupCarve\Carve\Extension\TabsMode;
 use MarkupCarve\Carve\Html\HtmlRenderer;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeEquality;
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -71,8 +72,9 @@ final class Candidate4Test extends TestCase
         try {
             TreeReader::read(sprintf(self::DOC, '', self::cell($children)));
             $this->fail('accepted');
-        } catch (TreeError $e) {
-            $this->assertSame($reason, $e->reason);
+        } catch (CarveTreeError $e) {
+            $this->assertSame(TreeErrorReason::ReaderCheck, $e->reason);
+            $this->assertStringStartsWith($reason . ' at ', $e->getMessage());
         }
     }
 
@@ -112,9 +114,10 @@ final class Candidate4Test extends TestCase
         try {
             TreeReader::read(sprintf(self::DOC, self::EXT, self::source($form, $name)));
             $this->assertTrue($read, 'accepted');
-        } catch (TreeError $e) {
+        } catch (CarveTreeError $e) {
             $this->assertFalse($read, $e->getMessage());
-            $this->assertSame('extension-source-name', $e->reason);
+            $this->assertSame(TreeErrorReason::InvalidExtension, $e->reason);
+            $this->assertStringStartsWith('extension-source-name at ', $e->getMessage());
         }
     }
 
@@ -131,8 +134,9 @@ final class Candidate4Test extends TestCase
             try {
                 TreeReader::read(sprintf(self::DOC, '', '{"type":"paragraph","children":[' . sprintf($node, $extra) . ']}'));
                 $this->fail('accepted ' . $extra);
-            } catch (TreeError $e) {
-                $this->assertNotSame('', $e->reason);
+            } catch (CarveTreeError $e) {
+                $this->assertSame(TreeErrorReason::InvalidExtension, $e->reason);
+                $this->assertStringStartsWith('unqualified-extension-field at ', $e->getMessage());
             }
         }
         $tree = TreeReader::read(sprintf(self::DOC, '', '{"type":"paragraph","children":['
@@ -164,9 +168,10 @@ final class Candidate4Test extends TestCase
         try {
             TreeReader::read(sprintf(self::DOC, '', $node));
             $this->assertTrue($read, 'accepted');
-        } catch (TreeError $e) {
+        } catch (CarveTreeError $e) {
             $this->assertFalse($read, $e->getMessage());
-            $this->assertSame('smart-punctuation-source', $e->reason);
+            $this->assertSame(TreeErrorReason::ReaderCheck, $e->reason);
+            $this->assertStringStartsWith('smart-punctuation-source at ', $e->getMessage());
         }
     }
 
@@ -244,7 +249,7 @@ final class Candidate4Test extends TestCase
     {
         $node = '{"type":"block_extension","name":"org.example.n","version":"1",' . $field
             . ',"children":[],"fallback":[{"type":"paragraph","children":[{"type":"text","value":"a"}]}]}';
-        $this->expectException(TreeError::class);
+        $this->expectException(CarveTreeError::class);
         TreeReader::read(sprintf(self::DOC, self::EXT, $node));
     }
 
@@ -253,7 +258,7 @@ final class Candidate4Test extends TestCase
         $list = '{"type":"list","marker":{"kind":"ordered","style":"1","delimiter":".","start":%d},"spacing":"tight",'
             . '"children":[{"type":"list_item","children":[{"type":"paragraph","children":[{"type":"text","value":"a"}]}]}]}';
         $this->assertSame('document', TreeReader::read(sprintf(self::DOC, '', sprintf($list, 999999999)))->type);
-        $this->expectException(TreeError::class);
+        $this->expectException(CarveTreeError::class);
         TreeReader::read(sprintf(self::DOC, '', sprintf($list, 1000000000)));
     }
 

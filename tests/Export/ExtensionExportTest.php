@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\CarveExportError;
 use MarkupCarve\Carve\Export\ExportHost;
@@ -20,7 +21,6 @@ use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -135,7 +135,7 @@ final class ExtensionExportTest extends TestCase
 
     public function testExportRegistrationRejectsAnUnknownTarget(): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         self::inline()->withExporter('html', static fn (): string => 'x');
     }
 }

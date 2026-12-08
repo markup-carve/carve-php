@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\Includes;
@@ -22,9 +24,7 @@ use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResponse;
 use MarkupCarve\Carve\Json\TypedSources;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options as EngineOptions;
-use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -55,7 +55,7 @@ final class TypedHtmlRendererTest extends TestCase
             }
             try {
                 $html = (new TypedHtmlRenderer($engineOptions))->render($doc);
-            } catch (OptionError $refused) {
+            } catch (CarveOptionError $refused) {
                 // A host callback the render refuses (C2-H-206) is refused on the engine path too.
                 $taken++;
                 self::assertSame($refused->getMessage(), self::engineRefusal($doc, $options), $id);
@@ -75,7 +75,7 @@ final class TypedHtmlRendererTest extends TestCase
     {
         try {
             Engine::render(TypedSources::input($doc), $options ?? []);
-        } catch (OptionError $refused) {
+        } catch (CarveOptionError $refused) {
             return $refused->getMessage();
         }
 
@@ -121,7 +121,7 @@ final class TypedHtmlRendererTest extends TestCase
             static fn ($entry): string => $entry->code,
             Carve::renderWithDiagnostics($doc)->diagnostics,
         ));
-        $this->expectException(RenderError::class);
+        $this->expectException(CarveRenderError::class);
         Carve::render($doc, new Options(strictLosses: true));
     }
 
@@ -419,7 +419,7 @@ final class TypedHtmlRendererTest extends TestCase
 
         self::assertNull($renderer->render($lossy));
         self::assertSame('<p>[b][r]</p>', $renderer->render($clean));
-        $this->expectException(RenderError::class);
+        $this->expectException(CarveRenderError::class);
         Carve::render($lossy, new Options(strictLosses: true));
     }
 

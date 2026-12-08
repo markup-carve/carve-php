@@ -32,14 +32,14 @@ final class PatchEntryReader
     /**
      * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $patch
      *
-     * @throws \MarkupCarve\Carve\Json\PatchError
+     * @throws \MarkupCarve\Carve\Json\CarvePatchError
      *
      * @return array<\MarkupCarve\Carve\Json\PatchOperation>
      */
     public function operations(stdClass|array|string|float|int|bool|null $patch): array
     {
         if (!is_array($patch) || !array_is_list($patch)) {
-            throw new PatchError('', 'the patch is not a list of operations');
+            throw new CarvePatchError('', PatchErrorReason::InvalidPatch, 'the patch is not a list of operations');
         }
         $out = [];
         foreach ($patch as $index => $entry) {
@@ -53,39 +53,39 @@ final class PatchEntryReader
      * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $entry
      * @param string $at The pointer of the entry in its patch.
      *
-     * @throws \MarkupCarve\Carve\Json\PatchError
+     * @throws \MarkupCarve\Carve\Json\CarvePatchError
      */
     public function operation(stdClass|array|string|float|int|bool|null $entry, string $at): PatchOperation
     {
         if (!$entry instanceof stdClass) {
-            throw new PatchError($at, 'not an operation');
+            throw new CarvePatchError($at, PatchErrorReason::InvalidOperation, 'not an operation');
         }
         $op = $entry->op ?? null;
         $path = $entry->path ?? null;
         if (!is_string($path) || !$this->isPointer($path)) {
-            throw new PatchError($at . '/path', 'not a JSON pointer');
+            throw new CarvePatchError($at . '/path', PatchErrorReason::InvalidOperation, 'not a JSON pointer');
         }
         $kind = is_string($op) ? PatchOp::tryFrom($op) : null;
         if ($kind === null) {
-            throw new PatchError($at . '/op', 'unknown operation ' . json_encode($op));
+            throw new CarvePatchError($at . '/op', PatchErrorReason::InvalidOperation, 'unknown operation ' . json_encode($op));
         }
         $value = null;
         $from = null;
         if ($kind === PatchOp::Add || $kind === PatchOp::Replace || $kind === PatchOp::Test) {
             $member = (new JsonValue())->member($entry, 'value');
             if ($member === Absent::Value) {
-                throw new PatchError($at . '/value', 'missing');
+                throw new CarvePatchError($at . '/value', PatchErrorReason::InvalidOperation, 'missing');
             }
             try {
                 $value = $this->value($member);
             } catch (JsonException) {
                 // A number past the float range, such as `1e999`, decodes to infinity.
-                throw new PatchError($at . '/value', 'not a JSON value');
+                throw new CarvePatchError($at . '/value', PatchErrorReason::InvalidOperation, 'not a JSON value');
             }
         } elseif ($kind === PatchOp::Move || $kind === PatchOp::Copy) {
             $from = $entry->from ?? null;
             if (!is_string($from) || !$this->isPointer($from)) {
-                throw new PatchError($at . '/from', 'not a JSON pointer');
+                throw new CarvePatchError($at . '/from', PatchErrorReason::InvalidOperation, 'not a JSON pointer');
             }
         }
 

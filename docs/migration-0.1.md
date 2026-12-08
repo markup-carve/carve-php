@@ -136,9 +136,9 @@ gate: it rewrites them only under `--upgrade`, in such a document, or when `--ru
 
 ## Import
 
-Pass the 0.1 HTML importer's `maxNodes` budget as `Carve::importDocument($html, ['from' => 'html', 'maxNodes' => $limit])`. An exceeded budget throws `Import\ImportLimitError`, an `ImportInputError` with
-`$limit === 'nodes'`. The 0.1 `maxDepth` budget is `['maxDepth' => $limit]` on the same call (HTML only): an element
-nested deeper than the limit, the body's top level being 1, throws `ImportLimitError` with `$limit === 'depth'` before
+Pass the 0.1 HTML importer's `maxNodes` budget as `Carve::importDocument($html, ['from' => 'html', 'maxNodes' => $limit])`. An exceeded budget throws `Import\ImportLimitError` with
+`$option === ImportLimitOption::MaxNodes` and the budget in `$limit`. The 0.1 `maxDepth` budget is `['maxDepth' => $limit]` on the same call (HTML only): an element
+nested deeper than the limit, the body's top level being 1, throws `ImportLimitError` with `$option === ImportLimitOption::MaxDepth` before
 conversion. HTML `colspan` above 1,000 is clamped to 1,000 before table allocation, as in 0.1.
 
 | 0.1 | 0.2 |
@@ -186,12 +186,12 @@ line as text. `[r]: /u ` and an indented `/v` on the next line define `/u/v`.
 | `AstCodec::encodeJson($tree, $flags)` | `Carve::encodeTree($tree)` emits canonical JSON; decode it and call `json_encode()` with flags if alternate JSON formatting is needed |
 | `Ast\AnnotationRanges::create()/read()` | Keep annotation ranges in a host sidecar and pass them as the `annotations` option to `Carve::decodeTree()` or `validateTree()`; `encodeTree()` encodes the document only |
 | `Ast\Provenance::create()/read()` | No multi-source provenance counterpart in 0.2 (C2-A-196); retain the 0.1 record in host storage if needed |
-| `Ast\AstPatch` | `Carve::diffTree($a, $b)` and `Carve::applyPatch($tree, $patch)`; a bad patch throws `Json\PatchError` |
+| `Ast\AstPatch` | `Carve::diffTree($a, $b)` and `Carve::applyPatch($tree, $patch)`; a bad patch throws `Json\CarvePatchError` |
 | `AstMerge::merge()` | `Carve::mergeTree($base, $ours, $theirs)`: a `Merge\MergeResult` with a merged tree without positions, or typed `MergeConflict`s and no tree (C2-T-063, C2-T-064) |
 | `SourcePatch` | `Carve::createSourcePatch(SourceSnapshot, $target)`, `Carve::applySourcePatch()`, `Carve::formatSourcePatch()`: version 2 patches with SHA-256 fingerprints and UTF-8 byte edits (C2-T-066 to C2-T-069); version 1 patches must be rebuilt |
 | `AstPatch::createReversible()/applyReversible()`, `formatChanges()` | `Carve::createReversibleTreePatch($before, $after)`, `Carve::applyReversibleTreePatch($tree, $patch, $direction)` and `Carve::summarizeTreeChanges($before, $after)`: version 2 patches store both operation lists and SHA-256 endpoint fingerprints (C2-T-070 to C2-T-073); version 1 patches cannot be replayed |
 | `Stamp::read()/needsReview()` | No stamp API in 0.2; store source fingerprint and review state in the host |
-| `Exception\AstDecodeException`, `Exception\AstEnvelope*Exception` | `Json\TreeError` from `Carve::decodeTree()`, with `reason` and a JSON `pointer` |
+| `Exception\AstDecodeException`, `Exception\AstEnvelope*Exception` | `Json\CarveTreeError` from `Carve::decodeTree()`, with a `reason` code and a JSON pointer `path` |
 
 ## Extensions
 
@@ -224,9 +224,9 @@ The 0.2 extension host is provisional (see the [guide](README.md#extensions-prov
 
 | 0.1 | 0.2 |
 |---|---|
-| `ParseException`, `ParseWarning` | parse problems are diagnostics; bad options throw `OptionError`. `Diagnostic::jsonSerialize()` has `code`, `severity`, `channel`, `message` and an optional byte range and path; the 0.1 `category`, `suggestion`, line and column have no counterpart (C2-A-173, C2-A-174) |
-| `RenderLossException` | `RenderError` under `strictLosses` |
-| `ProfileViolationException`, `ProfileViolation` | `render-loss` diagnostics, or `InputError` for a source over the profile limit |
+| `ParseException`, `ParseWarning` | parse problems are diagnostics; bad options throw `CarveOptionError`. `Diagnostic::jsonSerialize()` has `code`, `severity`, `channel`, `message` and an optional byte range and path; the 0.1 `category`, `suggestion`, line and column have no counterpart (C2-A-173, C2-A-174) |
+| `RenderLossException` | `CarveRenderError` under `strictLosses` |
+| `ProfileViolationException`, `ProfileViolation` | `render-loss` diagnostics, or `CarveInputError` for a source over the profile limit |
 | `Profile::minimal()->setMaxLength($n)` and its `LengthException` | gone: `max_length` is fixed in the profile data (C2-H-163), so check the length in the host before calling |
 | catching every engine error | `catch (\MarkupCarve\Carve\CarveException $e)` |
 
@@ -397,7 +397,7 @@ row of the specification's
   reports `include-option-invalid`, does not call the resolver, and `Carve::includeDependencies($tree)` lists
   `data.txt` with `read=false`.
 - **No resolver means a diagnostic and a dependency** (C2-N-003, C2-N-014, C2-N-083). `FileResolver::forRoot()` throws
-  `OptionError: option includes: root must be absolute` for a blank, whitespace-only, `.` or relative root. Without a
+  `CarveOptionError: option includes: root must be absolute` for a blank, whitespace-only, `.` or relative root. Without a
   resolver, 0.1 returned no warnings and no dependencies for `{{ child.crv }}`; 0.2 reports `include-no-resolver`, and
   the dependency list holds `child.crv` with `read=false`.
 - **The byte budget** (C2-N-065, C2-N-062). Under a four-byte budget, 0.1 read a five-byte target, charged five bytes

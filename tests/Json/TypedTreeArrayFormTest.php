@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Json;
 
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\OptionError;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -34,7 +34,7 @@ class TypedTreeArrayFormTest extends TestCase
             }
             try {
                 $engine = Engine::parse($source, $case['options'] ?? []);
-            } catch (OptionError) {
+            } catch (CarveOptionError) {
                 // A render or write option the parse call refuses.
                 continue;
             }

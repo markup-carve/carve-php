@@ -5,7 +5,7 @@ specification; their factories and the extension host are frozen as of 0.2.1. Th
 
 Each factory returns an `Extension\Bundle`. Pass it in the `extensions` option of `parse`, `render`, `format`,
 `write` and `decodeTree`; pass `$bundle->transforms()` to `Carve::renderWithDocumentTransforms()` when the bundle
-has any. `Bundle::merge(...)` combines bundles, and two claims of one name fail with `OptionError` (C2-X-014).
+has any. `Bundle::merge(...)` combines bundles, and two claims of one name fail with `CarveOptionError` (C2-X-014).
 `$bundle->withoutRenderers()` keeps the claims and writes every fallback (C2-X-035).
 
 Every name of the catalog can also be passed as a string in `extensions`. A name with a matcher, as

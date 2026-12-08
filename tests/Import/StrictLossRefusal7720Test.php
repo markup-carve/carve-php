@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\RenderError;
+use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
  * carve#7720 ruling B: under `strictLosses` an HTML or BBCode library import with an unallowed loss refuses with
- * `RenderError` and returns no tree or source (C2-T-006, C2-T-040, C2-M-082, C2-T-079).
+ * `CarveRenderError` and returns no tree or source (C2-T-006, C2-T-040, C2-M-082, C2-T-079).
  */
 final class StrictLossRefusal7720Test extends TestCase
 {
@@ -44,8 +44,8 @@ final class StrictLossRefusal7720Test extends TestCase
     {
         try {
             Carve::importDocument($input, ...Opts::import(['strictLosses' => true] + $options));
-            $this->fail('expected RenderError');
-        } catch (RenderError $error) {
+            $this->fail('expected CarveRenderError');
+        } catch (CarveRenderError $error) {
             $this->assertSame($codes, array_map(static fn ($d): string => $d->code, $error->diagnostics));
             foreach ($error->diagnostics as $diagnostic) {
                 $this->assertSame('error', $diagnostic->severity->value);
@@ -55,7 +55,7 @@ final class StrictLossRefusal7720Test extends TestCase
 
     public function testImportHtmlRefusesToo(): void
     {
-        $this->expectException(RenderError::class);
+        $this->expectException(CarveRenderError::class);
         Carve::importDocument('<p onclick="x()">a</p>', ...Opts::import(['strictLosses' => true]));
     }
 

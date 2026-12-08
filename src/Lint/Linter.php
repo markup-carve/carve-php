@@ -20,6 +20,7 @@ use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Block\PlusEventStore;
 use MarkupCarve\Carve\Block\TypedParse;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
@@ -31,7 +32,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\LayoutResult;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\OptionErrorReason;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\PreparedLint;
 use MarkupCarve\Carve\Writer\HeapPages;
@@ -90,7 +91,7 @@ final class Linter
      * @param \MarkupCarve\Carve\PreparedLint|string $source
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
@@ -103,7 +104,7 @@ final class Linter
         $prepared = null;
         if ($source instanceof PreparedLint) {
             if ($options !== []) {
-                throw new OptionError('option lint: options belong to prepareLint');
+                throw new CarveOptionError('lint', 'options belong to prepareLint', OptionErrorReason::UnreadOption);
             }
             $prepared = $source->parsed;
             $options = self::typedOptions($source->options);

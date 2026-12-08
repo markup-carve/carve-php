@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Export;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\Export\CarveExportError;
 use MarkupCarve\Carve\Export\ExportHost;
 use MarkupCarve\Carve\Export\Exports;
@@ -24,7 +25,6 @@ use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Option\Social;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
-use MarkupCarve\Carve\InputError;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options as EngineOptions;
 use MarkupCarve\Carve\Test\Support\Corpus;
@@ -196,10 +196,13 @@ final class TypedMarkdownExportTest extends TestCase
     {
         $doc = Carve::parse(str_repeat('word ', 2100) . "\n");
 
-        $this->expectException(InputError::class);
-        $this->expectExceptionMessage('the source exceeds the profile byte limit');
-
-        (new TypedExports())->markdown($doc, new Options(profile: RenderProfile::Minimal));
+        try {
+            (new TypedExports())->markdown($doc, new Options(profile: RenderProfile::Minimal));
+            $this->fail('a source past the profile limit was exported');
+        } catch (CarveInputError $error) {
+            $this->assertSame([RenderProfile::Minimal, 10000], [$error->profile, $error->limit]);
+            $this->assertSame('the source exceeds the minimal profile limit of 10000 bytes', $error->getMessage());
+        }
     }
 
     public function testAListTableExtensionTakesTheReadonlyPath(): void

@@ -83,7 +83,11 @@ trait TreeEncodingWalk
     private function checkViewOrigin(Node $node): void
     {
         if (!$this->renderView && isset($node->f['origin'])) {
-            throw new TreeError('render-view origin is not an interchange field', self::originPath($this->root, $node));
+            throw new CarveTreeError(
+                self::originPath($this->root, $node),
+                TreeErrorReason::UnknownField,
+                'render-view origin is not an interchange field',
+            );
         }
     }
 

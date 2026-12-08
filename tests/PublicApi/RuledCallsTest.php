@@ -7,15 +7,16 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\PatchError;
+use MarkupCarve\Carve\Json\CarvePatchError;
+use MarkupCarve\Carve\Json\PatchErrorReason;
 use MarkupCarve\Carve\Json\PatchOp;
 use MarkupCarve\Carve\Json\PatchOperation;
 use MarkupCarve\Carve\Json\PatchValue;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
@@ -67,7 +68,7 @@ final class RuledCallsTest extends TestCase
 
     public function testRefusesATreeWhoseFingerprintDiffers(): void
     {
-        $this->expectException(PatchError::class);
+        $this->expectException(CarvePatchError::class);
         Carve::applyPatch(Carve::parse('a'), [], ...Opts::patch(['fingerprint' => Carve::treeFingerprint(Carve::parse('b'))]));
     }
 
@@ -76,7 +77,7 @@ final class RuledCallsTest extends TestCase
         try {
             Carve::applyPatch(self::bare('a'), Opts::operations([['op' => 'replace', 'path' => '/children/0/type', 'value' => 'nope']]));
             self::fail('accepted');
-        } catch (PatchError $e) {
+        } catch (CarvePatchError $e) {
             self::assertSame('/children/0', $e->path);
         }
     }
@@ -97,7 +98,7 @@ final class RuledCallsTest extends TestCase
             try {
                 Carve::applyPatch($tree, Opts::operations($patch));
                 self::fail('accepted');
-            } catch (PatchError $e) {
+            } catch (CarvePatchError $e) {
                 self::assertSame($pointer, $e->path);
             }
         }
@@ -119,14 +120,15 @@ final class RuledCallsTest extends TestCase
             try {
                 $value();
                 self::fail('accepted');
-            } catch (PatchError $e) {
-                self::assertSame('not a JSON value', $e->reason);
+            } catch (CarvePatchError $e) {
+                self::assertSame(PatchErrorReason::InvalidOperation, $e->reason);
+                self::assertStringEndsWith(': not a JSON value', $e->getMessage());
             }
         }
         try {
             Carve::applyPatch($tree, Opts::operations([['op' => 'add', 'path' => '/children/-']]));
             self::fail('accepted');
-        } catch (PatchError $e) {
+        } catch (CarvePatchError $e) {
             self::assertSame('/0/value', $e->path);
         }
     }
@@ -145,7 +147,7 @@ final class RuledCallsTest extends TestCase
         }
         $copied = Carve::applyPatch($tree, Opts::operations([['op' => 'copy', 'from' => '/children/0', 'path' => '/children/-']]));
         self::assertCount(3, $copied->children ?? []);
-        $this->expectException(PatchError::class);
+        $this->expectException(CarvePatchError::class);
         Carve::applyPatch($tree, Opts::operations([['op' => 'move', 'from' => '/children', 'path' => '/children/0']]));
     }
 
@@ -185,13 +187,13 @@ final class RuledCallsTest extends TestCase
         self::assertSame('A', Carve::headingId('A'));
         self::assertStringContainsString('id="A-2"', Carve::render("= A\n\n= A\n"));
         self::assertNull(Carve::headingId('A', ...Opts::headingId(['headingIds' => 'off'])));
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         Carve::headingId('A', ...Opts::headingId(['headingIds' => 'upper']));
     }
 
     public function testHeadingIdTakesNoOtherOption(): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         Carve::headingId('A', ...Opts::headingId(['softBreak' => 'br']));
     }
 

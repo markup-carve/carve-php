@@ -83,7 +83,7 @@ final class ImportResult implements JsonSerializable
     /**
      * @param string $name
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError ! A lazily read tree the reader refuses: an engine defect.
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError ! A lazily read tree the reader refuses: an engine defect.
      *
      * @return \MarkupCarve\Carve\Ast\Generated\Document|null
      */

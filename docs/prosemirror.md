@@ -69,7 +69,7 @@ assert($written->source === "== Title\n\n*bold*\n" && $written->diagnostics === 
 `convertWithDiagnostics()` takes the same input and options and returns a `WriteResult` with the nearest source and
 writer diagnostics instead of throwing on a writer loss. Its `source` and `diagnostics` fields are shown above.
 
-`toTree()` returns the tree as a `Document`. It throws `TreeError` when a host `mapping` gives a tree the reader
+`toTree()` returns the tree as a `Document`. It throws `CarveTreeError` when a host `mapping` gives a tree the reader
 refuses; `convert()` still writes such a tree with what it cannot spell reported. `toTreeWithOrigins()` returns a
 `ProseMirrorTree` that also says, for each top-level block, which loaded block it came from (`null` for a block the
 editor added), and gives the `pointers` of [Editor positions for findings](#editor-positions-for-findings).

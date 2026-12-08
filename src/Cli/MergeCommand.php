@@ -7,7 +7,7 @@ namespace MarkupCarve\Carve\Cli;
 use JsonSerializable;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Merge\MergeError;
+use MarkupCarve\Carve\Merge\CarveMergeError;
 use MarkupCarve\Carve\Merge\MergeStatus;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 
@@ -69,7 +69,7 @@ final class MergeCommand
             return 0;
         } catch (InputError $e) {
             return $this->fail($err, $e->category, $e->getMessage(), 2);
-        } catch (MergeError $e) {
+        } catch (CarveMergeError $e) {
             return $this->fail($err, 'ast-json-invalid', $e->getMessage(), 2);
         } catch (CarveWriteError $e) {
             return $this->fail($err, 'writer-refused', $e->getMessage(), 1);

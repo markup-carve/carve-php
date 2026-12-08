@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Block\TypedParse;
+use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownCopyRefs;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownTargets;
@@ -26,7 +27,6 @@ use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Include\TypedIncludeFallback;
-use MarkupCarve\Carve\InputError;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
@@ -65,15 +65,16 @@ final class ReadonlyRenderView
     /**
      * The view of Carve source: the typed parse with the render options.
      *
-     * @throws \MarkupCarve\Carve\InputError C2-H-163: a source past the profile's length bound.
+     * @throws \MarkupCarve\Carve\CarveInputError C2-H-163: a source past the profile's length bound.
      *
      * @return string|null The view as JSON, or null for the engine path.
      */
     public function ofSource(string $source, ?TypedOptions $options, ?PhpRender $host): ?string
     {
         $opts = $this->options($options, $host);
-        if ($this->tooLong($source, $opts)) {
-            throw new InputError('the source exceeds the profile byte limit');
+        $max = Profile::maxLength($opts->profile);
+        if ($max !== null && strlen($source) > $max) {
+            throw new CarveInputError($opts->profile, $max);
         }
         $parse = new TypedParse($opts);
         if (!$this->takes($opts) || !$parse->takes($source)) {

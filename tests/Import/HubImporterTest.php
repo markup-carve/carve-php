@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Cli\Command;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -496,8 +496,8 @@ final class HubImporterTest extends TestCase
         foreach ($refused as $options) {
             try {
                 Carve::importDocument('a', ...Opts::import($options));
-                $this->fail('no OptionError for ' . json_encode($options));
-            } catch (OptionError) {
+                $this->fail('no CarveOptionError for ' . json_encode($options));
+            } catch (CarveOptionError) {
                 $this->addToAssertionCount(1);
             }
         }

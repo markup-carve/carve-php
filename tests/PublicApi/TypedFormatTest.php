@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -31,7 +31,7 @@ final class TypedFormatTest extends TestCase
         try {
             Carve::format('Text.', new Options(profile: RenderProfile::Full));
             self::fail('a render option must be refused by format');
-        } catch (OptionError $error) {
+        } catch (CarveOptionError $error) {
             self::assertSame('/profile', $error->path);
         }
     }

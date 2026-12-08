@@ -10,7 +10,7 @@ use MarkupCarve\Carve\Ast\EditorSnapshot;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Spoiler;
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -45,15 +45,15 @@ final class NodeIdentity6806Test extends TestCase
         try {
             Carve::validateTree(Opts::treeInput($tree));
             self::fail('Duplicate identity was accepted.');
-        } catch (TreeError $error) {
-            self::assertSame('/children/1/id', $error->pointer);
+        } catch (CarveTreeError $error) {
+            self::assertSame('/children/1/id', $error->path);
         }
         $tree['children'][1]['id'] = '';
         try {
             Carve::validateTree(Opts::treeInput($tree));
             self::fail('Empty identity was accepted.');
-        } catch (TreeError $error) {
-            self::assertSame('/children/1/id', $error->pointer);
+        } catch (CarveTreeError $error) {
+            self::assertSame('/children/1/id', $error->path);
         }
     }
 
@@ -64,16 +64,16 @@ final class NodeIdentity6806Test extends TestCase
         try {
             Carve::validateTree(Opts::treeInput($tree));
             self::fail('Null identity was accepted.');
-        } catch (TreeError $error) {
-            self::assertSame('/children/0/id', $error->pointer);
+        } catch (CarveTreeError $error) {
+            self::assertSame('/children/0/id', $error->path);
         }
         $tree['children'][0]['id'] = 'same';
         $tree['metadata']['title'] = [['type' => 'text', 'value' => 'Title', 'id' => 'same']];
         try {
             Carve::validateTree(Opts::treeInput($tree));
             self::fail('Metadata duplicate identity was accepted.');
-        } catch (TreeError $error) {
-            self::assertSame('/metadata/title/0/id', $error->pointer);
+        } catch (CarveTreeError $error) {
+            self::assertSame('/metadata/title/0/id', $error->path);
         }
     }
 
@@ -99,8 +99,8 @@ final class NodeIdentity6806Test extends TestCase
         try {
             Carve::validateTree(Opts::treeInput($tree));
             self::fail('Nested metadata duplicate identity was accepted.');
-        } catch (TreeError $error) {
-            self::assertSame('/metadata/fields/topics/value/0/value/detail/value/0/id', $error->pointer);
+        } catch (CarveTreeError $error) {
+            self::assertSame('/metadata/fields/topics/value/0/value/detail/value/0/id', $error->path);
         }
     }
 
@@ -114,8 +114,8 @@ final class NodeIdentity6806Test extends TestCase
         try {
             Carve::validateTree(Opts::treeInput($tree));
             self::fail('Duplicate identity was accepted.');
-        } catch (TreeError $error) {
-            self::assertSame('/metadata/fields/z/value/0/id', $error->pointer);
+        } catch (CarveTreeError $error) {
+            self::assertSame('/metadata/fields/z/value/0/id', $error->path);
         }
     }
 
@@ -127,20 +127,20 @@ final class NodeIdentity6806Test extends TestCase
             try {
                 Carve::validateTree(Opts::treeInput($tree));
                 self::fail('A carve.identity declaration was accepted.');
-            } catch (TreeError $error) {
-                self::assertSame('/extensions', $error->pointer);
+            } catch (CarveTreeError $error) {
+                self::assertSame('/extensions', $error->path);
             }
             $envelope = ['astVersion' => '3.0', 'extensions' => $tree['extensions'], 'document' => self::tree()];
             try {
                 Carve::validateTree(Opts::treeInput($envelope));
                 self::fail('An envelope carve.identity declaration was accepted.');
-            } catch (TreeError $error) {
-                self::assertSame('/extensions', $error->pointer);
+            } catch (CarveTreeError $error) {
+                self::assertSame('/extensions', $error->path);
             }
         }
         $tree = self::tree();
         $tree['children'][0]['data']['carve.identity'] = ['id' => 'p'];
-        $this->expectException(TreeError::class);
+        $this->expectException(CarveTreeError::class);
         Carve::validateTree(Opts::treeInput($tree));
     }
 

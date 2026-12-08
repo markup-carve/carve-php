@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Preservation;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResolver;
 use MarkupCarve\Carve\Include\IncludeResponse;
-use MarkupCarve\Carve\Json\TreeError;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Preservation\CarvePreservationError;
 use MarkupCarve\Carve\Preservation\TableField;
 use MarkupCarve\Carve\Preservation\TableFinding;
@@ -148,7 +148,7 @@ final class TablePreservationTest extends TestCase
     public function testOptionErrorsComeFirst(TableTarget|string $target, array $options): void
     {
         $tree = Carve::parse("| a |\n");
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         Carve::assessTablePreservation($tree, Opts::tableTarget($target), ...Opts::preservation($options));
     }
 
@@ -177,9 +177,9 @@ final class TablePreservationTest extends TestCase
     {
         try {
             Carve::decodeTree($json);
-            $this->fail('no TreeError');
-        } catch (TreeError $error) {
-            $this->assertSame($pointerEnd, substr($error->pointer, -strlen($pointerEnd)));
+            $this->fail('no CarveTreeError');
+        } catch (CarveTreeError $error) {
+            $this->assertSame($pointerEnd, substr($error->path, -strlen($pointerEnd)));
         }
     }
 
@@ -187,7 +187,7 @@ final class TablePreservationTest extends TestCase
     {
         $json = json_decode(Carve::encodeTree(Carve::parse("| a | < |\n| b | c |\n")), true, 512, JSON_THROW_ON_ERROR);
         $json['children'][0]['children'][0]['children'][0]['children'][0]['colspan'] = 3;
-        $this->expectException(TreeError::class);
+        $this->expectException(CarveTreeError::class);
         Carve::decodeTree(json_encode($json, JSON_THROW_ON_ERROR));
     }
 

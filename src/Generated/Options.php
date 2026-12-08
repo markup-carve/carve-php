@@ -27,7 +27,7 @@ use MarkupCarve\Carve\Generated\Option\Social;
 use MarkupCarve\Carve\Generated\Option\StandardRenderer;
 use MarkupCarve\Carve\Generated\Option\SoftBreak;
 use MarkupCarve\Carve\Generated\Option\UrlPolicy;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\CarveOptionError;
 
 /**
  * Named, immutable options from the pinned 0.2 options table (C2-H-137).
@@ -193,7 +193,7 @@ final readonly class Options extends OptionSelection
         $this->normalize = $normalize === OptionDefault::Unset ? false : $normalize;
         $this->strictLosses = $strictLosses === OptionDefault::Unset ? false : $strictLosses;
         if ($this->maxNodes !== null && $this->maxNodes < 0) {
-            throw new OptionError('option maxNodes: not a count');
+            throw new CarveOptionError('maxNodes', 'not a count');
         }
     }
 
@@ -324,7 +324,7 @@ final readonly class Options extends OptionSelection
      *
      * @param list<ExtensionDefinition|ExtensionProvider|Name> $extensions
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return list<ExtensionDefinition>
      */
@@ -340,7 +340,7 @@ final readonly class Options extends OptionSelection
                     $out[] = $entry;
                 } else {
                     // The list type is not checked at run time; the engine would read a string as a catalog name.
-                    throw new OptionError('option extensions: an invalid extension registration', path: '/extensions');
+                    throw new CarveOptionError('extensions', 'an invalid extension registration');
                 }
             }
         }
@@ -353,7 +353,7 @@ final readonly class Options extends OptionSelection
      *
      * @param array<array-key, object|scalar|null> $rules
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array<string, RuleState>
      */
@@ -362,7 +362,7 @@ final readonly class Options extends OptionSelection
         $out = [];
         foreach ($rules as $name => $state) {
             if (!$state instanceof RuleState) {
-                throw new OptionError('option rules: a rule is on or off', path: '/rules');
+                throw new CarveOptionError('rules', 'a rule is on or off');
             }
             $out[(string)$name] = $state;
         }
@@ -373,7 +373,7 @@ final readonly class Options extends OptionSelection
     /**
      * A standard extension by name; with a standard `carve.cite` renderer, citations take the renderer's mode.
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array<ExtensionDefinition|ExtensionProvider>
      */
@@ -386,7 +386,7 @@ final readonly class Options extends OptionSelection
         try {
             return [$name->create()];
         } catch (InvalidArgumentException $e) {
-            throw new OptionError('option extensions: ' . $e->getMessage(), path: '/extensions');
+            throw new CarveOptionError('extensions', $e->getMessage());
         }
     }
 }

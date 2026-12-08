@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve;
 
 use RuntimeException;
 
-final class RenderError extends RuntimeException implements CarveException
+final class CarveRenderError extends RuntimeException implements CarveException
 {
     /**
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics

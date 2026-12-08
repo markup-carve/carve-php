@@ -8,7 +8,8 @@ use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Import\ReferenceForms;
 use MarkupCarve\Carve\Json\TreeEquality;
-use MarkupCarve\Carve\Layout\LayoutError;
+use MarkupCarve\Carve\Layout\CarveLayoutError;
+use MarkupCarve\Carve\Layout\LayoutErrorReason;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use MarkupCarve\Carve\Writer\Writer;
 
@@ -124,7 +125,7 @@ final class SourcePlanner
     }
 
     /**
-     * @throws \MarkupCarve\Carve\Layout\LayoutError
+     * @throws \MarkupCarve\Carve\Layout\CarveLayoutError
      *
      * @return array{int, int} The line island of a top-level block.
      */
@@ -133,7 +134,7 @@ final class SourcePlanner
         $path = '/children/' . $index;
         $entry = $this->ranges[$path] ?? null;
         if ($entry === null) {
-            throw new LayoutError('has no source range', $path);
+            throw new CarveLayoutError($path, LayoutErrorReason::TreeMismatch, 'has no source range');
         }
 
         return $this->lineIsland($entry[0], $entry[1]);

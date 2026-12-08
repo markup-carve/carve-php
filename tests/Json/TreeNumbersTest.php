@@ -7,8 +7,9 @@ namespace MarkupCarve\Carve\Test\Json;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\Json\TreeNumbers;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Node;
@@ -97,9 +98,10 @@ final class TreeNumbersTest extends TestCase
     {
         try {
             TreeReader::read($json);
-        } catch (TreeError $e) {
-            $this->assertSame('number', $e->reason);
-            $this->assertSame($path, $e->pointer);
+        } catch (CarveTreeError $e) {
+            $this->assertSame(TreeErrorReason::JsonNumber, $e->reason);
+            $this->assertStringStartsWith('number at ', $e->getMessage());
+            $this->assertSame($path, $e->path);
 
             return;
         }
@@ -108,7 +110,7 @@ final class TreeNumbersTest extends TestCase
 
     public function testCheckRefusesToo(): void
     {
-        $this->expectException(TreeError::class);
+        $this->expectException(CarveTreeError::class);
         TreeReader::check(
             '{"type":"document","astVersion":"3.0","children":[],"metadata":{"fields":{"n":{"kind":"number","value":9007199254740993}}}}',
         );
@@ -136,7 +138,7 @@ final class TreeNumbersTest extends TestCase
             'children' => [],
             'metadata' => ['fields' => ['n' => ['kind' => 'number', 'value' => 9007199254740993]]],
         ];
-        $this->expectException(TreeError::class);
+        $this->expectException(CarveTreeError::class);
         Carve::render(Opts::doc($tree));
     }
 
@@ -194,8 +196,8 @@ final class TreeNumbersTest extends TestCase
         if ($path !== null) {
             try {
                 Carve::decodeTree($json);
-            } catch (TreeError $e) {
-                $this->assertSame($path, $e->pointer);
+            } catch (CarveTreeError $e) {
+                $this->assertSame($path, $e->path);
 
                 return;
             }

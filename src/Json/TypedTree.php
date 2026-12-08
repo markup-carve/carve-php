@@ -109,13 +109,13 @@ final class TypedTree
     /**
      * The readonly form of an engine tree; positions take their lines and columns from the source.
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     public static function fromInternal(Node $root, ?string $source): Document
     {
         $node = (new self())->node((new TreeEncoder())->encode($root, $source));
         if (!$node instanceof Document) {
-            throw new TreeError('tree root is not a document', '');
+            throw new CarveTreeError('', TreeErrorReason::NotATree, 'tree root is not a document');
         }
 
         return $node;
@@ -124,13 +124,13 @@ final class TypedTree
     /**
      * The readonly form of a decoded AST JSON document.
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     public static function document(stdClass $value): Document
     {
         $node = (new self(true))->node($value);
         if (!$node instanceof Document) {
-            throw new TreeError('tree root is not a document', '');
+            throw new CarveTreeError('', TreeErrorReason::NotATree, 'tree root is not a document');
         }
 
         return $node;
@@ -140,13 +140,13 @@ final class TypedTree
      * The readonly form of an engine tree without positions, built child first: each engine child is released once
      * its readonly node exists, so a large tree is never held twice in full. The engine tree loses its children.
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     public static function consumeInternal(Node $root): Document
     {
         $node = (new self())->engineNode($root);
         if (!$node instanceof Document) {
-            throw new TreeError('tree root is not a document', '');
+            throw new CarveTreeError('', TreeErrorReason::NotATree, 'tree root is not a document');
         }
 
         return $node;
@@ -159,13 +159,13 @@ final class TypedTree
      *
      * @param array<array-key, DecodedValue> $tree
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     public static function consumeArray(array &$tree): Document
     {
         $node = (new self(true, true))->taken($tree);
         if (!$node instanceof Document) {
-            throw new TreeError('tree root is not a document', '');
+            throw new CarveTreeError('', TreeErrorReason::NotATree, 'tree root is not a document');
         }
 
         return $node;
@@ -299,8 +299,8 @@ final class TypedTree
                     continue;
                 }
                 $this->takeItems($field);
-            } catch (TreeError $e) {
-                throw new TreeError($e->reason, '/' . $key . $e->pointer);
+            } catch (CarveTreeError $e) {
+                throw new CarveTreeError('/' . $key . $e->path, $e->reason, '', $e);
             }
             $value[$key] = $field;
         }
@@ -337,8 +337,8 @@ final class TypedTree
                     continue;
                 }
                 $this->takeItems($item);
-            } catch (TreeError $e) {
-                throw new TreeError($e->reason, '/' . $key . $e->pointer);
+            } catch (CarveTreeError $e) {
+                throw new CarveTreeError('/' . $key . $e->path, $e->reason, '', $e);
             }
             $items[$key] = $item;
         }
@@ -357,13 +357,13 @@ final class TypedTree
     /**
      * @param \stdClass|array<array-key, mixed> $value A decoded JSON object, or the engine encoder's array form of one.
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private function node(stdClass|array $value): TypedNode
     {
         $type = is_array($value) ? $value['type'] ?? null : $value->type ?? null;
         if (!is_string($type)) {
-            throw new TreeError('node without a type', '');
+            throw new CarveTreeError('', TreeErrorReason::InvalidValue, 'node without a type');
         }
         $class = self::$classes[$type] ??= $this->nodeClass($type);
         $node = $this->construct($class, $value);
@@ -373,7 +373,7 @@ final class TypedTree
     }
 
     /**
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      *
      * @return class-string
      */
@@ -383,7 +383,7 @@ final class TypedTree
         $name = in_array($name, ['List', 'Include'], true) ? $name . 'Node' : $name;
         $class = 'MarkupCarve\\Carve\\Ast\\Generated\\' . $name;
         if (!class_exists($class)) {
-            throw new TreeError('unknown node type ' . $type, '');
+            throw new CarveTreeError('', TreeErrorReason::UnknownNodeType, 'unknown node type ' . $type);
         }
 
         return $class;
@@ -427,7 +427,7 @@ final class TypedTree
      * @param class-string $class
      * @param array<array-key, DecodedValue> $value
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private function constructChecked(string $class, array $value): object
     {
@@ -435,7 +435,7 @@ final class TypedTree
             + ['type' => true, 'kind' => true];
         foreach ($value as $key => $_) {
             if (!isset($fields[$key])) {
-                throw new TreeError('schema', '/' . $key);
+                throw new CarveTreeError('/' . $key, TreeErrorReason::UnknownField);
             }
         }
         $args = [];
@@ -445,17 +445,17 @@ final class TypedTree
             }
             try {
                 $args[$name] = $this->decode($types, $value[$name], $class);
-            } catch (TreeError $e) {
-                throw new TreeError($e->reason, '/' . $name . $e->pointer);
+            } catch (CarveTreeError $e) {
+                throw new CarveTreeError('/' . $name . $e->path, $e->reason, '', $e);
             } catch (TypeError|ValueError|InvalidArgumentException $e) {
-                throw new TreeError('schema', '/' . $name, $e);
+                throw new CarveTreeError('/' . $name, TreeErrorReason::InvalidValue, $e->getMessage(), $e);
             }
         }
         try {
             return new $class(...$args);
         } catch (TypeError|ValueError|InvalidArgumentException $e) {
             // The schema refuses what the constructor refuses: a wrong type, a value out of its set, a missing field.
-            throw new TreeError('schema', '', $e);
+            throw new CarveTreeError('', TreeErrorReason::InvalidValue, $e->getMessage(), $e);
         }
     }
 
@@ -604,7 +604,7 @@ final class TypedTree
      * @param \stdClass|array<array-key, mixed> $value
      * @param class-string $owner
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      *
      * @return object|array<string, mixed>
      */
@@ -621,7 +621,7 @@ final class TypedTree
             }
         }
 
-        throw new TreeError('unexpected object in ' . $owner, '');
+        throw new CarveTreeError('', TreeErrorReason::InvalidValue, 'unexpected object in ' . $owner);
     }
 
     /**
@@ -709,7 +709,7 @@ final class TypedTree
      * @param \stdClass|array<array-key, mixed> $value
      * @param class-string $owner
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private function decodeClass(string $class, stdClass|array $value, string $owner): object
     {
@@ -721,7 +721,7 @@ final class TypedTree
             $kind = is_array($value) ? $value['kind'] ?? null : $value->kind ?? null;
             $variant = is_string($kind) ? $class . str_replace(' ', '', ucwords(str_replace(['_', '-'], ' ', $kind))) : '';
             if (!class_exists($variant)) {
-                throw new TreeError('unknown variant of ' . $class . ' in ' . $owner, '');
+                throw new CarveTreeError('', TreeErrorReason::InvalidValue, 'unknown variant of ' . $class . ' in ' . $owner);
             }
             $class = $variant;
         }

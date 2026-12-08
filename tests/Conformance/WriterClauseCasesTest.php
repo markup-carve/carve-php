@@ -6,10 +6,10 @@ namespace MarkupCarve\Carve\Test\Conformance;
 
 use BackedEnum;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutDecoder;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\CarveWriteError;
@@ -150,7 +150,7 @@ final class WriterClauseCasesTest extends TestCase
      */
     private static function refusalMismatches(array $refusal, Throwable $error): array
     {
-        $classes = ['CarveOptionError' => OptionError::class, 'CarveWriteError' => CarveWriteError::class];
+        $classes = ['CarveOptionError' => CarveOptionError::class, 'CarveWriteError' => CarveWriteError::class];
         $class = $classes[$refusal['error']] ?? null;
         if ($class === null) {
             return ['refusal ' . $refusal['error'] . ' has no runner mapping'];
@@ -158,7 +158,7 @@ final class WriterClauseCasesTest extends TestCase
         if (!$error instanceof $class) {
             return ['refusal: expected ' . $refusal['error'] . ', got ' . $error::class . ': ' . $error->getMessage()];
         }
-        if (isset($refusal['path']) && (!$error instanceof OptionError || $error->path !== $refusal['path'])) {
+        if (isset($refusal['path']) && (!$error instanceof CarveOptionError || $error->path !== $refusal['path'])) {
             return ['refusal path: expected ' . $refusal['path'] . ', got ' . json_encode($error->path ?? null)];
         }
 

@@ -164,7 +164,7 @@ final class TreeReader
      * @param string $json
      * @param array<string, mixed> $options
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      *
      * @return \stdClass The checked document object, envelope declarations lifted into it.
      */
@@ -173,7 +173,12 @@ final class TreeReader
         try {
             $value = json_decode($json, false, self::JSON_DEPTH, JSON_THROW_ON_ERROR);
         } catch (JsonException $e) {
-            throw new TreeError($e->getCode() === JSON_ERROR_DEPTH ? 'depth' : 'schema', '', $e);
+            throw new CarveTreeError(
+                '',
+                $e->getCode() === JSON_ERROR_DEPTH ? TreeErrorReason::TooDeep : TreeErrorReason::JsonSyntax,
+                $e->getMessage(),
+                $e,
+            );
         }
         TreeNumbers::check($json);
 
@@ -234,22 +239,22 @@ final class TreeReader
     /**
      * Locate the document node after its schema has been checked.
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      *
      * @return array{\stdClass, \stdClass|null}
      */
     private static function checkedDocument(mixed $decoded): array
     {
         if (!$decoded instanceof stdClass) {
-            throw new TreeError('schema', '');
+            throw new CarveTreeError('', TreeErrorReason::NotATree, 'not a tree');
         }
         $envelope = isset($decoded->document);
         $root = $envelope ? $decoded->document : $decoded;
         if (!$root instanceof stdClass) {
-            throw new TreeError('schema', '');
+            throw new CarveTreeError('/document', TreeErrorReason::NotATree, 'the envelope holds no document');
         }
         if ($envelope && $decoded->astVersion !== $root->astVersion) {
-            throw new TreeError('envelope-version', '/document/astVersion');
+            throw new CarveTreeError('/document/astVersion', TreeErrorReason::InvalidEnvelope, 'envelope-version');
         }
 
         return [$root, $envelope ? $decoded : null];
@@ -263,7 +268,15 @@ final class TreeReader
         }
         $validator = new SchemaValidator($schema);
         if (!$validator->valid($decoded, $schema)) {
-            throw new TreeError('schema', self::schemaPointer($validator->errors[0] ?? '$'));
+            $first = $validator->errors[0] ?? '$';
+            if (!$decoded instanceof stdClass) {
+                throw new CarveTreeError(self::schemaPointer($first), TreeErrorReason::NotATree, $first);
+            }
+            $failure = new SchemaFailure($decoded, $schema);
+            $error = $failure->error($first);
+            $pointer = self::schemaPointer($error);
+
+            throw new CarveTreeError($pointer, $failure->reason($pointer, $error), $error);
         }
     }
 
@@ -331,7 +344,11 @@ final class TreeReader
                     $name === 'carve.identity'
                     || ($name === 'carve.range' && $entry->version === '1' && ($entry->required || $entry->slots !== []))
                 ) {
-                    throw new TreeError('extension-declaration', ($envelope === null ? '' : $prefix) . '/extensions');
+                    throw new CarveTreeError(
+                        ($envelope === null ? '' : $prefix) . '/extensions',
+                        TreeErrorReason::InvalidExtension,
+                        'extension-declaration',
+                    );
                 }
             }
         }
@@ -343,7 +360,7 @@ final class TreeReader
             $path = dirname(__DIR__, 2) . '/spec/data/ast-schema.json';
             $schema = json_decode((string)file_get_contents($path), false, 512, JSON_THROW_ON_ERROR);
             if (!$schema instanceof stdClass) {
-                throw new TreeError('schema', '');
+                throw new CarveTreeError('', TreeErrorReason::InvalidValue, 'the AST schema is no object');
             }
             self::$schema = $schema;
         }
@@ -366,7 +383,7 @@ final class TreeReader
      * @param \stdClass|null $envelope
      * @param array<string, mixed> $options
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      *
      * @return array<string, \stdClass>
      */
@@ -381,17 +398,17 @@ final class TreeReader
             foreach ($holder->extensions ?? [] as $i => $item) {
                 $path = ($place === 'root' ? ($envelope === null ? '' : '/document') : '') . '/extensions/' . $i;
                 if (isset($seen[$item->name])) {
-                    throw new TreeError('duplicate-extension-declaration', $path . '/name');
+                    throw new CarveTreeError($path . '/name', TreeErrorReason::InvalidExtension, 'duplicate-extension-declaration');
                 }
                 $seen[$item->name] = true;
                 if (isset($all[$item->name]) && !self::sameDeclaration($all[$item->name], $item)) {
-                    throw new TreeError('extension-declaration', $path);
+                    throw new CarveTreeError($path, TreeErrorReason::InvalidExtension, 'extension-declaration');
                 }
                 $all[$item->name] = $item;
                 $implementations = $options['extensions'] ?? [];
                 $implemented = is_array($implementations) ? ($implementations[$item->name] ?? null) : null;
                 if ($item->required && $implemented !== $item->version) {
-                    throw new TreeError('required-extension', $path);
+                    throw new CarveTreeError($path, TreeErrorReason::UnknownRequiredExtension, 'required-extension');
                 }
             }
         }
@@ -405,7 +422,7 @@ final class TreeReader
      * @param string $prefix
      * @param bool $standardTabs
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      *
      * @return bool Whether a node carries an `id`.
      */
@@ -440,7 +457,7 @@ final class TreeReader
                     $unqualified++;
                 }
                 if ($qualified > 32 || $unqualified > 32) {
-                    throw new TreeError('extension-depth', $path);
+                    throw new CarveTreeError($path, TreeErrorReason::TooDeep, 'extension-depth');
                 }
             } else {
                 $unqualified = 0;
@@ -452,7 +469,7 @@ final class TreeReader
                 $blocks += isset(self::CONTAINERS[$type]) ? 1 : 0;
             }
             if ($blocks > Tables::BLOCK_DEPTH || $inlines > Tables::INLINE_DEPTH) {
-                throw new TreeError('depth', $path);
+                throw new CarveTreeError($path, TreeErrorReason::TooDeep, 'depth');
             }
             if ($type === 'include') {
                 // C2-A-171: the children of an expanded include start again at level 0.
@@ -472,7 +489,7 @@ final class TreeReader
      * @param string $path
      * @param int $resourceReferences
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private static function checkBounds(stdClass $node, string $path, int &$resourceReferences): void
     {
@@ -482,7 +499,7 @@ final class TreeReader
         if (isset($node->resourceIds)) {
             $resourceReferences += count($node->resourceIds);
             if ($resourceReferences > 4096) {
-                throw new TreeError('more than 4096 resource references', $path);
+                throw new CarveTreeError($path, TreeErrorReason::ReaderCheck, 'more than 4096 resource references');
             }
         }
         $payloadBytes = 0;
@@ -492,7 +509,7 @@ final class TreeReader
                 ? strlen($payload)
                 : strlen((string)json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
             if ($payloadBytes > 8388608) {
-                throw new TreeError('extension-payload-bytes', $path . '/payload');
+                throw new CarveTreeError($path . '/payload', TreeErrorReason::InvalidExtension, 'extension-payload-bytes');
             }
         }
     }
@@ -503,7 +520,7 @@ final class TreeReader
      * @param \stdClass $fields
      * @param string $path
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private static function checkMetadata(stdClass $fields, string $path): void
     {
@@ -517,7 +534,7 @@ final class TreeReader
                 continue;
             }
             if ($depth > 64) {
-                throw new TreeError('metadata-depth', $valuePath);
+                throw new CarveTreeError($valuePath, TreeErrorReason::TooDeep, 'metadata-depth');
             }
             if ($value->kind === 'list') {
                 foreach ($value->value as $i => $child) {
@@ -557,7 +574,7 @@ final class TreeReader
      * @param string $path
      * @param array<int, true> $acceptedTabs
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private static function checkStandardTabs(stdClass $node, string $path, array &$acceptedTabs): void
     {
@@ -571,12 +588,12 @@ final class TreeReader
                     !$tab instanceof stdClass || ($tab->type ?? null) !== 'block_extension'
                     || ($tab->name ?? null) !== 'carve.tab' || !isset($tab->slots->body)
                 ) {
-                    throw new TreeError('standard-tabs', $tabPath);
+                    throw new CarveTreeError($tabPath, TreeErrorReason::InvalidExtension, 'standard-tabs');
                 }
                 $acceptedTabs[spl_object_id($tab)] = true;
             }
         } elseif (($node->name ?? null) === 'carve.tab' && !isset($acceptedTabs[spl_object_id($node)])) {
-            throw new TreeError('standard-tabs', $path);
+            throw new CarveTreeError($path, TreeErrorReason::InvalidExtension, 'standard-tabs');
         }
     }
 
@@ -585,13 +602,13 @@ final class TreeReader
      * @param string $path
      * @param array<true> $seen
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private static function checkAnnotationIds(stdClass $node, string $path, array &$seen): void
     {
         foreach ($node->data->{'carve.annotation'}->ids ?? [] as $id) {
             if (isset($seen[$id])) {
-                throw new TreeError('annotation-id', $path . '/data/carve.annotation');
+                throw new CarveTreeError($path . '/data/carve.annotation', TreeErrorReason::InvalidAnnotations, 'annotation-id');
             }
             $seen[$id] = true;
         }
@@ -604,13 +621,13 @@ final class TreeReader
      * @param array<string, \stdClass> $declared
      * @param string $prefix
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private static function checkNodeIds(stdClass $root, array $declared, string $prefix): void
     {
         $slots = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/data/node-slots.json'), true, 512, JSON_THROW_ON_ERROR);
         if (!is_array($slots) || !is_array($slots['nodes'] ?? null)) {
-            throw new TreeError('identity-slots', '');
+            throw new CarveTreeError('', TreeErrorReason::ReaderCheck, 'identity-slots');
         }
         $seen = [];
         $pending = [[$root, $prefix]];
@@ -619,7 +636,7 @@ final class TreeReader
             $id = $node->id ?? null;
             if (is_string($id)) {
                 if (isset($seen[$id])) {
-                    throw new TreeError('identity-duplicate', $path . '/id');
+                    throw new CarveTreeError($path . '/id', TreeErrorReason::ReaderCheck, 'identity-duplicate');
                 }
                 $seen[$id] = true;
             }
@@ -717,7 +734,7 @@ final class TreeReader
      * @param string $path
      * @param array<string, \stdClass> $declared
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private static function checkNode(stdClass $node, string $path, array $declared): void
     {
@@ -728,14 +745,14 @@ final class TreeReader
                 $key = 'semantic:' . $key;
             }
             if (isset($seen[$key])) {
-                throw new TreeError('duplicate-attribute-key', $path . '/attrs/keyValues/' . $i . '/0');
+                throw new CarveTreeError($path . '/attrs/keyValues/' . $i . '/0', TreeErrorReason::ReaderCheck, 'duplicate-attribute-key');
             }
             $seen[$key] = true;
         }
         foreach (get_object_vars($node->data ?? new stdClass()) as $key => $value) {
             $keyPath = $path . '/data/' . self::escape($key);
             if (!isset($declared[$key])) {
-                throw new TreeError('data-undeclared', $keyPath);
+                throw new CarveTreeError($keyPath, TreeErrorReason::ReaderCheck, 'data-undeclared');
             }
             self::opaque($value, $keyPath, 'data-holds-node');
         }
@@ -750,7 +767,7 @@ final class TreeReader
      * @param string $path
      * @param array<string, \stdClass> $declared
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private static function typeChecks(stdClass $node, string $path, array $declared): void
     {
@@ -763,7 +780,7 @@ final class TreeReader
             (new TableSpanCheck())->check($node, $path);
         } elseif ($type === 'autolink' && isset($node->text) && $node->text === ($node->href ?? null)) {
             // C2-A-058: a default has one encoding.
-            throw new TreeError('autolink-default-text', $path . '/text');
+            throw new CarveTreeError($path . '/text', TreeErrorReason::ReaderCheck, 'autolink-default-text');
         } elseif ($type === 'smart_punctuation') {
             self::smartPunctuation($node, $path);
         } elseif ($type === 'table_cell') {
@@ -783,15 +800,15 @@ final class TreeReader
      * @param \stdClass $node
      * @param string $path
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private static function snippetDefinition(stdClass $node, string $path): void
     {
         if (isset($node->attrs) && $node->attrs instanceof stdClass && property_exists($node->attrs, 'id')) {
-            throw new TreeError('snippet-definition-id', $path . '/attrs/id');
+            throw new CarveTreeError($path . '/attrs/id', TreeErrorReason::ReaderCheck, 'snippet-definition-id');
         }
         if (isset($node->children) && $node->children === []) {
-            throw new TreeError('snippet-definition-empty', $path . '/children');
+            throw new CarveTreeError($path . '/children', TreeErrorReason::ReaderCheck, 'snippet-definition-empty');
         }
     }
 
@@ -839,14 +856,14 @@ final class TreeReader
      * @param string $path
      * @param bool $blocks
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private static function useModes(array $list, string $path, bool $blocks): void
     {
         foreach ($list as $i => $child) {
             $mode = $child instanceof stdClass && ($child->type ?? null) === 'snippet_use' ? $child->mode ?? null : false;
             if ($mode !== false && $mode !== ($blocks ? 'block' : 'inline')) {
-                throw new TreeError('snippet-use-mode-mismatch', $path . '/' . $i . '/mode');
+                throw new CarveTreeError($path . '/' . $i . '/mode', TreeErrorReason::ReaderCheck, 'snippet-use-mode-mismatch');
             }
         }
     }
@@ -857,16 +874,16 @@ final class TreeReader
      * @param \stdClass $node
      * @param string $path
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private static function smartPunctuation(stdClass $node, string $path): void
     {
         $kind = $node->kind ?? '';
         if (isset($node->glyph) && $node->glyph !== self::glyphOf($kind)) {
-            throw new TreeError('smart-punctuation-glyph', $path . '/glyph');
+            throw new CarveTreeError($path . '/glyph', TreeErrorReason::ReaderCheck, 'smart-punctuation-glyph');
         }
         if (is_string($kind) && isset($node->source) && $node->source !== (Tables::SMART_SOURCES[$kind] ?? null)) {
-            throw new TreeError('smart-punctuation-source', $path . '/source');
+            throw new CarveTreeError($path . '/source', TreeErrorReason::ReaderCheck, 'smart-punctuation-source');
         }
     }
 
@@ -877,20 +894,20 @@ final class TreeReader
      * @param \stdClass $node
      * @param string $path
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private static function cellChildren(stdClass $node, string $path): void
     {
         $children = is_array($node->children ?? null) ? $node->children : [];
         if ($children === [] && !isset($node->span)) {
-            throw new TreeError('table-cell-children', $path . '/children');
+            throw new CarveTreeError($path . '/children', TreeErrorReason::ReaderCheck, 'table-cell-children');
         }
         if (count($children) === 1) {
             return;
         }
         foreach ($children as $i => $child) {
             if ($child instanceof stdClass && ($child->type ?? null) === 'cell_paragraph') {
-                throw new TreeError('table-cell-children', $path . '/children/' . $i);
+                throw new CarveTreeError($path . '/children/' . $i, TreeErrorReason::ReaderCheck, 'table-cell-children');
             }
         }
     }
@@ -901,7 +918,7 @@ final class TreeReader
      * @param \stdClass $node
      * @param string $path
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private static function groupOrder(stdClass $node, string $path): void
     {
@@ -910,7 +927,7 @@ final class TreeReader
         foreach ($node->children ?? [] as $i => $child) {
             $r = $rank[$child->type ?? ''] ?? 3;
             if ($r < $last || ($r === $last && $r !== 1 && $r !== 3)) {
-                throw new TreeError('table-group-order', $path . '/children/' . $i);
+                throw new CarveTreeError($path . '/children/' . $i, TreeErrorReason::ReaderCheck, 'table-group-order');
             }
             $last = $r;
         }
@@ -948,7 +965,7 @@ final class TreeReader
                 continue;
             }
             if (preg_match('/^([0-9]+)-([0-9]+)$/', $range, $m) && (int)$m[1] > (int)$m[2]) {
-                throw new TreeError('include-range', $path . '/options/' . $key);
+                throw new CarveTreeError($path . '/options/' . $key, TreeErrorReason::ReaderCheck, 'include-range');
             }
         }
     }
@@ -958,7 +975,7 @@ final class TreeReader
      * @param string $path
      * @param array<string, \stdClass> $declared
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private static function extension(stdClass $node, string $path, array $declared): void
     {
@@ -967,7 +984,11 @@ final class TreeReader
             // C2-A-124: an unqualified inline extension carries `name`, `children` and the common fields only.
             foreach (get_object_vars($node) as $field => $value) {
                 if (!isset(self::UNQUALIFIED_FIELDS[$field])) {
-                    throw new TreeError('unqualified-extension-field', $path . '/' . self::escape($field));
+                    throw new CarveTreeError(
+                        $path . '/' . self::escape($field),
+                        TreeErrorReason::InvalidExtension,
+                        'unqualified-extension-field',
+                    );
                 }
             }
 
@@ -977,11 +998,11 @@ final class TreeReader
             self::sourceName($node->source, $path . '/source/name');
         }
         if (!isset($declared[$name]) || $declared[$name]->version !== $node->version) {
-            throw new TreeError('extension-declaration', $path . '/name');
+            throw new CarveTreeError($path . '/name', TreeErrorReason::InvalidExtension, 'extension-declaration');
         }
         foreach (get_object_vars($node->slots ?? new stdClass()) as $slot => $value) {
             if (!in_array($slot, $declared[$name]->slots, true)) {
-                throw new TreeError('extension-slot', $path . '/slots/' . self::escape($slot));
+                throw new CarveTreeError($path . '/slots/' . self::escape($slot), TreeErrorReason::InvalidExtension, 'extension-slot');
             }
         }
     }
@@ -992,7 +1013,7 @@ final class TreeReader
      * @param \stdClass $source
      * @param string $path
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private static function sourceName(stdClass $source, string $path): void
     {
@@ -1009,7 +1030,7 @@ final class TreeReader
             default => true,
         };
         if (!$claimed) {
-            throw new TreeError('extension-source-name', $path);
+            throw new CarveTreeError($path, TreeErrorReason::InvalidExtension, 'extension-source-name');
         }
     }
 
@@ -1025,7 +1046,7 @@ final class TreeReader
             [$value, $path] = array_pop($stack);
             if ($value instanceof stdClass) {
                 if (isset($value->type) && is_string($value->type) && (new SemanticTree())->isNode($value->type)) {
-                    throw new TreeError($reason, $path);
+                    throw new CarveTreeError($path, TreeErrorReason::ReaderCheck, $reason);
                 }
                 $value = get_object_vars($value);
             }

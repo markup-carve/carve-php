@@ -7,7 +7,7 @@ namespace MarkupCarve\Carve\Test\Json;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Import\HtmlImporter;
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedTree;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -83,8 +83,8 @@ final class TypedTreeConsumeArrayTest extends TestCase
             'children' => [['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'x', 'bogus' => 1]]]],
         ];
 
-        $this->expectException(TreeError::class);
-        $this->expectExceptionMessage('schema at /children/0/children/0/bogus');
+        $this->expectException(CarveTreeError::class);
+        $this->expectExceptionMessage('unknown-field at /children/0/children/0/bogus');
         TypedTree::consumeArray($tree);
     }
 
@@ -96,8 +96,8 @@ final class TypedTreeConsumeArrayTest extends TestCase
             'children' => [['type' => 'paragraph', 'attrs' => ['id' => 'x', 'bogus' => 'y'], 'children' => []]],
         ];
 
-        $this->expectException(TreeError::class);
-        $this->expectExceptionMessage('schema at /children/0/attrs/bogus');
+        $this->expectException(CarveTreeError::class);
+        $this->expectExceptionMessage('unknown-field at /children/0/attrs/bogus');
         TypedTree::consumeArray($tree);
     }
 
@@ -109,8 +109,8 @@ final class TypedTreeConsumeArrayTest extends TestCase
             'children' => [['type' => 'paragraph', 'role' => 'nonsense', 'children' => []]],
         ];
 
-        $this->expectException(TreeError::class);
-        $this->expectExceptionMessage('schema at /children/0/role');
+        $this->expectException(CarveTreeError::class);
+        $this->expectExceptionMessage('invalid-value at /children/0/role');
         TypedTree::consumeArray($tree);
     }
 
@@ -122,7 +122,7 @@ final class TypedTreeConsumeArrayTest extends TestCase
             return $children;
         };
 
-        $this->expectException(TreeError::class);
+        $this->expectException(CarveTreeError::class);
         $this->expectExceptionMessage('schema at /children/0/bogus');
         HtmlImporter::import('<p>x</p>', finish: $finish);
     }
@@ -135,7 +135,7 @@ final class TypedTreeConsumeArrayTest extends TestCase
             return $children;
         };
 
-        $this->expectException(TreeError::class);
+        $this->expectException(CarveTreeError::class);
         $this->expectExceptionMessage('duplicate-attribute-key at /children/0/attrs/keyValues/1/0');
         HtmlImporter::import('<p>x</p>', finish: $finish);
     }

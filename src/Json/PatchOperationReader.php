@@ -41,7 +41,7 @@ final class PatchOperationReader
         try {
             return (new JsonValue())->decode($json);
         } catch (JsonException) {
-            throw new PatchError('', 'not JSON');
+            throw new CarvePatchError('', PatchErrorReason::InvalidPatch, 'not JSON');
         }
     }
 }

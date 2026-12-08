@@ -6,12 +6,13 @@ namespace MarkupCarve\Carve\Generated;
 
 use Closure;
 use LogicException;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Option\Platform;
 use MarkupCarve\Carve\Generated\Option\RuleState;
+use MarkupCarve\Carve\OptionErrorReason;
 use MarkupCarve\Carve\Options as LegacyOptions;
-use MarkupCarve\Carve\OptionError;
 
 /**
  * The engine forms of one public `Options`: the validated engine options, per-stage checks and the array forms the
@@ -41,9 +42,9 @@ final readonly class OptionsConverter
     }
 
     /**
-     * The existing validator keeps OptionError text and paths.
+     * The existing validator keeps CarveOptionError text and paths.
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     public function validate(): void
     {
@@ -51,13 +52,13 @@ final readonly class OptionsConverter
     }
 
     /**
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     public function toInternal(): LegacyOptions
     {
         $options = $this->options();
         if ($options->maxNodes !== null) {
-            throw new OptionError('option maxNodes: HTML only');
+            throw new CarveOptionError('maxNodes', 'HTML only', OptionErrorReason::UnreadOption);
         }
 
         return LegacyOptions::from($this->legacyArray($options));
@@ -68,7 +69,7 @@ final readonly class OptionsConverter
      *
      * @param list<string> $stages
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     public function toInternalFor(array $stages): LegacyOptions
     {
@@ -82,7 +83,7 @@ final readonly class OptionsConverter
      *
      * @param list<string> $stages
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     public function assertFor(array $stages): void
     {
@@ -93,7 +94,7 @@ final readonly class OptionsConverter
             }
             $reads = Tables::OPTIONS[$name]['readBy'];
             if (array_intersect((array)$reads, $stages) === []) {
-                throw new OptionError('option ' . $name . ' is not read by this call', path: '/' . $name);
+                throw new CarveOptionError($name, 'not read by this call', OptionErrorReason::UnreadOption);
             }
         }
     }
@@ -109,7 +110,7 @@ final readonly class OptionsConverter
     /**
      * The HTML importer consumes maxNodes before validating ordinary options.
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array{adapter: string, rawHtml: bool, labels: array<string, string>, listTable: bool,
      *     strictLosses: bool, allowLosses: list<string>, maxLosses: int, maxNodes?: int}
@@ -137,7 +138,7 @@ final readonly class OptionsConverter
     /**
      * The normative and PHP-only import switches together.
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array<string, bool|int|string|list<string>|array<string, string>>
      */
@@ -149,7 +150,7 @@ final readonly class OptionsConverter
     /**
      * The formatter's options until its service takes typed options; none for no options.
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array{alignTables?: bool, normalize?: bool, extensions?: list<ExtensionDefinition>}
      */

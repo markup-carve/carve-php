@@ -6,10 +6,11 @@ namespace MarkupCarve\Carve\Test\ReversiblePatch;
 
 use Closure;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\PatchOp;
-use MarkupCarve\Carve\Json\TreeError;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\ReversiblePatch\CarveReversiblePatchError;
 use MarkupCarve\Carve\ReversiblePatch\PatchDirection;
 use MarkupCarve\Carve\ReversiblePatch\ReversiblePatchReason;
@@ -210,8 +211,8 @@ final class ReversibleTreePatchTest extends TestCase
         try {
             Carve::applyReversibleTreePatch($before, $patch, PatchDirection::Forward);
             $this->fail('replayed without the declaration');
-        } catch (TreeError $error) {
-            $this->assertSame('/extensions/0', $error->pointer);
+        } catch (CarveTreeError $error) {
+            $this->assertSame('/extensions/0', $error->path);
         }
     }
 
@@ -354,7 +355,7 @@ final class ReversibleTreePatchTest extends TestCase
     {
         $tree = Carve::parse("a\n");
         $patch = Carve::createReversibleTreePatch($tree, $tree);
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         Carve::applyReversibleTreePatch($tree, $patch, Opts::direction('backward'));
     }
 
@@ -366,8 +367,8 @@ final class ReversibleTreePatchTest extends TestCase
         try {
             Carve::decodeTree('{"type":"document","astVersion":"3.0","children":[{"type":"text","value":""}]}');
             $this->fail('an invalid tree was accepted');
-        } catch (TreeError $error) {
-            $this->assertNotSame('', $error->reason);
+        } catch (CarveTreeError $error) {
+            $this->assertSame([TreeErrorReason::MisplacedNode, '/children/0'], [$error->reason, $error->path]);
         }
     }
 

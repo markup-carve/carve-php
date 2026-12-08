@@ -7,9 +7,9 @@ namespace MarkupCarve\Carve\Test\Json;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\PatchError;
-use MarkupCarve\Carve\Json\TreeError;
-use MarkupCarve\Carve\Layout\LayoutError;
+use MarkupCarve\Carve\Json\CarvePatchError;
+use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Layout\CarveLayoutError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -84,7 +84,7 @@ final class ReadonlyTreeReadTest extends TestCase
     {
         $tree = Carve::decodeTree('{"type":"document","astVersion":"3.0","children":[]}');
 
-        $this->expectException(PatchError::class);
+        $this->expectException(CarvePatchError::class);
         $this->expectExceptionMessage('the result is no tree');
         Carve::applyPatch($tree, Opts::operations([['op' => 'add', 'path' => '/children/-', 'value' => ['type' => 'nonsense']]]));
     }
@@ -104,7 +104,7 @@ final class ReadonlyTreeReadTest extends TestCase
 
     public function testValidateTreeOfJsonRefusesWhatDecodeTreeRefuses(): void
     {
-        $this->expectException(TreeError::class);
+        $this->expectException(CarveTreeError::class);
         Carve::validateTree('{"type":"document","astVersion":"4.0","children":[]}');
     }
 
@@ -126,7 +126,7 @@ final class ReadonlyTreeReadTest extends TestCase
         $this->assertCount(2, Carve::validateLayout((string)json_encode($record), $tree)->nodes);
 
         $record['nodes'] = array_reverse($record['nodes']);
-        $this->expectException(LayoutError::class);
+        $this->expectException(CarveLayoutError::class);
         Carve::validateLayout((string)json_encode($record), $tree);
     }
 }

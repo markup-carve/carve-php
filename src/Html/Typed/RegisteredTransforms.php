@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
@@ -12,7 +13,6 @@ use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Json\TypedSources;
-use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Carve\RenderResult;
 
 /**
@@ -40,7 +40,7 @@ final class RegisteredTransforms
     /**
      * Under `strictLosses` a render loss refuses the render, as `render()` does without transforms.
      *
-     * @throws \MarkupCarve\Carve\RenderError
+     * @throws \MarkupCarve\Carve\CarveRenderError
      */
     public function html(Document|string $input, ?TypedOptions $options, ?PhpRender $host): string
     {
@@ -51,7 +51,7 @@ final class RegisteredTransforms
             && $options !== null
             && (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])->strictLosses
         ) {
-            throw new RenderError($lost);
+            throw new CarveRenderError($lost);
         }
 
         return $result->html;

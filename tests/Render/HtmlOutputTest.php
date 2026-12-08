@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Html\HtmlRenderer;
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options;
@@ -492,7 +492,7 @@ final class HtmlOutputTest extends RenderTestCase
                 ['type' => 'table_foot', 'children' => [['type' => 'table_row', 'children' => []]]],
             ],
         ];
-        $this->expectException(TreeError::class);
+        $this->expectException(CarveTreeError::class);
         TreeReader::read(json_encode(self::doc($table), JSON_THROW_ON_ERROR));
     }
 

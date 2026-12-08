@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Lint\Linter;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Held;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -101,7 +101,7 @@ final class LintRulesTest extends TestCase
     #[DataProvider('badOptions')]
     public function testC2W109InvalidOptionsAreRefused(array $options): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         Carve::lint('<', Opts::of($options));
     }
 

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\ListTable;
 use MarkupCarve\Carve\Json\TreeEquality;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -69,7 +69,7 @@ final class ListTableImportTest extends TestCase
 
     public function testHtmlOnly(): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         $this->expectExceptionMessage('listTable');
         Carve::importDocument('a', ...Opts::import(['from' => 'markdown', 'listTable' => true]));
     }

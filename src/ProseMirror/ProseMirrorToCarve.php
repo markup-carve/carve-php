@@ -10,7 +10,7 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Writer\Writer;
@@ -253,7 +253,7 @@ final class ProseMirrorToCarve
     {
         try {
             $document = TypedTree::fromEncoded($tree);
-        } catch (TreeError|TypeError|InvalidArgumentException|ValueError) {
+        } catch (CarveTreeError|TypeError|InvalidArgumentException|ValueError) {
             return null;
         }
 

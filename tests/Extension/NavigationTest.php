@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Extension;
 
 use Closure;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\CrossReference;
 use MarkupCarve\Carve\Extension\DocumentTransform;
@@ -15,7 +16,6 @@ use MarkupCarve\Carve\Extension\Navigation;
 use MarkupCarve\Carve\Extension\TocListType;
 use MarkupCarve\Carve\Extension\TocPosition;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -182,7 +182,7 @@ final class NavigationTest extends TestCase
         $result = Carve::renderWithDiagnostics('a', ...Opts::render(['extensions' => [$failing]]));
         $this->assertSame('<p>a</p>', $result->html);
         $this->assertSame(['extension-transform-failed'], $result->codes());
-        $this->expectException(RenderError::class);
+        $this->expectException(CarveRenderError::class);
         Carve::render('a', ...Opts::render(['extensions' => [$failing], 'strictLosses' => true]));
     }
 

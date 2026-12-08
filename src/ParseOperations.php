@@ -387,7 +387,7 @@ trait ParseOperations
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      * @param \MarkupCarve\Carve\Options $opts
      *
-     * @throws \MarkupCarve\Carve\RenderError
+     * @throws \MarkupCarve\Carve\CarveRenderError
      *
      * @return string
      */
@@ -400,7 +400,7 @@ trait ParseOperations
             static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss,
         ));
         if ($lost !== [] && $opts->strictLosses) {
-            throw new RenderError($lost);
+            throw new CarveRenderError($lost);
         }
 
         return $result->html;
@@ -466,7 +466,7 @@ trait ParseOperations
         $beforeIds = null;
         foreach ($transforms as $transform) {
             if (!$transform instanceof DocumentTransform) {
-                throw new OptionError('document transform: invalid registration');
+                throw new CarveOptionError('documentTransforms', 'invalid registration');
             }
             $candidate = Extensions::copy($view);
             try {
@@ -573,7 +573,7 @@ trait ParseOperations
     {
         $max = Profile::maxLength($opts->profile);
         if ($max !== null && strlen($source) > $max) {
-            throw new InputError('the source exceeds the profile byte limit');
+            throw new CarveInputError($opts->profile, $max);
         }
     }
 

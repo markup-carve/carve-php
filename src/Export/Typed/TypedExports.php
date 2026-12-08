@@ -5,15 +5,16 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\CarveInputError;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Export\Text as Sgr;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
-use MarkupCarve\Carve\InputError;
 use MarkupCarve\Carve\Json\TypedSources;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\OptionErrorReason;
 use MarkupCarve\Carve\Options;
 
 /**
@@ -50,8 +51,8 @@ final class TypedExports
      * The plain-text or ANSI export with its losses, or null for a tree without a parse or a cross-reference to a
      * caption the readonly target text does not read.
      *
-     * @throws \MarkupCarve\Carve\OptionError An option the export does not read (C2-H-209).
-     * @throws \MarkupCarve\Carve\InputError A source longer than the profile admits (C2-H-163).
+     * @throws \MarkupCarve\Carve\CarveOptionError An option the export does not read (C2-H-209).
+     * @throws \MarkupCarve\Carve\CarveInputError A source longer than the profile admits (C2-H-163).
      * @throws \MarkupCarve\Carve\Export\CarveExportError Under `strictLosses` when the export lost something.
      */
     public function text(Document $tree, ?TypedOptions $options, TypedTextTarget $target, bool $colors = true): ?ExportResult
@@ -59,10 +60,14 @@ final class TypedExports
         $selected = (new OptionsConverter($options))->toSelectedArray();
         foreach (array_keys($selected) as $name) {
             if ($name === 'headingShift') {
-                throw new OptionError('option headingShift: not read by the ' . $target->value . ' export', path: '/headingShift');
+                throw new CarveOptionError(
+                    'headingShift',
+                    'not read by the ' . $target->value . ' export',
+                    OptionErrorReason::UnreadOption,
+                );
             }
             if (!in_array($name, self::TEXT_OPTIONS, true)) {
-                throw new OptionError('unknown option ' . $name);
+                throw new CarveOptionError($name, 'unknown option', OptionErrorReason::UnknownOption);
             }
         }
         $origin = TypedSources::origin($tree);
@@ -101,13 +106,13 @@ final class TypedExports
     /**
      * C2-H-163: a parse's source longer than the profile admits is refused.
      *
-     * @throws \MarkupCarve\Carve\InputError
+     * @throws \MarkupCarve\Carve\CarveInputError
      */
     private function checkLength(?string $source, Options $o): void
     {
         $max = Profile::maxLength($o->profile);
         if ($source !== null && $max !== null && strlen($source) > $max) {
-            throw new InputError('the source exceeds the profile byte limit');
+            throw new CarveInputError($o->profile, $max);
         }
     }
 

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -76,14 +76,14 @@ final class MarkdownDialectFlags7193Test extends TestCase
                 try {
                     Carve::importDocument('x', ...Opts::import(['from' => $from, $name => true]));
                     self::fail($name . ' was accepted for ' . $from);
-                } catch (OptionError $error) {
+                } catch (CarveOptionError $error) {
                     self::assertSame('option ' . $name . ': Markdown or GFM only', $error->getMessage());
                 }
             }
             try {
                 Carve::importDocument('x', ...Opts::import(['from' => 'gfm', $name => 1]));
                 self::fail($name . ' accepted an integer');
-            } catch (OptionError $error) {
+            } catch (CarveOptionError $error) {
                 self::assertSame('option ' . $name . ': not a boolean', $error->getMessage());
             }
         }

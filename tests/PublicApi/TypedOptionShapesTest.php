@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\Details;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Name;
@@ -17,7 +18,6 @@ use MarkupCarve\Carve\Generated\Option\SocialKind;
 use MarkupCarve\Carve\Generated\Option\SocialRequest;
 use MarkupCarve\Carve\Generated\Option\SocialResolver;
 use MarkupCarve\Carve\Generated\Options;
-use MarkupCarve\Carve\OptionError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -47,7 +47,7 @@ final class TypedOptionShapesTest extends TestCase
 
     public function testAStringExtensionIsRefused(): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         /** @phpstan-ignore argument.type */
         new Options(extensions: ['carve.details']);
     }
@@ -67,7 +67,7 @@ final class TypedOptionShapesTest extends TestCase
             /** @phpstan-ignore argument.type */
             new Options(rules: ['platform-mention-token' => $state]);
             self::fail('a rule state other than RuleState must be refused');
-        } catch (OptionError $error) {
+        } catch (CarveOptionError $error) {
             self::assertSame('/rules', $error->path);
         }
         $rules = (new Options(rules: ['platform-mention-token' => RuleState::Off]))->rules;
@@ -94,7 +94,7 @@ final class TypedOptionShapesTest extends TestCase
 
     public function testAClosureCodeBlockRendererThatReturnsNoTextIsAnOptionError(): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         Carve::render("```\nx\n```\n", new Options(codeBlockRenderer: static fn (): int => 1));
     }
 

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Include;
 
 use Closure;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\CarveOptionError;
 
 final class FileResolver
 {
@@ -50,18 +50,18 @@ final class FileResolver
     /**
      * The same resolver in the array form the engine's array options read.
      *
-     * @throws \MarkupCarve\Carve\OptionError For a relative or unavailable root.
+     * @throws \MarkupCarve\Carve\CarveOptionError For a relative or unavailable root.
      *
      * @return \Closure(array<string, string|int|array<string, string|int|bool|array<int, string>>>): array<string, string>
      */
     public static function closure(string $root, bool $allowAbsolute = true): Closure
     {
         if (!str_starts_with($root, '/')) {
-            throw new OptionError('option includes: root must be absolute');
+            throw new CarveOptionError('includes', 'root must be absolute');
         }
         $canonicalRoot = realpath($root);
         if ($canonicalRoot === false || !is_dir($canonicalRoot)) {
-            throw new OptionError('option includes: root is unavailable');
+            throw new CarveOptionError('includes', 'root is unavailable');
         }
 
         return static function (array $request) use ($canonicalRoot, $allowAbsolute): array {

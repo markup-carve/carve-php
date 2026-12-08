@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Conformance;
 
 use BackedEnum;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HtmlParser;
 use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Import\ImportLimitError;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\ImportTree;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -143,7 +143,7 @@ final class ImportClauseCasesTest extends TestCase
     private static function refusalMismatches(array $refusal, Throwable $error): array
     {
         $classes = [
-            'CarveOptionError' => OptionError::class,
+            'CarveOptionError' => CarveOptionError::class,
             'ImportInputError' => ImportInputError::class,
             'ImportLimitError' => ImportLimitError::class,
         ];
@@ -154,7 +154,7 @@ final class ImportClauseCasesTest extends TestCase
         if (!$error instanceof $class) {
             return ['refusal: expected ' . $refusal['error'] . ', got ' . $error::class . ': ' . $error->getMessage()];
         }
-        if (isset($refusal['path']) && (!$error instanceof OptionError || $error->path !== $refusal['path'])) {
+        if (isset($refusal['path']) && (!$error instanceof CarveOptionError || $error->path !== $refusal['path'])) {
             return ['refusal path: expected ' . $refusal['path'] . ', got ' . json_encode($error->path ?? null)];
         }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Preservation;
 
 use Closure;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\ExportOptionNames;
 use MarkupCarve\Carve\Export\Exports;
@@ -12,7 +13,6 @@ use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 
 /**
@@ -48,23 +48,23 @@ final class TablePreservation
      * @param \MarkupCarve\Carve\Preservation\TableTarget|string $target
      * @param array<string, DecodedValue> $options
      *
-     * @throws \MarkupCarve\Carve\OptionError Before the tree is read.
+     * @throws \MarkupCarve\Carve\CarveOptionError Before the tree is read.
      */
     public function __construct(TableTarget|string $target, array $options)
     {
         $resolved = $target instanceof TableTarget ? $target : TableTarget::tryFrom($target);
         if ($resolved === null) {
-            throw new OptionError('option target: unsupported table target', path: '/target');
+            throw new CarveOptionError('target', 'unsupported table target');
         }
         $this->target = $resolved;
         $max = $options['maxDiagnostics'] ?? self::DEFAULT_MAX;
         if (!is_int($max) || $max < 0) {
-            throw new OptionError('option maxDiagnostics: not a count', path: '/maxDiagnostics');
+            throw new CarveOptionError('maxDiagnostics', 'not a count');
         }
         $this->max = $max;
         $strict = $options['strictPreservation'] ?? false;
         if (!is_bool($strict)) {
-            throw new OptionError('option strictPreservation: not a boolean', path: '/strictPreservation');
+            throw new CarveOptionError('strictPreservation', 'not a boolean');
         }
         $this->strict = $strict;
         unset($options['maxDiagnostics'], $options['strictPreservation']);
@@ -141,13 +141,13 @@ final class TablePreservation
      * @param \MarkupCarve\Carve\Preservation\TableTarget $target
      * @param array<string, DecodedValue> $options
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     private function exportSettings(TableTarget $target, array $options): Options
     {
         if ($target === TableTarget::Ansi && array_key_exists('useColors', $options)) {
             if (!is_bool($options['useColors'])) {
-                throw new OptionError('option useColors: not a boolean', path: '/useColors');
+                throw new CarveOptionError('useColors', 'not a boolean');
             }
             unset($options['useColors']);
         }

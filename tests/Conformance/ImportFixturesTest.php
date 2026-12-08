@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Conformance;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HtmlParser;
 use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Import\ImportLimitError;
-use MarkupCarve\Carve\OptionError;
-use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -196,15 +196,16 @@ final class ImportFixturesTest extends TestCase
      */
     private function refusalMismatches(array $expected, Throwable $error): array
     {
+        // The fixtures name a budget refusal `import-input-invalid`, as the command line reports it (C2-M-114).
         $classes = [
-            'import-input-invalid' => ImportInputError::class,
-            'import-limit' => ImportLimitError::class,
-            'option-invalid' => OptionError::class,
-            'render-loss' => RenderError::class,
+            'import-input-invalid' => [ImportInputError::class, ImportLimitError::class],
+            'import-limit' => [ImportLimitError::class],
+            'option-invalid' => [CarveOptionError::class],
+            'render-loss' => [CarveRenderError::class],
         ];
-        $class = $classes[$expected['refusal'] ?? ''] ?? null;
-        if ($class !== null && $error instanceof $class) {
-            return $error instanceof RenderError && isset($expected['losses'])
+        $matches = array_filter($classes[$expected['refusal'] ?? ''] ?? [], static fn (string $class): bool => $error instanceof $class);
+        if ($matches !== []) {
+            return $error instanceof CarveRenderError && isset($expected['losses'])
                 ? $this->lossMismatches($expected, $error->diagnostics)
                 : [];
         }

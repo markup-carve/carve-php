@@ -26,7 +26,7 @@ final class TreeNumbers
      *
      * @param string $json
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      *
      * @return void
      */
@@ -38,7 +38,7 @@ final class TreeNumbers
         }
         foreach ($matches[0] as [$token, $offset]) {
             if (!self::keeps($token)) {
-                throw new TreeError('number', self::pathOf($json, $offset));
+                throw new CarveTreeError(self::pathOf($json, $offset), TreeErrorReason::JsonNumber, 'number');
             }
         }
     }

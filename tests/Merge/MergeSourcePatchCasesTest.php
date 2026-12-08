@@ -9,9 +9,9 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Merge\MergeStatus;
+use MarkupCarve\Carve\SourcePatch\CarveSourcePatchError;
 use MarkupCarve\Carve\SourcePatch\SourceEdit;
 use MarkupCarve\Carve\SourcePatch\SourcePatch;
-use MarkupCarve\Carve\SourcePatch\SourcePatchError;
 use MarkupCarve\Carve\SourcePatch\SourcePatchStatus;
 use MarkupCarve\Carve\SourcePatch\SourceSnapshot;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -170,7 +170,7 @@ final class MergeSourcePatchCasesTest extends TestCase
             try {
                 Carve::applySourcePatch($input, $patch);
                 $this->fail('expected refusal');
-            } catch (SourcePatchError $e) {
+            } catch (CarveSourcePatchError $e) {
                 $this->assertSame($case['expectedError']['path'], $e->path);
             }
 

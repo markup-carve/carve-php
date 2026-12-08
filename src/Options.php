@@ -24,7 +24,7 @@ use MarkupCarve\Carve\Json\TypedNodeMap;
 
 /**
  * Validated options of options.json (C2-H-137). Every option of the table is accepted, also the ones
- * that only the formatter or the linter read; an unknown name or a bad value throws OptionError.
+ * that only the formatter or the linter read; an unknown name or a bad value throws CarveOptionError.
  *
  * @internal
  */
@@ -206,7 +206,7 @@ final class Options
      * @param array<string, mixed> $options
      * @param array<string>|null $stages
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return self
      */
@@ -222,13 +222,15 @@ final class Options
                 $reads = in_array($name, ['xhtml', 'stripAuthoredStyle'], true)
                     ? ['render'] : self::optionReads((string)$name);
                 if ($stages !== null && $reads !== null && array_intersect((array)$reads, $stages) === []) {
-                    throw new OptionError('option ' . $name . ' is not read by this call');
+                    throw new CarveOptionError($name, 'not read by this call', OptionErrorReason::UnreadOption);
                 }
                 self::assign($o, (string)$name, $value);
-            } catch (OptionError $error) {
-                $pointer = '/' . str_replace(['~', '/'], ['~0', '~1'], (string)$name);
+            } catch (CarveOptionError $error) {
+                if ($error->option === (string)$name) {
+                    throw $error;
+                }
 
-                throw new OptionError($error->getMessage(), previous: $error, path: $pointer);
+                throw new CarveOptionError((string)$name, $error->getMessage(), $error->reason, previous: $error);
             }
         }
         // Choose the channel after all options are read, independent of map order.
@@ -264,7 +266,7 @@ final class Options
     {
         if ($name === 'xhtml' || $name === 'stripAuthoredStyle') {
             if (!is_bool($value)) {
-                throw new OptionError('option ' . $name . ': not a boolean');
+                throw new CarveOptionError($name, 'not a boolean');
             }
             $o->{$name} = $value;
 
@@ -298,7 +300,7 @@ final class Options
      * @param string $name
      * @param mixed $value
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return void
      */
@@ -306,11 +308,11 @@ final class Options
     {
         $spec = self::optionSpec($name);
         if ($spec === null) {
-            throw new OptionError('unknown option ' . $name);
+            throw new CarveOptionError($name, 'unknown option', OptionErrorReason::UnknownOption);
         }
         if ($spec['type'] === 'boolean') {
             if (!is_bool($value)) {
-                throw new OptionError('option ' . $name . ': not a boolean');
+                throw new CarveOptionError($name, 'not a boolean');
             }
             $this->setBoolean($name, $value);
 
@@ -318,7 +320,7 @@ final class Options
         }
         if ($spec['type'] === 'enum') {
             if (!is_string($value) || !in_array($value, (array)$spec['values'], true)) {
-                throw new OptionError('option ' . $name . ': bad value');
+                throw new CarveOptionError($name, 'bad value');
             }
             $this->setEnum($name, $value);
 
@@ -376,11 +378,12 @@ final class Options
     private function setIdPrefix(mixed $value): void
     {
         if (!is_string($value)) {
-            throw new OptionError('option idPrefix: not a string');
+            throw new CarveOptionError('idPrefix', 'not a string');
         }
         if (preg_match('/[^A-Za-z0-9._~-]/', $value) === 1) {
-            throw new OptionError(
-                'option idPrefix: contains a character outside ASCII letters, digits, hyphens, underscores, dots and tildes',
+            throw new CarveOptionError(
+                'idPrefix',
+                'contains a character outside ASCII letters, digits, hyphens, underscores, dots and tildes',
             );
         }
         $this->idPrefix = $value;
@@ -428,19 +431,19 @@ final class Options
      * @param string $name
      * @param mixed $value
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array<string, string>
      */
     private static function stringMap(string $name, mixed $value): array
     {
         if (!is_array($value) || ($value !== [] && array_is_list($value))) {
-            throw new OptionError('option ' . $name . ': not a map');
+            throw new CarveOptionError($name, 'not a map');
         }
         $out = [];
         foreach ($value as $k => $v) {
             if (!is_string($v)) {
-                throw new OptionError('option ' . $name . ': not a map of strings');
+                throw new CarveOptionError($name, 'not a map of strings');
             }
             $out[(string)$k] = $v;
         }
@@ -451,18 +454,18 @@ final class Options
     /**
      * @param mixed $value
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return void
      */
     private static function rules(mixed $value): void
     {
         if (!is_array($value)) {
-            throw new OptionError('option rules: not a map');
+            throw new CarveOptionError('rules', 'not a map');
         }
         foreach ($value as $v) {
             if (!is_bool($v) && (!is_string($v) || RuleState::tryFrom($v) === null)) {
-                throw new OptionError('option rules: a rule is on or off');
+                throw new CarveOptionError('rules', 'a rule is on or off');
             }
         }
     }
@@ -472,19 +475,19 @@ final class Options
      *
      * @param mixed $value
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return void
      */
     private function setAllowLosses(mixed $value): void
     {
         if (!is_array($value) || !array_is_list($value)) {
-            throw new OptionError('option allowLosses: not a list');
+            throw new CarveOptionError('allowLosses', 'not a list');
         }
         $this->allowLosses = [];
         foreach ($value as $code) {
             if (!is_string($code) || (Tables::DIAGNOSTICS[$code][1] ?? null) !== Channel::RenderLoss->value) {
-                throw new OptionError('option allowLosses: ' . json_encode($code) . ' is no render-loss code');
+                throw new CarveOptionError('allowLosses', json_encode($code) . ' is no render-loss code');
             }
             $this->allowLosses[$code] = true;
         }
@@ -495,14 +498,14 @@ final class Options
      *
      * @param mixed $value
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return void
      */
     private function setMaxLosses(mixed $value): void
     {
         if (!is_int($value) || $value < 0) {
-            throw new OptionError('option maxLosses: not a count');
+            throw new CarveOptionError('maxLosses', 'not a count');
         }
         $this->maxLosses = $value;
     }
@@ -513,18 +516,18 @@ final class Options
      * @param string $name
      * @param mixed $value
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return int
      */
     private static function count(string $name, mixed $value): int
     {
         if (!is_int($value) || $value < 0) {
-            throw new OptionError('option ' . $name . ': not a count');
+            throw new CarveOptionError($name, 'not a count');
         }
         $maximum = Tables::COUNT_MAXIMA[$name] ?? null;
         if ($maximum !== null && $value > $maximum) {
-            throw new OptionError('option ' . $name . ': above its maximum ' . $maximum);
+            throw new CarveOptionError($name, 'above its maximum ' . $maximum);
         }
 
         return $value;
@@ -533,14 +536,14 @@ final class Options
     /**
      * @param mixed $value
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return void
      */
     private function setCodeBlockRenderer(mixed $value): void
     {
         if ($value !== null && !$value instanceof Closure) {
-            throw new OptionError('option codeBlockRenderer: not a function');
+            throw new CarveOptionError('codeBlockRenderer', 'not a function');
         }
         $this->typedCodeBlockRenderer = $value;
         // D3: the callback takes readonly nodes; the engine renderer hands it the readonly form of its code block.
@@ -554,17 +557,17 @@ final class Options
     /**
      * @param mixed $value
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     private function setRenderers(mixed $value): void
     {
         if (!is_array($value) || ($value !== [] && array_is_list($value))) {
-            throw new OptionError('option renderers: not a map');
+            throw new CarveOptionError('renderers', 'not a map');
         }
         $validated = [];
         foreach ($value as $name => $renderer) {
             if (!is_string($name)) {
-                throw new OptionError('option renderers: invalid renderer name');
+                throw new CarveOptionError('renderers', 'invalid renderer name');
             }
             if ($renderer instanceof Closure) {
                 $validated[$name] = new ClosureRenderer($renderer);
@@ -589,7 +592,7 @@ final class Options
                 || !is_string($renderer['standard'][$option[0]])
                 || (!isset($option[2]) && !in_array($renderer['standard'][$option[0]], $option[1], true))
             ) {
-                throw new OptionError('option renderers: invalid renderer ' . (string)$name);
+                throw new CarveOptionError('renderers', 'invalid renderer ' . (string)$name);
             }
             $setting = $renderer['standard'][$option[0]];
             $validated[$name] = $option[0] === 'mode' ? new StandardRenderer(mode: $setting) : new StandardRenderer(locale: $setting);
@@ -626,22 +629,22 @@ final class Options
      *
      * @param mixed $value
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return void
      */
     private function setUrlPolicy(mixed $value): void
     {
         if (!is_array($value) || ($value !== [] && array_is_list($value))) {
-            throw new OptionError('option urlPolicy: not an object');
+            throw new CarveOptionError('urlPolicy', 'not an object');
         }
         foreach (array_keys($value) as $key) {
             if ($key !== 'deny' && $key !== 'allow') {
-                throw new OptionError('option urlPolicy: unknown field ' . $key);
+                throw new CarveOptionError('urlPolicy', 'unknown field ' . $key);
             }
         }
         if (isset($value['deny'], $value['allow'])) {
-            throw new OptionError('option urlPolicy: both a deny list and an allow list');
+            throw new CarveOptionError('urlPolicy', 'both a deny list and an allow list');
         }
         $this->allowList = isset($value['allow']);
         $list = $value['allow'] ?? $value['deny'] ?? null;
@@ -649,12 +652,12 @@ final class Options
             $list = Tables::OPTIONS['urlPolicy']['default']['deny'];
         }
         if (!is_array($list) || !array_is_list($list)) {
-            throw new OptionError('option urlPolicy: not a list of strings');
+            throw new CarveOptionError('urlPolicy', 'not a list of strings');
         }
         $this->schemes = [];
         foreach ($list as $scheme) {
             if (!is_string($scheme)) {
-                throw new OptionError('option urlPolicy: not a list of strings');
+                throw new CarveOptionError('urlPolicy', 'not a list of strings');
             }
             $this->schemes[strtolower($scheme)] = true;
         }
@@ -676,7 +679,7 @@ final class Options
      *
      * @param mixed $value
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return void
      */
@@ -686,17 +689,17 @@ final class Options
             return;
         }
         if (!is_array($value) || ($value !== [] && array_is_list($value))) {
-            throw new OptionError('option social: not an object');
+            throw new CarveOptionError('social', 'not an object');
         }
         foreach ($value as $key => $v) {
             if ($key === 'mentionUrl' || $key === 'tagUrl') {
                 if (!is_string($v)) {
-                    throw new OptionError('option social: ' . $key . ' is not a string');
+                    throw new CarveOptionError('social', $key . ' is not a string');
                 }
                 if (preg_match_all('/\{[A-Za-z0-9_]+\}/', $v, $matches) > 0) {
                     foreach ($matches[0] as $placeholder) {
                         if ($placeholder !== '{name}') {
-                            throw new OptionError('option social: unsupported placeholder ' . $placeholder);
+                            throw new CarveOptionError('social', 'unsupported placeholder ' . $placeholder);
                         }
                     }
                 }
@@ -712,14 +715,14 @@ final class Options
             }
             if ($key === 'resolveMention' || $key === 'resolveTag') {
                 if (!$v instanceof Closure) {
-                    throw new OptionError('option social: ' . $key . ' is not a function');
+                    throw new CarveOptionError('social', $key . ' is not a function');
                 }
                 $key === 'resolveMention' ? $this->resolveMention = $v : $this->resolveTag = $v;
 
                 continue;
             }
 
-            throw new OptionError('option social: unknown field ' . $key);
+            throw new CarveOptionError('social', 'unknown field ' . $key);
         }
     }
 
@@ -727,7 +730,7 @@ final class Options
      * The semantic keys (C2-X-066) a definition carries for the host: lowercase names, each once, the core three among
      * them.
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
 
     /**
@@ -773,26 +776,26 @@ final class Options
                 preg_match('/^[a-z]+$/', $key) !== 1 || isset($names[$key])
                 || ($target !== null && preg_match('/^[a-z-]+$/', $target) !== 1)
             ) {
-                throw new OptionError('option extensions: invalid semantic keys');
+                throw new CarveOptionError('extensions', 'invalid semantic keys');
             }
             $names[$key] = true;
         }
         if (!isset($names['abbr'], $names['time'], $names['kbd'])) {
-            throw new OptionError('option extensions: invalid semantic keys');
+            throw new CarveOptionError('extensions', 'invalid semantic keys');
         }
     }
 
     /**
      * @param mixed $value
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return void
      */
     private function setExtensions(mixed $value): void
     {
         if (!is_array($value) || !array_is_list($value)) {
-            throw new OptionError('option extensions: not a list');
+            throw new CarveOptionError('extensions', 'not a list');
         }
         $expanded = [];
         $fromCatalog = [];
@@ -802,7 +805,7 @@ final class Options
             if (is_string($item)) {
                 $standard = Standard::definitions($item);
                 if ($standard === null) {
-                    throw new OptionError('option extensions: an invalid extension registration');
+                    throw new CarveOptionError('extensions', 'an invalid extension registration');
                 }
                 // A catalog name enables its definitions once, so `carve.tabs` and `carve.tab` may both be listed.
                 foreach ($standard as $definition) {
@@ -819,10 +822,10 @@ final class Options
         $claims = [];
         foreach ($expanded as $item) {
             if (!$item instanceof ExtensionDefinition) {
-                throw new OptionError('option extensions: an invalid extension registration');
+                throw new CarveOptionError('extensions', 'an invalid extension registration');
             }
             if (isset($names[$item->name])) {
-                throw new OptionError('option extensions: duplicate name ' . $item->name);
+                throw new CarveOptionError('extensions', 'duplicate name ' . $item->name);
             }
             $names[$item->name] = true;
             self::checkHostFields($item);
@@ -835,7 +838,7 @@ final class Options
             // C2-X-014: two enabled matchers cannot claim one core node.
             $claim = $item->matcher === null ? null : $item->matcher->form->value . ':' . $item->matcher->name;
             if ($claim !== null && isset($claims[$claim])) {
-                throw new OptionError('option extensions: duplicate claim ' . $claim);
+                throw new CarveOptionError('extensions', 'duplicate claim ' . $claim);
             }
             $claims[(string)$claim] = true;
         }
@@ -845,7 +848,7 @@ final class Options
     /**
      * @param mixed $value
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return void
      */
@@ -853,11 +856,11 @@ final class Options
     {
         $allowed = Tables::OPTIONS['platforms']['values'];
         if (!is_array($value) || !array_is_list($value)) {
-            throw new OptionError('option platforms: not a list');
+            throw new CarveOptionError('platforms', 'not a list');
         }
         foreach ($value as $item) {
             if (!in_array($item, (array)$allowed, true)) {
-                throw new OptionError('option platforms: unknown platform');
+                throw new CarveOptionError('platforms', 'unknown platform');
             }
         }
     }
@@ -865,7 +868,7 @@ final class Options
     /**
      * @param mixed $value
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return void
      */
@@ -880,7 +883,7 @@ final class Options
             return;
         }
         if (!is_array($value) || !($value['resolver'] ?? null) instanceof Closure) {
-            throw new OptionError('option includes: invalid resolver');
+            throw new CarveOptionError('includes', 'invalid resolver');
         }
         $this->includeResolver = $value['resolver'];
         foreach ($value as $key => $item) {
@@ -896,7 +899,7 @@ final class Options
                 continue;
             }
 
-            throw new OptionError('option includes: invalid field ' . $key);
+            throw new CarveOptionError('includes', 'invalid field ' . $key);
         }
     }
 

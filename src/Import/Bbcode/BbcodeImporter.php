@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Bbcode;
 
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HubImporter;
 use MarkupCarve\Carve\Import\ImportInputError;
+use MarkupCarve\Carve\Import\ImportInputReason;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Import\ReferenceForms;
 use MarkupCarve\Carve\Merge\JsonValue;
-use MarkupCarve\Carve\OptionError;
 use stdClass;
 
 /**
@@ -75,12 +76,12 @@ final class BbcodeImporter
      *
      * @param array<int, string> $names The names of the given options.
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     public function refuse(array $names): void
     {
         foreach (array_intersect_key(self::REFUSED, array_flip($names)) as $name => $reason) {
-            throw new OptionError('option ' . $name . ': ' . $reason);
+            throw new CarveOptionError($name, '' . $reason);
         }
     }
 
@@ -90,28 +91,35 @@ final class BbcodeImporter
      * @param bool $checksTree Internal: as `HtmlImporter::import()`.
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError
-     * @throws \MarkupCarve\Carve\Import\Bbcode\BbcodeInputTooLargeError
      */
     public function import(string $input, array $losses = [], bool $checksTree = true): ImportResult
     {
         $length = strlen($input);
         if ($length > self::MAX_INPUT_LENGTH) {
-            throw new BbcodeInputTooLargeError($length);
+            throw new ImportInputError(
+                ImportFormat::Bbcode,
+                ImportInputReason::InputTooLong,
+                'BBCode input exceeds maximum length of ' . self::MAX_INPUT_LENGTH . ' bytes (got ' . $length . ')',
+            );
         }
         if (!mb_check_encoding($input, 'UTF-8')) {
-            throw new ImportInputError('BBCode input is not valid UTF-8');
+            throw new ImportInputError(ImportFormat::Bbcode, ImportInputReason::InvalidEncoding, 'BBCode input is not valid UTF-8');
         }
         $reader = new BbcodeReader(str_replace(["\r\n", "\r"], "\n", $input), $input);
         $html = (new BbcodeHtml())->blocks($reader->read());
         $this->findings = $reader->diagnostics;
 
-        return HtmlImporter::import(
-            $html,
-            ['rawHtml' => false] + array_intersect_key($losses, self::LOSS_OPTIONS),
-            finish: $this->finish(...),
-            report: $this->report(...),
-            checksTree: $checksTree,
-        );
+        try {
+            return HtmlImporter::import(
+                $html,
+                ['rawHtml' => false] + array_intersect_key($losses, self::LOSS_OPTIONS),
+                finish: $this->finish(...),
+                report: $this->report(...),
+                checksTree: $checksTree,
+            );
+        } catch (ImportInputError $e) {
+            throw $e->withFrom(ImportFormat::Bbcode);
+        }
     }
 
     /**

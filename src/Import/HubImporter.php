@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import;
 
 use Error;
 use Exception;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Generated\Option\Adapter;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
@@ -25,7 +26,7 @@ use MarkupCarve\Carve\Import\Hub\NoteKeys;
 use MarkupCarve\Carve\Import\Hub\NoteParagraphs;
 use MarkupCarve\Carve\Import\Hub\RawPlaceholders;
 use MarkupCarve\Carve\Import\Hub\Sink;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\OptionErrorReason;
 
 /**
  * Markdown, GFM and Djot import through the HTML hub (ruling of 17 November): a library renders HTML and the HTML
@@ -77,7 +78,7 @@ final class HubImporter
      * @param bool $attributes
      * @param bool $fencedDivs
      *
-     * @throws \MarkupCarve\Carve\OptionError An editor adapter other than `generic` (C2-M-102).
+     * @throws \MarkupCarve\Carve\CarveOptionError An editor adapter other than `generic` (C2-M-102).
      * @throws \MarkupCarve\Carve\Import\ImportInputError
      *
      * @return \MarkupCarve\Carve\Import\ImportResult
@@ -97,10 +98,10 @@ final class HubImporter
     ): ImportResult {
         // C2-M-102: an editor adapter reads HTML only.
         if (($options['adapter'] ?? Adapter::Generic->value) !== Adapter::Generic->value) {
-            throw new OptionError('option adapter: HTML only');
+            throw new CarveOptionError('adapter', 'HTML only', OptionErrorReason::UnreadOption);
         }
         if (($options['listTable'] ?? false) === true) {
-            throw new OptionError('option listTable: HTML only');
+            throw new CarveOptionError('listTable', 'HTML only', OptionErrorReason::UnreadOption);
         }
         self::requireLibrary($format);
         // The Djot library breaks lines at LF and CRLF only; a lone CR becomes LF as in 0.1, keeping every offset.
@@ -126,7 +127,7 @@ final class HubImporter
                     $abbreviations ?? $format === ImportFormat::Gfm,
                 );
         } catch (Exception|Error $e) {
-            throw new ImportInputError($format->value . ': ' . $e->getMessage(), 0, $e);
+            throw self::refused($format, $e);
         }
         if ($format === ImportFormat::Gfm && ($abbreviations ?? true)) {
             $html = GfmAbbreviations::tags($html);
@@ -136,68 +137,84 @@ final class HubImporter
         gc_collect_cycles();
         $options = ['rawHtml' => true] + array_intersect_key($options, array_flip(['strictLosses', 'allowLosses', 'maxLosses']));
 
-        return HtmlImporter::import(
-            $html,
-            $options,
-            prepare: static function (HtmlNode $root) use ($format, $fencedDivs, $attributes, $sink, $input, &$carrierState): void {
-                $carrierState = self::prepareRoot($root, $format, $fencedDivs, $attributes, $sink, $input);
-            },
-            finish: static function (array $children) use (
-                $sink,
-                $format,
-                $math,
-                $hasAbbreviations,
-                $headingIds,
-                $input,
-                &$fixups,
-                &$carrierState,
-                $inlineFootnotes,
-                $attributes,
-            ): array {
-                $finished = self::finishChildren(
-                    $children,
+        try {
+            return HtmlImporter::import(
+                $html,
+                $options,
+                prepare: static function (HtmlNode $root) use ($format, $fencedDivs, $attributes, $sink, $input, &$carrierState): void {
+                    $carrierState = self::prepareRoot($root, $format, $fencedDivs, $attributes, $sink, $input);
+                },
+                finish: static function (array $children) use (
                     $sink,
                     $format,
                     $math,
                     $hasAbbreviations,
                     $headingIds,
                     $input,
-                    $fixups,
-                    GfmAdmonitionCarriers::consumedAll($carrierState),
-                );
-                GfmAdmonitionCarriers::restoreFields($finished, $carrierState['fields']);
-                GfmDefinitionCarriers::restoreAttrs($finished, $carrierState['lists']);
+                    &$fixups,
+                    &$carrierState,
+                    $inlineFootnotes,
+                    $attributes,
+                ): array {
+                    $finished = self::finishChildren(
+                        $children,
+                        $sink,
+                        $format,
+                        $math,
+                        $hasAbbreviations,
+                        $headingIds,
+                        $input,
+                        $fixups,
+                        GfmAdmonitionCarriers::consumedAll($carrierState),
+                    );
+                    GfmAdmonitionCarriers::restoreFields($finished, $carrierState['fields']);
+                    GfmDefinitionCarriers::restoreAttrs($finished, $carrierState['lists']);
 
-                return NoteKeys::respell($inlineFootnotes || $attributes ? MarkdownDialect::restoreNotes($finished) : $finished);
-            },
-            report: static function (array $diagnostics) use (&$fixups, &$assessments, $sink, $format): array {
-                return array_merge($assessments, $fixups, $sink->losses, self::withoutHtmlRanges($diagnostics, $format));
-            },
-            checksTree: $checksTree,
-            gfmAbbreviationWords: $hasAbbreviations,
-            markdownEdges: $format !== ImportFormat::Djot,
-            djotTerminalBreak: $format === ImportFormat::Djot,
-            commentEmptyTerms: true,
-            djotImageAlt: $sink->djotAltCarrier,
-            sourceForms: true,
-            sourceText: $input,
-            referenceTooltips: $format !== ImportFormat::Djot,
-            assess: $sink->assessments === [] ? null : static function (
-                string $document,
-                array $diagnostics,
-            ) use (
-                &$fixups,
-                &$assessments,
-                $sink,
-                $format,
-            ): void {
-                $assessments = (new GfmAssessmentFinish())->finish(
-                    $sink->assessments,
-                    array_merge(self::withoutHtmlRanges($diagnostics, $format), $fixups),
-                    $document,
-                );
-            },
-        );
+                    return NoteKeys::respell($inlineFootnotes || $attributes ? MarkdownDialect::restoreNotes($finished) : $finished);
+                },
+                report: static function (array $diagnostics) use (&$fixups, &$assessments, $sink, $format): array {
+                    return array_merge($assessments, $fixups, $sink->losses, self::withoutHtmlRanges($diagnostics, $format));
+                },
+                checksTree: $checksTree,
+                gfmAbbreviationWords: $hasAbbreviations,
+                markdownEdges: $format !== ImportFormat::Djot,
+                djotTerminalBreak: $format === ImportFormat::Djot,
+                commentEmptyTerms: true,
+                djotImageAlt: $sink->djotAltCarrier,
+                sourceForms: true,
+                sourceText: $input,
+                referenceTooltips: $format !== ImportFormat::Djot,
+                assess: $sink->assessments === [] ? null : static function (
+                    string $document,
+                    array $diagnostics,
+                ) use (
+                    &$fixups,
+                    &$assessments,
+                    $sink,
+                    $format,
+                ): void {
+                    $assessments = (new GfmAssessmentFinish())->finish(
+                        $sink->assessments,
+                        array_merge(self::withoutHtmlRanges($diagnostics, $format), $fixups),
+                        $document,
+                    );
+                },
+            );
+        } catch (ImportInputError $e) {
+            throw $e->withFrom($format);
+        }
+    }
+
+    /**
+     * A library failure as the refusal of this import; an importer's own refusal keeps its reason.
+     */
+    private static function refused(ImportFormat $format, Exception|Error $e): ImportInputError
+    {
+        if ($e instanceof ImportInputError) {
+            return $e->withFrom($format);
+        }
+
+        return new ImportInputError($format, ImportInputReason::InvalidInput, $format->value . ': ' . $e->getMessage(), $e);
     }
 
     /**
@@ -294,7 +311,7 @@ final class HubImporter
             $children = GfmReferences::restore($children, $sink);
         }
         if ($headingIds !== null) {
-            $children = PublishedHeadingIds::apply($children, $headingIds);
+            $children = PublishedHeadingIds::apply($children, $headingIds, $format);
         }
 
         return $hasAbbreviations ? GfmAbbreviationResolution::resolve($children) : $children;
@@ -414,7 +431,11 @@ final class HubImporter
             ImportFormat::Html, ImportFormat::Bbcode => ['', ''],
         };
         if ($class !== '' && !class_exists($class)) {
-            throw new ImportInputError($format->value . ' import requires the ' . $package . ' package: composer require ' . $package);
+            throw new ImportInputError(
+                $format,
+                ImportInputReason::InvalidInput,
+                $format->value . ' import requires the ' . $package . ' package: composer require ' . $package,
+            );
         }
     }
 

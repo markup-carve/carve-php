@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\OptionErrorReason;
 use PHPUnit\Framework\TestCase;
 use ReflectionParameter;
 
@@ -24,9 +25,10 @@ final class TypedOptionSelectionTest extends TestCase
         try {
             (new OptionsConverter(new Options(profile: RenderProfile::Full)))->toInternalFor(['parse']);
             self::fail('a render option must be refused by parse');
-        } catch (OptionError $error) {
+        } catch (CarveOptionError $error) {
             self::assertSame('/profile', $error->path);
-            self::assertSame('option profile is not read by this call', $error->getMessage());
+            self::assertSame(['profile', OptionErrorReason::UnreadOption], [$error->option, $error->reason]);
+            self::assertSame('option profile: not read by this call', $error->getMessage());
         }
     }
 
@@ -36,7 +38,7 @@ final class TypedOptionSelectionTest extends TestCase
         try {
             (new OptionsConverter($options))->toInternalFor(['parse']);
             self::fail('the earlier render option must remain selected');
-        } catch (OptionError $error) {
+        } catch (CarveOptionError $error) {
             self::assertSame('/headingShift', $error->path);
         }
         self::assertSame(0, (new OptionsConverter($options))->toInternalFor(['render'])->headingShift);
@@ -47,7 +49,7 @@ final class TypedOptionSelectionTest extends TestCase
         try {
             (new OptionsConverter(new Options(maxNodes: 25, profile: RenderProfile::Full)))->toHtmlImportArray();
             self::fail('a render option must be refused by HTML import');
-        } catch (OptionError $error) {
+        } catch (CarveOptionError $error) {
             self::assertSame('/profile', $error->path);
         }
     }
@@ -70,7 +72,7 @@ final class TypedOptionSelectionTest extends TestCase
             try {
                 (new OptionsConverter($options))->toInternalFor(['unread-stage']);
                 self::fail('option ' . $name . ' was discarded');
-            } catch (OptionError $error) {
+            } catch (CarveOptionError $error) {
                 self::assertSame('/' . $name, $error->path);
             }
         }

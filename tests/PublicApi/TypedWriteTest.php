@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -32,7 +32,7 @@ final class TypedWriteTest extends TestCase
         try {
             Carve::write(Opts::doc($tree), new Options(profile: RenderProfile::Full));
             self::fail('a render option must be refused by write');
-        } catch (OptionError $error) {
+        } catch (CarveOptionError $error) {
             self::assertSame('/profile', $error->path);
         }
     }

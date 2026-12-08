@@ -6,11 +6,11 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\Diff\DiffMarkup;
 use MarkupCarve\Carve\Html\Typed\Diff\TypedDiffRenderer;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 
 /**
@@ -53,7 +53,7 @@ final class ReadonlyDiff
             $old->typedCodeBlockRenderer = static function (CodeBlock $node, string $default) use ($host, $markup): ?string {
                 $html = $host($node, $default);
                 if ($html !== null && !is_string($html)) {
-                    throw new OptionError('option codeBlockRenderer: returned a value that is neither text nor nothing');
+                    throw new CarveOptionError('codeBlockRenderer', 'returned a value that is neither text nor nothing');
                 }
 
                 return $html === null ? null : $markup->escapeHost($html);

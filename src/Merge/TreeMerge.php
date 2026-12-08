@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Merge;
 
 use Closure;
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use stdClass;
 
 /**
@@ -32,7 +32,7 @@ final class TreeMerge
      * @param string $theirs
      * @param \Closure(string): \MarkupCarve\Carve\Ast\Generated\Document $read The tree reader for the merged JSON.
      *
-     * @throws \MarkupCarve\Carve\Merge\MergeError
+     * @throws \MarkupCarve\Carve\Merge\CarveMergeError
      */
     public function merge(string $base, string $ours, string $theirs, Closure $read): MergeResult
     {
@@ -42,12 +42,12 @@ final class TreeMerge
             return new MergeResult(null, $planner->conflicts);
         }
         if ($merged === Absent::Value) {
-            throw new MergeError('the merged root was removed');
+            throw new CarveMergeError('the merged root was removed');
         }
         try {
             $tree = $read((string)json_encode($merged, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION));
-        } catch (TreeError $e) {
-            return new MergeResult(null, [new MergeConflict($e->pointer, ConflictReason::ResultInvalid)]);
+        } catch (CarveTreeError $e) {
+            return new MergeResult(null, [new MergeConflict($e->path, ConflictReason::ResultInvalid)]);
         }
 
         return new MergeResult($tree);

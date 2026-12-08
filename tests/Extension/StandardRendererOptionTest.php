@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Extension;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -38,7 +38,7 @@ final class StandardRendererOptionTest extends TestCase
 
     public function testUnknownCiteModeIsRefused(): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         Carve::render(
             "a\n",
             ...Opts::render(['extensions' => ['carve.cite'], 'renderers' => ['carve.cite' => ['standard' => ['mode' => 'xx']]]]),

@@ -22,7 +22,7 @@ final readonly class AnnotationRange implements JsonSerializable
      * @param \MarkupCarve\Carve\Json\AnnotationEndpoint $end
      * @param array<string, \MarkupCarve\Carve\Ast\Value\JsonValue>|null $data
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError With a path relative to the range.
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError With a path relative to the range.
      */
     public function __construct(
         public string $id,
@@ -31,7 +31,7 @@ final readonly class AnnotationRange implements JsonSerializable
         public ?array $data = null,
     ) {
         if ($id === '') {
-            throw new TreeError('annotation-range-schema', '/id');
+            throw new CarveTreeError('/id', TreeErrorReason::InvalidAnnotations, 'annotation-range-schema');
         }
         $this->checkData($data ?? []);
     }
@@ -39,13 +39,17 @@ final readonly class AnnotationRange implements JsonSerializable
     /**
      * @param array<object> $data Declared `JsonValue`; PHP does not check the items of an array.
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private function checkData(array $data): void
     {
         foreach ($data as $key => $value) {
             if (!$value instanceof JsonValue) {
-                throw new TreeError('annotation-range-schema', '/data/' . str_replace(['~', '/'], ['~0', '~1'], (string)$key));
+                throw new CarveTreeError(
+                    '/data/' . str_replace(['~', '/'], ['~0', '~1'], (string)$key),
+                    TreeErrorReason::InvalidAnnotations,
+                    'annotation-range-schema',
+                );
             }
         }
     }

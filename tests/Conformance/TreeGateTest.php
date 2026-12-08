@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Conformance;
 
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\SchemaValidator;
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\HeldRefusedTrees;
@@ -21,6 +22,20 @@ use stdClass;
  */
 final class TreeGateTest extends TestCase
 {
+    /**
+     * @var array
+     */
+    private const SCHEMA_REASONS = [
+        TreeErrorReason::InvalidEnvelope,
+        TreeErrorReason::InvalidExtension,
+        TreeErrorReason::InvalidValue,
+        TreeErrorReason::MisplacedNode,
+        TreeErrorReason::NotATree,
+        TreeErrorReason::UnknownField,
+        TreeErrorReason::UnknownNodeType,
+        TreeErrorReason::UnsupportedVersion,
+    ];
+
     /**
      * @return array<string, array{0: string, 1: array<string, mixed>, 2: array<string, string>}>
      */
@@ -66,6 +81,7 @@ final class TreeGateTest extends TestCase
 
     public function testHeldRefusedTreesAreStillAccepted(): void
     {
+        $this->assertSame([], array_diff_key(HeldRefusedTrees::IDS, Corpus::refusedTrees()), 'A held id names no refused tree');
         foreach (Corpus::refusedTrees() as $id => $entry) {
             if (isset(HeldRefusedTrees::IDS[$id])) {
                 HeldRefusedTrees::assertStillAccepted($id, $entry['tree']);
@@ -97,8 +113,10 @@ final class TreeGateTest extends TestCase
         $tree['children'][0]['payload'][1]['value'] .= 'y';
         try {
             TreeReader::read(json_encode($tree, JSON_THROW_ON_ERROR));
-        } catch (TreeError $error) {
-            $this->assertSame('extension-payload-bytes', $error->reason);
+        } catch (CarveTreeError $error) {
+            $this->assertSame(TreeErrorReason::InvalidExtension, $error->reason);
+            $this->assertSame('/children/0/payload', $error->path);
+            $this->assertStringStartsWith('extension-payload-bytes', $error->getMessage());
 
             return;
         }
@@ -227,8 +245,13 @@ final class TreeGateTest extends TestCase
     {
         try {
             TreeReader::read(json_encode($entry['tree'], JSON_THROW_ON_ERROR));
-        } catch (TreeError $error) {
-            $this->assertSame($entry['refusedBy'] === 'schema', $error->reason === 'schema', $error->getMessage());
+        } catch (CarveTreeError $error) {
+            // A schema refusal carries the validator's first error, `$.path: keyword`, as its detail.
+            $bySchema = str_starts_with($error->getMessage(), '$');
+            $this->assertSame($entry['refusedBy'] === 'schema', $bySchema, $error->getMessage());
+            if ($bySchema) {
+                $this->assertContains($error->reason, self::SCHEMA_REASONS, $error->getMessage());
+            }
 
             return;
         }

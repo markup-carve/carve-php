@@ -16,7 +16,7 @@ use JsonSerializable;
 final readonly class PatchOperation implements JsonSerializable
 {
     /**
-     * @throws \MarkupCarve\Carve\Json\PatchError With a path relative to the operation.
+     * @throws \MarkupCarve\Carve\Json\CarvePatchError With a path relative to the operation.
      */
     public function __construct(
         public PatchOp $op,
@@ -25,15 +25,23 @@ final readonly class PatchOperation implements JsonSerializable
         public ?string $from = null,
     ) {
         if (!$this->isPointer($path)) {
-            throw new PatchError('/path', 'not a JSON pointer');
+            throw new CarvePatchError('/path', PatchErrorReason::InvalidOperation, 'not a JSON pointer');
         }
         $needsValue = $op === PatchOp::Add || $op === PatchOp::Replace || $op === PatchOp::Test;
         if ($needsValue !== ($value !== null)) {
-            throw new PatchError('/value', $needsValue ? 'missing' : 'not allowed for ' . $op->value);
+            throw new CarvePatchError(
+                '/value',
+                PatchErrorReason::InvalidOperation,
+                $needsValue ? 'missing' : 'not allowed for ' . $op->value,
+            );
         }
         $needsFrom = $op === PatchOp::Move || $op === PatchOp::Copy;
         if ($needsFrom ? $from === null || !$this->isPointer($from) : $from !== null) {
-            throw new PatchError('/from', $needsFrom ? 'not a JSON pointer' : 'not allowed for ' . $op->value);
+            throw new CarvePatchError(
+                '/from',
+                PatchErrorReason::InvalidOperation,
+                $needsFrom ? 'not a JSON pointer' : 'not allowed for ' . $op->value,
+            );
         }
     }
 

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Import\ImportInputError;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -88,7 +88,7 @@ final class PublishedHeadingIds7116Test extends TestCase
     #[DataProvider('refusedOptions')]
     public function testRefusesABadValueAndAnotherFormat(string $from, mixed $ids, string $message): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         $this->expectExceptionMessage($message);
         Carve::importDocument("# A\n", ...Opts::import(['from' => $from, 'preserveHeadingIds' => $ids]));
     }
