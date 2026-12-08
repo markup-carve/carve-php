@@ -423,8 +423,10 @@ row of the specification's
   define `[^note]` and `{#intro}` flattened with renamed labels in 0.1. 0.2 exits `1`, writes no source, and reports
   `carve[flatten-changed]: FILE: flattened source renders differently`. `flatten` on standard input with no root
   exits `1` with `carve[include-unresolved]`, where 0.1 exited `2` with an `--include-root` hint.
-- **An unusable include root** (C2-T-040). The exit status stays `2`; the message changed from
-  `Include root does not exist` to `carve[usage]: include root is unavailable`.
+- **An unusable include root** (C2-T-018, C2-T-040). The exit status stays `2`. From 0.2.1 the root is checked before
+  any document is read, also for a document without includes and with `--no-includes`: an empty value gives
+  `carve[usage]: the include root is empty`, a file `the include root is not a directory: PATH`, and a missing path
+  `the include root cannot be read: PATH`. 0.2.0 accepted an empty value and reported a missing entry file first.
 
 ### HTML import
 

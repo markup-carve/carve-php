@@ -1529,6 +1529,30 @@ HELP;
         }
         self::validateReportFormat($parsed);
         self::validateOutputCombination($parsed);
+        self::validateIncludeRoot($parsed);
+    }
+
+    /**
+     * C2-T-018: a named include root is checked before any document is read, whether or not it has an include.
+     *
+     * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
+     *
+     * @throws \MarkupCarve\Carve\Cli\UsageError
+     */
+    private static function validateIncludeRoot(array $parsed): void
+    {
+        $root = $parsed['values']['include-root'] ?? null;
+        if (!is_string($root)) {
+            return;
+        }
+        if ($root === '') {
+            throw new UsageError('the include root is empty');
+        }
+        if (!is_dir($root)) {
+            $reason = file_exists($root) ? 'is not a directory' : 'cannot be read';
+
+            throw new UsageError('the include root ' . $reason . ': ' . $root);
+        }
     }
 
     /**
