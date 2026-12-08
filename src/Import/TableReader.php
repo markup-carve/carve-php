@@ -328,7 +328,7 @@ final class TableReader
                 }
                 $sourceRow = $sourceRows[$index + $firstRow] ?? null;
                 $this->context->report(
-                    $sourceRow !== null && $sourceRow->sourceStart >= 0 ? $sourceRow : $node,
+                    $this->sourceForRowRepair($node, $sourceRow),
                     'import-structure-repaired',
                     'HTML rowspan past the end of its row group clamped',
                 );
@@ -341,6 +341,16 @@ final class TableReader
         }
 
         return $rows;
+    }
+
+    private function sourceForRowRepair(HtmlNode $group, ?HtmlNode $row): HtmlNode
+    {
+        $firstChild = $row?->children[0] ?? null;
+        if ($row === null || $firstChild === null || $row->sourceStart < 0 || $firstChild->sourceStart < $row->sourceStart) {
+            return $group;
+        }
+
+        return $row;
     }
 
     /**

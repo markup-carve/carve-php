@@ -24,6 +24,21 @@ final class HtmlRowspanRange6853Test extends TestCase
         self::assertSame('tbody', $repairs[0]->foreignType);
     }
 
+    public function testImplicitRowDoesNotBorrowNextRowToken(): void
+    {
+        $result = Carve::importHtml('<table><tbody><td rowspan="3">x</td><tr><td>y</td></tr></tbody></table>');
+        $repairs = [];
+        foreach ($result->diagnostics as $entry) {
+            if ($entry->code === 'import-structure-repaired') {
+                $repairs[] = $entry;
+            }
+        }
+        self::assertCount(1, $repairs);
+        self::assertSame(7, $repairs[0]->startOffset);
+        self::assertSame(63, $repairs[0]->endOffset);
+        self::assertSame('tbody', $repairs[0]->foreignType);
+    }
+
     public function testBodyRowAfterInferredHeadOwnsItsRepair(): void
     {
         $html = '<table><tr><th>head</th></tr><tr><td rowspan="3">body</td></tr></table>';
