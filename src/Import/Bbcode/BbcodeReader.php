@@ -37,6 +37,29 @@ final class BbcodeReader
      */
     private const PARENT = ['tr' => 'table', 'td' => 'tr', 'th' => 'tr'];
 
+    /**
+     * C2-T-077: the inline tags that flatten a block tag inside them; a list item or a table cell hosts blocks again.
+     *
+     * @var array<string, bool>
+     */
+    private const BLOCK_HOSTS = [
+        'b' => false,
+        'i' => false,
+        'u' => false,
+        's' => false,
+        'strike' => false,
+        'sup' => false,
+        'sub' => false,
+        'url' => false,
+        'email' => false,
+        'color' => false,
+        'size' => false,
+        'font' => false,
+        '*' => true,
+        'td' => true,
+        'th' => true,
+    ];
+
     private readonly BbcodeTag $root;
 
     /**
@@ -248,10 +271,44 @@ final class BbcodeReader
             false,
             count($this->unknownChanges),
         );
+        if (isset(BbcodeTags::BLOCK[$name]) && $this->flattens()) {
+            $this->flattened($tag, $whole);
+        }
         $this->top()->children[] = $tag;
         if (!isset(self::VOID[$name]) || $name === '*') {
             $this->stack[] = $tag;
         }
+    }
+
+    /**
+     * Whether a block tag opened now is flattened into an inline tag and is the outermost block flattened there.
+     */
+    private function flattens(): bool
+    {
+        $inline = false;
+        foreach ($this->stack as $open) {
+            $hostsBlocks = self::BLOCK_HOSTS[$open->name] ?? null;
+            if ($hostsBlocks !== null) {
+                $inline = !$hostsBlocks;
+            } elseif ($inline && isset(BbcodeTags::BLOCK[$open->name])) {
+                return false;
+            }
+        }
+
+        return $inline;
+    }
+
+    private function flattened(BbcodeTag $tag, string $whole): void
+    {
+        $offsets = $this->offsets ??= new InputOffsets($this->input, $this->original);
+        $this->diagnostics[] = new Diagnostic(
+            'import-element-mapped',
+            Severity::Warning,
+            Channel::RenderLoss,
+            'BBCode [' . $tag->name . '] inside an inline tag is flattened; its text is kept',
+            range: (new OffsetRange())($offsets->original($tag->start), $offsets->original($tag->start + strlen($whole))),
+            foreignType: 'bbcode:' . $tag->name,
+        );
     }
 
     /**

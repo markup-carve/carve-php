@@ -35,13 +35,7 @@ final class NegatedSwitchTest extends TestCase
      *
      * @var array<string>
      */
-    private const ABSENT = ['help', 'version', 'envelope', 'llms'];
-
-    public function testPinnedLlmsSwitchRemainsAnExplicitLag(): void
-    {
-        self::assertSame(2, self::runCommand(['lint', '--llms', 'a.crv'])[0]);
-        self::assertSame(2, self::runCommand(['lint', '--no-llms', 'a.crv'])[0]);
-    }
+    private const ABSENT = ['help', 'version', 'envelope'];
 
     /**
      * Every switch of `data/cli.json` with each command that takes it.

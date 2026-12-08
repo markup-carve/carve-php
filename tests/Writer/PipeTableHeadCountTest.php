@@ -23,7 +23,7 @@ final class PipeTableHeadCountTest extends TestCase
         $data = json_decode(
             (string)file_get_contents(__DIR__ . '/../../spec/conformance/clause-cases.json'),
             true,
-            512,
+            4096,
             JSON_THROW_ON_ERROR,
         );
         $ids = ['CC-2070', 'CC-2242', 'CC-2249', 'CC-2468', 'CC-2469', 'CC-2470', 'CC-2471', 'CC-2472', 'CC-2473', 'CC-2474'];

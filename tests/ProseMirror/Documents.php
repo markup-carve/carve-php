@@ -83,7 +83,7 @@ final class Documents
      */
     private static function read(string $path): array
     {
-        $data = json_decode((string)file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+        $data = json_decode((string)file_get_contents($path), true, 4096, JSON_THROW_ON_ERROR);
         assert(is_array($data));
 
         return $data;

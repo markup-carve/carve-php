@@ -81,7 +81,7 @@ final class TypedParseParityTest extends TestCase
     {
         $root = dirname(__DIR__, 2) . '/spec/conformance/';
         $inputs = [];
-        $cases = json_decode((string)file_get_contents($root . 'clause-cases.json'), true);
+        $cases = json_decode((string)file_get_contents($root . 'clause-cases.json'), true, 4096);
         foreach ($cases['cases'] as $case) {
             if (is_string($case['input'] ?? null) && ($case['options'] ?? []) === []) {
                 $inputs[$case['id']] = $case['input'];

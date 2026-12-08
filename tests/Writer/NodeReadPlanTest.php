@@ -48,7 +48,7 @@ final class NodeReadPlanTest extends TestCase
 
     public function testClauseCasesAgree(): void
     {
-        $data = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/conformance/clause-cases.json'), true);
+        $data = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/conformance/clause-cases.json'), true, 4096);
         $this->assertIsArray($data);
         $documents = 0;
         foreach (is_array($data['cases'] ?? null) ? $data['cases'] : [] as $case) {

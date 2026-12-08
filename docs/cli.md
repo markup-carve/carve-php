@@ -5,11 +5,11 @@ These commands use Composer's `vendor/bin/carve` proxy in a dependent project. I
 ```
 vendor/bin/carve [render] FILE...           HTML
     --to=html|markdown|plain|ansi             output format
-vendor/bin/carve ast FILE...                AST JSON (also --tree)
+vendor/bin/carve ast FILE...                AST JSON
 vendor/bin/carve diagnostics FILE...        diagnostics
-vendor/bin/carve lint FILE...               lint findings
+vendor/bin/carve lint FILE...               lint findings (--llms for one rule-grouped summary)
 vendor/bin/carve fix FILE...                apply the lint fixes (--write to replace the files)
-vendor/bin/carve fmt FILE...                canonical form (alias: format)
+vendor/bin/carve fmt FILE...                canonical form
     --check  --diff  --write|-w  --normalize  --align-tables  --from-ast
 vendor/bin/carve flatten FILE...            the document with its includes expanded, as one source
 vendor/bin/carve migrate-ast FILE...        a stored 1.x, draft or 2.x AST JSON tree as AST 3.0 JSON
@@ -24,7 +24,17 @@ Carve and exits 0. A conflict exits 1 with `carve[merge-conflict]:` on standard 
 takes no standard input and no `--write`. A first operand `merge` names a file only when that file exists and fewer
 than three operands follow it.
 
-`carve --help` lists every flag, and `carve COMMAND --help` those of one command. Every switch `--NAME` also takes the form `--no-NAME`, which turns it off (`--no-sections`, `--no-smart-typography`,
+`carve --help` (`-h`) lists every flag, and `carve COMMAND --help` those of one command. `carve --version` (`-V`)
+writes `carve-php` and the package version, as `carve-php 0.2.1` (C2-T-081); a script that needs only the version
+takes the text after the first space.
+
+The flags of each command are the rows of the shared catalog `spec/data/cli.json`, plus the engine flags that catalog
+lists for carve-php (C2-T-003): `render --to`, `--color`, `--xhtml` (`-x`) and `--strip-authored-style`, and `import
+--directory`, `--math`, `--highlight` and `--abbreviations`. Any other flag is a usage error.
+
+`lint --llms` writes one summary of the findings of all files instead of one line per finding: the count, then per rule
+its clauses, a fix hint and up to eight `line:column` positions (C2-T-062). It does not change the exit status and
+cannot be combined with `--json` or `--fix`. Every switch `--NAME` also takes the form `--no-NAME`, which turns it off (`--no-sections`, `--no-smart-typography`,
 `--no-raw-html`); the last of the two wins. Common flags: `--json`, `--includes`/`--no-includes`, `--include-root=DIR`, `--rules=JSON`, `--platforms=JSON`,
 `--option=NAME=JSON`. `render` also takes `--soft-break newline|space|br` and `--heading-shift N` (also with `--to markdown`); `render` and `import` take `--allow-loss CODE`
 (repeatable) and `--max-render-losses N`. `lint` also takes `--heading-ids=off|keep-case|lower|ascii|ascii-lower|ascii-strict|ascii-strict-lower`

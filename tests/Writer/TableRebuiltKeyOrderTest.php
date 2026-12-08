@@ -18,7 +18,7 @@ final class TableRebuiltKeyOrderTest extends TestCase
         $data = json_decode(
             (string)file_get_contents(__DIR__ . '/../../spec/conformance/clause-cases.json'),
             true,
-            512,
+            4096,
             JSON_THROW_ON_ERROR,
         );
         $cases = [];
