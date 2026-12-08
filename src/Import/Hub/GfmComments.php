@@ -159,7 +159,7 @@ final class GfmComments
     }
 
     /**
-     * A paragraph's opening line comment and the paragraph without it, or the comment alone when nothing follows.
+     * A paragraph's opening line comments and the paragraph without them, or the comments alone when nothing follows.
      *
      * @param array<mixed> $node
      *
@@ -171,21 +171,35 @@ final class GfmComments
             return null;
         }
         $children = array_values($node['children']);
-        $comment = $children[0] ?? null;
-        $break = $children[1] ?? null;
-        if (
-            !is_array($comment) || ($comment['type'] ?? null) !== 'comment' || ($comment['form'] ?? null) !== 'line'
-            || !is_array($break) || ($break['type'] ?? null) !== 'soft_break'
-        ) {
+        $comments = [];
+        while (self::leadsWithLineComment($children) && is_array($children[0])) {
+            $comments[] = $children[0];
+            $children = array_slice($children, 2);
+        }
+        if ($comments === []) {
             return null;
         }
-        $rest = array_slice($children, 2);
-        if ($rest === []) {
-            return [$comment];
+        if ($children === []) {
+            return $comments;
         }
-        $node['children'] = $rest;
+        $node['children'] = $children;
+        $comments[] = $node;
 
-        return [$comment, $node];
+        return $comments;
+    }
+
+    /**
+     * Whether inline nodes open with a line comment and the soft break after it.
+     *
+     * @param array<mixed> $children
+     */
+    private static function leadsWithLineComment(array $children): bool
+    {
+        $comment = $children[0] ?? null;
+        $break = $children[1] ?? null;
+
+        return is_array($comment) && ($comment['type'] ?? null) === 'comment' && ($comment['form'] ?? null) === 'line'
+            && is_array($break) && ($break['type'] ?? null) === 'soft_break';
     }
 
     /**
