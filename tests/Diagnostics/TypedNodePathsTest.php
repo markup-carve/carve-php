@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Diagnostics;
 
+use ArrayObject;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\TypedNodePaths;
+use MarkupCarve\Carve\Test\Diagnostics\Fixture\CountingRoot;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class TypedNodePathsTest extends TestCase
@@ -113,5 +116,85 @@ final class TypedNodePathsTest extends TestCase
 
         self::assertSame('/children/0/children/0', $paths[$positioned]);
         self::assertSame('/children/1/children/0', $paths[$loose]);
+    }
+
+    public function testResolveWalksOnlyForTargetsItHasNotSeen(): void
+    {
+        $first = new Paragraph([new Text('a')]);
+        $second = new Paragraph([new Text('b')]);
+        $third = new Paragraph([new Text('c')]);
+        /** @var \ArrayObject<string, int> $reads */
+        $reads = new ArrayObject();
+        $root = new CountingRoot([$first, $second, $third], $reads);
+        $paths = new TypedNodePaths();
+
+        $found = $paths->resolve($root, [$first, $second]);
+        self::assertSame('/children/0', $found[$first]);
+        self::assertSame('/children/1', $found[$second]);
+        self::assertSame(1, $reads['children']);
+
+        $again = $paths->resolve($root, [$second, $first]);
+        self::assertSame('/children/1', $again[$second]);
+        self::assertSame(1, $reads['children']);
+
+        $more = $paths->resolve($root, [$first, $third]);
+        self::assertSame('/children/0', $more[$first]);
+        self::assertSame('/children/2', $more[$third]);
+        self::assertSame(2, $reads['children']);
+    }
+
+    public function testResolveStartsOverForAnotherRoot(): void
+    {
+        $shared = new Paragraph([new Text('x')]);
+        $paths = new TypedNodePaths();
+
+        $one = $paths->resolve(new Document([$shared], '3.0'), [$shared]);
+        self::assertSame('/children/0', $one[$shared]);
+
+        $two = $paths->resolve(new Document([new Paragraph([]), $shared], '3.0'), [$shared]);
+        self::assertSame('/children/1', $two[$shared]);
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: int}>
+     */
+    public static function findingCounts(): array
+    {
+        $cases = [];
+        foreach ([1, 8, 9, 40] as $count) {
+            $cases["nested block ids x{$count}"] = ["> - > {#dup}\n>   > para\n", $count];
+            $cases["inline ids x{$count}"] = ["> - > word [span]{#dupi} end\n", $count];
+            $cases["footnotes x{$count}"] = ["[^n]: note\n", $count];
+        }
+
+        return $cases;
+    }
+
+    /**
+     * Around the old eight-target switch, every finding path is the full walk's path of a node, in document order.
+     */
+    #[DataProvider('findingCounts')]
+    public function testFindingPathsAreFullWalkPathsAtEveryCount(string $block, int $count): void
+    {
+        $source = str_repeat("filler\n\n" . $block . "\n", $count + 1);
+        foreach ([true, false] as $positions) {
+            $result = Carve::parseWithDiagnostics($source, positions: $positions);
+            $all = [];
+            foreach ((new TypedNodePaths())->collect($result->tree) as $path) {
+                $all[$path] = true;
+            }
+            self::assertCount($count, $result->diagnostics);
+            $order = new TypedNodePaths();
+            $previous = null;
+            foreach ($result->diagnostics as $entry) {
+                $path = $entry->path;
+                self::assertIsString($path);
+                self::assertArrayHasKey($path, $all);
+                if ($previous !== null) {
+                    self::assertLessThan(0, $order->compare($previous, $path));
+                }
+                $previous = $path;
+            }
+        }
     }
 }

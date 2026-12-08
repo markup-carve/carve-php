@@ -82,9 +82,16 @@ final class TypedFindings
 
     public readonly TypedFindingOrigin $origin;
 
+    private ?TypedNodePaths $paths = null;
+
     public function __construct(private string $source, ?TypedFindingOrigin $origin = null)
     {
         $this->origin = $origin ?? new TypedFindingOrigin($source);
+    }
+
+    private function nodePaths(): TypedNodePaths
+    {
+        return $this->paths ??= new TypedNodePaths();
     }
 
     /**
@@ -202,7 +209,7 @@ final class TypedFindings
                 $targets[] = $entry->frame->handle;
             }
         }
-        $paths = (new TypedNodePaths())->collect($root, $targets);
+        $paths = $this->nodePaths()->resolve($root, $targets);
         usort($ids, $this->adopted === [] && $this->idSpans === [] ? $this->bySource($paths) : $this->byTree($paths));
         $seen = [];
         foreach ($ids as $entry) {
@@ -366,7 +373,7 @@ final class TypedFindings
             }
         }
         $entries = $this->inTree($entries, $root);
-        usort($entries, $this->byTree((new TypedNodePaths())->collect($root, $targets)));
+        usort($entries, $this->byTree($this->nodePaths()->resolve($root, $targets)));
         $seen = [];
         $notes = [];
         foreach ($entries as $entry) {
@@ -400,7 +407,7 @@ final class TypedFindings
         if (!$any) {
             return $entries;
         }
-        $paths = (new TypedNodePaths())->collect($root, $partial);
+        $paths = $this->nodePaths()->resolve($root, $partial);
         $out = [];
         foreach ($entries as $entry) {
             $handle = $entry->frame->handle;
@@ -504,7 +511,7 @@ final class TypedFindings
                 $targets[] = $note->frame->handle;
             }
         }
-        $paths = (new TypedNodePaths())->collect($root, $targets);
+        $paths = $this->nodePaths()->resolve($root, $targets);
         $out = [];
         foreach ($this->notes as $note) {
             $node = $note->frame->handle;
