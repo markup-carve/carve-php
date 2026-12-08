@@ -547,7 +547,12 @@ final class TypedCallbacksTest extends TestCase
                 $node = $claim->typedNode();
                 $calls[] = 'outer';
 
-                return new BlockExtension(children: $node instanceof Div ? $node->children : [], name: 'media.outer', version: '1', fallback: []);
+                return new BlockExtension(
+                    children: $node instanceof Div ? $node->children : [],
+                    name: 'media.outer',
+                    version: '1',
+                    fallback: [],
+                );
             },
             renderer: static fn (BlockExtension $node, RenderHost $host): string => '<o>' . ($host->blocks)($node->children) . '</o>',
         );
