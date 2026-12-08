@@ -34,7 +34,7 @@ final class ImportWrite
      */
     private const FREED = 4 * 1024 * 1024;
 
-    public ?Document $tree = null;
+    public Document $tree;
 
     public string $json = '';
 
@@ -50,9 +50,13 @@ final class ImportWrite
     /**
      * @param \MarkupCarve\Carve\Import\ImportContext $context
      * @param bool $readsSupplied False for the importer's own trees (`$readsSupplied` of the writer).
+     * @param bool $keepsJson Whether the caller reads the JSON text; otherwise `json` stays empty.
      */
-    public function __construct(private ImportContext $context, private bool $readsSupplied)
-    {
+    public function __construct(
+        private ImportContext $context,
+        private bool $readsSupplied,
+        private bool $keepsJson = true,
+    ) {
     }
 
     /**
@@ -82,6 +86,9 @@ final class ImportWrite
         } else {
             HeapPages::release(self::FREED);
             $tree = TypedTree::consumeArray($document);
+        }
+        if (!$this->keepsJson) {
+            $json = '';
         }
         $parked = new JsonPark($json);
         $written = Writer::writeWithDiagnostics($writerTree ?? $tree, readsSupplied: $this->readsSupplied);

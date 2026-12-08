@@ -233,7 +233,7 @@ final class HtmlImporter
         unset($children);
         (new Kinds())->convert($document);
         // The command line writes only the source: its result reads the tree from the text on first read.
-        $write = new ImportWrite($context, $readsSupplied);
+        $write = new ImportWrite($context, $readsSupplied, $assess !== null || !$checksTree);
         unset($context, $sourceForms, $definitions, $html);
         $write->write($document);
         $json = $write->json;
