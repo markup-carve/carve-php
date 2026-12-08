@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
@@ -57,6 +58,11 @@ final class State
      * @var array<string, bool> The braced form of each paired mark in the planned write.
      */
     public array $planForms = [];
+
+    /**
+     * @var array<string, bool> Form decisions made by the comparison for readonly group nodes.
+     */
+    public array $checkForms = [];
 
     /**
      * @var array<string, string> A source-spelled reference or link target, keyed by its node path.
@@ -226,7 +232,7 @@ final class State
     /**
      * @var array<mixed>|null
      */
-    private ?array $repairGroup = null;
+    private Node|array|null $repairGroup = null;
 
     /**
      * @var array<mixed>|null
@@ -279,7 +285,7 @@ final class State
      *
      * @param array<mixed> $node
      */
-    public function beginRepairGroup(array $node): void
+    public function beginRepairGroup(Node|array $node): void
     {
         $this->repairGroup = $node;
         $this->repairStates = [];

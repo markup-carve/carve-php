@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
+use UnitEnum;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -26,26 +28,41 @@ trait WriteCheckInitialization
     private const NON_NODE_FIELDS = ['attrs', 'metadata', 'data', 'pos', 'segments'];
 
     /**
-     * @param array<mixed> $value
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $value
      * @param string $path
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $losses
      * @param array<string, true> $fallbackNodes
      * @param bool $decorative
      */
     private function findAttributeSlotLineFeeds(
-        array $value,
+        Node|array $value,
         string $path,
         array &$losses,
         array &$fallbackNodes,
         bool &$decorative,
     ): void {
-        if ($this->nodeRead->kind($value) instanceof NodeType) {
+        if ($value instanceof Node || $this->nodeRead->kind($value) instanceof NodeType) {
             $this->findAttributeLineFeeds($value, $path, $losses, $fallbackNodes, $decorative);
 
             return;
         }
         foreach ($value as $at => $part) {
-            if (!is_array($part)) {
+            if (!$part instanceof Node && !is_array($part)) {
+                continue;
+            }
+            // A text leaf without attributes has no nested node or other field this scan can report.
+            if ($part instanceof ReadonlyText && $part->attrs === null) {
+                continue;
+            }
+            if ($part instanceof Node && $this->scalarFields($part)) {
+                $decorative = $decorative || $this->nodeRead->bool($part, 'decorative') === true;
+
+                continue;
+            }
+            if ($part instanceof Node) {
+                $step = is_int($at) ? (string)$at : str_replace(['~', '/'], ['~0', '~1'], $at);
+                $this->findAttributeLineFeeds($part, $path . '/' . $step, $losses, $fallbackNodes, $decorative);
+
                 continue;
             }
             // A node of scalar fields alone has no fallback, attributes or nodes in it.
@@ -60,10 +77,25 @@ trait WriteCheckInitialization
             if (!$leaf) {
                 $step = is_int($at) ? (string)$at : str_replace(['~', '/'], ['~0', '~1'], $at);
                 $this->findAttributeSlotLineFeeds($part, $path . '/' . $step, $losses, $fallbackNodes, $decorative);
-            } elseif (($part['decorative'] ?? null) === true) {
+            } elseif ($this->nodeRead->bool($part, 'decorative') === true) {
                 $decorative = true;
             }
         }
+    }
+
+    /**
+     * Whether a node holds no attributes, nodes or other records, as a scalar-only array node.
+     */
+    private function scalarFields(Node $node): bool
+    {
+        // Generated nodes hold public properties only, so the cast keys them by name, without access checks.
+        foreach ((array)$node as $field) {
+            if (is_array($field) || (is_object($field) && !$field instanceof UnitEnum)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -117,7 +149,7 @@ trait WriteCheckInitialization
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
-    private function writeChecked(array $tree, ?Layout $layout, array $options): WriteResult
+    private function writeChecked(Node|array $tree, ?Layout $layout, array $options): WriteResult
     {
         $parsed = $this->parsedSource;
         $this->parsedSource = null;
@@ -136,7 +168,7 @@ trait WriteCheckInitialization
      * @param array<string, mixed> $options
      * @param string|null $parsed
      */
-    private function separateNoteGroups(array $tree, ?Layout $layout, array $options, ?string $parsed): ?WriteResult
+    private function separateNoteGroups(Node|array $tree, ?Layout $layout, array $options, ?string $parsed): ?WriteResult
     {
         $input = $this->separateNoteGroupSpans($tree, $layout, $options, $parsed);
         if ($input === null) {
@@ -177,7 +209,7 @@ trait WriteCheckInitialization
      *
      * @return array{string, array<int, array{int, int}>}|null
      */
-    private function separateNoteGroupSpans(array $tree, ?Layout $layout, array $options, ?string $parsed): ?array
+    private function separateNoteGroupSpans(Node|array $tree, ?Layout $layout, array $options, ?string $parsed): ?array
     {
         $children = array_values($this->nodeRead->childList($tree));
         if (
@@ -187,9 +219,11 @@ trait WriteCheckInitialization
             return null;
         }
         foreach ($children as $child) {
-            if (!is_array($child) || !$this->nodeRead->is($child, NodeType::Paragraph)) {
-                return null;
+            if ($this->nodeRead->is($child, NodeType::Paragraph)) {
+                continue;
             }
+
+            return null;
         }
         if ($layout->bytes() !== $parsed) {
             return null;
@@ -205,7 +239,7 @@ trait WriteCheckInitialization
      * @param array<string, mixed> $options
      * @param string|null $parsed
      */
-    private function writeCheckedOrdinary(array $tree, ?Layout $layout, array $options, ?string $parsed): WriteResult
+    private function writeCheckedOrdinary(Node|array $tree, ?Layout $layout, array $options, ?string $parsed): WriteResult
     {
         $risk = $this->hasRoundRisk($tree);
         $noteSource = $this->noteRoundSource($tree, $layout, $parsed);
@@ -446,7 +480,7 @@ trait WriteCheckInitialization
      */
     private function earlyReadBack(
         WriteResult $result,
-        array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         ?string $parsed,
@@ -514,7 +548,7 @@ trait WriteCheckInitialization
      * @param bool $undecided
      * @param array<string, mixed> $localOwn
      */
-    private function bareFails(array $tree, array $localEscapes, bool $undecided, array $localOwn): bool
+    private function bareFails(Node|array $tree, array $localEscapes, bool $undecided, array $localOwn): bool
     {
         return $this->localClosesFence && $localOwn === [] && !$undecided && $localEscapes !== []
             && RepairPlanner::settlesKinds($tree, $localEscapes, $this->nodeRead);
@@ -534,7 +568,7 @@ trait WriteCheckInitialization
      * @param bool $undecided
      */
     private function localBareCandidate(
-        array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         WriteResult $result,
@@ -586,7 +620,7 @@ trait WriteCheckInitialization
      * @param bool $undecided
      */
     private function cappedEarlyPasses(
-        array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         ?string $parsed,

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\TableCell;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -17,6 +18,7 @@ use MarkupCarve\Carve\Layout\Layout;
  * @phpstan-import-type BareRead from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type MarkedCandidate from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type MarkedBare from \MarkupCarve\Carve\Writer\WriteSession
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 trait WriteCandidateAndSourceRules
@@ -122,12 +124,15 @@ trait WriteCandidateAndSourceRules
      *
      * @param array<mixed> $tree
      */
-    private function hasPunctuation(array $tree): bool
+    private function hasPunctuation(Node|array $tree): bool
     {
         $pending = [$tree];
         while (($node = array_pop($pending)) !== null) {
-            foreach ($node as $key => $value) {
-                if (is_array($value)) {
+            foreach (is_array($node) ? $node : (array)$node as $key => $value) {
+                if ($value instanceof NodeType) {
+                    continue;
+                }
+                if (is_object($value) || is_array($value)) {
                     $pending[] = $value;
                 } elseif (!isset(self::NO_SPELLING[$key]) && is_string($value) && strpbrk($value, self::PUNCTUATION) !== false) {
                     return true;
@@ -144,7 +149,7 @@ trait WriteCandidateAndSourceRules
      *
      * @param array<mixed> $tree
      */
-    private function hasRoundRisk(array $tree): bool
+    private function hasRoundRisk(Node|array $tree): bool
     {
         return $this->nodeHasRoundRisk($tree, false, false);
     }
@@ -179,7 +184,7 @@ trait WriteCandidateAndSourceRules
      * @param array{string, bool|null}|null $known The bare form already written, and whether it reads back where known.
      */
     private function bareNestedLink(
-        array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         string $treePrint,
@@ -323,12 +328,12 @@ trait WriteCandidateAndSourceRules
      * @param bool $pairedBefore
      * @param bool $bracketedBefore
      */
-    private function nodeHasRoundRisk(array $node, bool $pairedBefore, bool $bracketedBefore): bool
+    private function nodeHasRoundRisk(Node|array $node, bool $pairedBefore, bool $bracketedBefore): bool
     {
         $children = $this->nodeRead->childList($node);
         $paired = 0;
         foreach ($children as $child) {
-            if (is_array($child) && in_array($this->nodeRead->kind($child), self::PAIRED_INLINES, true)) {
+            if (in_array($this->nodeRead->kind($child), self::PAIRED_INLINES, true)) {
                 $paired++;
                 if ($paired >= 2) {
                     break;
@@ -342,7 +347,7 @@ trait WriteCandidateAndSourceRules
             return true;
         }
         foreach ($children as $child) {
-            if (is_array($child) && $this->nodeHasRoundRisk($child, $pairedHere, $bracketed)) {
+            if ($this->nodeHasRoundRisk($child, $pairedHere, $bracketed)) {
                 return true;
             }
         }
@@ -368,13 +373,13 @@ trait WriteCandidateAndSourceRules
      * }
      */
     public function bareCandidate(
-        array $tree,
+        Node|array $tree,
         ?Layout $layout = null,
         array $options = [],
         array $escapes = [],
         bool $mark = true,
     ): array {
-        if (is_string($tree['type'] ?? null)) {
+        if (is_array($tree) && is_string($tree['type'] ?? null)) {
             $tree = (new Kinds())->tree($tree);
         }
         if (!$mark) {
@@ -409,7 +414,7 @@ trait WriteCandidateAndSourceRules
      *     nodeTypes?: list<string>
      * }
      */
-    public function rangeCandidate(array $tree, ?Layout $layout, array $options, array $escapes, ?array $known = null): array
+    public function rangeCandidate(Node|array $tree, ?Layout $layout, array $options, array $escapes, ?array $known = null): array
     {
         if ($known !== null) {
             [$bare, $this->bareRepaired] = $known;
@@ -433,7 +438,7 @@ trait WriteCandidateAndSourceRules
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $escapes
      */
-    public function bareSource(array $tree, ?Layout $layout, array $options, array $escapes): string
+    public function bareSource(Node|array $tree, ?Layout $layout, array $options, array $escapes): string
     {
         $active = $this->text->group->active();
         $write = function () use ($tree, $layout, $options, $escapes, $active): array {
@@ -505,7 +510,7 @@ trait WriteCandidateAndSourceRules
      *     ranges: array<string, array{int, int}>
      * }
      */
-    public function markedCandidate(array $tree, ?Layout $layout, array $options, array $escapes, string $bare): array
+    public function markedCandidate(Node|array $tree, ?Layout $layout, array $options, array $escapes, string $bare): array
     {
         $write = function () use ($tree, $layout, $options, $escapes, $bare): array {
             do {
@@ -542,7 +547,7 @@ trait WriteCandidateAndSourceRules
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\RepairTrace|null $trace
      */
-    private function writeInternal(array $tree, ?Layout $layout, array $options, ?RepairTrace $trace): WriteResult
+    private function writeInternal(Node|array $tree, ?Layout $layout, array $options, ?RepairTrace $trace): WriteResult
     {
         $w = new State(
             $this->facts($layout),
@@ -554,6 +559,7 @@ trait WriteCandidateAndSourceRules
         $w->plan = $this->planFrom($options);
         $w->planMode = $this->planModeFrom($options, $w->plan);
         $w->planEscapes = $this->plannedEscapesFrom($options);
+        $w->checkForms = $this->checkFormsFrom($options);
         $w->repairTrace = $trace;
         $w->authoredSource = $layout?->source !== null;
         $keepRanges = $this->takeKeepRanges();
@@ -562,7 +568,9 @@ trait WriteCandidateAndSourceRules
         $w->labels = $this->linkKeys($options);
         $children = $this->nodeRead->childList($tree);
         $this->collect($children, $w);
-        $this->rootLosses($tree, $w);
+        if ($tree instanceof Document || is_array($tree)) {
+            $this->rootLosses($tree, $w);
+        }
         $this->fieldLosses($children, '/children', $w);
         $w->beginRepairDocument($children);
         (new Blocks($w))->blocks($children, '/children', '');
@@ -578,7 +586,7 @@ trait WriteCandidateAndSourceRules
         $joined = $source;
         $source = $this->keptAbove($source, $layout, $w);
         // C2-W-099: a first block that would read as another tree on line 1 stands below one blank line.
-        $first = is_array($children[0] ?? null) ? $children[0] : [];
+        $first = $children[0] ?? [];
         $opener = LineShapes::frontmatter($source, 0, (int)strpos($source, "\n")) !== null;
         if ($opener && !$this->nodeRead->is($first, NodeType::Frontmatter)) {
             $source = "\n" . $source;
@@ -639,6 +647,23 @@ trait WriteCandidateAndSourceRules
     }
 
     /**
+     * @param array<string, DecodedValue> $options
+     *
+     * @return array<string, bool>
+     */
+    private function checkFormsFrom(array $options): array
+    {
+        $forms = [];
+        foreach (is_array($options['__checkForms'] ?? null) ? $options['__checkForms'] : [] as $path => $form) {
+            if (is_string($path) && is_bool($form)) {
+                $forms[$path] = $form;
+            }
+        }
+
+        return $forms;
+    }
+
+    /**
      * One planned group write: model its leaf sources, apply the ordered escape decisions, and check the final tree.
      * A plan without a decision leaves the caller's repair state unchanged.
      *
@@ -646,7 +671,7 @@ trait WriteCandidateAndSourceRules
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
-    private function planCandidate(array $tree, ?Layout $layout, array $options): ?WriteResult
+    private function planCandidate(Node|array $tree, ?Layout $layout, array $options): ?WriteResult
     {
         $nodes = $this->nodeRead->childList($tree);
         if (count($nodes) !== 1) {

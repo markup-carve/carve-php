@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\LineShapes;
@@ -11,7 +12,6 @@ use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Block\TreeSink;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -39,7 +39,7 @@ trait BlocksRules3
      *
      * @return string|null
      */
-    private function readRole(string $text, array $node): ?string
+    private function readRole(string $text, AstNode|array $node): ?string
     {
         $lines = explode("\n", rtrim($text, "\n"));
         $line = ltrim(array_shift($lines), " \t");
@@ -60,18 +60,21 @@ trait BlocksRules3
         };
         $read = $this->w->read;
         // A break, or text of only spaces and tabs, is no child of a one-line paragraph on read-back.
-        $children = array_values(array_filter(
-            $read->childList($node),
-            fn (mixed $child): bool => !is_array($child) || !$this->vanishes($child),
-        ));
+        $children = [];
+        foreach ($read->childList($node) as $child) {
+            if (!$this->vanishes($child)) {
+                $children[] = $child;
+            }
+        }
         $only = array_shift($children);
         foreach ($children as $child) {
-            if (!is_array($child) || !$read->is($child, NodeType::Comment)) {
+            if (!$read->is($child, NodeType::Comment)) {
                 return null;
             }
         }
 
-        return is_array($only) && $role !== null && $read->is($only, NodeType::from($role)) ? $role : null;
+        return ($only instanceof AstNode || is_array($only)) && $role !== null
+            && $read->is($only, NodeType::from($role)) ? $role : null;
     }
 
     /**
@@ -79,7 +82,7 @@ trait BlocksRules3
      *
      * @return bool
      */
-    private function vanishes(array $child): bool
+    private function vanishes(AstNode|array $child): bool
     {
         $read = $this->w->read;
         $type = $read->kind($child);
@@ -98,7 +101,7 @@ trait BlocksRules3
      *
      * @return string|null The written content, null when the leaf is lost.
      */
-    private function textLeaf(array $node, string $path, string $prefix, string $mark, string $indent): ?string
+    private function textLeaf(AstNode|array $node, string $path, string $prefix, string $mark, string $indent): ?string
     {
         $read = $this->w->read;
         $children = $read->childList($node);
@@ -221,7 +224,8 @@ trait BlocksRules3
                 return $context->leadMemo[$key];
             }
         }
-        $first = is_array($children[0] ?? null) ? $children[0] : [];
+        $first = $children[0] ?? null;
+        $first = $first instanceof AstNode || is_array($first) ? $first : [];
         $referenceLead = self::isReferenceLead($first, $text);
         $afterReference = $referenceLead ? (int)strpos($text, ']') + 1 : 0;
         $nested = $head === '' ? [] : self::containers($head . 'x', $context);
@@ -236,10 +240,10 @@ trait BlocksRules3
     }
 
     /**
-     * @param array<mixed> $first
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $first
      * @param string $text
      */
-    private static function isReferenceLead(array $first, string $text): bool
+    private static function isReferenceLead(AstNode|array $first, string $text): bool
     {
         $read = new NodeRead();
 
@@ -307,7 +311,7 @@ trait BlocksRules3
         $marker = ctype_alnum($text[0]);
         $read = new NodeRead();
         $first = $children[0] ?? null;
-        $leadText = is_array($first) && $read->is($first, NodeType::Text);
+        $leadText = ($first instanceof AstNode || is_array($first)) && $read->is($first, NodeType::Text);
         for ($i = 0, $n = strlen($text); $i < $n; $i++) {
             if ($i < $afterReference || !Text::isPunct($text[$i]) || ($i > 0 && $text[$i - 1] === '\\')) {
                 continue;
@@ -398,7 +402,24 @@ trait BlocksRules3
 
         $isParagraph = $read->is($node, NodeType::Paragraph);
 
-        return $isParagraph && TreeEquality::equal($read->children($node) ?? [], $children);
+        if (!$isParagraph) {
+            return false;
+        }
+        $actual = $read->childList($node);
+        if (count($actual) !== count($children)) {
+            return false;
+        }
+        foreach ($actual as $at => $child) {
+            $expected = $children[$at] ?? null;
+            if (
+                !$expected instanceof AstNode && !is_array($expected)
+                || !$read->equal($child, $expected)
+            ) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -489,7 +510,10 @@ trait BlocksRules3
     private function endContent(string $text, array $children, Context $c): string
     {
         $last = end($children);
-        if (!is_array($last) || !$this->w->read->is($last, NodeType::HardBreak) || !str_ends_with($text, "\n")) {
+        if (
+            (!$last instanceof AstNode && !is_array($last)) || !$this->w->read->is($last, NodeType::HardBreak)
+            || !str_ends_with($text, "\n")
+        ) {
             return $text;
         }
         // C2-I-102: in a hard-break block a line ending alone is no break at the end of the content.
@@ -507,7 +531,7 @@ trait BlocksRules3
      *
      * @return void
      */
-    private function heading(array $node, string $path, string $prefix): void
+    private function heading(AstNode|array $node, string $path, string $prefix): void
     {
         $level = $this->w->read->int($node, 'level') ?? 1;
         if ($level > 6) {
@@ -545,7 +569,7 @@ trait BlocksRules3
      */
     private function caption(mixed $node, string $path, string $prefix): void
     {
-        if (!is_array($node)) {
+        if (!$node instanceof AstNode && !is_array($node)) {
             return;
         }
         $read = $this->w->read;
@@ -559,7 +583,7 @@ trait BlocksRules3
             $this->w->lose($path, 'caption', 'short');
         }
         $block = $children[0] ?? null;
-        $inlines = is_array($block) ? $read->childList($block) : [];
+        $inlines = $block instanceof AstNode || is_array($block) ? $read->childList($block) : [];
         $c = $this->context($inlines, false);
         $outer = $this->w->takeSmartRun();
         $outerTexts = $this->w->text->captionTexts;
@@ -610,7 +634,7 @@ trait BlocksRules3
      *
      * @return array<string>
      */
-    private function valueLines(array $node, string $path): array
+    private function valueLines(AstNode|array $node, string $path): array
     {
         $value = $this->w->read->value($node);
         if ($value === '') {

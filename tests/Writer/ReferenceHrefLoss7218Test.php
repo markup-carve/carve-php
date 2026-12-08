@@ -41,6 +41,20 @@ final class ReferenceHrefLoss7218Test extends TestCase
         self::assertSame([['field-unspellable', '/children/0/children/0/href']], self::entries($written->diagnostics));
     }
 
+    public function testDecodedLinkPositionSurvivesHrefLoss(): void
+    {
+        $tree = self::tree("[t][x]\n\n[x]: /a\n");
+        $tree['children'][0]['children'][0]['href'] = '/b';
+        $tree['children'][0]['children'][0]['pos'] = ['startOffset' => 3, 'endOffset' => 9];
+
+        $losses = array_values(array_filter(
+            Writer::writeWithDiagnostics($tree)->diagnostics,
+            static fn ($entry): bool => $entry->path === '/children/0/children/0/href',
+        ));
+        self::assertCount(1, $losses);
+        self::assertSame([3, 9], [$losses[0]->startOffset, $losses[0]->endOffset]);
+    }
+
     public function testFirstDefinitionWinsAndSourceOnlyWriteRefuses(): void
     {
         $tree = self::tree('[t][x]' . "\n\n" . '[x]: /a' . "\n" . '[x]: /b' . "\n");

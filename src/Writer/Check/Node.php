@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Writer\Kinds;
 use MarkupCarve\Carve\Writer\ReadbackPrint;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 
 /**
  * A node of a tree the comparison reads: the comparison keys what it asks for by node identity, as carve-js does by
@@ -19,6 +20,7 @@ use MarkupCarve\Carve\Writer\ReadbackPrint;
  * array node the writer walks (until the writer input is readonly), and `path` is its place in that array tree.
  *
  * @internal
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  */
 final class Node
 {
@@ -182,6 +184,21 @@ final class Node
     }
 
     /**
+     * The view of a written readonly node at `$path`; `$prints` was made for written nodes.
+     */
+    public static function mirrorReadonly(ReadonlyNode $node, ReadbackPrint $prints, string $path = ''): self
+    {
+        $mirror = self::view($node, $prints, $path);
+        // A written node's position record is a field, not a read-back offset.
+        $mirror->start = null;
+        $mirror->end = null;
+        $mirror->line = null;
+        $mirror->column = null;
+
+        return $mirror;
+    }
+
+    /**
      * Makes the views of every node below this one now, so that they share heap pages.
      */
     public function expand(): void
@@ -208,13 +225,20 @@ final class Node
         foreach ((array)$node as $name => $field) {
             $name = (string)$name;
             if ($field instanceof ReadonlyNode) {
-                $slots[$name] = [self::view($field, $this->prints, $name === 'caption' ? "{$this->path}/caption" : '')];
+                $slots[$name] = [
+                    $this->prints !== null && $this->prints->written
+                    ? self::mirrorReadonly($field, $this->prints, "{$this->path}/{$name}")
+                    : self::view($field, $this->prints, $name === 'caption' ? "{$this->path}/caption" : ''),
+                ];
             } elseif (is_array($field) && $field !== [] && array_is_list($field) && $field[0] instanceof ReadonlyNode) {
                 // The generated nodes hold lists of one element type.
                 $list = [];
-                foreach ($field as $child) {
+                $written = $this->prints !== null && $this->prints->written ? $this->prints : null;
+                foreach ($field as $at => $child) {
                     if ($child instanceof ReadonlyNode) {
-                        $list[] = self::view($child, $this->prints);
+                        $list[] = $written !== null
+                            ? self::mirrorReadonly($child, $written, "{$this->path}/{$name}/{$at}")
+                            : self::view($child, $this->prints);
                     }
                 }
                 if ($name === 'children') {
@@ -375,6 +399,9 @@ final class Node
         if ($this->writtenTree !== null) {
             return $this->writtenTree[$name] ?? null;
         }
+        if ($this->read !== null && $this->prints !== null && $this->prints->written) {
+            return $this->readonlyField($this->read, $this->prints->arrays(), $name);
+        }
         if ($name !== self::ARRAY_LAST[0] && in_array($name, self::ARRAY_LAST, true)) {
             return $this->ownField($name);
         }
@@ -388,6 +415,25 @@ final class Node
         $value = is_string($field) || is_int($field) || is_bool($field) ? $field : $this->prints?->arrays()->value($field);
 
         return $value === [] && isset(TreeEncoder::OMIT_EMPTY[$name]) ? null : $value;
+    }
+
+    private function readonlyField(ReadonlyNode $node, ReadonlyInput $arrays, string $name): mixed
+    {
+        if ($name === 'type') {
+            return $this->kind;
+        }
+        if ($name === 'value') {
+            return $this->value;
+        }
+        if ($name === 'id' || ($name === 'pos' && !$arrays->positions())) {
+            return null;
+        }
+        $field = property_exists($node, $name) ? $node->{$name} : null;
+        if (is_string($field) || is_int($field) || is_bool($field)) {
+            return $field;
+        }
+
+        return $arrays->fields($node)[$name] ?? null;
     }
 
     /**
@@ -427,6 +473,14 @@ final class Node
         }
         if ($this->read === null) {
             return ['type' => $this->kind];
+        }
+        if ($this->prints !== null && $this->prints->written) {
+            $fields = $this->prints->arrays()->fields($this->read);
+            foreach ($this->slotLists() as $name => $_) {
+                unset($fields[$name]);
+            }
+
+            return $fields;
         }
 
         // A read-back gives its fields in the order of its array form, then its type, value and offsets.
@@ -474,10 +528,18 @@ final class Node
             return $this->writtenTree;
         }
         $node = $this->fieldMap();
+        $position = null;
+        if ($this->prints !== null && $this->prints->written) {
+            $position = $node['pos'] ?? null;
+            unset($node['pos']);
+        }
         foreach ($this->slotLists() as $name => $list) {
             $node[$name] = $name === 'caption' && count($list) === 1 && $list[0]->path === "{$this->path}/caption"
                 ? $list[0]->toArray()
                 : array_map(static fn (self $child): array => $child->toArray(), $list);
+        }
+        if ($position !== null) {
+            $node['pos'] = $position;
         }
 
         return $node;

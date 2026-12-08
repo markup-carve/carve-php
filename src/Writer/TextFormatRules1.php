@@ -435,7 +435,7 @@ trait TextFormatRules1
         array &$tails = [],
     ): bool {
         foreach ($nodes as $k => $node) {
-            if (!is_array($node)) {
+            if (!$node instanceof Node && !is_array($node)) {
                 continue;
             }
             $type = $this->read->kind($node);
@@ -521,7 +521,7 @@ trait TextFormatRules1
      * @param array<int, true> $tails
      */
     protected function planSpan(
-        array $node,
+        Node|array $node,
         array $children,
         string $path,
         string &$flat,
@@ -553,7 +553,7 @@ trait TextFormatRules1
      *
      * @param array<mixed> $node
      */
-    protected function linkTail(array $node): ?string
+    protected function linkTail(Node|array $node): ?string
     {
         $href = $this->read->string($node, 'href');
         $tooltip = $this->read->str($node, 'tooltip');
@@ -564,7 +564,11 @@ trait TextFormatRules1
             return null;
         }
 
-        return Inline::holds(array_diff_key($node, ['children' => 0, 'href' => 0, 'tooltip' => 0]), '`') ? null : $href . ' ' . $tooltip;
+        $fields = $node instanceof Node
+            ? (new ReadonlyInput(kinds: true, nodeIds: false))->fields($node) : $node;
+
+        return Inline::holds(array_diff_key($fields, ['children' => 0, 'href' => 0, 'tooltip' => 0]), '`')
+            ? null : $href . ' ' . $tooltip;
     }
 
     /**
@@ -654,7 +658,7 @@ trait TextFormatRules1
      *
      * @return string|null
      */
-    protected function plannedAtom(array $node): ?string
+    protected function plannedAtom(Node|array $node): ?string
     {
         $type = $this->read->kind($node);
         if (!$type instanceof NodeType || !in_array($type, self::TICK_ATOMS, true) || $this->read->has($node, 'attrs')) {

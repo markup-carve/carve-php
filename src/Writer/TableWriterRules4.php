@@ -30,7 +30,7 @@ trait TableWriterRules4
         }
         while ($stack !== []) {
             [$node, $at] = array_pop($stack);
-            if (!is_array($node)) {
+            if (!$node instanceof Node && !is_array($node)) {
                 continue;
             }
             $type = $this->w->read->kind($node);
@@ -191,7 +191,7 @@ trait TableWriterRules4
      *
      * @return void
      */
-    private function delimited(array $node, string $path, string $prefix, SourceFormat $format, bool $prewritten): void
+    private function delimited(Node|array $node, string $path, string $prefix, SourceFormat $format, bool $prewritten): void
     {
         if (array_sum($this->shape->rowCounts($this->shape->groups($node))) === 0) {
             $this->loseEmptyGroups($node, $path);
@@ -207,7 +207,7 @@ trait TableWriterRules4
             $cells = $this->w->read->childList($row);
             $out = [];
             foreach ($cells as $cell) {
-                $value = is_array($cell) ? ($this->shape->plainCell($cell) ?? '') : '';
+                $value = $this->shape->plainCell($cell) ?? '';
                 $quote = strpbrk($value, $separator . "\"\n\r") !== false || ($value === '' && count($cells) === 1 && $r === $last);
                 $out[] = $quote ? '"' . str_replace('"', '""', $value) . '"' : $value;
             }

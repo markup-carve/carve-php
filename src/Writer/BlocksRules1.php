@@ -38,7 +38,7 @@ trait BlocksRules1
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param string $path Path of the list.
      * @param string $prefix
      * @param bool $tight
@@ -60,7 +60,7 @@ trait BlocksRules1
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param string $path
      * @param string $prefix
      * @param int $layout
@@ -80,9 +80,6 @@ trait BlocksRules1
         for ($at = 0; $at < $count; $at++) {
             $prefix = $this->laterBodyPrefix($before, $prefix, $tailPrefix);
             $node = $nodes[$at];
-            if (!is_array($node)) {
-                continue;
-            }
             $rootGroup = $path === '/children';
             $first = $at;
             $undecided = false;
@@ -105,7 +102,7 @@ trait BlocksRules1
                 $this->reaching = $this->nodeAt($nodes, $reach[0]);
                 $this->beforeSibling($nodes, $at, $followingAt, $before, $list, $path, $prefix, $layout);
                 $next = $nodes[$at + 1] ?? null;
-                $this->markFenceBeforeComment($node, $path . '/' . $at, is_array($next) ? $next : null);
+                $this->markFenceBeforeComment($node, $path . '/' . $at, $next instanceof Node || is_array($next) ? $next : null);
                 $written = count($this->w->lines);
                 $this->w->afterDescriptions = $read->is($before, NodeType::DefinitionList);
                 if ($read->isAny($node, self::KINDS_CODE_BLOCK_BLOCK_EXTENSION) && $this->hasCaption($node)) {
@@ -155,7 +152,7 @@ trait BlocksRules1
      * @param string $prefix
      * @param string|null $tailPrefix
      */
-    private function laterBodyPrefix(?array $before, string $prefix, ?string $tailPrefix): string
+    private function laterBodyPrefix(Node|array|null $before, string $prefix, ?string $tailPrefix): string
     {
         return $before !== null && $tailPrefix !== null ? $tailPrefix : $prefix;
     }
@@ -195,7 +192,7 @@ trait BlocksRules1
      * @param array<mixed>|null $before
      * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      */
-    private function joinsGroup(?array $before, Node|array $node): bool
+    private function joinsGroup(Node|array|null $before, Node|array $node): bool
     {
         $read = $this->w->read;
 
@@ -210,7 +207,7 @@ trait BlocksRules1
      *
      * @return void
      */
-    private function sibling(array $node, string $path, int $at, string $prefix): void
+    private function sibling(Node|array $node, string $path, int $at, string $prefix): void
     {
         $this->block($node, $path . '/' . $at, isset($this->indentPlan[$path . '/' . $at]) ? $prefix . ' ' : $prefix);
     }
@@ -221,7 +218,7 @@ trait BlocksRules1
      * order: the block's attribute line at column 0 (C2-B-097, C2-B-091), else the list or description list above
      * indented too with the same test repeated upward, else no spelling (C2-W-117, reported at the paragraph).
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param string $path
      *
      * @return void
@@ -237,7 +234,7 @@ trait BlocksRules1
             $node = $at === null ? null : $nodes[$at];
             $paragraph = $nodes[$next];
             if (
-                $at === null || !is_array($node) || !is_array($paragraph)
+                $at === null
                 || !$this->indentedAbove($node, $paragraph, $path . '/' . $next)
             ) {
                 continue;
@@ -258,7 +255,7 @@ trait BlocksRules1
      * true where the attribute line stays at column 0, or none where no spelling keeps the tree. The order of the
      * repairs lives here (carve#6418).
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param array<int, int|null> $above
      * @param int $at
      * @param string $path
@@ -273,10 +270,10 @@ trait BlocksRules1
             $aboveAt = $above[$current];
             $container = $aboveAt === null ? null : $nodes[$aboveAt];
             $node = $nodes[$current];
-            if (!is_array($container) || !$this->isOpenContainer($container)) {
+            if ($container === null || !$this->isOpenContainer($container)) {
                 return $marks + [$current => false];
             }
-            if (is_array($node) && $this->ownAttributes($node, $path . '/' . $current) !== '') {
+            if ($this->ownAttributes($node, $path . '/' . $current) !== '') {
                 return $marks + [$current => true];
             }
             if (!$this->w->read->isAny($container, self::KINDS_LIST_DEFINITION_LIST)) {
@@ -292,7 +289,7 @@ trait BlocksRules1
      * reaches it. Comment-only lines are not seen by block structure (C2-B-137); a comment block, a region marker line
      * and the comment line of C2-W-123 close the containers above (C2-B-053, C2-W-155).
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      *
      * @return array<int, int|null>
      */
@@ -312,7 +309,7 @@ trait BlocksRules1
     /**
      * Moves the walk of `blocksAbove` on to the block at `at`: the block reaching it and the next index to read.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param int $at
      * @param array{0: int|null, 1: int} $reach
      *
@@ -323,7 +320,7 @@ trait BlocksRules1
         [$last, $index] = $reach;
         for (; $index < $at; $index++) {
             $node = $nodes[$index] ?? null;
-            if (!is_array($node)) {
+            if (!$node instanceof Node && !is_array($node)) {
                 continue;
             }
             if (!$this->isCommentLine($node)) {
@@ -332,7 +329,7 @@ trait BlocksRules1
                 continue;
             }
             $previous = $nodes[$index - 1] ?? null;
-            $fenceEnds = $last === $index - 1 && is_array($previous) && $this->isOpenContainer($previous)
+            $fenceEnds = $last === $index - 1 && $previous !== null && $this->isOpenContainer($previous)
                 && $this->lastFence($previous) !== null;
             if ($fenceEnds || $this->isRegionMarker($node)) {
                 $last = null;
@@ -343,14 +340,16 @@ trait BlocksRules1
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param int|null $at
      *
-     * @return array<mixed>|null
+     * @return \MarkupCarve\Carve\Ast\Node|array<mixed>|null
      */
-    private function nodeAt(array $nodes, ?int $at): ?array
+    private function nodeAt(array $nodes, ?int $at): Node|array|null
     {
-        return $at !== null && is_array($nodes[$at] ?? null) ? $nodes[$at] : null;
+        $node = $at === null ? null : ($nodes[$at] ?? null);
+
+        return $node instanceof Node || is_array($node) ? $node : null;
     }
 
     /**
@@ -373,7 +372,7 @@ trait BlocksRules1
      *
      * @return string
      */
-    private function ownAttributes(array $node, string $path): string
+    private function ownAttributes(Node|array $node, string $path): string
     {
         return $this->w->read->is($node, NodeType::ListNode)
             ? $this->listAttributes($node, $this->lists()->markers($node, $path)[1])
@@ -394,11 +393,11 @@ trait BlocksRules1
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param int $at
      * @param int $followingAt
-     * @param array<mixed>|null $before
-     * @param array<mixed>|null $list
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed>|null $before
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed>|null $list
      * @param string $path
      * @param string $prefix
      * @param int $layout
@@ -409,16 +408,16 @@ trait BlocksRules1
         array $nodes,
         int $at,
         int $followingAt,
-        ?array $before,
-        ?array $list,
+        Node|array|null $before,
+        Node|array|null $list,
         string $path,
         string $prefix,
         int $layout,
     ): void {
         $this->belowSibling = $path === '/children' ? $before : null;
         $this->above = $path !== '/children' ? null : ($this->isCommentLine($before) ? $this->reaching : $before);
-        $node = is_array($nodes[$at]) ? $nodes[$at] : [];
-        $following = is_array($nodes[$followingAt] ?? null) ? $nodes[$followingAt] : null;
+        $node = $nodes[$at];
+        $following = $nodes[$followingAt] ?? null;
         $followingPath = $path . '/' . $followingAt;
         $attributes = '';
         if (
@@ -446,7 +445,7 @@ trait BlocksRules1
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param int $at
      * @param int $previous
      *
@@ -458,7 +457,7 @@ trait BlocksRules1
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param int $at
      *
      * @return int
@@ -466,7 +465,7 @@ trait BlocksRules1
     private function afterComments(array $nodes, int $at): int
     {
         $next = $at + 1;
-        while (is_array($nodes[$next] ?? null) && $this->isCommentLine($nodes[$next])) {
+        while (isset($nodes[$next]) && $this->isCommentLine($nodes[$next])) {
             $next++;
         }
 
@@ -478,7 +477,7 @@ trait BlocksRules1
      *
      * @return bool
      */
-    private function isCommentLine(?array $node): bool
+    private function isCommentLine(Node|array|null $node): bool
     {
         $read = $this->w->read;
 
@@ -494,7 +493,7 @@ trait BlocksRules1
      *
      * @return int
      */
-    private function blankLinesBetween(array $before, ?array $list, array $node, bool $nested, string $path): int
+    private function blankLinesBetween(Node|array $before, Node|array|null $list, Node|array $node, bool $nested, string $path): int
     {
         $read = $this->w->read;
         if ($read->is($node, NodeType::Comment)) {
@@ -601,14 +600,14 @@ trait BlocksRules1
      * line stands before or among the comment lines after it.
      *
      * @param \MarkupCarve\Carve\Ast\NodeType $type
-     * @param array<int, mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $children
      *
      * @return string
      */
     private function containerEnd(NodeType $type, array $children): string
     {
         $last = count($children) - 1;
-        while ($last >= 0 && is_array($children[$last]) && $this->isCommentLine($children[$last])) {
+        while ($last >= 0 && $this->isCommentLine($children[$last])) {
             $last--;
         }
         if ($last < 0) {
@@ -618,11 +617,11 @@ trait BlocksRules1
         for ($next = $last + 1; $next < $count; $next++) {
             $before = $children[$next - 1];
             $comment = $children[$next];
-            if (is_array($before) && is_array($comment) && $this->commentBlankLines($before, $comment) > 0) {
+            if ($this->commentBlankLines($before, $comment) > 0) {
                 return 'lazy';
             }
         }
 
-        return is_array($children[$last]) ? $this->listEnd($children[$last]) : 'unknown';
+        return $this->listEnd($children[$last]);
     }
 }

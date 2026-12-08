@@ -140,7 +140,10 @@ final class FirstLine
 
                 return $at === 0 ? null : array_slice($children, 0, $at);
             }
-            if ($type === NodeType::Comment || ($type !== NodeType::Text && is_array($child) && self::holdsLineBreak($child))) {
+            if (
+                $type === NodeType::Comment || ($type !== NodeType::Text
+                && ($child instanceof Node || is_array($child)) && self::holdsLineBreak($child))
+            ) {
                 return null;
             }
         }
@@ -153,13 +156,19 @@ final class FirstLine
      *
      * @return bool
      */
-    private static function holdsLineBreak(array $node): bool
+    private static function holdsLineBreak(Node|array $node): bool
     {
-        foreach ($node as $field => $value) {
+        if ($node instanceof Node && ($node->type() === NodeType::SoftBreak || $node->type() === NodeType::HardBreak)) {
+            return true;
+        }
+        foreach ($node instanceof Node ? (array)$node : $node as $field => $value) {
             if ($field === 'type' && ($value === NodeType::SoftBreak || $value === NodeType::HardBreak)) {
                 return true;
             }
-            if (is_string($value) ? $field !== 'type' && str_contains($value, "\n") : is_array($value) && self::holdsLineBreak($value)) {
+            if (
+                is_string($value) ? $field !== 'type' && str_contains($value, "\n")
+                : ($value instanceof Node || is_array($value)) && self::holdsLineBreak($value)
+            ) {
                 return true;
             }
         }

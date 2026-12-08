@@ -13,6 +13,22 @@ namespace MarkupCarve\Carve\Writer\Check;
 final class Check
 {
     /**
+     * Whether a nonempty set of escapes marks only backticks.
+     *
+     * @param array<\MarkupCarve\Carve\Writer\Check\Escape> $escapes
+     */
+    public function allTicks(array $escapes): bool
+    {
+        foreach ($escapes as $escape) {
+            if (!$escape->isTick()) {
+                return false;
+            }
+        }
+
+        return $escapes !== [];
+    }
+
+    /**
      * @var list<\MarkupCarve\Carve\Writer\Check\Escape>
      */
     public array $escapes = [];

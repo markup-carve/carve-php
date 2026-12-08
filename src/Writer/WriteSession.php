@@ -126,7 +126,7 @@ final class WriteSession
      * The tree of a write with a loss and the print its escaped local write reads back as, which stands in for the
      * tree's own print in the checks of that write.
      *
-     * @var array{array<string, mixed>, string}|null
+     * @var array{\MarkupCarve\Carve\Ast\Node|array<string, mixed>, string}|null
      */
     private ?array $lossTarget = null;
 
@@ -153,7 +153,7 @@ final class WriteSession
      * `trimmedPrint()` of the last trees of the outer write, newest first: the steps after the rounds compare with the
      * print the rounds compared with, and whether nothing was trimmed. Null outside `writeWithDiagnostics()`.
      *
-     * @var array<int, array{array<string, mixed>, array<string, mixed>, string, bool}>|null
+     * @var array<int, array{\MarkupCarve\Carve\Ast\Node|array<string, mixed>, array<string, mixed>, string, bool}>|null
      */
     private ?array $trimmedPrints = null;
 

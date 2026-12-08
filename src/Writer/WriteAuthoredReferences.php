@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -30,20 +32,26 @@ trait WriteAuthoredReferences
      * @param array<string, mixed> $options
      * @param bool $readsSupplied False for the importer's own trees (`$readsSupplied`).
      *
+     * @throws \InvalidArgumentException
+     *
      * @return \MarkupCarve\Carve\Writer\WriteResult
      */
     public function writeWithDiagnostics(
-        array $tree,
+        Node|array $tree,
         ?Layout $layout = null,
         array $options = [],
         bool $readsSupplied = true,
     ): WriteResult {
-        if (is_string($tree['type'] ?? null)) {
+        if (is_array($tree) && is_string($tree['type'] ?? null)) {
             $tree = (new Kinds())->tree($tree);
+        }
+        if ($tree instanceof Node && !$tree instanceof Document) {
+            throw new InvalidArgumentException('Writer input must be a document');
         }
         // A minimal empty document has no nodes or root fields to audit, and needs only C2-W-022's final line feed.
         if (
-            $layout === null && $options === [] && count($tree) === 3 && $this->nodeRead->is($tree, NodeType::Document)
+            $layout === null && $options === [] && is_array($tree) && count($tree) === 3
+            && $this->nodeRead->is($tree, NodeType::Document)
             && ($tree['astVersion'] ?? null) === AstVersion::CURRENT && ($this->nodeRead->children($tree)) === []
         ) {
             return new WriteResult("\n", []);
@@ -134,7 +142,7 @@ trait WriteAuthoredReferences
      * @param array<string, mixed> $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      */
-    private function uniqueLosses(array $tree, WriteResult $written): WriteResult
+    private function uniqueLosses(Node|array $tree, WriteResult $written): WriteResult
     {
         if (count($written->diagnostics) < 2) {
             return $written;
@@ -176,7 +184,7 @@ trait WriteAuthoredReferences
     private function settledAfterRounds(
         WriteResult $written,
         array $verbatim,
-        array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
     ): WriteResult {
@@ -199,7 +207,7 @@ trait WriteAuthoredReferences
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
-    private function withAuthoredBlock(WriteResult $written, array $tree, ?Layout $layout, array $options): WriteResult
+    private function withAuthoredBlock(WriteResult $written, Node|array $tree, ?Layout $layout, array $options): WriteResult
     {
         $authored = $layout?->bytes();
         // Only the repair's own stop: a loss another clause reports (C2-W-016) stays.
@@ -220,7 +228,7 @@ trait WriteAuthoredReferences
                 continue;
             }
             $block = $this->authoredBlock($authored, $from[$path], $authoredRead, $options, $written->source, $to[$path], $read, $path);
-            if (!TreeEquality::equal($leaf, $this->nodeAt($read, $path) ?? [])) {
+            if (!$this->nodeRead->equal($leaf, $this->nodeAt($read, $path) ?? [])) {
                 $failing[$path] = $block;
             } elseif ($block !== substr($written->source, $to[$path][0], $to[$path][1] - $to[$path][0])) {
                 $rest[$path] = $block;
@@ -320,10 +328,10 @@ trait WriteAuthoredReferences
      */
     private function authoredContentBlock(
         string $authored,
-        ?array $authoredLeaf,
+        Node|array|null $authoredLeaf,
         string $source,
         array $span,
-        ?array $writtenLeaf,
+        Node|array|null $writtenLeaf,
     ): ?string {
         $content = $authoredLeaf === null ? null : $this->authoredContent($authored, $authoredLeaf);
         $range = $writtenLeaf === null || $this->nodeRead->kind($writtenLeaf) !== $this->nodeRead->kind($authoredLeaf)
@@ -539,15 +547,12 @@ trait WriteAuthoredReferences
      * @param array<mixed> $node
      * @param string $path
      *
-     * @return array<string, array<mixed>>
+     * @return array<string, \MarkupCarve\Carve\Ast\Node|array<mixed>>
      */
-    private function leafPaths(array $node, string $path): array
+    private function leafPaths(Node|array $node, string $path): array
     {
         $leaves = [];
         foreach ($this->nodeRead->childList($node) as $k => $child) {
-            if (!is_array($child)) {
-                continue;
-            }
             $at = $path . '/children/' . $k;
             if (isset(TreeNode::INLINE_PARENTS[$this->nodeRead->kind($child)->value ?? ''])) {
                 $leaves[$at] = $child;
@@ -563,14 +568,14 @@ trait WriteAuthoredReferences
      * @param array<mixed> $root
      * @param string $path
      *
-     * @return array<mixed>|null
+     * @return \MarkupCarve\Carve\Ast\Node|array<mixed>|null
      */
-    private function nodeAt(array $root, string $path): ?array
+    private function nodeAt(Node|array $root, string $path): Node|array|null
     {
         $node = $root;
         foreach (array_slice(explode('/', $path), 1) as $step) {
-            $next = $node[$step] ?? null;
-            if (!is_array($next)) {
+            $next = $this->nodeRead->step($node, $step);
+            if ($next === null) {
                 return null;
             }
             $node = $next;
@@ -591,7 +596,7 @@ trait WriteAuthoredReferences
      *
      * @return array<string, array{string, bool}>
      */
-    private function verbatimTexts(array $tree, ?Layout $layout, array $options): array
+    private function verbatimTexts(Node|array $tree, ?Layout $layout, array $options): array
     {
         $facts = array_filter($this->facts($layout), fn (LayoutNode $entry): bool => $entry->rawRef !== null);
         // C2-W-127: `normalize` writes as if there were no sidecar.
@@ -612,7 +617,7 @@ trait WriteAuthoredReferences
             $node = $tree;
             $inCell = false;
             foreach (explode('/', trim($path, '/')) as $part) {
-                $node = is_array($node[$part] ?? null) ? $node[$part] : null;
+                $node = $this->nodeRead->step($node, $part);
                 if ($node === null) {
                     break;
                 }
@@ -654,7 +659,7 @@ trait WriteAuthoredReferences
     private function withVerbatimReferences(
         WriteResult $written,
         array $verbatim,
-        array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
     ): WriteResult {

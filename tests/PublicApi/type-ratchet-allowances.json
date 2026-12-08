@@ -1,9 +1,4 @@
 {
-    "source.static_methods": {
-        "MarkupCarve\\Carve\\Writer\\Check\\BulkKindCandidate::after": "Typed candidate constructor for the reported-openers fallback (carve-js#6360).",
-        "MarkupCarve\\Carve\\Writer\\Check\\Escape::allTicks": "Backtick-only candidate predicate for the reported-openers fallback (carve-js#6360).",
-        "MarkupCarve\\Carve\\Writer\\Check\\Passes::reportedOpenersOnly": "Single verify fallback for the reported-openers ruling (carve-js#6360)."
-    },
     "public.static_methods": {
         "MarkupCarve\\Carve\\Carve::mergeTree": "Facade call restored from main (carve-php#6786); accepted by the coordinator decision of 2026-12-07.",
         "MarkupCarve\\Carve\\Carve::createSourcePatch": "Facade call restored from main (carve-php#6786); accepted by the coordinator decision of 2026-12-07.",

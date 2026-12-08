@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\Node;
@@ -60,7 +61,7 @@ trait WriteLocalAndUnspelledRepair
      * }|\MarkupCarve\Carve\Writer\WriteResult
      */
     private function checkedLocalRound(
-        array $tree,
+        AstNode|array $tree,
         ?Layout $layout,
         array $options,
         WriteResult $result,
@@ -172,7 +173,7 @@ trait WriteLocalAndUnspelledRepair
      * }
      */
     private function checkedInitialBare(
-        array $tree,
+        AstNode|array $tree,
         ?Layout $layout,
         array $options,
         array $removed,
@@ -226,8 +227,8 @@ trait WriteLocalAndUnspelledRepair
      */
     private function finishCheckedRepair(
         ?string $repaired,
-        array $tree,
-        array $original,
+        AstNode|array $tree,
+        AstNode|array $original,
         ?Layout $originalLayout,
         array $options,
         WriteResult $result,
@@ -271,7 +272,7 @@ trait WriteLocalAndUnspelledRepair
      * @param string|null $parsed
      */
     private function checkedPairsOnly(
-        array $tree,
+        AstNode|array $tree,
         ?Layout $layout,
         array $options,
         WriteResult $result,
@@ -312,7 +313,7 @@ trait WriteLocalAndUnspelledRepair
      * @param string|null $treePrint
      */
     private function checkedTrimmedTree(
-        array &$tree,
+        AstNode|array &$tree,
         ?Layout &$layout,
         array $options,
         array &$removed,
@@ -364,7 +365,7 @@ trait WriteLocalAndUnspelledRepair
      * @return array{string, bool, bool} The source, whether a group lost a node or field, and whether one refused.
      */
     private function passesRepair(
-        array $tree,
+        AstNode|array $tree,
         ?Layout $layout,
         array $options,
         array &$losses = [],
@@ -382,7 +383,13 @@ trait WriteLocalAndUnspelledRepair
             ? $this->unspelledSettled($tree, $layout, $options, $local[0], $local[1], $bare, $ranges)
             : [];
         $ranges ??= $children === [] ? [] : [[0, count($children) - 1, 0, strlen($bare), false]];
-        $document = Node::mirror($this->nodeRead->document($children));
+        $positions = $this->parsedSource === null;
+        $document = $tree instanceof AstNode
+            ? Node::mirrorReadonly(
+                $tree,
+                new ReadbackPrint(new ReadonlyInput(kinds: true, positions: $positions, nodeIds: false), written: true),
+            )
+            : Node::mirror($this->nodeRead->document($children));
         $nodes = $document->children();
         [$linkKeys, $abbreviations, $foldedScope] = $this->passesScope($children);
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
@@ -467,7 +474,7 @@ trait WriteLocalAndUnspelledRepair
      * @param array{string, array<int, array{int, int, int, int, bool}>|null, bool}|null $plainBare
      */
     private function passesResult(
-        array $tree,
+        AstNode|array $tree,
         ?Layout $layout,
         array $options,
         ?string $parsed,
@@ -501,7 +508,7 @@ trait WriteLocalAndUnspelledRepair
      * @param array<string, mixed> $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      */
-    private function onlyUnspelledLosses(array $tree, WriteResult $result): bool
+    private function onlyUnspelledLosses(AstNode|array $tree, WriteResult $result): bool
     {
         if ($result->diagnostics === [] || getenv('CARVE_LEGACY_REPAIR') !== false) {
             return false;
@@ -512,9 +519,9 @@ trait WriteLocalAndUnspelledRepair
             }
             $node = $tree;
             foreach (explode('/', ltrim((string)$diagnostic->path, '/')) as $step) {
-                $node = is_array($node) ? ($node[ctype_digit($step) ? (int)$step : $step] ?? null) : null;
+                $node = $node === null ? null : $this->nodeRead->step($node, $step);
             }
-            if (!is_array($node) || !in_array($this->nodeRead->kind($node), self::KINDS_RUBY_SMALL_CAPS, true)) {
+            if ($node === null || !in_array($this->nodeRead->kind($node), self::KINDS_RUBY_SMALL_CAPS, true)) {
                 return false;
             }
         }
@@ -538,7 +545,7 @@ trait WriteLocalAndUnspelledRepair
      * @return array<int, true>
      */
     private function unspelledSettled(
-        array $tree,
+        AstNode|array $tree,
         ?Layout $layout,
         array $options,
         WriteResult $local,
@@ -608,7 +615,8 @@ trait WriteLocalAndUnspelledRepair
         $candidates = [];
         foreach ($ranges as $range) {
             for ($i = $range[0]; $i <= $range[1]; $i++) {
-                if (isset($skip[$i]) || !is_array($children[$i] ?? null) || !$this->plain($children[$i])) {
+                $child = $children[$i] ?? null;
+                if (isset($skip[$i]) || (!$child instanceof AstNode && !is_array($child)) || !$this->plain($child)) {
                     continue 2;
                 }
             }

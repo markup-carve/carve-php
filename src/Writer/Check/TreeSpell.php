@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Writer\Text;
  * writer state keyed by the paths the nodes take in that list. `IN_CELL`, `IN_BRACKET`, `IN_EMPHASIS` and `IN_STRONG`
  * set the matching context; the note flag has no context of its own in the PHP writer, which reads it from the tree.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 final class TreeSpell implements Spell
@@ -47,7 +48,7 @@ final class TreeSpell implements Spell
      */
     public function inlines(WriterState $w, array $nodes, int $flags): string
     {
-        return self::write($w, $nodes, $flags, -1);
+        return $this->write($w, $nodes, $flags, -1);
     }
 
     /**
@@ -56,7 +57,7 @@ final class TreeSpell implements Spell
      */
     public function inline(WriterState $w, Node $node, int $flags): string
     {
-        return self::write($w, [$node], $flags, 0);
+        return $this->write($w, [$node], $flags, 0);
     }
 
     public function inlineForResync(WriterState $w, Node $node, int $flags): string
@@ -77,7 +78,7 @@ final class TreeSpell implements Spell
             $w->raws, $w->linkPlaced, $w->caseEightLinks, $w->lossLog, $w->sawLink, $w->pass?->braced,
             $w->text->writeState(),
         ];
-        $source = self::write($w, [$node], $flags, 0);
+        $source = $this->write($w, [$node], $flags, 0);
         if (
             strlen($source) <= self::INLINE_MEMO_BYTES && $before === [
                 $w->escapes, $w->forms, $w->glued, $w->bracedAnyway, $w->lost, $w->lostKeys,
@@ -186,7 +187,7 @@ final class TreeSpell implements Spell
      * @param int $next
      * @param int $flags
      */
-    private static function write(WriterState $w, array $nodes, int $flags, int $next): string
+    private function write(WriterState $w, array $nodes, int $flags, int $next): string
     {
         if ($nodes === []) {
             return '';
@@ -202,19 +203,9 @@ final class TreeSpell implements Spell
                 }
             }
         }
-        $list = [];
-        $open = [];
-        foreach ([self::IN_EMPHASIS => 'emphasis', self::IN_STRONG => 'strong'] as $flag => $type) {
-            if (($flags & $flag) !== 0) {
-                $open[$type] = true;
-            }
-        }
-        foreach ($nodes as $node) {
-            $array = $node->toArray();
-            TreeGroupWriter::markForms($w, $node, $array, $open, true);
-            $list[] = $array;
-        }
+        [$list, $forms] = $this->writtenInput($w, $nodes, $flags);
         $state = new State([], false, false, $w->text, $w->compare);
+        $state->checkForms = $forms;
         $state->repairTrace = new RepairTrace($escapes, false);
         $c = new Context();
         $c->counts = Inline::counts($list);
@@ -246,6 +237,47 @@ final class TreeSpell implements Spell
         }
 
         return $out;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * @param int $flags
+     *
+     * @return array{array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>>, array<string, bool>}
+     */
+    private function writtenInput(WriterState $w, array $nodes, int $flags): array
+    {
+        $list = [];
+        $forms = [];
+        $readonly = true;
+        $open = [];
+        foreach ([self::IN_EMPHASIS => 'emphasis', self::IN_STRONG => 'strong'] as $flag => $type) {
+            if (($flags & $flag) !== 0) {
+                $open[$type] = true;
+            }
+        }
+        foreach ($nodes as $at => $node) {
+            $child = $node->readonly();
+            if ($child === null) {
+                $readonly = false;
+
+                break;
+            }
+            $list[] = $child;
+            TreeGroupWriter::markReadonlyForms($w, $node, self::LIST . '/' . $at, $open, $forms);
+        }
+        if (!$readonly) {
+            $list = [];
+            $forms = [];
+            foreach ($nodes as $node) {
+                $array = $node->toArray();
+                TreeGroupWriter::markForms($w, $node, $array, $open, true);
+                $list[] = $array;
+            }
+        }
+
+        return [$list, $forms];
     }
 
     /**

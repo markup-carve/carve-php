@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
@@ -57,7 +58,7 @@ trait WriteBareEscapeChecks
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param array<string, mixed> $options
      */
-    private function unrepairedOr(?WriteResult $fallback, array $tree, WriteResult $result, array $options): WriteResult
+    private function unrepairedOr(?WriteResult $fallback, Node|array $tree, WriteResult $result, array $options): WriteResult
     {
         return $fallback ?? $this->unrepaired($tree, $result, $options);
     }
@@ -75,7 +76,7 @@ trait WriteBareEscapeChecks
     private function conservativeFallback(
         WriteResult $result,
         bool $risk,
-        array $tree,
+        Node|array $tree,
         string $treePrint,
         array $options,
     ): ?WriteResult {
@@ -119,7 +120,7 @@ trait WriteBareEscapeChecks
      *     array<string, array<int, true>>
      * }
      */
-    private function conservativeWrite(array $tree, ?Layout $layout, array $options, string $treePrint): array
+    private function conservativeWrite(Node|array $tree, ?Layout $layout, array $options, string $treePrint): array
     {
         $local = $this->localWrite($tree, $layout, $options, true, true);
         if ($local[0]->diagnostics !== [] || !$this->readsBack($local[0]->source, $treePrint, $options)) {
@@ -138,8 +139,13 @@ trait WriteBareEscapeChecks
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
-    private function uncheckedPruned(WriteResult $result, ?string $parsed, array $tree, ?Layout $layout, array $options): WriteResult
-    {
+    private function uncheckedPruned(
+        WriteResult $result,
+        ?string $parsed,
+        Node|array $tree,
+        ?Layout $layout,
+        array $options,
+    ): WriteResult {
         if ($parsed === $result->source || !$this->notePrunable($result->source)) {
             return $result;
         }
@@ -496,7 +502,7 @@ trait WriteBareEscapeChecks
      *
      * @return array<array<mixed>>
      */
-    private function leafBlocks(array $node): array
+    private function leafBlocks(Node|array $node): array
     {
         $leaves = [];
         foreach ($this->nodeRead->childList($node) as $child) {
@@ -520,7 +526,7 @@ trait WriteBareEscapeChecks
      * @param array<mixed> $tree
      * @param string $text
      */
-    private function moreBracketNodes(array $bare, array $tree, string $text): bool
+    private function moreBracketNodes(array $bare, Node|array $tree, string $text): bool
     {
         $counts = [];
         foreach ($this->descendants($bare) as $node) {
@@ -547,17 +553,14 @@ trait WriteBareEscapeChecks
      *
      * @param array<mixed> $root
      *
-     * @return array<array<mixed>>
+     * @return array<\MarkupCarve\Carve\Ast\Node|array<mixed>>
      */
-    private function descendants(array $root): array
+    private function descendants(Node|array $root): array
     {
         $found = [];
         $pending = $this->nodeRead->childList($root);
         while ($pending !== []) {
             $node = array_pop($pending);
-            if (!is_array($node)) {
-                continue;
-            }
             if (!$this->nodeRead->is($node, NodeType::Text)) {
                 $found[] = $node;
             }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -56,7 +57,7 @@ final class EntryOrder
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public static function sort(array $tree, array $entries): array
+    public static function sort(Node|array $tree, array $entries): array
     {
         if (count($entries) < 2) {
             return $entries;
@@ -84,7 +85,7 @@ final class EntryOrder
      * @param array<mixed> $tree
      * @param string $path
      */
-    private static function key(array $tree, string $path): string
+    private static function key(Node|array $tree, string $path): string
     {
         $segments = $path === '' ? [] : explode('/', substr($path, 1));
         $count = count($segments);
@@ -113,13 +114,14 @@ final class EntryOrder
      * @param array<string> $segments
      * @param int $at
      *
-     * @return array{array<mixed>, int, array<int>}|null
+     * @return array{\MarkupCarve\Carve\Ast\Node|array<mixed>, int, array<int>}|null
      */
-    private static function step(array $tree, array $node, array $segments, int $at): ?array
+    private static function step(Node|array $tree, Node|array $node, array $segments, int $at): ?array
     {
         $slot = $segments[$at];
         $rank = self::SLOTS[$slot] ?? null;
-        $value = $node[$slot] ?? null;
+        $fields = $node instanceof Node ? (new ReadonlyInput(kinds: true, nodeIds: false))->fields($node) : $node;
+        $value = $slot === 'children' ? (new NodeRead())->children($node) : ($fields[$slot] ?? null);
         if ($rank === null || !is_array($value)) {
             return null;
         }
@@ -146,10 +148,13 @@ final class EntryOrder
      * @param int $used
      * @param array<int> $parts
      *
-     * @return array{array<mixed>, int, array<int>}|null
+     * @return array{\MarkupCarve\Carve\Ast\Node|array<mixed>, int, array<int>}|null
      */
     private static function nodeAt(mixed $value, array $segments, int $at, int $used, array $parts): ?array
     {
+        if ($value instanceof Node) {
+            return [$value, $used, [...$parts, 0]];
+        }
         if (!is_array($value)) {
             return null;
         }
@@ -162,7 +167,11 @@ final class EntryOrder
         }
         $node = $value[(int)$token] ?? null;
 
-        return is_array($node) && ($node['type'] ?? null) instanceof NodeType ? [$node, $used + 1, [...$parts, (int)$token]] : null;
+        if (!$node instanceof Node && !is_array($node)) {
+            return null;
+        }
+
+        return (new NodeRead())->kind($node) !== null ? [$node, $used + 1, [...$parts, (int)$token]] : null;
     }
 
     /**
@@ -171,7 +180,7 @@ final class EntryOrder
      * @param int $at The segment after `metadata`.
      * @param array<int> $parts
      *
-     * @return array{array<mixed>, int, array<int>}|null
+     * @return array{\MarkupCarve\Carve\Ast\Node|array<mixed>, int, array<int>}|null
      */
     private static function metadataStep(array $metadata, array $segments, int $at, array $parts): ?array
     {
@@ -201,7 +210,7 @@ final class EntryOrder
      * @param int $at The segment after the metadata slot.
      * @param array<int> $parts
      *
-     * @return array{array<mixed>, int, array<int>}|null
+     * @return array{\MarkupCarve\Carve\Ast\Node|array<mixed>, int, array<int>}|null
      */
     private static function partStep(string $slot, array $value, array $segments, int $at, array $parts): ?array
     {
@@ -232,7 +241,7 @@ final class EntryOrder
      * @param int $used
      * @param array<int> $parts
      *
-     * @return array{array<mixed>, int, array<int>}|null
+     * @return array{\MarkupCarve\Carve\Ast\Node|array<mixed>, int, array<int>}|null
      */
     private static function fieldStep(array $fields, array $segments, int $at, int $used, array $parts): ?array
     {
@@ -255,7 +264,7 @@ final class EntryOrder
      * @param int $used
      * @param array<int> $parts
      *
-     * @return array{array<mixed>, int, array<int>}|null
+     * @return array{\MarkupCarve\Carve\Ast\Node|array<mixed>, int, array<int>}|null
      */
     private static function valueStep(array $field, array $segments, int $at, int $used, array $parts): ?array
     {
@@ -288,13 +297,14 @@ final class EntryOrder
      * @param array<mixed> $slots
      * @param string $name
      */
-    private static function slotRank(array $tree, array $node, array $slots, string $name): int
+    private static function slotRank(Node|array $tree, Node|array $node, array $slots, string $name): int
     {
         $declared = [];
-        foreach ((array)($tree['extensions'] ?? []) as $declaration) {
+        $root = $tree instanceof Node ? (new ReadonlyInput(kinds: true, nodeIds: false))->fields($tree) : $tree;
+        foreach ((array)($root['extensions'] ?? []) as $declaration) {
             if (
                 is_array($declaration) && is_array($declaration['slots'] ?? null)
-                && ($declaration['name'] ?? null) === ($node['name'] ?? null)
+                && ($declaration['name'] ?? null) === (new NodeRead())->name($node)
             ) {
                 $declared = $declaration['slots'];
 

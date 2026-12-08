@@ -258,7 +258,7 @@ final class Context
     public array $flatBraces = [];
 
     /**
-     * @var array<int, array<mixed>> The node of each `\0` that is no atom, by offset.
+     * @var array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> The node of each `\0` that is no atom, by offset.
      */
     public array $flatNodes = [];
 
@@ -285,7 +285,7 @@ final class Context
      *     flat: string,
      *     at: array<string, int>,
      *     types: array<int, \MarkupCarve\Carve\Ast\NodeType|null>,
-     *     nodes: array<int, array<mixed>>,
+     *     nodes: array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>>,
      *     next: int,
      *     partners?: array<string, array<int, bool>>
      * }|null

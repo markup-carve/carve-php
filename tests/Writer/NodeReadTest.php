@@ -55,6 +55,19 @@ final class NodeReadTest extends TestCase
         ^ Caption {.c #i}
         CRV;
 
+    /**
+     * C2-A-228: the writer ignores node ids, so a typed node equals a read-back that has none.
+     */
+    public function testEqualIgnoresNodeIds(): void
+    {
+        $json = '{"type":"document","astVersion":"3.0","children":[{"type":"paragraph","id":"p",'
+            . '"children":[{"type":"text","id":"t","value":"a"}]}]}';
+        $paragraph = Carve::decodeTree($json)->children[0];
+        $read = (new ReadonlyInput(kinds: true, nodeIds: false))->subtree($paragraph);
+
+        self::assertTrue((new NodeRead())->equal($paragraph, $read));
+    }
+
     public function testArrayAndReadonlyFormsAgree(): void
     {
         $document = Carve::parse(self::SOURCE);

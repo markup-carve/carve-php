@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
-use MarkupCarve\Carve\Writer\Inline;
 use MarkupCarve\Carve\Writer\LinkFallback;
 use MarkupCarve\Carve\Writer\NodeRead;
 use MarkupCarve\Carve\Writer\PlanSession;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Text;
 use MarkupCarve\Carve\Writer\WriteSession;
 
@@ -17,10 +20,13 @@ use MarkupCarve\Carve\Writer\WriteSession;
  * A `GroupWriter` over the PHP block writer: the group is written as a document of its own, with the escapes of the
  * state keyed by the paths the group's nodes take there. The paragraphs' places come from the marked write.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 final class TreeGroupWriter implements GroupWriter
 {
+    use TreeGroupForms;
+
     /**
      * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
@@ -75,29 +81,27 @@ final class TreeGroupWriter implements GroupWriter
         self::loseWritten($w, $group);
         self::escapeBacktickKinds($w, $group);
         self::placeEscapes($w, $group);
-        [$tree, $escapes] = self::document($w, $group);
+        [$tree, $escapes, $forms] = $this->document($w, $group);
         if (self::escapeLoneLinkBrackets($w, $group, $tree)) {
-            [$tree, $escapes] = self::document($w, $group);
+            [$tree, $escapes, $forms] = $this->document($w, $group);
         }
-        // A lone paragraph with no field beside its content starts the source, so its place needs no marked write.
-        $roots = is_array($tree['children']) ? $tree['children'] : [];
-        $plain = count($group) === 1 && $group[0]->kind === NodeType::Paragraph && is_array($roots[0] ?? null)
-            && array_diff(array_keys($roots[0]), ['type', 'pos', 'children']) === [];
+        $plain = $this->plainGroup($tree, $group);
         $map = [];
         foreach ($group as $at => $node) {
             $map[(int)substr($node->path, strlen('/children/'))] = $at;
         }
         $layout = $this->layoutFor($map);
-        $key = PlanSession::key([$tree, $escapes, $this->options, $layout === null ? null : $map]);
+        $options = $forms === [] ? $this->options : [...$this->options, '__checkForms' => $forms];
+        $key = PlanSession::key([$tree, $escapes, $options, $layout === null ? null : $map]);
         $this->writer->text->group->start();
         try {
-            $candidate = $plain ? null : $this->writer->rangeCandidate($tree, $layout, $this->options, $escapes);
-            $source = $candidate['source'] ?? $this->bare($w, $tree, $escapes, $map, $layout);
+            $candidate = $plain ? null : $this->writer->rangeCandidate($tree, $layout, $options, $escapes);
+            $source = $candidate['source'] ?? $this->bare($w, $tree, $escapes, $map, $layout, $options);
         } finally {
             $glued = $this->writer->text->group->take();
         }
         $w->groupCandidate = $candidate;
-        $glued = $this->rememberGlue($key, $glued, $this->options);
+        $glued = $this->rememberGlue($key, $glued, $options);
         if ($glued !== []) {
             self::glue($w, $group, $glued);
         }
@@ -121,18 +125,37 @@ final class TreeGroupWriter implements GroupWriter
     }
 
     /**
+     * A lone paragraph with no field beside its content starts the source without a marked write.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     */
+    private function plainGroup(AstNode|array $tree, array $group): bool
+    {
+        if (count($group) !== 1 || $group[0]->kind !== NodeType::Paragraph) {
+            return false;
+        }
+        $roots = (new NodeRead())->childList($tree);
+        $first = $roots[0] ?? null;
+        $fields = $first instanceof AstNode ? (new ReadonlyInput())->fields($first) : $first;
+
+        return is_array($fields) && array_diff(array_keys($fields), ['type', 'pos', 'id', 'children']) === [];
+    }
+
+    /**
      * The bare write of a lone paragraph group, kept for `marked()` where it took no branch of a group write.
      *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree
      * @param array<string, array<int, true>> $escapes
      * @param array<int, int> $map
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, mixed> $options
      */
-    private function bare(WriterState $w, array $tree, array $escapes, array $map, ?Layout $layout): string
+    private function bare(WriterState $w, AstNode|array $tree, array $escapes, array $map, ?Layout $layout, array $options): string
     {
         $state = $this->writer->text->writeState();
-        $source = $this->writer->bareSource($tree, $layout, $this->options, $escapes);
+        $source = $this->writer->bareSource($tree, $layout, $options, $escapes);
         $flag = $this->writer->repairFlag();
         if ($flag !== null && !$this->writer->text->group->diverged()) {
             $w->groupBare = [$this, $tree, $escapes, $map, $state, $source, $flag];
@@ -154,16 +177,17 @@ final class TreeGroupWriter implements GroupWriter
         if ($w->groupCandidate !== null) {
             return $w->groupCandidate;
         }
-        [$tree, $escapes] = self::document($w, $group);
+        [$tree, $escapes, $forms] = $this->document($w, $group);
         $map = [];
         foreach ($group as $at => $node) {
             $map[(int)substr($node->path, strlen('/children/'))] = $at;
         }
+        $options = $forms === [] ? $this->options : [...$this->options, '__checkForms' => $forms];
         $bare = $w->groupBare;
         $known = $bare !== null && $bare[0] === $this && $bare[1] === $tree && $bare[2] === $escapes && $bare[3] === $map
             && $bare[4] === $this->writer->text->writeState() ? [$bare[5], $bare[6]] : null;
 
-        return $this->writer->rangeCandidate($tree, $this->layoutFor($map), $this->options, $escapes, $known);
+        return $this->writer->rangeCandidate($tree, $this->layoutFor($map), $options, $escapes, $known);
     }
 
     /**
@@ -543,7 +567,7 @@ final class TreeGroupWriter implements GroupWriter
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param array<string, mixed> $tree
      */
-    private static function escapeLoneLinkBrackets(WriterState $w, array $group, array $tree): bool
+    private static function escapeLoneLinkBrackets(WriterState $w, array $group, AstNode|array $tree): bool
     {
         [$positions] = (new LinkFallback(new NodeRead()))->positions($tree);
         if ($positions === []) {
@@ -589,17 +613,35 @@ final class TreeGroupWriter implements GroupWriter
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      *
-     * @return array{array<string, mixed>, array<string, array<int, true>>}
+     * @return array{\MarkupCarve\Carve\Ast\Node|array<string, mixed>, array<string, array<int, true>>, array<string, bool>}
      */
-    private static function document(WriterState $w, array $group): array
+    private function document(WriterState $w, array $group): array
     {
         $roots = [];
         $children = [];
+        $readonly = true;
+        $forms = [];
         foreach ($group as $at => $node) {
             $roots[$node->path] = "/children/{$at}";
-            $array = $node->toArray();
-            self::markForms($w, $node, $array, [], true);
-            $children[] = $array;
+        }
+        foreach ($group as $at => $node) {
+            $child = $node->readonly();
+            if (!$child instanceof BlockContent) {
+                $readonly = false;
+
+                break;
+            }
+            $children[] = $child;
+            self::markReadonlyForms($w, $node, "/children/{$at}", [], $forms);
+        }
+        if (!$readonly) {
+            $children = [];
+            $forms = [];
+            foreach ($group as $node) {
+                $array = $node->toArray();
+                self::markForms($w, $node, $array, [], true);
+                $children[] = $array;
+            }
         }
         $escapes = [];
         foreach ($w->escapes as $id => $offsets) {
@@ -612,47 +654,9 @@ final class TreeGroupWriter implements GroupWriter
             }
         }
 
-        return [['type' => NodeType::Document, 'children' => $children], $escapes];
-    }
+        $tree = $readonly ? new Document($children, '3.0') : ['type' => NodeType::Document, 'children' => $children];
 
-    /**
-     * Gives each emphasis and strong node below `node` its form (carve-js `bracedPair`): braced for its content or
-     * place, which `bracedAnyway` records, or where a round asked for it (`forms`), and bare otherwise.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param \MarkupCarve\Carve\Writer\Check\Node $node
-     * @param array<mixed> $array `node` as its array, changed in place.
-     * @param array<string, true> $open The kinds of the emphasis and strong nodes around `node`.
-     * @param bool $note
-     */
-    public static function markForms(WriterState $w, Node $node, array &$array, array $open, bool $note = false): void
-    {
-        if ($node->kind === NodeType::Emphasis || $node->kind === NodeType::Strong) {
-            $id = spl_object_id($node);
-            $anyway = PairForm::bracedAnyway($node, isset($open[$node->type]));
-            if ($anyway && $note && !isset($w->bracedAnyway[$id])) {
-                $w->bracedAnyway[$id] = true;
-                $w->shared->held[] = $node;
-            }
-            $array[Inline::BRACED_FORM] = $anyway || ($w->forms[$id] ?? 0) > 0;
-            $open[$node->type] = true;
-        }
-        foreach ($node->slotLists() as $name => $list) {
-            if (!is_array($array[$name] ?? null)) {
-                continue;
-            }
-            $slot = $array[$name];
-            foreach ($list as $at => $child) {
-                if ($child->path === "{$node->path}/{$name}") {
-                    self::markForms($w, $child, $slot, $open, $note);
-                } elseif (is_array($slot[$at] ?? null)) {
-                    $item = $slot[$at];
-                    self::markForms($w, $child, $item, $open, $note);
-                    $slot[$at] = $item;
-                }
-            }
-            $array[$name] = $slot;
-        }
+        return [$tree, $escapes, $forms];
     }
 
     /**

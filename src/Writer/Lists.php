@@ -202,7 +202,7 @@ final class Lists
      *
      * @return bool
      */
-    public function sameKind(array $a, array $b): bool
+    public function sameKind(Node|array $a, Node|array $b): bool
     {
         $read = $this->w->read;
         $types = [$read->kind($a), $read->kind($b)];
@@ -229,7 +229,7 @@ final class Lists
      *
      * @return bool
      */
-    private function sameOrderedKind(array $a, array $b): bool
+    private function sameOrderedKind(Node|array $a, Node|array $b): bool
     {
         $read = $this->w->read;
         $delimiter = $read->markerDelimiter($b) ?? '.';

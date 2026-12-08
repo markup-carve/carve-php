@@ -21,6 +21,8 @@ final class WriterState
 
     public CompareSession $compare;
 
+    public readonly Passes $passes;
+
     /**
      * @var array{list<\MarkupCarve\Carve\Writer\Check\Node>, array<int, \MarkupCarve\Carve\Writer\Check\KindBlock>}|null
      */
@@ -96,7 +98,10 @@ final class WriterState
      * The bare write of a lone paragraph group that took no branch of a group write, with the writer, the inputs and
      * the `Text` state it read and the repair flag it left: a write outside a group spells it the same.
      *
-     * @var array{object, array<string, mixed>, array<string, array<int, true>>, array<int, int>, array<mixed>, string, bool}|null
+     * @var array{
+     *   object, \MarkupCarve\Carve\Ast\Node|array<string, mixed>, array<string, array<int, true>>,
+     *   array<int, int>, array<mixed>, string, bool
+     * }|null
      */
     public ?array $groupBare = null;
 
@@ -221,6 +226,7 @@ final class WriterState
     public function __construct(public Spell $spell, ?TextWriteContext $text = null, ?CompareSession $compare = null)
     {
         $this->shared = new Shared();
+        $this->passes = new Passes();
         $this->text = $text ?? new TextWriteContext();
         $this->compare = $compare ?? new CompareSession($this->text);
     }

@@ -289,7 +289,7 @@ trait TableWriterRules3
      *
      * @return void
      */
-    private function loseEmptyGroups(array $node, string $path): void
+    private function loseEmptyGroups(Node|array $node, string $path): void
     {
         foreach ($this->w->read->childList($node) as $g => $group) {
             if (!is_array($group)) {
@@ -509,10 +509,10 @@ trait TableWriterRules3
     private function content(array $blocks, string $path, bool $kind): string
     {
         $block = $blocks[0] ?? null;
-        if (!is_array($block)) {
+        if (!$block instanceof Node && !is_array($block)) {
             return '';
         }
-        $inlines = array_filter($this->w->read->childList($block), 'is_array');
+        $inlines = $this->w->read->childList($block);
         $c = new Context();
         $c->writerState = $this->w;
         $c->inCell = true;

@@ -33,14 +33,14 @@ trait RepairPlannerRules1
      * @param \MarkupCarve\Carve\Writer\WriteSession|null $writer
      */
     public function __construct(
-        private array $tree,
+        private Node|array $tree,
         private ?Layout $layout,
         private array $options = [],
         array $seed = [],
         ?string $treePrint = null,
         ?WriteSession $writer = null,
     ) {
-        if (is_string($tree['type'] ?? null)) {
+        if (is_array($tree) && is_string($tree['type'] ?? null)) {
             $tree = $this->tree = (new Kinds())->tree($tree);
         }
         $this->writer = $writer ?? new WriteSession();
@@ -538,7 +538,7 @@ trait RepairPlannerRules1
      *
      * @return array<string, array<int, true>>|null
      */
-    private function rememberedRetest(array $tree, ?Layout $layout, array $escapes, array $log, string $leaf, string $want): ?array
+    private function rememberedRetest(Node|array $tree, ?Layout $layout, array $escapes, array $log, string $leaf, string $want): ?array
     {
         $flag = $this->writer->repairFlag();
         if ($flag === null) {

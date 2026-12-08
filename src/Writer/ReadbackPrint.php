@@ -56,11 +56,22 @@ final class ReadbackPrint
     private array $stop = [];
 
     /**
+     * `fieldOrder()` by node class, whether the node holds a `key`, and whether its table has span marks.
+     *
+     * @var array<class-string, array<int, array<int, array{string, array<string, string>}>>>
+     */
+    private static array $orders = [];
+
+    /**
      * @var array<string, array{int, int}>
      */
     private array $ranges = [];
 
-    public function __construct(private ReadonlyInput $arrays)
+    /**
+     * @param \MarkupCarve\Carve\Writer\ReadonlyInput $arrays
+     * @param bool $written Whether the nodes printed are written nodes, whose array form is their whole field set.
+     */
+    public function __construct(private ReadonlyInput $arrays, public readonly bool $written = false)
     {
         $this->prints = new WeakMap();
         $this->parts = new WeakMap();
@@ -144,22 +155,21 @@ final class ReadbackPrint
     }
 
     /**
-     * The fields equality keeps, by name in its order, as `ReadonlyInput` spells the node.
+     * The fields equality keeps, by name in its order, as `ReadonlyInput` spells the node, and the serialized names.
      *
-     * @return array<string, mixed>
+     * @return array{array<string, mixed>, array<string, string>}
      */
     private function fields(Node $node, bool $spanMarks): array
     {
-        $type = $node->type()->value;
         // Generated nodes hold public properties only, so the cast keys them by name, without access checks.
         $all = (array)$node;
         $hasKey = isset($all['key']);
-        $kept = ['type' => $type];
-        foreach ($all as $name => $value) {
-            if ($value === null || !is_string($name) || TreeEquality::skipped($type, $name, $hasKey, $spanMarks)) {
-                continue;
-            }
-            if (isset(TreeEncoder::OMIT_EMPTY[$name]) && $this->arrays->value($value) === []) {
+        [$type, $order] = self::$orders[$node::class][(int)$hasKey][(int)$spanMarks]
+            ??= $this->fieldOrder($node->type()->value, array_keys($all), $hasKey, $spanMarks);
+        $kept = [];
+        foreach ($order as $name => $_) {
+            $value = $name === 'type' ? $type : $all[$name];
+            if ($value === null || (isset(TreeEncoder::OMIT_EMPTY[$name]) && $this->arrays->value($value) === [])) {
                 continue;
             }
             $kept[$name] = $value;
@@ -167,9 +177,31 @@ final class ReadbackPrint
         if ($node instanceof Abbreviation && $node->expansion !== null && !$this->arrays->spendExpansion($node->expansion)) {
             unset($kept['expansion']);
         }
+
+        return [$kept, $order];
+    }
+
+    /**
+     * The fields `fields()` can keep for a node class, in the sorted order of the fingerprint, each with its spelling.
+     *
+     * @param string $type
+     * @param array<int|string> $names
+     * @param bool $hasKey
+     * @param bool $spanMarks
+     *
+     * @return array{string, array<string, string>} The node type and the names.
+     */
+    private function fieldOrder(string $type, array $names, bool $hasKey, bool $spanMarks): array
+    {
+        $kept = ['type' => 's:4:"type";'];
+        foreach ($names as $name) {
+            if (is_string($name) && $name !== 'id' && !TreeEquality::skipped($type, $name, $hasKey, $spanMarks)) {
+                $kept[$name] = 's:' . strlen($name) . ':"' . $name . '";';
+            }
+        }
         ksort($kept);
 
-        return $kept;
+        return [$type, $kept];
     }
 
     private function node(Node $node, bool $spanMarks): void
@@ -181,11 +213,15 @@ final class ReadbackPrint
         if ($node instanceof Table) {
             $spanMarks = $this->hasSpanMarks($node);
         }
-        $fields = $this->fields($node, $spanMarks);
+        [$fields, $spelled] = $this->fields($node, $spanMarks);
         $this->stream .= 'm' . count($fields) . ':';
         foreach ($fields as $name => $value) {
-            $this->stream .= 's:' . strlen($name) . ':"' . $name . '";';
-            $this->value($value, $spanMarks);
+            if (is_string($value)) {
+                $this->stream .= $spelled[$name] . 's:' . strlen($value) . ':"' . $value . '";';
+            } else {
+                $this->stream .= $spelled[$name];
+                $this->value($value, $spanMarks);
+            }
         }
     }
 
@@ -202,10 +238,10 @@ final class ReadbackPrint
         if ($node instanceof Table) {
             $spanMarks = $this->hasSpanMarks($node);
         }
-        $fields = $this->fields($node, $spanMarks);
+        [$fields, $spelled] = $this->fields($node, $spanMarks);
         $this->stream .= 'm' . count($fields) . ':';
         foreach ($fields as $name => $value) {
-            $this->stream .= 's:' . strlen($name) . ':"' . $name . '";';
+            $this->stream .= $spelled[$name];
             if ($name !== 'children' || !is_array($value) || !array_is_list($value) || $this->hasTextPair($value)) {
                 $own = $own || $name === 'children';
                 $this->value($value, $spanMarks);
@@ -242,7 +278,11 @@ final class ReadbackPrint
         if (is_array($value) && array_is_list($value) && $this->nodeList($value)) {
             $this->stream .= 'l' . count($value) . ':';
             foreach ($value as $item) {
-                $this->value($item, $spanMarks);
+                if ($item instanceof Node) {
+                    $this->node($item, $spanMarks);
+                } elseif (is_string($item)) {
+                    $this->stream .= 's:' . strlen($item) . ':"' . $item . '";';
+                }
             }
 
             return;

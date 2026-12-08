@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TreeSink;
@@ -117,7 +118,7 @@ final class SmartReadBack
     private function context(array $nodes, InlineContext $ctx): InlineContext
     {
         foreach ($nodes as $node) {
-            if (!is_array($node)) {
+            if (!$node instanceof AstNode && !is_array($node)) {
                 continue;
             }
             $key = $this->read->string($node, 'key');
@@ -225,7 +226,7 @@ final class SmartReadBack
         $j = 0;
         $offset = 0;
         foreach ($expected as $i => $e) {
-            if (!is_array($e)) {
+            if (!$e instanceof AstNode && !is_array($e)) {
                 continue;
             }
             $type = $this->read->kind($e);
@@ -272,7 +273,7 @@ final class SmartReadBack
      *
      * @return bool
      */
-    private function compareNode(array $e, ?NodeType $type, ?Node $a, string $at, State $w): bool
+    private function compareNode(AstNode|array $e, ?NodeType $type, ?Node $a, string $at, State $w): bool
     {
         // C2-A-068: a bare line break reads as a hard break only inside its hard-break container.
         if ($a !== null && $type === NodeType::HardBreak && $a->type === 'soft_break') {
@@ -309,7 +310,7 @@ final class SmartReadBack
      *
      * @return bool
      */
-    private function compareText(array $e, array $read, int &$j, int &$offset): bool
+    private function compareText(AstNode|array $e, array $read, int &$j, int &$offset): bool
     {
         $value = $this->read->value($e);
         if ($value === '') {
@@ -341,7 +342,7 @@ final class SmartReadBack
      *
      * @return bool
      */
-    private function cutByOtherNode(array $e, array $read, int $j, int $offset): bool
+    private function cutByOtherNode(AstNode|array $e, array $read, int $j, int $offset): bool
     {
         $a = $read[$j] ?? null;
         $after = $read[$j + 1] ?? null;
@@ -363,8 +364,11 @@ final class SmartReadBack
      *
      * @return string|null
      */
-    private function differingField(array $e, array $a): ?string
+    private function differingField(AstNode|array $e, array $a): ?string
     {
+        if ($e instanceof AstNode) {
+            $e = (new ReadonlyInput(kinds: true, positions: false, nodeIds: false))->fields($e);
+        }
         foreach ($e as $name => $value) {
             if ($name !== 'type' && $name !== 'pos' && (!array_key_exists($name, $a) || $a[$name] !== $value)) {
                 return (string)$name;

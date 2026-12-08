@@ -36,6 +36,10 @@ final class Kinds
      */
     public static function of(mixed $node): ?NodeType
     {
+        if ($node instanceof Node) {
+            return $node->type();
+        }
+
         return is_array($node) && ($node['type'] ?? null) instanceof NodeType ? $node['type'] : null;
     }
 

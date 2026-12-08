@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -24,6 +24,13 @@ use MarkupCarve\Carve\Layout\Layout;
  */
 trait WriteReferenceAndAttributeChecks
 {
+    /**
+     * The fields the attribute line-feed scan does not walk into.
+     *
+     * @var array<string, true>
+     */
+    private const UNSCANNED_FIELDS = ['attrs' => true, 'metadata' => true, 'data' => true, 'pos' => true, 'segments' => true];
+
     /**
      * C2-W-075: a temporary form can lose a reference node, so its read-back layout has no reference span. Align the
      * authored ranges with the candidate before testing verbatim texts in that case; a trial is kept only if the whole
@@ -121,14 +128,14 @@ trait WriteReferenceAndAttributeChecks
      *
      * @return array<int, array{int, int, string, int}>
      */
-    private function verbatimByBlock(string $source, array $spans, array $read, array $trimmed, array $options): array
+    private function verbatimByBlock(string $source, array $spans, array $read, Node|array $trimmed, array $options): array
     {
         $children = $this->nodeRead->childList($trimmed);
         $reads = function (array $read, int $block) use ($children): bool {
             $readChildren = $this->nodeRead->childList($read);
 
             return count($readChildren) === count($children) && isset($readChildren[$block], $children[$block])
-                && TreeEquality::same($readChildren[$block], $children[$block]);
+                && $this->nodeRead->equal($readChildren[$block], $children[$block]);
         };
         $byBlock = [];
         foreach ($spans as $span) {
@@ -212,7 +219,7 @@ trait WriteReferenceAndAttributeChecks
      *
      * @return array<int, array{int, int, string, int}>
      */
-    private function verbatimSpans(string $source, array $verbatim, array $tree, ?Layout $layout, array $options): array
+    private function verbatimSpans(string $source, array $verbatim, Node|array $tree, ?Layout $layout, array $options): array
     {
         $found = $this->writtenReferences($source, $verbatim, $options);
         // A label break has no line in a one-line spelling, so it takes the continuation of the leaf (C2-W-024).
@@ -324,7 +331,7 @@ trait WriteReferenceAndAttributeChecks
      *
      * @return array<string, string>
      */
-    private function continuations(array $tree, ?Layout $layout, array $options, array $paths): array
+    private function continuations(Node|array $tree, ?Layout $layout, array $options, array $paths): array
     {
         $removed = [];
         $probe = LineEndBlanks::trimmed($tree, $this->tableFormats($layout, $options), $removed);
@@ -502,17 +509,13 @@ trait WriteReferenceAndAttributeChecks
     /**
      * @param array<string, mixed> $tree
      */
-    private function attributeValueFindings(array $tree): AttributeValueFindings
+    private function attributeValueFindings(Node|array $tree): AttributeValueFindings
     {
         $losses = [];
         $fallbackNodes = [];
         $decorative = false;
-        if (is_array($tree['children'] ?? null)) {
-            foreach ($tree['children'] as $at => $child) {
-                if (is_array($child)) {
-                    $this->findAttributeLineFeeds($child, '/children/' . $at, $losses, $fallbackNodes, $decorative);
-                }
-            }
+        foreach ($this->nodeRead->childList($tree) as $at => $child) {
+            $this->findAttributeLineFeeds($child, '/children/' . $at, $losses, $fallbackNodes, $decorative);
         }
 
         return new AttributeValueFindings($losses, $fallbackNodes, $decorative);
@@ -637,51 +640,69 @@ trait WriteReferenceAndAttributeChecks
     }
 
     /**
+     * Whether a node holds a fallback list, is decorative, and has attributes, read by name as the scan asks per node.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     *
+     * @return array{bool, bool, bool}
+     */
+    private function attributeScanFields(Node|array $node): array
+    {
+        $fields = $node instanceof Node
+            ? [$node->fallback ?? null, $node->decorative ?? null, $node->attrs ?? null]
+            : [$node['fallback'] ?? null, $node['decorative'] ?? null, $node['attrs'] ?? null];
+
+        return [
+            is_array($fields[0]) && ($fields[0] === [] || array_is_list($fields[0])),
+            $fields[1] === true,
+            $fields[2] !== null,
+        ];
+    }
+
+    /**
      * C2-W-050: a value in a one-line attribute block takes one space per line feed.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
      * @param string $path
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $losses
      * @param array<string, true> $fallbackNodes
      * @param bool $decorative
      */
     private function findAttributeLineFeeds(
-        array $node,
+        Node|array $node,
         string $path,
         array &$losses,
         array &$fallbackNodes,
         bool &$decorative,
     ): void {
-        if (is_array($node['fallback'] ?? null)) {
+        // A text leaf without attributes has no nested node or other field this scan can report.
+        if ($node instanceof ReadonlyText && $node->attrs === null) {
+            return;
+        }
+        [$fallback, $isDecorative, $attributed] = $this->attributeScanFields($node);
+        if ($fallback) {
             $fallbackNodes[$path] = true;
         }
-        $decorative = $decorative || ($node['decorative'] ?? null) === true;
-        $attrs = $node['attrs'] ?? null;
-        if (is_array($attrs) && is_array($attrs['keyValues'] ?? null)) {
-            foreach ($attrs['keyValues'] as $at => $pair) {
-                if (
-                    is_array($pair) && is_string($pair[0] ?? null) && BraceBlock::isKey($pair[0])
-                    && is_string($pair[1] ?? null) && str_contains($pair[1], "\n")
-                ) {
-                    $losses[] = new Diagnostic(
-                        'field-unspellable',
-                        Severity::Warning,
-                        Channel::RenderLoss,
-                        'Carve source cannot spell an attribute value with a line feed',
-                        $path . '/attrs/keyValues/' . $at . '/1',
-                    );
-                }
+        $decorative = $decorative || $isDecorative;
+        foreach ($attributed ? $this->nodeRead->keyValues($node) : [] as $at => $pair) {
+            if (BraceBlock::isKey($pair[0]) && str_contains($pair[1], "\n")) {
+                $losses[] = new Diagnostic(
+                    'field-unspellable',
+                    Severity::Warning,
+                    Channel::RenderLoss,
+                    'Carve source cannot spell an attribute value with a line feed',
+                    $path . '/attrs/keyValues/' . $at . '/1',
+                );
             }
         }
         $include = $this->nodeRead->is($node, NodeType::IncludeNode);
-        foreach ($node as $slot => $value) {
-            if (
-                in_array($slot, ['attrs', 'metadata', 'data', 'pos', 'segments'], true)
-                || ($include && $slot === 'children') || !is_array($value)
-            ) {
+        $fields = $node instanceof Node ? $this->nodeRead->walkedFields($node) : $this->nodeRead->fieldValues($node);
+        foreach ($fields as $slot => $value) {
+            $slot = (string)$slot;
+            if (isset(self::UNSCANNED_FIELDS[$slot]) || ($include && $slot === 'children')) {
                 continue;
             }
-            $step = str_replace(['~', '/'], ['~0', '~1'], (string)$slot);
+            $step = strpbrk($slot, '~/') === false ? $slot : str_replace(['~', '/'], ['~0', '~1'], $slot);
             $this->findAttributeSlotLineFeeds($value, $path . '/' . $step, $losses, $fallbackNodes, $decorative);
         }
     }

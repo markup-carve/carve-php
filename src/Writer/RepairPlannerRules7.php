@@ -286,7 +286,7 @@ trait RepairPlannerRules7
      * @param array<mixed> $tree
      * @param string $path
      */
-    public static function leafValue(NodeRead $nodeRead, array $tree, string $path): ?string
+    public static function leafValue(NodeRead $nodeRead, Node|array $tree, string $path): ?string
     {
         $node = self::nodeAt($tree, $path);
 
@@ -297,16 +297,18 @@ trait RepairPlannerRules7
      * @param array<mixed> $tree
      * @param string $path
      *
-     * @return array<mixed>|null
+     * @return \MarkupCarve\Carve\Ast\Node|array<mixed>|null
      */
-    private static function nodeAt(array $tree, string $path): ?array
+    private static function nodeAt(Node|array $tree, string $path): Node|array|null
     {
         $node = $tree;
+        $read = new NodeRead();
         foreach (explode('/', trim($path, '/')) as $part) {
-            if (!is_array($node[$part] ?? null)) {
+            $next = $read->step($node, $part);
+            if ($next === null) {
                 return null;
             }
-            $node = $node[$part];
+            $node = $next;
         }
 
         return $node;
@@ -314,12 +316,12 @@ trait RepairPlannerRules7
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed>|null $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed>|null $node
      * @param string $path
      *
      * @return array{string, string}|null
      */
-    private static function lastText(NodeRead $nodeRead, ?array $node, string $path): ?array
+    private static function lastText(NodeRead $nodeRead, Node|array|null $node, string $path): ?array
     {
         if ($node === null) {
             return null;
@@ -328,11 +330,9 @@ trait RepairPlannerRules7
             return [$path, $nodeRead->value($node)];
         }
         foreach (array_reverse($nodeRead->childList($node), true) as $index => $child) {
-            if (is_array($child)) {
-                $last = self::lastText($nodeRead, $child, $path . '/children/' . $index);
-                if ($last !== null) {
-                    return $last;
-                }
+            $last = self::lastText($nodeRead, $child, $path . '/children/' . $index);
+            if ($last !== null) {
+                return $last;
             }
         }
 
@@ -368,7 +368,7 @@ trait RepairPlannerRules7
      *
      * @return array{string, int}|null
      */
-    private static function after(NodeRead $nodeRead, array $tree, string $path, array $escapes): ?array
+    private static function after(NodeRead $nodeRead, Node|array $tree, string $path, array $escapes): ?array
     {
         $node = self::nodeAt($tree, $path);
         $value = $nodeRead->string($node, 'value');

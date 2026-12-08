@@ -92,7 +92,7 @@ trait InlineRules7
     private function mayWriteBrace(array $nodes): bool
     {
         foreach ($nodes as $node) {
-            if (!is_array($node)) {
+            if (!$node instanceof Node && !is_array($node)) {
                 continue;
             }
             $type = $this->read->kind($node);
@@ -158,7 +158,7 @@ trait InlineRules7
         array &$walk,
     ): void {
         foreach ($list as $at => $node) {
-            if (!is_array($node)) {
+            if (!$node instanceof Node && !is_array($node)) {
                 continue;
             }
             $type = $this->read->kind($node);
@@ -344,7 +344,7 @@ trait InlineRules7
     {
         $caretLinks = [];
         foreach ($nodes as $at => $node) {
-            if (is_array($node) && $this->read->is($node, NodeType::Link) && $this->caretText($node)) {
+            if (($node instanceof Node || is_array($node)) && $this->read->is($node, NodeType::Link) && $this->caretText($node)) {
                 $caretLinks[$at] = $node;
             }
         }
@@ -354,7 +354,7 @@ trait InlineRules7
         $depth = 0;
         $closers = false;
         foreach ($nodes as $at => $node) {
-            $node = is_array($node) ? $node : null;
+            $node = $node instanceof Node || is_array($node) ? $node : null;
             $type = $this->read->kind($node);
             $value = $type === NodeType::Text ? $this->read->string($node, 'value') : null;
             if ($value !== null) {
@@ -402,10 +402,10 @@ trait InlineRules7
      *
      * @param array<mixed> $node
      */
-    private function caretText(array $node): bool
+    private function caretText(Node|array $node): bool
     {
         $children = $this->read->childList($node);
-        $only = count($children) === 1 && is_array($children[0] ?? null) ? $children[0] : null;
+        $only = count($children) === 1 ? $children[0] : null;
 
         return $this->read->is($node, NodeType::Link) && $this->read->is($only, NodeType::Text)
             && $this->read->string($only, 'value') === '^';

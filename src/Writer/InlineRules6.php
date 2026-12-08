@@ -134,7 +134,7 @@ trait InlineRules6
      * takes (C2-I-055, C2-I-058). A node behind the text that spells no bare `$mark` keeps it, and its texts may hold
      * the closer.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param string|int $k
      * @param string $value
      * @param int $at
@@ -185,7 +185,7 @@ trait InlineRules6
     /**
      * C2-W-070: the content holds its own kind.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param \MarkupCarve\Carve\Ast\NodeType $type
      *
      * @return bool
@@ -193,9 +193,6 @@ trait InlineRules6
     private function holdsKind(array $nodes, NodeType $type): bool
     {
         foreach ($nodes as $node) {
-            if (!is_array($node)) {
-                continue;
-            }
             if ($this->read->is($node, $type) || $this->holdsKind($this->read->childList($node), $type)) {
                 return true;
             }
@@ -210,7 +207,7 @@ trait InlineRules6
      * characters inside a braced span is text for the pair around it (C2-I-053). A mark between two spaces and a run of
      * two (C2-I-049) are text, unless a brace beside the run takes an escape that leaves one mark alone.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param string $mark
      * @param bool $words Whether a mark between two word characters counts.
      * @param string $path The path of `$nodes`, to look up `$braced`.
@@ -237,9 +234,6 @@ trait InlineRules6
         $last = array_key_last($nodes);
         $siblingsHold = $this->textsHold($nodes, $mark);
         foreach ($nodes as $k => $node) {
-            if (!is_array($node)) {
-                continue;
-            }
             $type = Kinds::of($node);
             if ($type === NodeType::Text) {
                 $value = $this->read->value($node);
@@ -312,7 +306,7 @@ trait InlineRules6
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param string $mark
      *
      * @return bool
@@ -320,7 +314,7 @@ trait InlineRules6
     private function textsHold(array $nodes, string $mark): bool
     {
         foreach ($nodes as $node) {
-            if (is_array($node) && $this->read->is($node, NodeType::Text) && str_contains($this->read->value($node), $mark)) {
+            if ($this->read->is($node, NodeType::Text) && str_contains($this->read->value($node), $mark)) {
                 return true;
             }
         }
@@ -349,7 +343,7 @@ trait InlineRules6
     /**
      * At the end of a pair's content a mark stands next to that pair's own delimiter, elsewhere what `breakAfter` reads.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param string|int $k
      * @param bool $last
      * @param int $edge
@@ -367,7 +361,7 @@ trait InlineRules6
      * lets a mark before it open (C2-I-047), else a line edge. Written as the bare line ending (C2-W-080), a hard
      * break is a line edge too.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param string|int $k
      * @param bool $bareBreaks
      *
@@ -379,12 +373,13 @@ trait InlineRules6
 
         // A smart punctuation node writes its source character directly beside the preceding text. Treat that
         // character as the flank of a trailing pair mark when choosing the form before the repair rounds.
-        $source = is_array($next) && $this->read->is($next, NodeType::SmartPunctuation) ? $this->read->source($next) : null;
+        $source = ($next instanceof Node || is_array($next)) && $this->read->is($next, NodeType::SmartPunctuation)
+            ? $this->read->source($next) : null;
         if ($source !== null) {
             return Chars::at($source, 0);
         }
 
-        return is_array($next) && $this->read->is($next, NodeType::HardBreak) ? 0x5C : 0x20;
+        return ($next instanceof Node || is_array($next)) && $this->read->is($next, NodeType::HardBreak) ? 0x5C : 0x20;
     }
 
     /**
@@ -486,7 +481,7 @@ trait InlineRules6
     {
         $first = $children[0] ?? null;
 
-        return is_array($first) && $this->read->is($first, NodeType::Text)
+        return ($first instanceof Node || is_array($first)) && $this->read->is($first, NodeType::Text)
             && str_starts_with($this->read->str($first, 'value'), '^');
     }
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Math;
+use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\IncludeShape;
@@ -197,7 +199,7 @@ trait TextFormatRules5
      *
      * @return string|null
      */
-    protected function nodeSpelling(array $node, ?NodeType $type, int $first): ?string
+    protected function nodeSpelling(AstNode|array $node, ?NodeType $type, int $first): ?string
     {
         if ($type !== null && in_array($type, self::TICK_ATOMS, true)) {
             return $type === NodeType::RawInline ? null : $this->verbatimSpelling($node, $type);
@@ -213,7 +215,7 @@ trait TextFormatRules5
             return ' %%' . ($value !== '' ? ' ' . $value : '') . "\n";
         }
         if (Inline::spanMark($type->value ?? '') !== null) {
-            $inner = $this->spanText(array_diff_key($node, ['attrs' => true]));
+            $inner = $this->spanText($this->read->without($node, 'attrs'));
             if ($inner !== null) {
                 return chr($first) . $inner . 'x';
             }
@@ -236,7 +238,7 @@ trait TextFormatRules5
      *
      * @return bool|null
      */
-    protected function tickOnLine(array $node): ?bool
+    protected function tickOnLine(AstNode|array $node): ?bool
     {
         $type = $this->read->kind($node);
         if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
@@ -250,7 +252,7 @@ trait TextFormatRules5
             return $found;
         }
         foreach ($this->read->childList($node) as $child) {
-            $found = is_array($child) ? $this->tickOnLine($child) : false;
+            $found = $this->tickOnLine($child);
             if ($found !== false) {
                 return $found;
             }
@@ -266,7 +268,7 @@ trait TextFormatRules5
      *
      * @return bool|null
      */
-    protected function tickInFields(array $node): ?bool
+    protected function tickInFields(AstNode|array $node): ?bool
     {
         $target = $this->read->string($node, $this->read->has($node, 'refForm') ? 'key' : 'href');
         foreach ([$this->read->string($node, 'value'), $this->read->alt($node), $target] as $field) {
@@ -303,7 +305,7 @@ trait TextFormatRules5
      *
      * @return string|null
      */
-    protected function verbatimSpelling(array $node, NodeType $type): ?string
+    protected function verbatimSpelling(AstNode|array $node, NodeType $type): ?string
     {
         $code = $this->read->string($node, 'value');
         if ($code === null) {
@@ -326,7 +328,7 @@ trait TextFormatRules5
      *
      * @return string|null
      */
-    protected function spanText(array $node): ?string
+    protected function spanText(AstNode|array $node): ?string
     {
         $flat = '';
         $owners = [];
@@ -378,8 +380,10 @@ trait TextFormatRules5
                 continue;
             }
             $type = $ch === "\0" ? $c->flatTypes[$k] ?? null : null;
+            $node = $c->flatNodes[$k] ?? null;
             $display = $type === NodeType::Math
-                && (($c->flatNodes[$k]['display'] ?? false) === true || str_starts_with($c->flatAtoms[$k] ?? '', '$$'));
+                && (($node instanceof Math ? $node->display : (is_array($node) && ($node['display'] ?? false) === true))
+                    || str_starts_with($c->flatAtoms[$k] ?? '', '$$'));
             if (!$display && !in_array($type, self::KINDS_IMAGE_COMMENT_SOFT_BREAK_HARD_BREAK, true)) {
                 return false;
             }
@@ -411,7 +415,7 @@ trait TextFormatRules5
         $count = count($nodes);
         for ($at = 0; $at < $count; $at++) {
             $node = $nodes[$at];
-            $node = is_array($node) ? $node : null;
+            $node = $node instanceof AstNode || is_array($node) ? $node : null;
             $type = $read->kind($node);
             $value = $type === NodeType::Text ? $read->string($node, 'value') : null;
             if ($value !== null) {
@@ -444,7 +448,7 @@ trait TextFormatRules5
         $read = new NodeRead();
         $count = count($nodes);
         for ($start = true; $at < $count; $at++) {
-            $node = is_array($nodes[$at]) ? $nodes[$at] : null;
+            $node = $nodes[$at] instanceof AstNode || is_array($nodes[$at]) ? $nodes[$at] : null;
             $type = $read->kind($node);
             if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
                 $start = true;

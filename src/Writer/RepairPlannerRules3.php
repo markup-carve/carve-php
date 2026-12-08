@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
 
@@ -51,7 +52,7 @@ trait RepairPlannerRules3
         }
         $siblings = self::nodeAt($this->tree, $here[0]);
         $value = self::leafValue($this->nodeRead, $this->tree, $added[0]);
-        if ($siblings === null || $value === null || !isset($value[$here[2]])) {
+        if (!is_array($siblings) || $value === null || !isset($value[$here[2]])) {
             return $here;
         }
         $char = $value[$here[2]];
@@ -59,7 +60,8 @@ trait RepairPlannerRules3
         foreach ($siblings as $at => $sibling) {
             $path = $here[0] . '/' . $at;
             if (
-                is_int($at) && $at > $here[1] && is_array($sibling) && $this->nodeRead->is($sibling, NodeType::Text)
+                is_int($at) && $at > $here[1] && ($sibling instanceof Node || is_array($sibling))
+                && $this->nodeRead->is($sibling, NodeType::Text)
                 && ($this->nodeRead->string($sibling, 'value')[$here[2]] ?? '') === $char
                 && !isset($this->escapes[$path][$here[2]])
             ) {

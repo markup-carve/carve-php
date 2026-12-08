@@ -42,7 +42,7 @@ trait WriteKindAndLegacyChecks
      * @param bool $unsettledByKind
      */
     private function checkedKindCandidate(
-        array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         WriteResult $result,
@@ -152,7 +152,7 @@ trait WriteKindAndLegacyChecks
      * @param string $parsed
      */
     private function parsedBareCandidate(
-        array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         string $bare,
@@ -223,7 +223,7 @@ trait WriteKindAndLegacyChecks
      * @param bool $unsettledByKind
      */
     private function reportedKindCandidate(
-        array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         string $bare,
@@ -267,7 +267,7 @@ trait WriteKindAndLegacyChecks
      * @param bool $depthCapSeen
      */
     private function checkedEarlySettlement(
-        array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         WriteResult $result,
@@ -323,7 +323,7 @@ trait WriteKindAndLegacyChecks
      * @param array<int, array{int, int, string, string, string}>|null $spans
      */
     private function legacyPasses(
-        array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         array $seed,
@@ -387,7 +387,7 @@ trait WriteKindAndLegacyChecks
      */
     private function legacyJoinedPasses(
         array $passes,
-        array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         string $treePrint,
@@ -449,7 +449,7 @@ trait WriteKindAndLegacyChecks
      * }
      */
     private function legacyRepair(
-        array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         WriteResult $result,
@@ -468,7 +468,7 @@ trait WriteKindAndLegacyChecks
         array $pairEscapes,
         bool $unchecked,
         ?array $markedBare,
-        array $original,
+        Node|array $original,
         ?Layout $originalLayout,
         ?array $groups,
     ): WriteResult|array {
@@ -575,7 +575,7 @@ trait WriteKindAndLegacyChecks
      * }
      */
     private function legacyBareRead(
-        array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         array $removed,
