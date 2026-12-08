@@ -5,6 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\RefForm;
+use MarkupCarve\Carve\Ast\Enum\TableCellSpan;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\RawInline;
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\TableCell;
+use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TypedTree;
@@ -166,28 +173,19 @@ trait NodeReadEdit
         return $this->with($node, ['attrs' => $attrs]);
     }
 
-    /**
-     * @return array{type: \MarkupCarve\Carve\Ast\NodeType, value: string}
-     */
-    public function text(string $value): array
+    public function text(string $value): Text
     {
-        return ['type' => NodeType::Text, 'value' => $value];
+        return new Text($value);
     }
 
-    /**
-     * @return array{type: \MarkupCarve\Carve\Ast\NodeType}
-     */
-    public function softBreak(): array
+    public function softBreak(): SoftBreak
     {
-        return ['type' => NodeType::SoftBreak];
+        return new SoftBreak();
     }
 
-    /**
-     * @return array{type: \MarkupCarve\Carve\Ast\NodeType, format: string, value: string}
-     */
-    public function rawInline(string $format, string $value): array
+    public function rawInline(string $format, string $value): RawInline
     {
-        return ['type' => NodeType::RawInline, 'format' => $format, 'value' => $value];
+        return new RawInline($format, $value);
     }
 
     /**
@@ -217,22 +215,18 @@ trait NodeReadEdit
 
     /**
      * A full reference link without children.
-     *
-     * @return array{type: \MarkupCarve\Carve\Ast\NodeType, key: string|null, refForm: string, href: string}
      */
-    public function fullReference(?string $key, string $href): array
+    public function fullReference(?string $key, string $href): Link
     {
-        return ['type' => NodeType::Link, 'key' => $key, 'refForm' => 'full', 'href' => $href];
+        return new Link([], href: $href, key: $key, refForm: RefForm::Full);
     }
 
     /**
      * The empty cell of a span mark, `<` or `^` (C2-B-172).
-     *
-     * @return array{type: \MarkupCarve\Carve\Ast\NodeType, header: false, span: string, children: array{}}
      */
-    public function spanMark(string $span): array
+    public function spanMark(string $span): TableCell
     {
-        return ['type' => NodeType::TableCell, 'header' => false, 'span' => $span, 'children' => []];
+        return new TableCell([], false, TableCellSpan::from($span));
     }
 
     /**
