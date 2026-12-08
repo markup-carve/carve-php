@@ -285,7 +285,9 @@ trait WriteCandidateAndSourceRules
         if ($node instanceof Node) {
             $paired = isset(self::PAIRED_CLOSERS[$node->type()->value]);
             $marked = false;
-            foreach ($node->children ?? [] as $child) {
+            /** @var array<int, \MarkupCarve\Carve\Ast\Node> $children */
+            $children = $node->children ?? [];
+            foreach ($children as $child) {
                 [$p, $m] = $this->pairMarkFacts($child);
                 $paired = $paired || $p;
                 $marked = $marked || $m;
@@ -340,7 +342,9 @@ trait WriteCandidateAndSourceRules
         } elseif (isset(self::PAIRED_CLOSERS[$name])) {
             $closers .= '/*';
         }
-        foreach ($node instanceof Node ? $node->children ?? [] : $this->nodeRead->childList($node) as $child) {
+        /** @var array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $children */
+        $children = $node instanceof Node ? $node->children ?? [] : $this->nodeRead->childList($node);
+        foreach ($children as $child) {
             if ($this->hasBracedCloserRisk($child, $closers)) {
                 return true;
             }
@@ -421,6 +425,7 @@ trait WriteCandidateAndSourceRules
      */
     private function readonlyRoundRisk(Node $node, bool $pairedBefore, bool $bracketedBefore): bool
     {
+        /** @var array<int, \MarkupCarve\Carve\Ast\Node> $children */
         $children = $node->children ?? [];
         $paired = 0;
         foreach ($children as $child) {

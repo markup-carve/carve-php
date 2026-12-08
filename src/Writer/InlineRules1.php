@@ -63,7 +63,9 @@ trait InlineRules1
                 } elseif (isset(self::PAIRED[$node->type()->value])) {
                     $counts[self::PAIRED[$node->type()->value]] += 2;
                 }
-                self::count($node->children ?? [], $counts);
+                /** @var array<int, \MarkupCarve\Carve\Ast\Node> $children */
+                $children = $node->children ?? [];
+                self::count($children, $counts);
 
                 continue;
             }

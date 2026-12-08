@@ -227,7 +227,9 @@ trait WriteGroupReadback
         ) {
             return false;
         }
-        foreach ($node->children ?? [] as $child) {
+        /** @var array<int, \MarkupCarve\Carve\Ast\Node> $children */
+        $children = $node->children ?? [];
+        foreach ($children as $child) {
             if (!$this->readonlyPlain($child)) {
                 return false;
             }
