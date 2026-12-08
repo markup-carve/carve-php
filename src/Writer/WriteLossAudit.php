@@ -347,7 +347,7 @@ trait WriteLossAudit
      */
     private function nodeFieldLosses(Node $node, string $here, State $w): void
     {
-        $type = $this->nodeRead->kind($node);
+        $type = $node->type();
         foreach (self::UNSPELLED_FIELDS[$type->value] ?? [] as $field) {
             if (isset($node->{$field})) {
                 $w->lose($here, $type->value, $field);

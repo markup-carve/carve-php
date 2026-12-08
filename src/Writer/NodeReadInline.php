@@ -110,4 +110,43 @@ trait NodeReadInline
 
         return is_array($attrs) && Inline::holds($attrs, $mark);
     }
+
+    /**
+     * `Inline::holds()` of a readonly node: whether one of its strings, at any depth, holds `$mark`. Only value objects
+     * are left out, as `(array)$node` iterated holds them.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string $mark
+     * @param string|null $skip A field of `$node` itself left out.
+     */
+    public function textHolds(Node $node, string $mark, ?string $skip = null): bool
+    {
+        foreach ((array)$node as $key => $value) {
+            if ($value === null || $key === $skip) {
+                continue;
+            }
+            if (is_string($value) ? str_contains($value, $mark) : $this->valueHolds($value, $mark)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function valueHolds(mixed $value, string $mark): bool
+    {
+        if ($value instanceof Node) {
+            return $this->textHolds($value, $mark);
+        }
+        if (!is_array($value)) {
+            return false;
+        }
+        foreach ($value as $item) {
+            if (is_string($item) ? str_contains($item, $mark) : $this->valueHolds($item, $mark)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

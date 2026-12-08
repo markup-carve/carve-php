@@ -442,7 +442,10 @@ trait InlineRules3
      */
     public static function holds(Node|array $node, string $mark, ?string $skip = null): bool
     {
-        foreach ($node instanceof Node ? (array)$node : $node as $key => $value) {
+        if ($node instanceof Node) {
+            return (new NodeRead())->textHolds($node, $mark, $skip);
+        }
+        foreach ($node as $key => $value) {
             if ($key === $skip) {
                 continue;
             }
