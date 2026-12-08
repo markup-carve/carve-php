@@ -71,6 +71,11 @@ final class TypedClaims
     private bool $claimed = false;
 
     /**
+     * @var array<int, \MarkupCarve\Carve\Extension\ClaimRecord>
+     */
+    private array $calls = [];
+
+    /**
      * @param array<\MarkupCarve\Carve\Extension\ExtensionDefinition> $definitions
      * @param \WeakMap<\MarkupCarve\Carve\Ast\Generated\Div, string> $sourceNames
      * @param array<string, true> $linkKeys The link keys of the source, for the spelling of a claimed body.
@@ -97,13 +102,20 @@ final class TypedClaims
         }
     }
 
+    /**
+     * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback With the transform calls made so far.
+     */
     public function apply(Document $doc): Document
     {
         if ($this->claimants === []) {
             return $doc;
         }
         $rewriter = new ChildListRewriter($this->editList(...), [ChildSlot::Fallback, ChildSlot::Columns]);
-        $out = $rewriter->document($doc);
+        try {
+            $out = $rewriter->document($doc);
+        } catch (TypedClaimFallback) {
+            throw new TypedClaimFallback(new ClaimReplay($this->calls));
+        }
         if (!$this->claimed) {
             return $doc;
         }
@@ -160,6 +172,7 @@ final class TypedClaims
             $source = $this->source($node, $matcher['form'], $matcher['name']);
             $claim = new Claim($matcher['form'], $matcher['name'], $source, new TypedClaimSite($node, $this), $this->quotes);
             $transformed = $transform->transform($claim);
+            $this->calls[] = new ClaimRecord($transform, $claim, $transformed);
             if ($transformed === null) {
                 continue;
             }

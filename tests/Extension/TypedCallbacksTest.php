@@ -414,6 +414,65 @@ final class TypedCallbacksTest extends TestCase
     }
 
     /**
+     * @return array<string, array{0: string}>
+     */
+    public static function sourceOperations(): array
+    {
+        return [
+            'render' => ['render'],
+            'toHtml' => ['toHtml'],
+            'renderWithDiagnostics' => ['renderWithDiagnostics'],
+            'parseWithDiagnostics' => ['parseWithDiagnostics'],
+        ];
+    }
+
+    /**
+     * The block claim keeps the div in its fallback, which holds a core inline extension the typed claims refuse, so
+     * the engine path takes over after the transform ran (carve-php#6861).
+     */
+    #[DataProvider('sourceOperations')]
+    public function testAClaimFallbackReusesTheTransformResults(string $operation): void
+    {
+        $calls = ['block' => 0, 'inline' => 0];
+        $inline = new ExtensionDefinition(
+            'shop.product',
+            '1',
+            matcher: ['form' => 'inline', 'name' => 'product'],
+            transform: static function (Claim $claim) use (&$calls): InlineExtension {
+                $calls['inline']++;
+
+                return new InlineExtension(children: [], name: 'shop.product', version: '1', fallback: $claim->fallbackInlines());
+            },
+            renderer: static fn (InlineExtension $node, RenderHost $host): string => '<i>i</i>',
+        );
+        $box = new ExtensionDefinition(
+            'media.box',
+            '1',
+            matcher: ['form' => 'div', 'name' => 'box'],
+            transform: static function (Claim $claim) use (&$calls): BlockExtension {
+                $calls['block']++;
+
+                return new BlockExtension(children: [], name: 'media.box', version: '1', fallback: [$claim->typedNode()]);
+            },
+            renderer: static fn (BlockExtension $node, RenderHost $host): string => '<b>x</b>',
+        );
+        $options = new Options(extensions: [$inline, $box]);
+        $source = "::: box\n:product[x]\n:::\n";
+        $result = Carve::$operation($source, $options);
+        $typed = $calls;
+        $calls = ['block' => 0, 'inline' => 0];
+        $engine = Engine::$operation($source, $options);
+
+        self::assertSame(['block' => 1, 'inline' => 0], $typed);
+        self::assertSame($calls, $typed);
+        if ($operation === 'parseWithDiagnostics') {
+            self::assertSame(Engine::encodeTree($engine->tree), Carve::encodeTree($result->tree));
+        } else {
+            self::assertSame(is_string($engine) ? $engine : $engine->html, is_string($result) ? $result : $result->html);
+        }
+    }
+
+    /**
      * @return array<\MarkupCarve\Carve\Ast\Node>
      */
     private static function inlineContent(Claim $claim): array
