@@ -45,32 +45,26 @@ final class GfmComments
 
     /**
      * A comment after a soft break occupies its own line in the native tree; one that interrupts a tight item's
-     * paragraph stays in it.
-     *
-     * carve#7548: a line comment opening an item with siblings takes its own line above the item's paragraph.
+     * paragraph stays in it. A run of line comments that opens a paragraph of an item leaves it (C2-B-138, C2-W-002).
      *
      * @param array<DecodedValue> $nodes
      * @param bool $inItem
-     * @param bool $leadingItem
      *
      * @return array<DecodedValue>
      */
-    public function splitLines(array $nodes, bool $inItem = false, bool $leadingItem = false): array
+    public function splitLines(array $nodes, bool $inItem = false): array
     {
-        $itemNode = static fn ($node): bool => is_array($node) && ($node['type'] ?? null) === 'list_item';
-        $siblingItems = count(array_filter($nodes, $itemNode)) > 1;
         $out = [];
-        foreach (array_values($nodes) as $at => $node) {
+        foreach ($nodes as $node) {
             if (!is_array($node)) {
                 $out[] = $node;
 
                 continue;
             }
             if (is_array($node['children'] ?? null)) {
-                $isItem = ($node['type'] ?? null) === 'list_item';
-                $node['children'] = $this->splitLines($node['children'], $isItem, $isItem && $siblingItems);
+                $node['children'] = $this->splitLines($node['children'], ($node['type'] ?? null) === 'list_item');
             }
-            $leading = $leadingItem && $at === 0 ? $this->leadingComment($node) : null;
+            $leading = $inItem ? $this->leadingComment($node) : null;
             if ($leading !== null) {
                 array_push($out, ...$leading);
 
@@ -191,7 +185,7 @@ final class GfmComments
     }
 
     /**
-     * Whether inline nodes open with a line comment and the soft break after it.
+     * Whether inline nodes open with a line comment that a soft break or the end of the paragraph follows.
      *
      * @param array<DecodedValue> $children
      */
@@ -201,7 +195,7 @@ final class GfmComments
         $break = $children[1] ?? null;
 
         return is_array($comment) && ($comment['type'] ?? null) === 'comment' && ($comment['form'] ?? null) === 'line'
-            && is_array($break) && ($break['type'] ?? null) === 'soft_break';
+            && ($break === null || (is_array($break) && ($break['type'] ?? null) === 'soft_break'));
     }
 
     /**
