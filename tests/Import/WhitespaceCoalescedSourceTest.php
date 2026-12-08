@@ -12,7 +12,7 @@ final class WhitespaceCoalescedSourceTest extends TestCase
     public function testSourcedForeignTextKeepsItsLastOwnerAfterUnsourcedPrefix(): void
     {
         $html = "<p>a<math><mi>a </mi></math>\nb</p>";
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
         $losses = array_values(array_filter(
             $result->diagnostics,
             static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized',
@@ -22,8 +22,8 @@ final class WhitespaceCoalescedSourceTest extends TestCase
         self::assertCount(1, $losses);
         self::assertSame(['#text', 14, 16], [
             $losses[0]->foreignType,
-            $losses[0]->startOffset,
-            $losses[0]->endOffset,
+            $losses[0]->range?->startOffset,
+            $losses[0]->range?->endOffset,
         ]);
     }
 }
