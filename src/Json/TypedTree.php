@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use BackedEnum;
+use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\CarveAnnotation;
 use MarkupCarve\Carve\Ast\Value\CarveSource;
@@ -24,10 +26,14 @@ use ReflectionNamedType;
 use ReflectionType;
 use ReflectionUnionType;
 use stdClass;
+use TypeError;
+use ValueError;
 
 /**
  * The codec between the readonly tree and its AST JSON shape (ast-schema.json). Each generated class is read once
  * from its constructor and documented parameter types, so the codec covers every kind the generator emits.
+ *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
  * @internal
  */
@@ -63,6 +69,13 @@ final class TypedTree
     private static array $classes = [];
 
     /**
+     * The fields each class holds, with the `type` of a node and the `kind` of a variant.
+     *
+     * @var array<class-string, array<string, true>>
+     */
+    private static array $fields = [];
+
+    /**
      * Item types of a documented list type, by the type.
      *
      * @var array<string, list<string>|null>
@@ -76,12 +89,20 @@ final class TypedTree
      */
     private static array $enums = [];
 
+    /**
+     * Node fields that hold no nodes: their values are read as they are.
+     *
+     * @var array<string, true>
+     */
+    private const UNWALKED = TreeDepth::OPAQUE_FIELDS + ['attrs' => true, 'pos' => true, 'metadata' => true];
+
     private int $converted = 0;
 
     /**
      * @param bool $readsJson Whether the values come from tree JSON, where a NUL reads as U+FFFD.
+     * @param bool $strict
      */
-    private function __construct(private readonly bool $readsJson = false)
+    private function __construct(private readonly bool $readsJson = false, private readonly bool $strict = false)
     {
     }
 
@@ -124,6 +145,25 @@ final class TypedTree
     public static function consumeInternal(Node $root): Document
     {
         $node = (new self())->engineNode($root);
+        if (!$node instanceof Document) {
+            throw new TreeError('tree root is not a document', '');
+        }
+
+        return $node;
+    }
+
+    /**
+     * The readonly form of a document in the encoder's array form, as `document()` reads its JSON text, built child
+     * first: each node array leaves its parent before it is read, so the arrays are released while the nodes are built
+     * and no decoded copy is held. Node kinds may be `NodeType` cases. The arrays are emptied.
+     *
+     * @param array<array-key, DecodedValue> $tree
+     *
+     * @throws \MarkupCarve\Carve\Json\TreeError
+     */
+    public static function consumeArray(array &$tree): Document
+    {
+        $node = (new self(true, true))->taken($tree);
         if (!$node instanceof Document) {
             throw new TreeError('tree root is not a document', '');
         }
@@ -242,6 +282,79 @@ final class TypedTree
     }
 
     /**
+     * @param array<array-key, DecodedValue> $value
+     */
+    private function taken(array &$value): TypedNode
+    {
+        foreach (array_keys($value) as $key) {
+            if (!is_array($value[$key]) || isset(self::UNWALKED[$key])) {
+                continue;
+            }
+            $field = $value[$key];
+            $value[$key] = null;
+            try {
+                if ($this->isNode($field)) {
+                    $value[$key] = $this->taken($field);
+
+                    continue;
+                }
+                $this->takeItems($field);
+            } catch (TreeError $e) {
+                throw new TreeError($e->reason, '/' . $key . $e->pointer);
+            }
+            $value[$key] = $field;
+        }
+        if (($value['type'] ?? null) instanceof NodeType) {
+            $value['type'] = $value['type']->value;
+        }
+        $node = $this->node($value);
+        $value = [];
+        // The pages the released arrays leave go back to the allocator for the readonly nodes.
+        if (++$this->converted % self::RELEASE_EVERY === 0) {
+            HeapPages::release();
+        }
+
+        return $node;
+    }
+
+    /**
+     * A list or map with the node arrays in it read, at any depth.
+     *
+     * @param array<array-key, DecodedValue> $items
+     */
+    private function takeItems(array &$items): void
+    {
+        foreach (array_keys($items) as $key) {
+            $item = $items[$key];
+            if (!is_array($item)) {
+                continue;
+            }
+            $items[$key] = null;
+            try {
+                if ($this->isNode($item)) {
+                    $items[$key] = $this->taken($item);
+
+                    continue;
+                }
+                $this->takeItems($item);
+            } catch (TreeError $e) {
+                throw new TreeError($e->reason, '/' . $key . $e->pointer);
+            }
+            $items[$key] = $item;
+        }
+    }
+
+    /**
+     * @param array<array-key, DecodedValue> $value
+     */
+    private function isNode(array $value): bool
+    {
+        $type = $value['type'] ?? null;
+
+        return is_string($type) || $type instanceof NodeType;
+    }
+
+    /**
      * @param \stdClass|array<array-key, mixed> $value A decoded JSON object, or the engine encoder's array form of one.
      *
      * @throws \MarkupCarve\Carve\Json\TreeError
@@ -283,6 +396,9 @@ final class TypedTree
     private function construct(string $class, stdClass|array $value): object
     {
         $args = [];
+        if (is_array($value) && $this->strict) {
+            return $this->constructChecked($class, $value);
+        }
         if (is_array($value)) {
             foreach ($this->plan($class) as [$name, $types]) {
                 if (array_key_exists($name, $value)) {
@@ -302,6 +418,45 @@ final class TypedTree
         }
 
         return new $class(...$args);
+    }
+
+    /**
+     * `construct()` of an array that only fields of `$class` may hold, as the schema allows; a refused field names its
+     * pointer below the value.
+     *
+     * @param class-string $class
+     * @param array<array-key, DecodedValue> $value
+     *
+     * @throws \MarkupCarve\Carve\Json\TreeError
+     */
+    private function constructChecked(string $class, array $value): object
+    {
+        $fields = self::$fields[$class] ??= array_fill_keys(array_column($this->plan($class), 0), true)
+            + ['type' => true, 'kind' => true];
+        foreach ($value as $key => $_) {
+            if (!isset($fields[$key])) {
+                throw new TreeError('schema', '/' . $key);
+            }
+        }
+        $args = [];
+        foreach ($this->plan($class) as [$name, $types]) {
+            if (!array_key_exists($name, $value)) {
+                continue;
+            }
+            try {
+                $args[$name] = $this->decode($types, $value[$name], $class);
+            } catch (TreeError $e) {
+                throw new TreeError($e->reason, '/' . $name . $e->pointer);
+            } catch (TypeError|ValueError|InvalidArgumentException $e) {
+                throw new TreeError('schema', '/' . $name, $e);
+            }
+        }
+        try {
+            return new $class(...$args);
+        } catch (TypeError|ValueError|InvalidArgumentException $e) {
+            // The schema refuses what the constructor refuses: a wrong type, a value out of its set, a missing field.
+            throw new TreeError('schema', '', $e);
+        }
     }
 
     /**
