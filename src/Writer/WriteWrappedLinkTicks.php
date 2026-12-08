@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
 
@@ -18,11 +19,11 @@ use MarkupCarve\Carve\Layout\Layout;
 trait WriteWrappedLinkTicks
 {
     /**
-     * @param array<string, DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
      *
      * @return array<string, string> The mark wrapping a link, by heading path.
      */
-    private function wrappedHeadingLinkTickPaths(array $tree): array
+    private function wrappedHeadingLinkTickPaths(Node|array $tree): array
     {
         $paths = [];
         foreach ($this->leafPaths($tree, '') as $path => $leaf) {
@@ -31,7 +32,7 @@ trait WriteWrappedLinkTicks
             }
             $inlines = $this->nodeRead->childList($leaf);
             foreach ($inlines as $at => $inline) {
-                if (!is_array($inline) || !$this->nodeRead->is($inline, NodeType::Link)) {
+                if (!$this->nodeRead->is($inline, NodeType::Link)) {
                     continue;
                 }
                 $mark = $this->wrappedLinkTickAt($inlines, $at, $inline);
@@ -47,14 +48,14 @@ trait WriteWrappedLinkTicks
     /**
      * @param array<DecodedValue> $inlines
      * @param int $at
-     * @param array<DecodedValue> $link
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $link
      */
-    private function wrappedLinkTickAt(array $inlines, int $at, array $link): ?string
+    private function wrappedLinkTickAt(array $inlines, int $at, Node|array $link): ?string
     {
         $previous = $inlines[$at - 1] ?? null;
         $following = $inlines[$at + 1] ?? null;
-        $before = is_array($previous) ? $this->nodeRead->string($previous, 'value') : null;
-        $after = is_array($following) ? $this->nodeRead->string($following, 'value') : null;
+        $before = $previous instanceof Node || is_array($previous) ? $this->nodeRead->string($previous, 'value') : null;
+        $after = $following instanceof Node || is_array($following) ? $this->nodeRead->string($following, 'value') : null;
         if ($before === null || $after === null) {
             return null;
         }
@@ -70,12 +71,12 @@ trait WriteWrappedLinkTicks
     }
 
     /**
-     * @param array<DecodedValue> $link
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $link
      */
-    private function linkHasLiteralTick(array $link): bool
+    private function linkHasLiteralTick(Node|array $link): bool
     {
         foreach ($this->nodeRead->childList($link) as $child) {
-            if (!is_array($child) || !$this->nodeRead->is($child, NodeType::Text)) {
+            if (!$this->nodeRead->is($child, NodeType::Text)) {
                 continue;
             }
             if (str_contains($this->nodeRead->string($child, 'value') ?? '', '`')) {
@@ -92,7 +93,7 @@ trait WriteWrappedLinkTicks
      *
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      * @param string $source
-     * @param array<string, DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, DecodedValue> $options
      * @param array<string, string> $paths
@@ -100,7 +101,7 @@ trait WriteWrappedLinkTicks
     private function withWrappedLinkTicks(
         WriteResult $written,
         string $source,
-        array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         array $paths,
@@ -123,11 +124,11 @@ trait WriteWrappedLinkTicks
      * literal tick changes no other inline or block; unusual spellings still use the kind rounds.
      *
      * @param \MarkupCarve\Carve\Writer\WriteResult $authored
-     * @param array<string, DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, string> $paths
      */
-    private function quickWrappedLinkTick(WriteResult $authored, array $tree, ?Layout $layout, array $paths): ?WriteResult
+    private function quickWrappedLinkTick(WriteResult $authored, Node|array $tree, ?Layout $layout, array $paths): ?WriteResult
     {
         $spans = $this->blockSpans($layout);
         $taken = [];
@@ -138,7 +139,7 @@ trait WriteWrappedLinkTicks
             $inlines = $this->nodeRead->childList($this->nodeAt($tree, $path));
             $last = $inlines === [] ? null : $inlines[array_key_last($inlines)];
             if (
-                !is_array($last) || !$this->nodeRead->is($last, NodeType::Text)
+                !$this->nodeRead->is($last, NodeType::Text)
                 || !str_ends_with($this->nodeRead->string($last, 'value') ?? '', '`')
             ) {
                 return null;
@@ -160,7 +161,7 @@ trait WriteWrappedLinkTicks
      *
      * @param \MarkupCarve\Carve\Writer\WriteResult $authored
      * @param \MarkupCarve\Carve\Writer\WriteResult $candidate
-     * @param array<string, DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, DecodedValue> $options
      * @param array<string, string> $paths
@@ -168,7 +169,7 @@ trait WriteWrappedLinkTicks
     private function recoverWrappedLinkTick(
         WriteResult $authored,
         WriteResult $candidate,
-        array $tree,
+        Node|array $tree,
         ?Layout $layout,
         array $options,
         array $paths,
