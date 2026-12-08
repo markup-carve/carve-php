@@ -145,6 +145,13 @@ final class TypedProfile
      */
     private array $degraded = [];
 
+    /**
+     * Whether each paragraph met by `admits()` writes its inline nodes, by object id.
+     *
+     * @var array<int, bool>
+     */
+    private array $writes = [];
+
     public function __construct(public readonly RenderProfile $name)
     {
         $spec = Tables::PROFILES[$name->value];
@@ -185,6 +192,7 @@ final class TypedProfile
     public function admits(Document $doc, bool $strict): bool
     {
         $this->degraded = [];
+        $this->writes = [];
         // Notes are numbered over the whole tree, degraded blocks included: a profile that admits some parts of them
         // is the engine's.
         if ($this->notes === null || ($this->maxLength !== null && ($doc->srcByteLength ?? 0) > $this->maxLength)) {
@@ -245,13 +253,17 @@ final class TypedProfile
         if (!$parent instanceof Paragraph) {
             return true;
         }
+        $id = spl_object_id($parent);
+        if (isset($this->writes[$id])) {
+            return $this->writes[$id];
+        }
         foreach ($parent->children as $kid) {
             if (!$kid instanceof Comment && !$kid instanceof SoftBreak && !$kid instanceof HardBreak) {
-                return true;
+                return $this->writes[$id] = true;
             }
         }
 
-        return false;
+        return $this->writes[$id] = false;
     }
 
     /**
