@@ -217,7 +217,8 @@ final class TypedViewResolver
     {
         foreach ($nodes as $node) {
             [$attrs, $children] = $this->walkChildren($node, $this->o->rendered !== []);
-            if ($attrs?->id !== null) {
+            // The engine takes no id of an include node.
+            if ($attrs?->id !== null && !$node instanceof IncludeNode) {
                 $this->taken[$attrs->id] = true;
             }
             if (!$node instanceof Text && $this->walker === null) {

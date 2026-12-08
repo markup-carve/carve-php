@@ -50,6 +50,20 @@ final class UnparsedTreeRenderTest extends TestCase
                 "<p>{{ data/plans.csv @code:csv }}</p>\n<p>Table 1: Plans</p>",
                 1,
             ],
+            // The engine takes no id of an unexpanded include, so neither a heading nor a note steps around it.
+            'include id and heading' => [
+                "{#foo}\n{{ missing.txt }}\n\n# foo\n",
+                null,
+                "<p>{{ missing.txt }}</p>\n<section id=\"foo\">\n  <h1>foo</h1>\n</section>",
+                1,
+            ],
+            'include id and note' => [
+                "{#fn1}\n{{ missing.txt }}\n\na[^x]\n\n[^x]: n\n",
+                null,
+                "<p>{{ missing.txt }}</p>\n<p>a<a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a></p>\n"
+                    . sprintf($notes, 'n'),
+                1,
+            ],
             'references and notes' => [
                 "# Intro\n\nSee [the intro][], #Intro and [^a].\n\n[the intro]: https://e.com \"T\"\n[^a]: Note.\n",
                 null,
@@ -72,5 +86,15 @@ final class UnparsedTreeRenderTest extends TestCase
         $result = Carve::renderWithDiagnostics($tree, $options);
         $this->assertSame($html, $result->html);
         $this->assertCount($entries, $result->diagnostics);
+    }
+
+    /**
+     * A `parse()` result renders the same: the readonly path of a parsed tree took the include's id too.
+     */
+    #[DataProvider('cases')]
+    public function testParsedTreeRendersAlike(string $source, ?Options $options, string $html, int $entries): void
+    {
+        $this->assertSame($html, Carve::render(Carve::parse($source), $options));
+        $this->assertSame($html, Carve::render($source, $options));
     }
 }
