@@ -43,8 +43,8 @@ function engines(): array
             'parse' => $hasCarve && method_exists($carve, 'parse')
                 ? static fn (string $s): mixed => $carve::parse($s)
                 : null,
-            'html' => $hasCarve && method_exists($carve, 'toHtml')
-                ? static fn (string $s): string => (string)$carve::toHtml($s)
+            'html' => $hasCarve && method_exists($carve, 'render')
+                ? static fn (string $s): string => (string)$carve::render($s)
                 : null,
         ],
         'commonmark' => [
