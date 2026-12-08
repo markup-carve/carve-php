@@ -54,31 +54,9 @@ final class BlankLines
     {
         foreach ($nodes as $i => $node) {
             if ($node instanceof Node) {
-                self::readonlyNode($node, $path . '/' . $i, $w);
+                self::node($node, $path . '/' . $i, $w);
             } elseif (is_array($node) && $w->read->kind($node) !== null) {
                 self::node($node, $path . '/' . $i, $w);
-            }
-        }
-    }
-
-    /**
-     * `node()` of a readonly node, whose fields are named properties.
-     */
-    private static function readonlyNode(Node $node, string $path, State $w): void
-    {
-        $holder = $node instanceof Paragraph || $node instanceof Heading || $node instanceof Line;
-        if ($holder) {
-            $scan = new self($w);
-            $scan->inlines($node->children, $path . '/children');
-            if ($scan->blank && $scan->pending !== null) {
-                $w->lose($scan->pending, 'soft_break', null);
-            }
-        }
-        foreach ($w->read->fieldValues($node) as $key => $value) {
-            if ($value instanceof Node) {
-                self::readonlyNode($value, $path . '/' . $key, $w);
-            } elseif (array_is_list($value) && (!$holder || $key !== 'children')) {
-                self::lose($value, $path . '/' . $key, $w);
             }
         }
     }
@@ -92,6 +70,25 @@ final class BlankLines
      */
     private static function node(Node|array $node, string $path, State $w): void
     {
+        if ($node instanceof Node) {
+            $holder = $node instanceof Paragraph || $node instanceof Heading || $node instanceof Line;
+            if ($holder) {
+                $scan = new self($w);
+                $scan->inlines($node->children, $path . '/children');
+                if ($scan->blank && $scan->pending !== null) {
+                    $w->lose($scan->pending, 'soft_break', null);
+                }
+            }
+            foreach ($w->read->fieldValues($node) as $key => $value) {
+                if ($value instanceof Node) {
+                    self::node($value, $path . '/' . $key, $w);
+                } elseif (array_is_list($value) && (!$holder || $key !== 'children')) {
+                    self::lose($value, $path . '/' . $key, $w);
+                }
+            }
+
+            return;
+        }
         $read = $w->read;
         $holder = isset(self::HOLDERS[$read->kind($node)->value ?? '']);
         if ($holder) {

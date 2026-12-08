@@ -19,19 +19,19 @@ use MarkupCarve\Carve\Ast\NodeType;
  */
 final class NodeRead
 {
-    /**
-     * The kind of each node class read so far.
-     *
-     * @var array<class-string<\MarkupCarve\Carve\Ast\Node>, \MarkupCarve\Carve\Ast\NodeType>
-     */
-    private array $kinds = [];
-
     use NodeReadBlocks;
     use NodeReadEdit;
     use NodeReadInline;
     use NodeReadPlan;
     use NodeReadTables;
     use NodeReadWrite;
+
+    /**
+     * The kind of each node class read so far.
+     *
+     * @var array<class-string<\MarkupCarve\Carve\Ast\Node>, \MarkupCarve\Carve\Ast\NodeType>
+     */
+    private array $kinds = [];
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node

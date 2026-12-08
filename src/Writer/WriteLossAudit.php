@@ -314,9 +314,7 @@ trait WriteLossAudit
             }
             $type = $this->nodeRead->kind($node);
             if ($type === null) {
-                if (is_array($node)) {
-                    $this->fieldLosses($node, $here, $w);
-                }
+                $this->fieldLosses($node, $here, $w);
 
                 continue;
             }
@@ -331,7 +329,7 @@ trait WriteLossAudit
             if ($this->nodeRead->has($node, 'dir') && !$hostsDir) {
                 $w->lose($here, $type->value, 'dir');
             }
-            foreach ($node instanceof Node ? (array)$node : $node as $field => $value) {
+            foreach ($node as $field => $value) {
                 if ($value instanceof NodeSlots) {
                     $value = $value->items;
                 }

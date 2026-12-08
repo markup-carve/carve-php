@@ -122,10 +122,13 @@ trait NodeReadInline
     public function textHolds(Node $node, string $mark, ?string $skip = null): bool
     {
         foreach ((array)$node as $key => $value) {
-            if ($value === null || $key === $skip) {
+            if ($key === $skip || $value === null) {
                 continue;
             }
-            if (is_string($value) ? str_contains($value, $mark) : $this->valueHolds($value, $mark)) {
+            if (
+                is_string($value) ? str_contains($value, $mark)
+                : ($value instanceof Node ? $this->textHolds($value, $mark) : is_array($value) && $this->listHolds($value, $mark))
+            ) {
                 return true;
             }
         }
@@ -133,16 +136,17 @@ trait NodeReadInline
         return false;
     }
 
-    private function valueHolds(mixed $value, string $mark): bool
+    /**
+     * @param array<DecodedValue> $list
+     * @param string $mark
+     */
+    private function listHolds(array $list, string $mark): bool
     {
-        if ($value instanceof Node) {
-            return $this->textHolds($value, $mark);
-        }
-        if (!is_array($value)) {
-            return false;
-        }
-        foreach ($value as $item) {
-            if (is_string($item) ? str_contains($item, $mark) : $this->valueHolds($item, $mark)) {
+        foreach ($list as $item) {
+            if (
+                is_string($item) ? str_contains($item, $mark)
+                : ($item instanceof Node ? $this->textHolds($item, $mark) : is_array($item) && $this->listHolds($item, $mark))
+            ) {
                 return true;
             }
         }

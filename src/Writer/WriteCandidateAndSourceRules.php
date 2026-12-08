@@ -5,10 +5,23 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated;
+use MarkupCarve\Carve\Ast\Generated\Delete;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Emphasis;
+use MarkupCarve\Carve\Ast\Generated\Highlight;
+use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\Insert;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\Span;
+use MarkupCarve\Carve\Ast\Generated\Strike;
+use MarkupCarve\Carve\Ast\Generated\Strong;
+use MarkupCarve\Carve\Ast\Generated\Subscript;
+use MarkupCarve\Carve\Ast\Generated\Superscript;
 use MarkupCarve\Carve\Ast\Generated\TableCell;
 use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
+use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
@@ -31,11 +44,11 @@ trait WriteCandidateAndSourceRules
      * @var array<class-string<\MarkupCarve\Carve\Ast\Node>, true>
      */
     private const PAIRED_CLASSES = [
-        Generated\Superscript::class => true, Generated\Subscript::class => true, Generated\Emphasis::class => true,
-        Generated\Strong::class => true, Generated\Underline::class => true, Generated\Strike::class => true,
-        Generated\Highlight::class => true, Generated\Insert::class => true, Generated\Delete::class => true,
-        Generated\Link::class => true, Generated\Span::class => true, Generated\InlineFootnote::class => true,
-        Generated\InlineExtension::class => true,
+        Superscript::class => true, Subscript::class => true, Emphasis::class => true,
+        Strong::class => true, Underline::class => true, Strike::class => true,
+        Highlight::class => true, Insert::class => true, Delete::class => true,
+        Link::class => true, Span::class => true, InlineFootnote::class => true,
+        InlineExtension::class => true,
     ];
 
     /**
@@ -44,8 +57,8 @@ trait WriteCandidateAndSourceRules
      * @var array<class-string<\MarkupCarve\Carve\Ast\Node>, true>
      */
     private const BRACKETED_CLASSES = [
-        Generated\Link::class => true, Generated\Image::class => true, Generated\Span::class => true,
-        Generated\InlineFootnote::class => true, Generated\InlineExtension::class => true,
+        Link::class => true, Image::class => true, Span::class => true,
+        InlineFootnote::class => true, InlineExtension::class => true,
     ];
 
     /**

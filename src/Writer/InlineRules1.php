@@ -49,8 +49,21 @@ trait InlineRules1
     {
         $read = new NodeRead();
         foreach ($nodes as $node) {
+            if ($node instanceof ReadonlyText) {
+                if (strpbrk($node->value, '/*') !== false) {
+                    $counts['/'] += substr_count($node->value, '/');
+                    $counts['*'] += substr_count($node->value, '*');
+                }
+
+                continue;
+            }
             if ($node instanceof Node) {
-                self::countNode($node, $counts);
+                if ($node instanceof ReadonlySmartPunctuation) {
+                    $counts['/'] += substr_count($node->source, '/');
+                } elseif (isset(self::PAIRED[$node->type()->value])) {
+                    $counts[self::PAIRED[$node->type()->value]] += 2;
+                }
+                self::count($node->children ?? [], $counts);
 
                 continue;
             }
@@ -73,32 +86,6 @@ trait InlineRules1
             if ($children !== null) {
                 self::count($children, $counts);
             }
-        }
-    }
-
-    /**
-     * `count()` of a readonly node.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $node
-     * @param array<string, int> $counts
-     */
-    private static function countNode(Node $node, array &$counts): void
-    {
-        if ($node instanceof ReadonlyText) {
-            if (strpbrk($node->value, '/*') !== false) {
-                $counts['/'] += substr_count($node->value, '/');
-                $counts['*'] += substr_count($node->value, '*');
-            }
-
-            return;
-        }
-        if ($node instanceof ReadonlySmartPunctuation) {
-            $counts['/'] += substr_count($node->source, '/');
-        } elseif (isset(self::PAIRED[$node->type()->value])) {
-            $counts[self::PAIRED[$node->type()->value]] += 2;
-        }
-        foreach ($node->children ?? [] as $child) {
-            self::countNode($child, $counts);
         }
     }
 
