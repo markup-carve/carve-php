@@ -113,7 +113,7 @@ final class TypedContentCollector
         // A released block holds no id, caption, title or expansion and is no include, snippet definition or footnote.
         if ($item->released && $item->leaves === null && !$item->claimable) {
             if ($item->inline) {
-                return $this->visitBuilder($item, $out);
+                return $this->own($out, $item, $item->hardBreaks ? Scanner::HARD_BREAKS : 0) ? $item->toNode($this->leaves) : null;
             }
             $open = $item->children;
             $item->children = [];
