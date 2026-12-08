@@ -160,6 +160,52 @@ final class AttrWriter
                 return ' id="' . Escape::attr(IdPrefix::map($this->o->idPrefix, 'id', $id)) . '"';
             }
         }
+
+        return $this->joinMapped($this->collect($structural, $id, $attrs, $lang, $base, $tail, $generated, $style, $sourceLine, $dir), $element);
+    }
+
+    /**
+     * C2-X-033: the attributes `build()` writes as unescaped, unmapped name and value pairs, for an extension renderer.
+     *
+     * @param \MarkupCarve\Carve\Attrs|null $attrs
+     * @param string|null $lang
+     * @param string|null $style A generated style declaration.
+     * @param int|null $sourceLine
+     * @param string|null $dir
+     *
+     * @return array<array{0: string, 1: string|null}>
+     */
+    public function pairs(?Attrs $attrs, ?string $lang, ?string $style, ?int $sourceLine, ?string $dir): array
+    {
+        return $this->collect([], null, $attrs, $lang, style: $style === null ? [] : ['decl' => $style], sourceLine: $sourceLine, dir: $dir);
+    }
+
+    /**
+     * @param array<array{0: string, 1: string|null}> $structural
+     * @param string|null $id
+     * @param \MarkupCarve\Carve\Attrs|null $attrs
+     * @param string|null $lang
+     * @param array<string> $base
+     * @param array<string> $tail
+     * @param array<array{0: string, 1: string|null}> $generated
+     * @param array{decl?: string, first?: bool, align?: bool} $style
+     * @param int|null $sourceLine
+     * @param string|null $dir
+     *
+     * @return array<array{0: string, 1: string|null}>
+     */
+    private function collect(
+        array $structural,
+        ?string $id,
+        ?Attrs $attrs,
+        ?string $lang = null,
+        array $base = [],
+        array $tail = [],
+        array $generated = [],
+        array $style = [],
+        ?int $sourceLine = null,
+        ?string $dir = null,
+    ): array {
         $out = [];
         $seen = [];
         foreach ($structural as [$name, $value]) {
@@ -187,7 +233,7 @@ final class AttrWriter
             $out[] = ['data-source-line', (string)$sourceLine];
         }
 
-        return $this->joinMapped($out, $element);
+        return $out;
     }
 
     /**

@@ -6,21 +6,24 @@ namespace MarkupCarve\Carve\Extension;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Content;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 
 /**
- * The helpers of a render host on the engine path: each readonly node a renderer hands back goes to the engine node
- * it came from before the core helper renders it.
+ * The host services of the engine render path: each readonly node a renderer hands back is the engine node it came
+ * from.
  *
  * @internal
  */
-final class TypedRenderHelpers
+final class TypedRenderHelpers implements HostServices
 {
     /**
-     * @param \Closure(array<\MarkupCarve\Carve\Node>, int=): string $blocks
+     * @param \Closure(array<\MarkupCarve\Carve\Node>, int): string $blocks
      * @param \Closure(array<\MarkupCarve\Carve\Node>): string $inlines
      * @param \Closure(array<\MarkupCarve\Carve\Node>): string $plainText
-     * @param \Closure(\MarkupCarve\Carve\Node, bool, bool, string|null): string $attributes
+     * @param \Closure(\MarkupCarve\Carve\Node, bool, bool, string|null): array<array{0: string, 1: string|null}> $attributes
+     * @param \Closure(string, array<string>|null): string $nextId
      * @param \MarkupCarve\Carve\Json\TypedNodeMap $map
      */
     public function __construct(
@@ -28,40 +31,33 @@ final class TypedRenderHelpers
         private readonly Closure $inlines,
         private readonly Closure $plainText,
         private readonly Closure $attributes,
+        private readonly Closure $nextId,
         private readonly TypedNodeMap $map,
     ) {
     }
 
-    public function attributes(TypedNode $node, bool $block = true, bool $bare = false, ?string $element = null): string
-    {
-        return ($this->attributes)($this->map->engineNode($node), $block, $bare, $element);
-    }
-
     /**
-     * @param array<\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent|\MarkupCarve\Carve\Ast\Node> $nodes
-     * @param int $depth
-     *
-     * @return string
+     * @return array<\MarkupCarve\Carve\Extension\Output\Attribute>
      */
-    public function blocks(array $nodes, int $depth = 0): string
+    public function attributes(TypedNode $node, bool $block, bool $bare, ?string $style): array
     {
-        return ($this->blocks)($this->engine($nodes), $depth);
+        $pairs = ($this->attributes)($this->map->engineNode($node), $block, $bare, $style);
+
+        return array_map(static fn (array $pair): Attribute => new Attribute($pair[0], $pair[1] ?? true), $pairs);
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent|\MarkupCarve\Carve\Ast\Node> $nodes
-     *
-     * @return string
+     * The core HTML of a content node.
      */
-    public function inlines(array $nodes): string
+    public function content(Content $content): string
     {
-        return ($this->inlines)($this->engine($nodes));
+        $nodes = $this->engine($content->nodes);
+
+        return $content->block ? ($this->blocks)($nodes, $content->depth) : ($this->inlines)($nodes);
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent|\MarkupCarve\Carve\Ast\Node> $nodes
-     *
-     * @return string
+     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
      */
     public function plainText(array $nodes): string
     {
@@ -69,7 +65,16 @@ final class TypedRenderHelpers
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent|\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param string $prefix
+     * @param array<string>|null $writtenSuffixes
+     */
+    public function nextId(string $prefix, ?array $writtenSuffixes): string
+    {
+        return ($this->nextId)($prefix, $writtenSuffixes);
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
      *
      * @return array<\MarkupCarve\Carve\Node>
      */
@@ -77,9 +82,7 @@ final class TypedRenderHelpers
     {
         $out = [];
         foreach ($nodes as $node) {
-            if ($node instanceof TypedNode) {
-                $out[] = $this->map->engineNode($node);
-            }
+            $out[] = $this->map->engineNode($node);
         }
 
         return $out;

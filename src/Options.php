@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Generated\Option\Adapter;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\RenderMode;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Generated\Option\UrlPolicy as UrlPolicyOption;
 use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\Generated\Option\SoftBreak;
 use MarkupCarve\Carve\Generated\Option\StandardRenderer;
@@ -657,6 +658,16 @@ final class Options
             }
             $this->schemes[strtolower($scheme)] = true;
         }
+    }
+
+    /**
+     * C2-X-033: the effective URL policy as the typed option a render host gives.
+     */
+    public function urlPolicyOption(): UrlPolicyOption
+    {
+        $list = array_map(strval(...), array_keys($this->schemes));
+
+        return $this->allowList ? new UrlPolicyOption(allow: $list) : new UrlPolicyOption(deny: $list);
     }
 
     /**

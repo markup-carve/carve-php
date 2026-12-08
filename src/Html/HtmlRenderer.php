@@ -11,7 +11,10 @@ use MarkupCarve\Carve\Block\IncludeShape;
 use MarkupCarve\Carve\Extension\ClaimedFence;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Extension\NodeRenderer;
+use MarkupCarve\Carve\Extension\Output\OutputWriter;
 use MarkupCarve\Carve\Extension\RenderHost;
+use MarkupCarve\Carve\Generated\Option\UrlPolicy as UrlPolicyOption;
+use MarkupCarve\Carve\Extension\TrustedRawRenderer;
 use MarkupCarve\Carve\Extension\TypedRenderHelpers;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Tables;
@@ -110,6 +113,8 @@ final class HtmlRenderer
      * The encoder behind the readonly nodes extension renderers read; it reads each text's line starts once.
      */
     private ?TreeEncoder $extensionEncoder = null;
+
+    private ?UrlPolicyOption $urlPolicy = null;
 
     private function __construct(private Node $doc, public Options $o, private ?string $source, ?Facts $facts)
     {
@@ -2215,13 +2220,28 @@ final class HtmlRenderer
     private function renderExtension(NodeRenderer $renderer, Node $node, int $depth = 0, bool $captioned = false): string
     {
         $map = new TypedNodeMap($this->sourceTexts(), encoder: $this->extensionEncoder ??= new TreeEncoder());
+        $services = $this->services($map);
+        $host = new RenderHost(
+            $services,
+            $this->o->labels,
+            $this->o->profile,
+            $this->urlPolicy ??= $this->o->urlPolicyOption(),
+            $this->o->mode,
+            $this->o->sourceLines,
+            $depth,
+            $captioned,
+        );
+        $output = $renderer->render($map->typed($node), $host);
+        $name = PlainText::str($node->f['name'] ?? '');
 
-        return $renderer->render($map->typed($node), $this->host($map, $depth, $captioned));
+        // C2-X-084: the whole output is checked before any of it is written.
+        return (new OutputWriter($this->o, $this->log, $services->content(...)))
+            ->write($output, $renderer instanceof TrustedRawRenderer, str_starts_with($name, 'carve.imgFence.'));
     }
 
-    private function host(TypedNodeMap $map, int $depth, bool $captioned): RenderHost
+    private function services(TypedNodeMap $map): TypedRenderHelpers
     {
-        $engine = new TypedRenderHelpers(
+        return new TypedRenderHelpers(
             function (array $nodes, int $depth = 0): string {
                 if ($depth === 0) {
                     return implode("\n", $this->blocks($nodes, 0));
@@ -2231,34 +2251,20 @@ final class HtmlRenderer
             },
             fn (array $nodes): string => $this->inline->inlines($nodes, 0),
             static fn (array $nodes): string => PlainText::of($nodes),
-            function (Node $node, bool $block = true, bool $bare = false, ?string $element = null): string {
-                if (!$bare) {
-                    return $this->attrs($node, block: $block, element: $element);
-                }
+            function (Node $node, bool $block, bool $bare, ?string $style): array {
                 $line = $block ? $this->line($node) : null;
+                if ($bare) {
+                    return $line === null ? [] : [['data-source-line', (string)$line]];
+                }
+                $attrs = $node->attrs();
+                $lang = $node->f['lang'] ?? null;
 
-                return $line === null ? '' : ' data-source-line="' . $line . '"';
+                return $this->aw->pairs($attrs instanceof Attrs ? $attrs : null, is_string($lang) ? $lang : null, $style, $line, AttrWriter::dirOf($node));
             },
+            fn (string $prefix, ?array $suffixes): string => $suffixes === null
+                ? $this->state->nextExtensionId($prefix)
+                : $this->state->nextSuffixedId($prefix, $suffixes),
             $map,
-        );
-
-        return new RenderHost(
-            $engine->blocks(...),
-            $engine->inlines(...),
-            $engine->plainText(...),
-            $this->state->nextExtensionId(...),
-            $this->o->profile->value,
-            $this->o->label('tabsGroup'),
-            $this->state->isIdTaken(...),
-            $engine->attributes(...),
-            $this->o->mode->value,
-            $this->o->labels,
-            $this->o->sourceLines,
-            $depth,
-            fn (string $url): bool => UrlPolicy::passes($url, $this->o),
-            $this->o->stripAuthoredStyle,
-            $captioned,
-            $this->o->idPrefix,
         );
     }
 

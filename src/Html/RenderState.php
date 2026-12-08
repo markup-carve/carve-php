@@ -32,6 +32,27 @@ final class RenderState
     private array $pads = [];
 
     /**
+     * C2-X-048: the next generated id `<prefix>-<n>` whose ids with each of `$suffixes` no id in use takes.
+     *
+     * @param string $prefix
+     * @param array<string> $suffixes
+     *
+     * @return string
+     */
+    public function nextSuffixedId(string $prefix, array $suffixes): string
+    {
+        do {
+            $id = $prefix . '-' . ++$this->extensionIds;
+            $taken = false;
+            foreach ($suffixes as $suffix) {
+                $taken = $taken || isset($this->taken[$id . $suffix]);
+            }
+        } while ($taken);
+
+        return $id;
+    }
+
+    /**
      * Paragraphs silenced by a profile in this render.
      *
      * @var \WeakMap<\MarkupCarve\Carve\Node, true>

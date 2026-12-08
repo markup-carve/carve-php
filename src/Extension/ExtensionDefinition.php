@@ -50,6 +50,7 @@ final class ExtensionDefinition
      *   registered extension; a closure has the shape of `NodeExporter::export()`. Other targets write its core fallback.
      * @param string|null $apostrophe Provisional: the glyph of the apostrophe (C2-I-105) while `quotes` is set; `’` when
      *   it is not given (C2-X-075).
+     * @param bool $trustedRaw C2-X-086: the host vouches for the `Raw` output nodes of both renderers.
      */
     public function __construct(
         public readonly string $name,
@@ -65,10 +66,11 @@ final class ExtensionDefinition
         ViewTransform|Closure|null $documentTransform = null,
         array $exporters = [],
         public readonly ?string $apostrophe = null,
+        public readonly bool $trustedRaw = false,
     ) {
         $this->transform = $transform instanceof Closure ? new ClosureTransform($transform) : $transform;
-        $this->renderer = self::renderer($renderer);
-        $this->buildTimeRenderer = self::renderer($buildTimeRenderer);
+        $this->renderer = self::renderer($renderer, $trustedRaw);
+        $this->buildTimeRenderer = self::renderer($buildTimeRenderer, $trustedRaw);
         $this->documentTransform = $documentTransform instanceof Closure
             ? new ClosureViewTransform($documentTransform)
             : $documentTransform;
@@ -102,6 +104,7 @@ final class ExtensionDefinition
             $this->documentTransform,
             $this->exporters,
             $this->apostrophe,
+            $this->trustedRaw,
         );
     }
 
@@ -122,6 +125,7 @@ final class ExtensionDefinition
             documentTransform: $this->documentTransform,
             exporters: $this->exporters,
             apostrophe: $this->apostrophe,
+            trustedRaw: $this->trustedRaw,
         );
     }
 
@@ -146,6 +150,7 @@ final class ExtensionDefinition
             $this->documentTransform,
             $this->exporters,
             $this->apostrophe,
+            $this->trustedRaw,
         );
     }
 
@@ -180,14 +185,22 @@ final class ExtensionDefinition
             $this->documentTransform,
             $exporters,
             $this->apostrophe,
+            $this->trustedRaw,
         );
     }
 
     /**
      * @phpstan-return ($renderer is null ? null : \MarkupCarve\Carve\Extension\NodeRenderer)
      */
-    private static function renderer(NodeRenderer|Closure|null $renderer): ?NodeRenderer
+    private static function renderer(NodeRenderer|Closure|null $renderer, bool $trustedRaw): ?NodeRenderer
     {
+        if ($renderer === null || $renderer instanceof TrustedRawRenderer) {
+            return $renderer;
+        }
+        if ($trustedRaw) {
+            return new TrustedRawRenderer($renderer);
+        }
+
         return $renderer instanceof Closure ? new ClosureRenderer($renderer) : $renderer;
     }
 }

@@ -313,7 +313,7 @@ trait TreeOperations
     }
 
     /**
-     * C2-H-143: the plain text of a node or a node list of a tree, the text `RenderHost::$plainText` gives a renderer.
+     * C2-H-143: the plain text of a node or a node list of a tree, the text `RenderHost::plainText()` gives a renderer.
      * A block node gives the plain text of its children.
      *
      * @param \MarkupCarve\Carve\Node|array<\MarkupCarve\Carve\Node> $nodes
