@@ -45,22 +45,34 @@ final class GfmComments
      * A comment after a soft break occupies its own line in the native tree; one that interrupts a tight item's
      * paragraph stays in it.
      *
+     * carve#7548: a line comment opening an item with siblings takes its own line above the item's paragraph.
+     *
      * @param array<mixed> $nodes
      * @param bool $inItem
+     * @param bool $leadingItem
      *
      * @return array<mixed>
      */
-    public static function splitLines(array $nodes, bool $inItem = false): array
+    public static function splitLines(array $nodes, bool $inItem = false, bool $leadingItem = false): array
     {
+        $itemNode = static fn ($node): bool => is_array($node) && ($node['type'] ?? null) === 'list_item';
+        $siblingItems = count(array_filter($nodes, $itemNode)) > 1;
         $out = [];
-        foreach ($nodes as $node) {
+        foreach (array_values($nodes) as $at => $node) {
             if (!is_array($node)) {
                 $out[] = $node;
 
                 continue;
             }
             if (is_array($node['children'] ?? null)) {
-                $node['children'] = self::splitLines($node['children'], ($node['type'] ?? null) === 'list_item');
+                $isItem = ($node['type'] ?? null) === 'list_item';
+                $node['children'] = self::splitLines($node['children'], $isItem, $isItem && $siblingItems);
+            }
+            $leading = $leadingItem && $at === 0 ? self::leadingComment($node) : null;
+            if ($leading !== null) {
+                array_push($out, ...$leading);
+
+                continue;
             }
             $split = $inItem ? null : self::trailingComment($node);
             if ($split === null) {
@@ -144,6 +156,36 @@ final class GfmComments
         $list['children'] = $items;
 
         return $list;
+    }
+
+    /**
+     * A paragraph's opening line comment and the paragraph without it, or the comment alone when nothing follows.
+     *
+     * @param array<mixed> $node
+     *
+     * @return array<array<mixed>>|null
+     */
+    private static function leadingComment(array $node): ?array
+    {
+        if (($node['type'] ?? null) !== 'paragraph' || !is_array($node['children'] ?? null)) {
+            return null;
+        }
+        $children = array_values($node['children']);
+        $comment = $children[0] ?? null;
+        $break = $children[1] ?? null;
+        if (
+            !is_array($comment) || ($comment['type'] ?? null) !== 'comment' || ($comment['form'] ?? null) !== 'line'
+            || !is_array($break) || ($break['type'] ?? null) !== 'soft_break'
+        ) {
+            return null;
+        }
+        $rest = array_slice($children, 2);
+        if ($rest === []) {
+            return [$comment];
+        }
+        $node['children'] = $rest;
+
+        return [$comment, $node];
     }
 
     /**

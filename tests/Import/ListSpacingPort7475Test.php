@@ -31,4 +31,22 @@ final class ListSpacingPort7475Test extends TestCase
         self::assertSame($expected, Carve::importDocument($input, ['from' => 'djot'])->source);
     }
 
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function gfm(): array
+    {
+        return [
+            'carve#7548' => ["- <!-- c -->\n  y\n- z\n", "- %% c\n\n  y\n- z\n"],
+            'comment alone in the item' => ["- <!-- c -->\n- z\n", "- %% c\n- z\n"],
+            'single item keeps the comment in its paragraph' => ["- <!-- c -->\n  y\n", "- %% c\n  y\n"],
+            'ordered list' => ["1. <!-- c -->\n   y\n2. z\n", ". %% c\n\n  y\n. z\n"],
+        ];
+    }
+
+    #[DataProvider('gfm')]
+    public function testGfmLeadingItemComment(string $input, string $expected): void
+    {
+        self::assertSame($expected, Carve::importDocument($input, ['from' => 'gfm'])->source);
+    }
 }
