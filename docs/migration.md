@@ -214,12 +214,13 @@ $document = Carve::decodeTree($json, new Options()); // a readonly Document
 | `['mode' => 'static']`, `['softBreak' => 'br']` | `RenderMode::Static`, `SoftBreak::Br` |
 | `['adapter' => 'tiptap']` | `Adapter::Tiptap` |
 | `['platforms' => ['github']]` | `platforms: [Platform::Github]` |
-| `['rules' => ['x' => false]]` | `rules: ['x' => RuleState::Off]`; a boolean is still accepted |
+| `['rules' => ['x' => 'off']]` | `rules: ['x' => RuleState::Off]`; a boolean is refused |
 | `['renderers' => ['carve.tabs' => ['standard' => ['mode' => 'aria']]]]` | `renderers: new Renderers(['carve.tabs' => new StandardRenderer(mode: 'aria')])` |
 | `['renderers' => ['carve.toc' => 'standard']]` | `renderers: new Renderers(['carve.toc' => new StandardRenderer()])` |
 | `['includes' => ['resolver' => $r, 'depth' => 4]]` | `includes: new Includes($r, depth: 4)`; `$r` is an `IncludeResolver` or a closure from `IncludeRequest` to `IncludeResponse` |
 | `['urlPolicy' => ['deny' => ['javascript']]]` | `urlPolicy: new UrlPolicy(deny: ['javascript'])` |
-| `['social' => [...]]` | `social: new Social(...)` |
+| `['extensions' => ['carve.tabs']]` | `extensions: Tabs::extensions()`, a bundle such as `Details::bundle()`, or a catalog name such as `Name::Details`; a string is refused |
+| `['social' => [...]]` | `social: new Social(...)`; resolvers are `SocialResolver` objects or closures from `SocialRequest` to `?string`, `context` is a `JsonValue` |
 | `['xhtml' => true]`, `['stripAuthoredStyle' => true]` | `new PhpRender(xhtml: true, stripAuthoredStyle: true)`, the third argument of the render calls |
 | `['from' => 'gfm']`, `['maxDepth' => 64]` | `new PhpImport(from: ImportFormat::Gfm, maxDepth: 64)`, the third argument of `importHtml()` and `importDocument()` |
 | `['useColors' => false]` (ANSI export) | `new AnsiExporter(useColors: false)` |

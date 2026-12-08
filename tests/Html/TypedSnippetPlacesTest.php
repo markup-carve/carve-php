@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Html;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Json\TypedSources;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -41,7 +42,7 @@ final class TypedSnippetPlacesTest extends TestCase
         foreach ([new Options(), new Options(sections: false), new Options(idPrefix: 'p-', sourceLines: true)] as $options) {
             $doc = Carve::parse($source);
 
-            $html = (new TypedHtmlRenderer($options->toInternalFor(['parse', 'resolve', 'render'])))->render($doc);
+            $html = (new TypedHtmlRenderer((new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])))->render($doc);
 
             self::assertNotNull($html);
             self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
@@ -63,7 +64,8 @@ final class TypedSnippetPlacesTest extends TestCase
     {
         $doc = Carve::parse('{$v}: 2' . "\n\n" . '= Upgrade {{ $v }}' . "\n\nSee </#Upgrade-2>.\n");
 
-        self::assertNull((new TypedHtmlRenderer((new Options())->toInternalFor(['parse', 'resolve', 'render'])))->render($doc));
+        $internal = (new OptionsConverter(new Options()))->toInternalFor(['parse', 'resolve', 'render']);
+        self::assertNull((new TypedHtmlRenderer($internal))->render($doc));
         self::assertSame(Engine::render(TypedSources::input($doc)), Carve::render($doc));
     }
 }

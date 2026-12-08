@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Html\Typed;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\Diff\DiffMarkup;
 use MarkupCarve\Carve\Html\Typed\Diff\TypedDiffRenderer;
 use MarkupCarve\Carve\OptionError;
@@ -26,7 +27,7 @@ final class ReadonlyDiff
     {
         $opts = $options === null
             ? Options::from([], ['parse', 'resolve', 'render'])
-            : $options->toInternalFor(['parse', 'resolve', 'render']);
+            : (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render']);
         $views = new ReadonlyRenderView();
         $next = new TypedHtmlRenderer($opts);
         if (!$next->supports() || !$views->isOwnView($before, $opts) || !$views->isOwnView($after, $opts)) {

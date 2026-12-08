@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Json\TypedSources;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -78,7 +79,7 @@ final class TypedProfileRenderTest extends TestCase
         $doc = Carve::parse($source);
         $options = new Options(profile: $profile);
 
-        $html = (new TypedHtmlRenderer($options->toInternalFor(['parse', 'resolve', 'render'])))->render($doc);
+        $html = (new TypedHtmlRenderer((new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])))->render($doc);
 
         self::assertNotNull($html);
         self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
@@ -115,7 +116,7 @@ final class TypedProfileRenderTest extends TestCase
         $doc = Carve::parse($source);
         $options = new Options(profile: $profile);
 
-        $html = (new TypedHtmlRenderer($options->toInternalFor(['parse', 'resolve', 'render'])))->render($doc);
+        $html = (new TypedHtmlRenderer((new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])))->render($doc);
         self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
         self::assertSame(Engine::render(TypedSources::input($doc), $options), Carve::render($doc, $options));
     }
@@ -128,7 +129,8 @@ final class TypedProfileRenderTest extends TestCase
         $doc = Carve::parse("It's # here.\n\n# Title\n");
         $strict = new Options(profile: RenderProfile::Comment, strictLosses: true);
 
-        self::assertNull((new TypedHtmlRenderer($strict->toInternalFor(['parse', 'resolve', 'render'])))->render($doc));
+        $internal = (new OptionsConverter($strict))->toInternalFor(['parse', 'resolve', 'render']);
+        self::assertNull((new TypedHtmlRenderer($internal))->render($doc));
         $options = new Options(profile: RenderProfile::Comment);
         $expected = Engine::renderWithDiagnostics(TypedSources::input($doc), $options);
         $result = Carve::renderWithDiagnostics($doc, $options);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Generated\Option;
 
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Import\PublishedHeadingIds;
 use MarkupCarve\Carve\OptionError;
 
@@ -74,7 +75,7 @@ final readonly class PhpImport
     /** @internal The default typed GFM request can use the direct table reader. */
     public function usesSimpleGfm(Options $options): bool
     {
-        return $this->toArray() === ['from' => 'gfm'] && $options->isUnselected();
+        return $this->toArray() === ['from' => 'gfm'] && (new OptionsConverter($options))->isUnselected();
     }
 
     /** @internal A host companion belongs to the typed options entry path. */

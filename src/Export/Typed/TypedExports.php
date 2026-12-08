@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Export\Text as Sgr;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\InputError;
@@ -55,7 +56,7 @@ final class TypedExports
      */
     public function text(Document $tree, ?TypedOptions $options, TypedTextTarget $target, bool $colors = true): ?ExportResult
     {
-        $selected = $options?->toSelectedArray() ?? [];
+        $selected = (new OptionsConverter($options))->toSelectedArray();
         foreach (array_keys($selected) as $name) {
             if ($name === 'headingShift') {
                 throw new OptionError('option headingShift: not read by the ' . $target->value . ' export', path: '/headingShift');
@@ -68,7 +69,7 @@ final class TypedExports
         if ($origin === null) {
             return null;
         }
-        $o = Options::from($options?->toSelectedArray() ?? []);
+        $o = Options::from((new OptionsConverter($options))->toSelectedArray());
         $this->checkLength($origin->source, $o);
         try {
             $run = new TypedTextExport($o, $target);
@@ -119,7 +120,7 @@ final class TypedExports
      */
     private function options(Document $tree, ?TypedOptions $options, array $read): ?Options
     {
-        $selected = $options?->toSelectedArray() ?? [];
+        $selected = (new OptionsConverter($options))->toSelectedArray();
         if (TypedSources::origin($tree) === null || array_diff(array_keys($selected), $read) !== []) {
             return null;
         }

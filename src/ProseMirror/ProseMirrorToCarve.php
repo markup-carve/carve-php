@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Writer\Writer;
@@ -222,7 +223,7 @@ final class ProseMirrorToCarve
 
         return $document !== null
             ? Carve::write($document, $options)
-            : Writer::write($tree, null, $options?->toFormatArray() ?? []);
+            : Writer::write($tree, null, (new OptionsConverter($options))->toFormatArray());
     }
 
     /**
@@ -238,7 +239,7 @@ final class ProseMirrorToCarve
 
         return $document !== null
             ? Carve::writeWithDiagnostics($document, $options)
-            : Writer::writeWithDiagnostics($tree, null, $options?->toFormatArray() ?? []);
+            : Writer::writeWithDiagnostics($tree, null, (new OptionsConverter($options))->toFormatArray());
     }
 
     /**

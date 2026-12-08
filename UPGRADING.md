@@ -12,7 +12,12 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
 
 1. **Options.** Replace every option array with `new Options(...)` from `MarkupCarve\Carve\Generated`, using its
    enums (`RenderProfile`, `HeadingIds`, `RenderMode`, `Adapter`, `RuleState`, ...) and value objects (`Renderers`,
-   `Includes`, `UrlPolicy`, `Social`). `Options::from()` is gone.
+   `Includes`, `UrlPolicy`, `Social`). `Options::from()` is gone. Options take no strings, booleans or bare
+   closures where a type exists: `extensions` lists definitions, bundles or `Extension\Name` cases (not
+   `'carve.tabs'`), `rules` maps to `RuleState` (not `true`/`false`), `codeBlockRenderer` is a `CodeBlockRenderer`
+   and the `Social` resolvers are `SocialResolver`s (closures of the same shape still work; a resolver now receives
+   a `SocialRequest` instead of an array), and `Social::$context` is a `JsonValue` (`SocialContext` is gone).
+   `labels`, `renderers` and `urlPolicy` no longer accept `null`.
 2. **PHP-only switches.** Pass `xhtml` and `stripAuthoredStyle` as `new PhpRender(...)`, the third argument of the
    render calls. Pass the import format, `maxDepth` and the Markdown dialect switches as `new PhpImport(...)`, the
    third argument of `importHtml()` and `importDocument()`.

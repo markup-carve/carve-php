@@ -25,6 +25,7 @@ use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\Platform;
 use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Layout\LayoutDecoder;
@@ -95,7 +96,7 @@ final class Linter
     public static function lint(PreparedLint|string $source, TypedOptions|array $options = []): array
     {
         if ($options instanceof TypedOptions) {
-            $options->assertFor(['parse', 'resolve', 'lint']);
+            (new OptionsConverter($options))->assertFor(['parse', 'resolve', 'lint']);
             $options = self::typedOptions($options);
         }
         $prepared = null;
@@ -126,7 +127,7 @@ final class Linter
 
     public static function prepare(string $source, TypedOptions $typedOptions): PreparedLint
     {
-        $typedOptions->assertFor(['parse', 'resolve', 'lint']);
+        (new OptionsConverter($typedOptions))->assertFor(['parse', 'resolve', 'lint']);
         $options = self::typedOptions($typedOptions);
         self::validate($options);
 
@@ -161,17 +162,14 @@ final class Linter
     }
 
     /**
-     * @return array{rules: array<string, string|bool>, platforms: list<string>, upgrade: bool,
-     *     extensions: list<\MarkupCarve\Carve\Extension\ExtensionDefinition|string>, headingIds: string,
+     * @return array{rules: array<string, string>, platforms: list<string>, upgrade: bool,
+     *     extensions: list<\MarkupCarve\Carve\Extension\ExtensionDefinition>, headingIds: string,
      *     includes?: array{resolver: \Closure, file?: string|null, depth?: int, bytes?: int, maxDiagnostics?: int}}
      */
     private static function typedOptions(TypedOptions $options): array
     {
         $lintOptions = [
-            'rules' => array_map(
-                static fn (RuleState|bool $state): string|bool => $state instanceof RuleState ? $state->value : $state,
-                $options->rules,
-            ),
+            'rules' => array_map(static fn (RuleState $state): string => $state->value, $options->rules),
             'platforms' => array_map(static fn (Platform $platform): string => $platform->value, $options->platforms),
             'upgrade' => $options->upgrade,
             'extensions' => $options->extensions,

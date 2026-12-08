@@ -96,9 +96,9 @@ Class. An engine with reusable, validated options: every call of `Carve` (C2-T-0
 
 ### `MarkupCarve\Carve\Generated\Options`
 
-Class. Named, immutable options from the pinned 0.2 options table (C2-H-137). Host calls use this type; the legacy adapter remains inside the engine during the facade migration.
+Class. Named, immutable options from the pinned 0.2 options table (C2-H-137). Engine services read it through the internal `OptionsConverter`.
 
-Fields: `Adapter $adapter`, `bool $alignTables`, `array $allowLosses`, `?Closure $codeBlockRenderer`, `array $extensions`, `HeadingIds $headingIds`, `int $headingShift`, `?Includes $includes`, `array $labels`, `bool $listTable`, `int $maxLosses`, `?int $maxNodes`, `RenderMode $mode`, `bool $normalize`, `array $platforms`, `RenderProfile $profile`, `bool $rawHtml`, `Renderers $renderers`, `bool $roundtrip`, `array $rules`, `bool $sections`, `bool $smartTypography`, `?Social $social`, `SoftBreak $softBreak`, `bool $sourceLines`, `bool $strictLosses`, `array $symbols`, `bool $upgrade`, `UrlPolicy $urlPolicy`, `bool $xrefDisplay`, `string $idPrefix`.
+Fields: `Adapter $adapter`, `bool $alignTables`, `array $allowLosses`, `?CodeBlockRenderer $codeBlockRenderer`, `array $extensions`, `HeadingIds $headingIds`, `int $headingShift`, `?Includes $includes`, `array $labels`, `bool $listTable`, `int $maxLosses`, `?int $maxNodes`, `RenderMode $mode`, `bool $normalize`, `array $platforms`, `RenderProfile $profile`, `bool $rawHtml`, `Renderers $renderers`, `bool $roundtrip`, `array $rules`, `bool $sections`, `bool $smartTypography`, `?Social $social`, `SoftBreak $softBreak`, `bool $sourceLines`, `bool $strictLosses`, `array $symbols`, `bool $upgrade`, `UrlPolicy $urlPolicy`, `bool $xrefDisplay`, `string $idPrefix`.
 
 - `static defaults(): Options`
 - `withProfile(RenderProfile $profile): Options`
@@ -114,6 +114,12 @@ Fields: `string $name`, `string $value`.
 - `static cases(): array`
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Generated\Option\CodeBlockRenderer`
+
+Interface. C2-H-206, C2-H-207: the host's HTML for an ordinary code block. Pass an instance, or a closure of the same shape, as the `codeBlockRenderer` option.
+
+- `render(CodeBlock $node, string $defaultHtml): ?string`: Trusted HTML written in place of the block, or null for `$defaultHtml`.
 
 ### `MarkupCarve\Carve\Generated\Option\HeadingIds`
 
@@ -221,17 +227,31 @@ Fields: `string $name`, `string $value`.
 
 ### `MarkupCarve\Carve\Generated\Option\Social`
 
-Class. Host social-link settings (C2-H-126).
+Class. Host social-link settings (C2-H-126). A resolver replaces the template of its pair; `context` reaches every resolver request unchanged, and `new JsonValue('null')` is a present null.
 
-Fields: `?string $mentionUrl`, `?string $tagUrl`, `?Closure $resolveMention`, `?Closure $resolveTag`, `?SocialContext $context`.
+Fields: `?SocialResolver $resolveMention`, `?SocialResolver $resolveTag`, `?string $mentionUrl`, `?string $tagUrl`, `?JsonValue $context`.
 
-- `toArray(): array`
+### `MarkupCarve\Carve\Generated\Option\SocialKind`
 
-### `MarkupCarve\Carve\Generated\Option\SocialContext`
+Enum. C2-H-126: what a social resolver is asked to link.
 
-Class. Presence is represented by the wrapper, so a present null differs from no context.
+Fields: `string $name`, `string $value`.
 
-Fields: `object|array|string|int|float|bool|null $value`.
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Generated\Option\SocialRequest`
+
+Class. C2-H-126: what a social resolver is called with; `context` is the host value of the `social` option, unchanged.
+
+Fields: `SocialKind $kind`, `string $name`, `?JsonValue $context`.
+
+### `MarkupCarve\Carve\Generated\Option\SocialResolver`
+
+Interface. C2-H-126: a host resolver of mention or tag URLs. Pass an instance, or a closure of the same shape, as `resolveMention` or `resolveTag` of the `social` option.
+
+- `resolve(SocialRequest $request): ?string`: The URL of the request, or null (or an empty string) for the inert span.
 
 ### `MarkupCarve\Carve\Generated\Option\SoftBreak`
 

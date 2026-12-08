@@ -8,8 +8,10 @@ use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -27,10 +29,10 @@ final class UnclaimedExtensionsTest extends TestCase
 
     public function testASourceNoMatcherReachesTakesTheTypedParseAndTheReadonlyRender(): void
     {
-        $options = new Options(extensions: ['carve.tabs', 'carve.details', 'carve.wiki']);
+        $options = new Options(extensions: Opts::standard('carve.tabs', 'carve.details', 'carve.wiki'));
         $engine = Engine::parseWithDiagnostics(self::SOURCE, $options);
 
-        self::assertTrue((new TypedParse($options->toInternalFor(['parse', 'resolve'])))->takes(self::SOURCE));
+        self::assertTrue((new TypedParse((new OptionsConverter($options))->toInternalFor(['parse', 'resolve'])))->takes(self::SOURCE));
         $doc = Carve::parse(self::SOURCE, $options);
         self::assertSame(Carve::encodeTree(TypedSources::typed($engine->tree, self::SOURCE)), Carve::encodeTree($doc));
         self::assertNotNull((new ReadonlyHtml())->of($doc, $options, false));
@@ -63,7 +65,7 @@ final class UnclaimedExtensionsTest extends TestCase
     #[DataProvider('enginePathDocuments')]
     public function testWhatAnExtensionCanReachTakesTheEnginePath(string $source, array $extensions, bool $readonly): void
     {
-        $options = new Options(extensions: $extensions);
+        $options = new Options(extensions: Opts::standard(...$extensions));
         $doc = Carve::parse($source, $options);
         $engine = Engine::render(TypedSources::input($doc), $options);
 

@@ -25,6 +25,7 @@ use MarkupCarve\Carve\Extension\View\ViewTypography;
 use MarkupCarve\Carve\Extension\ViewTransform;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Html\Profile;
@@ -73,7 +74,7 @@ trait ParseOperations
     public static function parse(string $source, TypedOptions|array $options = [], bool $positions = true): Node
     {
         $opts = $options instanceof TypedOptions
-            ? $options->toInternalFor(['parse', 'resolve'])
+            ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve'])
             : Options::from(self::normalize($options), ['parse', 'resolve']);
         $doc = self::parsed($source, $opts)[0];
 
@@ -114,7 +115,7 @@ trait ParseOperations
         bool $positions = true,
     ): ParsedTree {
         $opts = $options instanceof TypedOptions
-            ? $options->toInternalFor(['parse', 'resolve'])
+            ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve'])
             : Options::from(self::normalize($options), ['parse', 'resolve']);
         [$doc, $findings] = self::parsed($source, $opts);
         [$entries, $suppressed] = Cap::apply($findings->finish($doc), $opts, false);
@@ -134,7 +135,7 @@ trait ParseOperations
     public static function parseWithLayout(string $source, TypedOptions|array $options = [], bool $positions = true): ParsedLayout
     {
         $opts = $options instanceof TypedOptions
-            ? $options->toInternalFor(['parse', 'resolve'])
+            ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve'])
             : Options::from(self::normalize($options), ['parse', 'resolve']);
         [$doc, $findings] = self::parsed($source, $opts);
         [$entries, $suppressed] = Cap::apply($findings->finish($doc), $opts, false);
@@ -192,7 +193,7 @@ trait ParseOperations
     public static function renderView(Node|array|string $input, TypedOptions|array $options = [], ?PhpRender $host = null): Node
     {
         $opts = $options instanceof TypedOptions
-            ? $options->toInternalFor(['parse', 'resolve', 'render'])
+            ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])
             : Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
         $host?->apply($opts);
 
@@ -285,7 +286,7 @@ trait ParseOperations
         ?Closure $assess = null,
     ): RenderResult {
         $opts = $options instanceof TypedOptions
-            ? $options->toInternalFor(['parse', 'resolve', 'render'])
+            ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])
             : Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
         $host?->apply($opts);
         if ($withRegistered) {

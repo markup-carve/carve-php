@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Json\TypedSources;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -43,7 +44,7 @@ final class TypedDegradeContainersTest extends TestCase
         $options = new Options(profile: RenderProfile::from($profile));
         $doc = Carve::parse($source);
 
-        $html = (new TypedHtmlRenderer($options->toInternalFor(['parse', 'resolve', 'render'])))->render($doc);
+        $html = (new TypedHtmlRenderer((new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])))->render($doc);
 
         self::assertNotNull($html);
         self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);

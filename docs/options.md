@@ -11,8 +11,8 @@ The Markdown, plain-text and ANSI exports are `Export\MarkdownExporter`, `Export
 
 Render options of note: `xrefDisplay` (default false) selects the `number`, `title` or `full` form requested by a resolved cross-reference in HTML. The `page` form keeps the default text for paged bridges. `softBreak` (`newline`, `space` or `br`), `allowLosses` (render-loss codes left out of the
 record), `maxLosses` (the cap on kept losses, default 100; the result's `suppressedDiagnostics` counts the rest) and
-`codeBlockRenderer`, a `Closure(CodeBlock $node, string $defaultHtml): ?string` that receives the readonly node, that returns trusted HTML for a code block,
-or `null` to keep the default, and `headingShift` (0 to 5, default 0), which moves every heading down by that many levels
+`codeBlockRenderer`, a `CodeBlockRenderer` (or a closure of the same shape, `(CodeBlock $node, string $defaultHtml): ?string`)
+that receives the readonly node and returns trusted HTML for a code block or `null` to keep the default, and `headingShift` (0 to 5, default 0), which moves every heading down by that many levels
 for a page that writes its own title as `<h1>`. The shift runs before every document transform, so options that name
 heading levels (`tableOfContents`, `headingPermalinks`, `headingNumbers`) name the shifted levels. A level above 6 is
 written as `<div role="heading" aria-level="N">` and reported once as `heading-shift-above-6`; under `roundtrip` each
