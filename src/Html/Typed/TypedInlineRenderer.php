@@ -680,7 +680,7 @@ final class TypedInlineRenderer
         if ($this->profile?->writesAsText($href, $this->o) === true) {
             $this->destination($href, $node, 'href');
 
-            return Escape::text($this->profile->text($node, $this->plain));
+            return Escape::text($this->profile->text($node, $this->plain, $this));
         }
         $href = $this->destination($href, $node, 'href');
         $attributes = $this->linkAttributes($node, $href, $node->key === null ? null : $this->linkDefs[$node->key] ?? null);
@@ -810,6 +810,22 @@ final class TypedInlineRenderer
             }
             $this->collectLongImages($node instanceof InlineFootnote ? $node->children : $this->plain->children($node));
         }
+    }
+
+    /**
+     * C2-H-165: the text a degraded cross-reference writes: its target's text, or its source when unresolved.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    public function xrefText(Xref $node): string
+    {
+        if ($this->resolution->xrefHref($node) === null) {
+            return '</#' . $node->key . '>';
+        }
+        $doc = $this->document ?? throw new UnsupportedNode();
+        $this->xrefs ??= new TypedXrefs($doc, $this->o, $this->plain, $this->resolution, $this->extensionRenderer?->view);
+
+        return $this->xrefs->plain($node->key, $this->o->xrefDisplay ? $node->display->value ?? '' : '') ?? $node->key;
     }
 
     /**
