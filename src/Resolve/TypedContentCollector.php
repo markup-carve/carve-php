@@ -290,7 +290,12 @@ final class TypedContentCollector
     private function add(array &$out, TypedFrameBuilder $owner, array $spans, int $mode, bool $caption = false): void
     {
         $nodes = $this->leaves->pair($spans, $mode);
-        $this->register($out, $owner, $nodes, $this->index($nodes), $caption);
+        $notes = $this->index($nodes);
+        // Resolution reads a content for its notes, maths, references or caption mark; a cell or line without them
+        // closes from the pairing alone.
+        if ($caption || $notes !== [] || $this->maths !== [] || $this->refs !== []) {
+            $this->register($out, $owner, $nodes, $notes, $caption);
+        }
     }
 
     /**
