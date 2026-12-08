@@ -387,8 +387,7 @@ trait WriteLocalAndUnspelledRepair
         $document = $tree instanceof AstNode
             ? Node::mirrorReadonly(
                 $tree,
-                new ReadbackPrint(new ReadonlyInput(kinds: true, positions: $positions, nodeIds: false)),
-                positions: $positions,
+                new ReadbackPrint(new ReadonlyInput(kinds: true, positions: $positions, nodeIds: false), written: true),
             )
             : Node::mirror($this->nodeRead->document($children));
         $nodes = $document->children();

@@ -74,6 +74,14 @@ final class ReadonlyInput
     }
 
     /**
+     * Whether each `pos` is kept.
+     */
+    public function positions(): bool
+    {
+        return $this->positions;
+    }
+
+    /**
      * @return array<string, DecodedValue>
      */
     public function tree(Document $document): array

@@ -30,15 +30,20 @@ trait NodeReadWrite
     public function fieldValues(Node|array $node): array
     {
         $out = [];
-        foreach ($node instanceof Node ? (array)$node : $node as $name => $value) {
+        if ($node instanceof Node) {
+            foreach (NodeFields::nodes($node) as $name) {
+                $value = $node->{$name};
+                if ($value instanceof Node || is_array($value)) {
+                    $out[$name] = $value;
+                }
+            }
+
+            return $out;
+        }
+        foreach ($node as $name => $value) {
             if (is_string($name) && ($value instanceof Node || is_array($value))) {
                 $out[$name] = $value;
             }
-        }
-        if ($node instanceof Node && isset($out['children'])) {
-            $children = $out['children'];
-            unset($out['children']);
-            $out['children'] = $children;
         }
 
         return $out;

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
+use UnitEnum;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -48,6 +49,11 @@ trait WriteCheckInitialization
             if (!$part instanceof Node && !is_array($part)) {
                 continue;
             }
+            if ($part instanceof Node && $this->scalarFields($part)) {
+                $decorative = $decorative || $this->nodeRead->bool($part, 'decorative') === true;
+
+                continue;
+            }
             if ($part instanceof Node) {
                 $step = is_int($at) ? (string)$at : str_replace(['~', '/'], ['~0', '~1'], $at);
                 $this->findAttributeLineFeeds($part, $path . '/' . $step, $losses, $fallbackNodes, $decorative);
@@ -70,6 +76,21 @@ trait WriteCheckInitialization
                 $decorative = true;
             }
         }
+    }
+
+    /**
+     * Whether a node holds no attributes, nodes or other records, as a scalar-only array node.
+     */
+    private function scalarFields(Node $node): bool
+    {
+        // Generated nodes hold public properties only, so the cast keys them by name, without access checks.
+        foreach ((array)$node as $field) {
+            if (is_array($field) || (is_object($field) && !$field instanceof UnitEnum)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

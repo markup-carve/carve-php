@@ -69,7 +69,7 @@ final class NodeRead
      */
     public function children(Node|array|null $node): ?array
     {
-        $children = is_array($node) ? $node['children'] ?? null : $this->raw($node, 'children');
+        $children = is_array($node) ? $node['children'] ?? null : $node?->children ?? null;
         if (!is_array($children)) {
             return null;
         }
@@ -97,7 +97,7 @@ final class NodeRead
      */
     public function value(Node|array|null $node): string
     {
-        $value = is_array($node) ? $node['value'] ?? null : $this->raw($node, 'value');
+        $value = is_array($node) ? $node['value'] ?? null : $node?->value ?? null;
 
         return is_string($value) ? $value : '';
     }
@@ -148,7 +148,7 @@ final class NodeRead
      */
     public function string(Node|array|null $node, string $field): ?string
     {
-        $value = is_array($node) ? $node[$field] ?? null : $this->raw($node, $field);
+        $value = is_array($node) ? $node[$field] ?? null : $node?->{$field} ?? null;
 
         return is_string($value) ? $value : null;
     }
@@ -159,7 +159,7 @@ final class NodeRead
      */
     public function int(Node|array|null $node, string $field): ?int
     {
-        $value = is_array($node) ? $node[$field] ?? null : $this->raw($node, $field);
+        $value = is_array($node) ? $node[$field] ?? null : $node?->{$field} ?? null;
 
         return is_int($value) ? $value : null;
     }
@@ -170,7 +170,7 @@ final class NodeRead
      */
     public function bool(Node|array|null $node, string $field): ?bool
     {
-        $value = is_array($node) ? $node[$field] ?? null : $this->raw($node, $field);
+        $value = is_array($node) ? $node[$field] ?? null : $node?->{$field} ?? null;
 
         return is_bool($value) ? $value : null;
     }

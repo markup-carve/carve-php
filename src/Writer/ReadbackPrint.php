@@ -60,7 +60,11 @@ final class ReadbackPrint
      */
     private array $ranges = [];
 
-    public function __construct(private ReadonlyInput $arrays)
+    /**
+     * @param \MarkupCarve\Carve\Writer\ReadonlyInput $arrays
+     * @param bool $written Whether the nodes printed are written nodes, whose array form is their whole field set.
+     */
+    public function __construct(private ReadonlyInput $arrays, public readonly bool $written = false)
     {
         $this->prints = new WeakMap();
         $this->parts = new WeakMap();

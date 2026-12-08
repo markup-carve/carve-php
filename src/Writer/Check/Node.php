@@ -44,10 +44,6 @@ final class Node
      */
     private ?ReadonlyNode $read = null;
 
-    private bool $writtenReadonly = false;
-
-    private bool $writtenPositions = true;
-
     /**
      * The fingerprints of read-back nodes and the array form of their fields, which the comparison sets beside the
      * written array nodes.
@@ -187,11 +183,12 @@ final class Node
         return $view;
     }
 
-    public static function mirrorReadonly(ReadonlyNode $node, ?ReadbackPrint $prints, string $path = '', bool $positions = true): self
+    /**
+     * The view of a written readonly node at `$path`; `$prints` was made for written nodes.
+     */
+    public static function mirrorReadonly(ReadonlyNode $node, ReadbackPrint $prints, string $path = ''): self
     {
         $mirror = self::view($node, $prints, $path);
-        $mirror->writtenReadonly = true;
-        $mirror->writtenPositions = $positions;
         // A written node's position record is a field, not a read-back offset.
         $mirror->start = null;
         $mirror->end = null;
@@ -229,17 +226,18 @@ final class Node
             $name = (string)$name;
             if ($field instanceof ReadonlyNode) {
                 $slots[$name] = [
-                    $this->writtenReadonly
-                    ? self::mirrorReadonly($field, $this->prints, "{$this->path}/{$name}", $this->writtenPositions)
+                    $this->prints !== null && $this->prints->written
+                    ? self::mirrorReadonly($field, $this->prints, "{$this->path}/{$name}")
                     : self::view($field, $this->prints, $name === 'caption' ? "{$this->path}/caption" : ''),
                 ];
             } elseif (is_array($field) && $field !== [] && array_is_list($field) && $field[0] instanceof ReadonlyNode) {
                 // The generated nodes hold lists of one element type.
                 $list = [];
+                $written = $this->prints !== null && $this->prints->written ? $this->prints : null;
                 foreach ($field as $at => $child) {
                     if ($child instanceof ReadonlyNode) {
-                        $list[] = $this->writtenReadonly
-                            ? self::mirrorReadonly($child, $this->prints, "{$this->path}/{$name}/{$at}", $this->writtenPositions)
+                        $list[] = $written !== null
+                            ? self::mirrorReadonly($child, $written, "{$this->path}/{$name}/{$at}")
                             : self::view($child, $this->prints);
                     }
                 }
@@ -401,8 +399,8 @@ final class Node
         if ($this->writtenTree !== null) {
             return $this->writtenTree[$name] ?? null;
         }
-        if ($this->writtenReadonly && $this->read !== null) {
-            return $this->readonlyField($name);
+        if ($this->read !== null && $this->prints !== null && $this->prints->written) {
+            return $this->readonlyField($this->read, $this->prints->arrays(), $name);
         }
         if ($name !== self::ARRAY_LAST[0] && in_array($name, self::ARRAY_LAST, true)) {
             return $this->ownField($name);
@@ -419,19 +417,15 @@ final class Node
         return $value === [] && isset(TreeEncoder::OMIT_EMPTY[$name]) ? null : $value;
     }
 
-    private function readonlyField(string $name): mixed
+    private function readonlyField(ReadonlyNode $node, ReadonlyInput $arrays, string $name): mixed
     {
-        $node = $this->read;
-        if ($node === null) {
-            return null;
-        }
         if ($name === 'type') {
             return $this->kind;
         }
         if ($name === 'value') {
             return $this->value;
         }
-        if ($name === 'id' || ($name === 'pos' && !$this->writtenPositions)) {
+        if ($name === 'id' || ($name === 'pos' && !$arrays->positions())) {
             return null;
         }
         $field = property_exists($node, $name) ? $node->{$name} : null;
@@ -439,7 +433,7 @@ final class Node
             return $field;
         }
 
-        return (new ReadonlyInput(kinds: true, positions: $this->writtenPositions, nodeIds: false))->fields($node)[$name] ?? null;
+        return $arrays->fields($node)[$name] ?? null;
     }
 
     /**
@@ -480,8 +474,8 @@ final class Node
         if ($this->read === null) {
             return ['type' => $this->kind];
         }
-        if ($this->writtenReadonly) {
-            $fields = (new ReadonlyInput(kinds: true, positions: $this->writtenPositions, nodeIds: false))->fields($this->read);
+        if ($this->prints !== null && $this->prints->written) {
+            $fields = $this->prints->arrays()->fields($this->read);
             foreach ($this->slotLists() as $name => $_) {
                 unset($fields[$name]);
             }
@@ -534,8 +528,9 @@ final class Node
             return $this->writtenTree;
         }
         $node = $this->fieldMap();
-        $position = $this->writtenReadonly ? ($node['pos'] ?? null) : null;
-        if ($this->writtenReadonly) {
+        $position = null;
+        if ($this->prints !== null && $this->prints->written) {
+            $position = $node['pos'] ?? null;
             unset($node['pos']);
         }
         foreach ($this->slotLists() as $name => $list) {
