@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Inline;
 
 use LogicException;
+use MarkupCarve\Carve\Ast\Generated\Autolink;
 use MarkupCarve\Carve\Ast\Generated\Code;
 use MarkupCarve\Carve\Ast\Generated\Delete;
 use MarkupCarve\Carve\Ast\Generated\Emphasis;
 use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Highlight;
 use MarkupCarve\Carve\Ast\Generated\Insert;
+use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\SmallCaps;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Span;
@@ -27,7 +29,8 @@ use MarkupCarve\Carve\Node;
 
 /**
  * Builds the inline nodes of a typed parse that resolution never touches as readonly nodes, with no engine node to
- * freeze: plain texts, line breaks, code spans and formatting around a single text, all without attributes.
+ * freeze: plain texts, line breaks, code spans, autolinks, and formatting or inline links around a single text, all
+ * without attributes.
  *
  * Only for a parse without claim scope and without byte repair: those positions and values are settled later.
  *
@@ -78,38 +81,52 @@ final readonly class TypedTexts
     }
 
     /**
-     * The readonly form of a scanned code span with no field but its value (no attributes, no language).
+     * The readonly form of a scanned code span or autolink with no field but its value or target (no attributes, no
+     * language); null for any other node.
      */
-    public function code(Node $node): ?Code
+    public function leaf(Node $node): Code|Autolink|null
     {
-        $value = $node->f['value'] ?? null;
+        $f = $node->f;
+        $value = $f['value'] ?? $f['href'] ?? null;
+        if (!is_string($value) || count($f) !== 1) {
+            return null;
+        }
 
-        return $node->type !== 'code' || !is_string($value) || count($node->f) !== 1
-            ? null : new Code($value, null, null, $this->position($node->start, $node->end));
+        return match ($node->type) {
+            'code' => new Code($value, null, null, $this->position($node->start, $node->end)),
+            'autolink' => isset($f['href']) ? new Autolink($value, null, null, null, $this->position($node->start, $node->end)) : null,
+            default => null,
+        };
     }
 
     /**
-     * Whether `wrapper()` builds the formatting kind of a scanned node with no field set (no attributes, no language).
+     * Whether `wrapper()` builds a scanned node: a formatting kind with no field set, or an inline link with no field
+     * but its target and title (no reference, no attributes, no language).
      */
     public function wraps(Node $node): bool
     {
+        if ($node->type === 'link') {
+            return is_string($node->f['href'] ?? null) && count($node->f) === (isset($node->f['tooltip']) ? 2 : 1);
+        }
+
         return $node->f === [] && isset(self::WRAPPERS[$node->type]);
     }
 
     /**
-     * @param string $type A key of `WRAPPERS`.
+     * @param \MarkupCarve\Carve\Node $node A node `wraps()` accepts.
      * @param list<\MarkupCarve\Carve\Ast\InlineContent> $children
-     * @param int $start
-     * @param int $end
      *
      * @throws \LogicException
      */
-    public function wrapper(string $type, array $children, int $start, int $end): InlineContent
+    public function wrapper(Node $node, array $children): InlineContent
     {
-        $pos = $this->position($start, $end);
+        $pos = $this->position($node->start, $node->end);
+        if ($node->type === 'link') {
+            return $this->link($node, $children, $pos);
+        }
 
         // Matched on the type string: a match on enum cases compares them one by one.
-        return match ($type) {
+        return match ($node->type) {
             'emphasis' => new Emphasis($children, null, null, $pos),
             'strong' => new Strong($children, null, null, $pos),
             'underline' => new Underline($children, null, null, $pos),
@@ -121,8 +138,26 @@ final readonly class TypedTexts
             'delete' => new Delete($children, null, null, $pos),
             'span' => new Span($children, null, null, $pos),
             'small_caps' => new SmallCaps($children, null, null, $pos),
-            default => throw new LogicException('Not a formatting kind: ' . $type),
+            default => throw new LogicException('Not a formatting kind: ' . $node->type),
         };
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node $node
+     * @param list<\MarkupCarve\Carve\Ast\InlineContent> $children
+     * @param \MarkupCarve\Carve\Ast\Value\Position|null $pos
+     *
+     * @throws \LogicException
+     */
+    private function link(Node $node, array $children, ?Position $pos): Link
+    {
+        $href = $node->f['href'] ?? null;
+        $tooltip = $node->f['tooltip'] ?? null;
+        if (!is_string($href)) {
+            throw new LogicException('An inline link holds its target');
+        }
+
+        return new Link($children, $href, is_string($tooltip) ? $tooltip : null, null, null, null, null, null, $pos);
     }
 
     /**
@@ -132,7 +167,7 @@ final readonly class TypedTexts
      */
     public function single(Node $node): InlineContent
     {
-        $code = $this->code($node);
+        $code = $this->leaf($node);
         if ($code !== null) {
             return $code;
         }
@@ -142,7 +177,7 @@ final readonly class TypedTexts
             throw new LogicException('A single formatting token holds one text');
         }
 
-        return $this->wrapper($node->type, [$this->text($inner, $text->start, $text->end)], $node->start, $node->end);
+        return $this->wrapper($node, [$this->text($inner, $text->start, $text->end)]);
     }
 
     private function position(int $start, int $end): ?Position

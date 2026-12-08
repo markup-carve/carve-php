@@ -133,13 +133,13 @@ final class Finisher
     }
 
     /**
-     * The readonly node of a code span or of formatting around one plain text, finished as `nodeItem()` would;
-     * null for any other item, which stays an engine node.
+     * The readonly node of a code span, an autolink, or formatting or an inline link around one plain text, finished
+     * as `nodeItem()` would; null for any other item, which stays an engine node.
      */
     private function typedItem(Node $node, ?TokenList $children, TypedTexts $texts): ?InlineContent
     {
         if ($children === null) {
-            $code = $texts->code($node);
+            $code = $texts->leaf($node);
             $this->visible = $code === null ? $this->visible : -1;
 
             return $code;
@@ -147,7 +147,7 @@ final class Finisher
         $list = $children->list;
         $text = count($list) === 1 && $list[0][0] === Scanner::TEXT && $texts->wraps($node) ? $this->plainNode($list[0], $texts) : null;
 
-        return $text === null ? null : $texts->wrapper($node->type, [$text], $node->start, $node->end);
+        return $text === null ? null : $texts->wrapper($node, [$text]);
     }
 
     /**
