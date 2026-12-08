@@ -463,7 +463,7 @@ trait InlineRules5
         $c->open = $open;
         $c->marks = $marks;
         $visibleInner = $this->w->repairTrace?->decode($inner)['source'] ?? $inner;
-        $form = is_array($node) ? ($node[self::BRACED_FORM] ?? null) : null;
+        $form = is_array($node) ? ($node[self::BRACED_FORM] ?? null) : ($this->w->checkForms[$path] ?? null);
         $bare = $this->bareForm($form, $children, $type, isset($open[$type->value]), $visibleInner, [$prev, $next], $path, $c);
         if ($bare) {
             if ($this->w->plan !== null) {

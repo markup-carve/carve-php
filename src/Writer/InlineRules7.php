@@ -354,7 +354,7 @@ trait InlineRules7
         $depth = 0;
         $closers = false;
         foreach ($nodes as $at => $node) {
-            $node = is_array($node) ? $node : null;
+            $node = $node instanceof Node || is_array($node) ? $node : null;
             $type = $this->read->kind($node);
             $value = $type === NodeType::Text ? $this->read->string($node, 'value') : null;
             if ($value !== null) {
@@ -405,7 +405,7 @@ trait InlineRules7
     private function caretText(Node|array $node): bool
     {
         $children = $this->read->childList($node);
-        $only = count($children) === 1 && is_array($children[0] ?? null) ? $children[0] : null;
+        $only = count($children) === 1 ? $children[0] : null;
 
         return $this->read->is($node, NodeType::Link) && $this->read->is($only, NodeType::Text)
             && $this->read->string($only, 'value') === '^';

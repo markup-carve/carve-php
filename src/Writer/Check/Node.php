@@ -401,23 +401,7 @@ final class Node
             return $this->writtenTree[$name] ?? null;
         }
         if ($this->writtenReadonly && $this->read !== null) {
-            if ($name === 'type') {
-                return $this->kind;
-            }
-            if ($name === 'value') {
-                return $this->value;
-            }
-            if ($name === 'id') {
-                return null;
-            }
-            if ($name === 'pos' && !$this->writtenPositions) {
-                return null;
-            }
-            $field = property_exists($this->read, $name) ? $this->read->{$name} : null;
-            if (is_string($field) || is_int($field) || is_bool($field)) {
-                return $field;
-            }
-            return (new ReadonlyInput(kinds: true, positions: $this->writtenPositions, nodeIds: false))->fields($this->read)[$name] ?? null;
+            return $this->readonlyField($name);
         }
         if ($name !== self::ARRAY_LAST[0] && in_array($name, self::ARRAY_LAST, true)) {
             return $this->ownField($name);
@@ -432,6 +416,29 @@ final class Node
         $value = is_string($field) || is_int($field) || is_bool($field) ? $field : $this->prints?->arrays()->value($field);
 
         return $value === [] && isset(TreeEncoder::OMIT_EMPTY[$name]) ? null : $value;
+    }
+
+    private function readonlyField(string $name): mixed
+    {
+        $node = $this->read;
+        if ($node === null) {
+            return null;
+        }
+        if ($name === 'type') {
+            return $this->kind;
+        }
+        if ($name === 'value') {
+            return $this->value;
+        }
+        if ($name === 'id' || ($name === 'pos' && !$this->writtenPositions)) {
+            return null;
+        }
+        $field = property_exists($node, $name) ? $node->{$name} : null;
+        if (is_string($field) || is_int($field) || is_bool($field)) {
+            return $field;
+        }
+
+        return (new ReadonlyInput(kinds: true, positions: $this->writtenPositions, nodeIds: false))->fields($node)[$name] ?? null;
     }
 
     /**

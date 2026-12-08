@@ -555,6 +555,7 @@ trait WriteCandidateAndSourceRules
         $w->plan = $this->planFrom($options);
         $w->planMode = $this->planModeFrom($options, $w->plan);
         $w->planEscapes = $this->plannedEscapesFrom($options);
+        $w->checkForms = $this->checkFormsFrom($options);
         $w->repairTrace = $trace;
         $w->authoredSource = $layout?->source !== null;
         $keepRanges = $this->takeKeepRanges();
@@ -639,6 +640,23 @@ trait WriteCandidateAndSourceRules
         }
 
         return $escapes;
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     *
+     * @return array<string, bool>
+     */
+    private function checkFormsFrom(array $options): array
+    {
+        $forms = [];
+        foreach (is_array($options['__checkForms'] ?? null) ? $options['__checkForms'] : [] as $path => $form) {
+            if (is_string($path) && is_bool($form)) {
+                $forms[$path] = $form;
+            }
+        }
+
+        return $forms;
     }
 
     /**

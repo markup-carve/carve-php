@@ -156,7 +156,7 @@ final class ReadbackPrint
         $hasKey = isset($all['key']);
         $kept = ['type' => $type];
         foreach ($all as $name => $value) {
-            if ($value === null || !is_string($name) || TreeEquality::skipped($type, $name, $hasKey, $spanMarks)) {
+            if ($value === null || !is_string($name) || $name === 'id' || TreeEquality::skipped($type, $name, $hasKey, $spanMarks)) {
                 continue;
             }
             if (isset(TreeEncoder::OMIT_EMPTY[$name]) && $this->arrays->value($value) === []) {

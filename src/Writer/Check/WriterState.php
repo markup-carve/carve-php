@@ -98,7 +98,10 @@ final class WriterState
      * The bare write of a lone paragraph group that took no branch of a group write, with the writer, the inputs and
      * the `Text` state it read and the repair flag it left: a write outside a group spells it the same.
      *
-     * @var array{object, array<string, mixed>, array<string, array<int, true>>, array<int, int>, array<mixed>, string, bool}|null
+     * @var array{
+     *   object, \MarkupCarve\Carve\Ast\Node|array<string, mixed>, array<string, array<int, true>>,
+     *   array<int, int>, array<mixed>, string, bool
+     * }|null
      */
     public ?array $groupBare = null;
 

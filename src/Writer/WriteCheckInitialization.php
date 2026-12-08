@@ -48,9 +48,15 @@ trait WriteCheckInitialization
             if (!$part instanceof Node && !is_array($part)) {
                 continue;
             }
+            if ($part instanceof Node) {
+                $step = is_int($at) ? (string)$at : str_replace(['~', '/'], ['~0', '~1'], $at);
+                $this->findAttributeLineFeeds($part, $path . '/' . $step, $losses, $fallbackNodes, $decorative);
+
+                continue;
+            }
             // A node of scalar fields alone has no fallback, attributes or nodes in it.
-            $leaf = $part instanceof Node || $this->nodeRead->kind($part) instanceof NodeType;
-            foreach ($leaf && is_array($part) ? $part : [] as $field) {
+            $leaf = $this->nodeRead->kind($part) instanceof NodeType;
+            foreach ($leaf ? $part : [] as $field) {
                 if (is_array($field)) {
                     $leaf = false;
 
@@ -187,9 +193,11 @@ trait WriteCheckInitialization
             return null;
         }
         foreach ($children as $child) {
-            if (!is_array($child) || !$this->nodeRead->is($child, NodeType::Paragraph)) {
-                return null;
+            if ($this->nodeRead->is($child, NodeType::Paragraph)) {
+                continue;
             }
+
+            return null;
         }
         if ($layout->bytes() !== $parsed) {
             return null;

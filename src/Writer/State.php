@@ -60,6 +60,11 @@ final class State
     public array $planForms = [];
 
     /**
+     * @var array<string, bool> Form decisions made by the comparison for readonly group nodes.
+     */
+    public array $checkForms = [];
+
+    /**
      * @var array<string, string> A source-spelled reference or link target, keyed by its node path.
      */
     public array $planLinkRaw = [];
