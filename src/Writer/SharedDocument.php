@@ -58,14 +58,14 @@ final class SharedDocument
 
                 continue;
             }
-            if (is_string($value)) {
-                $fields[$name] = $value;
-                $key .= "\1" . strlen($value) . ':' . $value;
+            if (is_array($value) || is_object($value) || is_int($value) || is_float($value) || is_bool($value)) {
+                [$fields[$name], $part] = $this->value($value);
+                $key .= "\2" . $part;
 
                 continue;
             }
-            [$fields[$name], $part] = $this->value($value);
-            $key .= "\2" . $part;
+            $fields[$name] = $value;
+            $key .= "\1" . (is_string($value) ? strlen($value) . ':' . $value : '');
         }
         $key = hash('xxh128', $key, true);
         if (!isset($this->seen[$key])) {

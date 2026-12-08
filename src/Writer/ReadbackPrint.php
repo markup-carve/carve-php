@@ -280,7 +280,7 @@ final class ReadbackPrint
             foreach ($value as $item) {
                 if ($item instanceof Node) {
                     $this->node($item, $spanMarks);
-                } else {
+                } elseif (is_string($item)) {
                     $this->stream .= 's:' . strlen($item) . ':"' . $item . '";';
                 }
             }
