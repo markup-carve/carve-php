@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\PatchOperation;
 use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TypedTree;
+use MarkupCarve\Carve\Test\Support\DependencyArrays;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -66,7 +67,7 @@ final class TypedTreeOperationsTest extends TestCase
 
         $this->assertSame(
             Engine::includeDependencies(Engine::parse($source, []), []),
-            Carve::includeDependencies(Carve::parse($source)),
+            DependencyArrays::of(Carve::includeDependencies(Carve::parse($source))),
         );
     }
 

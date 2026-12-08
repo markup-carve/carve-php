@@ -32,6 +32,7 @@ use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Output\OutputWriter;
 use MarkupCarve\Carve\Output\WriterRegistry;
 use MarkupCarve\Carve\RenderError;
+use MarkupCarve\Carve\Test\Support\DependencyArrays;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -162,8 +163,8 @@ final class PublicApiTest extends TestCase
             ['path' => 'part.crv', 'from' => null, 'file' => 'part.crv', 'read' => true],
             ['path' => 'missing.crv', 'from' => null, 'file' => null, 'read' => false],
         ];
-        $this->assertSame($want, Carve::includeDependencies($source, Opts::of(['includes' => $resolver])));
-        $this->assertSame($want, Carve::includeDependencies(Carve::parse($source, Opts::of(['includes' => $resolver]))));
+        $this->assertSame($want, DependencyArrays::of(Carve::includeDependencies($source, Opts::of(['includes' => $resolver]))));
+        $this->assertSame($want, DependencyArrays::of(Carve::includeDependencies(Carve::parse($source, Opts::of(['includes' => $resolver])))));
 
         $host = new class implements IncludeResolver {
             public function resolve(IncludeRequest $request): IncludeResponse

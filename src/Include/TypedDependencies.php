@@ -17,19 +17,23 @@ use MarkupCarve\Carve\Ast\Node;
 final class TypedDependencies
 {
     /**
-     * @var array<int, array{path: string, from: string|null, file: string|null, read: bool}>
+     * @var array<int, \MarkupCarve\Carve\Include\IncludeDependency>
      */
     private array $out = [];
+
+    private bool $ranges = false;
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node $root
      * @param string|null $from The file the tree was read from.
+     * @param bool $ranges Whether a dependency whose node has a position gets its range.
      *
-     * @return array<int, array{path: string, from: string|null, file: string|null, read: bool}>
+     * @return array<int, \MarkupCarve\Carve\Include\IncludeDependency>
      */
-    public function of(Node $root, ?string $from): array
+    public function of(Node $root, ?string $from, bool $ranges = false): array
     {
         $this->out = [];
+        $this->ranges = $ranges;
         $this->visit($root, $from);
 
         return $this->out;
@@ -38,7 +42,9 @@ final class TypedDependencies
     private function visit(Node $node, ?string $from): void
     {
         if ($node instanceof IncludeNode) {
-            $this->out[] = ['path' => $node->path, 'from' => $from, 'file' => $node->file, 'read' => $node->file !== null];
+            $pos = $this->ranges ? $node->pos : null;
+            $range = $pos === null ? null : new IncludeRange($pos->startOffset, $pos->endOffset);
+            $this->out[] = new IncludeDependency($node->path, $from, $node->file, $node->file !== null, $range);
             $from = $node->file ?? $from;
         }
         $children = get_object_vars($node)['children'] ?? null;

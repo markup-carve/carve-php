@@ -214,11 +214,11 @@ final class IncludeVectorsTest extends TestCase
         $out = [];
         $seen = [];
         foreach (Carve::includeDependencies($entry, Opts::of($options)) as $dep) {
-            $place = self::normalize(($dep['from'] === null ? '' : dirname($dep['from']) . '/') . $dep['path']);
-            $id = $dep['file'] ?? (str_starts_with($dep['path'], '/') || str_starts_with($place, '../')
-                ? $dep['path'] : $place);
+            $place = self::normalize(($dep->from === null ? '' : dirname($dep->from) . '/') . $dep->path);
+            $id = $dep->file ?? (str_starts_with($dep->path, '/') || str_starts_with($place, '../')
+                ? $dep->path : $place);
             if (!isset($seen[$id])) {
-                $out[] = ['id' => $id, 'read' => $dep['read']];
+                $out[] = ['id' => $id, 'read' => $dep->read];
                 $seen[$id] = true;
             }
         }
