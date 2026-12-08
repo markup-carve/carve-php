@@ -31,12 +31,17 @@ final class TitleInlines
         if ($nodes === []) {
             return [];
         }
+        // An unchanged node stays the parsed one, which the engine render path maps without a conversion.
         $last = count($nodes) - 1;
-        if ($nodes[0] instanceof TextNode) {
-            $nodes[0] = $nodes[0]->withValue(ltrim($nodes[0]->value, " \t\n\r\f"));
+        $first = $nodes[0];
+        $trimmed = $first instanceof TextNode ? ltrim($first->value, " \t\n\r\f") : null;
+        if ($first instanceof TextNode && $trimmed !== $first->value) {
+            $nodes[0] = $first->withValue((string)$trimmed);
         }
-        if ($nodes[$last] instanceof TextNode) {
-            $nodes[$last] = $nodes[$last]->withValue(rtrim($nodes[$last]->value, " \t\n\r\f"));
+        $end = $nodes[$last];
+        $trimmed = $end instanceof TextNode ? rtrim($end->value, " \t\n\r\f") : null;
+        if ($end instanceof TextNode && $trimmed !== $end->value) {
+            $nodes[$last] = $end->withValue((string)$trimmed);
         }
 
         return $nodes;

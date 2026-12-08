@@ -6,9 +6,13 @@ namespace MarkupCarve\Carve\Extension;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Extension\Output\Attribute;
 use MarkupCarve\Carve\Extension\Output\Content;
 use MarkupCarve\Carve\Json\TypedNodeMap;
+use MarkupCarve\Carve\Node;
+use Throwable;
 
 /**
  * The host services of the engine render path: each readonly node a renderer hands back is the engine node it came
@@ -41,7 +45,8 @@ final class TypedRenderHelpers implements HostServices
      */
     public function attributes(TypedNode $node, bool $block, bool $bare, ?string $style): array
     {
-        $pairs = ($this->attributes)($this->map->engineNode($node), $block, $bare, $style);
+        $engine = $this->map->mapped($node) ?? $this->overlay($node) ?? $this->map->engineNode($this->shell($node));
+        $pairs = ($this->attributes)($engine, $block, $bare, $style);
 
         $attributes = [];
         foreach ($pairs as [$name, $value]) {
@@ -49,6 +54,57 @@ final class TypedRenderHelpers implements HostServices
         }
 
         return $attributes;
+    }
+
+    /**
+     * A copy of a parsed node with its own attributes, `lang` and `dir` over the engine node of the original: the
+     * fields `attributes()` reads, without converting the subtree.
+     */
+    private function overlay(TypedNode $node): ?Node
+    {
+        $origin = $this->map->origin($node);
+        $vars = get_object_vars($node);
+        $attributes = $vars['attrs'] ?? null;
+        if ($origin === null || ($attributes !== null && !$attributes instanceof Attributes)) {
+            return null;
+        }
+        $engine = clone $origin;
+        unset($engine->f['attrs'], $engine->f['lang'], $engine->f['dir']);
+        if ($attributes instanceof Attributes) {
+            $attrs = new Attrs();
+            $attrs->id = $attributes->id;
+            $attrs->classes = $attributes->classes ?? [];
+            foreach ($attributes->keyValues ?? [] as [$key, $value]) {
+                $attrs->pairs[] = [$key, $value];
+            }
+            $engine->f['attrs'] = $attrs;
+        }
+        foreach (['lang', 'dir'] as $field) {
+            if (is_string($vars[$field] ?? null)) {
+                $engine->f[$field] = $vars[$field];
+            }
+        }
+
+        return $engine;
+    }
+
+    /**
+     * A node the renderer built itself, as a `withAttrs()` copy, without its subtree: its attributes read only its own
+     * fields, and converting the subtree would cost a full tree conversion per call.
+     */
+    private function shell(TypedNode $node): TypedNode
+    {
+        try {
+            foreach (['withChildren' => [], 'withFallback' => [], 'withSlots' => null] as $method => $empty) {
+                if (method_exists($node, $method)) {
+                    $node = $node->{$method}($empty);
+                }
+            }
+        } catch (Throwable) {
+            // A kind that needs its children keeps them.
+        }
+
+        return $node;
     }
 
     /**
