@@ -1822,12 +1822,6 @@ parameters:
 			path: ../../src/Writer/TableWriter.php
 
 		-
-			message: '#^Parameter \#1 \$tree of static method MarkupCarve\\Carve\\Json\\TreeDecoder\:\:fromArray\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/TableWriter.php
-
-		-
 			message: '#^Method MarkupCarve\\Carve\\Writer\\Width\:\:clusters\(\) should return array\<string\> but returns array\.$#'
 			identifier: return.type
 			count: 1

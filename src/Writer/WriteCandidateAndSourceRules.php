@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Layout\Layout;
  * @phpstan-import-type BareRead from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type MarkedCandidate from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type MarkedBare from \MarkupCarve\Carve\Writer\WriteSession
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 trait WriteCandidateAndSourceRules
@@ -643,7 +644,7 @@ trait WriteCandidateAndSourceRules
     }
 
     /**
-     * @param array<string, mixed> $options
+     * @param array<string, DecodedValue> $options
      *
      * @return array<string, bool>
      */

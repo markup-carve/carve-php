@@ -60,10 +60,12 @@ trait BlocksRules3
         };
         $read = $this->w->read;
         // A break, or text of only spaces and tabs, is no child of a one-line paragraph on read-back.
-        $children = array_values(array_filter(
-            $read->childList($node),
-            fn (AstNode|array $child): bool => !$this->vanishes($child),
-        ));
+        $children = [];
+        foreach ($read->childList($node) as $child) {
+            if (!$this->vanishes($child)) {
+                $children[] = $child;
+            }
+        }
         $only = array_shift($children);
         foreach ($children as $child) {
             if (!$read->is($child, NodeType::Comment)) {

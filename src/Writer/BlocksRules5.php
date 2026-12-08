@@ -74,7 +74,14 @@ trait BlocksRules5
 
             return;
         }
-        $first = array_values(array_filter($entries, static fn (Node|array $e): bool => !$read->is($e, NodeType::Comment)))[0] ?? null;
+        $first = null;
+        foreach ($entries as $entry) {
+            if (!$read->is($entry, NodeType::Comment)) {
+                $first = $entry;
+
+                break;
+            }
+        }
         if ((!$first instanceof Node && !is_array($first)) || !$read->is($first, NodeType::DefinitionTerm)) {
             // C2-W-117: a list that opens with a description reads back as a paragraph.
             $this->w->lose($path, 'definition_list', null);

@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Writer\Text;
  * writer state keyed by the paths the nodes take in that list. `IN_CELL`, `IN_BRACKET`, `IN_EMPHASIS` and `IN_STRONG`
  * set the matching context; the note flag has no context of its own in the PHP writer, which reads it from the tree.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 final class TreeSpell implements Spell
@@ -243,7 +244,7 @@ final class TreeSpell implements Spell
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      * @param int $flags
      *
-     * @return array{array<int, \MarkupCarve\Carve\Ast\Node|array<string, mixed>>, array<string, bool>}
+     * @return array{array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>>, array<string, bool>}
      */
     private function writtenInput(WriterState $w, array $nodes, int $flags): array
     {

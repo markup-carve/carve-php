@@ -26,6 +26,7 @@ use WeakMap;
  * One positioned read-back of a bare writer candidate (C2-W-088 and C2-W-090): the typed parse of the candidate, with
  * its fingerprints, and the array form for the steps that still walk arrays.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 final class CompareSession
@@ -559,7 +560,7 @@ final class CompareSession
     /**
      * The same normalized fingerprint for a readonly node or a legacy decoded node.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $expected
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $expected
      */
     public function fingerprint(Node|array $expected): string
     {

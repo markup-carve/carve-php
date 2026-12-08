@@ -199,7 +199,13 @@ trait TableWriterRules2
         if (!$this->shape->hasSpanFields($node)) {
             return;
         }
-        $table = TreeDecoder::fromArray(['type' => NodeType::Table] + $node);
+        $fields = [];
+        foreach ($node instanceof AstNode ? (new ReadonlyInput())->subtree($node) : $node as $key => $value) {
+            if (is_string($key)) {
+                $fields[$key] = $value;
+            }
+        }
+        $table = TreeDecoder::fromArray(['type' => NodeType::Table] + $fields);
         if ($table === null) {
             return;
         }

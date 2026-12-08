@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -647,6 +648,10 @@ trait WriteReferenceAndAttributeChecks
         array &$fallbackNodes,
         bool &$decorative,
     ): void {
+        // A text leaf without attributes has no nested node or other field this scan can report.
+        if ($node instanceof ReadonlyText && $node->attrs === null) {
+            return;
+        }
         if ($this->nodeRead->nodes($node, 'fallback') !== null) {
             $fallbackNodes[$path] = true;
         }

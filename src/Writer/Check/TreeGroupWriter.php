@@ -20,6 +20,7 @@ use MarkupCarve\Carve\Writer\WriteSession;
  * A `GroupWriter` over the PHP block writer: the group is written as a document of its own, with the escapes of the
  * state keyed by the paths the group's nodes take there. The paragraphs' places come from the marked write.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 final class TreeGroupWriter implements GroupWriter
@@ -80,11 +81,11 @@ final class TreeGroupWriter implements GroupWriter
         self::loseWritten($w, $group);
         self::escapeBacktickKinds($w, $group);
         self::placeEscapes($w, $group);
-        [$tree, $escapes, $forms] = self::document($w, $group);
+        [$tree, $escapes, $forms] = $this->document($w, $group);
         if (self::escapeLoneLinkBrackets($w, $group, $tree)) {
-            [$tree, $escapes, $forms] = self::document($w, $group);
+            [$tree, $escapes, $forms] = $this->document($w, $group);
         }
-        $plain = self::plainGroup($tree, $group);
+        $plain = $this->plainGroup($tree, $group);
         $map = [];
         foreach ($group as $at => $node) {
             $map[(int)substr($node->path, strlen('/children/'))] = $at;
@@ -126,10 +127,10 @@ final class TreeGroupWriter implements GroupWriter
     /**
      * A lone paragraph with no field beside its content starts the source without a marked write.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      */
-    private static function plainGroup(AstNode|array $tree, array $group): bool
+    private function plainGroup(AstNode|array $tree, array $group): bool
     {
         if (count($group) !== 1 || $group[0]->kind !== NodeType::Paragraph) {
             return false;
@@ -176,7 +177,7 @@ final class TreeGroupWriter implements GroupWriter
         if ($w->groupCandidate !== null) {
             return $w->groupCandidate;
         }
-        [$tree, $escapes, $forms] = self::document($w, $group);
+        [$tree, $escapes, $forms] = $this->document($w, $group);
         $map = [];
         foreach ($group as $at => $node) {
             $map[(int)substr($node->path, strlen('/children/'))] = $at;
@@ -614,7 +615,7 @@ final class TreeGroupWriter implements GroupWriter
      *
      * @return array{\MarkupCarve\Carve\Ast\Node|array<string, mixed>, array<string, array<int, true>>, array<string, bool>}
      */
-    private static function document(WriterState $w, array $group): array
+    private function document(WriterState $w, array $group): array
     {
         $roots = [];
         $children = [];

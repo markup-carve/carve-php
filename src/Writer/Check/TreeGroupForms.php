@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Writer\Inline;
 /**
  * Pair form decisions for both readonly and decoded group inputs.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 trait TreeGroupForms
@@ -47,7 +48,7 @@ trait TreeGroupForms
      *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param \MarkupCarve\Carve\Writer\Check\Node $node
-     * @param array<mixed> $array `node` as its array, changed in place.
+     * @param array<DecodedValue> $array `node` as its array, changed in place.
      * @param array<string, true> $open The kinds of the emphasis and strong nodes around `node`.
      * @param bool $note
      */

@@ -20,6 +20,7 @@ use MarkupCarve\Carve\Writer\ReadonlyInput;
  * array node the writer walks (until the writer input is readonly), and `path` is its place in that array tree.
  *
  * @internal
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  */
 final class Node
 {

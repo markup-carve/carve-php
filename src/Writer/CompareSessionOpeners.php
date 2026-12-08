@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 /**
  * Opener positions in writer comparisons.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 trait CompareSessionOpeners
@@ -20,7 +21,7 @@ trait CompareSessionOpeners
      * C2-W-125, case one, C2-W-088: the brace that ends the content of a braced node reads with the node's closing mark
      * as a braced opener, so the node reads on. That is a repair of the tree's own node, which reports no kind.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
      * @param string $path
      * @param int $offset
      */
