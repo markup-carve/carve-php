@@ -697,7 +697,7 @@ final class DjotBlockParser extends BlockParser
         if (!$list instanceof ListBlock || $list->isTight()) {
             return $consumed;
         }
-        $base = IndentationHelper::getLeadingSpaces($lines[$start]);
+        $base = DjotIndent::width($lines[$start]);
         $blank = false;
         $nestedStart = false;
         $inner = $this->nestedMarker($marker['content']);
@@ -712,7 +712,7 @@ final class DjotBlockParser extends BlockParser
 
                 continue;
             }
-            $indent = IndentationHelper::getLeadingSpaces($lines[$i]);
+            $indent = DjotIndent::width($lines[$i]);
             $item = $this->listParser->parseListItemMarker(ltrim($lines[$i], " \t"));
             $base = $this->siblingBase($base, $indent, $item, $marker);
             $nextItem = $indent === $base && $item !== null && $this->listParser->itemMatchesList($marker, $item);
@@ -864,7 +864,7 @@ final class DjotBlockParser extends BlockParser
      */
     private function listEnd(array $lines, int $start, array $marker, array &$rewrites): ?int
     {
-        $base = IndentationHelper::getLeadingSpaces($lines[$start]);
+        $base = DjotIndent::width($lines[$start]);
         $sublist = $this->sublistLines;
         $active = $this->startListItem($lines, $start, $base, $marker, $rewrites);
         // djot.js columns: a tab counts as one, unlike in the library.
@@ -881,7 +881,7 @@ final class DjotBlockParser extends BlockParser
 
                 continue;
             }
-            $indent = IndentationHelper::getLeadingSpaces($lines[$i]);
+            $indent = DjotIndent::width($lines[$i]);
             if ($indent > $base) {
                 $blank = false;
                 if ($active) {
@@ -1505,7 +1505,7 @@ final class DjotBlockParser extends BlockParser
             $original = self::withoutQuotePrefixes($this->sourceLines[$at] ?? '');
             if (
                 $original !== '' && !IndentationHelper::isBlankLine($original)
-                && IndentationHelper::getLeadingSpaces($original) <= $column
+                && DjotIndent::width($original) <= $column
             ) {
                 return $i;
             }

@@ -80,7 +80,7 @@ final class DjotListParser extends ListParser
      */
     public function disambiguateListStyle(array $listInfo, array $lines, int $start): array
     {
-        $base = IndentationHelper::getLeadingSpaces($lines[$start]);
+        $base = DjotIndent::width($lines[$start]);
         $fence = null;
         $this->heading = false;
         $open = $this->opensParagraph($this->content($listInfo), false, $fence);
@@ -94,7 +94,7 @@ final class DjotListParser extends ListParser
 
                 continue;
             }
-            if (IndentationHelper::getLeadingSpaces($line) > $base) {
+            if (DjotIndent::width($line) > $base) {
                 $open = $this->opensParagraph(ltrim($line, " \t"), $open, $fence);
                 $blank = false;
 

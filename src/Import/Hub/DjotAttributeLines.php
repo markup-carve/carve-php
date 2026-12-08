@@ -55,7 +55,7 @@ final class DjotAttributeLines
      */
     public function region(array $lines, int $start, int $limit, ?array $marker): ?array
     {
-        $base = IndentationHelper::getLeadingSpaces($lines[$start]);
+        $base = DjotIndent::width($lines[$start]);
         $tags = [];
         $run = self::bareMarker($lines[$start]) || $this->fenceLine($lines[$start], true) ? $start + 1 : $start;
         $previous = null;
@@ -67,7 +67,7 @@ final class DjotAttributeLines
 
                 continue;
             }
-            $indent = IndentationHelper::getLeadingSpaces($line);
+            $indent = DjotIndent::width($line);
             if ($indent <= $base) {
                 $text = ltrim($line, " \t");
                 // The library gives such a line to the term above it.
@@ -175,7 +175,7 @@ final class DjotAttributeLines
         }
         $marker = $this->paragraphMarker($lines, $run, $start);
 
-        return $marker !== null && IndentationHelper::getLeadingSpaces($lines[$at]) > $marker;
+        return $marker !== null && DjotIndent::width($lines[$at]) > $marker;
     }
 
     /**
@@ -226,7 +226,7 @@ final class DjotAttributeLines
      */
     private function afterMarkers(string $line): array
     {
-        $column = IndentationHelper::getLeadingSpaces($line);
+        $column = DjotIndent::width($line);
         $text = ltrim($line, " \t");
         $marker = null;
         while (true) {
@@ -256,11 +256,11 @@ final class DjotAttributeLines
     private function containerMarker(array $lines, int $first, int $start, int $column): int
     {
         for ($k = $first - 1; $k > $start; $k--) {
-            if (!IndentationHelper::isBlankLine($lines[$k]) && IndentationHelper::getLeadingSpaces($lines[$k]) < $column) {
-                return IndentationHelper::getLeadingSpaces($lines[$k]);
+            if (!IndentationHelper::isBlankLine($lines[$k]) && DjotIndent::width($lines[$k]) < $column) {
+                return DjotIndent::width($lines[$k]);
             }
         }
 
-        return IndentationHelper::getLeadingSpaces($lines[$start]);
+        return DjotIndent::width($lines[$start]);
     }
 }
