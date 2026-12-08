@@ -24,7 +24,7 @@ final class NodeReadEditTest extends TestCase
         $array = (new ReadonlyInput(kinds: true))->subtree($node);
 
         $fromNode = $read->withChildren($node, [new Text('b')]);
-        $fromArray = $read->withChildren($array, [$read->text('b')]);
+        $fromArray = $read->withChildren($array, [(new ReadonlyInput(kinds: true))->subtree($read->text('b'))]);
 
         $this->assertInstanceOf(Paragraph::class, $fromNode);
         $this->assertSame('p', $read->attrId($fromNode));
@@ -55,7 +55,7 @@ final class NodeReadEditTest extends TestCase
         $this->assertInstanceOf(Paragraph::class, $edited);
         $this->assertSame(
             (new ReadonlyInput(kinds: true))->subtree($edited),
-            $read->withChildren((new ReadonlyInput(kinds: true))->subtree($node), [$read->text('x'), $read->softBreak(), $read->text('y')]),
+            (new ReadonlyInput(kinds: true))->subtree(new Paragraph([$read->text('x'), $read->softBreak(), $read->text('y')])),
         );
     }
 
@@ -64,7 +64,7 @@ final class NodeReadEditTest extends TestCase
         $read = new NodeRead();
 
         $this->assertTrue($read->is($read->paragraph([], true), NodeType::CellParagraph));
-        $this->assertSame([$read->softBreak()], $read->childList($read->document([$read->softBreak()])));
+        $this->assertEquals([$read->softBreak()], $read->childList($read->document([$read->softBreak()])));
         $this->assertSame('colspan', $read->span($read->spanMark('colspan')));
     }
 }

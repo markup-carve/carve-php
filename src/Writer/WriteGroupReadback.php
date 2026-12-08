@@ -626,7 +626,7 @@ trait WriteGroupReadback
         $at = 0;
         foreach ($this->nodeRead->children($paragraph) as $index => $node) {
             if ($index % 2 === 1) {
-                if ($node !== $this->nodeRead->softBreak() || ($source[$at] ?? '') !== "\n") {
+                if ($node !== ['type' => NodeType::SoftBreak] || ($source[$at] ?? '') !== "\n") {
                     return false;
                 }
                 $at++;

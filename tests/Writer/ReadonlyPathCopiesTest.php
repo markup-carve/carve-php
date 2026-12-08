@@ -62,7 +62,7 @@ final class ReadonlyPathCopiesTest extends TestCase
         if ($array === null || $readonly === null) {
             return;
         }
-        $this->assertSame($array->children, array_map(self::array(...), $readonly->children));
+        $this->assertSame(self::array($array->children), self::array($readonly->children));
         $lost = [new Diagnostic('write-loss', Severity::Warning, Channel::RenderLoss, 'lost', '/children/0/children/0')];
         $this->assertEquals($array->losses([]), $readonly->losses([]));
         $this->assertEquals($array->losses($lost), $readonly->losses($lost));
@@ -220,12 +220,18 @@ final class ReadonlyPathCopiesTest extends TestCase
     }
 
     /**
+     * The array form of `$node`, the readonly nodes the writer makes inside an array tree included.
+     *
      * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      *
      * @return array<mixed>
      */
     private static function array(Node|array $node): array
     {
-        return $node instanceof Node ? (new ReadonlyInput(kinds: true))->subtree($node) : $node;
+        if ($node instanceof Node) {
+            return (new ReadonlyInput(kinds: true))->subtree($node);
+        }
+
+        return array_map(static fn (mixed $value): mixed => $value instanceof Node || is_array($value) ? self::array($value) : $value, $node);
     }
 }
