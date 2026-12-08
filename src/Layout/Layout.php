@@ -8,9 +8,9 @@ use JsonSerializable;
 
 /**
  * A source-layout record, version 2 (C2-L-007 to C2-L-015): the source as UTF-8 or base64, its line endings and
- * byte order mark, and the layout facts of the nodes. `json_encode()` gives the record's JSON. A record the parse or
- * `validateLayout()` gives sets every field; a sidecar passed to `write()` or `format()` may leave out the source
- * fields (null), which the JSON then omits.
+ * byte order mark, and the layout facts of the nodes. `json_encode()` gives the record's JSON. A record the parse
+ * gives sets every field; a sidecar built in PHP and passed to `write()` or `format()` may leave out the source fields
+ * (null), which the JSON then omits.
  */
 final readonly class Layout implements JsonSerializable
 {

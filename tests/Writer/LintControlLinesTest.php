@@ -63,7 +63,8 @@ final class LintControlLinesTest extends TestCase
     {
         $c = self::CONTROL;
         $tree = Carve::parse("x\n\n$c\n\n## See [a]()\n");
-        $layout = (new LayoutDecoder())->layout(['nodes' => [], 'source' => 'eA==', 'encoding' => 'base64']);
+        // `x` and 0xFF: base64 holds only bytes that are not well-formed UTF-8 (C2-L-056, CC-3417).
+        $layout = (new LayoutDecoder())->layout(['nodes' => [], 'source' => 'eP8=', 'encoding' => 'base64']);
         self::assertSame("x\n\n$c\n== See [a]()\n", Carve::write(Opts::doc($tree), null, $layout));
     }
 

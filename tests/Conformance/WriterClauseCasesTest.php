@@ -8,8 +8,7 @@ use BackedEnum;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Layout\Layout;
-use MarkupCarve\Carve\Layout\LayoutDecoder;
+use MarkupCarve\Carve\Layout\CarveLayoutError;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\CarveWriteError;
@@ -150,7 +149,11 @@ final class WriterClauseCasesTest extends TestCase
      */
     private static function refusalMismatches(array $refusal, Throwable $error): array
     {
-        $classes = ['CarveOptionError' => CarveOptionError::class, 'CarveWriteError' => CarveWriteError::class];
+        $classes = [
+            'CarveLayoutError' => CarveLayoutError::class,
+            'CarveOptionError' => CarveOptionError::class,
+            'CarveWriteError' => CarveWriteError::class,
+        ];
         $class = $classes[$refusal['error']] ?? null;
         if ($class === null) {
             return ['refusal ' . $refusal['error'] . ' has no runner mapping'];
@@ -158,8 +161,12 @@ final class WriterClauseCasesTest extends TestCase
         if (!$error instanceof $class) {
             return ['refusal: expected ' . $refusal['error'] . ', got ' . $error::class . ': ' . $error->getMessage()];
         }
-        if (isset($refusal['path']) && (!$error instanceof CarveOptionError || $error->path !== $refusal['path'])) {
+        $fielded = $error instanceof CarveOptionError || $error instanceof CarveLayoutError;
+        if (isset($refusal['path']) && (!$fielded || $error->path !== $refusal['path'])) {
             return ['refusal path: expected ' . $refusal['path'] . ', got ' . json_encode($error->path ?? null)];
+        }
+        if (isset($refusal['reason']) && (!$error instanceof CarveLayoutError || $error->reason->value !== $refusal['reason'])) {
+            return ['refusal reason: expected ' . $refusal['reason'] . ', got ' . $error->getMessage()];
         }
 
         return [];
@@ -267,10 +274,14 @@ final class WriterClauseCasesTest extends TestCase
     }
 
     /**
+     * The sidecar as the JSON a host stores, which the write calls read (C2-W-001).
+     *
      * @param array<string, mixed> $case
      */
-    private static function layout(array $case): ?Layout
+    private static function layout(array $case): ?string
     {
-        return is_array($case['layout'] ?? null) ? (new LayoutDecoder())->layout($case['layout']) : null;
+        $layout = $case['layout'] ?? null;
+
+        return is_array($layout) ? (string)json_encode($layout, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : null;
     }
 }

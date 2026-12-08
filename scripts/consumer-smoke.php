@@ -40,7 +40,7 @@ $tree = Carve::parse("# T\n\n{{ part.crv }}\n", $includes);
 check($tree->type()->value === 'document', 'parse');
 check(Carve::parseWithDiagnostics("{#a}\nx\n\n{#a}\ny\n")->codes() === ['duplicate-id'], 'parseWithDiagnostics');
 $layout = Carve::parseWithLayout("- a\n");
-check(Carve::validateLayout((string)json_encode($layout->layout)) == $layout->layout, 'parseWithLayout, validateLayout');
+check(Carve::write($layout->tree, null, (string)json_encode($layout->layout)) === "- a\n", 'parseWithLayout, write with the sidecar');
 check(str_contains(Carve::render($tree), '<p>Part.</p>'), 'render tree');
 check(Carve::render("a\n") === '<p>a</p>', 'render source');
 check(Carve::renderWithDiagnostics('{{ x.crv }}')->codes() === ['include-no-resolver', 'include-unresolved'], 'renderWithDiagnostics');

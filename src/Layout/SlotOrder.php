@@ -23,17 +23,15 @@ final class SlotOrder
     }
 
     /**
-     * Whether `$path` stands behind `$previous`.
+     * Whether pointer `$a` stands behind pointer `$b`, both split at their slashes.
      *
-     * @param string $path
-     * @param string $previous
+     * @param array<string> $a
+     * @param array<string> $b
      *
      * @return bool
      */
-    public function after(string $path, string $previous): bool
+    public function follows(array $a, array $b): bool
     {
-        $a = explode('/', $path);
-        $b = explode('/', $previous);
         $n = min(count($a), count($b));
         for ($k = 0; $k < $n; $k++) {
             if ($a[$k] === $b[$k]) {

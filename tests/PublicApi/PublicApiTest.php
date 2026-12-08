@@ -116,7 +116,7 @@ final class PublicApiTest extends TestCase
         $this->assertInstanceOf(Layout::class, $layout->layout);
         $json = json_encode($layout->layout);
         $this->assertIsString($json);
-        $this->assertInstanceOf(Layout::class, Carve::validateLayout($json));
+        $this->assertSame("- a\n", Carve::write($layout->tree, null, $json), 'C2-W-001: write reads the sidecar JSON');
     }
 
     public function testLintFormatAndWrite(): void
@@ -299,7 +299,7 @@ final class PublicApiTest extends TestCase
             ],
             'not JSON' => [static fn () => Carve::decodeTree('{'), CarveTreeError::class],
             'bad tree' => [static fn () => Carve::render(Opts::doc(['type' => 'nope'])), CarveTreeError::class],
-            'bad layout' => [static fn () => Carve::validateLayout('{'), CarveLayoutError::class],
+            'bad layout' => [static fn () => Carve::write(Carve::parse("a\n"), null, '{'), CarveLayoutError::class],
             'unspellable' => [
                 static fn () => Engine::write([
                     'type' => 'document',

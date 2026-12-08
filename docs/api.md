@@ -15,7 +15,6 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static parseWithDiagnostics(string $source, ?Options $options = null, bool $positions = true): ParseResult`: Parse and resolve, with the entries of the parse channel (C2-A-173).
 - `static parseWithLayout(string $source, ?Options $options = null, bool $positions = true): LayoutResult`: Parse and resolve, with the source-layout record of the input (C2-L-001, C2-L-003: the tree is the same).
 - `static createEditorSession(string $source, ?Options $options = null, ?Document $priorTree = null): EditorSession`: Start a source-authoritative editor session with byte-range edits and optional host identities from a prior tree.
-- `static validateLayout(string $json, ?Document $tree = null): Layout`: Reads a source-layout record as JSON, refusing what C2-L-008 and C2-L-058 refuse.
 - `static render(Document|string $input, ?Options $options = null, ?PhpRender $host = null): string`: C2-T-005 `render`: the HTML of Carve source or of a tree of `parse()` or `decodeTree()`. A tree is validated (C2-A-188) and resolved again with the render options on a copy.
 - `static renderWithDiagnostics(Document|string $input, ?Options $options = null, ?PhpRender $host = null): RenderResult`: Render, with the entries of the parse and the render-loss channels (C2-A-173). A tree has no parse entries.
 - `static renderWithDocumentTransforms(Document|string $input, array $transforms, ?Options $options = null, ?PhpRender $host = null): RenderResult`: C2-X-053 to C2-X-055: run named host passes on a copied resolved view before HTML rendering.
@@ -27,8 +26,8 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static importDocument(string $input, ?Options $options = null, ?PhpImport $host = null): ImportResult`: C2-T-005 `importDocument`: the tree, the canonical source and the diagnostics of the input, read by the importer of the format the host companion names (HTML by default). HTML needs `ext-dom`; the companion also carries the PHP-only HTML switch `maxDepth`.
 - `static includeDependencies(Document|string $input, ?Options $options = null, bool $ranges = false): array`: C2-N-083: the includes of a tree in tree order. Source is parsed first with `$options`, which then needs `includes` for any include to be read. With `$ranges`, each dependency whose node has a position carries the directive's byte range; source is then parsed with positions.
 - `static includeRegion(string $text, string $name, bool $code = false): IncludeRegion`: C2-N-037 to C2-N-043: the region `$name` of the file text `$text` as an include directive with `@region:name` selects it, `$code` as `@code` does: its text and its first and last line, from 1, or the reason the directive reports `include-region-invalid`.
-- `static write(Document $tree, ?Options $options = null, ?Layout $layout = null): string`: C2-W-001: the canonical source of a tree; throws `CarveWriteError` when the tree holds what no source spells.
-- `static writeWithDiagnostics(Document $tree, ?Options $options = null, ?Layout $layout = null): WriteResult`: `write()` with the writer losses as diagnostics instead of a `CarveWriteError` (C2-W-134).
+- `static write(Document $tree, ?Options $options = null, Layout|string|null $layout = null): string`: C2-W-001: the canonical source of a tree; throws `CarveWriteError` when the tree holds what no source spells.
+- `static writeWithDiagnostics(Document $tree, ?Options $options = null, Layout|string|null $layout = null): WriteResult`: `write()` with the writer losses as diagnostics instead of a `CarveWriteError` (C2-W-134).
 - `static format(string $source, ?Options $options = null, ?Layout $layout = null): string`: C2-W-100: parse and write again.
 - `static formatWithDiagnostics(string $source, ?Options $options = null, ?Layout $layout = null): WriteResult`: `format()` with the writer losses as diagnostics (C2-W-134).
 - `static positionOf(string $source, int $offset): SourcePosition`: C2-T-041: the line and column of C2-T-019 for a range that starts at the UTF-8 byte offset `$offset` of `$source`.
@@ -67,8 +66,8 @@ Class. An engine with reusable, validated options: every call of `Carve` (C2-T-0
 - `parseWithDiagnostics(string $source, bool $positions = true): ParseResult`
 - `render(Document|string $input, ?PhpRender $host = null): string`
 - `renderWithDiagnostics(Document|string $input, ?PhpRender $host = null): RenderResult`
-- `write(Document $tree, ?Layout $layout = null): string`
-- `writeWithDiagnostics(Document $tree, ?Layout $layout = null): WriteResult`
+- `write(Document $tree, Layout|string|null $layout = null): string`
+- `writeWithDiagnostics(Document $tree, Layout|string|null $layout = null): WriteResult`
 - `format(string $source): string`
 - `formatWithDiagnostics(string $source): WriteResult`
 - `lint(PreparedLint|string $source): array`: The lint diagnostics in source order.
@@ -2624,7 +2623,7 @@ Class. Reads stored JSON Patch text (RFC 6902) into operations, as `json_encode(
 
 ### `MarkupCarve\Carve\Layout\Layout`
 
-Class. A source-layout record, version 2 (C2-L-007 to C2-L-015): the source as UTF-8 or base64, its line endings and byte order mark, and the layout facts of the nodes. `json_encode()` gives the record's JSON. A record the parse or `validateLayout()` gives sets every field; a sidecar passed to `write()` or `format()` may leave out the source fields (null), which the JSON then omits.
+Class. A source-layout record, version 2 (C2-L-007 to C2-L-015): the source as UTF-8 or base64, its line endings and byte order mark, and the layout facts of the nodes. `json_encode()` gives the record's JSON. A record the parse gives sets every field; a sidecar built in PHP and passed to `write()` or `format()` may leave out the source fields (null), which the JSON then omits.
 
 Fields: `array $nodes`, `?LayoutEncoding $encoding`, `?string $source`, `?LineEndings $lineEndings`, `?bool $bom`.
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Layout;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * `DeclaredSlots` of a tree decoded to arrays, for the engine call.
  *
@@ -25,11 +27,7 @@ final readonly class ArraySlots implements DeclaredSlots
      */
     public function of(array $segments): array
     {
-        $node = $this->tree;
-        foreach (array_slice($segments, 1) as $segment) {
-            $node = is_array($node) ? $node[ctype_digit($segment) ? (int)$segment : SlotOrder::unescape($segment)] ?? null : null;
-        }
-        $name = is_array($node) ? $node['name'] ?? null : null;
+        $name = $this->field(array_slice($segments, 1), 'name');
         foreach ((array)($this->tree['extensions'] ?? []) as $declaration) {
             if (is_array($declaration) && ($declaration['name'] ?? null) === $name && is_array($declaration['slots'] ?? null)) {
                 // A non-string entry matches no segment and keeps the strings in their relative order.
@@ -38,5 +36,29 @@ final readonly class ArraySlots implements DeclaredSlots
         }
 
         return [];
+    }
+
+    public function nodeType(string $path): ?NodeType
+    {
+        $type = $this->field($path === '' ? [] : array_slice(explode('/', $path), 1), 'type');
+
+        return $type === null ? null : NodeType::tryFrom($type);
+    }
+
+    /**
+     * @param array<string> $segments
+     * @param string $name
+     *
+     * @return string|null The string field `$name` of the node the segments name.
+     */
+    private function field(array $segments, string $name): ?string
+    {
+        $node = $this->tree;
+        foreach ($segments as $segment) {
+            $node = is_array($node) ? $node[ctype_digit($segment) ? (int)$segment : SlotOrder::unescape($segment)] ?? null : null;
+        }
+        $value = is_array($node) ? $node[$name] ?? null : null;
+
+        return is_string($value) ? $value : null;
     }
 }
