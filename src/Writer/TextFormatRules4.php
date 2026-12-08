@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use BackedEnum;
 use Closure;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -270,6 +271,7 @@ trait TextFormatRules4
             if ($key === 'attrs' || $key === 'type') {
                 continue;
             }
+            $value = $value instanceof BackedEnum ? $value->value : $value;
             if (
                 is_string($value) ? str_contains($value, ']')
                 : ($value instanceof Node || is_array($value)) && $this->holdsCloser($value)
