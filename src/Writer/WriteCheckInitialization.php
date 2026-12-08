@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
@@ -47,6 +48,10 @@ trait WriteCheckInitialization
         }
         foreach ($value as $at => $part) {
             if (!$part instanceof Node && !is_array($part)) {
+                continue;
+            }
+            // A text leaf without attributes has no nested node or other field this scan can report.
+            if ($part instanceof ReadonlyText && $part->attrs === null) {
                 continue;
             }
             if ($part instanceof Node && $this->scalarFields($part)) {

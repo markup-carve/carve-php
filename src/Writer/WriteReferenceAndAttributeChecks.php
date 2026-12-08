@@ -25,6 +25,13 @@ use MarkupCarve\Carve\Layout\Layout;
 trait WriteReferenceAndAttributeChecks
 {
     /**
+     * The fields the attribute line-feed scan does not walk into.
+     *
+     * @var array<string, true>
+     */
+    private const UNSCANNED_FIELDS = ['attrs' => true, 'metadata' => true, 'data' => true, 'pos' => true, 'segments' => true];
+
+    /**
      * C2-W-075: a temporary form can lose a reference node, so its read-back layout has no reference span. Align the
      * authored ranges with the candidate before testing verbatim texts in that case; a trial is kept only if the whole
      * tree reads back. Alignment has its own bounded edit distance (C2-W-133).
@@ -633,6 +640,26 @@ trait WriteReferenceAndAttributeChecks
     }
 
     /**
+     * Whether a node holds a fallback list, is decorative, and has attributes, read by name as the scan asks per node.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     *
+     * @return array{bool, bool, bool}
+     */
+    private function attributeScanFields(Node|array $node): array
+    {
+        $fields = $node instanceof Node
+            ? [$node->fallback ?? null, $node->decorative ?? null, $node->attrs ?? null]
+            : [$node['fallback'] ?? null, $node['decorative'] ?? null, $node['attrs'] ?? null];
+
+        return [
+            is_array($fields[0]) && ($fields[0] === [] || array_is_list($fields[0])),
+            $fields[1] === true,
+            $fields[2] !== null,
+        ];
+    }
+
+    /**
      * C2-W-050: a value in a one-line attribute block takes one space per line feed.
      *
      * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
@@ -652,11 +679,12 @@ trait WriteReferenceAndAttributeChecks
         if ($node instanceof ReadonlyText && $node->attrs === null) {
             return;
         }
-        if ($this->nodeRead->nodes($node, 'fallback') !== null) {
+        [$fallback, $isDecorative, $attributed] = $this->attributeScanFields($node);
+        if ($fallback) {
             $fallbackNodes[$path] = true;
         }
-        $decorative = $decorative || $this->nodeRead->bool($node, 'decorative') === true;
-        foreach ($this->nodeRead->keyValues($node) as $at => $pair) {
+        $decorative = $decorative || $isDecorative;
+        foreach ($attributed ? $this->nodeRead->keyValues($node) : [] as $at => $pair) {
             if (BraceBlock::isKey($pair[0]) && str_contains($pair[1], "\n")) {
                 $losses[] = new Diagnostic(
                     'field-unspellable',
@@ -669,13 +697,11 @@ trait WriteReferenceAndAttributeChecks
         }
         $include = $this->nodeRead->is($node, NodeType::IncludeNode);
         foreach ($this->nodeRead->fieldValues($node) as $slot => $value) {
-            if (
-                in_array($slot, ['attrs', 'metadata', 'data', 'pos', 'segments'], true)
-                || ($include && $slot === 'children')
-            ) {
+            $slot = (string)$slot;
+            if (isset(self::UNSCANNED_FIELDS[$slot]) || ($include && $slot === 'children')) {
                 continue;
             }
-            $step = str_replace(['~', '/'], ['~0', '~1'], (string)$slot);
+            $step = strpbrk($slot, '~/') === false ? $slot : str_replace(['~', '/'], ['~0', '~1'], $slot);
             $this->findAttributeSlotLineFeeds($value, $path . '/' . $step, $losses, $fallbackNodes, $decorative);
         }
     }
