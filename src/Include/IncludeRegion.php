@@ -11,22 +11,12 @@ namespace MarkupCarve\Carve\Include;
  */
 final readonly class IncludeRegion
 {
-    private function __construct(
+    public function __construct(
         public bool $ok,
-        public string $text,
-        public int $start,
-        public int $end,
-        public ?RegionError $reason,
+        public string $text = '',
+        public int $start = 0,
+        public int $end = 0,
+        public ?RegionError $reason = null,
     ) {
-    }
-
-    public static function selected(string $text, int $start, int $end): self
-    {
-        return new self(true, $text, $start, $end, null);
-    }
-
-    public static function refused(RegionError $reason): self
-    {
-        return new self(false, '', 0, 0, $reason);
     }
 }

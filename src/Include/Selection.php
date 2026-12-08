@@ -103,82 +103,24 @@ final class Selection
             $text = substr($text, 3);
         }
         $lines = self::lines($text);
-        $range = self::regionRange($lines, $wanted, $code);
+        $range = (new RegionScan($wanted, $code))->range($lines);
         if ($range instanceof RegionError) {
-            return IncludeRegion::refused($range);
+            return new IncludeRegion(false, reason: $range);
         }
         [$from, $to] = $range;
         if (!$code) {
             $start = $lines[$from][1];
 
-            return IncludeRegion::selected(substr($text, $start, $lines[$to][1] - $start), $from + 1, $to);
+            return new IncludeRegion(true, substr($text, $start, $lines[$to][1] - $start), $from + 1, $to);
         }
         $selected = '';
         for ($i = $from; $i < $to; $i++) {
-            $selected .= self::withoutEnding($lines[$i][0]) . "\n";
+            // C2-N-043, C2-B-010: an LF and a CR before it end the line; a lone CR stays payload.
+            $line = $lines[$i][0];
+            $selected .= (str_ends_with($line, "\n") ? substr($line, 0, str_ends_with($line, "\r\n") ? -2 : -1) : $line) . "\n";
         }
 
-        return IncludeRegion::selected($selected, $from + 1, $to);
-    }
-
-    /**
-     * C2-N-041: the 0-based content lines of region `$wanted`, the first included and the last excluded.
-     *
-     * @param array<array{0: string, 1: int}> $lines
-     * @param bool $code
-     * @param string $wanted
-     *
-     * @return \MarkupCarve\Carve\Include\RegionError|array{0: int, 1: int}
-     */
-    private static function regionRange(array $lines, string $wanted, bool $code): RegionError|array
-    {
-        $stack = [];
-        $opened = [];
-        $range = null;
-        foreach ($lines as $index => [$line]) {
-            $marker = self::marker($line, $code);
-            if ($marker === 'invalid') {
-                return RegionError::Malformed;
-            }
-            if (!is_array($marker)) {
-                continue;
-            }
-            [$closing, $name] = $marker;
-            if (!$closing) {
-                if ($name === '' || isset($opened[$name])) {
-                    return RegionError::Malformed;
-                }
-                $opened[$name] = true;
-                $stack[] = [$name, $index];
-
-                continue;
-            }
-            $open = array_pop($stack);
-            if ($open === null || $name !== '' && $name !== $open[0]) {
-                return RegionError::Malformed;
-            }
-            if ($open[0] === $wanted) {
-                $range = [$open[1] + 1, $index];
-            }
-        }
-        if ($stack !== []) {
-            return RegionError::Malformed;
-        }
-
-        return $range ?? RegionError::Missing;
-    }
-
-    /**
-     * C2-B-010: a line without its LF and a CR before that LF; a lone CR stays content.
-     */
-    private static function withoutEnding(string $line): string
-    {
-        if (!str_ends_with($line, "\n")) {
-            return $line;
-        }
-        $line = substr($line, 0, -1);
-
-        return str_ends_with($line, "\r") ? substr($line, 0, -1) : $line;
+        return new IncludeRegion(true, $selected, $from + 1, $to);
     }
 
     private static function quoteState(string $line, bool $quoted): bool
@@ -211,7 +153,10 @@ final class Selection
         if (preg_match('/^(end)?region/', $rest, $keyword) !== 1) {
             return null;
         }
-        $tail = self::withoutEnding(substr($rest, strlen($keyword[0])));
+        $tail = substr($rest, strlen($keyword[0]));
+        if (str_ends_with($tail, "\n")) {
+            $tail = substr($tail, 0, str_ends_with($tail, "\r\n") ? -2 : -1);
+        }
         if ($tail !== '' && preg_match('/^[A-Za-z0-9_]/', $tail) === 1) {
             return null;
         }

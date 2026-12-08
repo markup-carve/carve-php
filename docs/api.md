@@ -2391,9 +2391,6 @@ Class. A region of an included file as `@region:name` selects it (C2-N-037 to C2
 
 Fields: `bool $ok`, `string $text`, `int $start`, `int $end`, `?RegionError $reason`.
 
-- `static selected(string $text, int $start, int $end): IncludeRegion`
-- `static refused(RegionError $reason): IncludeRegion`
-
 ### `MarkupCarve\Carve\Include\IncludeDependency`
 
 Class. One include node of a tree (C2-N-083, C2-N-084): its path as written, the id of its including file (null for the top level without an `includeFile`), its file if read, and when asked for and the node has a position, the byte range of the directive in its including file.

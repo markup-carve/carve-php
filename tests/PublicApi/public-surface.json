@@ -6723,8 +6723,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "static refused(MarkupCarve\\Carve\\Include\\RegionError $reason): MarkupCarve\\Carve\\Include\\IncludeRegion",
-            "static selected(string $text, int $start, int $end): MarkupCarve\\Carve\\Include\\IncludeRegion"
+            "__construct(bool $ok, string $text = '', int $start = 0, int $end = 0, ?MarkupCarve\\Carve\\Include\\RegionError $reason = NULL)"
         ],
         "properties": [
             "readonly ?MarkupCarve\\Carve\\Include\\RegionError $reason",

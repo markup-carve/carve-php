@@ -21,9 +21,9 @@ final class IncludeRegionTest extends TestCase
      */
     public static function regions(): array
     {
-        $ok = IncludeRegion::selected(...);
-        $malformed = IncludeRegion::refused(RegionError::Malformed);
-        $missing = IncludeRegion::refused(RegionError::Missing);
+        $ok = static fn (string $text, int $start, int $end): IncludeRegion => new IncludeRegion(true, $text, $start, $end);
+        $malformed = new IncludeRegion(false, reason: RegionError::Malformed);
+        $missing = new IncludeRegion(false, reason: RegionError::Missing);
 
         return [
             'the ticket reproduction' => ["a\n%% #region r\nb\n%% #endregion r\nc\n", 'r', false, $ok("b\n", 3, 3)],
@@ -62,7 +62,7 @@ final class IncludeRegionTest extends TestCase
     public function testCarveModeIsTheDefault(): void
     {
         $this->assertEquals(
-            IncludeRegion::refused(RegionError::Missing),
+            new IncludeRegion(false, reason: RegionError::Missing),
             Carve::includeRegion("// #region r\nx\n// #endregion\n", 'r'),
         );
     }
