@@ -48,18 +48,13 @@ final class FlagScope6346Test extends TestCase
         [$astCode, $ast] = self::callCli(['ast', '--positions', '-']);
         self::assertSame(0, $astCode);
         self::assertStringContainsString('"astVersion"', $ast);
-        foreach ([['--tree', '--no-positions', '-'], ['--no-positions', '--tree', '-']] as $args) {
-            [$treeCode, $tree] = self::callCli($args);
-            self::assertSame(0, $treeCode);
-            self::assertStringContainsString('"astVersion"', $tree);
-            self::assertStringNotContainsString('"pos"', $tree);
-        }
-        [$lintTreeCode, $lintTree] = self::callCli(['lint', '--tree', '--no-positions', '-']);
-        self::assertSame(0, $lintTreeCode);
-        self::assertStringNotContainsString('"pos"', $lintTree);
+        [$treeCode, $tree] = self::callCli(['ast', '--no-positions', '-']);
+        self::assertSame(0, $treeCode);
+        self::assertStringContainsString('"astVersion"', $tree);
+        self::assertStringNotContainsString('"pos"', $tree);
         self::assertSame(
             [2, '', "carve[usage]: unknown flag --positions for render\n"],
-            self::callCli(['--tree', '--no-tree', '--positions', '-']),
+            self::callCli(['--positions', '-']),
         );
         [$lintCode, $lint] = self::callCli(['lint', '--json', '-']);
         self::assertSame(0, $lintCode);

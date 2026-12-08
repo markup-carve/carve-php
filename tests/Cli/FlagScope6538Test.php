@@ -82,12 +82,6 @@ final class FlagScope6538Test extends TestCase
     {
         [$status, $stdout, $stderr] = self::callCli([...$args, 'missing.crv']);
         self::assertSame([2, ''], [$status, $stdout]);
-        if ($flag === '--llms' || $flag === '--no-llms') {
-            // C2-T-062 is pinned but the PHP lint report switch is not implemented yet.
-            self::assertSame('carve[usage]: unknown option ' . $flag . "\n", $stderr);
-
-            return;
-        }
         $messages = ['--check' => 'unknown option --check', '--upgrade' => '--upgrade is for lint'];
         self::assertSame('carve[usage]: ' . ($messages[$flag] ?? 'unknown flag ' . $flag . ' for ' . $table) . "\n", $stderr);
     }
@@ -112,19 +106,15 @@ final class FlagScope6538Test extends TestCase
         self::assertSame(0, self::callCli(['render', '-x', '-'])[0]);
     }
 
-    public function testTreeIsAFlagOfItsOwnCommands(): void
+    public function testTreeIsNoFlag(): void
     {
-        foreach (['diagnostics', 'flatten', 'fmt', 'migrate-ast'] as $command) {
+        // carve#7840 ruling: `--tree` is in no row of data/cli.json, so 0.2.1 drops it; `carve ast` is the command.
+        foreach (['render', 'ast', 'lint', 'diagnostics', 'flatten', 'fmt', 'migrate-ast'] as $command) {
             self::assertSame(
-                [2, '', 'carve[usage]: unknown flag --tree for ' . $command . "\n"],
+                [2, '', "carve[usage]: unknown option --tree\n"],
                 self::callCli([$command, '--tree', 'missing.crv']),
             );
         }
-        self::assertSame(self::callCli(['ast', '-']), self::callCli(['render', '--tree', '-']));
-        self::assertSame(
-            [2, '', "carve[usage]: unknown flag --mode for ast\n"],
-            self::callCli(['--mode', 'static', '--tree', 'missing.crv']),
-        );
     }
 
     public function testFixIsLintWithFixOn(): void

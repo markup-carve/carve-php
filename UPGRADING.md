@@ -81,8 +81,15 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
     on. Write `$node->dir === Dir::Rtl` instead of `$node->dir === 'rtl'`, or `$node->dir?->value` for the string, and
     pass cases to constructors. `TreeChange::$nodeType` and `LocatedNode::$type` are `NodeType` cases, and
     `Carve::NODE_TYPES` lists `NodeType` cases. `nodeId()` is gone; read `$node->id`. AST JSON is unchanged.
+17. **Command line flags.** The command line takes exactly the flags of `spec/data/cli.json` and the engine flags it
+    lists for carve-php (C2-T-003). `carve format` is gone; use `carve fmt`. `--tree` is gone; use `carve ast`, which
+    takes the same `--positions` and `--no-positions`. `carve --version` still prints `carve-php X.Y.Z`, the form
+    every engine now uses (C2-T-081).
 
 ## New
+
+- `carve lint --llms` writes a rule-grouped summary of the findings (C2-T-062). `-h` and `-V` are `--help` and
+  `--version` on every command.
 
 - `CarveEngine` keeps validated options for repeated calls.
 - `Carve::prepareLint()` prepares one document for repeated lint runs.

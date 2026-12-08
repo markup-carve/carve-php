@@ -50,7 +50,6 @@ final class Command
         'fix' => true,
         'flatten' => true,
         'fmt' => true,
-        'format' => true,
         'migrate-ast' => true,
     ];
 
@@ -108,18 +107,6 @@ final class Command
     private const RENDER_TARGETS = ['html', 'markdown', 'plain', 'ansi'];
 
     /**
-     * PHP flags absent from the shared CLI catalog (C2-T-003).
-     *
-     * @var array<string, list<string>>
-     */
-    private const ENGINE_FLAGS = [
-        'render' => ['to', 'xhtml', 'color', 'strip-authored-style', 'tree', 'id-prefix'],
-        'ast' => ['tree', 'view'],
-        'lint' => ['tree'],
-        'import' => ['directory', 'math', 'highlight', 'abbreviations'],
-    ];
-
-    /**
      * Flags that set one option: `softBreak` and the count `headingShift` (C2-T-010), `allowLosses` one code per instance
      * (C2-T-027) and `maxLosses` (C2-T-029).
      *
@@ -138,7 +125,7 @@ final class Command
      */
     private const SWITCHES = [
         'json' => true,
-        'tree' => true,
+        'llms' => true,
         'includes' => true,
         'strict' => true,
         'strict-losses' => true,
@@ -163,11 +150,6 @@ final class Command
     ];
 
     /**
-     * @var array<string, string>
-     */
-    private const SHORT_FLAGS = ['-o' => 'output', '-w' => 'write', '-x' => 'xhtml'];
-
-    /**
      * Flags refused with a wording of their own.
      *
      * @var array<string, string>
@@ -184,7 +166,7 @@ final class Command
      */
     public static function main(array $args, $in, $out, $err): int
     {
-        if (in_array('--version', $args, true)) {
+        if (self::hasFlag($args, '--version', '-V')) {
             fwrite($out, 'carve-php ' . (Engine::version() ?? 'unknown') . "\n");
 
             return 0;
@@ -192,7 +174,7 @@ final class Command
         if ((new MergeCommand())->applies($args)) {
             return (new MergeCommand())->main(array_slice($args, 1), $out, $err);
         }
-        if (in_array('--help', $args, true)) {
+        if (self::hasFlag($args, '--help', '-h')) {
             if (self::commandHelp($args[0] ?? null, $out)) {
                 return 0;
             }
@@ -206,7 +188,7 @@ Usage: carve [command] [flags] [file ...]
 Commands: render (default), ast, diagnostics, lint, fix, flatten, fmt, import, merge, migrate-ast
 Input: a file path or - for standard input; no file reads standard input.
 
-Every command: --help, --version; every switch --NAME also has --no-NAME
+Every command: --help (-h), --version (-V); every switch --NAME also has --no-NAME
 Render: --to html|markdown|plain|ansi, --heading-ids MODE, --heading-shift N, --id-prefix PREFIX,
   --labels JSON, --mode interactive|static, --profile PROFILE,
   --raw-html, --roundtrip, --sections, --smart-typography, --xhtml (-x),
@@ -218,7 +200,7 @@ Render, AST, lint and fmt: --extensions JSON (standard extension names),
   --extension-options JSON (their renderer options by name)
 AST: --view parsed|render, --positions, --no-positions
 Lint and fix: --rules JSON, --platforms JSON, --upgrade, --ignore FILE-ID,
-  --strict, --json, --fix, --write
+  --strict, --json, --llms, --fix, --write
 Fmt: --check, --diff, --write, --normalize, --align-tables, --from-ast
 Import: --from markdown|gfm|djot|bbcode|html, --math --highlight --abbreviations (Markdown/GFM), --raw-html, --list-table, --adapter NAME,
   --strict-losses, --directory SOURCE --output TARGET (Markdown tree import)
@@ -278,6 +260,9 @@ HELP;
             throw new OptionError('cannot write standard input in place');
         }
         [$status, $records, $includeRecords] = self::runFiles($parsed, $files, $in, $out, $err);
+        if (($parsed['values']['llms'] ?? false) === true) {
+            fwrite($out, (new LintSummary())->ofRecords($records, count($files)) . "\n");
+        }
         if ($parsed['values']['json'] ?? false) {
             $json = (string)json_encode(['files' => $records], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
             // The carve-js command line indents by two spaces.
@@ -298,7 +283,6 @@ HELP;
         if ($command !== 'import' && !isset(self::COMMANDS[$command ?? ''])) {
             return false;
         }
-        $command = $command === 'format' ? 'fmt' : $command;
         $flags = array_map(static fn (string $name): string => '--' . $name, self::commandFlags($command));
         if ($command !== 'import') {
             $flags[] = '--option NAME=JSON';
@@ -310,62 +294,34 @@ HELP;
     }
 
     /**
+     * C2-T-008: `-h` and `-V` before `--` are `--help` and `--version`.
+     *
+     * @param array<string> $args
+     * @param string $short
+     * @param string $long
+     */
+    private static function hasFlag(array $args, string $long, string $short): bool
+    {
+        foreach ($args as $arg) {
+            if ($arg === '--') {
+                return false;
+            }
+            if ($arg === $long || $arg === $short) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The flags a command takes, without `--option`.
      *
      * @return array<string>
      */
     private static function commandFlags(string $command): array
     {
-        $catalog = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/data/cli.json'), true);
-        $catalog = is_array($catalog) ? $catalog : [];
-        $sources = self::flagSources($catalog, $command);
-        $flags = [];
-        foreach (is_array($catalog['flags'] ?? null) ? $catalog['flags'] : [] as $flag) {
-            if (
-                is_array($flag) && is_string($flag['name'] ?? null) && is_array($flag['commands'] ?? null)
-                && self::hasFlagSource($sources, $flag['commands'])
-            ) {
-                $flags[] = $flag['name'];
-            }
-        }
-        foreach ($sources as $source) {
-            array_push($flags, ...self::ENGINE_FLAGS[$source] ?? []);
-        }
-
-        return array_values(array_unique($flags));
-    }
-
-    /**
-     * @param array<string, mixed> $catalog
-     * @param string $command
-     *
-     * @return array<string>
-     */
-    private static function flagSources(array $catalog, string $command): array
-    {
-        $sources = [$command];
-        foreach (is_array($catalog['commands'] ?? null) ? $catalog['commands'] : [] as $entry) {
-            if (is_array($entry) && ($entry['name'] ?? null) === $command && is_string($entry['flags_of'] ?? null)) {
-                $sources[] = $entry['flags_of'];
-            }
-        }
-
-        return $sources;
-    }
-
-    /**
-     * @param array<string> $sources
-     * @param array<mixed> $commands
-     */
-    private static function hasFlagSource(array $sources, array $commands): bool
-    {
-        foreach ($sources as $source) {
-            if (in_array($source, $commands, true)) {
-                return true;
-            }
-        }
-
-        return false;
+        return CliCatalog::get()->flagsOf($command);
     }
 
     /**
@@ -425,6 +381,13 @@ HELP;
                     $includeRecords[] = $includeRecord;
                 }
             }
+        } catch (InputError $e) {
+            // C2-T-062, as carve-js: a run stopped by a failing file still summarizes the files before it.
+            if (($parsed['values']['llms'] ?? false) === true && $records !== []) {
+                fwrite($out, (new LintSummary())->ofRecords($records, count($files)) . "\n");
+            }
+
+            throw $e;
         } finally {
             if (is_resource($target)) {
                 fclose($target);
@@ -444,7 +407,7 @@ HELP;
         // C2-T-049: `fix` is `lint --fix`.
         $first = isset($args[0], self::COMMANDS[$args[0]]) ? $args[0] : 'render';
         $parsed = [
-            'command' => ['format' => 'fmt', 'fix' => 'lint'][$first] ?? $first,
+            'command' => $first === 'fix' ? 'lint' : $first,
             'files' => [],
             'values' => $first === 'fix' ? ['fix' => true] : [],
             'options' => [],
@@ -465,10 +428,6 @@ HELP;
             }
             $given[] = $arg;
             $i = self::option($args, $i, $parsed);
-        }
-        if ($parsed['values']['tree'] ?? false) {
-            self::assertFlagScope(['--tree'], $parsed['command']);
-            $parsed['command'] = 'ast';
         }
         self::assertFlagScope($given, $parsed['command']);
         self::extensionFlags($parsed);
@@ -516,7 +475,7 @@ HELP;
     private static function flagName(string $arg): array
     {
         if (!str_starts_with($arg, '--')) {
-            return [self::SHORT_FLAGS[$arg] ?? '', true];
+            return [CliCatalog::get()->longName($arg) ?? '', true];
         }
         $name = explode('=', substr($arg, 2), 2)[0];
 
@@ -1472,8 +1431,7 @@ HELP;
             self::writeFixedCounts($counts, $display, $err);
             $source = $fixed;
         }
-        $ignore = $parsed['values']['ignore'] ?? [];
-        $ignore = is_array($ignore) ? $ignore : [];
+        $ignore = (array)($parsed['values']['ignore'] ?? []);
         $entries = array_values(array_filter(
             Engine::lint($source, $lint),
             static fn (Diagnostic $d): bool => !in_array($d->file ?? $display, $ignore, true) && !in_array($display, $ignore, true),
@@ -1482,10 +1440,11 @@ HELP;
             $entries,
             static fn (Diagnostic $d): bool => ($parsed['values']['strict'] ?? false) || $d->severity !== Severity::Hint,
         ) !== [];
+        // C2-T-062: `--llms` keeps the record for the run summary and writes no lines.
         $report = self::report(
             [$display, $source, self::root($parsed, $file)],
             $entries,
-            (bool)($parsed['values']['json'] ?? false),
+            (bool)($parsed['values']['json'] ?? false) || (bool)($parsed['values']['llms'] ?? false),
             $fix && !($parsed['values']['write'] ?? false) ? $err : $out,
         );
 
@@ -1559,6 +1518,9 @@ HELP;
         }
         if ($fix && ($v['json'] ?? false) && !($v['write'] ?? false)) {
             throw new OptionError('--json with --fix requires --write');
+        }
+        if (($v['llms'] ?? false) && (($v['json'] ?? false) || $fix)) {
+            throw new OptionError('--llms cannot be combined with --json or --fix');
         }
         self::validateReportFormat($parsed);
         self::validateOutputCombination($parsed);

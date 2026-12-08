@@ -35,6 +35,7 @@ spec/data/cli.json -export-ignore
 spec/data/annotation-ranges.schema.json -export-ignore
 spec/data/ast-schema.json -export-ignore
 spec/data/layout-schema.json -export-ignore
+spec/data/lint-guidance.json -export-ignore
 spec/data/lint-model.json -export-ignore
 spec/data/lint-rules.json -export-ignore
 spec/data/node-slots.json -export-ignore
