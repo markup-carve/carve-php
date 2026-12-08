@@ -8,10 +8,12 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use FilesystemIterator;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
+use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Import\HeadingTargets;
 use MarkupCarve\Carve\Import\HubImporter;
 use RecursiveDirectoryIterator;
@@ -204,7 +206,7 @@ final class DirectoryImport
             if ($input === false) {
                 throw new RuntimeException("cannot read $path");
             }
-            $result = Engine::importDocument($input, ['from' => 'gfm']);
+            $result = Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Gfm));
             if (file_put_contents($target, $result->source) === false || !chmod($target, (0666 & ~umask()) & $mode)) {
                 throw new RuntimeException("cannot write $dest");
             }

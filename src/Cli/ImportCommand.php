@@ -159,7 +159,7 @@ final class ImportCommand
             return self::fail($err, 'import-tree-invalid', $display . ': ' . $e->getMessage(), 1);
         }
 
-        return self::finish($result, $options, $display, [$from, $html], $output, $report, $out, $err);
+        return self::finish($result, $options, $display, [$format, $html], $output, $report, $out, $err);
     }
 
     /**
@@ -244,7 +244,8 @@ final class ImportCommand
      * @param \MarkupCarve\Carve\Import\ImportResult $result
      * @param array<string, mixed> $options
      * @param string $display
-     * @param array{string, string} $input The format and the input, for the line and column of an entry with a range.
+     * @param array{\MarkupCarve\Carve\Generated\Option\ImportFormat, string} $input The format and the input, for the
+     *   line and column of an entry with a range.
      * @param string|null $output
      * @param string|null $report
      * @param resource $out
@@ -287,7 +288,7 @@ final class ImportCommand
     /**
      * @param \MarkupCarve\Carve\Import\ImportResult $result
      * @param string $display
-     * @param array{string, string} $input
+     * @param array{\MarkupCarve\Carve\Generated\Option\ImportFormat, string} $input
      * @param string|null $report
      * @param resource $err
      */
@@ -325,11 +326,11 @@ final class ImportCommand
      * entry it reports at an input line carries that line (carve#7238).
      *
      * @param \MarkupCarve\Carve\Diagnostics\Diagnostic $entry
-     * @param array{string, string} $input
+     * @param array{\MarkupCarve\Carve\Generated\Option\ImportFormat, string} $input
      */
     private static function placed(Diagnostic $entry, array $input): ?int
     {
-        $placed = $input[0] === 'html' || $input[0] === 'bbcode' || $entry->sourceLine !== null;
+        $placed = $input[0] === ImportFormat::Html || $input[0] === ImportFormat::Bbcode || $entry->sourceLine !== null;
 
         return $placed ? $entry->range?->startOffset : null;
     }
@@ -337,7 +338,7 @@ final class ImportCommand
     /**
      * @param \MarkupCarve\Carve\Import\ImportResult $result
      * @param string $display
-     * @param array{string, string} $input
+     * @param array{\MarkupCarve\Carve\Generated\Option\ImportFormat, string} $input
      * @param resource $err
      */
     private static function writeDiagnostics(ImportResult $result, string $display, array $input, $err): void
