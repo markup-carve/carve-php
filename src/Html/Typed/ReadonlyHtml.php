@@ -168,7 +168,9 @@ final class ReadonlyHtml
         $renderer = new TypedHtmlRenderer($opts);
         // A claim of the render writes plain text with the render's quotes, as the engine's claim pass does.
         $parse = new TypedParse($opts, claimQuotes: $opts->smartTypography ? $opts->quotes : null);
-        if (!$renderer->supports() || !$parse->takes($source) && !$parse->takesClaimed($source)) {
+        // A social resolver takes the engine path at its node, which would run the claim transforms again.
+        $resolves = $opts->resolveMention !== null || $opts->resolveTag !== null;
+        if (!$renderer->supports() || $resolves && $opts->extensions !== [] || !$parse->takes($source) && !$parse->takesClaimed($source)) {
             return null;
         }
         if (!$lossless && ($options === null || $options->isUnselected())) {
@@ -178,8 +180,8 @@ final class ReadonlyHtml
             }
         }
         // A host code block renderer reads the positions of the nodes it is handed. A reported loss names the range of
-        // its node; the host's include resolver is asked once, so its parse keeps positions from the start.
-        $positions = $opts->sourceLines || $opts->typedCodeBlockRenderer !== null || ($lossless && $opts->includeResolver !== null);
+        // its node, and a render with host callbacks parses once (carve-php#6860), so its parse keeps positions.
+        $positions = $opts->sourceLines || $opts->typedCodeBlockRenderer !== null || ($lossless && $this->callsHost($opts));
         try {
             [$parsed, $out] = $this->parsedAndRendered($parse, $renderer, $source, $positions, $lossless);
             if ($out !== null && $out->losses !== [] && $lossless && !$positions) {
@@ -289,6 +291,15 @@ final class ReadonlyHtml
         return ($node instanceof Link || $node instanceof Image) && $node->key !== null
             || $node instanceof Abbreviation || $node instanceof AbbreviationDef || $node instanceof Citation
             || $node instanceof CitationDefinition || $node instanceof Footnote || $node instanceof LinkReferenceDefinition;
+    }
+
+    /**
+     * Whether a parse or render calls host code, which a replay would call again.
+     */
+    private function callsHost(Options $opts): bool
+    {
+        return $opts->includeResolver !== null || $opts->extensions !== [] || $opts->codeBlockRenderer !== null
+            || $opts->resolveMention !== null || $opts->resolveTag !== null || $opts->rendered !== [];
     }
 
     private function options(?TypedOptions $options, ?PhpRender $host): Options
