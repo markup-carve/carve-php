@@ -15,10 +15,10 @@ use MarkupCarve\Carve\Generated\Option\Adapter;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\RenderMode;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Option\UrlPolicy as UrlPolicyOption;
 use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\Generated\Option\SoftBreak;
 use MarkupCarve\Carve\Generated\Option\StandardRenderer;
+use MarkupCarve\Carve\Generated\Option\UrlPolicy as UrlPolicyOption;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 

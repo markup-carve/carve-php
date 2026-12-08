@@ -13,6 +13,8 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Generated\Options;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -70,7 +72,7 @@ final class TypedClaimPositionsTest extends TestCase
 
             return new BlockExtension(children: [new Paragraph([new Text('b')])], name: $name, version: '1', fallback: []);
         };
-        $renderer = static fn (BlockExtension|InlineExtension $node, RenderHost $host): string => '<x/>';
+        $renderer = static fn (BlockExtension|InlineExtension $node, RenderHost $host): OutputNode => new Element('x');
 
         return [
             new ExtensionDefinition(

@@ -14,7 +14,7 @@ use MarkupCarve\Carve\Ast\Node;
 interface HostServices
 {
     /**
-     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $nodes
      */
     public function plainText(array $nodes): string;
 

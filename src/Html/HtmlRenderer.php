@@ -13,10 +13,10 @@ use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Extension\NodeRenderer;
 use MarkupCarve\Carve\Extension\Output\OutputWriter;
 use MarkupCarve\Carve\Extension\RenderHost;
-use MarkupCarve\Carve\Generated\Option\UrlPolicy as UrlPolicyOption;
 use MarkupCarve\Carve\Extension\TrustedRawRenderer;
 use MarkupCarve\Carve\Extension\TypedRenderHelpers;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Generated\Option\UrlPolicy as UrlPolicyOption;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -2217,8 +2217,13 @@ final class HtmlRenderer
      * C2-X-033: a registered renderer reads the readonly form of an extension node; each node it hands back to a helper
      * is the engine node it came from.
      */
-    private function renderExtension(NodeRenderer $renderer, Node $node, int $depth = 0, bool $captioned = false): string
-    {
+    private function renderExtension(
+        NodeRenderer $renderer,
+        Node $node,
+        int $depth = 0,
+        bool $captioned = false,
+        bool $block = false,
+    ): string {
         $map = new TypedNodeMap($this->sourceTexts(), encoder: $this->extensionEncoder ??= new TreeEncoder());
         $services = $this->services($map);
         $host = new RenderHost(
@@ -2232,11 +2237,12 @@ final class HtmlRenderer
             $captioned,
         );
         $output = $renderer->render($map->typed($node), $host);
-        $name = PlainText::str($node->f['name'] ?? '');
+        $svgImage = str_starts_with(PlainText::str($node->f['name'] ?? ''), 'carve.imgFence.');
+        $pad = $block ? $this->state->pad($depth) : '';
 
         // C2-X-084: the whole output is checked before any of it is written.
         return (new OutputWriter($this->o, $this->log, $services->content(...)))
-            ->write($output, $renderer instanceof TrustedRawRenderer, str_starts_with($name, 'carve.imgFence.'));
+            ->write($output, $renderer instanceof TrustedRawRenderer, $svgImage, pad: $pad);
     }
 
     private function services(TypedNodeMap $map): TypedRenderHelpers
@@ -2259,7 +2265,9 @@ final class HtmlRenderer
                 $attrs = $node->attrs();
                 $lang = $node->f['lang'] ?? null;
 
-                return $this->aw->pairs($attrs instanceof Attrs ? $attrs : null, is_string($lang) ? $lang : null, $style, $line, AttrWriter::dirOf($node));
+                $lang = is_string($lang) ? $lang : null;
+
+                return $this->aw->pairs($attrs instanceof Attrs ? $attrs : null, $lang, $style, $line, AttrWriter::dirOf($node));
             },
             fn (string $prefix, ?array $suffixes): string => $suffixes === null
                 ? $this->state->nextExtensionId($prefix)
@@ -2323,7 +2331,7 @@ final class HtmlRenderer
         return $this->container(
             '<figure' . $this->attrs($figure, $panel ? ['carve-figure-panel'] : []) . '>',
             '</figure>',
-            [$this->state->pad($depth + 1) . $html, $this->caption('figcaption', $caption, $depth + 1)],
+            [$html, $this->caption('figcaption', $caption, $depth + 1)],
             $depth,
         );
     }
@@ -2336,7 +2344,7 @@ final class HtmlRenderer
         }
         $html = $this->extensionHtml($node, $depth, false);
         if ($html !== null) {
-            return $this->state->pad($depth) . $html;
+            return $html;
         }
         $fallback = PlainText::nodes($node->f['fallback'] ?? []);
         // An attribute that the writer drops (an event handler) leaves no carrier behind.
@@ -2354,7 +2362,7 @@ final class HtmlRenderer
         if ($renderer !== null) {
             // C2-X-034: trusted host code; its HTML is written unchanged.
             try {
-                return $this->renderExtension($renderer, $node, $depth, $captioned);
+                return $this->renderExtension($renderer, $node, $depth, $captioned, true);
             } catch (Throwable $error) {
                 $this->log->rendererFailed($node, $error);
             }

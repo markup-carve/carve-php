@@ -12,6 +12,8 @@ use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClaimTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\NodeRenderer;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Generated\Option\Renderers;
 use MarkupCarve\Carve\Generated\Option\RenderMode;
@@ -96,12 +98,11 @@ final class CallbackInterfacesTest extends TestCase
             {
             }
 
-            public function render(Node $node, RenderHost $host): string
+            public function render(Node $node, RenderHost $host): OutputNode
             {
                 $fallback = $node instanceof InlineExtension ? $node->fallback ?? [] : [];
 
-                return '<' . $this->element . $host->attributes($node) . '>' . ($host->inlines)($fallback)
-                    . '</' . $this->element . '>';
+                return new Element($this->element, $host->attributes($node, block: true), [$host->inlines($fallback)]);
             }
         };
     }

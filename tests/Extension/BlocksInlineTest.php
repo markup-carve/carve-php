@@ -12,10 +12,13 @@ use MarkupCarve\Carve\Extension\Details;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ListTable;
 use MarkupCarve\Carve\Extension\Navigation;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Raw;
 use MarkupCarve\Carve\Extension\SemanticSpan;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Extension\Spoiler;
 use MarkupCarve\Carve\Extension\Transforms;
+use MarkupCarve\Carve\Extension\TrustedRawRenderer;
 use MarkupCarve\Carve\Extension\Wikilinks;
 use MarkupCarve\Carve\OptionError;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -452,7 +455,8 @@ final class BlocksInlineTest extends TestCase
     {
         $this->assertSame('<x>', Engine::render("::: details\nx\n:::\n", [
             'extensions' => [Details::bundle()],
-            'renderers' => ['carve.details' => static fn (): string => '<x>'],
+            // carve#7839 ruling B: a renderer returns structured output; raw HTML needs trustedRaw.
+            'renderers' => ['carve.details' => new TrustedRawRenderer(static fn (): OutputNode => new Raw('<x>'))],
         ]));
     }
 

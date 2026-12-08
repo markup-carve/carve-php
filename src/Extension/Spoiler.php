@@ -26,7 +26,9 @@ final class Spoiler
             '1',
             matcher: ['form' => 'inline', 'name' => 'spoiler'],
             transform: new ClosureTransform(self::transform(...)),
-            renderer: new ClosureRenderer(static fn (TypedNode $node, RenderHost $host): OutputNode => self::span($node, $host, ['spoiler'])),
+            renderer: new ClosureRenderer(
+                static fn (TypedNode $node, RenderHost $host): OutputNode => self::span($node, $host, ['spoiler']),
+            ),
             // Hiding means nothing offline, so static output is revealed.
             buildTimeRenderer: new ClosureRenderer(static fn (TypedNode $node, RenderHost $host): OutputNode => self::span(
                 $node,

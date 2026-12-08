@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Extension\Output;
 use Closure;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\AttrValuePolicy;
 use MarkupCarve\Carve\Html\AttrWriter;
@@ -35,8 +36,19 @@ final class OutputWriter
      * @var array<string, true>
      */
     private const VOID = [
-        'area' => true, 'base' => true, 'br' => true, 'col' => true, 'embed' => true, 'hr' => true, 'img' => true,
-        'input' => true, 'link' => true, 'meta' => true, 'source' => true, 'track' => true, 'wbr' => true,
+        'area' => true,
+        'base' => true,
+        'br' => true,
+        'col' => true,
+        'embed' => true,
+        'hr' => true,
+        'img' => true,
+        'input' => true,
+        'link' => true,
+        'meta' => true,
+        'source' => true,
+        'track' => true,
+        'wbr' => true,
     ];
 
     /**
@@ -45,10 +57,26 @@ final class OutputWriter
      * @var array<string, true>
      */
     private const REFUSED = [
-        'animate' => true, 'applet' => true, 'base' => true, 'embed' => true, 'frame' => true, 'frameset' => true,
-        'iframe' => true, 'link' => true, 'meta' => true, 'noembed' => true, 'noframes' => true, 'noscript' => true,
-        'object' => true, 'plaintext' => true, 'script' => true, 'set' => true, 'style' => true, 'template' => true,
-        'title' => true, 'xmp' => true,
+        'animate' => true,
+        'applet' => true,
+        'base' => true,
+        'embed' => true,
+        'frame' => true,
+        'frameset' => true,
+        'iframe' => true,
+        'link' => true,
+        'meta' => true,
+        'noembed' => true,
+        'noframes' => true,
+        'noscript' => true,
+        'object' => true,
+        'plaintext' => true,
+        'script' => true,
+        'set' => true,
+        'style' => true,
+        'template' => true,
+        'title' => true,
+        'xmp' => true,
     ];
 
     /**
@@ -57,10 +85,17 @@ final class OutputWriter
      * @var array<string, true>
      */
     private const URL_SINKS = [
-        'href' => true, 'xlink:href' => true, 'src' => true, 'action' => true, 'poster' => true, 'cite' => true,
+        'href' => true,
+        'xlink:href' => true,
+        'src' => true,
+        'action' => true,
+        'poster' => true,
+        'cite' => true,
     ];
 
     private readonly AttrValuePolicy $policy;
+
+    private ?Node $at = null;
 
     /**
      * @param \MarkupCarve\Carve\Options $o
@@ -83,16 +118,29 @@ final class OutputWriter
      * @param \MarkupCarve\Carve\Extension\Output\OutputNode $node
      * @param bool $trustedRaw C2-X-086: the renderer may return `raw` nodes.
      * @param bool $svgImage C2-X-059: the `src` of an `img` may hold the `data:` URL of the `imgFence` image.
-     *
-     * @throws \MarkupCarve\Carve\Extension\Output\InvalidOutput When the output fails the check of C2-X-084.
+     * @param \MarkupCarve\Carve\Ast\Node|null $at The extension node, which a loss of the output names.
+     * @param string $pad The indent of a block output; the core writes it itself when the output starts with blocks.
      *
      * @return string
      */
-    public function write(OutputNode $node, bool $trustedRaw = false, bool $svgImage = false): string
+    public function write(OutputNode $node, bool $trustedRaw = false, bool $svgImage = false, ?Node $at = null, string $pad = ''): string
     {
         $this->check($node, $trustedRaw, 1);
+        $this->at = $at;
 
-        return $this->html($node, $svgImage);
+        return ($pad === '' || self::startsWithBlocks($node) ? '' : $pad) . $this->html($node, $svgImage);
+    }
+
+    /**
+     * Whether the first thing the output writes is a block child list, whose first line the core indents.
+     */
+    private static function startsWithBlocks(OutputNode $node): bool
+    {
+        while ($node instanceof Fragment && $node->children !== []) {
+            $node = $node->children[0];
+        }
+
+        return $node instanceof Content && $node->block && $node->nodes !== [];
     }
 
     /**
@@ -136,7 +184,7 @@ final class OutputWriter
         }
         $seen = [];
         foreach ($element->attributes as $attribute) {
-            if (!$attribute instanceof Attribute || preg_match('/^[A-Za-z][A-Za-z0-9_.:-]*$/D', $attribute->name) !== 1) {
+            if (preg_match('/^[A-Za-z][A-Za-z0-9_.:-]*$/D', $attribute->name) !== 1) {
                 throw new InvalidOutput('an invalid attribute on ' . $name);
             }
             $key = strtolower($attribute->name);
@@ -245,9 +293,7 @@ final class OutputWriter
         $tokens = $list === null ? [$value] : preg_split($list ? '/[\s,]+/' : '/\s+/', $value, -1, PREG_SPLIT_NO_EMPTY);
         foreach ($tokens ?: [] as $token) {
             if (!UrlPolicy::passes($token, $this->o)) {
-                if ($this->log->tracking) {
-                    $this->log->loss('destination-denied', 'error');
-                }
+                $this->log->loss('destination-denied', 'error', at: $this->at);
 
                 return '';
             }

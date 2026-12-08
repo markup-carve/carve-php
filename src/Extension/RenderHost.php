@@ -45,32 +45,34 @@ final readonly class RenderHost
     /**
      * A block child list the core renders at `$depth` with all of its checks.
      *
-     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $nodes
      * @param int $depth
      *
      * @return \MarkupCarve\Carve\Extension\Output\Content
      */
     public function blocks(array $nodes, int $depth = 0): Content
     {
-        return new Content(array_values(array_filter($nodes, static fn (Node $node): bool => $node instanceof BlockContent)), true, $depth);
+        $blocks = array_filter($nodes, static fn (object $node): bool => $node instanceof BlockContent);
+
+        return new Content(array_values($blocks), true, $depth);
     }
 
     /**
      * An inline child list the core renders with all of its checks.
      *
-     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $nodes
      *
      * @return \MarkupCarve\Carve\Extension\Output\Content
      */
     public function inlines(array $nodes): Content
     {
-        return new Content(array_values(array_filter($nodes, static fn (Node $node): bool => $node instanceof InlineContent)), false);
+        return new Content(array_values(array_filter($nodes, static fn (object $node): bool => $node instanceof InlineContent)), false);
     }
 
     /**
      * The plain text of nodes as C2-H-143 reads it.
      *
-     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $nodes
      *
      * @return string
      */

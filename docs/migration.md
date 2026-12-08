@@ -375,7 +375,7 @@ and `parse()` throws `OptionError` for it.
 ### Extensions
 
 - Renderers and matcher transforms are typed by two interfaces: `NodeRenderer::render(Node $node, RenderHost $host):
-  string` and `ClaimTransform::transform(Claim $claim): ?Node`, both on readonly nodes. `ExtensionDefinition`,
+  OutputNode` and `ClaimTransform::transform(Claim $claim): ?Node`, both on readonly nodes. `ExtensionDefinition`,
   `withRenderer()`, `withBuildTimeRenderer()` and `Renderers` take an implementation or a closure of the same shape.
   A renderer or transform always receives readonly nodes: a closure that declares the 0.2.0 engine node fails as a
   renderer and is reported as `extension-renderer-failed`, and a transform must return a readonly node or null.
@@ -396,13 +396,51 @@ and `parse()` throws `OptionError` for it.
   inline content with each core inline extension lowered to its `ext-NAME` span, the form a readonly fallback holds
   (C2-X-022). The claimed nodes it keeps retain their source positions. A claim holds no engine node:
   `Claim::copyNode()`, `Claim::apply()` and the engine node of a claim are gone.
-- The `RenderHost` helpers (`blocks`, `inlines`, `plainText`) take the readonly nodes the callback received.
-  `RenderHost::attributes()` takes a readonly node and an optional element name; `RenderHost::attribute()` is new and
-  writes one escaped attribute value with the render's id prefix applied.
 - The renderer and transform methods of the standard extensions (`Tabs::render()`, `Citations::transform()`,
   `ImgFence::render()` and the like) are internal. Register the bundles instead: `Tabs::extensions()`,
   `Citations::bundle()`, `ImgFence::bundle()`.
 - `Options(extensions: ...)` takes bundles (`ExtensionProvider`) as well as single `ExtensionDefinition`s and names.
+
+### Extension renderers return structured output
+
+A renderer no longer returns an HTML string. It returns one output node of `Extension\Output` (carve#7839, C2-X-034,
+C2-X-083), which the host checks and writes. The host escapes, filters and maps ids, so a renderer passes raw values.
+
+| 0.2.0 | Typed API |
+|---|---|
+| `render(...): string` returning HTML | `render(...): OutputNode`: `Element`, `Text`, `Fragment`, `Content` or `Raw` |
+| `($host->blocks)($nodes, $depth)`, `($host->inlines)($nodes)` returning HTML | `$host->blocks($nodes, $depth)`, `$host->inlines($nodes)` returning a `Content` node |
+| `($host->plainText)($nodes)` | `$host->plainText($nodes)` |
+| `$host->attributes($node, $block = true, $bare, $element): string` | `$host->attributes($node, block: true, bare: false, style: null): array<Attribute>`; `block` defaults to false |
+| `($host->nextId)($prefix, $reserve)`, `($host->idTaken)($id)` | `$host->nextId($prefix, $writtenSuffixes)`: no id in use is the result followed by any suffix |
+| `RenderHost::escapeText()`, `escapeAttribute()`, `$host->attribute()` | removed: write `new Text($value)` and `new Attribute($name, $value)` |
+| `$host->label($key, $default)`, `$host->groupLabel` | `$host->labels[$key] ?? $default`; the tabs group label is `$host->labels['tabsGroup']` |
+| `$host->profile`, `$host->mode` as strings | `RenderProfile` and `RenderMode` enums |
+| `$host->isUrlAllowed($url)`, `$host->idPrefix`, `$host->stripAuthoredStyle` | removed: the host applies the URL policy, `idPrefix` and `stripAuthoredStyle` when it writes the output; `$host->urlPolicy` holds the policy |
+| `new RenderHost(...)` | built by the engine only |
+| HTML written unread | `Raw` nodes, only for `ExtensionDefinition(trustedRaw: true)` or `new TrustedRawRenderer($renderer)` (C2-X-086) |
+
+Output that fails the check (C2-X-084: a refused element such as `script` or `iframe`, a duplicate attribute, children
+on a void element, nesting deeper than 256, an untrusted `Raw`) writes the fallback and reports
+`extension-renderer-failed`, as a throwing renderer does. In an old-only region of `renderDiff()` the output writes no
+`id` or `name` and a trusted `Raw` node is written as text (C2-H-222).
+
+```php
+// 0.2.0
+$renderer = static fn (BlockExtension $node, RenderHost $host): string
+    => '<aside' . $host->attributes($node) . '>' . ($host->blocks)($node->children) . '</aside>';
+
+// typed API
+$renderer = static fn (BlockExtension $node, RenderHost $host): OutputNode => new Element(
+    'aside',
+    $host->attributes($node, block: true),
+    [$host->blocks($node->children)],
+);
+```
+
+Two attributes with one name fail the check, so a renderer that adds a generated attribute an author may also write
+merges it into the node first (`$node->withAttrs(...)`) and passes that node to `attributes()`. The standard
+renderers write the same HTML byte for byte.
 
 ### Removed
 

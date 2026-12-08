@@ -9,12 +9,33 @@ use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\Fragment;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Text;
+use MarkupCarve\Carve\Generated\Option\UrlPolicy as UrlPolicyOption;
+use MarkupCarve\Carve\Html\UrlPolicy;
 
 /**
  * Provisional. The standard `:wiki[Page#anchor|Display]` matcher (C2-X-057) with a link renderer.
  */
 final class Wikilinks
 {
+    /**
+     * C2-H-160: whether a destination passes the URL policy of the render.
+     */
+    private static function allowed(string $href, UrlPolicyOption $policy): bool
+    {
+        $scheme = UrlPolicy::schemeOf($href);
+        if ($scheme === null) {
+            return true;
+        }
+        $list = array_map(strtolower(...), $policy->allow ?? $policy->deny ?? []);
+
+        return $policy->allow !== null ? in_array($scheme, $list, true) : !in_array($scheme, $list, true);
+    }
+
     /**
      * @param (\Closure(string): string)|null $urlGenerator Maps a page name to a URL; the anchor is appended afterwards.
      *   Default: a lowercase hyphen slug.
@@ -27,17 +48,17 @@ final class Wikilinks
     {
         $generate = $urlGenerator ?? self::slug(...);
         $classes = array_values(array_filter(explode(' ', $cssClass), static fn (string $c): bool => $c !== ''));
-        $link = static function (Node $node, RenderHost $host) use ($generate, $classes, $newWindow): string {
+        $link = static function (Node $node, RenderHost $host) use ($generate, $classes, $newWindow): OutputNode {
             if (!$node instanceof InlineExtension) {
-                return '';
+                return new Fragment();
             }
             $fallback = $node->fallback ?? [];
-            $target = (new Props($node->props))->string('target') ?? ($host->plainText)($fallback);
+            $target = (new Props($node->props))->string('target') ?? $host->plainText($fallback);
             [$page, $anchor] = self::target($target);
             $href = $generate($page) . $anchor;
             // C2-X-057: the target becomes a link only through the URL policy (C2-H-159).
-            if ($page === '' && $anchor === '' || !$host->isUrlAllowed($href)) {
-                return ($host->inlines)($fallback);
+            if ($page === '' && $anchor === '' || !self::allowed($href, $host->urlPolicy)) {
+                return $host->inlines($fallback);
             }
             // The generated href and pairs replace authored ones, so `{rel=opener}` cannot undo `noopener`.
             $generated = [['data-wikilink', $page], ...($newWindow ? [['target', '_blank'], ['rel', 'noopener']] : [])];
@@ -54,8 +75,11 @@ final class Wikilinks
                 [$generated[0], ...array_values($kept), ...array_slice($generated, 1)],
             );
 
-            return '<a href="' . $host->attribute('href', $href) . '"' . AuthorAttrs::write($attrs, $host, element: 'a') . '>'
-                . RenderHost::escapeText(self::linkText($node, $host, $page, $anchor)) . '</a>';
+            return new Element(
+                'a',
+                [new Attribute('href', $href), ...$host->attributes($node->withAttrs($attrs))],
+                [new Text(self::linkText($node, $host, $page, $anchor))],
+            );
         };
         $definition = Standard::definitions('carve.wiki')[0] ?? null;
         assert($definition instanceof ExtensionDefinition);
@@ -81,7 +105,7 @@ final class Wikilinks
             return $page === '' ? $anchor : $page;
         }
 
-        return ($host->plainText)($node->fallback ?? []);
+        return $host->plainText($node->fallback ?? []);
     }
 
     /**

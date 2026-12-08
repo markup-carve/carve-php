@@ -77,6 +77,8 @@ final class OutputJson
     /**
      * @param array<mixed> $value
      * @param string $field
+     *
+     * @throws \MarkupCarve\Carve\Extension\Output\InvalidOutput
      */
     private static function string(array $value, string $field): string
     {
@@ -91,6 +93,8 @@ final class OutputJson
      * @param array<mixed> $value
      * @param string $field
      * @param bool $optional
+     *
+     * @throws \MarkupCarve\Carve\Extension\Output\InvalidOutput
      *
      * @return array<mixed>
      */

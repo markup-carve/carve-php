@@ -11,7 +11,7 @@ namespace MarkupCarve\Carve\Extension\Output;
 final readonly class Content implements OutputNode
 {
     /**
-     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent|\MarkupCarve\Carve\Ast\Node> $nodes
      * @param bool $block
      * @param int $depth The block indent in two-space units (C2-H-042) of blocks after the first line.
      */

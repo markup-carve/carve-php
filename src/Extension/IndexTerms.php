@@ -7,6 +7,9 @@ namespace MarkupCarve\Carve\Extension;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\View\IndexTransform;
 
 /**
@@ -72,13 +75,12 @@ final class IndexTerms
     /**
      * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function renderMarker(TypedNode $node, RenderHost $host): string
+    public static function renderMarker(TypedNode $node, RenderHost $host): OutputNode
     {
         $id = $node instanceof InlineExtension ? (new Props($node->props))->string('id') : null;
+        $class = new Attribute('class', 'index-term');
 
         // A marker the transform did not count, as in a note, has no id, so the index never points at it.
-        return $id !== null
-            ? '<span id="' . $host->attribute('id', $id) . '" class="index-term"></span>'
-            : '<span class="index-term"></span>';
+        return new Element('span', $id !== null ? [new Attribute('id', $id), $class] : [$class]);
     }
 }

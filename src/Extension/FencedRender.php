@@ -9,6 +9,10 @@ use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Raw;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -33,7 +37,8 @@ final class FencedRender
      * @param bool $wrapInFigure
      * @param string|null $figureClass Default `{cssClass}-figure`.
      * @param string|null $label Accessible name written with `role="img"`. Default the css class; `''` writes neither.
-     * @param (\Closure(string): string)|null $build Diagram source in, self-contained HTML out, for static mode.
+     * @param (\Closure(string): string)|null $build Diagram source in, self-contained HTML out, for static mode; written
+     *   unchanged (C2-X-086).
      *
      * @throws \InvalidArgumentException
      *
@@ -60,20 +65,21 @@ final class FencedRender
         $tag ??= $contentMode === 'json' ? 'div' : 'pre';
         $figureClass ??= $cssClass . '-figure';
         $label ??= $cssClass;
-        $figure = static fn (string $html, RenderHost $host): string => $wrapInFigure && !$host->captioned
-            ? '<figure class="' . RenderHost::escapeAttribute($figureClass) . '">' . $html . '</figure>' : $html;
-        $attributes = static fn (TypedNode $node, RenderHost $host): string => self::attributes($node, $host, $cssClass, $label);
-        $render = static function (TypedNode $node, RenderHost $host) use ($contentMode, $tag, $figure, $attributes): string {
+        $figure = static fn (Element $element, RenderHost $host): OutputNode => $wrapInFigure && !$host->captioned
+            ? new Element('figure', [new Attribute('class', $figureClass)], [$element]) : $element;
+        $attributes = static fn (TypedNode $node, RenderHost $host): array => self::attributes($node, $host, $cssClass, $label);
+        // C2-X-086: the code text escaped as `&` and `<` only, and the JSON script element, are raw output.
+        $render = static function (TypedNode $node, RenderHost $host) use ($contentMode, $tag, $figure, $attributes): OutputNode {
             $source = self::source($node);
             $body = $contentMode === 'json'
-                ? '<script type="application/json">' . str_replace('</', '<\/', $source) . '</script>'
+                ? '<script type="application/json">' . str_replace('</', '<\\/', $source) . '</script>'
                 : str_replace(['&', '<'], ['&amp;', '&lt;'], $source);
 
-            return $figure('<' . $tag . $attributes($node, $host) . '>' . $body . '</' . $tag . '>', $host);
+            return $figure(new Element($tag, $attributes($node, $host), [new Raw($body)]), $host);
         };
         // A `<div>` in static mode: the output is a rendered image, not source text.
-        $static = $build === null ? null : static fn (TypedNode $node, RenderHost $host): string => $figure(
-            '<div' . $attributes($node, $host) . '>' . $build(self::source($node)) . '</div>',
+        $static = $build === null ? null : static fn (TypedNode $node, RenderHost $host): OutputNode => $figure(
+            new Element('div', $attributes($node, $host), [new Raw($build(self::source($node)))]),
             $host,
         );
         $definitions = [];
@@ -85,6 +91,7 @@ final class FencedRender
                 transform: new ClosureTransform(self::transform(...)),
                 renderer: new ClosureRenderer($render),
                 buildTimeRenderer: $static === null ? null : new ClosureRenderer($static),
+                trustedRaw: true,
             );
         }
 
@@ -146,21 +153,23 @@ final class FencedRender
         return $node->withAttrs(new Attributes($attrs?->id, [$cssClass, ...$attrs->classes ?? []], $pairs === [] ? null : $pairs));
     }
 
-    private static function attributes(TypedNode $node, RenderHost $host, string $cssClass, string $label): string
+    /**
+     * @return array<\MarkupCarve\Carve\Extension\Output\Attribute>
+     */
+    private static function attributes(TypedNode $node, RenderHost $host, string $cssClass, string $label): array
     {
         if (!$node instanceof BlockExtension) {
-            return '';
+            return [];
         }
         $title = $node->source?->title;
         if ($title === null || AuthorAttrs::value($node->attrs, 'title') !== null) {
-            return $host->attributes(self::named($node, $cssClass, $label, false));
+            return $host->attributes(self::named($node, $cssClass, $label, false), true);
         }
 
-        // The source title is plain text. Place it through the host, then fill its escaped value without URL filtering.
-        return str_replace(
-            ' title=""',
-            ' title="' . RenderHost::escapeAttribute($title) . '"',
-            $host->attributes(self::named($node, $cssClass, $label, true)),
+        // The source title is plain text. Place it through the host, then fill its value without URL filtering.
+        return array_map(
+            static fn (Attribute $a): Attribute => $a->name === 'title' && $a->value === '' ? new Attribute('title', $title) : $a,
+            $host->attributes(self::named($node, $cssClass, $label, true), true),
         );
     }
 

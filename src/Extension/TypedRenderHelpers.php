@@ -57,7 +57,7 @@ final class TypedRenderHelpers implements HostServices
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $nodes
      */
     public function plainText(array $nodes): string
     {
@@ -74,7 +74,7 @@ final class TypedRenderHelpers implements HostServices
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $nodes
      *
      * @return array<\MarkupCarve\Carve\Node>
      */
@@ -82,7 +82,10 @@ final class TypedRenderHelpers implements HostServices
     {
         $out = [];
         foreach ($nodes as $node) {
-            $out[] = $this->map->engineNode($node);
+            // Every content node class is a readonly node too.
+            if ($node instanceof TypedNode) {
+                $out[] = $this->map->engineNode($node);
+            }
         }
 
         return $out;

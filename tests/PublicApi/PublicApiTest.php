@@ -15,6 +15,9 @@ use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Extension\Tabs;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
@@ -179,7 +182,7 @@ final class PublicApiTest extends TestCase
     public function testExtensionProviderRegistersAMediaEmbed(): void
     {
         $embed = self::embed();
-        $want = "<p>Watch:</p>\n<iframe src=\"https://youtu.be/abc\"></iframe>";
+        $want = "<p>Watch:</p>\n<video src=\"https://youtu.be/abc\"></video>";
         $this->assertSame($want, Carve::render(Opts::doc(self::EMBED), ...Opts::render(['extensions' => [$embed]])));
         $tree = Carve::parse(self::EMBED, Opts::of(['extensions' => [$embed]]));
         $this->assertSame($want, Carve::render(Opts::doc($tree), ...Opts::render(['extensions' => [$embed]])));
@@ -203,7 +206,7 @@ final class PublicApiTest extends TestCase
         $this->assertIsArray($tree);
         $tree['extensions'][0]['required'] = true;
         $json = (string)json_encode($tree);
-        $want = "<p>Watch:</p>\n<iframe src=\"https://youtu.be/abc\"></iframe>";
+        $want = "<p>Watch:</p>\n<video src=\"https://youtu.be/abc\"></video>";
         $this->assertSame(
             $want,
             Carve::render(Carve::decodeTree($json, ...Opts::tree(['extensions' => [$embed]])), ...Opts::render(['extensions' => [$embed]])),
@@ -354,11 +357,12 @@ final class PublicApiTest extends TestCase
                             slots: new NodeSlots(['caption' => []]),
                             fallback: [$claim->typedNode()],
                         ),
-                        renderer: static function (BlockExtension $node, RenderHost $host): string {
+                        renderer: static function (BlockExtension $node, RenderHost $host): OutputNode {
                             $props = json_decode($node->props->json ?? '{}', true);
                             $url = is_array($props) && is_string($props['url'] ?? null) ? $props['url'] : '';
 
-                            return '<iframe src="' . RenderHost::escapeAttribute($url) . '"></iframe>';
+                            // C2-X-084 refuses `iframe`: the embed is a `video` element.
+                            return new Element('video', [new Attribute('src', $url)]);
                         },
                     ),
                 ];

@@ -25,7 +25,7 @@ final class TitleInlines
         while ($nodes !== [] && self::blank($nodes[0])) {
             array_shift($nodes);
         }
-        while ($nodes !== [] && self::blank($nodes[count($nodes) - 1])) {
+        while ($nodes !== [] && self::blank(end($nodes))) {
             array_pop($nodes);
         }
         if ($nodes === []) {

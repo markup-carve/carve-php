@@ -10,6 +10,9 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Text;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Generated\Options;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -72,7 +75,7 @@ final class TypedClaimHeadingIdTest extends TestCase
 
                 return new InlineExtension(children: [], name: 'shop.product', version: '1', fallback: $claim->fallbackInlines());
             },
-            renderer: static fn (InlineExtension $node, RenderHost $host): string => '<i>i</i>',
+            renderer: static fn (InlineExtension $node, RenderHost $host): OutputNode => new Element('i', [], [new Text('i')]),
         );
     }
 }

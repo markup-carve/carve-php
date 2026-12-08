@@ -10,6 +10,10 @@ use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Text;
 use ReflectionFunction;
 use ReflectionNamedType;
 use ReflectionParameter;
@@ -343,11 +347,10 @@ enum Name: string
                     )),
                 ) : null;
             }),
-            renderer: new ClosureRenderer(static function (TypedNode $node, RenderHost $host) use ($class): string {
+            renderer: new ClosureRenderer(static function (TypedNode $node, RenderHost $host) use ($class): OutputNode {
                 $body = $node instanceof BlockExtension ? (new Props($node->props))->string('body') : null;
 
-                return '<pre class="' . RenderHost::escapeAttribute($class) . '">'
-                    . RenderHost::escapeText($body ?? '') . '</pre>';
+                return new Element('pre', [new Attribute('class', $class)], [new Text($body ?? '')]);
             }),
         );
     }

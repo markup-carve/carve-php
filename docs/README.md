@@ -398,11 +398,11 @@ assert($grid[0]->cells[0] === $grid[0]->cells[1] && $grid[1]->cells[2] === $grid
 assert(Carve::safeCodeFence("```\ncode\n```\n") === '````');
 ```
 
-## Extensions (provisional)
+## Extensions
 
-The extension host follows `extensions.md` of the specification and may change in 0.2.x. An extension is an
-`ExtensionDefinition`: a qualified name, a version, its slots, a matcher (`div`, `fence` or `inline`) with a transform
-that turns the claimed core node into an extension node, and an optional renderer, which is trusted host code. A
+The extension host follows `extensions.md` of the specification and is frozen as of 0.2.1. An extension is an
+`ExtensionDefinition`: a qualified name, a version, its slots, a matcher (`div`, `fence`, `inline` or `leaf`) with a
+transform that turns the claimed core node into an extension node, and an optional renderer, which is host code. A
 package ships its definitions through `ExtensionProvider` and the host passes it in the `extensions` option. The
 same option goes to `parse`, `render`, `lint`, `format`, `write` and `decodeTree`.
 
@@ -411,6 +411,10 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Text;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
@@ -433,24 +437,41 @@ $embed = new class implements ExtensionProvider {
                 slots: new NodeSlots(['caption' => []]),
                 fallback: [$claim->typedNode()],
             ),
-            renderer: static fn (BlockExtension $node, RenderHost $host): string
-                => '<iframe src="' . RenderHost::escapeAttribute((string)(json_decode($node->props->json ?? '{}', true)['url'] ?? '')) . '"></iframe>',
+            renderer: static fn (BlockExtension $node, RenderHost $host): OutputNode => new Element(
+                'a',
+                [new Attribute('class', 'embed'), new Attribute('href', (string)(json_decode($node->props->json ?? '{}', true)['url'] ?? ''))],
+                [new Text('Watch the video')],
+            ),
         )];
     }
 };
 $source = "```embed\nhttps://example.com/v/1\n```\n";
 $options = new Options(extensions: [$embed]);
-assert(Carve::render($source, $options) === '<iframe src="https://example.com/v/1"></iframe>');
+assert(Carve::render($source, $options) === '<a class="embed" href="https://example.com/v/1">Watch the video</a>');
 assert(Carve::format($source, $options) === $source);
 ```
 
 The transform and the renderers may also be objects: a transform implements `ClaimTransform`
-(`transform(Claim $claim): ?Node`) and a renderer `NodeRenderer` (`render(Node $node, RenderHost $host): string`), the
-same contracts the closures above follow. Both work on readonly nodes only; a transform returns null to leave the
+(`transform(Claim $claim): ?Node`) and a renderer `NodeRenderer` (`render(Node $node, RenderHost $host): OutputNode`),
+the same contracts the closures above follow. Both work on readonly nodes only; a transform returns null to leave the
 core node in place.
 
-A renderer receives a `RenderHost`: child lists, plain text, escaping, `attributes()` for the authored attributes
-of a node, collision-free generated ids, the `labels`, the `profile` and the render `mode` (C2-X-033). In
+A renderer returns structured output, never HTML (C2-X-034, C2-X-083). The classes are in `Extension\Output`:
+`Element` (a name, a list of `Attribute` pairs whose value is a string or `true`, and children), `Text`, `Fragment`,
+`Content` (tree nodes the core renders) and `Raw`. The host checks the whole output before it writes any of it
+(C2-X-084): an invalid element or attribute name, a duplicate attribute, children on a void element, a refused element
+such as `script`, `style` or `iframe`, nesting deeper than 256, or a `Raw` node from a renderer not registered with
+`trustedRaw` makes the renderer fail, and the fallback is written with `extension-renderer-failed`. The host then
+escapes every text and value, drops event handler attributes, applies the URL policy to `href`, `src` and the other
+URL attributes, tests `style`, and maps `id`, id references and `name` under `idPrefix` (C2-X-085), so a renderer
+writes unprefixed ids. `Raw` HTML is written unchanged only for a definition built with `trustedRaw: true` or a
+renderer wrapped in `TrustedRawRenderer` (C2-X-086).
+
+A renderer receives a `RenderHost` with exactly the members of C2-X-033: `blocks($nodes, $depth)` and `inlines($nodes)`
+return a `Content` node, `plainText($nodes)` the plain text, `attributes($node, block: true)` the filtered authored
+attributes of a node as `Attribute` pairs, `nextId($prefix, $writtenSuffixes)` a collision-free generated id, and the
+values `labels`, `profile`, `urlPolicy`, `mode`, `sourceLines`, `blockDepth` and `captioned`. The engine builds the
+host; a host never constructs one. In
 `mode: static` the engine uses the definition's `buildTimeRenderer`, and writes the fallback when there is none
 (C2-X-052). Document transforms (C2-X-053) run in order on a copy of the resolved tree: those of the registered
 definitions (`documentTransform`) in every render, then the `DocumentTransform` objects passed to
@@ -459,7 +480,7 @@ Document`) or is a closure of that shape; it returns the view it got, or a `with
 
 ### Standard extensions
 
-The provisional standard extensions are bundles (`Extension\Bundle`, an `ExtensionProvider`) of definitions with
+The standard extensions are bundles (`Extension\Bundle`, an `ExtensionProvider`) of definitions with
 their renderers, and of document transforms where the extension needs one. Pass a bundle in `extensions` and its
 `transforms()` to `renderWithDocumentTransforms()`; `Bundle::merge()` combines several. The catalog is in
 [extensions.md](extensions.md).

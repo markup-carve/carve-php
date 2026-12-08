@@ -38,8 +38,8 @@ final class Details
      *
      * @param string $name
      * @param string $source
-     * @param \Closure(\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Extension\RenderHost): \MarkupCarve\Carve\Extension\Output\OutputNode $render
-     * @param \Closure(\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Extension\RenderHost): \MarkupCarve\Carve\Extension\Output\OutputNode $static
+     * @param \Closure $render `(Ast\Node, RenderHost): Output\OutputNode`.
+     * @param \Closure $static `(Ast\Node, RenderHost): Output\OutputNode`, the build-time renderer.
      *
      * @return \MarkupCarve\Carve\Extension\ExtensionDefinition
      */

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
@@ -16,6 +15,11 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Block\TableBuilder;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\Fragment;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Text as TextOut;
 
 /**
  * Provisional. `::: list-table` (`carve.listTable`): a list of rows, each a list of cells, as a table; `^` and `<`
@@ -106,11 +110,18 @@ final class ListTable
         return $list;
     }
 
-    private static function label(?JsonValue $props): string
+    /**
+     * @return array<\MarkupCarve\Carve\Extension\Output\OutputNode>
+     */
+    private static function label(?JsonValue $props, string $pad): array
     {
         $label = (new Props($props))->string('label') ?? '';
 
-        return $label === '' ? '' : '<p class="div-label">' . RenderHost::escapeText($label) . "</p>\n";
+        if ($label === '') {
+            return [];
+        }
+
+        return [new Element('p', [new Attribute('class', 'div-label')], [new TextOut($label)]), new TextOut("\n" . $pad)];
     }
 
     private static function headerCount(?Attributes $attrs, string $key): int
@@ -142,14 +153,14 @@ final class ListTable
     /**
      * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function render(TypedNode $node, RenderHost $host): string
+    public static function render(TypedNode $node, RenderHost $host): OutputNode
     {
         if (!$node instanceof BlockExtension) {
-            return '';
+            return new Fragment();
         }
         [$rows, $rowHeads] = self::extract($node->slots?->items['rows'][0] ?? null);
         if ($rows === []) {
-            return ($host->blocks)($node->fallback);
+            return $host->blocks($node->fallback);
         }
         $attrs = $node->attrs;
         $count = count($rows);
@@ -160,13 +171,14 @@ final class ListTable
         $bodyEnd = $count - $foot;
         $boundaries = self::bodyBoundaries($rowHeads, $head, $bodyEnd);
         self::resolveSpans($rows, self::groupIds($count, $head, $foot, $boundaries));
-        $label = self::label($node->props);
+        // The whole table sits at the depth of the node: every line after the first takes its indent.
+        $pad = str_repeat('  ', $host->blockDepth);
         $title = $node->slots?->items['caption'] ?? [];
-        $caption = $title === [] ? '' : '  <caption>' . ($host->inlines)($title) . "</caption>\n";
-        $consumed = ['header-rows', 'header-cols', 'footer-rows', 'aligns', 'valigns', 'widths'];
-        if ($host->sourceLines) {
-            $consumed[] = 'data-source-line';
+        $children = [new TextOut("\n" . $pad)];
+        if ($title !== []) {
+            array_push($children, new TextOut('  '), new Element('caption', [], [$host->inlines($title)]), new TextOut("\n" . $pad));
         }
+        $consumed = ['header-rows', 'header-cols', 'footer-rows', 'aligns', 'valigns', 'widths'];
         $table = new ListTableData(
             $rows,
             $rowHeads,
@@ -177,16 +189,15 @@ final class ListTable
             self::entries($attrs, 'aligns'),
             self::entries($attrs, 'valigns'),
         );
-        $bodies = '';
+        array_push($children, ...self::columns($attrs, $pad), ...self::group($table, 0, $head, 'thead', $host, $pad));
         $last = count($boundaries) - 1;
         for ($i = 0; $i < $last; $i++) {
-            $bodies .= self::group($table, $boundaries[$i], $boundaries[$i + 1], 'tbody', $host);
+            array_push($children, ...self::group($table, $boundaries[$i], $boundaries[$i + 1], 'tbody', $host, $pad));
         }
-        $html = $label . '<table' . AuthorAttrs::write($attrs, $host, $consumed) . $host->attributes($node, true, true) . ">\n"
-            . $caption . self::columns($attrs) . self::group($table, 0, $head, 'thead', $host) . $bodies
-            . self::group($table, $bodyEnd, $count, 'tfoot', $host) . '</table>';
+        array_push($children, ...self::group($table, $bodyEnd, $count, 'tfoot', $host, $pad));
+        $element = new Element('table', $host->attributes($node->withAttrs(AuthorAttrs::without($attrs, $consumed)), true), $children);
 
-        return $host->blockDepth === 0 ? $html : str_replace("\n", "\n" . str_repeat('  ', $host->blockDepth), $html);
+        return new Fragment([...self::label($node->props, $pad), $element]);
     }
 
     /**
@@ -319,93 +330,89 @@ final class ListTable
         return $cell;
     }
 
-    private static function group(ListTableData $table, int $start, int $end, string $name, RenderHost $host): string
+    /**
+     * @return array<\MarkupCarve\Carve\Extension\Output\OutputNode>
+     */
+    private static function group(ListTableData $table, int $start, int $end, string $name, RenderHost $host, string $pad): array
     {
         if ($start >= $end) {
-            return '';
+            return [];
         }
         $rows = [];
         for ($row = $start; $row < $end; $row++) {
-            $rows[] = self::row($table, $row, $host);
+            if ($rows !== []) {
+                $rows[] = new TextOut("\n" . $pad);
+            }
+            $rows[] = new TextOut('    ');
+            $rows[] = self::row($table, $row, $host, $pad);
         }
+        $rows[] = new TextOut("\n" . $pad . '  ');
         $annotation = $host->attributes($table->rows[$start][0]->item, true, true);
 
-        return '  <' . $name . $annotation . ">\n" . implode("\n", $rows) . "\n  </" . $name . ">\n";
+        return [new TextOut('  '), new Element($name, $annotation, [new TextOut("\n" . $pad), ...$rows]), new TextOut("\n" . $pad)];
     }
 
-    private static function row(ListTableData $table, int $row, RenderHost $host): string
+    private static function row(ListTableData $table, int $row, RenderHost $host, string $pad): Element
     {
         $cells = $table->rows[$row];
-        $content = '';
+        $content = [];
         foreach ($cells as $col => $cell) {
-            $content .= self::cell($table, $cell, $col, $row, $host);
+            $written = self::cell($table, $cell, $col, $row, $host, $pad);
+            if ($written !== null) {
+                $content[] = $written;
+            }
         }
-        $content .= str_repeat('<td></td>', max(0, $table->width - count($cells)));
+        for ($i = count($cells); $i < $table->width; $i++) {
+            $content[] = new Element('td');
+        }
 
-        return '    <tr' . $host->attributes($cells[0]->item, true, true) . '>' . $content . '</tr>';
+        return new Element('tr', $host->attributes($cells[0]->item, true, true), $content);
     }
 
-    private static function cell(ListTableData $table, ListTableCell $cell, int $col, int $row, RenderHost $host): string
+    private static function cell(ListTableData $table, ListTableCell $cell, int $col, int $row, RenderHost $host, string $pad): ?Element
     {
         if ($cell->skip) {
-            return '';
+            return null;
         }
         $attrs = $cell->item->attrs;
         $rowHead = $table->rowHeads[$row] ?? false;
         $heading = $row < $table->head || $rowHead || $col < $table->headCols || AuthorAttrs::value($attrs, 'header') !== null;
-        $tag = $heading ? 'th' : 'td';
-        $scope = $heading ? ' scope="' . ($row < $table->head || $rowHead ? 'col' : 'row') . '"' : '';
-        $spans = ($cell->rowspan > 1 ? ' rowspan="' . $cell->rowspan . '"' : '')
-            . ($cell->colspan > 1 ? ' colspan="' . $cell->colspan . '"' : '');
-        $style = self::style($cell, $col, $table);
-        $written = self::cellAttributes($attrs, $style, $host);
-
-        return '<' . $tag . $scope . $spans . $written . '>'
-            . self::content($cell->item, $host) . '</' . $tag . '>';
-    }
-
-    private static function cellAttributes(?Attributes $attrs, string $style, RenderHost $host): string
-    {
-        $generated = '';
-        if ($style !== '') {
-            if ($host->stripAuthoredStyle) {
-                $generated = ' style="' . RenderHost::escapeAttribute($style) . '"';
-            } else {
-                $authored = AuthorAttrs::value($attrs, 'style');
-                $authored = $authored === null ? '' : trim($authored);
-                $attrs = self::withStyle($attrs, ($authored === '' ? '' : rtrim($authored, ';') . '; ') . $style);
-            }
+        $generated = $heading ? [new Attribute('scope', $row < $table->head || $rowHead ? 'col' : 'row')] : [];
+        if ($cell->rowspan > 1) {
+            $generated[] = new Attribute('rowspan', (string)$cell->rowspan);
         }
+        if ($cell->colspan > 1) {
+            $generated[] = new Attribute('colspan', (string)$cell->colspan);
+        }
+        $style = self::style($cell, $col, $table);
+        $kept = AuthorAttrs::without($attrs, ['rowspan', 'colspan', 'scope', 'header', 'header-row', 'align', 'valign']);
+        $written = $host->attributes($cell->item->withAttrs($kept), style: $style === '' ? null : $style);
 
-        return $generated . AuthorAttrs::write($attrs, $host, ['rowspan', 'colspan', 'scope', 'header', 'header-row', 'align', 'valign']);
+        return new Element($heading ? 'th' : 'td', [...$generated, ...$written], self::content($cell->item, $host, $pad));
     }
 
     /**
-     * The attributes with `style` set in place of the first authored one, or added.
+     * The content of a cell: the inlines of a lone paragraph, else each block on its own line.
+     *
+     * @return array<\MarkupCarve\Carve\Extension\Output\OutputNode>
      */
-    private static function withStyle(?Attributes $attrs, string $style): Attributes
-    {
-        $pairs = $attrs->keyValues ?? [];
-        foreach ($pairs as $at => [$key]) {
-            if (strtolower($key) === 'style') {
-                $pairs[$at][1] = $style;
-
-                return new Attributes($attrs?->id, $attrs?->classes, $pairs);
-            }
-        }
-
-        return new Attributes($attrs?->id, $attrs?->classes, [...$pairs, ['style', $style]]);
-    }
-
-    private static function content(ListItem $item, RenderHost $host): string
+    private static function content(ListItem $item, RenderHost $host, string $pad): array
     {
         $blocks = $item->children;
         $first = $blocks[0] ?? null;
         if (count($blocks) === 1 && $first instanceof Paragraph) {
-            return ($host->inlines)($first->children);
+            return [$host->inlines($first->children)];
+        }
+        $out = [];
+        foreach ($blocks as $at => $block) {
+            // The first block follows the start tag; a later one starts a line at the depth of the table.
+            if ($at > 0) {
+                $out[] = new TextOut("\n");
+            }
+            $out[] = $host->blocks([$block], $at > 0 && $pad !== '' ? $host->blockDepth : 0);
         }
 
-        return implode("\n", array_map(static fn (BlockContent $block): string => ($host->blocks)([$block]), $blocks));
+        return $out;
     }
 
     /**
@@ -446,18 +453,22 @@ final class ListTable
             . ($v === null ? '' : 'vertical-align: ' . $v . ';');
     }
 
-    private static function columns(?Attributes $attrs): string
+    /**
+     * @return array<\MarkupCarve\Carve\Extension\Output\OutputNode>
+     */
+    private static function columns(?Attributes $attrs, string $pad): array
     {
         $value = AuthorAttrs::value($attrs, 'widths');
         if (!TableBuilder::validList($value, true)) {
-            return '';
+            return [];
         }
-        $values = explode(',', (string)$value);
-        $columns = array_map(
-            static fn (string $w): string => '    <col style="width: ' . RenderHost::escapeAttribute(trim($w)) . '%;">',
-            $values,
-        );
+        $columns = [];
+        foreach (explode(',', (string)$value) as $w) {
+            $columns[] = new TextOut("\n" . $pad . '    ');
+            $columns[] = new Element('col', [new Attribute('style', 'width: ' . trim($w) . '%;')]);
+        }
+        $columns[] = new TextOut("\n" . $pad . '  ');
 
-        return "  <colgroup>\n" . implode("\n", $columns) . "\n  </colgroup>\n";
+        return [new TextOut('  '), new Element('colgroup', [], $columns), new TextOut("\n" . $pad)];
     }
 }

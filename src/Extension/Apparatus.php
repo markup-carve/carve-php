@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 
@@ -253,7 +254,7 @@ final class Apparatus
      * The schema of a directive claim.
      *
      * @param string $name
-     * @param \Closure(\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Extension\RenderHost): string $render
+     * @param \Closure $render `(Ast\Node, RenderHost): Output\OutputNode`, one renderer for both channels.
      *
      * @return \MarkupCarve\Carve\Extension\ExtensionDefinition
      */
@@ -267,11 +268,11 @@ final class Apparatus
     /**
      * One renderer for both channels: the transform built core content, so static output is the same (C2-X-052).
      */
-    public static function body(TypedNode $node, RenderHost $host): string
+    public static function body(TypedNode $node, RenderHost $host): OutputNode
     {
         $slots = $node instanceof BlockExtension || $node instanceof InlineExtension ? $node->slots?->items : null;
 
-        return ($host->blocks)($slots['body'] ?? []);
+        return $host->blocks($slots['body'] ?? []);
     }
 
     /**
@@ -281,22 +282,16 @@ final class Apparatus
      * @param \MarkupCarve\Carve\Extension\RenderHost $host
      * @param string $base
      * @param \Closure(string): bool $drop
-     * @param string|null $element
      *
-     * @return string
+     * @return array<\MarkupCarve\Carve\Extension\Output\Attribute>
      */
-    public static function inlineAttributes(
-        InlineExtension $node,
-        RenderHost $host,
-        string $base,
-        Closure $drop,
-        ?string $element = null,
-    ): string {
+    public static function inlineAttributes(InlineExtension $node, RenderHost $host, string $base, Closure $drop): array
+    {
         $attrs = $node->attrs;
         $pairs = array_values(array_filter($attrs->keyValues ?? [], static fn (array $pair): bool => !$drop($pair[0])));
         $written = new Attributes($attrs?->id, [$base, ...$attrs->classes ?? []], $pairs === [] ? null : $pairs);
 
-        return $host->attributes($node->withAttrs($written), false, false, $element);
+        return $host->attributes($node->withAttrs($written));
     }
 
     /**

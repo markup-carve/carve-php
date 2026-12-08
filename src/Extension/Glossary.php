@@ -7,6 +7,10 @@ namespace MarkupCarve\Carve\Extension;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\Fragment;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\View\GlossaryTransform;
 
 /**
@@ -63,12 +67,12 @@ final class Glossary
     /**
      * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function renderTerm(TypedNode $node, RenderHost $host): string
+    public static function renderTerm(TypedNode $node, RenderHost $host): OutputNode
     {
         if (!$node instanceof InlineExtension) {
-            return '';
+            return new Fragment();
         }
-        $text = ($host->inlines)($node->slots->items['text'] ?? []);
+        $text = $host->inlines($node->slots->items['text'] ?? []);
         $href = (new Props($node->props))->string('href');
         // The glossary target wins over an authored `href`, so the link has one.
         if ($href !== null) {
@@ -77,12 +81,11 @@ final class Glossary
                 $host,
                 'term',
                 static fn (string $key): bool => strtolower($key) === 'href',
-                'a',
             );
 
-            return '<a href="' . $host->attribute('href', $href) . '"' . $attrs . '>' . $text . '</a>';
+            return new Element('a', [new Attribute('href', $href), ...$attrs], [$text]);
         }
 
-        return '<span' . Apparatus::inlineAttributes($node, $host, 'term', static fn (): bool => false) . '>' . $text . '</span>';
+        return new Element('span', Apparatus::inlineAttributes($node, $host, 'term', static fn (): bool => false), [$text]);
     }
 }

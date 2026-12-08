@@ -25,7 +25,6 @@ use MarkupCarve\Carve\Generated\Option\UrlPolicy as UrlPolicyOption;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Html\RenderLog;
-use MarkupCarve\Carve\Html\UrlPolicy;
 use Throwable;
 
 /**
@@ -112,7 +111,7 @@ final class TypedExtensionRenderer implements HostServices
         } else {
             $html = $this->rendered($node, $depth);
             if ($html !== null) {
-                return $this->r->pad($depth) . $html;
+                return $html;
             }
         }
         $fallback = $node->fallback;
@@ -153,7 +152,7 @@ final class TypedExtensionRenderer implements HostServices
         return $this->r->container(
             $open,
             '</figure>',
-            [$this->r->pad($depth + 1) . $html, $this->figures->caption('figcaption', $caption, $depth + 1)],
+            [$html, $this->figures->caption('figcaption', $caption, $depth + 1)],
             $depth,
         );
     }
@@ -200,7 +199,13 @@ final class TypedExtensionRenderer implements HostServices
             $output = $renderer->render($node, $this->host($depth, $captioned));
 
             return ($this->writer ??= new OutputWriter($this->r->o, $this->log, $this->content(...)))
-                ->write($output, $renderer instanceof TrustedRawRenderer, str_starts_with($node->name, 'carve.imgFence.'));
+                ->write(
+                    $output,
+                    $renderer instanceof TrustedRawRenderer,
+                    str_starts_with($node->name, 'carve.imgFence.'),
+                    $node,
+                    $node instanceof BlockExtension ? $this->r->pad($depth) : '',
+                );
         } catch (UnsupportedNode $refused) {
             throw $refused;
         } catch (Throwable $error) {

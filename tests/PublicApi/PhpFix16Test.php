@@ -11,6 +11,9 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Text;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Node;
@@ -118,7 +121,7 @@ final class PhpFix16Test extends TestCase
                     fallback: $core instanceof InlineExtension ? $core->children : [],
                 );
             },
-            renderer: static fn (InlineExtension $node, RenderHost $host): string => '<b>handled</b>',
+            renderer: static fn (InlineExtension $node, RenderHost $host): OutputNode => new Element('b', [], [new Text('handled')]),
         );
     }
 }

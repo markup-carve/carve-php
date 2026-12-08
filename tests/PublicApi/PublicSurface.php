@@ -19,7 +19,7 @@ use ReflectionUnionType;
 final class PublicSurface
 {
     /**
-     * @var array<string, string> Class to its role; `provisional` marks the extension host (extensions.md).
+     * @var array<string, string> Class to its role; `extension` marks the extension host (extensions.md), frozen as of 0.2.1.
      */
     public const CLASSES = [
         'MarkupCarve\Carve\Carve' => 'entry',
@@ -310,38 +310,51 @@ final class PublicSurface
         'MarkupCarve\Carve\ProseMirror\ProseMirrorTree' => 'editor',
         'MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer' => 'editor',
         'MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve' => 'editor',
-        'MarkupCarve\Carve\Extension\ExtensionProvider' => 'provisional',
-        'MarkupCarve\Carve\Extension\ExtensionDefinition' => 'provisional',
-        'MarkupCarve\Carve\Extension\Claim' => 'provisional',
-        'MarkupCarve\Carve\Extension\ClaimTransform' => 'provisional',
-        'MarkupCarve\Carve\Extension\NodeExporter' => 'provisional',
-        'MarkupCarve\Carve\Extension\NodeRenderer' => 'provisional',
-        'MarkupCarve\Carve\Extension\RenderHost' => 'provisional',
-        'MarkupCarve\Carve\Extension\Tabs' => 'provisional',
-        'MarkupCarve\Carve\Extension\DocumentTransform' => 'provisional',
-        'MarkupCarve\Carve\Extension\ViewTransform' => 'provisional',
-        'MarkupCarve\Carve\Extension\Bundle' => 'provisional',
-        'MarkupCarve\Carve\Extension\FencedRender' => 'provisional',
-        'MarkupCarve\Carve\Extension\MathBlock' => 'provisional',
-        'MarkupCarve\Carve\Extension\CodeGroup' => 'provisional',
-        'MarkupCarve\Carve\Extension\CodeCallouts' => 'provisional',
-        'MarkupCarve\Carve\Extension\Details' => 'provisional',
-        'MarkupCarve\Carve\Extension\Spoiler' => 'provisional',
-        'MarkupCarve\Carve\Extension\ListTable' => 'provisional',
-        'MarkupCarve\Carve\Extension\ColorSwatch' => 'provisional',
-        'MarkupCarve\Carve\Extension\SemanticSpan' => 'provisional',
-        'MarkupCarve\Carve\Extension\Wikilinks' => 'provisional',
-        'MarkupCarve\Carve\Extension\SmartQuotes' => 'provisional',
-        'MarkupCarve\Carve\Extension\Transforms' => 'provisional',
-        'MarkupCarve\Carve\Extension\Glossary' => 'provisional',
-        'MarkupCarve\Carve\Extension\IndexTerms' => 'provisional',
-        'MarkupCarve\Carve\Extension\Citations' => 'provisional',
-        'MarkupCarve\Carve\Extension\Navigation' => 'provisional',
-        'MarkupCarve\Carve\Extension\SvgSanitizer' => 'provisional',
-        'MarkupCarve\Carve\Extension\SvgSanitizeOptions' => 'provisional',
-        'MarkupCarve\Carve\Extension\Name' => 'provisional',
-        'MarkupCarve\Carve\Export\ExportHost' => 'provisional',
-        'MarkupCarve\Carve\Extension\ImgFence' => 'provisional',
+        'MarkupCarve\Carve\Extension\ExtensionProvider' => 'extension',
+        'MarkupCarve\Carve\Extension\ExtensionDefinition' => 'extension',
+        'MarkupCarve\Carve\Extension\Claim' => 'extension',
+        'MarkupCarve\Carve\Extension\ClaimTransform' => 'extension',
+        'MarkupCarve\Carve\Extension\NodeExporter' => 'extension',
+        'MarkupCarve\Carve\Extension\NodeRenderer' => 'extension',
+        'MarkupCarve\Carve\Extension\RenderHost' => 'extension',
+        'MarkupCarve\Carve\Extension\TrustedRawRenderer' => 'extension',
+        'MarkupCarve\Carve\Extension\Output\OutputNode' => 'extension',
+        'MarkupCarve\Carve\Extension\Output\Element' => 'extension',
+        'MarkupCarve\Carve\Extension\Output\Attribute' => 'extension',
+        'MarkupCarve\Carve\Extension\Output\Text' => 'extension',
+        'MarkupCarve\Carve\Extension\Output\Fragment' => 'extension',
+        'MarkupCarve\Carve\Extension\Output\Content' => 'extension',
+        'MarkupCarve\Carve\Extension\Output\Raw' => 'extension',
+        'MarkupCarve\Carve\Extension\Output\OutputJson' => 'extension',
+        'MarkupCarve\Carve\Extension\Matcher' => 'extension',
+        'MarkupCarve\Carve\Extension\ParentSlot' => 'extension',
+        'MarkupCarve\Carve\Extension\ClaimForm' => 'extension',
+        'MarkupCarve\Carve\Extension\ClaimSource' => 'extension',
+        'MarkupCarve\Carve\Extension\Tabs' => 'extension',
+        'MarkupCarve\Carve\Extension\DocumentTransform' => 'extension',
+        'MarkupCarve\Carve\Extension\ViewTransform' => 'extension',
+        'MarkupCarve\Carve\Extension\Bundle' => 'extension',
+        'MarkupCarve\Carve\Extension\FencedRender' => 'extension',
+        'MarkupCarve\Carve\Extension\MathBlock' => 'extension',
+        'MarkupCarve\Carve\Extension\CodeGroup' => 'extension',
+        'MarkupCarve\Carve\Extension\CodeCallouts' => 'extension',
+        'MarkupCarve\Carve\Extension\Details' => 'extension',
+        'MarkupCarve\Carve\Extension\Spoiler' => 'extension',
+        'MarkupCarve\Carve\Extension\ListTable' => 'extension',
+        'MarkupCarve\Carve\Extension\ColorSwatch' => 'extension',
+        'MarkupCarve\Carve\Extension\SemanticSpan' => 'extension',
+        'MarkupCarve\Carve\Extension\Wikilinks' => 'extension',
+        'MarkupCarve\Carve\Extension\SmartQuotes' => 'extension',
+        'MarkupCarve\Carve\Extension\Transforms' => 'extension',
+        'MarkupCarve\Carve\Extension\Glossary' => 'extension',
+        'MarkupCarve\Carve\Extension\IndexTerms' => 'extension',
+        'MarkupCarve\Carve\Extension\Citations' => 'extension',
+        'MarkupCarve\Carve\Extension\Navigation' => 'extension',
+        'MarkupCarve\Carve\Extension\SvgSanitizer' => 'extension',
+        'MarkupCarve\Carve\Extension\SvgSanitizeOptions' => 'extension',
+        'MarkupCarve\Carve\Extension\Name' => 'extension',
+        'MarkupCarve\Carve\Export\ExportHost' => 'extension',
+        'MarkupCarve\Carve\Extension\ImgFence' => 'extension',
     ];
 
     /**
@@ -376,7 +389,7 @@ final class PublicSurface
         'output' => 'Output writers',
         'export' => 'Exports',
         'editor' => 'Editor APIs',
-        'provisional' => 'Extensions (provisional)',
+        'extension' => 'Extensions',
     ];
 
     /**
@@ -440,8 +453,8 @@ final class PublicSurface
         $out = "# Carve 0.2 PHP API reference\n\n"
             . "Generated by `php scripts/api-reference.php` from the public classes in\n"
             . "`tests/PublicApi/PublicSurface.php`; do not edit by hand. Every other class under `MarkupCarve\\Carve` is\n"
-            . "internal. Classes under \"Extensions (provisional)\" follow the extension host of the specification, which may\n"
-            . "change in 0.2.x. See [the guide](README.md) for examples and [the migration guide](migration.md) for 0.1 calls.\n";
+            . "internal. Classes under \"Extensions\" follow the extension host of the specification, frozen as of 0.2.1.\n"
+            . "See [the guide](README.md) for examples and [the migration guide](migration.md) for 0.1 calls.\n";
         foreach (self::SECTIONS as $role => $title) {
             $out .= "\n## " . $title . "\n";
             foreach (self::CLASSES as $name => $classRole) {
@@ -456,7 +469,7 @@ final class PublicSurface
                     $class->getProperties(ReflectionProperty::IS_PUBLIC),
                     static fn (ReflectionProperty $p): bool => $p->getDeclaringClass()->getName() === $name && !$p->isStatic(),
                 );
-                if ($props !== [] && $role !== 'tree' && $role !== 'provisional') {
+                if ($props !== [] && $role !== 'tree' && $role !== 'extension') {
                     $out .= "\nFields: " . implode(', ', array_map(
                         static fn (ReflectionProperty $p): string => '`'
                             . ($p->getType() === null ? '' : self::type($p->getType()) . ' ') . '$' . $p->getName() . '`',
