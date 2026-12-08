@@ -58,7 +58,8 @@ final class LintMemoryTest extends TestCase
         $parse = self::probe('parse', $source);
 
         // Before #6776 lint peaked at 2.28 times the parse on CC-1488; before lint moved to readonly nodes, at 1.75.
-        self::assertLessThanOrEqual((int)($parse['peak'] * 1.8), $lint['peak']);
+        // #6658 stage P1 lowered the parse peak (8.5 to 6.8 MB) with lint's own peak unchanged, which is 2.19 times.
+        self::assertLessThanOrEqual((int)($parse['peak'] * 2.25), $lint['peak']);
         self::assertLessThan(4096, $lint['left']);
     }
 

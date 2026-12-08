@@ -10,9 +10,9 @@ use MarkupCarve\Carve\Json\TreeEncoder;
 /**
  * Readonly positions of one source while the typed parse closes its nodes.
  *
- * In an ASCII source a column is a byte count, and closure asks for nearby offsets, so a cursor keeps the current
- * line's range and line starts are found as the cursor moves. Any other source uses the AST encoder's code point
- * columns (C2-A-140, C2-B-165).
+ * Where a line is ASCII up to an offset, its column is a byte count, and closure asks for nearby offsets, so a cursor
+ * keeps the current line's range and line starts are found as the cursor moves. Any other offset takes the AST
+ * encoder's code point columns (C2-A-140, C2-B-165).
  *
  * @internal
  */
@@ -32,9 +32,22 @@ final class TypedPositions
      */
     private const SCAN_AHEAD = 4096;
 
+    /**
+     * The longest line prefix checked for non-ASCII bytes; a longer one takes the encoder, whose checkpoints keep a
+     * long line linear.
+     *
+     * @var int
+     */
+    private const ASCII_PREFIX = 512;
+
     private ?TreeEncoder $encoder = null;
 
     private bool $ascii;
+
+    /**
+     * The bytes 0x80 to 0xFF, set in a source that holds any of them.
+     */
+    private string $high = '';
 
     /**
      * Line starts found so far, in order; the last entry is the start of the last line found.
@@ -72,6 +85,9 @@ final class TypedPositions
         public readonly ?ClaimScope $scope = null,
     ) {
         $this->ascii = preg_match('/[\x80-\xFF]/', $source) === 0;
+        if (!$this->ascii) {
+            $this->high = implode('', array_map(chr(...), range(0x80, 0xFF)));
+        }
         $this->lineTo = $this->nextLineStart(0);
     }
 
@@ -90,10 +106,8 @@ final class TypedPositions
         }
         $start += $this->delta;
         $end += $this->delta;
-        if (!$this->ascii || $end < $start) {
-            $this->encoder ??= TreeEncoder::positions($this->source);
-
-            return $this->encoder->typedPosition($start, $end, $this->file);
+        if ($end < $start) {
+            return $this->encoded($start, $end);
         }
         if ($start < $this->lineFrom || $start >= $this->lineTo) {
             $this->seek($start);
@@ -103,10 +117,29 @@ final class TypedPositions
         if ($end >= $this->lineTo) {
             $this->seek($end);
         }
-
         $endFrom = $this->lineFrom;
+        if (!$this->ascii && (!$this->asciiPrefix($startFrom, $start) || !$this->asciiPrefix($endFrom, $end))) {
+            return $this->encoded($start, $end);
+        }
 
         return new Position($startLine + 1, $this->line + 1, $start - $startFrom + 1, $end - $endFrom + 1, $start, $end, $this->file);
+    }
+
+    private function encoded(int $start, int $end): Position
+    {
+        $this->encoder ??= TreeEncoder::positions($this->source);
+
+        return $this->encoder->typedPosition($start, $end, $this->file);
+    }
+
+    /**
+     * Whether a line holds only ASCII bytes from its start to `$offset`, so the byte count is the column.
+     */
+    private function asciiPrefix(int $lineStart, int $offset): bool
+    {
+        $length = $offset - $lineStart;
+
+        return $length <= self::ASCII_PREFIX && strcspn($this->source, $this->high, $lineStart, $length) === $length;
     }
 
     /**

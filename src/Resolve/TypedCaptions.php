@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Block\TypedFrameBuilder;
+use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Utf8;
 
 /**
@@ -96,7 +97,7 @@ final class TypedCaptions
      *
      * @param list<\MarkupCarve\Carve\Resolve\TypedContent> $contents
      *
-     * @return array{0: \MarkupCarve\Carve\Node, 1: list<\MarkupCarve\Carve\Node>}|null
+     * @return array{0: \MarkupCarve\Carve\Node, 1: list<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent>}|null
      */
     private function mark(array $contents): ?array
     {
@@ -106,7 +107,7 @@ final class TypedCaptions
             }
             $before = [];
             foreach ($content->nodes as $inline) {
-                if ($inline->kind === NodeType::CaptionNumber) {
+                if ($inline instanceof Node && $inline->kind === NodeType::CaptionNumber) {
                     return [$inline, $before];
                 }
                 $before[] = $inline;

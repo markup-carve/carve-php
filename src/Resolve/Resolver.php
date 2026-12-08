@@ -1100,7 +1100,7 @@ final class Resolver
     /**
      * C2-B-208: the plain text of the label without trailing whitespace.
      *
-     * @param array<\MarkupCarve\Carve\Node> $label
+     * @param array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent> $label
      * @param array<string, string> $symbols
      *
      * @return string
@@ -1229,6 +1229,10 @@ final class Resolver
 
     public static function nfc(string $text): string
     {
+        // ASCII is NFC already; the check is far cheaper than a normalizer call (as in `Slug::of()`).
+        if (preg_match('/[\x80-\xff]/', $text) !== 1) {
+            return $text;
+        }
         $normalized = Normalizer::normalize($text, Normalizer::FORM_C);
 
         return is_string($normalized) ? $normalized : $text;
