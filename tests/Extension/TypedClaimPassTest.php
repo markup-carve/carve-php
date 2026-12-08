@@ -36,6 +36,12 @@ final class TypedClaimPassTest extends TestCase
             'tabs' => [":::: tabs\n::: tab \"One\"\nfirst\n:::\n::: tab \"Two\"\nsecond\n:::\n::::\n", 'carve.tabs'],
             'code group' => ["::: code-group\n``` js [a.js]\nx\n```\n``` php [b.php]\ny\n```\n:::\n", 'carve.codeGroup'],
             'nested in a quote and a list' => ["> - :spoiler[a]\n>\n>   ::: details\n>   b\n>   :::\n", 'carve.details'],
+            'details with a marked-up title' => ["::: details \"The *big* one\"\nx\n:::\n", 'carve.details'],
+            'tabs with an ampersand in the label' => [":::: tabs\n::: tab \"A & B\"\nx & y\n:::\n::::\n", 'carve.tabs'],
+            'a details body linking a heading outside' => [
+                "::: details\nx\n:::\n\n# Inside\n\n::: details \"T\"\nSee [x](#Inside).\n:::\n",
+                'carve.details',
+            ],
         ];
     }
 

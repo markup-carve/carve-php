@@ -227,8 +227,10 @@ final class TypedClaims
     }
 
     /**
-     * C2-X-015, C2-X-018, C2-X-022: one extension node of the claimed role with the declared name and version, whose
-     * fallback holds no core inline extension (which the engine pass lowers) and no node a resolve numbers.
+     * C2-X-015, C2-X-018, C2-X-022: one extension node of the claimed role with the declared name and version, which
+     * holds no core inline extension and no caption, and whose slots hold no node a resolve numbers or keys. The typed parse resolved
+     * the claimed body before the claims, as the engine resolves the fallback after them (C2-X-032), but the engine
+     * leaves the copies in the slots unresolved.
      *
      * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
      */
@@ -243,8 +245,19 @@ final class TypedClaims
             throw new TypedClaimFallback();
         }
         foreach ((new NodeWalker($extension))->walk() as $inside) {
-            if ($inside !== $extension && $this->refused($inside)) {
+            // C2-X-022: the engine pass lowers a core inline extension in a fallback to its span. A captioned block
+            // keeps the own lines of its source only on the engine parse.
+            if ($inside instanceof InlineExtension && !str_contains($inside->name, '.') || $inside instanceof Caption) {
                 throw new TypedClaimFallback();
+            }
+        }
+        foreach ($extension->slots->items ?? [] as $slot) {
+            foreach ($slot as $item) {
+                foreach ((new NodeWalker($item))->walk() as $inside) {
+                    if ($this->resolvedAfter($inside)) {
+                        throw new TypedClaimFallback();
+                    }
+                }
             }
         }
 
@@ -252,14 +265,11 @@ final class TypedClaims
     }
 
     /**
-     * A core inline extension, which the engine lowers in a fallback, and the kinds `Resolver::listNode()` numbers,
-     * keys or records (a reference link takes its href there): the engine resolves them after the claims, through each
-     * extension node's fallback only.
+     * The kinds `Resolver::listNode()` numbers, keys or records (a reference link takes its href there).
      */
-    private function refused(Node $node): bool
+    private function resolvedAfter(Node $node): bool
     {
-        return $node instanceof InlineExtension && !str_contains($node->name, '.')
-            || $node instanceof Heading || $node instanceof Caption || $node instanceof CaptionNumber
+        return $node instanceof Heading || $node instanceof Caption || $node instanceof CaptionNumber
             || $node instanceof FootnoteRef || $node instanceof InlineFootnote || $node instanceof CitationGroup
             || $node instanceof Xref || $node instanceof FigureGroup || $node instanceof Table || $node instanceof Comment
             || $node instanceof Math && $node->numberPrefix !== null || $node instanceof Image && $node->longDescription !== null
@@ -357,9 +367,7 @@ final class TypedClaims
     }
 
     /**
-     * C2-X-024: the source record of a div; a title other than plain text takes the engine pass.
-     *
-     * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
+     * C2-X-024, C2-X-026: the source record of a div; a title other than plain text is recorded as the writer spells it.
      *
      * @return array<string, string>
      */
@@ -373,7 +381,9 @@ final class TypedClaims
             $first = $title[0];
             $text = count($title) === 1 && $first instanceof Text ? $first->value : '';
             if (!ExtensionSource::isPlainTitle($text)) {
-                throw new TypedClaimFallback();
+                [$spelled, $body] = ExtensionSource::divParts($this->written([new Div($div->children, title: $title)]));
+
+                return $this->described(['form' => 'div', 'name' => $name, 'body' => $body], $spelled, $div->groupLabel);
             }
         }
 

@@ -158,6 +158,42 @@ final class TypedSnippetRenderTest extends TestCase
     }
 
     /**
+     * @return array<string, array{0: string, 1: string, 2: string}>
+     */
+    public static function lossesAfterACopy(): array
+    {
+        return [
+            'a loss inside the copy is at the definition (CC-3337)' => [
+                '{$v}{c}: []{data-carve-raw=l}' . "\n" . '{{ $v }}' . "\n",
+                '<p c=""><span></span></p>',
+                '/children/0/children/0',
+            ],
+            'a loss after a copy of several nodes keeps its authored index (CC-3338)' => [
+                '{$v}: *a* `b` c' . "\n\n" . 'x {{ $v }} [y](javascript:c)' . "\n",
+                '<p>x <strong>a</strong> <code>b</code> c <a href="">y</a></p>',
+                '/children/1/children/3/href',
+            ],
+        ];
+    }
+
+    /**
+     * C2-N-091, C2-N-093: a render loss after a use expanded names its node in the authored tree, so the readonly
+     * renderer reports it. The expected records are the engine path's on typed-api d2ffd0b5.
+     */
+    #[DataProvider('lossesAfterACopy')]
+    public function testALossAfterACopyIsReportedFromReadonlyNodes(string $source, string $html, string $path): void
+    {
+        $result = Carve::renderWithDiagnostics($source);
+
+        self::assertNotNull((new ReadonlyHtml())->ofSource($source, null, true));
+        self::assertSame($html, $result->html);
+        self::assertSame([$path], array_map(static fn (Diagnostic $d): string => $d->path, $result->diagnostics));
+        $expected = Engine::renderWithDiagnostics($source, []);
+        self::assertSame($expected->html, $result->html);
+        self::assertEquals($expected->diagnostics, $result->diagnostics);
+    }
+
+    /**
      * C2-N-094: a block use pays for its paragraph too, so a block use the budget no longer admits after inline uses of
      * the same definition is refused as on the engine path.
      */

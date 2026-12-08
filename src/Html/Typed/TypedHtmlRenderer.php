@@ -218,10 +218,6 @@ final class TypedHtmlRenderer
             $html = $this->document($doc);
             $this->shiftLoss($doc);
             $losses = $this->log->losses();
-            // A copy of a snippet use moves the paths of its later siblings in the engine's resolved view.
-            if ($this->strict && $losses !== [] && $this->inline->snippets?->expanded === true) {
-                return null;
-            }
 
             return new TypedRendered($this->codeBlocks->withHostedCode($html), $losses);
         } catch (UnsupportedNode) {
