@@ -545,6 +545,7 @@ trait BlocksRules2
         $c->hasFencedAncestor = $this->fencedAncestors > 0;
         $c->fenceRun = $this->fenceRun;
         $c->inQuote = str_contains($prefix, '>');
+        $c->indentedLines = $prefix !== '' && ($prefix[0] === ' ' || $prefix[0] === "\t");
         $c->afterDescriptions = $this->w->afterDescriptions;
         $c->boxLead = $this->w->lead !== null && $this->w->lead === $this->w->boxLead;
         $c->owner = $prefix === '' && $this->blockDepth === 1 ? 'top'
