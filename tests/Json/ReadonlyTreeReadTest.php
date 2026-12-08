@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\PatchError;
 use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Layout\LayoutError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -85,7 +86,7 @@ final class ReadonlyTreeReadTest extends TestCase
 
         $this->expectException(PatchError::class);
         $this->expectExceptionMessage('the result is no tree');
-        Carve::applyPatch($tree, [['op' => 'add', 'path' => '/children/-', 'value' => ['type' => 'nonsense']]]);
+        Carve::applyPatch($tree, Opts::operations([['op' => 'add', 'path' => '/children/-', 'value' => ['type' => 'nonsense']]]));
     }
 
     public function testAPatchedTextValueReadsLikeADecodedOne(): void
@@ -93,7 +94,10 @@ final class ReadonlyTreeReadTest extends TestCase
         $tree = Carve::decodeTree('{"type":"document","astVersion":"3.0","children":[{"type":"paragraph","children":'
             . '[{"type":"text","value":"ab"}]}]}');
 
-        $patched = Carve::applyPatch($tree, [['op' => 'replace', 'path' => '/children/0/children/0/value', 'value' => "c\0"]]);
+        $patched = Carve::applyPatch(
+            $tree,
+            Opts::operations([['op' => 'replace', 'path' => '/children/0/children/0/value', 'value' => "c\0"]]),
+        );
 
         $this->assertStringContainsString('"value":"c' . "\u{FFFD}" . '"', Carve::encodeTree($patched));
     }

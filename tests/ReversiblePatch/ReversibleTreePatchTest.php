@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\ReversiblePatch;
 use Closure;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Json\PatchOp;
 use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\ReversiblePatch\CarveReversiblePatchError;
@@ -128,8 +129,8 @@ final class ReversibleTreePatchTest extends TestCase
         $this->assertSame([['kind' => 'added', 'path' => '/children/2', 'nodeType' => 'paragraph']], TreeFixture::summary($short, $long));
         $this->assertSame([['kind' => 'removed', 'path' => '/children/2', 'nodeType' => 'paragraph']], TreeFixture::summary($long, $short));
         $patch = Carve::createReversibleTreePatch($short, $long);
-        $this->assertSame('add', $patch->forward[0]['op']);
-        $this->assertSame('remove', $patch->inverse[0]['op']);
+        $this->assertSame(PatchOp::Add, $patch->forward[0]->op);
+        $this->assertSame(PatchOp::Remove, $patch->inverse[0]->op);
     }
 
     public function testCc3200AnIdentityBoundReorderIsAMove(): void
@@ -249,7 +250,7 @@ final class ReversibleTreePatchTest extends TestCase
     {
         $before = Carve::parse("a\n");
         $patch = new ReversibleTreePatch(
-            [['op' => 'remove', 'path' => '/children/0/children/0/value']],
+            Opts::operations([['op' => 'remove', 'path' => '/children/0/children/0/value']]),
             [],
             Carve::treeFingerprint($before),
             Carve::treeFingerprint($before),
@@ -261,7 +262,7 @@ final class ReversibleTreePatchTest extends TestCase
         );
         $this->assertStringStartsWith('/result/children/0/children/0', $error->path);
         $bad = new ReversibleTreePatch(
-            [['op' => 'remove', 'path' => '/children/9']],
+            Opts::operations([['op' => 'remove', 'path' => '/children/9']]),
             [],
             $patch->beforeFingerprint,
             $patch->afterFingerprint,
@@ -332,7 +333,7 @@ final class ReversibleTreePatchTest extends TestCase
             $this->assertRefused(
                 $path,
                 ReversiblePatchReason::InvalidPatch,
-                static fn () => new ReversibleTreePatch([], $inverse, $fingerprint, $fingerprint),
+                static fn () => self::read([], $inverse, $fingerprint),
             );
         }
         $cyclic = new stdClass();
@@ -340,17 +341,12 @@ final class ReversibleTreePatchTest extends TestCase
         $this->assertRefused(
             '/forward/0/value',
             ReversiblePatchReason::InvalidPatch,
-            static fn () => new ReversibleTreePatch(
-                [['op' => 'replace', 'path' => '/children/0', 'value' => $cyclic]],
-                [],
-                $fingerprint,
-                $fingerprint,
-            ),
+            static fn () => self::read([['op' => 'replace', 'path' => '/children/0', 'value' => $cyclic]], [], $fingerprint),
         );
         $this->assertRefused(
             '/forward/0/op',
             ReversiblePatchReason::InvalidPatch,
-            static fn () => new ReversibleTreePatch([['op' => 'swap', 'path' => '']], [], $fingerprint, $fingerprint),
+            static fn () => self::read([['op' => 'swap', 'path' => '']], [], $fingerprint),
         );
     }
 
@@ -402,6 +398,24 @@ final class ReversibleTreePatchTest extends TestCase
                     'fallback' => [['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'x']]]],
                 ],
             ],
+        ]);
+    }
+
+    /**
+     * Operations as decoded PHP values reach a patch through the reader.
+     *
+     * @param array<mixed> $forward
+     * @param array<mixed> $inverse
+     * @param string $fingerprint
+     */
+    private static function read(array $forward, array $inverse, string $fingerprint): ReversibleTreePatch
+    {
+        return (new ReversibleTreePatchReader())->fromArray([
+            'version' => ReversibleTreePatch::VERSION,
+            'forward' => $forward,
+            'inverse' => $inverse,
+            'beforeFingerprint' => $fingerprint,
+            'afterFingerprint' => $fingerprint,
         ]);
     }
 

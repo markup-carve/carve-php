@@ -222,7 +222,7 @@ final class TreeReader
             self::checkNodeIds($root, $declared, $envelope ? '/document' : '');
         }
         if (array_key_exists('annotations', $options)) {
-            AnnotationRanges::check($root, $options['annotations'], $declared);
+            AnnotationRangeCheck::check($root, $options['annotations'], $declared);
         }
         if ($envelope) {
             self::liftDeclarations($root, $envelope);

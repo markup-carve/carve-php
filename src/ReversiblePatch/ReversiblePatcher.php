@@ -29,8 +29,8 @@ final class ReversiblePatcher
         $old = ($this->encode)($before);
         $new = ($this->encode)($after);
         $patch = new ReversibleTreePatch(
-            TreePatch::diff($old, $new),
-            TreePatch::diff($new, $old),
+            TreePatch::operations($old, $new),
+            TreePatch::operations($new, $old),
             TreePatch::fingerprint($old),
             TreePatch::fingerprint($new),
         );

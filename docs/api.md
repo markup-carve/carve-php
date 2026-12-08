@@ -36,7 +36,7 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static headingId(string $text, HeadingIds $mode = \MarkupCarve\Carve\Generated\Option\HeadingIds::KeepCase): ?string`: The id `headingIds` generates for a heading with the plain text `$text` (C2-H-022, C2-H-143 to C2-H-148), or null under `off`. Each call stands alone: no `-2` suffix of a repeated id (C2-H-024).
 - `static sourceFingerprint(string $source): string`: The fingerprint of a source: `sha256:` and the SHA-256 of its bytes.
 - `static treeFingerprint(Document $tree): string`: The fingerprint of a tree: `sha256:` and the SHA-256 of `encodeTree($tree)`.
-- `static diffTree(Document $a, Document $b): array`: The JSON Patch (RFC 6902) that turns the encoded tree `$a` into the encoded tree `$b`, with RFC 6901 paths. Object values are `stdClass`, as `json_decode()` gives them.
+- `static diffTree(Document $a, Document $b): array`: The JSON Patch (RFC 6902) that turns the encoded tree `$a` into the encoded tree `$b`, with RFC 6901 paths. `json_encode()` of the list gives the patch; `PatchOperationReader::fromJson()` reads it back.
 - `static applyPatch(Document $tree, array $patch, ?string $fingerprint = null, ?Options $options = null): Document`: Applies a JSON Patch to the encoded tree and decodes the result; `$tree` is not changed.
 - `static mergeTree(Document $base, Document $ours, Document $theirs, ?Options $options = null): MergeResult`: C2-T-063: merges two revisions of a common tree; the result holds a tree without positions, or the conflicts.
 - `static createReversibleTreePatch(Document $before, Document $after, ?Options $options = null): ReversibleTreePatch`: C2-T-070: a version 2 patch with the forward and inverse operation lists and the fingerprints of both complete trees; both replays are verified before it is returned. `$options`: `extensions`.
@@ -49,9 +49,9 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static renderWithTablePreservation(Document|string $sourceOrTree, TableTarget $target, ?Options $options = null, ?TablePreservationOptions $run = null): TablePreservationOutput`: C2-T-075: assesses the tree of the source, or the supplied tree, then renders the same input with the target renderer; the output and diagnostics are those of `renderWithDiagnostics()` or the export.
 - `static encodeTree(Document $tree): string`: C2-A-012: the bare tree as JSON.
 - `static encodeEnvelope(Document $tree): string`: C2-A-012, C2-A-013: the tree in its envelope, for a storage or process boundary.
-- `static decodeTree(string $json, ?Options $options = null, ?array $annotations = null): Document`: C2-A-188: reads the JSON of a 3.0 tree or envelope.
+- `static decodeTree(string $json, ?Options $options = null, ?AnnotationRanges $annotations = null): Document`: C2-A-188: reads the JSON of a 3.0 tree or envelope.
 - `static migrateTree(string $json, ?string $source = null): MigrationResult`: C2-A-176 to C2-A-180, C2-A-229, C2-A-230: migrate a stored 1.x, draft or 2.x tree, given as JSON; pass `json_encode($result->document)` to `decodeTree()`.
-- `static validateTree(Document|string $tree, ?Options $options = null, ?array $annotations = null): void`: C2-A-188: returns when the tree passes the schema and the reader checks, and throws the refusal otherwise. A string is the tree's JSON.
+- `static validateTree(Document|string $tree, ?Options $options = null, ?AnnotationRanges $annotations = null): void`: C2-A-188: returns when the tree passes the schema and the reader checks, and throws the refusal otherwise. A string is the tree's JSON.
 - `static smartTypographyTree(Document $document, string $locale = 'en', ?Options $options = null): Document`: C2-T-061 (staged): a fresh tree with literal Unicode punctuation in its prose text; `$document` is unchanged.
 - `static plainText(Node|array $nodes): string`: C2-H-143: the plain text of a node or a node list, the text `RenderHost::$plainText` gives a renderer. A block node gives the plain text of its children.
 - `static tableGrid(Node $table): array`: The cell grid of a table with its spans filled in, for an output that cannot express rowspan and colspan: per row in order (head, body, foot), the row, its group and, per column, the cell that occupies the slot. A spanning cell fills every slot it covers and a slot no cell reaches is null.
@@ -2203,6 +2203,30 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withClasses(?array $classes): SnippetDefinitionAttrs`
 - `withKeyValues(?array $keyValues): SnippetDefinitionAttrs`
 
+### `MarkupCarve\Carve\Json\AnnotationRangesReader`
+
+Class. Reads the JSON text of an annotation-range sidecar (C2-T-005) into `AnnotationRanges`, checked against the annotation-range schema.
+
+- `fromJson(string $json): AnnotationRanges`
+
+### `MarkupCarve\Carve\Json\AnnotationRanges`
+
+Class. The annotation-range sidecar of `decodeTree()` and `validateTree()` (C2-T-005, C2-A-203): ranges over an unchanged tree. `AnnotationRangesReader` reads the sidecar's JSON text; `json_encode()` gives it back.
+
+- `jsonSerialize(): array`
+
+### `MarkupCarve\Carve\Json\AnnotationRange`
+
+Class. One range of an annotation sidecar (C2-A-203, C2-A-214). `data` maps qualified keys the tree declares to opaque JSON values; the reader checks the keys against the tree.
+
+- `jsonSerialize(): array`
+
+### `MarkupCarve\Carve\Json\AnnotationEndpoint`
+
+Class. One end of an annotation range: the node at `path` and a UTF-8 byte `offset` into its annotation text (C2-A-207).
+
+- `jsonSerialize(): array`
+
 ## Results
 
 ### `MarkupCarve\Carve\PreparedLint`
@@ -2361,9 +2385,9 @@ Fields: `array $document`, `array $layout`, `array $diagnostics`, `?array $envel
 
 ### `MarkupCarve\Carve\Json\PatchOperation`
 
-Class. One JSON Patch operation (RFC 6902) over the encoded tree, addressed with an RFC 6901 pointer. `value` is a JSON value as `json_decode()` gives it without `$associative` (an object is a `stdClass`); it is set for `add`, `replace` and `test`. `from` is set for `move` and `copy`. `json_encode()` gives the RFC 6902 entry.
+Class. One JSON Patch operation (RFC 6902) over the encoded tree, addressed with an RFC 6901 pointer. `value` is set for `add`, `replace` and `test`, `from` for `move` and `copy`; construction refuses any other shape. `json_encode()` gives the RFC 6902 entry; `PatchOperationReader` reads stored ones.
 
-Fields: `PatchOp $op`, `string $path`, `stdClass|array|string|int|float|bool|null $value`, `?string $from`.
+Fields: `PatchOp $op`, `string $path`, `?PatchValue $value`, `?string $from`.
 
 - `toArray(): array`
 - `jsonSerialize(): array`
@@ -2377,6 +2401,19 @@ Fields: `string $name`, `string $value`.
 - `static cases(): array`
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Json\PatchValue`
+
+Class. One JSON value of a patch operation, held as its JSON text. A value can be a whole subtree, so it nests as deep as a tree does, past the 512 levels of `Ast\Value\JsonValue`. Build one from the value's JSON text: `new PatchValue(json_encode('text'))`.
+
+Fields: `string $json`.
+
+### `MarkupCarve\Carve\Json\PatchOperationReader`
+
+Class. Reads stored JSON Patch text (RFC 6902) into operations, as `json_encode()` of `diffTree()` writes it.
+
+- `fromJson(string $json): array`: A JSON list of operations.
+- `operationFromJson(string $json): PatchOperation`: One operation.
 
 ### `MarkupCarve\Carve\Layout\Layout`
 
@@ -2634,7 +2671,7 @@ Fields: `array $forward`, `array $inverse`, `string $beforeFingerprint`, `string
 Class. Reads a reversible tree patch back from its serialized form or from the members of `toArray()`.
 
 - `fromJson(string $json): ReversibleTreePatch`: Reads a serialized patch, as `json_encode()` of a patch gives it.
-- `fromArray(array $data): ReversibleTreePatch`: Reads a patch held as an array with the members of `toArray()`.
+- `fromArray(array $data): ReversibleTreePatch`: Reads a patch held as an array with the members of `toArray()`, whose operations may be `PatchOperation` objects or decoded entries.
 
 ### `MarkupCarve\Carve\ReversiblePatch\PatchDirection`
 

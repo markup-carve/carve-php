@@ -144,9 +144,20 @@ $tree = Carve::decodeTree(json_encode(Carve::migrateTree($stored)->document));
 assert($tree->children[0]->id === 'p-17');
 ```
 
-Both calls take an `annotations` option, the annotation-range sidecar `{ranges}` of C2-A-214. Each range has `id`,
-`start` and `end`, and may carry a `data` object whose keys are qualified names declared on the tree's root or
-envelope (C2-A-029). The reader checks the sidecar and leaves it unchanged.
+Both calls take an `annotations` argument, the annotation-range sidecar `{ranges}` of C2-A-214 as a
+`Json\AnnotationRanges` record. Each `AnnotationRange` has `id`, `start` and `end` (`AnnotationEndpoint`: a node
+pointer and a UTF-8 byte offset), and may carry `data` whose keys are qualified names declared on the tree's root or
+envelope (C2-A-029). `AnnotationRangesReader::fromJson()` reads stored sidecar JSON and `json_encode()` writes it back. The
+reader checks the sidecar against the tree and leaves it unchanged.
+
+```php
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Json\AnnotationRangesReader;
+
+$ranges = (new AnnotationRangesReader())->fromJson('{"ranges":[{"id":"note","start":{"path":"/children/0/children/0","offset":0},'
+    . '"end":{"path":"/children/0/children/0","offset":1}}]}');
+Carve::validateTree(Carve::parse("ab\n", positions: false), annotations: $ranges);
+```
 
 ### Smart typography on an editor tree (staged)
 
@@ -289,6 +300,28 @@ assert($report->diagnostics[0]->path === '/children/0/caption');
 $rendered = Carve::renderWithTablePreservation($tree, TableTarget::Html);
 assert($rendered->output === Carve::render($tree));
 assert($rendered->preservation->totalDiagnostics === 0);
+```
+
+## Tree patches
+
+`diffTree($a, $b)` returns the RFC 6902 operations that turn the encoded tree `$a` into `$b`, as
+`Json\PatchOperation` objects; a value is a `Json\PatchValue` holding its JSON text. `json_encode()` of the list
+gives the patch, and `PatchOperationReader::fromJson()` reads a stored one back. `applyPatch($tree, $patch,
+$fingerprint)` replays the operations on a copy and refuses with a `Json\PatchError` whose `path` points into the
+patch or the result (C2-T-044, C2-T-045).
+
+```php
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Json\PatchOp;
+use MarkupCarve\Carve\Json\PatchOperation;
+use MarkupCarve\Carve\Json\PatchOperationReader;
+use MarkupCarve\Carve\Json\PatchValue;
+
+$before = Carve::parse("a\n", positions: false);
+$stored = json_encode(Carve::diffTree($before, Carve::parse("b\n", positions: false)));
+$after = Carve::applyPatch($before, (new PatchOperationReader())->fromJson($stored), Carve::treeFingerprint($before));
+$edit = new PatchOperation(PatchOp::Replace, '/children/0/children/0/value', new PatchValue(json_encode('c')));
+assert(Carve::write(Carve::applyPatch($after, [$edit])) === "c\n");
 ```
 
 ## Reversible tree patches

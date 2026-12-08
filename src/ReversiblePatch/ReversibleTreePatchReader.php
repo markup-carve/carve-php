@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ReversiblePatch;
 
 use JsonException;
+use MarkupCarve\Carve\Json\PatchEntryReader;
+use MarkupCarve\Carve\Json\PatchError;
+use MarkupCarve\Carve\Json\PatchOperation;
 use MarkupCarve\Carve\Json\PatchOperationCheck;
 use MarkupCarve\Carve\Merge\JsonValue;
 use stdClass;
@@ -47,9 +50,10 @@ final class ReversibleTreePatchReader
     }
 
     /**
-     * Reads a patch held as an array with the members of `toArray()`.
+     * Reads a patch held as an array with the members of `toArray()`, whose operations may be `PatchOperation`
+     * objects or decoded entries.
      *
-     * @param array<array-key, Json> $data
+     * @param array<array-key, Json|array<\MarkupCarve\Carve\Json\PatchOperation>> $data
      *
      * @throws \MarkupCarve\Carve\ReversiblePatch\CarveReversiblePatchError
      *
@@ -77,7 +81,7 @@ final class ReversibleTreePatchReader
     }
 
     /**
-     * @param array<array-key, Json> $data
+     * @param array<array-key, Json|array<\MarkupCarve\Carve\Json\PatchOperation>> $data
      * @param string $field
      *
      * @throws \MarkupCarve\Carve\ReversiblePatch\CarveReversiblePatchError
@@ -93,12 +97,12 @@ final class ReversibleTreePatchReader
     }
 
     /**
-     * @param array<array-key, Json> $data
+     * @param array<array-key, Json|array<\MarkupCarve\Carve\Json\PatchOperation>> $data
      * @param string $field
      *
      * @throws \MarkupCarve\Carve\ReversiblePatch\CarveReversiblePatchError
      *
-     * @return array<array<array-key, Json>|\stdClass>
+     * @return array<\MarkupCarve\Carve\Json\PatchOperation>
      */
     private function operations(array $data, string $field): array
     {
@@ -108,7 +112,9 @@ final class ReversibleTreePatchReader
         }
         $operations = [];
         foreach ($value as $index => $operation) {
-            $operations[] = $this->operation($operation, '/' . $field . '/' . $index . '/');
+            $operations[] = $operation instanceof PatchOperation
+                ? $operation
+                : $this->operation($operation, '/' . $field . '/' . $index . '/');
         }
 
         return $operations;
@@ -119,17 +125,20 @@ final class ReversibleTreePatchReader
      * @param string $at
      *
      * @throws \MarkupCarve\Carve\ReversiblePatch\CarveReversiblePatchError
-     *
-     * @return \stdClass|array<array-key, Json>
      */
-    private function operation(stdClass|array|string|float|int|bool|null $operation, string $at): stdClass|array
+    private function operation(stdClass|array|string|float|int|bool|null $operation, string $at): PatchOperation
     {
-        if (!is_array($operation) && !$operation instanceof stdClass) {
-            $field = (new PatchOperationCheck())->malformedField($operation) ?? 'op';
-
+        if (is_array($operation) && ($operation === [] || !array_is_list($operation))) {
+            $operation = (object)$operation;
+        }
+        $field = (new PatchOperationCheck())->malformedField($operation);
+        if ($field !== null) {
             throw new CarveReversiblePatchError($at . $field, ReversiblePatchReason::InvalidPatch);
         }
-
-        return $operation;
+        try {
+            return (new PatchEntryReader())->operation($operation, rtrim($at, '/'));
+        } catch (PatchError $e) {
+            throw new CarveReversiblePatchError($e->path, ReversiblePatchReason::InvalidPatch);
+        }
     }
 }
