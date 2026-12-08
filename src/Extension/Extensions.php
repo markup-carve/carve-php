@@ -141,7 +141,11 @@ final class Extensions
             $out->kind = NodeType::tryFrom($out->type);
         }
         $copies[spl_object_id($node)] = $out;
-        if (is_int($out->layout['snippetOriginScope'] ?? null) || (new Placement())->isLinked($out)) {
+        $layout = $out->layout;
+        $isLinked = $layout !== [] && (
+            is_int($layout['snippetOriginScope'] ?? null) || isset($layout[Placement::STANDS_FOR]) || isset($layout[Placement::REPLACES])
+        );
+        if ($isLinked) {
             $linked[] = $out;
         }
         if ($node->children !== null) {

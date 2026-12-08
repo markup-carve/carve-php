@@ -85,16 +85,4 @@ final class Placement
             }
         }
     }
-
-    /**
-     * Whether `$node` carries a placement link.
-     *
-     * @param \MarkupCarve\Carve\Node $node
-     *
-     * @return bool
-     */
-    public function isLinked(Node $node): bool
-    {
-        return isset($node->layout[self::STANDS_FOR]) || isset($node->layout[self::REPLACES]);
-    }
 }
