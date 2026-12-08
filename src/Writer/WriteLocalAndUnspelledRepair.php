@@ -616,7 +616,8 @@ trait WriteLocalAndUnspelledRepair
         $candidates = [];
         foreach ($ranges as $range) {
             for ($i = $range[0]; $i <= $range[1]; $i++) {
-                if (isset($skip[$i]) || !is_array($children[$i] ?? null) || !$this->plain($children[$i])) {
+                $child = $children[$i] ?? null;
+                if (isset($skip[$i]) || (!$child instanceof AstNode && !is_array($child)) || !$this->plain($child)) {
                     continue 2;
                 }
             }

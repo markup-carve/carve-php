@@ -628,7 +628,7 @@ trait BlocksRules2
     {
         $first = $children[0] ?? null;
         if (
-            !is_array($first) || !$this->w->read->is($first, NodeType::SmartPunctuation)
+            (!$first instanceof Node && !is_array($first)) || !$this->w->read->is($first, NodeType::SmartPunctuation)
             || $this->w->read->source($first) !== '---' || preg_match('#^/children/\d+$#', $path) !== 1
         ) {
             return false;

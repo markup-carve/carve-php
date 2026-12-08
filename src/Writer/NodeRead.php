@@ -184,7 +184,7 @@ final class NodeRead
     public function has(Node|array|null $node, string $field): bool
     {
         if ($node instanceof Node) {
-            return property_exists($node, $field) && $node->{$field} !== null;
+            return isset($node->{$field});
         }
 
         return isset($node[$field]);
@@ -239,7 +239,7 @@ final class NodeRead
      */
     private function raw(Node|array|null $node, string $field): Node|array|string|int|bool|null
     {
-        $value = $node instanceof Node ? (property_exists($node, $field) ? $node->{$field} : null) : $node[$field] ?? null;
+        $value = $node instanceof Node ? ($node->{$field} ?? null) : ($node[$field] ?? null);
 
         return $value instanceof Node || is_array($value) || is_string($value) || is_int($value) || is_bool($value)
             ? $value : null;
