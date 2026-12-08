@@ -244,7 +244,8 @@ final class ImportCommand
      * @param \MarkupCarve\Carve\Import\ImportResult $result
      * @param array<string, mixed> $options
      * @param string $display
-     * @param array{\MarkupCarve\Carve\Generated\Option\ImportFormat, string} $input The format and the input, for the line and column of an entry with a range.
+     * @param array{\MarkupCarve\Carve\Generated\Option\ImportFormat, string} $input The format and the input, for the
+     *   line and column of an entry with a range.
      * @param string|null $output
      * @param string|null $report
      * @param resource $out

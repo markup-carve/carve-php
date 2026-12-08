@@ -210,7 +210,11 @@ final class HubImporter
      * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
      * @param string $input
      *
-     * @return array{fields: array<string, \MarkupCarve\Carve\Ast\Generated\Admonition>, hasRaw: bool, lists: array<string, \MarkupCarve\Carve\Ast\Value\Attributes>}
+     * @return array{
+     *     fields: array<string, \MarkupCarve\Carve\Ast\Generated\Admonition>,
+     *     hasRaw: bool,
+     *     lists: array<string, \MarkupCarve\Carve\Ast\Value\Attributes>
+     * }
      */
     private static function prepareRoot(
         HtmlNode $root,

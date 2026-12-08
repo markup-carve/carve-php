@@ -337,18 +337,6 @@ parameters:
 			path: ../../src/Import/TableReader.php
 
 		-
-			message: '#^Method MarkupCarve\\Carve\\Import\\Templates\:\:read\(\) should return array\<array\<string, mixed\>\>\|null but returns list\<array\<mixed\>\>\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Import/Templates.php
-
-		-
-			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Import\\J\:\:nodes\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Import/Templates.php
-
-		-
 			message: '#^Parameter \#2 \$options of method MarkupCarve\\Carve\\Include\\Expander\:\:tableMode\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
 			identifier: argument.type
 			count: 3
