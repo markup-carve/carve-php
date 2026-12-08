@@ -129,10 +129,10 @@ trait RepairPlannerRules6
      * are tested.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $expected
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $expected
      * @param array<mixed> $actual
      */
-    private static function readsNoOtherNode(NodeRead $nodeRead, array $expected, array $actual): bool
+    private static function readsNoOtherNode(NodeRead $nodeRead, Node|array $expected, array $actual): bool
     {
         $wanted = self::inlineLeaves($nodeRead, $expected);
         $read = self::inlineLeaves($nodeRead, $actual);
@@ -146,7 +146,7 @@ trait RepairPlannerRules6
                 if (in_array($nodeRead->kind($node), self::KINDS_TEXT_SOFT_BREAK_HARD_BREAK, true)) {
                     continue;
                 }
-                while (isset($held[$index]) && !TreeEquality::same($held[$index], $node)) {
+                while (isset($held[$index]) && !$nodeRead->equal($held[$index], $node)) {
                     $index++;
                 }
                 if (!isset($held[$index])) {
@@ -161,18 +161,19 @@ trait RepairPlannerRules6
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $root
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $root
      *
-     * @return array<array<mixed>>
+     * @return array<\MarkupCarve\Carve\Ast\Node|array<mixed>>
      */
-    private static function inlineLeaves(NodeRead $nodeRead, array $root): array
+    private static function inlineLeaves(NodeRead $nodeRead, Node|array $root): array
     {
         $leaves = [];
         $pending = array_reverse(self::childrenOf($nodeRead, $root));
         while ($pending !== []) {
             $node = array_pop($pending);
-            if (is_array($node['caption'] ?? null)) {
-                $pending[] = $node['caption'];
+            $caption = $nodeRead->node($node, 'caption');
+            if ($caption !== null) {
+                $pending[] = $caption;
             }
             if (in_array($nodeRead->kind($node), self::INLINE_LEAF_TYPES, true)) {
                 $leaves[] = $node;
@@ -374,7 +375,7 @@ trait RepairPlannerRules6
      * @param array{string, int, string} $node Its type, its start and the packed path of the sibling before it.
      * @param bool $afterNode Whether the sibling before it is a node of the candidate.
      */
-    private static function heldAsText(array $ranges, array $ends, Node|array $node, bool $afterNode): bool
+    private static function heldAsText(array $ranges, array $ends, array $node, bool $afterNode): bool
     {
         [$type, $start, $prior] = $node;
         if (isset($ends[$type . ':' . $start])) {

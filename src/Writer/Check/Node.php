@@ -400,7 +400,7 @@ final class Node
         if ($this->writtenTree !== null) {
             return $this->writtenTree[$name] ?? null;
         }
-        if ($this->writtenReadonly) {
+        if ($this->writtenReadonly && $this->read !== null) {
             return (new ReadonlyInput(kinds: true, positions: $this->writtenPositions, nodeIds: false))->fields($this->read)[$name] ?? null;
         }
         if ($name !== self::ARRAY_LAST[0] && in_array($name, self::ARRAY_LAST, true)) {

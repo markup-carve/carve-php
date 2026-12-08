@@ -408,7 +408,7 @@ trait BlocksRules5
         $count = count($children);
         $after = 0;
         while (
-            $this->hasCaption($node) && $after < $count && is_array($children[$count - 1 - $after])
+            $this->hasCaption($node) && $after < $count
             && $read->is($children[$count - 1 - $after], NodeType::Comment)
         ) {
             $after++;
@@ -423,9 +423,7 @@ trait BlocksRules5
             }
         });
         for ($at = $count - $after; $at < $count; $at++) {
-            if (is_array($children[$at])) {
-                $this->comment($children[$at], $path . '/children/' . $at, $prefix);
-            }
+            $this->comment($children[$at], $path . '/children/' . $at, $prefix);
         }
         $this->caption($this->w->read->node($node, 'caption'), $path . '/caption', $prefix);
     }
@@ -443,7 +441,10 @@ trait BlocksRules5
     private function captionedCode(array $nodes, int $at, string $path, string $prefix): int
     {
         $read = $this->w->read;
-        $node = is_array($nodes[$at]) ? $nodes[$at] : [];
+        $node = $nodes[$at];
+        if (!$node instanceof Node && !is_array($node)) {
+            return $at;
+        }
         if ($read->is($node, NodeType::CodeBlock)) {
             $this->codeBlock($node, $path . '/' . $at, $prefix, false);
         } elseif (!$this->blockExtension($node, $path . '/' . $at, $prefix, false)) {
@@ -451,7 +452,7 @@ trait BlocksRules5
         }
         $last = $at;
         for (
-            $next = $nodes[$last + 1] ?? null; is_array($next) && $read->is($next, NodeType::Comment)
+            $next = $nodes[$last + 1] ?? null; ($next instanceof Node || is_array($next)) && $read->is($next, NodeType::Comment)
             && $read->form($next) === 'line'; $next = $nodes[$last + 1] ?? null
         ) {
             $last++;
@@ -479,12 +480,12 @@ trait BlocksRules5
         $this->fenced($node, $path, $prefix, ' |', false, function () use ($read, $lines, $path, $prefix): void {
             $this->bareBreaks = true;
             foreach ($lines as $at => $line) {
-                if (is_array($line) && $read->is($line, NodeType::Comment)) {
+                if ($read->is($line, NodeType::Comment)) {
                     $this->comment($line, $path . '/children/' . $at, $prefix);
 
                     continue;
                 }
-                $inlines = is_array($line) ? $read->childList($line) : [];
+                $inlines = $read->childList($line);
                 $lazy = $this->takeLazyComments($inlines, $path . '/children/' . $at . '/children/');
                 // C2-W-151: text of only spaces and tabs at the end of the line is dropped, so a hard break before it ends the line.
                 $blanks = [];
@@ -534,15 +535,18 @@ trait BlocksRules5
      * @param array<mixed> $inlines
      * @param string $path
      *
-     * @return array<string, array<mixed>>
+     * @return array<string, \MarkupCarve\Carve\Ast\Node|array<mixed>>
      */
     private function takeLazyComments(array &$inlines, string $path): array
     {
         $read = $this->w->read;
-        $isLine = static fn (mixed $node): bool => is_array($node) && $read->is($node, NodeType::Comment)
+        $isLine = static fn (mixed $node): bool => ($node instanceof Node || is_array($node)) && $read->is($node, NodeType::Comment)
             && $read->form($node) === 'line';
         $lazy = [];
-        for ($last = end($inlines); is_array($last) && $isLine($last); $last = end($inlines)) {
+        for ($last = end($inlines); $isLine($last); $last = end($inlines)) {
+            if (!$last instanceof Node && !is_array($last)) {
+                break;
+            }
             $lazy[$path . (count($inlines) - 1)] = $last;
             array_pop($inlines);
         }

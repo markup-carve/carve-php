@@ -197,6 +197,9 @@ trait WriteUnspelledGroupChecks
             }
             for ($i = $first; $i <= $last; $i++) {
                 $block = $children[$i];
+                if (!$block instanceof Node && !is_array($block)) {
+                    continue 2;
+                }
                 $print = RepairPlanner::readPrints(
                     $this->nodeRead->document([isset($lost[$i]) ? $this->lostContentRead($block) : $block]),
                 )[1]['/children/0'] ?? null;
@@ -424,7 +427,7 @@ trait WriteUnspelledGroupChecks
     private function contentParts(Node|array $node): array
     {
         $parts = $this->nodeRead->children($node) !== null ? [$this->nodeRead->children($node)] : [];
-        $pairs = $node instanceof Ruby ? $node->pairs : (is_array($node['pairs'] ?? null) ? $node['pairs'] : []);
+        $pairs = $node instanceof Ruby ? $node->pairs : (is_array($node) && is_array($node['pairs'] ?? null) ? $node['pairs'] : []);
         foreach ($pairs as $pair) {
             if ($pair instanceof RubyPair) {
                 $parts[] = $pair->base;
@@ -445,9 +448,9 @@ trait WriteUnspelledGroupChecks
      *
      * @param array<mixed> $node
      *
-     * @return array<mixed>
+     * @return \MarkupCarve\Carve\Ast\Node|array<mixed>
      */
-    private function lostContentRead(Node|array $node): array
+    private function lostContentRead(Node|array $node): Node|array
     {
         if ($this->nodeRead->children($node) === null) {
             return $node;

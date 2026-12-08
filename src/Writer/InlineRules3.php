@@ -96,6 +96,9 @@ trait InlineRules3
         ?int $first = null,
     ): string {
         $node = $nodes[$at];
+        if (!$node instanceof Node && !is_array($node)) {
+            return '';
+        }
         $following = $nodes[$at + 1] ?? null;
         $followingType = Kinds::of($following);
         $c->beforeSoftBreak = $followingType === NodeType::SoftBreak;
@@ -155,7 +158,11 @@ trait InlineRules3
                 $text->writerState = null;
             }
         }
-        $again = $this->node($nodes[$at - 1], $path . '/' . ($at - 1), $text, 0x7B, $nodes[$at - 2] ?? null);
+        $prior = $nodes[$at - 1] ?? null;
+        if (!$prior instanceof Node && !is_array($prior)) {
+            return $out;
+        }
+        $again = $this->node($prior, $path . '/' . ($at - 1), $text, 0x7B, $nodes[$at - 2] ?? null);
 
         return substr_replace($out, $again, $from, $length);
     }
@@ -435,15 +442,14 @@ trait InlineRules3
      */
     public static function holds(Node|array $node, string $mark, ?string $skip = null): bool
     {
-        if ($node instanceof Node) {
-            $node = (new ReadonlyInput(kinds: true, nodeIds: false))->subtree($node);
-        }
-        foreach ($node as $key => $value) {
+        foreach ($node instanceof Node ? (array)$node : $node as $key => $value) {
             if ($key === $skip) {
                 continue;
             }
-            if (is_string($value) ? str_contains($value, $mark)
-                : ($value instanceof Node || is_array($value)) && self::holds($value, $mark)) {
+            if (
+                is_string($value) ? str_contains($value, $mark)
+                : ($value instanceof Node || is_array($value)) && self::holds($value, $mark)
+            ) {
                 return true;
             }
         }
@@ -579,7 +585,10 @@ trait InlineRules3
         $value = '';
         $end = $at;
         $last = [];
-        for ($span = $nodes[$end] ?? null; ($span instanceof Node || is_array($span)) && $this->read->is($span, NodeType::Code); $span = $nodes[$end] ?? null) {
+        while (($span = $nodes[$end] ?? null) instanceof Node || is_array($span)) {
+            if (!$this->read->is($span, NodeType::Code)) {
+                break;
+            }
             if ($end > $at) {
                 $this->w->lose($path . '/' . $end, NodeType::Code->value, null);
             }

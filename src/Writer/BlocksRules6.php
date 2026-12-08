@@ -26,12 +26,12 @@ trait BlocksRules6
     {
         $read = $this->w->read;
         $first = $children[0] ?? null;
-        $value = is_array($first) && $read->is($first, NodeType::Text) ? $read->value($first) : '';
+        $value = ($first instanceof Node || is_array($first)) && $read->is($first, NodeType::Text) ? $read->value($first) : '';
         if (strspn($value, " \t") === 0) {
             return;
         }
         $after = $children[1] ?? null;
-        $endsLine = $after === null || (is_array($after) && $read->is($after, NodeType::SoftBreak));
+        $endsLine = $after === null || (($after instanceof Node || is_array($after)) && $read->is($after, NodeType::SoftBreak));
         if (trim($value, " \t") !== '' || !$endsLine) {
             $w->lose($path . '/children/0', 'text', 'value');
         }
@@ -39,8 +39,8 @@ trait BlocksRules6
 
     private function blankText(mixed $node): bool
     {
-        return is_array($node) && $this->w->read->is($node, NodeType::Text)
-            && array_diff(array_keys($node), ['type', 'value', 'pos']) === []
+        return ($node instanceof Node || is_array($node)) && $this->w->read->is($node, NodeType::Text)
+            && array_diff($this->w->read->fieldNames($node), ['type', 'value', 'pos']) === []
             && $this->w->read->string($node, 'value') !== null && trim($this->w->read->value($node), " \t") === '';
     }
 

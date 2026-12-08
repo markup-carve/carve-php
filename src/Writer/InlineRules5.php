@@ -316,7 +316,7 @@ trait InlineRules5
             $annotation = $this->read->nodes($pair, 'annotation') ?? [];
             $c->last = 0;
             if (
-                $k === 0 && $beforeType !== null && is_array($base[0] ?? null)
+                $k === 0 && $beforeType !== null && ($base[0] ?? null) !== null
                 && $beforeType === $this->read->kind($base[0])
                 && $this->read->childList(($before instanceof Node || is_array($before)) ? $before : null) !== []
                 && isset(self::PAIRED[$beforeType->value])
@@ -380,7 +380,7 @@ trait InlineRules5
      * is braced inside its own kind, for its content, or for its neighbors.
      *
      * @param mixed $form
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $children
      * @param \MarkupCarve\Carve\Ast\NodeType $type
      * @param bool $inside
      * @param string $inner
@@ -563,15 +563,15 @@ trait InlineRules5
      * @param array<mixed> $children
      * @param bool $leading
      *
-     * @return array<mixed>|null
+     * @return \MarkupCarve\Carve\Ast\Node|array<mixed>|null
      */
-    private function visibleChildPastComments(array $children, bool $leading): ?array
+    private function visibleChildPastComments(array $children, bool $leading): Node|array|null
     {
         $count = count($children);
         for ($offset = 0; $offset < $count; $offset++) {
             $node = $children[$leading ? $offset : $count - $offset - 1];
             if (!$this->isBracedComment($node)) {
-                return is_array($node) ? $node : null;
+                return $node instanceof Node || is_array($node) ? $node : null;
             }
         }
 

@@ -144,7 +144,7 @@ trait TextContextRules3
      *
      * @param string $text
      * @param array<int, \MarkupCarve\Carve\Ast\NodeType|null> $types
-     * @param array<int, array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
      * @param \Closure(int): bool|null $braced Whether the mark at an offset behind a `{` is the mark of a braced opener.
      * @param string $behind The character written behind the text, read for flanking and runs only.
      *

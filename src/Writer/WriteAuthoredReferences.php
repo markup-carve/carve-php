@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -30,6 +32,8 @@ trait WriteAuthoredReferences
      * @param array<string, mixed> $options
      * @param bool $readsSupplied False for the importer's own trees (`$readsSupplied`).
      *
+     * @throws \InvalidArgumentException
+     *
      * @return \MarkupCarve\Carve\Writer\WriteResult
      */
     public function writeWithDiagnostics(
@@ -40,6 +44,9 @@ trait WriteAuthoredReferences
     ): WriteResult {
         if (is_array($tree) && is_string($tree['type'] ?? null)) {
             $tree = (new Kinds())->tree($tree);
+        }
+        if ($tree instanceof Node && !$tree instanceof Document) {
+            throw new InvalidArgumentException('Writer input must be a document');
         }
         // A minimal empty document has no nodes or root fields to audit, and needs only C2-W-022's final line feed.
         if (
@@ -321,10 +328,10 @@ trait WriteAuthoredReferences
      */
     private function authoredContentBlock(
         string $authored,
-        ?array $authoredLeaf,
+        Node|array|null $authoredLeaf,
         string $source,
         array $span,
-        ?array $writtenLeaf,
+        Node|array|null $writtenLeaf,
     ): ?string {
         $content = $authoredLeaf === null ? null : $this->authoredContent($authored, $authoredLeaf);
         $range = $writtenLeaf === null || $this->nodeRead->kind($writtenLeaf) !== $this->nodeRead->kind($authoredLeaf)
@@ -540,7 +547,7 @@ trait WriteAuthoredReferences
      * @param array<mixed> $node
      * @param string $path
      *
-     * @return array<string, array<mixed>>
+     * @return array<string, \MarkupCarve\Carve\Ast\Node|array<mixed>>
      */
     private function leafPaths(Node|array $node, string $path): array
     {
@@ -610,7 +617,7 @@ trait WriteAuthoredReferences
             $node = $tree;
             $inCell = false;
             foreach (explode('/', trim($path, '/')) as $part) {
-                $node = $node === null ? null : $this->nodeRead->step($node, $part);
+                $node = $this->nodeRead->step($node, $part);
                 if ($node === null) {
                     break;
                 }

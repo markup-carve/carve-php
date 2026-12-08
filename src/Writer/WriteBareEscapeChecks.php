@@ -553,17 +553,14 @@ trait WriteBareEscapeChecks
      *
      * @param array<mixed> $root
      *
-     * @return array<array<mixed>>
+     * @return array<\MarkupCarve\Carve\Ast\Node|array<mixed>>
      */
-    private function descendants(array $root): array
+    private function descendants(Node|array $root): array
     {
         $found = [];
         $pending = $this->nodeRead->childList($root);
         while ($pending !== []) {
             $node = array_pop($pending);
-            if (!is_array($node)) {
-                continue;
-            }
             if (!$this->nodeRead->is($node, NodeType::Text)) {
                 $found[] = $node;
             }

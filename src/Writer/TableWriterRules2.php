@@ -87,7 +87,14 @@ trait TableWriterRules2
      * @param array<mixed> $node
      * @param string $path
      *
-     * @return array<array{0: \MarkupCarve\Carve\Ast\NodeType, 1: int, 2: int, 3: array<array<mixed>>, 4: string, 5: int|null}>|null
+     * @return array<array{
+     *     0: \MarkupCarve\Carve\Ast\NodeType,
+     *     1: int,
+     *     2: int,
+     *     3: array<\MarkupCarve\Carve\Ast\Node|array<mixed>>,
+     *     4: string,
+     *     5: int|null
+     * }>|null
      */
     private function writtenGroups(AstNode|array $node, string $path): ?array
     {
@@ -114,7 +121,7 @@ trait TableWriterRules2
      * @param array<int, array<mixed>|\MarkupCarve\Carve\Ast\Node> $children
      * @param string $path
      *
-     * @return array{0: array<array<mixed>>, 1: string, 2: int|null}|null
+     * @return array{0: array<\MarkupCarve\Carve\Ast\Node|array<mixed>>, 1: string, 2: int|null}|null
      */
     private function groupChildren(array $children, string $path): ?array
     {

@@ -234,7 +234,7 @@ trait BlocksRules1
             $node = $at === null ? null : $nodes[$at];
             $paragraph = $nodes[$next];
             if (
-                $at === null || !is_array($node) || !is_array($paragraph)
+                $at === null
                 || !$this->indentedAbove($node, $paragraph, $path . '/' . $next)
             ) {
                 continue;
@@ -270,10 +270,10 @@ trait BlocksRules1
             $aboveAt = $above[$current];
             $container = $aboveAt === null ? null : $nodes[$aboveAt];
             $node = $nodes[$current];
-            if (!is_array($container) || !$this->isOpenContainer($container)) {
+            if ($container === null || !$this->isOpenContainer($container)) {
                 return $marks + [$current => false];
             }
-            if (is_array($node) && $this->ownAttributes($node, $path . '/' . $current) !== '') {
+            if ($this->ownAttributes($node, $path . '/' . $current) !== '') {
                 return $marks + [$current => true];
             }
             if (!$this->w->read->isAny($container, self::KINDS_LIST_DEFINITION_LIST)) {
@@ -329,7 +329,7 @@ trait BlocksRules1
                 continue;
             }
             $previous = $nodes[$index - 1] ?? null;
-            $fenceEnds = $last === $index - 1 && is_array($previous) && $this->isOpenContainer($previous)
+            $fenceEnds = $last === $index - 1 && $previous !== null && $this->isOpenContainer($previous)
                 && $this->lastFence($previous) !== null;
             if ($fenceEnds || $this->isRegionMarker($node)) {
                 $last = null;
@@ -465,7 +465,7 @@ trait BlocksRules1
     private function afterComments(array $nodes, int $at): int
     {
         $next = $at + 1;
-        while (is_array($nodes[$next] ?? null) && $this->isCommentLine($nodes[$next])) {
+        while (isset($nodes[$next]) && $this->isCommentLine($nodes[$next])) {
             $next++;
         }
 
@@ -600,14 +600,14 @@ trait BlocksRules1
      * line stands before or among the comment lines after it.
      *
      * @param \MarkupCarve\Carve\Ast\NodeType $type
-     * @param array<int, mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $children
      *
      * @return string
      */
     private function containerEnd(NodeType $type, array $children): string
     {
         $last = count($children) - 1;
-        while ($last >= 0 && is_array($children[$last]) && $this->isCommentLine($children[$last])) {
+        while ($last >= 0 && $this->isCommentLine($children[$last])) {
             $last--;
         }
         if ($last < 0) {
@@ -617,11 +617,11 @@ trait BlocksRules1
         for ($next = $last + 1; $next < $count; $next++) {
             $before = $children[$next - 1];
             $comment = $children[$next];
-            if (is_array($before) && is_array($comment) && $this->commentBlankLines($before, $comment) > 0) {
+            if ($this->commentBlankLines($before, $comment) > 0) {
                 return 'lazy';
             }
         }
 
-        return is_array($children[$last]) ? $this->listEnd($children[$last]) : 'unknown';
+        return $this->listEnd($children[$last]);
     }
 }

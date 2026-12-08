@@ -445,7 +445,7 @@ trait WriteGroupReadback
     {
         // The legacy `doc` input has no current read-back tree to compare. Its nearest source keeps the reports that
         // the local write already made, without an extra refusal from a comparison across AST versions.
-        $version = $tree instanceof Document ? $tree->astVersion : ($tree['astVersion'] ?? null);
+        $version = $this->nodeRead->string($tree, 'astVersion');
         if (!$this->nodeRead->is($tree, NodeType::Document) || $version !== AstVersion::CURRENT) {
             return $result;
         }
@@ -480,7 +480,7 @@ trait WriteGroupReadback
      */
     private function comparableShape(Node|array $tree): bool
     {
-        $version = $tree instanceof Document ? $tree->astVersion : ($tree['astVersion'] ?? null);
+        $version = $this->nodeRead->string($tree, 'astVersion');
         if (!$this->nodeRead->is($tree, NodeType::Document) || $version !== AstVersion::CURRENT) {
             return false;
         }

@@ -293,7 +293,9 @@ trait WriteLossAudit
             $here = $path . '/' . $at;
             $type = $this->nodeRead->kind($node);
             if ($type === null) {
-                $this->fieldLosses($node, $here, $w);
+                if (is_array($node)) {
+                    $this->fieldLosses($node, $here, $w);
+                }
 
                 continue;
             }
@@ -558,7 +560,7 @@ trait WriteLossAudit
      * @param string $path
      * @param array<string, bool> $lost
      *
-     * @return array<string, array<mixed>> The children of `$node` that are not lost, by path.
+     * @return array<string, \MarkupCarve\Carve\Ast\Node|array<mixed>> The children of `$node` that are not lost, by path.
      */
     private function keptChildren(Node|array $node, string $path, array $lost): array
     {
@@ -595,7 +597,7 @@ trait WriteLossAudit
     /**
      * A block that reads back as several shifts the blocks behind it, so they are matched from the end.
      *
-     * @param array<string, array<mixed>> $kept The children that are not lost, by path.
+     * @param array<string, \MarkupCarve\Carve\Ast\Node|array<mixed>> $kept The children that are not lost, by path.
      * @param array<mixed> $read
      * @param array<string, bool> $lost
      * @param array<string, true> $below
@@ -609,11 +611,18 @@ trait WriteLossAudit
         $n = count($children);
         $m = count($read);
         $head = 0;
-        while ($head < $n && $head < $m && $this->nodeRead->equal($children[$head], $read[$head])) {
+        while (
+            $head < $n && $head < $m && (is_array($read[$head]) || $read[$head] instanceof Node)
+            && $this->nodeRead->equal($children[$head], $read[$head])
+        ) {
             $head++;
         }
         $tail = 0;
-        while ($tail < $n - $head && $tail < $m - $head && $this->nodeRead->equal($children[$n - 1 - $tail], $read[$m - 1 - $tail])) {
+        while (
+            $tail < $n - $head && $tail < $m - $head
+            && (is_array($read[$m - 1 - $tail]) || $read[$m - 1 - $tail] instanceof Node)
+            && $this->nodeRead->equal($children[$n - 1 - $tail], $read[$m - 1 - $tail])
+        ) {
             $tail++;
         }
         for ($i = $head; $i < $n - $tail; $i++) {

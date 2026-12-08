@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
@@ -379,8 +380,10 @@ trait TextFormatRules5
                 continue;
             }
             $type = $ch === "\0" ? $c->flatTypes[$k] ?? null : null;
+            $node = $c->flatNodes[$k] ?? null;
             $display = $type === NodeType::Math
-                && (($c->flatNodes[$k]['display'] ?? false) === true || str_starts_with($c->flatAtoms[$k] ?? '', '$$'));
+                && (($node instanceof Math ? $node->display : (is_array($node) && ($node['display'] ?? false) === true))
+                    || str_starts_with($c->flatAtoms[$k] ?? '', '$$'));
             if (!$display && !in_array($type, self::KINDS_IMAGE_COMMENT_SOFT_BREAK_HARD_BREAK, true)) {
                 return false;
             }

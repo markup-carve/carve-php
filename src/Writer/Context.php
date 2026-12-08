@@ -285,7 +285,7 @@ final class Context
      *     flat: string,
      *     at: array<string, int>,
      *     types: array<int, \MarkupCarve\Carve\Ast\NodeType|null>,
-     *     nodes: array<int, array<mixed>>,
+     *     nodes: array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>>,
      *     next: int,
      *     partners?: array<string, array<int, bool>>
      * }|null

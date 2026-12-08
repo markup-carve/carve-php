@@ -520,9 +520,9 @@ trait WriteLocalAndUnspelledRepair
             }
             $node = $tree;
             foreach (explode('/', ltrim((string)$diagnostic->path, '/')) as $step) {
-                $node = is_array($node) ? ($node[ctype_digit($step) ? (int)$step : $step] ?? null) : null;
+                $node = $node === null ? null : $this->nodeRead->step($node, $step);
             }
-            if (!is_array($node) || !in_array($this->nodeRead->kind($node), self::KINDS_RUBY_SMALL_CAPS, true)) {
+            if ($node === null || !in_array($this->nodeRead->kind($node), self::KINDS_RUBY_SMALL_CAPS, true)) {
                 return false;
             }
         }

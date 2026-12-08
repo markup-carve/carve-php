@@ -148,7 +148,7 @@ trait InlineRules2
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param array<mixed> $node
      * @param int $dots
      * @param int $hyphens
@@ -236,7 +236,7 @@ trait InlineRules2
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param int $at
      * @param string $path
      * @param \MarkupCarve\Carve\Ast\NodeType|null $type
@@ -295,7 +295,7 @@ trait InlineRules2
      * first glued closer on; a verbatim span that ends elsewhere than its spelling loses its value, or the node when it
      * reads as another type, and every node that starts inside such a span is lost.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param array{0: array<int>, 1: array<int>, 2: array<int>} $parts Each written part: its offset in `$out`, its first and last node.
      * @param string $out
      * @param string $path
@@ -355,7 +355,7 @@ trait InlineRules2
     /**
      * The first part whose closing backtick the part behind it joins.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param array{0: array<int>, 1: array<int>, 2: array<int>} $parts
      * @param string $out
      *
@@ -379,14 +379,14 @@ trait InlineRules2
      * C2-I-015: a backtick that a part other than a verbatim span ends with behind an odd run of backslashes is
      * escaped text, no closer a run behind it could join.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param int $last The last node of the part.
      * @param string $out
      * @param int $at The backtick in `$out`.
      */
     private static function escapedTick(array $nodes, int $last, string $out, int $at): bool
     {
-        $lastType = ((array)($nodes[$last] ?? []))['type'] ?? null;
+        $lastType = Kinds::of($nodes[$last] ?? null);
         if ($lastType instanceof NodeType && isset(self::VERBATIM[$lastType->value])) {
             return false;
         }
@@ -439,7 +439,7 @@ trait InlineRules2
      * of only empty texts reads back as none, reported at its first node. Content of nothing else, or ending in such a
      * run, is the loss of its parent (`loseEmptyContent`, `endsInLoneEmptyText`).
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param int $at
      * @param string $path
      *
@@ -479,7 +479,7 @@ trait InlineRules2
     /**
      * The first and last index of the run of texts around `at` when all of them are empty.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param int $at
      *
      * @return array{int, int}|null
@@ -488,10 +488,13 @@ trait InlineRules2
     {
         $read = new NodeRead();
         $node = $nodes[$at] ?? null;
-        if (!is_array($node) || !$read->is($node, NodeType::Text) || $read->string($node, 'value') !== '') {
+        if (
+            (!$node instanceof AstNode && !is_array($node)) || !$read->is($node, NodeType::Text)
+            || $read->string($node, 'value') !== ''
+        ) {
             return null;
         }
-        $empty = static fn (mixed $node): bool => is_array($node) && $read->is($node, NodeType::Text)
+        $empty = static fn (mixed $node): bool => ($node instanceof AstNode || is_array($node)) && $read->is($node, NodeType::Text)
             && $read->string($node, 'value') === '';
         $first = $at;
         $last = $at;
@@ -538,7 +541,7 @@ trait InlineRules2
 
     /**
      * @param \MarkupCarve\Carve\Writer\Context $c
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<mixed> $nodes
      * @param int $at
      * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      *
@@ -564,6 +567,9 @@ trait InlineRules2
         $probe->escapeFollowingPipeAt = -1;
         for ($i = $at + 1, $n = count($nodes); $i < $n; $i++) {
             $node = $nodes[$i];
+            if (!$node instanceof AstNode && !is_array($node)) {
+                continue;
+            }
             $nextType = Kinds::of($node);
             $spanSpelling = $this->simpleSpanSpelling($node);
             if (in_array($nextType, self::KINDS_SOFT_BREAK_HARD_BREAK, true)) {

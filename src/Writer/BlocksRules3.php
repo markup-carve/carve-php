@@ -238,7 +238,7 @@ trait BlocksRules3
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array $first
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $first
      * @param string $text
      */
     private static function isReferenceLead(AstNode|array $first, string $text): bool
@@ -508,7 +508,10 @@ trait BlocksRules3
     private function endContent(string $text, array $children, Context $c): string
     {
         $last = end($children);
-        if (!is_array($last) || !$this->w->read->is($last, NodeType::HardBreak) || !str_ends_with($text, "\n")) {
+        if (
+            (!$last instanceof AstNode && !is_array($last)) || !$this->w->read->is($last, NodeType::HardBreak)
+            || !str_ends_with($text, "\n")
+        ) {
             return $text;
         }
         // C2-I-102: in a hard-break block a line ending alone is no break at the end of the content.

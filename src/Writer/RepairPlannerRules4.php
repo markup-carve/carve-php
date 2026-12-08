@@ -54,7 +54,7 @@ trait RepairPlannerRules4
         $trials = $this->trialEscapes;
         $applied = $this->applyRoundOnce($candidate, $comparison);
         (RoundTrace::$hook)(
-            $this->tree,
+            $this->tree instanceof Node ? (new ReadonlyInput(kinds: true, positions: false))->subtree($this->tree) : $this->tree,
             $source,
             $comparison['openers'],
             RoundTrace::added($trials, $this->trialEscapes),

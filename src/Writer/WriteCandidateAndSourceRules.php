@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\TableCell;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -562,7 +563,9 @@ trait WriteCandidateAndSourceRules
         $w->labels = $this->linkKeys($options);
         $children = $this->nodeRead->childList($tree);
         $this->collect($children, $w);
-        $this->rootLosses($tree, $w);
+        if ($tree instanceof Document || is_array($tree)) {
+            $this->rootLosses($tree, $w);
+        }
         $this->fieldLosses($children, '/children', $w);
         $w->beginRepairDocument($children);
         (new Blocks($w))->blocks($children, '/children', '');
