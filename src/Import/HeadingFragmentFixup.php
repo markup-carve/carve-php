@@ -5,9 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Ast\AstVersion;
-use MarkupCarve\Carve\Diagnostics\Channel;
-use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Resolve\Slug;
@@ -34,14 +31,15 @@ final class HeadingFragmentFixup
             return $children;
         }
         if ($simple !== null) {
-            $ids = [$simple => true];
-            $aliases = [self::lower($simple) => $simple];
+            $rewrite = new HeadingFragmentRewrite([$simple => true], [self::lower($simple) => $simple]);
         } else {
             $document = ['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $children];
-            $html = Engine::render($document, ['rawHtml' => true]);
-            [$ids, $aliases] = HeadingTargets::fromHtml($html);
+            [$ids, $aliases] = HeadingTargets::fromHtml(Engine::render($document, ['rawHtml' => true]));
+            // carve-js resolves the tree for this check, which leaves each heading's `generatedId` on the imported tree.
+            $tree = json_encode($document, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            $rewrite = new HeadingFragmentRewrite($ids, $aliases, $tree === false ? null : $tree);
         }
-        self::rewrite($children, '/children', $ids, $aliases, $diagnostics);
+        $rewrite->walk($children, '/children', $diagnostics);
 
         return $children;
     }
@@ -108,50 +106,6 @@ final class HeadingFragmentFixup
         }
 
         return $out;
-    }
-
-    /**
-     * @param array<mixed> $nodes
-     * @param string $path
-     * @param array<string, true> $ids
-     * @param array<string, string|null> $aliases
-     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
-     */
-    private static function rewrite(array &$nodes, string $path, array $ids, array $aliases, array &$diagnostics): void
-    {
-        foreach ($nodes as $index => &$node) {
-            if (!is_array($node)) {
-                continue;
-            }
-            $nodePath = $path . '/' . $index;
-            $href = $node['href'] ?? null;
-            if (($node['type'] ?? null) === 'link' && is_string($href) && str_starts_with($href, '#')) {
-                $raw = substr($href, 1);
-                if (preg_match('/%(?![0-9A-Fa-f]{2})/', $raw) === 1) {
-                    continue;
-                }
-                $fragment = rawurldecode($raw);
-                if (preg_match('//u', $fragment) !== 1) {
-                    continue;
-                }
-                $replacement = $ids[$fragment] ?? false ? null : ($aliases[self::lower($fragment)] ?? null);
-                if (is_string($replacement) && $replacement !== $fragment) {
-                    $node['href'] = '#' . $replacement;
-                    $diagnostics[] = new Diagnostic(
-                        'link-fragment-case-rewritten',
-                        Severity::Hint,
-                        Channel::Parse,
-                        'Rewrote link fragment #' . $fragment . ' to #' . $replacement
-                            . ', the one heading id it matches without regard to case.',
-                        $nodePath,
-                    );
-                }
-            }
-            if (is_array($node['children'] ?? null)) {
-                self::rewrite($node['children'], $nodePath . '/children', $ids, $aliases, $diagnostics);
-            }
-        }
-        unset($node);
     }
 
     private static function lower(string $value): string
