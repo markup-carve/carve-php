@@ -676,7 +676,7 @@ trait WriteCandidateAndSourceRules
             return new WriteResult($children === [] ? "\n" : '', $w->losses);
         }
         HeapPages::release();
-        PlusFree::escape($w->lines);
+        $w->lines = (new PlusFree($w->lines))->escaped();
         $source = implode("\n", $w->lines) . "\n";
         $joined = $source;
         $source = $this->keptAbove($source, $layout, $w);

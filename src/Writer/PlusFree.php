@@ -61,32 +61,29 @@ final class PlusFree
     /**
      * @param array<int, string> $lines The written lines.
      */
-    private function __construct(private array $lines)
+    public function __construct(private array $lines)
     {
     }
 
     /**
-     * @param array<int, string> $lines The written lines, escaped in place.
-     *
-     * @return void
+     * @return array<int, string> The written lines, escaped.
      */
-    public static function escape(array &$lines): void
+    public function escaped(): array
     {
-        if (preg_match(self::CANDIDATE, implode("\n", $lines)) !== 1) {
-            return;
+        if (preg_match(self::CANDIDATE, implode("\n", $this->lines)) === 1) {
+            $this->run();
         }
-        $pass = new self($lines);
-        $pass->run();
-        $lines = $pass->lines;
+
+        return $this->lines;
     }
 
     private function run(): void
     {
         // An escaped plus reads as the refused one (C2-B-244), which can leave a later plus outside a region.
         for ($round = count($this->lines); $round > 0; $round--) {
-            [$pluses, $attached] = self::effective($this->source());
+            [$pluses, $attached] = $this->effective($this->source());
             $this->insert($pluses);
-            $texts = self::attachedTexts($this->source(), self::shifted($attached, $pluses));
+            $texts = $this->attachedTexts($this->source(), $this->shifted($attached, $pluses));
             // A text offset inside a code span or other inline node takes no backslash, so it can stay pending.
             if (!$this->insertExposing($texts) && $pluses === []) {
                 return;
@@ -108,9 +105,9 @@ final class PlusFree
      *
      * @return array{0: array<int, int>, 1: array<int, array{0: int, 1: int}>}
      */
-    private static function effective(string $source): array
+    private function effective(string $source): array
     {
-        [$pluses, $attached] = self::events($source, [], true);
+        [$pluses, $attached] = $this->events($source, [], true);
         preg_match_all(self::ESCAPED_MARKER, $source, $found, PREG_OFFSET_CAPTURE);
         if ($found[0] === []) {
             return [$pluses, $attached];
@@ -126,7 +123,7 @@ final class PlusFree
         }
         $bare .= substr($source, $from);
 
-        return [$pluses, $attached + self::events($bare, $behind, false)[1]];
+        return [$pluses, $attached + $this->events($bare, $behind, false)[1]];
     }
 
     /**
@@ -139,7 +136,7 @@ final class PlusFree
      *
      * @return array{0: array<int, int>, 1: array<int, array{0: int, 1: int}>}
      */
-    private static function events(string $text, array $behind, bool $live): array
+    private function events(string $text, array $behind, bool $live): array
     {
         $sink = new TreeSink($text);
         $parser = new BlockParser($sink);
@@ -147,17 +144,17 @@ final class PlusFree
         $pluses = [];
         $attached = [];
         foreach ($parser->plusEvents as $event) {
-            $dead = self::before($behind, $event->at + 1) !== self::before($behind, $event->ls);
+            $dead = $this->before($behind, $event->at + 1) !== $this->before($behind, $event->ls);
             if ($event->refused !== null || $dead === $live) {
                 continue;
             }
-            $at = $event->at + self::before($behind, $event->at + 1);
+            $at = $event->at + $this->before($behind, $event->at + 1);
             if ($live) {
                 $pluses[$at] = $at;
             }
             [$ls, $le] = $event->lines[0] ?? [-1, -1];
-            if ($event->marker && $ls >= 0 && $sink->root !== null && self::opensBlock($sink->root, $ls, $le)) {
-                $attached[$at] = [$ls + self::before($behind, $ls + 1), $le + self::before($behind, $le + 1)];
+            if ($event->marker && $ls >= 0 && $sink->root !== null && $this->opensBlock($sink->root, $ls, $le)) {
+                $attached[$at] = [$ls + $this->before($behind, $ls + 1), $le + $this->before($behind, $le + 1)];
             }
         }
         ksort($pluses);
@@ -174,16 +171,16 @@ final class PlusFree
      *
      * @return bool
      */
-    private static function opensBlock(Node $node, int $from, int $to): bool
+    private function opensBlock(Node $node, int $from, int $to): bool
     {
         $children = $node->children ?? [];
         $count = count($children);
-        for ($k = self::endingAfter($children, $from); $k < $count && $children[$k]->start < $to; $k++) {
+        for ($k = $this->endingAfter($children, $from); $k < $count && $children[$k]->start < $to; $k++) {
             $child = $children[$k];
             if ($child->type === 'paragraph') {
                 continue;
             }
-            if ($child->start >= $from || (!isset(Node::INLINE_PARENTS[$child->type]) && self::opensBlock($child, $from, $to))) {
+            if ($child->start >= $from || (!isset(Node::INLINE_PARENTS[$child->type]) && $this->opensBlock($child, $from, $to))) {
                 return true;
             }
         }
@@ -199,7 +196,7 @@ final class PlusFree
      *
      * @return int
      */
-    private static function endingAfter(array $children, int $at): int
+    private function endingAfter(array $children, int $at): int
     {
         $low = 0;
         $high = count($children);
@@ -223,7 +220,7 @@ final class PlusFree
      *
      * @return int
      */
-    private static function before(array $offsets, int $at): int
+    private function before(array $offsets, int $at): int
     {
         $low = 0;
         $high = count($offsets);
@@ -247,11 +244,11 @@ final class PlusFree
      *
      * @return array<int, array{0: int, 1: int}>
      */
-    private static function shifted(array $attached, array $pluses): array
+    private function shifted(array $attached, array $pluses): array
     {
         $moved = [];
         foreach ($attached as $plus => [$ls, $le]) {
-            $moved[$plus + self::before($pluses, $plus + 1)] = [$ls + self::before($pluses, $ls), $le + self::before($pluses, $le)];
+            $moved[$plus + $this->before($pluses, $plus + 1)] = [$ls + $this->before($pluses, $ls), $le + $this->before($pluses, $le)];
         }
 
         return $moved;
@@ -266,7 +263,7 @@ final class PlusFree
      *
      * @return array<int, int>
      */
-    private static function attachedTexts(string $source, array $attached): array
+    private function attachedTexts(string $source, array $attached): array
     {
         if ($attached === []) {
             return [];
@@ -275,12 +272,12 @@ final class PlusFree
         (new BlockParser($sink))->parse($source);
         $texts = [];
         foreach ($attached as $plus => [$ls, $le]) {
-            $paragraph = $sink->root === null ? null : self::paragraphAt($sink->root, $plus);
+            $paragraph = $sink->root === null ? null : $this->paragraphAt($sink->root, $plus);
             $spans = $paragraph->lines ?? [];
             $count = count($spans);
             for ($k = 0; $k + 1 < $count; $k += 2) {
                 if ($spans[$k] >= $ls && $spans[$k] < $le) {
-                    $at = self::textEscape($source, $spans[$k]);
+                    $at = $this->textEscape($source, $spans[$k]);
                     if ($at >= 0) {
                         $texts[$at] = $at;
                     }
@@ -302,7 +299,7 @@ final class PlusFree
      *
      * @return int
      */
-    private static function textEscape(string $source, int $at): int
+    private function textEscape(string $source, int $at): int
     {
         $c = $source[$at];
         $next = $source[$at + 1] ?? '';
@@ -329,15 +326,15 @@ final class PlusFree
      *
      * @return \MarkupCarve\Carve\Node|null
      */
-    private static function paragraphAt(Node $node, int $at): ?Node
+    private function paragraphAt(Node $node, int $at): ?Node
     {
         $children = $node->children ?? [];
-        $child = $children[self::endingAfter($children, $at)] ?? null;
+        $child = $children[$this->endingAfter($children, $at)] ?? null;
         if ($child === null || $child->start > $at) {
             return null;
         }
 
-        return $child->type === 'paragraph' ? $child : self::paragraphAt($child, $at);
+        return $child->type === 'paragraph' ? $child : $this->paragraphAt($child, $at);
     }
 
     /**
@@ -357,12 +354,12 @@ final class PlusFree
         $starts = $this->lineStarts();
         $lines = [];
         foreach ($texts as $at) {
-            $lines[self::before($starts, $at + 1) - 1] = true;
+            $lines[$this->before($starts, $at + 1) - 1] = true;
         }
         [$before, $spans] = $this->inlineStarts($lines);
         $inside = [];
         foreach ($spans as [$start, $end]) {
-            for ($k = self::before($texts, $start); $k < self::before($texts, $end); $k++) {
+            for ($k = $this->before($texts, $start); $k < $this->before($texts, $end); $k++) {
                 $inside[$texts[$k]] = true;
             }
         }
@@ -410,14 +407,14 @@ final class PlusFree
                     continue;
                 }
                 $pending[] = [$child, $inline];
-                $line = self::before($lineStarts, $child->start + 1) - 1;
+                $line = $this->before($lineStarts, $child->start + 1) - 1;
                 if (!$inline || isset(self::PLAIN[$child->type]) || !isset($lines[$line])) {
                     continue;
                 }
                 $spans[] = [$child->start, $child->end];
                 if (ctype_punct($source[$child->start] ?? '')) {
                     $column = $child->start - $lineStarts[$line];
-                    $column -= self::before($this->added[$line] ?? [], $column);
+                    $column -= $this->before($this->added[$line] ?? [], $column);
                     $starts[$line . ':' . $child->type . ':' . $column] = $child->start;
                 }
             }
