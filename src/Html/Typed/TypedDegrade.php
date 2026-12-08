@@ -72,6 +72,11 @@ final class TypedDegrade
      */
     public function block(BlockContent $node, int $depth): ?string
     {
+        if ($this->profile->reportedSilently($node)) {
+            $this->profile->reportBlock($node, $this->r->log());
+
+            return null;
+        }
         if (!$this->r->visible($node)) {
             return null;
         }

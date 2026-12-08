@@ -193,7 +193,9 @@ final class TypedProfile
                 $verdict = $this->verdict($node, $level, $strict);
                 // Only the blocks of the document, a quote and a list item are degraded here; the other containers lay
                 // a degraded block out beside its siblings on the engine path.
-                if ($verdict === null || ($verdict === false && !$this->places($parent))) {
+                // A silent block inside a container is skipped before it is written, so it would go unreported.
+                $nested = $parent !== null && $verdict === false && $this->silentlyReported($node);
+                if ($verdict === null || $nested || ($verdict === false && !$this->places($parent))) {
                     return false;
                 }
                 if ($verdict === false) {
@@ -285,13 +287,13 @@ final class TypedProfile
         if (!$tooDeep && $this->allowsBlockType($this->blockType($node))) {
             return true;
         }
-        // C2-H-165: a block that writes nothing at its place is reported where the engine finds it.
-        if ($strict && ($node instanceof Footnote || $this->silentlyReported($node))) {
-            return null;
-        }
         // C2-H-165: a note definition of a profile without notes is degraded to nothing, its content unread.
         if ($node instanceof Footnote) {
             return false;
+        }
+        // C2-H-165: a block that writes nothing at its place is reported there, as a degraded block.
+        if ($strict && $this->silentlyReported($node)) {
+            return $tooDeep ? null : false;
         }
         // C2-H-178: a definition writes nothing and is not reported; the other silent kinds are reported.
         if (
@@ -302,6 +304,14 @@ final class TypedProfile
         }
 
         return $node instanceof ListItem ? null : false;
+    }
+
+    /**
+     * A degraded block that writes nothing at its place and is still reported (C2-H-165).
+     */
+    public function reportedSilently(object $node): bool
+    {
+        return $node instanceof Footnote || $this->silentlyReported($node);
     }
 
     private function silentlyReported(object $node): bool
