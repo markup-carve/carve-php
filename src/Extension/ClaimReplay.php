@@ -6,8 +6,9 @@ namespace MarkupCarve\Carve\Extension;
 
 /**
  * The transform calls of a typed claim pass that fell back, for the engine claim pass that takes over, so no host
- * transform runs twice (carve-php#6861). The engine pass gets each recorded result while it offers the same claims in
- * the same order; at the first other claim the replay ends and the transforms run.
+ * transform runs twice (carve-php#6861). The engine pass gets the recorded result of each claim the typed pass offered
+ * the same transform; calls of one claim replay in their order. The two passes visit nested claims in different
+ * orders (the typed pass offers a list's items before their children), so records are matched by claim, not by turn.
  *
  * @internal
  */
@@ -19,28 +20,43 @@ final class ClaimReplay
      */
     public static ?self $pending = null;
 
-    private int $next = 0;
+    /**
+     * @var array<string, array<int, \MarkupCarve\Carve\Extension\ClaimRecord>> The records not yet replayed, by claim.
+     */
+    private array $byClaim = [];
 
     /**
      * @param array<int, \MarkupCarve\Carve\Extension\ClaimRecord> $records In call order.
      */
-    public function __construct(private readonly array $records)
+    public function __construct(array $records)
     {
+        foreach ($records as $record) {
+            $this->byClaim[$this->key($record->transform, $record->claim)][] = $record;
+        }
     }
 
     /**
-     * The recorded call of this claim, or null when the replay has ended.
+     * The first recorded call of this transform with this claim not replayed yet, or null for a call to make.
      */
     public function next(ClaimTransform $transform, Claim $claim): ?ClaimRecord
     {
-        $record = $this->records[$this->next] ?? null;
-        if ($record === null || !$record->matches($transform, $claim)) {
-            $this->next = count($this->records);
-
+        $key = $this->key($transform, $claim);
+        if (!isset($this->byClaim[$key])) {
             return null;
         }
-        $this->next++;
+        $record = array_shift($this->byClaim[$key]);
+        if ($this->byClaim[$key] === []) {
+            unset($this->byClaim[$key]);
+        }
 
         return $record;
+    }
+
+    /**
+     * The transform and the claim's form, name and source record, which the engine pass gives the same claim.
+     */
+    private function key(ClaimTransform $transform, Claim $claim): string
+    {
+        return spl_object_id($transform) . "\0" . serialize([$claim->form, $claim->name, $claim->source]);
     }
 }

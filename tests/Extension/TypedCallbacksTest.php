@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Extension;
 
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
@@ -470,6 +471,52 @@ final class TypedCallbacksTest extends TestCase
         } else {
             self::assertSame(is_string($engine) ? $engine : $engine->html, is_string($result) ? $result : $result->html);
         }
+    }
+
+    /**
+     * The typed pass offers both outer divs before the inner one; the engine pass offers the inner one between them.
+     */
+    public function testAClaimFallbackReusesTheTransformResultsOfNestedClaims(): void
+    {
+        $calls = [];
+        $inner = new ExtensionDefinition(
+            'media.inner',
+            '1',
+            matcher: ['form' => 'div', 'name' => 'inner'],
+            transform: static function (Claim $claim) use (&$calls): BlockExtension {
+                $calls[] = 'inner';
+
+                return new BlockExtension(children: [], name: 'media.inner', version: '1', fallback: []);
+            },
+            renderer: static fn (BlockExtension $node, RenderHost $host): string => '<i>i</i>',
+        );
+        $outer = new ExtensionDefinition(
+            'media.outer',
+            '1',
+            matcher: ['form' => 'div', 'name' => 'outer'],
+            transform: static function (Claim $claim) use (&$calls): BlockExtension {
+                $calls[] = 'outer';
+                $node = $claim->typedNode();
+                $refused = str_contains($claim->source['body'] ?? '', ':x[');
+
+                return new BlockExtension(
+                    children: !$refused && $node instanceof Div ? $node->children : [],
+                    name: 'media.outer',
+                    version: '1',
+                    fallback: $refused ? [$node] : [],
+                );
+            },
+            renderer: static fn (BlockExtension $node, RenderHost $host): string => '<o>' . ($host->blocks)($node->children) . '</o>',
+        );
+        $options = new Options(extensions: [$inner, $outer]);
+        $source = ":::: outer\n::: inner\na\n:::\n::::\n\n:::: outer\n:x[b]\n::::\n";
+        $html = Carve::render($source, $options);
+        $typed = $calls;
+        $calls = [];
+
+        self::assertSame(Engine::render($source, $options), $html);
+        self::assertSame(['outer', 'outer', 'inner'], $typed);
+        self::assertSame(['outer', 'inner', 'outer'], $calls);
     }
 
     /**

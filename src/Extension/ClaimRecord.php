@@ -16,13 +16,4 @@ final readonly class ClaimRecord
     public function __construct(public ClaimTransform $transform, public Claim $claim, public ?Node $result)
     {
     }
-
-    /**
-     * Whether the engine pass offers the same transform the same claim.
-     */
-    public function matches(ClaimTransform $transform, Claim $claim): bool
-    {
-        return $transform === $this->transform && $claim->form === $this->claim->form && $claim->name === $this->claim->name
-            && $claim->source === $this->claim->source;
-    }
 }

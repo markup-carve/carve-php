@@ -15,22 +15,23 @@ use PHPUnit\Framework\TestCase;
 
 final class ClaimReplayTest extends TestCase
 {
-    public function testTheReplayGivesTheRecordedCallsInOrderAndEndsAtTheFirstOtherClaim(): void
+    public function testTheReplayGivesEachRecordedCallOnceWhateverTheOrderOfTheClaims(): void
     {
         $first = new ClosureTransform(static fn (Claim $claim): ?Node => null);
         $second = new ClosureTransform(static fn (Claim $claim): ?Node => null);
-        $a = self::claim('a');
-        $b = self::claim('b');
         $replay = new ClaimReplay([
-            new ClaimRecord($first, $a, new Text('A')),
-            new ClaimRecord($second, $b, null),
-            new ClaimRecord($first, self::claim('c'), new Text('C')),
+            new ClaimRecord($first, self::claim('a'), new Text('A1')),
+            new ClaimRecord($second, self::claim('b'), null),
+            new ClaimRecord($first, self::claim('a'), new Text('A2')),
         ]);
 
-        self::assertSame('A', self::text($replay->next($first, self::claim('a'))?->result));
         self::assertNotNull($replay->next($second, self::claim('b')));
-        self::assertNull($replay->next($second, self::claim('c')), 'another transform');
-        self::assertNull($replay->next($first, self::claim('c')), 'the replay has ended');
+        self::assertNull($replay->next($second, self::claim('a')), 'another transform');
+        self::assertNull($replay->next($first, self::claim('c')), 'another claim');
+        self::assertSame('A1', self::text($replay->next($first, self::claim('a'))?->result));
+        self::assertSame('A2', self::text($replay->next($first, self::claim('a'))?->result));
+        self::assertNull($replay->next($first, self::claim('a')), 'replayed already');
+        self::assertNull($replay->next($second, self::claim('b')), 'replayed already');
     }
 
     private static function claim(string $body): Claim
