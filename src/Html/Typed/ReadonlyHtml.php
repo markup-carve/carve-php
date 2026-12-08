@@ -20,11 +20,14 @@ use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\Math;
+use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\NodeWalker;
@@ -103,12 +106,57 @@ final class ReadonlyHtml
     private function rendered(Document $input, Options $opts, bool $diagnostics): ?RenderResult
     {
         $origin = TypedSources::origin($input);
-        if ($origin === null || !$this->resolvedAlike($opts, $origin, $input)) {
+        if ($origin === null) {
+            return $this->unparsed($input, $opts, $diagnostics);
+        }
+        if (!$this->resolvedAlike($opts, $origin, $input)) {
             return null;
         }
         $out = (new TypedHtmlRenderer($opts))->renderLogged($input, $origin->includes, $diagnostics, snippets: $origin->snippets);
 
         return $out === null ? null : $this->withLosses($input, $out, $opts, $origin->source, $diagnostics, [], 0);
+    }
+
+    /**
+     * A tree with no parse behind it (`decodeTree()`, a host's tree): resolved again with the render options on its
+     * readonly nodes (C2-A-188), as the engine resolves a copy. A snippet or an expanded include, whose definitions
+     * resolve per file (carve-php#6605), takes the engine path.
+     */
+    private function unparsed(Document $input, Options $opts, bool $diagnostics): ?RenderResult
+    {
+        $renderer = new TypedHtmlRenderer($opts);
+        if (!$renderer->supports()) {
+            return null;
+        }
+        try {
+            if ($this->resolvesPerFile($input)) {
+                return null;
+            }
+            $resolution = (new TypedViewResolver($opts))->resolve($input);
+        } catch (UnsupportedNode) {
+            return null;
+        }
+        $out = $renderer->renderLogged($input, true, $diagnostics, snippets: false, resolution: $resolution);
+
+        return $out === null ? null : $this->withLosses($input, $out, $opts, null, $diagnostics, [], 0);
+    }
+
+    private function resolvesPerFile(Document $doc): bool
+    {
+        try {
+            foreach ((new NodeWalker($doc))->walk() as $node) {
+                if (
+                    $node instanceof SnippetDefinition || $node instanceof SnippetUse
+                    || $node instanceof IncludeNode && $node->children !== null
+                ) {
+                    return true;
+                }
+            }
+        } catch (InvalidArgumentException) {
+            return true;
+        }
+
+        return false;
     }
 
     /**

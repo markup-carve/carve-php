@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
@@ -216,7 +217,8 @@ final class TypedViewResolver
     {
         foreach ($nodes as $node) {
             [$attrs, $children] = $this->walkChildren($node, $this->o->rendered !== []);
-            if ($attrs?->id !== null) {
+            // The engine takes no id of an include node.
+            if ($attrs?->id !== null && !$node instanceof IncludeNode) {
                 $this->taken[$attrs->id] = true;
             }
             if (!$node instanceof Text && $this->walker === null) {
@@ -465,7 +467,7 @@ final class TypedViewResolver
             if ($mark !== null) {
                 if (!$panel) {
                     $this->results[$mark[0]] = $this->next(rtrim($this->labels->of($mark[1]), " \t\n\r\u{00A0}"));
-                    $this->target($attrs?->id);
+                    $this->target($node instanceof IncludeNode ? null : $attrs?->id);
                 }
                 $inner = true;
             }
@@ -509,7 +511,7 @@ final class TypedViewResolver
     private function captionOf(object $node): ?Caption
     {
         return $node instanceof Paragraph || $node instanceof CodeBlock || $node instanceof BlockQuote || $node instanceof Table
-            || $node instanceof FigureGroup ? $node->caption : null;
+            || $node instanceof FigureGroup || $node instanceof IncludeNode ? $node->caption : null;
     }
 
     /**

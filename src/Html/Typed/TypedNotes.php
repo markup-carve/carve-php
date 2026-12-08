@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
@@ -279,7 +280,13 @@ final class TypedNotes
             } catch (UnsupportedNode $refused) {
                 [$attrs, $children] = $this->snippetNode($node, $refused);
             }
-            $id = $node instanceof Heading ? $attrs->id ?? $this->headingIds?->generated($node) ?? $node->generatedId : $attrs?->id;
+            $id = match (true) {
+                $node instanceof Heading
+                    => $attrs->id ?? ($this->headingIds === null ? $node->generatedId : $this->headingIds->generated($node)),
+                // The engine takes no id of an include node.
+                $node instanceof IncludeNode => null,
+                default => $attrs?->id,
+            };
             if ($id !== null) {
                 $this->taken[$id] = true;
             }
