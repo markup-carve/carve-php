@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Diagnostics\IncludeSite;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\Includes;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Include\IncludeFailure;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResponse;
@@ -31,7 +32,7 @@ final class TypedIncludeExpansionTest extends TestCase
 {
     public function testTypedParseTakesAnIncludeResolver(): void
     {
-        $parse = new TypedParse(self::options([])->toInternalFor(['parse', 'resolve']));
+        $parse = new TypedParse((new OptionsConverter(self::options([])))->toInternalFor(['parse', 'resolve']));
 
         self::assertTrue($parse->takes());
         self::assertFalse($parse->takesLayout());
@@ -105,7 +106,7 @@ final class TypedIncludeExpansionTest extends TestCase
         $source = "{\$v}: Main\n\n{{ a.crv }}\n\n{{ a.crv @lines:3-3 }}\n";
         $options = self::options(['a.crv' => "{\$v}: A\n\n{\$w}: W\n"]);
         // The typed parse reads it itself: no include fallback to the engine.
-        $parsed = (new TypedParse($options->toInternalFor(['parse', 'resolve'])))->parse($source, true);
+        $parsed = (new TypedParse((new OptionsConverter($options))->toInternalFor(['parse', 'resolve'])))->parse($source, true);
 
         self::assertSame(
             ['/children/1/children/0', '/children/2/children/0', '/children/2/children/1'],
@@ -121,7 +122,7 @@ final class TypedIncludeExpansionTest extends TestCase
     {
         $source = "{{ a.crv #X }}\n\n{{ a.crv #Y }}\n";
         $options = self::options(['a.crv' => "# Intro\n\n## X\n\nsee [r]\n\n## Y\n\n{#b}\nlast\n\n[r]: /r\n"]);
-        $parsed = (new TypedParse($options->toInternalFor(['parse', 'resolve'])))->parse($source, false);
+        $parsed = (new TypedParse((new OptionsConverter($options))->toInternalFor(['parse', 'resolve'])))->parse($source, false);
         $first = self::include($parsed->tree, 0)->children ?? [];
         $paragraph = $first[1] ?? null;
 

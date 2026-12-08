@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Json\TypedSources;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -56,9 +57,10 @@ final class TypedSnippetRenderTest extends TestCase
     public function testAUseWritesTheEngineCopy(string $source, ?Options $options): void
     {
         $doc = Carve::parse($source);
-        $internal = $options === null ? null : $options->toInternalFor(['parse', 'resolve', 'render']);
+        $internal = $options === null ? null : (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render']);
 
-        $html = (new TypedHtmlRenderer($internal ?? (new Options())->toInternalFor(['parse', 'resolve', 'render'])))->render($doc);
+        $internal ??= (new OptionsConverter(new Options()))->toInternalFor(['parse', 'resolve', 'render']);
+        $html = (new TypedHtmlRenderer($internal))->render($doc);
 
         self::assertNotNull($html);
         self::assertSame(Engine::render(TypedSources::input($doc), $options ?? []), $html);
@@ -87,7 +89,7 @@ final class TypedSnippetRenderTest extends TestCase
     public function testWhatAParseCannotStandForTakesTheEnginePath(string $source, ?Options $options): void
     {
         $doc = Carve::parse($source);
-        $internal = ($options ?? new Options())->toInternalFor(['parse', 'resolve', 'render']);
+        $internal = (new OptionsConverter($options ?? new Options()))->toInternalFor(['parse', 'resolve', 'render']);
 
         self::assertNull((new TypedHtmlRenderer($internal))->render($doc));
         self::assertSame(Engine::render(TypedSources::input($doc), $options ?? []), Carve::render($doc, $options));
@@ -101,7 +103,8 @@ final class TypedSnippetRenderTest extends TestCase
         $doc = Carve::parse('A {{ $missing }}.' . "\n");
         $strict = new Options(strictLosses: true);
 
-        self::assertNull((new TypedHtmlRenderer($strict->toInternalFor(['parse', 'resolve', 'render'])))->render($doc));
+        $internal = (new OptionsConverter($strict))->toInternalFor(['parse', 'resolve', 'render']);
+        self::assertNull((new TypedHtmlRenderer($internal))->render($doc));
         $expected = Engine::renderWithDiagnostics(TypedSources::input($doc), []);
         $result = Carve::renderWithDiagnostics($doc);
         self::assertNotSame([], $result->diagnostics);
@@ -137,7 +140,8 @@ final class TypedSnippetRenderTest extends TestCase
         $source = implode("\n\n", $defs) . "\n\n" . '{$s8}: leaf' . "\n\n" . '- [ ] task {{ $s0 }}' . "\n";
         $doc = Carve::parse($source);
 
-        self::assertNull((new TypedHtmlRenderer((new Options())->toInternalFor(['parse', 'resolve', 'render'])))->render($doc));
+        $internal = (new OptionsConverter(new Options()))->toInternalFor(['parse', 'resolve', 'render']);
+        self::assertNull((new TypedHtmlRenderer($internal))->render($doc));
         self::assertSame(Engine::render(TypedSources::input($doc), []), Carve::render($doc));
     }
 }

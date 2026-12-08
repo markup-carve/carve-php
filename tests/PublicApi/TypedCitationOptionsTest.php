@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Generated\Option\Renderers;
 use MarkupCarve\Carve\Generated\Option\StandardRenderer;
 use MarkupCarve\Carve\Generated\Options;
@@ -22,7 +23,7 @@ final class TypedCitationOptionsTest extends TestCase
                 'renderers' => ['carve.cite' => ['standard' => ['mode' => $mode]]],
             ];
             $typedOptions = new Options(
-                extensions: ['carve.cite'],
+                extensions: [Name::Citations],
                 renderers: new Renderers(['carve.cite' => new StandardRenderer(mode: $mode)]),
             );
             self::assertSame(

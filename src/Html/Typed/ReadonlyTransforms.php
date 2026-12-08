@@ -23,6 +23,7 @@ use MarkupCarve\Carve\Extension\View\ViewTypography;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -71,7 +72,7 @@ final class ReadonlyTransforms
     {
         $this->opts = $options === null
             ? Options::from([], ['parse', 'resolve', 'render'])
-            : $options->toInternalFor(['parse', 'resolve', 'render']);
+            : (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render']);
         $host?->apply($this->opts);
         // C2-X-032: an extension node a renderer claims is walked through its view, as the renderer walks it.
         $this->extensionView = $this->opts->rendered === [] ? null : new TypedExtensionView($this->opts->rendered);

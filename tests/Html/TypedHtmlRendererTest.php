@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Generated\Option\Social;
 use MarkupCarve\Carve\Generated\Option\SoftBreak;
 use MarkupCarve\Carve\Generated\Option\UrlPolicy;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResponse;
@@ -448,6 +449,6 @@ final class TypedHtmlRendererTest extends TestCase
     {
         return $options === null
             ? EngineOptions::from([], ['parse', 'resolve', 'render'])
-            : $options->toInternalFor(['parse', 'resolve', 'render']);
+            : (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render']);
     }
 }

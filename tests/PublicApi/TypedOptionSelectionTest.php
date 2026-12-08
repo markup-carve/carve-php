@@ -6,21 +6,23 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\OptionError;
 use PHPUnit\Framework\TestCase;
+use ReflectionParameter;
 
 final class TypedOptionSelectionTest extends TestCase
 {
     public function testAnOmittedOptionIsNotValidatedAsAnExplicitOption(): void
     {
-        self::assertSame('full', (new Options())->toInternalFor(['parse'])->profile->value);
+        self::assertSame('full', (new OptionsConverter(new Options()))->toInternalFor(['parse'])->profile->value);
     }
 
     public function testAnExplicitDefaultValueStillRequiresItsOperation(): void
     {
         try {
-            (new Options(profile: RenderProfile::Full))->toInternalFor(['parse']);
+            (new OptionsConverter(new Options(profile: RenderProfile::Full)))->toInternalFor(['parse']);
             self::fail('a render option must be refused by parse');
         } catch (OptionError $error) {
             self::assertSame('/profile', $error->path);
@@ -32,38 +34,30 @@ final class TypedOptionSelectionTest extends TestCase
     {
         $options = (new Options(profile: RenderProfile::Full))->withHeadingShift(0);
         try {
-            $options->toInternalFor(['parse']);
+            (new OptionsConverter($options))->toInternalFor(['parse']);
             self::fail('the earlier render option must remain selected');
         } catch (OptionError $error) {
             self::assertSame('/headingShift', $error->path);
         }
-        self::assertSame(0, $options->toInternalFor(['render'])->headingShift);
+        self::assertSame(0, (new OptionsConverter($options))->toInternalFor(['render'])->headingShift);
     }
 
     public function testHtmlImportDoesNotDropAnUnrelatedExplicitOption(): void
     {
         try {
-            (new Options(maxNodes: 25, profile: RenderProfile::Full))->toHtmlImportArray();
+            (new OptionsConverter(new Options(maxNodes: 25, profile: RenderProfile::Full)))->toHtmlImportArray();
             self::fail('a render option must be refused by HTML import');
         } catch (OptionError $error) {
             self::assertSame('/profile', $error->path);
         }
     }
 
-    public function testExplicitNullIsRefusedWhereTheLegacyValidatorRequiresAnObject(): void
+    public function testLabelsRenderersAndUrlPolicyTakeNoNull(): void
     {
-        $cases = [
-            ['/labels', static fn (): Options => new Options(labels: null)],
-            ['/renderers', static fn (): Options => new Options(renderers: null)],
-            ['/urlPolicy', static fn (): Options => new Options(urlPolicy: null)],
-        ];
-        foreach ($cases as [$path, $construct]) {
-            try {
-                $construct();
-                self::fail('an explicit null must be refused');
-            } catch (OptionError $error) {
-                self::assertSame($path, $error->path);
-            }
+        foreach (['labels', 'renderers', 'urlPolicy'] as $name) {
+            $type = (new ReflectionParameter([Options::class, '__construct'], $name))->getType();
+            self::assertNotNull($type);
+            self::assertFalse($type->allowsNull(), $name);
         }
     }
 
@@ -74,7 +68,7 @@ final class TypedOptionSelectionTest extends TestCase
             $value = $name === 'maxNodes' ? 1 : $defaults->{$name};
             $options = new Options(...[$name => $value]);
             try {
-                $options->toInternalFor(['unread-stage']);
+                (new OptionsConverter($options))->toInternalFor(['unread-stage']);
                 self::fail('option ' . $name . ' was discarded');
             } catch (OptionError $error) {
                 self::assertSame('/' . $name, $error->path);

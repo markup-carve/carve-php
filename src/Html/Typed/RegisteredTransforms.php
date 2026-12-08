@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Carve\RenderResult;
@@ -27,7 +28,7 @@ final class RegisteredTransforms
         if ($options === null || $options->extensions === []) {
             return false;
         }
-        foreach ($options->toInternalFor(['parse', 'resolve', 'render'])->extensions as $extension) {
+        foreach ((new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])->extensions as $extension) {
             if ($extension->documentTransform !== null) {
                 return true;
             }
@@ -45,7 +46,11 @@ final class RegisteredTransforms
     {
         $result = $this->result($input, $options, $host);
         $lost = array_values(array_filter($result->diagnostics, static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss));
-        if ($lost !== [] && $options?->toInternalFor(['parse', 'resolve', 'render'])->strictLosses === true) {
+        if (
+            $lost !== []
+            && $options !== null
+            && (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])->strictLosses
+        ) {
             throw new RenderError($lost);
         }
 

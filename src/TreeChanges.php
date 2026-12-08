@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Merge\MergeResult;
 use MarkupCarve\Carve\Merge\TreeMerge;
@@ -63,7 +64,7 @@ final class TreeChanges
         ?TypedOptions $options,
         ?TablePreservationOptions $run,
     ): TablePreservation {
-        $settings = ($run ?? new TablePreservationOptions())->toArray() + ($options?->toSelectedArray() ?? []);
+        $settings = ($run ?? new TablePreservationOptions())->toArray() + (new OptionsConverter($options))->toSelectedArray();
 
         return new TablePreservation($target, $settings);
     }
@@ -76,7 +77,7 @@ final class TreeChanges
      */
     public function only(?TypedOptions $options, array $allowed): TypedOptions
     {
-        foreach (array_keys($options?->toSelectedArray() ?? []) as $name) {
+        foreach (array_keys((new OptionsConverter($options))->toSelectedArray()) as $name) {
             if (!in_array($name, $allowed, true)) {
                 throw new OptionError('unknown option ' . $name);
             }
@@ -95,7 +96,9 @@ final class TreeChanges
         foreach ($trees as $tree) {
             Carve::validateTree($tree, $options);
         }
-        $options?->assertFor(['tree']);
+        if ($options !== null) {
+            (new OptionsConverter($options))->assertFor(['tree']);
+        }
 
         return Engine::readerOptions($options === null || $options->extensions === [] ? [] : ['extensions' => $options->extensions]);
     }

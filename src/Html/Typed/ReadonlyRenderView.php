@@ -23,6 +23,7 @@ use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownTargets;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Include\TypedIncludeFallback;
 use MarkupCarve\Carve\InputError;
@@ -194,7 +195,7 @@ final class ReadonlyRenderView
     {
         $opts = $options === null
             ? Options::from([], ['parse', 'resolve', 'render'])
-            : $options->toInternalFor(['parse', 'resolve', 'render']);
+            : (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render']);
         $host?->apply($opts);
 
         return $opts;

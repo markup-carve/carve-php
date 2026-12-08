@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\CoreLayout;
 use MarkupCarve\Carve\Html\DiffRenderer;
 use MarkupCarve\Carve\Html\HeadingShift;
@@ -53,7 +54,7 @@ trait OutputOperations
     public static function toHtml(string $source, TypedOptions|array $options = [], ?PhpRender $host = null): string
     {
         $opts = $options instanceof TypedOptions
-            ? $options->toInternalFor(['parse', 'resolve', 'render'])
+            ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])
             : Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
         $host?->apply($opts);
 
@@ -79,7 +80,7 @@ trait OutputOperations
             return self::transformedHtml($source, $options, $opts);
         }
         self::checkRenderInput($source, $opts);
-        $unselected = $options === [] || ($options instanceof TypedOptions && $options->isUnselected());
+        $unselected = $options === [] || ($options instanceof TypedOptions && (new OptionsConverter($options))->isUnselected());
         if ($unselected && $opts->extensions === [] && !$opts->xhtml && !$opts->stripAuthoredStyle) {
             $html = CoreLayout::render($source);
             if ($html !== null) {
@@ -177,7 +178,7 @@ trait OutputOperations
      */
     public static function importHtml(string $html, TypedOptions|array $options = []): ImportResult
     {
-        $input = $options instanceof TypedOptions ? $options->toHtmlImportArray() : self::normalize($options);
+        $input = $options instanceof TypedOptions ? (new OptionsConverter($options))->toHtmlImportArray() : self::normalize($options);
 
         return HtmlImporter::refuseStrictLosses(HtmlImporter::import($html, $input), $input);
     }
@@ -194,7 +195,7 @@ trait OutputOperations
     public static function includeDependencies(Node|string $input, TypedOptions|array $options = []): array
     {
         $opts = $options instanceof TypedOptions
-            ? $options->toInternalFor(['parse', 'resolve'])
+            ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve'])
             : Options::from(self::normalize($options));
         if ($input instanceof Node) {
             $input->syncKinds();
@@ -238,7 +239,7 @@ trait OutputOperations
      */
     public static function write(Node|array $tree, Layout|array|null $layout = null, TypedOptions|array $options = []): string
     {
-        $input = $options instanceof TypedOptions ? $options->toFormatArray() : self::normalize($options);
+        $input = $options instanceof TypedOptions ? (new OptionsConverter($options))->toFormatArray() : self::normalize($options);
 
         return Writer::write(self::treeArray($tree), (new LayoutDecoder())->record($layout), $input);
     }
@@ -257,7 +258,7 @@ trait OutputOperations
         Layout|array|null $layout = null,
         TypedOptions|array $options = [],
     ): WriteResult {
-        $input = $options instanceof TypedOptions ? $options->toFormatArray() : self::normalize($options);
+        $input = $options instanceof TypedOptions ? (new OptionsConverter($options))->toFormatArray() : self::normalize($options);
 
         return Writer::writeWithDiagnostics(self::treeArray($tree), (new LayoutDecoder())->record($layout), $input);
     }
@@ -273,7 +274,7 @@ trait OutputOperations
      */
     public static function format(string $source, TypedOptions|array $options = [], Layout|array|null $layout = null): string
     {
-        $input = $options instanceof TypedOptions ? $options->toFormatArray() : self::normalize($options);
+        $input = $options instanceof TypedOptions ? (new OptionsConverter($options))->toFormatArray() : self::normalize($options);
 
         return Writer::format($source, $input, (new LayoutDecoder())->record($layout));
     }
@@ -292,7 +293,7 @@ trait OutputOperations
         TypedOptions|array $options = [],
         Layout|array|null $layout = null,
     ): WriteResult {
-        $input = $options instanceof TypedOptions ? $options->toFormatArray() : self::normalize($options);
+        $input = $options instanceof TypedOptions ? (new OptionsConverter($options))->toFormatArray() : self::normalize($options);
 
         return Writer::formatWithDiagnostics($source, $input, (new LayoutDecoder())->record($layout));
     }
@@ -314,7 +315,7 @@ trait OutputOperations
             return self::toHtml($input, $options, $host);
         }
         $opts = $options instanceof TypedOptions
-            ? $options->toInternalFor(['parse', 'resolve', 'render'])
+            ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])
             : Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
         $host?->apply($opts);
 
@@ -392,10 +393,10 @@ trait OutputOperations
         $host?->assertTypedOptions($options instanceof TypedOptions);
         if ($options instanceof TypedOptions && $host !== null && $host->from === ImportFormat::Bbcode) {
             // C2-T-076: a BBCode import has only the options the caller chose.
-            $options->assertFor(['import']);
-            $options = $options->toSelectedArray() + $host->toArray();
+            (new OptionsConverter($options))->assertFor(['import']);
+            $options = (new OptionsConverter($options))->toSelectedArray() + $host->toArray();
         }
-        $options = $options instanceof TypedOptions ? $options->toDocumentImportArray($host) : $options;
+        $options = $options instanceof TypedOptions ? (new OptionsConverter($options))->toDocumentImportArray($host) : $options;
         $from = $options['from'] ?? ImportFormat::Html->value;
         $format = is_string($from) ? ImportFormat::tryFrom($from) : null;
         $simple = SimpleGfm::importWhenDefault($input, $plainGfm);

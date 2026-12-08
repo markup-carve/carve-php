@@ -6,8 +6,12 @@ namespace MarkupCarve\Carve\Test\Support;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
+use MarkupCarve\Carve\Extension\Name;
+use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Generated\Option\Adapter;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
@@ -20,7 +24,7 @@ use MarkupCarve\Carve\Generated\Option\RenderMode;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\Generated\Option\Social;
-use MarkupCarve\Carve\Generated\Option\SocialContext;
+use MarkupCarve\Carve\Generated\Option\SocialRequest;
 use MarkupCarve\Carve\Generated\Option\SoftBreak;
 use MarkupCarve\Carve\Generated\Option\StandardRenderer;
 use MarkupCarve\Carve\Generated\Option\UrlPolicy;
@@ -76,12 +80,26 @@ final class Opts
         }
         $map = self::expandProviders($map);
         EngineOptions::from(array_diff_key(self::engineIncludes($map), ['maxNodes' => true]));
+        $map = self::typedExtensions($map);
         $args = [];
         foreach ($map as $name => $value) {
             $args[$name] = self::value((string)$name, $value);
         }
 
         return new Options(...$args);
+    }
+
+    /**
+     * The typed `extensions` entries of standard extension names as the engine's array form spells them.
+     *
+     * @return list<\MarkupCarve\Carve\Extension\ExtensionDefinition|\MarkupCarve\Carve\Extension\Name>
+     */
+    public static function standard(string ...$names): array
+    {
+        /** @var list<\MarkupCarve\Carve\Extension\ExtensionDefinition|\MarkupCarve\Carve\Extension\Name> $list */
+        $list = self::typedExtensions(['extensions' => $names])['extensions'];
+
+        return $list;
     }
 
     /**
@@ -365,6 +383,42 @@ final class Opts
         return $map;
     }
 
+    /**
+     * The engine's standard extension names as typed entries: the definitions the name enables, once each, and
+     * `carve.cite` with a standard renderer as `Name::Citations`, which takes the renderer's mode.
+     *
+     * @param array<string, mixed> $map
+     *
+     * @return array<string, mixed>
+     */
+    private static function typedExtensions(array $map): array
+    {
+        if (!is_array($map['extensions'] ?? null)) {
+            return $map;
+        }
+        $renderers = is_array($map['renderers'] ?? null) ? $map['renderers'] : [];
+        $standardCite = isset($renderers[Citations::CITE]) && !is_object($renderers[Citations::CITE]);
+        $list = [];
+        $fromCatalog = [];
+        foreach ($map['extensions'] as $item) {
+            if ($item === Citations::CITE && $standardCite) {
+                $list[] = Name::Citations;
+            } elseif (is_string($item)) {
+                foreach (Standard::definitions($item) ?? [] as $definition) {
+                    if (!isset($fromCatalog[$definition->name])) {
+                        $fromCatalog[$definition->name] = true;
+                        $list[] = $definition;
+                    }
+                }
+            } else {
+                $list[] = $item;
+            }
+        }
+        $map['extensions'] = $list;
+
+        return $map;
+    }
+
     private static function value(string $name, mixed $value): mixed
     {
         return match ($name) {
@@ -375,7 +429,7 @@ final class Opts
             'softBreak' => SoftBreak::from((string)$value),
             'platforms' => array_map(static fn ($p): Platform => Platform::from((string)$p), (array)$value),
             'rules' => array_map(
-                static fn ($state): RuleState|bool => is_bool($state) ? $state : RuleState::from((string)$state),
+                static fn ($state): mixed => is_string($state) ? RuleState::from($state) : $state,
                 (array)$value,
             ),
             'includes' => self::includes($value),
@@ -440,9 +494,29 @@ final class Opts
     private static function social(array $value): Social
     {
         if (array_key_exists('context', $value)) {
-            $value['context'] = new SocialContext($value['context']);
+            $value['context'] = new JsonValue(json_encode($value['context'], JSON_THROW_ON_ERROR));
+        }
+        foreach (['resolveMention', 'resolveTag'] as $key) {
+            if (($value[$key] ?? null) instanceof Closure) {
+                $value[$key] = self::arrayResolver($value[$key]);
+            }
         }
 
         return new Social(...$value);
+    }
+
+    /**
+     * A social resolver written against the request array, as most tests spell one, as a typed resolver.
+     */
+    private static function arrayResolver(Closure $resolver): Closure
+    {
+        return static function (SocialRequest $request) use ($resolver): mixed {
+            $array = ['kind' => $request->kind->value, 'name' => $request->name];
+            if ($request->context !== null) {
+                $array['context'] = json_decode($request->context->json, true, 512, JSON_THROW_ON_ERROR);
+            }
+
+            return $resolver($array);
+        };
     }
 }

@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\Typed\ReadonlyDiff;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
@@ -117,8 +118,8 @@ final class Carve
     public static function parseWithLayout(string $source, ?TypedOptions $options = null, bool $positions = true): LayoutResult
     {
         $parse = new TypedParse($options === null
-            ? self::$defaultParseOptions ??= TypedOptions::defaults()->toInternalFor(['parse', 'resolve'])
-            : $options->toInternalFor(['parse', 'resolve']));
+            ? self::$defaultParseOptions ??= (new OptionsConverter(TypedOptions::defaults()))->toInternalFor(['parse', 'resolve'])
+            : (new OptionsConverter($options))->toInternalFor(['parse', 'resolve']));
         if ($positions && $parse->takesLayout($source)) {
             return $parse->withLayout($source);
         }
@@ -260,7 +261,11 @@ final class Carve
     public static function renderDiff(Document $before, Document $after, ?TypedOptions $options = null): string
     {
         return (new ReadonlyDiff())->of($before, $after, $options)
-            ?? Engine::renderDiff(TypedSources::internal($before), TypedSources::internal($after), $options?->toSelectedArray() ?? []);
+            ?? Engine::renderDiff(
+                TypedSources::internal($before),
+                TypedSources::internal($after),
+                (new OptionsConverter($options))->toSelectedArray(),
+            );
     }
 
     /**
@@ -331,8 +336,8 @@ final class Carve
     public static function includeDependencies(Document|string $input, ?TypedOptions $options = null): array
     {
         $opts = $options === null
-            ? self::$defaultParseOptions ??= TypedOptions::defaults()->toInternalFor(['parse', 'resolve'])
-            : $options->toInternalFor(['parse', 'resolve']);
+            ? self::$defaultParseOptions ??= (new OptionsConverter(TypedOptions::defaults()))->toInternalFor(['parse', 'resolve'])
+            : (new OptionsConverter($options))->toInternalFor(['parse', 'resolve']);
 
         return (new TypedDependencies())->of(is_string($input) ? self::parse($input, $options, false) : $input, $opts->includeFile);
     }
@@ -357,7 +362,7 @@ final class Carve
      */
     public static function write(Document $tree, ?TypedOptions $options = null, ?Layout $layout = null): string
     {
-        return Writer::write($tree, $layout, ($options ?? TypedOptions::defaults())->toFormatArray());
+        return Writer::write($tree, $layout, (new OptionsConverter($options))->toFormatArray());
     }
 
     /**
@@ -369,7 +374,7 @@ final class Carve
      */
     public static function writeWithDiagnostics(Document $tree, ?TypedOptions $options = null, ?Layout $layout = null): WriteResult
     {
-        return Writer::writeWithDiagnostics($tree, $layout, ($options ?? TypedOptions::defaults())->toFormatArray());
+        return Writer::writeWithDiagnostics($tree, $layout, (new OptionsConverter($options))->toFormatArray());
     }
 
     /**
@@ -712,8 +717,8 @@ final class Carve
     {
         // The default options are read only here, so one engine form serves every call without options.
         $opts = $options === null
-            ? self::$defaultParseOptions ??= TypedOptions::defaults()->toInternalFor(['parse', 'resolve'])
-            : $options->toInternalFor(['parse', 'resolve']);
+            ? self::$defaultParseOptions ??= (new OptionsConverter(TypedOptions::defaults()))->toInternalFor(['parse', 'resolve'])
+            : (new OptionsConverter($options))->toInternalFor(['parse', 'resolve']);
         $parse = new TypedParse($opts);
         $replay = null;
         if ($parse->takes($source) || $parse->takesClaimed($source)) {
@@ -758,7 +763,9 @@ final class Carve
      */
     private static function treeOptions(?TypedOptions $options, ?AnnotationRanges $annotations): array
     {
-        $options?->assertFor(['tree']);
+        if ($options !== null) {
+            (new OptionsConverter($options))->assertFor(['tree']);
+        }
         $out = $options === null || $options->extensions === [] ? [] : ['extensions' => $options->extensions];
         if ($annotations !== null) {
             $out['annotations'] = $annotations;

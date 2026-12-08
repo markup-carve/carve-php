@@ -11,8 +11,10 @@ use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Generated\Option\Renderers;
 use MarkupCarve\Carve\Generated\Option\StandardRenderer;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -40,8 +42,8 @@ final class TypedClaimPassTest extends TestCase
     #[DataProvider('claimed')]
     public function testTheTypedClaimPassGivesTheEngineTree(string $source, string $name): void
     {
-        $options = new Options(extensions: [$name]);
-        $typed = (new TypedParse($options->toInternalFor(['parse', 'resolve'])))->parse($source, true);
+        $options = new Options(extensions: Opts::standard($name));
+        $typed = (new TypedParse((new OptionsConverter($options))->toInternalFor(['parse', 'resolve'])))->parse($source, true);
         $engine = Engine::parseWithDiagnostics($source, $options);
 
         self::assertSame(Carve::encodeTree(TypedSources::typed($engine->tree, $source)), Carve::encodeTree($typed->tree));
@@ -51,7 +53,7 @@ final class TypedClaimPassTest extends TestCase
     #[DataProvider('claimed')]
     public function testARenderOfSourceTakesTheTypedClaimPass(string $source, string $name): void
     {
-        $options = new Options(extensions: [$name], renderers: new Renderers([$name => new StandardRenderer()]));
+        $options = new Options(extensions: Opts::standard($name), renderers: new Renderers([$name => new StandardRenderer()]));
         $html = (new ReadonlyHtml())->ofSource($source, $options, false);
 
         self::assertNotNull($html);
@@ -76,10 +78,10 @@ final class TypedClaimPassTest extends TestCase
     #[DataProvider('resolvedAfterClaims')]
     public function testANodeResolvedAfterTheClaimsTakesTheEngineParse(string $source): void
     {
-        $options = new Options(extensions: ['carve.details']);
+        $options = new Options(extensions: Opts::standard('carve.details'));
 
         try {
-            (new TypedParse($options->toInternalFor(['parse', 'resolve'])))->parse($source, true);
+            (new TypedParse((new OptionsConverter($options))->toInternalFor(['parse', 'resolve'])))->parse($source, true);
             self::fail('The typed claim pass took a heading inside a claimed node');
         } catch (TypedClaimFallback) {
             self::assertSame(

@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -19,7 +20,7 @@ final class TypedParseBytesTest extends TestCase
 {
     public function testTypedParseTakesNulAndIllFormedUtf8(): void
     {
-        $parse = new TypedParse(Options::defaults()->toInternalFor(['parse', 'resolve']));
+        $parse = new TypedParse((new OptionsConverter(Options::defaults()))->toInternalFor(['parse', 'resolve']));
 
         self::assertTrue($parse->takes());
     }

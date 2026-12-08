@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Generated\Option\OptionDefault;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Merge\MergeResult;
@@ -268,6 +269,6 @@ final readonly class CarveEngine
 
     private function selected(string $name): bool
     {
-        return array_key_exists($name, $this->options->toSelectedArray());
+        return array_key_exists($name, (new OptionsConverter($this->options))->toSelectedArray());
     }
 }

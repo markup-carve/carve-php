@@ -20,6 +20,7 @@ use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Option\UrlPolicy;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options as EngineOptions;
@@ -87,7 +88,7 @@ final class TypedTextExportTest extends TestCase
     public function testThePublicExportersReadTheReadonlyNodes(string $source, ?Options $options): void
     {
         $doc = Carve::parse($source);
-        $selected = $options?->toSelectedArray() ?? [];
+        $selected = (new OptionsConverter($options))->toSelectedArray();
 
         $plain = (new TypedExports())->text($doc, $options, TypedTextTarget::Plain);
         $ansi = (new TypedExports())->text($doc, $options, TypedTextTarget::Ansi);
@@ -176,7 +177,7 @@ final class TypedTextExportTest extends TestCase
         $doc = Carve::parse($source);
         foreach (TypedTextTarget::cases() as $target) {
             $typed = (new TypedExports())->text($doc, $options, $target);
-            $engine = Exports::run($target->value, TypedSources::internal($doc), $options?->toSelectedArray() ?? []);
+            $engine = Exports::run($target->value, TypedSources::internal($doc), (new OptionsConverter($options))->toSelectedArray());
 
             self::assertNotNull($typed);
             self::assertSame($engine->output, $typed->output, $target->value);

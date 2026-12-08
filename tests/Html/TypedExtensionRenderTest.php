@@ -54,8 +54,8 @@ final class TypedExtensionRenderTest extends TestCase
     #[DataProvider('documents')]
     public function testTheReadonlyRendererWritesTheEngineBytes(string $source, string $name): void
     {
-        $options = new Options(extensions: [$name], renderers: new Renderers([$name => new StandardRenderer()]));
-        $doc = Carve::parse($source, new Options(extensions: [$name]));
+        $options = new Options(extensions: Opts::standard($name), renderers: new Renderers([$name => new StandardRenderer()]));
+        $doc = Carve::parse($source, new Options(extensions: Opts::standard($name)));
         $html = (new ReadonlyHtml())->of($doc, $options, false);
 
         self::assertNotNull($html);
@@ -68,8 +68,11 @@ final class TypedExtensionRenderTest extends TestCase
      */
     public function testANoteInAnExtensionTakesTheEnginePath(): void
     {
-        $options = new Options(extensions: ['carve.details'], renderers: new Renderers(['carve.details' => new StandardRenderer()]));
-        $doc = Carve::parse("::: details \"More\"\nBody ^[a note] here.\n:::\n", new Options(extensions: ['carve.details']));
+        $options = new Options(
+            extensions: Opts::standard('carve.details'),
+            renderers: new Renderers(['carve.details' => new StandardRenderer()]),
+        );
+        $doc = Carve::parse("::: details \"More\"\nBody ^[a note] here.\n:::\n", new Options(extensions: Opts::standard('carve.details')));
 
         self::assertNull((new ReadonlyHtml())->of($doc, $options, false));
         self::assertSame(Engine::render(TypedSources::input($doc), $options), Carve::render($doc, $options));
@@ -82,8 +85,11 @@ final class TypedExtensionRenderTest extends TestCase
     #[DataProvider('referenced')]
     public function testAReferenceInAnExtensionTakesTheEnginePath(string $source): void
     {
-        $options = new Options(extensions: ['carve.details'], renderers: new Renderers(['carve.details' => new StandardRenderer()]));
-        $doc = Carve::parse($source, new Options(extensions: ['carve.details']));
+        $options = new Options(
+            extensions: Opts::standard('carve.details'),
+            renderers: new Renderers(['carve.details' => new StandardRenderer()]),
+        );
+        $doc = Carve::parse($source, new Options(extensions: Opts::standard('carve.details')));
 
         self::assertNull((new ReadonlyHtml())->of($doc, $options, false));
         self::assertSame(Engine::render(TypedSources::input($doc), $options), Carve::render($doc, $options));
@@ -108,7 +114,8 @@ final class TypedExtensionRenderTest extends TestCase
     {
         $name = 'carve.fencedRender.mermaid';
         [$options, $host] = Opts::render(['extensions' => [$name], 'renderers' => [$name => 'standard'], 'mode' => 'static']);
-        $doc = Carve::parse("{.k #m data-line-start=3}\n```mermaid\ngraph TD\n```\n^ The *cap*\n", new Options(extensions: [$name]));
+        $source = "{.k #m data-line-start=3}\n```mermaid\ngraph TD\n```\n^ The *cap*\n";
+        $doc = Carve::parse($source, new Options(extensions: Opts::standard($name)));
         $html = (new ReadonlyHtml())->of($doc, $options, false, $host);
 
         self::assertNotNull($html);
@@ -124,7 +131,7 @@ final class TypedExtensionRenderTest extends TestCase
     {
         $name = 'carve.fencedRender.mermaid';
         [$options, $host] = Opts::render(['extensions' => [$name], 'sourceLines' => true, 'mode' => 'static']);
-        $doc = Carve::parse("{.k}\n```mermaid\ngraph TD\n```\n^ The cap\n", new Options(extensions: [$name]));
+        $doc = Carve::parse("{.k}\n```mermaid\ngraph TD\n```\n^ The cap\n", new Options(extensions: Opts::standard($name)));
         $html = Carve::render($doc, $options, $host);
 
         self::assertSame(Engine::render(TypedSources::input($doc), $options, $host), $html);
@@ -145,7 +152,7 @@ final class TypedExtensionRenderTest extends TestCase
         });
         $mermaid = 'carve.fencedRender.mermaid';
         [$options, $host] = Opts::render(['extensions' => [$definition, $mermaid], 'sourceLines' => $sourceLines]);
-        $doc = Carve::parse($source, new Options(extensions: [$definition, $mermaid]));
+        $doc = Carve::parse($source, new Options(extensions: [$definition, ...Opts::standard($mermaid)]));
         Carve::render($doc, $options, $host);
 
         self::assertSame(1, $calls);

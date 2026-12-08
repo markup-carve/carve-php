@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
+use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -16,10 +17,10 @@ use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Option\Renderers;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Option\Social;
-use MarkupCarve\Carve\Generated\Option\SocialContext;
 use MarkupCarve\Carve\Generated\Option\StandardRenderer;
 use MarkupCarve\Carve\Generated\Option\UrlPolicy;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Import\ImportLimitError;
 use MarkupCarve\Carve\LintResult;
@@ -74,14 +75,14 @@ final class TypedOptionsStageBTest extends TestCase
         self::assertSame(0, $defaults->headingShift);
         self::assertFalse($defaults->rawHtml);
         self::assertSame(RenderProfile::Article, $edited->profile);
-        self::assertSame(2, $edited->toInternal()->headingShift);
-        self::assertTrue($edited->toInternal()->rawHtml);
+        self::assertSame(2, (new OptionsConverter($edited))->toInternal()->headingShift);
+        self::assertTrue((new OptionsConverter($edited))->toInternal()->rawHtml);
         self::assertSame(Tables::OPTIONS['labels']['default'], $defaults->labels);
         self::assertSame(Tables::OPTIONS['urlPolicy']['default'], $defaults->urlPolicy->toArray());
         $htmlImport = new Options(maxNodes: 25);
-        self::assertSame(25, $htmlImport->toHtmlImportArray()['maxNodes']);
+        self::assertSame(25, (new OptionsConverter($htmlImport))->toHtmlImportArray()['maxNodes']);
         try {
-            $htmlImport->toInternal();
+            (new OptionsConverter($htmlImport))->toInternal();
             self::fail('a HTML-only budget must not be discarded');
         } catch (OptionError $error) {
             self::assertSame('option maxNodes: HTML only', $error->getMessage());
@@ -128,20 +129,20 @@ final class TypedOptionsStageBTest extends TestCase
 
     public function testSocialContextPreservesArraysAndExplicitNull(): void
     {
-        $arrayContext = new Social(resolveMention: static fn (): null => null, context: new SocialContext(['tenant' => 1]));
-        $nullContext = new Social(resolveMention: static fn (): null => null, context: new SocialContext(null));
+        $arrayContext = new Social(resolveMention: static fn (): null => null, context: new JsonValue('{"tenant":1}'));
+        $nullContext = new Social(resolveMention: static fn (): null => null, context: new JsonValue('null'));
 
-        self::assertSame(['tenant' => 1], $arrayContext->toArray()['context']);
+        self::assertSame('{"tenant":1}', $arrayContext->toArray()['context']->json);
         self::assertTrue(array_key_exists('context', $nullContext->toArray()));
-        self::assertNull($nullContext->toArray()['context']);
+        self::assertTrue($nullContext->toArray()['context']->isNull());
         self::assertFalse(array_key_exists('context', (new Social())->toArray()));
-        self::assertTrue((new Options(social: $nullContext))->toInternal()->socialHasContext);
+        self::assertTrue((new OptionsConverter(new Options(social: $nullContext)))->toInternal()->socialHasContext);
     }
 
     public function testHtmlImportAdapterCarriesTheNodeBudget(): void
     {
         $this->expectException(ImportLimitError::class);
-        Carve::importDocument('<p>hello</p>', Opts::of((new Options(maxNodes: 0))->toHtmlImportArray()));
+        Carve::importDocument('<p>hello</p>', Opts::of((new OptionsConverter(new Options(maxNodes: 0)))->toHtmlImportArray()));
     }
 
     public function testRendererAndPhpImportCompanionsValidateTheirOwnFields(): void

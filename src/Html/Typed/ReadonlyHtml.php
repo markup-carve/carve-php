@@ -35,6 +35,7 @@ use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\CoreLayout;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Include\TypedIncludeFallback;
@@ -176,7 +177,7 @@ final class ReadonlyHtml
         if (!$renderer->supports() || $resolves && $opts->extensions !== [] || !$parse->takes($source) && !$parse->takesClaimed($source)) {
             return null;
         }
-        if (!$lossless && ($options === null || $options->isUnselected())) {
+        if (!$lossless && ($options === null || (new OptionsConverter($options))->isUnselected())) {
             $html = $host === null ? CoreLayout::render($source) : null;
             if ($html !== null) {
                 return new RenderResult($html, []);
@@ -321,7 +322,7 @@ final class ReadonlyHtml
     {
         $opts = $options === null
             ? Options::from([], ['parse', 'resolve', 'render'])
-            : $options->toInternalFor(['parse', 'resolve', 'render']);
+            : (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render']);
         $host?->apply($opts);
 
         return $opts;

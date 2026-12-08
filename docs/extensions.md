@@ -15,13 +15,14 @@ Named `carve.tabs` accepts a host renderer option:
 
 ```php
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\Tabs;
 use MarkupCarve\Carve\Generated\Option\Renderers;
 use MarkupCarve\Carve\Generated\Option\StandardRenderer;
 use MarkupCarve\Carve\Generated\Options;
 
 $source = ":::: tabs\n::: tab \"First\"\nHello.\n:::\n::::\n";
 Carve::render($source, new Options(
-    extensions: ['carve.tabs'],
+    extensions: Tabs::extensions(),
     renderers: new Renderers(['carve.tabs' => new StandardRenderer(mode: 'aria')]),
 ));
 ```

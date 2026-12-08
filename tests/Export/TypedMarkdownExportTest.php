@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Option\Social;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\InputError;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options as EngineOptions;
@@ -97,7 +98,7 @@ final class TypedMarkdownExportTest extends TestCase
     public function testThePublicExporterReadsTheReadonlyNodes(string $source, ?Options $options): void
     {
         $doc = Carve::parse($source);
-        $selected = $options?->toSelectedArray() ?? [];
+        $selected = (new OptionsConverter($options))->toSelectedArray();
 
         $markdown = (new TypedExports())->markdown($doc, $options);
 
@@ -122,7 +123,7 @@ final class TypedMarkdownExportTest extends TestCase
 
         foreach ([null, new Options(maxLosses: 2)] as $options) {
             $typed = (new TypedExports())->markdown($doc, $options);
-            $engine = Exports::run('markdown', TypedSources::internal($doc), $options?->toSelectedArray() ?? []);
+            $engine = Exports::run('markdown', TypedSources::internal($doc), (new OptionsConverter($options))->toSelectedArray());
 
             self::assertNotNull($typed);
             self::assertSame($engine->output, $typed->output);
@@ -181,7 +182,7 @@ final class TypedMarkdownExportTest extends TestCase
         $doc = Carve::parse($source, $parse);
 
         $typed = (new TypedExports())->markdown($doc, $options);
-        $engine = Exports::run('markdown', TypedSources::internal($doc), $options?->toSelectedArray() ?? []);
+        $engine = Exports::run('markdown', TypedSources::internal($doc), (new OptionsConverter($options))->toSelectedArray());
 
         self::assertNotNull($typed);
         self::assertSame($engine->output, $typed->output);
