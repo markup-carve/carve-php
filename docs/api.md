@@ -26,7 +26,7 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static prepareLint(string $source, ?Options $options = null): PreparedLint`: C2-T-005 `prepareLint`: one parse that `lint()` and the host's own tree reads share.
 - `static importDocument(string $input, ?Options $options = null, ?PhpImport $host = null): ImportResult`: C2-T-005 `importDocument`: the tree, the canonical source and the diagnostics of the input, read by the importer of the format the host companion names (HTML by default). HTML needs `ext-dom`; the companion also carries the PHP-only HTML switch `maxDepth`.
 - `static includeDependencies(Document|string $input, ?Options $options = null, bool $ranges = false): array`: C2-N-083: the includes of a tree in tree order. Source is parsed first with `$options`, which then needs `includes` for any include to be read. With `$ranges`, each dependency whose node has a position carries the directive's byte range; source is then parsed with positions.
-- `static selectIncludeRegion(string $source, string $name, RegionMode $mode): ?IncludeRegion`: C2-N-037 to C2-N-041: where the region `$name` of an included file's source lies, as an include directive in `$mode` selects it; null where the region is invalid (`include-region-invalid`).
+- `static includeRegion(string $text, string $name, bool $code = false): IncludeRegion`: C2-N-037 to C2-N-043: the region `$name` of the file text `$text` as an include directive with `@region:name` selects it, `$code` as `@code` does: its text and its first and last line, from 1, or the reason the directive reports `include-region-invalid`.
 - `static write(Document $tree, ?Options $options = null, ?Layout $layout = null): string`: C2-W-001: the canonical source of a tree; throws `CarveWriteError` when the tree holds what no source spells.
 - `static writeWithDiagnostics(Document $tree, ?Options $options = null, ?Layout $layout = null): WriteResult`: `write()` with the writer losses as diagnostics instead of a `CarveWriteError` (C2-W-134).
 - `static format(string $source, ?Options $options = null, ?Layout $layout = null): string`: C2-W-100: parse and write again.
@@ -2375,9 +2375,9 @@ Class. A line and a column of C2-T-019: both 1-based, the column counted in code
 
 Fields: `int $line`, `int $column`.
 
-### `MarkupCarve\Carve\Include\RegionMode`
+### `MarkupCarve\Carve\Include\RegionError`
 
-Enum. How an include directive selects a region (C2-N-037 to C2-N-041): as Carve content or as code.
+Enum. Why an include region selects nothing (C2-N-041); the value is the reason of `include-region-invalid`.
 
 Fields: `string $name`, `string $value`.
 
@@ -2387,9 +2387,9 @@ Fields: `string $name`, `string $value`.
 
 ### `MarkupCarve\Carve\Include\IncludeRegion`
 
-Class. The 1-based first and last line of a selected include region (C2-N-037 to C2-N-041).
+Class. A region of an included file as `@region:name` selects it (C2-N-037 to C2-N-043): its text and its 1-based first and last line, or the reason the directive reports `include-region-invalid`. An empty region ends one line before it starts; a refused one has no text and lines 0.
 
-Fields: `int $start`, `int $end`.
+Fields: `bool $ok`, `string $text`, `int $start`, `int $end`, `?RegionError $reason`.
 
 ### `MarkupCarve\Carve\Include\IncludeDependency`
 

@@ -200,7 +200,7 @@ final class PublicSurface
         'MarkupCarve\Carve\Diagnostics\Confidence' => 'result',
         'MarkupCarve\Carve\Diagnostics\IncludeSite' => 'result',
         'MarkupCarve\Carve\SourcePosition' => 'result',
-        'MarkupCarve\Carve\Include\RegionMode' => 'result',
+        'MarkupCarve\Carve\Include\RegionError' => 'result',
         'MarkupCarve\Carve\Include\IncludeRegion' => 'result',
         'MarkupCarve\Carve\Include\IncludeDependency' => 'result',
         'MarkupCarve\Carve\Include\IncludeRange' => 'result',

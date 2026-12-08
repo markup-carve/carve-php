@@ -116,7 +116,7 @@ The bridge keeps its class names and moves to the schema of the 0.2 Tiptap kit i
 | `$expander->getSuppressedWarnings()` | `suppressedDiagnostics` on the result of `Carve::parseWithDiagnostics()`: the include failures past the cap of 100 (C2-T-024); on `renderWithDiagnostics()` it also counts capped render losses |
 | `$converter->toHtmlWithIncludes(...)`, `renderIncluded(...)` (host helpers) | `Carve::render($source, ['includes' => $resolver])` |
 | `IncludeExpander::includeSitesForPosition()` | gone: a node from an included file carries `pos.file` |
-| `IncludeExpander::selectIncludeRegion($source, $name, $mode)` | `Carve::selectIncludeRegion($source, $name, $mode)`, same arguments and result |
+| `IncludeExpander::selectIncludeRegion($source, $name, $mode)` | `Carve::includeRegion($text, $name, $mode === 'code')`, an `Include\IncludeRegion` (`ok`, `text`, `start`, `end`, `reason`) instead of null |
 
 ## Lint
 
