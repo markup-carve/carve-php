@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Div;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\LeafExtension;
+
 /**
  * The transform calls of a typed claim pass that fell back, for the engine claim pass that takes over, so no host
  * transform runs twice (carve-php#6861). The engine pass gets the recorded result of each claim the typed pass offered
@@ -53,10 +58,15 @@ final class ClaimReplay
     }
 
     /**
-     * The transform and the claim's form, name and source record, which the engine pass gives the same claim.
+     * The transform and what it reads of the claim: the form, name and source record, and the attributes of the
+     * claimed node, which tell apart two claims of the same body.
      */
     private function key(ClaimTransform $transform, Claim $claim): string
     {
-        return spl_object_id($transform) . "\0" . serialize([$claim->form, $claim->name, $claim->source]);
+        $node = $claim->typedNode();
+        $attrs = $node instanceof Div || $node instanceof CodeBlock || $node instanceof InlineExtension || $node instanceof LeafExtension
+            ? $node->attrs : null;
+
+        return spl_object_id($transform) . "\0" . serialize([$claim->form, $claim->name, $claim->source, $attrs]);
     }
 }

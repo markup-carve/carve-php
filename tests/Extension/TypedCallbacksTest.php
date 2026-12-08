@@ -520,6 +520,61 @@ final class TypedCallbacksTest extends TestCase
     }
 
     /**
+     * Two claims with the same body and different attributes, met in different orders by the two passes, each get
+     * their own recorded result.
+     */
+    public function testAReplayedClaimIsTheSameClaimNotOnlyTheSameBody(): void
+    {
+        $calls = [];
+        $item = new ExtensionDefinition(
+            'media.item',
+            '1',
+            matcher: ['form' => 'div', 'name' => 'item'],
+            transform: static function (Claim $claim) use (&$calls): BlockExtension {
+                $node = $claim->typedNode();
+                $id = $node instanceof Div ? (string)$node->attrs?->id : '';
+                $calls[] = $id;
+
+                return new BlockExtension(children: [new Paragraph([new Text($id)])], name: 'media.item', version: '1', fallback: []);
+            },
+            renderer: static fn (BlockExtension $node, RenderHost $host): string => '<i>' . ($host->blocks)($node->children) . '</i>',
+        );
+        $outer = new ExtensionDefinition(
+            'media.outer',
+            '1',
+            matcher: ['form' => 'div', 'name' => 'outer'],
+            transform: static function (Claim $claim) use (&$calls): BlockExtension {
+                $node = $claim->typedNode();
+                $calls[] = 'outer';
+
+                return new BlockExtension(children: $node instanceof Div ? $node->children : [], name: 'media.outer', version: '1', fallback: []);
+            },
+            renderer: static fn (BlockExtension $node, RenderHost $host): string => '<o>' . ($host->blocks)($node->children) . '</o>',
+        );
+        $refused = new ExtensionDefinition(
+            'media.bad',
+            '1',
+            matcher: ['form' => 'div', 'name' => 'bad'],
+            transform: static function (Claim $claim) use (&$calls): BlockExtension {
+                $calls[] = 'bad';
+
+                return new BlockExtension(children: [], name: 'media.bad', version: '1', fallback: [$claim->typedNode()]);
+            },
+            renderer: static fn (BlockExtension $node, RenderHost $host): string => '<b>bad</b>',
+        );
+        $options = new Options(extensions: [$item, $outer, $refused]);
+        $source = ":::: outer\n{#inside}\n::: item\nx\n:::\n::::\n\n{#outside}\n::: item\nx\n:::\n\n::: bad\n:x[y]\n:::\n";
+        $html = Carve::render($source, $options);
+        $typed = $calls;
+        $calls = [];
+
+        self::assertSame(Engine::render($source, $options), $html);
+        self::assertStringContainsString('<o><i><p>inside</p></i></o>', $html);
+        self::assertSame(['outer', 'outside', 'bad', 'inside'], $typed);
+        self::assertSame(['outer', 'inside', 'outside', 'bad'], $calls);
+    }
+
+    /**
      * @return array<\MarkupCarve\Carve\Ast\Node>
      */
     private static function inlineContent(Claim $claim): array
