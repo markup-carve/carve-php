@@ -312,12 +312,7 @@ final class TableReader
      */
     private function clamp(array $rows, HtmlNode $node, int $firstRow): array
     {
-        $sourceRows = [];
-        foreach ($node->elements() as $child) {
-            if ($child->name === 'tr') {
-                $sourceRows[] = $child;
-            }
-        }
+        $sourceRows = null;
         foreach ($rows as $index => $row) {
             $room = count($rows) - $index;
             $cells = J::nodes($row);
@@ -326,6 +321,7 @@ final class TableReader
                 if ($span === null || $span <= $room) {
                     continue;
                 }
+                $sourceRows ??= $this->sourceRows($node);
                 $sourceRow = $sourceRows[$index + $firstRow] ?? null;
                 $this->context->report(
                     $this->sourceForRowRepair($node, $sourceRow),
@@ -338,6 +334,21 @@ final class TableReader
                 }
             }
             $rows[$index]['children'] = $cells;
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @return array<\MarkupCarve\Carve\Import\HtmlNode>
+     */
+    private function sourceRows(HtmlNode $node): array
+    {
+        $rows = [];
+        foreach ($node->elements() as $child) {
+            if ($child->name === 'tr') {
+                $rows[] = $child;
+            }
         }
 
         return $rows;
