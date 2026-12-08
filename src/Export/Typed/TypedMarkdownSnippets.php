@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
-use MarkupCarve\Carve\Ast\Enum\SnippetMode;
-use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
@@ -363,7 +363,9 @@ final class TypedMarkdownSnippets
         if (!$fence instanceof CodeBlock || $fence->caption === null) {
             return null;
         }
-        $fenced = $node->source !== null ? $node->source->form === BlockExtensionForm::Fence : $node->children === [] && $node->slots === null;
+        $fenced = $node->source !== null
+            ? $node->source->form === BlockExtensionForm::Fence
+            : $node->children === [] && $node->slots === null;
 
         return $fenced ? $fence->withAttrs($node->attrs) : null;
     }

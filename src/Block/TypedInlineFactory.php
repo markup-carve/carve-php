@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Block;
 
-use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
 use LogicException;
+use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\Caption;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;

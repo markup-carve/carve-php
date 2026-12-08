@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
-use MarkupCarve\Carve\Ast\Enum\TableCellSpan;
 use MarkupCarve\Carve\Ast\Enum\TableAlign;
+use MarkupCarve\Carve\Ast\Enum\TableCellSpan;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\Caption;

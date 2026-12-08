@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use Closure;
+use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
 use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Enum\XrefNamespace;
-use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
-use Closure;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Caption;

@@ -109,7 +109,8 @@ final class TypedExtensionRenderer
         $attrs = $this->inline->attrsOf($node->attrs);
         // An attribute that the writer drops (an event handler) leaves no carrier behind.
         if ($this->aw->build([], null, $attrs, $node->lang, dir: $node->dir?->value) !== '') {
-            $open = '<div' . $this->aw->build([], null, $attrs, $node->lang, sourceLine: $this->r->line($node->pos), dir: $node->dir?->value) . '>';
+            $line = $this->r->line($node->pos);
+            $open = '<div' . $this->aw->build([], null, $attrs, $node->lang, sourceLine: $line, dir: $node->dir?->value) . '>';
 
             return $this->r->container($open, '</div>', $this->r->blocks($fallback, $depth + 1), $depth);
         }

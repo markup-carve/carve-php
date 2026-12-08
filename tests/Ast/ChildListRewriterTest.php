@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Ast;
 
-use MarkupCarve\Carve\Ast\Enum\RunningPlacement;
-use MarkupCarve\Carve\Ast\Enum\TableAlign;
-use MarkupCarve\Carve\Ast\Enum\AdmonitionKind;
 use Closure;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
+use MarkupCarve\Carve\Ast\Enum\AdmonitionKind;
+use MarkupCarve\Carve\Ast\Enum\RunningPlacement;
+use MarkupCarve\Carve\Ast\Enum\TableAlign;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
@@ -417,12 +417,16 @@ final class ChildListRewriterTest extends TestCase
         return [
             'metadata.headers.*.children' => [
                 ChildSlot::MetadataHeadersChildren, $block,
-                static fn (Node $a, Node $b): Node => $host(new MetadataRoot(headers: [new MetadataRootHeadersItem(RunningPlacement::Default, [$a, $b])])),
+                static fn (Node $a, Node $b): Node => $host(
+                    new MetadataRoot(headers: [new MetadataRootHeadersItem(RunningPlacement::Default, [$a, $b])]),
+                ),
                 static fn (Node $n): array => $read($n)->headers[0]->children ?? [],
             ],
             'metadata.footers.*.children' => [
                 ChildSlot::MetadataFootersChildren, $block,
-                static fn (Node $a, Node $b): Node => $host(new MetadataRoot(footers: [new MetadataRootFootersItem(RunningPlacement::Default, [$a, $b])])),
+                static fn (Node $a, Node $b): Node => $host(
+                    new MetadataRoot(footers: [new MetadataRootFootersItem(RunningPlacement::Default, [$a, $b])]),
+                ),
                 static fn (Node $n): array => $read($n)->footers[0]->children ?? [],
             ],
             'metadata.abstract' => [

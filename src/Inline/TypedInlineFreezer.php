@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
+use LogicException;
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Enum\RefForm;
-use MarkupCarve\Carve\Ast\Enum\TargetKind;
 use MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
+use MarkupCarve\Carve\Ast\Enum\TargetKind;
 use MarkupCarve\Carve\Ast\Enum\XrefDisplay;
 use MarkupCarve\Carve\Ast\Enum\XrefNamespace;
-use MarkupCarve\Carve\Ast\Enum\CommentForm;
-use LogicException;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\Autolink;
 use MarkupCarve\Carve\Ast\Generated\CaptionNumber;

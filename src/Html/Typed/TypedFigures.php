@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
-use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\Caption;
@@ -185,7 +185,8 @@ final class TypedFigures
      */
     public function caption(string $tag, Caption $caption, int $depth): string
     {
-        $open = '<' . $tag . $this->aw->build([], null, $this->inline->attrsOf($caption->attrs), $caption->lang, dir: $caption->dir?->value) . '>';
+        $attrs = $this->aw->build([], null, $this->inline->attrsOf($caption->attrs), $caption->lang, dir: $caption->dir?->value);
+        $open = '<' . $tag . $attrs . '>';
         $visible = array_values(array_filter($caption->children, $this->r->visible(...)));
         if (count($visible) === 1 && $visible[0] instanceof Paragraph && $visible[0]->caption === null) {
             return $this->r->pad($depth) . $open . $this->inline->inlines($visible[0]->children) . '</' . $tag . '>';
@@ -213,7 +214,8 @@ final class TypedFigures
     public function bareReadsBack(Paragraph|IncludeNode $node, ?BlockContent $next = null): bool
     {
         if ($node instanceof IncludeNode) {
-            return !($next instanceof Paragraph && $next->caption === null && $next->role === ParagraphRole::Image && $this->blockImage($next));
+            return !($next instanceof Paragraph && $next->caption === null
+                && $next->role === ParagraphRole::Image && $this->blockImage($next));
         }
         if ($next instanceof Paragraph && $next->caption === null && $next->role === ParagraphRole::Image && $this->blockImage($next)) {
             return false;

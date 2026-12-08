@@ -54,12 +54,13 @@ final class TypedTableRenderer
             $tag = $entry->tag;
             $group = $entry->node();
             if ($rows !== []) {
-                $open = '<' . $tag . $this->r->attrs($group->attrs, $group->lang, $group->dir?->value, line: $this->r->line($group->pos)) . '>';
+                $open = '<' . $tag . $this->r->attrs($group->attrs, $group->lang, $group->dir, line: $this->r->line($group->pos)) . '>';
                 $lines[] = $pad . $open . "\n" . implode("\n", $rows) . "\n" . $pad . '</' . $tag . '>';
             }
         }
         $line = $this->r->line($table->pos);
-        $open = '<table' . $this->aw->build([], null, $this->tableAttrs($table), $table->lang, sourceLine: $line, dir: $table->dir?->value) . '>';
+        $attrs = $this->aw->build([], null, $this->tableAttrs($table), $table->lang, sourceLine: $line, dir: $table->dir?->value);
+        $open = '<table' . $attrs . '>';
         if ($lines === []) {
             return $this->r->pad($depth) . $open . "\n" . $this->r->pad($depth) . '</table>';
         }
@@ -118,7 +119,7 @@ final class TypedTableRenderer
         $out = [];
         foreach ($rows as $entry) {
             $row = $entry->row;
-            $attrs = $this->r->attrs($row->attrs, $row->lang, $row->dir?->value, line: $this->r->line($row->pos));
+            $attrs = $this->r->attrs($row->attrs, $row->lang, $row->dir, line: $this->r->line($row->pos));
             $out[] = $this->r->pad($depth) . '<tr' . $attrs . '>'
                 . $this->cells($entry, $grid, $columns, $depth) . '</tr>';
         }

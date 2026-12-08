@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
-use MarkupCarve\Carve\Ast\Enum\TableCellSpan;
-use MarkupCarve\Carve\Ast\Enum\TableAlign;
-use MarkupCarve\Carve\Ast\Enum\TableVerticalAlign;
 use MarkupCarve\Carve\Ast\Enum\AdmonitionKind;
+use MarkupCarve\Carve\Ast\Enum\TableAlign;
+use MarkupCarve\Carve\Ast\Enum\TableCellSpan;
+use MarkupCarve\Carve\Ast\Enum\TableVerticalAlign;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CaptionNumber;

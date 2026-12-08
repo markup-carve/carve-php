@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Generated;
 
-use ReflectionNamedType;
+use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Enum\BulletChar;
 use MarkupCarve\Carve\Ast\Enum\OrderedDelimiter;
 use MarkupCarve\Carve\Ast\Enum\OrderedStyle;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\Caption;
 use MarkupCarve\Carve\Ast\Generated\Document;
@@ -38,6 +37,7 @@ use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Ast\Value\Position;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
+use ReflectionNamedType;
 
 /**
  * The additive public AST surface follows every kind and field in the pinned schema.

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension\View;
 
-use MarkupCarve\Carve\Ast\Enum\XrefNamespace;
-use MarkupCarve\Carve\Ast\Enum\XrefDisplay;
-use MarkupCarve\Carve\Ast\Enum\RefForm;
 use Closure;
 use MarkupCarve\Carve\Ast\Attributed;
+use MarkupCarve\Carve\Ast\Enum\RefForm;
+use MarkupCarve\Carve\Ast\Enum\XrefDisplay;
+use MarkupCarve\Carve\Ast\Enum\XrefNamespace;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\Heading;

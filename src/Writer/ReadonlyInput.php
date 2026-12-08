@@ -155,8 +155,8 @@ final class ReadonlyInput
             }
         }
         // `id` is declared on the base node, so the cast lists it first; the encoder writes it after the other fields.
-        if ($this->nodeIds && $node->id !== null) {
-            $out['id'] = $node->id;
+        if ($this->nodeIds && is_string($fields['id'] ?? null)) {
+            $out['id'] = $fields['id'];
         }
         if ($node instanceof Abbreviation && $node->expansion !== null && !$this->spendExpansion($node->expansion)) {
             unset($out['expansion']);

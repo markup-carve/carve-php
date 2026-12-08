@@ -62,7 +62,7 @@ final class TypedContainers
         // C2-H-112: a div with nothing of its own is marked so it reads back as one.
         $structural = $this->r->o->roundtrip && $node->attrs === null && $node->lang === null && $node->dir === null
             ? [['data-carve-div', null]] : [];
-        $attrs = $this->r->attrs($node->attrs, $node->lang, $node->dir?->value, $structural, ['align' => true], $this->r->line($node->pos));
+        $attrs = $this->r->attrs($node->attrs, $node->lang, $node->dir, $structural, ['align' => true], $this->r->line($node->pos));
 
         return $this->r->container('<div' . $attrs . '>', '</div>', $children, $depth);
     }
@@ -207,14 +207,14 @@ final class TypedContainers
         $pad = $this->r->pad($depth + 1);
         foreach ($node->children as $child) {
             if ($child instanceof DefinitionTerm) {
-                $lines[] = $pad . '<dt' . $this->r->attrs($child->attrs, $child->lang, $child->dir?->value, line: $this->r->line($child->pos)) . '>'
+                $lines[] = $pad . '<dt' . $this->r->attrs($child->attrs, $child->lang, $child->dir, line: $this->r->line($child->pos)) . '>'
                     . $this->inline->inlines($child->children) . '</dt>';
             } elseif ($child instanceof DefinitionDescription) {
                 $lines[] = $this->description($child, $depth + 1);
             }
         }
 
-        $attrs = $this->r->attrs($node->attrs, $node->lang, $node->dir?->value, line: $this->r->line($node->pos));
+        $attrs = $this->r->attrs($node->attrs, $node->lang, $node->dir, line: $this->r->line($node->pos));
 
         return $this->r->container('<dl' . $attrs . '>', '</dl>', $lines, $depth);
     }
@@ -224,7 +224,7 @@ final class TypedContainers
      */
     private function description(DefinitionDescription $node, int $depth): string
     {
-        $open = '<dd' . $this->r->attrs($node->attrs, $node->lang, $node->dir?->value, line: $this->r->line($node->pos)) . '>';
+        $open = '<dd' . $this->r->attrs($node->attrs, $node->lang, $node->dir, line: $this->r->line($node->pos)) . '>';
         $visible = array_values(array_filter($node->children, $this->r->visible(...)));
         if ($visible === []) {
             return $this->r->pad($depth) . $open . '</dd>';

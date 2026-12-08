@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Block;
 
-use MarkupCarve\Carve\Ast\Enum\TableCellSpan;
-use MarkupCarve\Carve\Ast\Enum\CommentForm;
-use MarkupCarve\Carve\Ast\Enum\TableVerticalAlign;
-use MarkupCarve\Carve\Ast\Enum\TableAlign;
 use LogicException;
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\Enum\TableAlign;
+use MarkupCarve\Carve\Ast\Enum\TableCellSpan;
+use MarkupCarve\Carve\Ast\Enum\TableVerticalAlign;
 use MarkupCarve\Carve\Ast\Generated\CellParagraph;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Table;
@@ -499,17 +499,8 @@ final class TypedTableFactory
                 pos: $this->positions?->typedPosition($cell->start, $cell->end),
             );
         }
-        $paragraph = new CellParagraph([]);
         $joins = [];
-        if ($cell->joined) {
-            $paragraph = new CellParagraph($this->joinedInline($cell, $joins));
-        } elseif ($cell->ce > $cell->cs) {
-            $paragraph = new CellParagraph(
-                children: $this->inlines->plainInline([$cell->cs, $cell->ce], mode: Scanner::CELL),
-                pos: $this->positions?->typedPosition($cell->cs, $cell->ce),
-            );
-        }
-
+        $paragraph = $this->cellParagraph($cell, $joins);
         $closed = new ClosedCell(
             children: [$paragraph],
             header: $cell->header,
@@ -528,6 +519,27 @@ final class TypedTableFactory
         }
 
         return $closed;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Block\TableCell $cell
+     * @param array<int, array{int, int}> $joins
+     *
+     * @return \MarkupCarve\Carve\Ast\Generated\CellParagraph
+     */
+    private function cellParagraph(TableCell $cell, array &$joins): CellParagraph
+    {
+        if ($cell->joined) {
+            return new CellParagraph($this->joinedInline($cell, $joins));
+        }
+        if ($cell->ce > $cell->cs) {
+            return new CellParagraph(
+                children: $this->inlines->plainInline([$cell->cs, $cell->ce], mode: Scanner::CELL),
+                pos: $this->positions?->typedPosition($cell->cs, $cell->ce),
+            );
+        }
+
+        return new CellParagraph([]);
     }
 
     /**

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension\View;
 
-use MarkupCarve\Carve\Ast\Enum\ListSpacing;
 use MarkupCarve\Carve\Ast\Enum\BulletChar;
 use MarkupCarve\Carve\Ast\Enum\DirectiveKind;
+use MarkupCarve\Carve\Ast\Enum\ListSpacing;
 use MarkupCarve\Carve\Ast\Generated\Directive;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
@@ -125,7 +125,9 @@ final readonly class IndexTransform implements ScopedViewTransform
             return null;
         }
 
-        return new ListNode($items, new ListNodeMarkerBullet('bullet', BulletChar::Hyphen), ListSpacing::Tight, new Attributes(classes: ['index']));
+        $marker = new ListNodeMarkerBullet('bullet', BulletChar::Hyphen);
+
+        return new ListNode($items, $marker, ListSpacing::Tight, new Attributes(classes: ['index']));
     }
 
     /**

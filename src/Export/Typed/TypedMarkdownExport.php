@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
-use MarkupCarve\Carve\Ast\Enum\BulletChar;
-use MarkupCarve\Carve\Ast\Enum\OrderedDelimiter;
-use MarkupCarve\Carve\Ast\Enum\TaskMark;
-use MarkupCarve\Carve\Ast\Enum\ListSpacing;
-use MarkupCarve\Carve\Ast\Enum\OrderedStyle;
 use Closure;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\BulletChar;
+use MarkupCarve\Carve\Ast\Enum\ListSpacing;
+use MarkupCarve\Carve\Ast\Enum\OrderedDelimiter;
+use MarkupCarve\Carve\Ast\Enum\OrderedStyle;
+use MarkupCarve\Carve\Ast\Enum\TaskMark;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
@@ -657,6 +657,7 @@ final class TypedMarkdownExport
         if ($marker instanceof ListNodeMarkerOrdered) {
             return $marker->delimiter === OrderedDelimiter::Parenthesis ? ')' : '.';
         }
+
         return $marker instanceof ListNodeMarkerBullet && $marker->char === BulletChar::Asterisk ? '*' : '-';
     }
 
@@ -680,7 +681,8 @@ final class TypedMarkdownExport
         $marker = $node->marker;
         $ordered = $marker instanceof ListNodeMarkerOrdered;
         if ($ordered && $marker->style !== OrderedStyle::Decimal) {
-            $this->run->losses->record($node, 'list-style-dropped', 'Dropped the ordered list style "' . $marker->style->value . '" in Markdown');
+            $message = 'Dropped the ordered list style "' . $marker->style->value . '" in Markdown';
+            $this->run->losses->record($node, 'list-style-dropped', $message);
         }
         $tight = $node->spacing === ListSpacing::Tight;
         $counter = $ordered ? $marker->start ?? 1 : 1;

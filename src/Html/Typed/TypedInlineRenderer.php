@@ -373,6 +373,14 @@ final class TypedInlineRenderer
         return $comment;
     }
 
+    private function code(Code $node): string
+    {
+        $attrs = $node->attrs === null && $node->lang === null && $node->dir === null
+            ? '' : $this->aw->build([], null, $this->attrsOf($node->attrs), $node->lang, dir: $node->dir?->value);
+
+        return '<code' . $attrs . '>' . Escape::text($node->value) . '</code>';
+    }
+
     private function otherContent(InlineContent $node): string
     {
         if (
@@ -392,10 +400,7 @@ final class TypedInlineRenderer
             return '<' . $tag . $attrs . '>' . $this->inlines($node->children, true) . '</' . $tag . '>';
         }
         if ($node instanceof Code) {
-            $attrs = $node->attrs === null && $node->lang === null && $node->dir === null
-                ? '' : $this->aw->build([], null, $this->attrsOf($node->attrs), $node->lang, dir: $node->dir?->value);
-
-            return '<code' . $attrs . '>' . Escape::text($node->value) . '</code>';
+            return $this->code($node);
         }
         if ($node instanceof Link) {
             return $this->link($node);
@@ -560,7 +565,9 @@ final class TypedInlineRenderer
             $structural[] = ['data-carve-autolink', null];
         }
 
-        return '<a' . $this->aw->build($structural, null, $attrs, $node->lang, dir: $node->dir?->value, element: 'a') . '>' . $text . '</a>';
+        $open = '<a' . $this->aw->build($structural, null, $attrs, $node->lang, dir: $node->dir?->value, element: 'a') . '>';
+
+        return $open . $text . '</a>';
     }
 
     /**
