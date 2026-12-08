@@ -346,7 +346,7 @@ final class TableReader
     private function sourceForRowRepair(HtmlNode $group, ?HtmlNode $row): HtmlNode
     {
         $firstChild = $row?->children[0] ?? null;
-        if ($row === null || $firstChild === null || $row->sourceStart < 0 || $firstChild->sourceStart < $row->sourceStart) {
+        if ($row === null || $firstChild === null || $row->sourceStart < 0 || $firstChild->sourceStart <= $row->sourceStart) {
             return $group;
         }
         if ($group->sourceStart >= 0 && $row->sourceStart < $group->sourceStart) {
