@@ -44,7 +44,7 @@ final class UnattachedInlineAttributeTest extends TestCase
     {
         $found = [];
         foreach (Linter::lint($source) as $diagnostic) {
-            $data = $diagnostic->toArray();
+            $data = $diagnostic->jsonSerialize();
             if ($data['code'] === 'unattached-inline-attribute') {
                 $found[] = [$data['range']['startOffset'], $data['range']['endOffset']];
             }

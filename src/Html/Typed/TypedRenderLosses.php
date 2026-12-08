@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
+use MarkupCarve\Carve\Diagnostics\OffsetRange;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Diagnostics\TypedNodePaths;
 use MarkupCarve\Carve\Html\RenderLoss;
@@ -78,8 +79,7 @@ final class TypedRenderLosses
                 Channel::RenderLoss,
                 $loss->message,
                 $path,
-                $start,
-                $end,
+                (new OffsetRange())($start, $end),
                 $file,
             );
         }

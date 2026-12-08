@@ -187,14 +187,14 @@ final class PlatformAutolink01PortTest extends TestCase
             if (!str_starts_with($diagnostic->code, 'platform-')) {
                 continue;
             }
-            $start = $diagnostic->startOffset;
+            $start = $diagnostic->range?->startOffset;
             $line = 0;
             foreach ($starts as $index => $offset) {
                 if ($offset <= $start) {
                     $line = $index;
                 }
             }
-            $text = substr($source, $start, $diagnostic->endOffset - $start);
+            $text = substr($source, $start, $diagnostic->range?->endOffset - $start);
             $out[] = [$diagnostic->code, $line + 1, $start - $starts[$line] + 1, $text];
         }
 

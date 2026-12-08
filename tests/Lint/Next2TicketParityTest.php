@@ -439,7 +439,7 @@ i) y',
         $actual = [];
         foreach (Carve::lint($source, Opts::of(['upgrade' => true])) as $diagnostic) {
             if ($diagnostic->code === $rule) {
-                $actual[] = [$diagnostic->code, $diagnostic->startOffset, $diagnostic->endOffset];
+                $actual[] = [$diagnostic->code, $diagnostic->range?->startOffset, $diagnostic->range?->endOffset];
             }
         }
         self::assertSame($expected, $actual);

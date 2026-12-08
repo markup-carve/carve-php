@@ -44,13 +44,13 @@ final class TypedFindingsTest extends TestCase
             "|{#x} a |{#x}\n",
         ];
         foreach ($sources as $source) {
-            $expected = array_map(static fn ($entry): array => $entry->toArray(), Carve::parseWithDiagnostics($source)->diagnostics);
+            $expected = array_map(static fn ($entry): array => $entry->jsonSerialize(), Carve::parseWithDiagnostics($source)->diagnostics);
             foreach ([true, false] as $positions) {
                 $sink = new TypedTreeSink($source, $positions);
                 (new BlockParser($sink))->parse($source);
 
                 self::assertNotNull($sink->root);
-                $actual = array_map(static fn ($entry): array => $entry->toArray(), $sink->findings->finish($sink->root));
+                $actual = array_map(static fn ($entry): array => $entry->jsonSerialize(), $sink->findings->finish($sink->root));
                 self::assertSame($expected, $actual, $source);
             }
         }

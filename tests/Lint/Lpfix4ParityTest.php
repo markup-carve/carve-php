@@ -51,7 +51,7 @@ final class Lpfix4ParityTest extends TestCase
     public function testLintParity(string $source, string $rule, array $expected): void
     {
         $actual = array_values(array_map(
-            static fn ($d): array => [$d->code, $d->startOffset, $d->endOffset],
+            static fn ($d): array => [$d->code, $d->range?->startOffset, $d->range?->endOffset],
             array_filter(Carve::lint($source, Opts::of(['upgrade' => true])), static fn ($d): bool => $d->code === $rule),
         ));
         self::assertSame($expected, $actual);

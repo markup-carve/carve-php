@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeSlotOrder;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
@@ -91,8 +92,7 @@ final class TypedExportLosses
                     Channel::RenderLoss,
                     $message,
                     $node === null ? '' : $paths[$node] ?? null,
-                    $pos->startOffset ?? -1,
-                    $pos->endOffset ?? -1,
+                    $pos === null ? null : new ByteRange($pos->startOffset, $pos->endOffset),
                     $pos?->file,
                 );
             }

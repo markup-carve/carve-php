@@ -12,6 +12,5 @@ enum Channel: string
     case Parse = 'parse';
     case Lint = 'lint';
     case RenderLoss = 'render-loss';
-    case ImportLoss = 'import-loss';
     case ImportAssessment = 'import-assessment';
 }

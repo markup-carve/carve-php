@@ -81,8 +81,7 @@ final class Findings
                 Channel::from($channel),
                 $message ?? Message::fill($code),
                 $path,
-                $start,
-                $end,
+                (new OffsetRange())($start, $end),
                 $file,
                 includedBy: $includedBy,
             );
@@ -136,7 +135,7 @@ final class Findings
      */
     public static function site(?string $file, int $start, int $end): IncludeSite
     {
-        return new IncludeSite($file, $start, $end);
+        return new IncludeSite($file, (new OffsetRange())($start, $end));
     }
 
     /**

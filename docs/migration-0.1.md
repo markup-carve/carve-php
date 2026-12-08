@@ -21,7 +21,7 @@ PHP-only keys through `PhpRender` and `PhpImport` (the [typed API guide](migrati
 | `new CarveConverter(...)`, `CarveConverter::create(...)` | none; pass the settings as `$options` to each call |
 | `$converter->convert($source)` | `Carve::render($source, $options)` |
 | `$converter->convertWithReport($source, $strict, $max)` | `Carve::renderWithDiagnostics($source, ['strictLosses' => $strict, 'maxLosses' => $max])`; `suppressedDiagnostics` counts the entries past the cap |
-| `$converter->convertWithReport(...)->toArray()` | `Carve::renderWithDiagnostics(...)->toArray()`; the array has `html`, `diagnostics`, and `suppressedDiagnostics` |
+| `$converter->convertWithReport(...)->toArray()` | `Carve::renderWithDiagnostics(...)->jsonSerialize()`; the array has `html`, `diagnostics`, and `suppressedDiagnostics` |
 | `$converter->parse($source)` | `Carve::parse($source, $options)` |
 | `$converter->render($document)` | `Carve::render($tree, $options)` |
 | `$converter->renderWithReport($document, ...)` | `Carve::renderWithDiagnostics($tree, $options)` |
@@ -224,7 +224,7 @@ The 0.2 extension host is provisional (see the [guide](README.md#extensions-prov
 
 | 0.1 | 0.2 |
 |---|---|
-| `ParseException`, `ParseWarning` | parse problems are diagnostics; bad options throw `OptionError`. `Diagnostic::toArray()` has `code`, `severity`, `channel`, `message` and an optional byte range and path; the 0.1 `category`, `suggestion`, line and column have no counterpart (C2-A-173, C2-A-174) |
+| `ParseException`, `ParseWarning` | parse problems are diagnostics; bad options throw `OptionError`. `Diagnostic::jsonSerialize()` has `code`, `severity`, `channel`, `message` and an optional byte range and path; the 0.1 `category`, `suggestion`, line and column have no counterpart (C2-A-173, C2-A-174) |
 | `RenderLossException` | `RenderError` under `strictLosses` |
 | `ProfileViolationException`, `ProfileViolation` | `render-loss` diagnostics, or `InputError` for a source over the profile limit |
 | `Profile::minimal()->setMaxLength($n)` and its `LengthException` | gone: `max_length` is fixed in the profile data (C2-H-163), so check the length in the host before calling |

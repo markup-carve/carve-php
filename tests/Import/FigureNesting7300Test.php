@@ -97,7 +97,7 @@ final class FigureNesting7300Test extends TestCase
     {
         $html = '<figure><figure><figure><p>a</p><figcaption>b</figcaption></figure><p>c</p></figure>'
             . '<figure><p>d</p><figcaption>e</figcaption></figure><figcaption>f</figcaption></figure>';
-        $offsets = array_map(static fn ($d): int => $d->startOffset, Carve::importDocument($html)->diagnostics);
+        $offsets = array_map(static fn ($d): int => $d->range?->startOffset, Carve::importDocument($html)->diagnostics);
         self::assertSame([8, 16, 84], $offsets);
     }
 

@@ -258,14 +258,14 @@ final class ImportClauseCasesTest extends TestCase
      */
     private static function entryMatches(array $entry, Diagnostic $diagnostic, string $html): bool
     {
-        $lines = explode("\n", substr($html, 0, max(0, $diagnostic->startOffset)));
-        $ends = explode("\n", substr($html, 0, max(0, $diagnostic->endOffset)));
+        $lines = explode("\n", substr($html, 0, max(0, $diagnostic->range?->startOffset)));
+        $ends = explode("\n", substr($html, 0, max(0, $diagnostic->range?->endOffset)));
         $at = [
             'line' => count($lines),
             'column' => mb_strlen($lines[count($lines) - 1]) + 1,
             'endLine' => count($ends),
             'endColumn' => mb_strlen($ends[count($ends) - 1]) + 1,
-            'range' => ['startOffset' => $diagnostic->startOffset, 'endOffset' => $diagnostic->endOffset],
+            'range' => ['startOffset' => $diagnostic->range?->startOffset, 'endOffset' => $diagnostic->range?->endOffset],
         ];
         foreach ($entry as $field => $value) {
             $actual = $at[$field] ?? $diagnostic->{$field};

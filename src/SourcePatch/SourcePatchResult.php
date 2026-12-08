@@ -9,7 +9,7 @@ use JsonSerializable;
 /**
  * A ready patch, or no patch and the diagnostics that refused it (C2-T-066, C2-T-067).
  */
-final class SourcePatchResult implements JsonSerializable
+final readonly class SourcePatchResult implements JsonSerializable
 {
     /**
      * @param \MarkupCarve\Carve\SourcePatch\SourcePatchStatus $status
@@ -17,10 +17,18 @@ final class SourcePatchResult implements JsonSerializable
      * @param array<\MarkupCarve\Carve\SourcePatch\SourcePatchDiagnostic> $diagnostics
      */
     public function __construct(
-        public readonly SourcePatchStatus $status,
-        public readonly ?SourcePatch $patch,
-        public readonly array $diagnostics,
+        public SourcePatchStatus $status,
+        public ?SourcePatch $patch,
+        public array $diagnostics,
     ) {
+    }
+
+    /**
+     * @return array<string>
+     */
+    public function codes(): array
+    {
+        return array_map(static fn (SourcePatchDiagnostic $d): string => $d->code, $this->diagnostics);
     }
 
     /**

@@ -47,7 +47,7 @@ final class InlineAttributeAsTextTest extends TestCase
             $ranges = [];
             foreach (Linter::lint($source) as $diagnostic) {
                 if ($diagnostic->code === 'inline-attribute-as-text') {
-                    $ranges[] = [$diagnostic->startOffset, $diagnostic->endOffset];
+                    $ranges[] = [$diagnostic->range?->startOffset, $diagnostic->range?->endOffset];
                 }
             }
             self::assertSame([$expected], $ranges, $source);

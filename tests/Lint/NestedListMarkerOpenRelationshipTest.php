@@ -56,7 +56,7 @@ final class NestedListMarkerOpenRelationshipTest extends TestCase
             foreach (['hand', 'data'] as $mode) {
                 putenv($mode === 'data' ? 'CARVE_LINT_RULES=data' : 'CARVE_LINT_RULES');
                 $actual = array_map(
-                    static fn ($item): array => [$item->code, $item->startOffset, $item->endOffset],
+                    static fn ($item): array => [$item->code, $item->range?->startOffset, $item->range?->endOffset],
                     Carve::lint($source),
                 );
                 self::assertSame($expected, $actual, $mode);

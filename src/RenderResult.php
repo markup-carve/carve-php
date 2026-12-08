@@ -4,33 +4,41 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
+use JsonSerializable;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\DiagnosticsJson;
 
 /**
  * The HTML of a render and the entries of its parse and render-loss channels.
+ *
+ * @phpstan-import-type DiagnosticJson from \MarkupCarve\Carve\Diagnostics\Diagnostic
  */
-final class RenderResult
+final readonly class RenderResult implements JsonSerializable
 {
+    use DiagnosticsJson;
+
     /**
      * @param string $html
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      * @param int $suppressedDiagnostics The entries a cap held back (C2-T-024, C2-H-205).
      */
     public function __construct(
-        public readonly string $html,
-        public readonly array $diagnostics,
-        public readonly int $suppressedDiagnostics = 0,
+        public string $html,
+        public array $diagnostics,
+        public int $suppressedDiagnostics = 0,
     ) {
     }
 
     /**
-     * @return array{html: string, diagnostics: array<array<string, mixed>>, suppressedDiagnostics: int}
+     * The JSON shape of the result (C2-T-005).
+     *
+     * @return array{html: string, diagnostics: array<DiagnosticJson>, suppressedDiagnostics: int}
      */
-    public function toArray(): array
+    public function jsonSerialize(): array
     {
         return [
             'html' => $this->html,
-            'diagnostics' => array_map(static fn (Diagnostic $d): array => $d->toArray(), $this->diagnostics),
+            'diagnostics' => $this->diagnosticsJson(),
             'suppressedDiagnostics' => $this->suppressedDiagnostics,
         ];
     }

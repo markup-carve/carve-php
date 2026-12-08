@@ -772,8 +772,8 @@ final class NodeRulesATest extends TestCase
                 $out[] = [
                     $diagnostic->code,
                     (string)$diagnostic->path,
-                    $diagnostic->startOffset,
-                    $diagnostic->endOffset,
+                    $diagnostic->range?->startOffset,
+                    $diagnostic->range?->endOffset,
                     $diagnostic->message,
                 ];
             }

@@ -37,7 +37,7 @@ final class DataRuleCapturesTest extends TestCase
             $ranges = [];
             foreach (Carve::lint($source, Opts::of(['upgrade' => true])) as $finding) {
                 if ($finding->code === $code) {
-                    $ranges[] = [$finding->startOffset, $finding->endOffset];
+                    $ranges[] = [$finding->range?->startOffset, $finding->range?->endOffset];
                 }
             }
             self::assertSame([[$start, $end]], $ranges);

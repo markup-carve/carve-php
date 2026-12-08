@@ -132,7 +132,7 @@ final class LintRulesTest extends TestCase
 
     public function testC2W103FindingsAreInByteOrder(): void
     {
-        $offsets = array_map(static fn (Diagnostic $d): int => $d->startOffset, Carve::lint("😀 **bold**\n\n# H\n\n_x_"));
+        $offsets = array_map(static fn (Diagnostic $d): int => $d->range?->startOffset, Carve::lint("😀 **bold**\n\n# H\n\n_x_"));
         $sorted = $offsets;
         sort($sorted);
         $this->assertSame($sorted, $offsets);
@@ -185,7 +185,7 @@ final class LintRulesTest extends TestCase
         $found = [];
         foreach (Carve::lint($source, Opts::of(['includes' => $resolver])) as $d) {
             if ($d->code === $code && $d->file !== null) {
-                $found[] = [$d->file, $d->startOffset, $d->endOffset, $d->path];
+                $found[] = [$d->file, $d->range?->startOffset, $d->range?->endOffset, $d->path];
             }
         }
         $this->assertSame($expected, $found);
@@ -203,7 +203,7 @@ final class LintRulesTest extends TestCase
         $out = [];
         foreach (Carve::lint($source, Opts::of($options)) as $d) {
             if ($d->code === $id) {
-                $out[] = [$d->code, $d->path, $d->startOffset, $d->endOffset, $d->message];
+                $out[] = [$d->code, $d->path, $d->range?->startOffset, $d->range?->endOffset, $d->message];
             }
         }
 

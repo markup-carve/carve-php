@@ -58,7 +58,7 @@ final class ImportClausesTest extends TestCase
         $this->assertInstanceOf(ImportResult::class, $result);
         $this->assertSame('document', $result->tree->type()->value);
         $this->assertSame(['import-attribute-dropped'], $result->codes());
-        $entry = $result->diagnostics[0]->toArray();
+        $entry = $result->diagnostics[0]->jsonSerialize();
         $this->assertSame('render-loss', $entry['channel']);
         $this->assertSame('warning', $entry['severity']);
         $this->assertSame('p', $entry['foreignType']);

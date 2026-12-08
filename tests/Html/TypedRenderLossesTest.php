@@ -38,12 +38,12 @@ final class TypedRenderLossesTest extends TestCase
             } catch (Throwable) {
                 continue;
             }
-            $result = self::outcome(static fn (): array => Carve::renderWithDiagnostics($doc, $options, $host)->toArray());
+            $result = self::outcome(static fn (): array => Carve::renderWithDiagnostics($doc, $options, $host)->jsonSerialize());
             $engine = self::outcome(
-                static fn (): array => Engine::renderWithDiagnostics(TypedSources::input($doc), $options ?? [], $host)->toArray(),
+                static fn (): array => Engine::renderWithDiagnostics(TypedSources::input($doc), $options ?? [], $host)->jsonSerialize(),
             );
             self::assertSame($engine, $result, (string)$id);
-            $readonly = self::outcome(static fn (): ?array => (new ReadonlyHtml())->result($doc, $options, $host)?->toArray());
+            $readonly = self::outcome(static fn (): ?array => (new ReadonlyHtml())->result($doc, $options, $host)?->jsonSerialize());
             if (is_array($readonly) && $readonly['diagnostics'] !== []) {
                 $lossy++;
             }
@@ -95,16 +95,18 @@ final class TypedRenderLossesTest extends TestCase
 
         self::assertNotNull((new ReadonlyHtml())->result($doc, $options));
         self::assertSame(
-            self::outcome(static fn (): array => Engine::renderWithDiagnostics(TypedSources::input($doc), $options ?? [])->toArray()),
-            self::outcome(static fn (): array => Carve::renderWithDiagnostics($doc, $options)->toArray()),
+            self::outcome(
+                static fn (): array => Engine::renderWithDiagnostics(TypedSources::input($doc), $options ?? [])->jsonSerialize(),
+            ),
+            self::outcome(static fn (): array => Carve::renderWithDiagnostics($doc, $options)->jsonSerialize()),
         );
         self::assertSame(
             self::outcome(static fn (): string => Engine::render(TypedSources::input($doc), $options ?? [])),
             self::outcome(static fn (): string => Carve::render($doc, $options)),
         );
         self::assertSame(
-            self::outcome(static fn (): array => Engine::renderWithDiagnostics($source, $options ?? [])->toArray()),
-            self::outcome(static fn (): array => Carve::renderWithDiagnostics($source, $options)->toArray()),
+            self::outcome(static fn (): array => Engine::renderWithDiagnostics($source, $options ?? [])->jsonSerialize()),
+            self::outcome(static fn (): array => Carve::renderWithDiagnostics($source, $options)->jsonSerialize()),
         );
     }
 
@@ -144,8 +146,10 @@ final class TypedRenderLossesTest extends TestCase
         foreach ([false, true] as $strict) {
             $options = Opts::of(['profile' => $profile] + ($strict ? ['strictLosses' => true] : []));
             self::assertSame(
-                self::outcome(static fn (): array => Engine::renderWithDiagnostics(TypedSources::input($doc), $options ?? [])->toArray()),
-                self::outcome(static fn (): array => Carve::renderWithDiagnostics($doc, $options)->toArray()),
+                self::outcome(
+                    static fn (): array => Engine::renderWithDiagnostics(TypedSources::input($doc), $options ?? [])->jsonSerialize(),
+                ),
+                self::outcome(static fn (): array => Carve::renderWithDiagnostics($doc, $options)->jsonSerialize()),
             );
             self::assertSame(
                 self::outcome(static fn (): string => Engine::render(TypedSources::input($doc), $options ?? [])),
@@ -192,7 +196,8 @@ final class TypedRenderLossesTest extends TestCase
 
         self::assertNotNull($result);
         self::assertSame('a.crv', $result->diagnostics[0]->file);
-        self::assertSame(Engine::renderWithDiagnostics(TypedSources::input($doc), $options ?? [], $host)->toArray(), $result->toArray());
+        $engine = Engine::renderWithDiagnostics(TypedSources::input($doc), $options ?? [], $host);
+        self::assertSame($engine->jsonSerialize(), $result->jsonSerialize());
     }
 
     public function testALossyRenderOfSourceAsksTheIncludeResolverOnce(): void
@@ -213,7 +218,7 @@ final class TypedRenderLossesTest extends TestCase
 
         self::assertSame(1, $calls);
         self::assertSame('destination-denied', $result->diagnostics[0]->code);
-        self::assertSame(Engine::renderWithDiagnostics("{{ a.crv }}\n", $options ?? [])->toArray(), $result->toArray());
+        self::assertSame(Engine::renderWithDiagnostics("{{ a.crv }}\n", $options ?? [])->jsonSerialize(), $result->jsonSerialize());
     }
 
     /**

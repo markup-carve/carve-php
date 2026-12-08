@@ -408,8 +408,8 @@ final class TypedCallbacksTest extends TestCase
         self::assertSame($calls, $typed);
         self::assertSame($engine->html, $result->html);
         self::assertSame(
-            array_map(static fn ($d): array => $d->toArray(), $engine->diagnostics),
-            array_map(static fn ($d): array => $d->toArray(), $result->diagnostics),
+            array_map(static fn ($d): array => $d->jsonSerialize(), $engine->diagnostics),
+            array_map(static fn ($d): array => $d->jsonSerialize(), $result->diagnostics),
         );
         self::assertSame('extension-renderer-failed', $result->diagnostics[0]->code);
     }

@@ -81,7 +81,7 @@ final class BatchPortTest extends TestCase
         $entries = Carve::lint("> + x\n", Opts::of(['rules' => ['djot-plus-bullet' => 'on']]));
         $plus = array_values(array_filter($entries, static fn ($entry): bool => $entry->code === 'djot-plus-bullet'));
         $this->assertCount(1, $plus);
-        $this->assertSame(2, $plus[0]->startOffset);
+        $this->assertSame(2, $plus[0]->range?->startOffset);
     }
 
     public function testOutputCollectsAllFilesAndNonHtmlTargets(): void

@@ -38,8 +38,8 @@ final class JoinedPairsAndEmptyBodyTest extends TestCase
         $onlyStrike = static fn ($entry): bool => $entry->code === 'deprecated-bare-strike';
         $entries = array_values(array_filter(Carve::lint('\\~foo ~bar~', Opts::of(['upgrade' => true])), $onlyStrike));
         self::assertCount(1, $entries);
-        self::assertSame(6, $entries[0]->startOffset);
-        self::assertSame(11, $entries[0]->endOffset);
+        self::assertSame(6, $entries[0]->range?->startOffset);
+        self::assertSame(11, $entries[0]->range?->endOffset);
     }
 
     public function testLegacyPairCannotOpenInsideALongerRun(): void

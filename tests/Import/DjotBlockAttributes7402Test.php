@@ -123,7 +123,7 @@ final class DjotBlockAttributes7402Test extends TestCase
                 ['warning', 'render-loss', 'dropped', 'exact'],
                 [$entry->severity->value, $entry->channel->value, $entry->fidelity?->value, $entry->confidence?->value],
             );
-            $actual[] = [$entry->sourceLine, $entry->startOffset, $entry->endOffset];
+            $actual[] = [$entry->sourceLine, $entry->range?->startOffset, $entry->range?->endOffset];
         }
         $this->assertSame($losses, $actual);
     }

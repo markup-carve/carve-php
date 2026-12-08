@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Message;
@@ -273,7 +274,8 @@ final class Context
         $start = max(0, min($start, $length));
         $end = max($start, min($end, $length));
         $severity = Severity::from($this->catalog[$id]['severity'] ?? Severity::Warning->value);
-        $this->diagnostics[] = new Diagnostic($id, $severity, Channel::Lint, Message::fill($id, $values, $index), $path, $start, $end);
+        $message = Message::fill($id, $values, $index);
+        $this->diagnostics[] = new Diagnostic($id, $severity, Channel::Lint, $message, $path, new ByteRange($start, $end));
         $this->findingLines[] = $this->lineOf($start);
     }
 }

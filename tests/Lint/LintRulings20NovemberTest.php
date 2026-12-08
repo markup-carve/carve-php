@@ -64,7 +64,7 @@ final class LintRulings20NovemberTest extends TestCase
         $found = [];
         foreach (Carve::lint($source) as $d) {
             if ($d->code === $code) {
-                $found[] = [$d->startOffset, $d->endOffset];
+                $found[] = [$d->range?->startOffset, $d->range?->endOffset];
             }
         }
         $this->assertSame($expected, $found);

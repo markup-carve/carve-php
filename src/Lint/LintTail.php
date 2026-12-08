@@ -112,7 +112,8 @@ trait LintTail
     private static function ordered(array $diagnostics, array $nodeTypes = []): array
     {
         $keys = array_keys($diagnostics);
-        usort($keys, static fn (int $a, int $b): int => [$diagnostics[$a]->startOffset, $a] <=> [$diagnostics[$b]->startOffset, $b]);
+        $starts = array_map(static fn (Diagnostic $entry): int => $entry->range->startOffset ?? -1, $diagnostics);
+        usort($keys, static fn (int $a, int $b): int => [$starts[$a], $a] <=> [$starts[$b], $b]);
         $out = array_map(static fn (int $k) => $diagnostics[$k], $keys);
         if ($nodeTypes === []) {
             return $out;
@@ -122,7 +123,7 @@ trait LintTail
         $count = count($out);
         for ($from = 0; $from < $count; $from = $to) {
             $to = $from + 1;
-            while ($to < $count && $out[$to]->startOffset === $out[$from]->startOffset) {
+            while ($to < $count && $out[$to]->range?->startOffset === $out[$from]->range?->startOffset) {
                 $to++;
             }
             if ($to - $from < 2) {

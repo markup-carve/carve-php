@@ -41,8 +41,9 @@ final class SnippetsTest extends TestCase
             ));
             self::assertCount($reports ? 1 : 0, $found, $heading);
             if ($reports) {
-                self::assertSame(strpos($source, '{{'), $found[0]->startOffset);
-                self::assertSame('{{ $v }}', substr($source, $found[0]->startOffset, $found[0]->endOffset - $found[0]->startOffset));
+                self::assertSame(strpos($source, '{{'), $found[0]->range?->startOffset);
+                $range = $found[0]->range;
+                self::assertSame('{{ $v }}', substr($source, $range?->startOffset, $range?->endOffset - $range?->startOffset));
             }
         }
     }
@@ -60,7 +61,8 @@ final class SnippetsTest extends TestCase
             '/children/4/children/0', '/children/5/children/0',
         ], array_map(static fn (Diagnostic $entry): ?string => $entry->path, $found));
         foreach ($found as $entry) {
-            self::assertSame('{{ $v }}', substr($source, $entry->startOffset, $entry->endOffset - $entry->startOffset));
+            $range = $entry->range;
+            self::assertSame('{{ $v }}', substr($source, $range?->startOffset, $range?->endOffset - $range?->startOffset));
         }
     }
 
@@ -82,7 +84,7 @@ final class SnippetsTest extends TestCase
         $this->assertSame('paragraph', $tree['children'][0]['type']);
         $found = array_filter(Engine::lint($source), static fn (Diagnostic $entry): bool => str_starts_with($entry->code, 'snippet'));
         $this->assertSame([['snippet-definition-id', 10, 18]], array_map(
-            static fn (Diagnostic $entry): array => [$entry->code, $entry->startOffset, $entry->endOffset],
+            static fn (Diagnostic $entry): array => [$entry->code, $entry->range?->startOffset, $entry->range?->endOffset],
             array_values($found),
         ));
     }
@@ -90,7 +92,7 @@ final class SnippetsTest extends TestCase
     public function testC2B236AMarkerIdUnderAnAttributeLineIsReportedAtTheMarker(): void
     {
         $this->assertSame([['snippet-definition-id', 5, 13]], array_map(
-            static fn (Diagnostic $entry): array => [$entry->code, $entry->startOffset, $entry->endOffset],
+            static fn (Diagnostic $entry): array => [$entry->code, $entry->range?->startOffset, $entry->range?->endOffset],
             Engine::lint("{.k}\n{\$v #x}: a\n"),
         ));
     }

@@ -27,14 +27,14 @@ final class PhpFix16Test extends TestCase
             'html' => '<p>Hello</p>',
             'diagnostics' => [],
             'suppressedDiagnostics' => 0,
-        ], Carve::renderWithDiagnostics('Hello')->toArray());
+        ], Carve::renderWithDiagnostics('Hello')->jsonSerialize());
 
         $result = new RenderResult('x', [new Diagnostic('sample', Severity::Warning, Channel::Parse, 'sample message')], 2);
         $this->assertSame([
             'html' => 'x',
             'diagnostics' => [['code' => 'sample', 'severity' => 'warning', 'channel' => 'parse', 'message' => 'sample message']],
             'suppressedDiagnostics' => 2,
-        ], $result->toArray());
+        ], $result->jsonSerialize());
     }
 
     public function testC2X034RegisteredInlineRendererHandlesSourceAndDecodedTree(): void
@@ -98,8 +98,8 @@ final class PhpFix16Test extends TestCase
         $this->assertSame('duplicate-id', $findings[0]->code);
         $this->assertSame('part.crv', $findings[0]->file);
         $this->assertSame('/children/0/children/1', $findings[0]->path);
-        $this->assertSame(9, $findings[0]->startOffset);
-        $this->assertSame(11, $findings[0]->endOffset);
+        $this->assertSame(9, $findings[0]->range?->startOffset);
+        $this->assertSame(11, $findings[0]->range?->endOffset);
     }
 
     private static function inlineExtension(): ExtensionDefinition

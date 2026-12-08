@@ -288,14 +288,14 @@ final class TypedCoreClauseTest extends TestCase
             $source = $this->files[$entry->file]['text'];
         }
         if (
-            isset($item['line'], $item['column']) && ($entry->startOffset < 0
-            || self::sourcePosition($source ?? '', $entry->startOffset) !== [$item['line'], $item['column']])
+            isset($item['line'], $item['column']) && ($entry->range === null
+            || self::sourcePosition($source ?? '', $entry->range->startOffset) !== [$item['line'], $item['column']])
         ) {
             return false;
         }
         if (
-            isset($item['endLine'], $item['endColumn']) && ($entry->endOffset < 0
-            || self::sourcePosition($source ?? '', $entry->endOffset) !== [$item['endLine'], $item['endColumn']])
+            isset($item['endLine'], $item['endColumn']) && ($entry->range === null
+            || self::sourcePosition($source ?? '', $entry->range->endOffset) !== [$item['endLine'], $item['endColumn']])
         ) {
             return false;
         }

@@ -302,9 +302,10 @@ final class ImportCommand
             if ($entry->channel === Channel::ImportAssessment) {
                 continue;
             }
-            $data = $entry->toArray();
-            if (self::placed($entry, $input)) {
-                [$data['line'], $data['column']] = Command::location($input[1], $entry->startOffset, $position);
+            $data = $entry->jsonSerialize();
+            $at = self::placed($entry, $input);
+            if ($at !== null) {
+                [$data['line'], $data['column']] = Command::location($input[1], $at, $position);
             }
             $entries[] = $data;
         }
@@ -320,15 +321,17 @@ final class ImportCommand
     }
 
     /**
-     * Whether the entry's offset points into the input. The hub's other offsets point into the HTML it built; an entry
-     * it reports at an input line carries that line (carve#7238).
+     * The entry's start offset where it points into the input. The hub's other offsets point into the HTML it built; an
+     * entry it reports at an input line carries that line (carve#7238).
      *
      * @param \MarkupCarve\Carve\Diagnostics\Diagnostic $entry
      * @param array{string, string} $input
      */
-    private static function placed(Diagnostic $entry, array $input): bool
+    private static function placed(Diagnostic $entry, array $input): ?int
     {
-        return $entry->startOffset >= 0 && ($input[0] === 'html' || $input[0] === 'bbcode' || $entry->sourceLine !== null);
+        $placed = $input[0] === 'html' || $input[0] === 'bbcode' || $entry->sourceLine !== null;
+
+        return $placed ? $entry->range?->startOffset : null;
     }
 
     /**
@@ -345,8 +348,9 @@ final class ImportCommand
                 continue;
             }
             $where = $display;
-            if (self::placed($entry, $input)) {
-                [$line, $column] = Command::location($input[1], $entry->startOffset, $position);
+            $at = self::placed($entry, $input);
+            if ($at !== null) {
+                [$line, $column] = Command::location($input[1], $at, $position);
                 $where .= ':' . $line . ':' . $column;
             }
             fwrite($err, $where . ': ' . $entry->severity->value . ' ' . $entry->code . ' ' . $entry->message . "\n");

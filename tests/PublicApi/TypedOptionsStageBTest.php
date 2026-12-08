@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
@@ -170,14 +171,14 @@ final class TypedOptionsStageBTest extends TestCase
 
     public function testDiagnosticTypedViewKeepsJsonIdentical(): void
     {
-        $legacy = new Diagnostic('writer-refused', Severity::Warning, Channel::RenderLoss, 'Stopped', '/children/0', 2, 5);
+        $legacy = new Diagnostic('writer-refused', Severity::Warning, Channel::RenderLoss, 'Stopped', '/children/0', new ByteRange(2, 5));
         $typed = TypedDiagnostic::fromLegacy($legacy);
 
         self::assertInstanceOf(TypedDiagnostic::class, $typed);
         self::assertSame(DiagnosticCode::WriterRefused, $typed->code);
         self::assertSame(Severity::Warning, $typed->severity);
         self::assertSame(Channel::RenderLoss, $typed->channel);
-        self::assertSame($legacy->toArray(), $typed->toArray());
+        self::assertSame($legacy->jsonSerialize(), $typed->jsonSerialize());
         self::assertNull(TypedDiagnostic::fromLegacy(new Diagnostic('custom', Severity::Warning, Channel::Parse, 'x')));
         self::assertSame(['writer-refused'], (new LintResult([$legacy]))->codes());
     }

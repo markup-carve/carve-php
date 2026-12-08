@@ -36,7 +36,7 @@ final class DataLintWildcardTextRunPerformanceTest extends TestCase
                     $start = self::cpuMicros();
                     $found = Carve::lint($source);
                     $samples[$mode][] = self::cpuMicros() - $start;
-                    $findings[$mode] = array_map(static fn ($item): array => $item->toArray(), $found);
+                    $findings[$mode] = array_map(static fn ($item): array => $item->jsonSerialize(), $found);
                 }
             }
         } finally {

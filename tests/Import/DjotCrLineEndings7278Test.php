@@ -41,7 +41,7 @@ final class DjotCrLineEndings7278Test extends TestCase
 
         self::assertSame("[^n]: note\n\nx[^n]\n", $result->source);
         self::assertSame([['import-attribute-dropped', 1, 0, 4]], array_map(
-            static fn ($d): array => [$d->code, $d->sourceLine, $d->startOffset, $d->endOffset],
+            static fn ($d): array => [$d->code, $d->sourceLine, $d->range?->startOffset, $d->range?->endOffset],
             $result->diagnostics,
         ));
     }
@@ -81,7 +81,7 @@ final class DjotCrLineEndings7278Test extends TestCase
 
         return [
             $result->source, array_map(
-                static fn ($d): array => [$d->code, $d->sourceLine, $d->startOffset, $d->endOffset],
+                static fn ($d): array => [$d->code, $d->sourceLine, $d->range?->startOffset, $d->range?->endOffset],
                 $result->diagnostics,
             ),
         ];

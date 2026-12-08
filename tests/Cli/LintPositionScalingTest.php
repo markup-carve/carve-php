@@ -69,7 +69,7 @@ final class LintPositionScalingTest extends TestCase
         $position = ['offset' => 0, 'line' => 1, 'column' => 1];
         $work = 0;
         foreach ($findings as $finding) {
-            Command::location($source, $finding->startOffset, $position, $work);
+            Command::location($source, $finding->range?->startOffset, $position, $work);
         }
 
         return $work;

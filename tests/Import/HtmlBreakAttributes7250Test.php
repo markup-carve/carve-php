@@ -139,7 +139,7 @@ final class HtmlBreakAttributes7250Test extends TestCase
             static fn (Diagnostic $d): bool => $d->code === 'import-attribute-dropped',
         ));
         self::assertSame([['Attribute title of br dropped', 'br', 4]], array_map(
-            static fn (Diagnostic $d): array => [$d->message, $d->foreignType, $d->startOffset],
+            static fn (Diagnostic $d): array => [$d->message, $d->foreignType, $d->range?->startOffset],
             $dropped,
         ));
     }

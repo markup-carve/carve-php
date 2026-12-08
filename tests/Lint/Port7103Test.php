@@ -35,7 +35,7 @@ final class Port7103Test extends TestCase
     public function testFenceAfterMarkedQuote(string $source, array $expected): void
     {
         $starts = array_map(
-            static fn ($d): int => $d->startOffset,
+            static fn ($d): int => $d->range?->startOffset,
             array_values(array_filter(
                 Carve::lint($source),
                 static fn ($d): bool => $d->code === 'quote-fence-ends-the-quote-above',

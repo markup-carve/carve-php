@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\OffsetRange;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
@@ -105,8 +106,7 @@ final class ReferenceHrefLosses
                 Channel::RenderLoss,
                 'Carve source cannot spell the field href of a link node here',
                 $path . '/href',
-                $start,
-                $end,
+                (new OffsetRange())($start, $end),
             );
             $reported[$path . '/href'] = true;
         }

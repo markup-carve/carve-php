@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\OffsetRange;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Generated\ImportTables;
 use SplObjectStorage;
@@ -177,8 +178,7 @@ final class ImportContext
             $severity,
             Channel::RenderLoss,
             $message,
-            startOffset: $start,
-            endOffset: $start < 0 ? -1 : max($start, $end),
+            range: (new OffsetRange())($start, $end),
             foreignType: $node->tag(),
         );
     }

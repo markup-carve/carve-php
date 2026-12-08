@@ -52,7 +52,7 @@ final class CheckboxTypeCase7099Test extends TestCase
 
         self::assertSame("- [ ] a\n", $result->source);
         $dropped = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code === 'import-element-dropped'));
-        self::assertSame([strpos($html, '<input type="checkbox">')], array_map(static fn ($d): int => $d->startOffset, $dropped));
+        self::assertSame([strpos($html, '<input type="checkbox">')], array_map(static fn ($d): int => $d->range?->startOffset, $dropped));
     }
 
     public function testEverySpellingGivesTheLowercaseResult(): void
@@ -90,6 +90,8 @@ final class CheckboxTypeCase7099Test extends TestCase
     {
         $result = Carve::importDocument($html, ...Opts::import(['from' => 'html']));
 
-        return [$result->source, array_values(array_map(static fn ($d): string => $d->code . '@' . $d->startOffset, $result->diagnostics))];
+        $codes = array_map(static fn ($d): string => $d->code . '@' . $d->range?->startOffset, $result->diagnostics);
+
+        return [$result->source, array_values($codes)];
     }
 }

@@ -32,7 +32,7 @@ final class MalformedVersionValueTest extends TestCase
         $found = [];
         foreach (Carve::lint($source) as $finding) {
             if ($finding->code === 'carve-version-unsupported') {
-                $found[] = [$finding->startOffset, $finding->endOffset, $finding->message];
+                $found[] = [$finding->range?->startOffset, $finding->range?->endOffset, $finding->message];
             }
         }
 

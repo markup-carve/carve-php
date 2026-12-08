@@ -78,7 +78,7 @@ final class HtmlLineBlockTrailingDrop7412Test extends TestCase
     private static function entries(array $diagnostics): array
     {
         return array_map(
-            static fn ($entry): array => [$entry->code, $entry->foreignType, $entry->startOffset, $entry->endOffset],
+            static fn ($entry): array => [$entry->code, $entry->foreignType, $entry->range?->startOffset, $entry->range?->endOffset],
             $diagnostics,
         );
     }

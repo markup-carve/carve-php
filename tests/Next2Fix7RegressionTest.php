@@ -30,6 +30,6 @@ final class Next2Fix7RegressionTest extends TestCase
         $source = "- a\n\n    {.c}\n  b\n";
         $matches = array_values(array_filter(Carve::lint($source), static fn ($d): bool => $d->code === 'list-item-block-overindented'));
         self::assertCount(1, $matches);
-        self::assertSame([9, 13], [$matches[0]->startOffset, $matches[0]->endOffset]);
+        self::assertSame([9, 13], [$matches[0]->range?->startOffset, $matches[0]->range?->endOffset]);
     }
 }

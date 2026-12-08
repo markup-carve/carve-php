@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Confidence;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -46,7 +47,7 @@ final class DjotBlockAttributes
         }
         $taken = [];
         foreach ($reported as $entry) {
-            $taken[$entry->startOffset] = true;
+            $taken[$entry->range->startOffset ?? -1] = true;
         }
         $out = [];
         foreach ($groups as [$sourceLine, $column]) {
@@ -63,8 +64,7 @@ final class DjotBlockAttributes
                 Severity::Warning,
                 Channel::RenderLoss,
                 self::MESSAGE,
-                startOffset: $start,
-                endOffset: $lineStarts[$sourceLine - 1] + strlen($text),
+                range: new ByteRange($start, $lineStarts[$sourceLine - 1] + strlen($text)),
                 foreignType: 'block_attributes',
                 sourceLine: $sourceLine,
                 fidelity: Fidelity::Dropped,

@@ -369,8 +369,7 @@ trait ParseOperations
                 Channel::from($entry['channel']),
                 $entry['message'],
                 $path,
-                $loss->startOffset,
-                $loss->endOffset,
+                $loss->range,
                 $loss->file,
             );
         }

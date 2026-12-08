@@ -30,8 +30,9 @@ assert(Carve::render($tree, $options) === '<h1 id="Title">Title</h1>');
 ## Diagnostics
 
 The `...WithDiagnostics` calls return the result and a list of `Diagnostic` entries (`code`, `severity`, `channel`,
-`message`, `path`, byte offsets, `file`; optional `includedBy` is a list of `IncludeSite` objects from the outermost
-include inward). `severity` is a `Severity` enum and `channel` a `Channel` enum; `toArray()` gives the JSON shape.
+`message`, `path`, `range`, a `ByteRange` or null, `file`; optional `includedBy` is a list of `IncludeSite` objects
+from the outermost include inward). `severity` is a `Severity` enum and `channel` a `Channel` enum; `knownCode()`
+gives the `DiagnosticCode` of a catalog code, and `json_encode()` gives the JSON shape.
 
 ```php
 use MarkupCarve\Carve\Carve;

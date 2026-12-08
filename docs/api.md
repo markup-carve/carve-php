@@ -2264,6 +2264,7 @@ Class. The tree of a parse and the entries of its parse channel.
 Fields: `Document $tree`, `array $diagnostics`, `int $suppressedDiagnostics`.
 
 - `codes(): array`
+- `jsonSerialize(): array`: The JSON shape of the result (C2-T-005): `tree` as `Carve::encodeTree()` gives it.
 
 ### `MarkupCarve\Carve\RenderResult`
 
@@ -2271,7 +2272,7 @@ Class. The HTML of a render and the entries of its parse and render-loss channel
 
 Fields: `string $html`, `array $diagnostics`, `int $suppressedDiagnostics`.
 
-- `toArray(): array`
+- `jsonSerialize(): array`: The JSON shape of the result (C2-T-005).
 - `codes(): array`
 
 ### `MarkupCarve\Carve\LayoutResult`
@@ -2279,6 +2280,9 @@ Fields: `string $html`, `array $diagnostics`, `int $suppressedDiagnostics`.
 Class. The tree of a parse and its source-layout record (source-layout.md), which the caller asked for (C2-L-001).
 
 Fields: `Document $tree`, `Layout $layout`, `array $diagnostics`, `int $suppressedDiagnostics`.
+
+- `codes(): array`
+- `jsonSerialize(): array`: The JSON shape of the result (C2-T-005): `tree` as `Carve::encodeTree()` gives it, `layout` as C2-L-047 gives it.
 
 ### `MarkupCarve\Carve\RenderView`
 
@@ -2304,22 +2308,35 @@ Class. The source the writer gives and its render-loss report (C2-W-134).
 Fields: `string $source`, `array $diagnostics`.
 
 - `codes(): array`
+- `jsonSerialize(): array`: The JSON shape of the result (C2-T-005).
 
 ### `MarkupCarve\Carve\Import\ImportResult`
 
-Class. C2-M-001: the tree of an import, its canonical Carve source and the diagnostics record.
+Class. C2-M-001: the tree of an import, its canonical Carve source and the diagnostics record. Not a readonly class: its `tree` is read on first use (carve-php#5965), which a readonly class cannot unset; every field is readonly.
 
 Fields: `Document $tree`, `array $diagnostics`, `string $source`, `int $suppressedDiagnostics`.
 
 - `codes(): array`
+- `jsonSerialize(): array`: The JSON shape of the result (C2-T-076): `tree` as `Carve::encodeTree()` gives it.
 
 ### `MarkupCarve\Carve\Diagnostics\Diagnostic`
 
-Class. One entry of the parse, render-loss or import-assessment channel (C2-A-173). The range is in UTF-8 bytes of the file `file` names, or of the top-level document when `file` is null (C2-N-063).
+Class. One entry of the diagnostics record (C2-A-173). The range is in UTF-8 bytes of the file `file` names, or of the top-level document when `file` is null (C2-N-063).
 
-Fields: `string $code`, `Severity $severity`, `Channel $channel`, `string $message`, `?string $path`, `int $startOffset`, `int $endOffset`, `?string $file`, `?string $foreignType`, `?array $includedBy`, `?int $sourceLine`, `?Fidelity $fidelity`, `?Confidence $confidence`.
+Fields: `string $code`, `Severity $severity`, `Channel $channel`, `string $message`, `?string $path`, `?ByteRange $range`, `?string $file`, `?string $foreignType`, `?array $includedBy`, `?int $sourceLine`, `?Fidelity $fidelity`, `?Confidence $confidence`.
 
-- `toArray(): array`: The JSON shape of the entry (C2-A-173).
+- `knownCode(): ?DiagnosticCode`: The code as a catalog code, or null for a code the catalog does not list.
+- `jsonSerialize(): array`: The JSON shape of the entry (C2-T-020).
+
+### `MarkupCarve\Carve\Diagnostics\DiagnosticCode`
+
+Enum. The codes of `data/lint-rules.json`, the catalog of the parse, render-loss and lint channels (C2-W-106). `Diagnostic::knownCode()` reads a code as one; an importer's own codes are not listed.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
 
 ### `MarkupCarve\Carve\Diagnostics\Severity`
 
@@ -2363,11 +2380,19 @@ Fields: `string $name`, `string $value`.
 
 ### `MarkupCarve\Carve\Diagnostics\IncludeSite`
 
-Class. One include site of `Diagnostic::$includedBy` (C2-T-020): the file the include node is in, null for the top-level document, and the node's byte range there (-1 when the node has none).
+Class. One include site of `Diagnostic::$includedBy` (C2-T-020): the file the include node is in, null for the top-level document, and the node's byte range there, null where the tree carries no positions.
 
-Fields: `?string $file`, `int $startOffset`, `int $endOffset`.
+Fields: `?string $file`, `?ByteRange $range`.
 
-- `toArray(): array`
+- `jsonSerialize(): array`
+
+### `MarkupCarve\Carve\Diagnostics\ByteRange`
+
+Class. The `range` of a diagnostic or include site (C2-T-020): half-open, in UTF-8 bytes of the file it is counted in.
+
+Fields: `int $startOffset`, `int $endOffset`.
+
+- `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\SourcePosition`
 
@@ -2414,6 +2439,9 @@ Fields: `TableRow $row`, `Node $group`, `array $cells`.
 Class. A stored tree migrated to the current shape (C2-A-176 to C2-A-180). `envelope` is the 3.0 envelope as JSON text, set when the input was an envelope; it keeps the input's vocabulary and extension declarations.
 
 Fields: `Document $tree`, `Layout $layout`, `array $diagnostics`, `?string $envelope`.
+
+- `codes(): array`
+- `jsonSerialize(): array`: The JSON shape of the result (C2-T-005): `tree` as `Carve::encodeTree()` gives it, `envelope` as decoded JSON.
 
 ### `MarkupCarve\Carve\Json\PatchOperation`
 
@@ -2615,6 +2643,7 @@ Class. A ready patch, or no patch and the diagnostics that refused it (C2-T-066,
 
 Fields: `SourcePatchStatus $status`, `?SourcePatch $patch`, `array $diagnostics`.
 
+- `codes(): array`
 - `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\SourcePatch\SourcePatchStatus`
@@ -2682,7 +2711,7 @@ Fields: `string $name`, `string $value`.
 
 ### `MarkupCarve\Carve\SourcePatch\SourcePatchDiagnostic`
 
-Class. A writer or parse diagnostic of a source patch result, with its byte range where it has one (C2-T-067).
+Class. A writer or parse diagnostic of a source patch result (C2-T-066): the patch form `{code, path, startByte?, endByte?, message}`, not the diagnostics record of `Diagnostic` (C2-A-173).
 
 Fields: `string $code`, `string $path`, `string $message`, `?int $startByte`, `?int $endByte`.
 
@@ -2933,6 +2962,7 @@ Class. What an export returns: its text and the losses of the run, entries of th
 Fields: `string $output`, `array $diagnostics`, `int $suppressedDiagnostics`.
 
 - `codes(): array`
+- `jsonSerialize(): array`: The JSON shape of the result.
 
 ### `MarkupCarve\Carve\Export\CarveExportError`
 

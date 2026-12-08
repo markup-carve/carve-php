@@ -238,7 +238,7 @@ final class ImportFixturesTest extends TestCase
             }
         }
         if (($expected['lossesComplete'] ?? false) && count($used) !== count($actual)) {
-            $out[] = 'extra losses: ' . json_encode(array_map(static fn (Diagnostic $d): array => $d->toArray(), $actual));
+            $out[] = 'extra losses: ' . json_encode(array_map(static fn (Diagnostic $d): array => $d->jsonSerialize(), $actual));
         }
 
         return $out;
@@ -258,8 +258,8 @@ final class ImportFixturesTest extends TestCase
         }
 
         return !isset($loss['range']) || $loss['range'] === [
-            'startOffset' => $diagnostic->startOffset,
-            'endOffset' => $diagnostic->endOffset,
+            'startOffset' => $diagnostic->range?->startOffset,
+            'endOffset' => $diagnostic->range?->endOffset,
         ];
     }
 }

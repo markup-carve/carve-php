@@ -138,8 +138,8 @@ final class LintClauseTest extends TestCase
             }
         }
         $text = isset($d->file) ? ($case['files'][$d->file]['text'] ?? $source) : $source;
-        [$line, $column] = self::place($text, $d->startOffset);
-        [$endLine, $endColumn] = self::place($text, $d->endOffset);
+        [$line, $column] = self::place($text, $d->range?->startOffset);
+        [$endLine, $endColumn] = self::place($text, $d->range?->endOffset);
         foreach (compact('line', 'column', 'endLine', 'endColumn') as $key => $value) {
             if (isset($entry[$key]) && $entry[$key] !== $value) {
                 return false;
@@ -172,7 +172,7 @@ final class LintClauseTest extends TestCase
         $sites = [];
         foreach ($d->includedBy as $site) {
             $text = $site->file !== null ? ($case['files'][$site->file]['text'] ?? '') : $source;
-            [$line, $column] = self::place($text, $site->startOffset);
+            [$line, $column] = self::place($text, $site->range?->startOffset);
             $sites[] = ($site->file !== null ? ['file' => $site->file] : []) + ['line' => $line, 'column' => $column];
         }
 

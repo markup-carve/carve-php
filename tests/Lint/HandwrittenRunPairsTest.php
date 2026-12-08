@@ -77,7 +77,7 @@ final class HandwrittenRunPairsTest extends TestCase
         // C2-W-156: two of the expected rules are migration notices, on here by id.
         $on = ['description-term-multi-line' => 'on', 'deprecated-bare-underline' => 'on'];
         foreach (Linter::lint($source, ['rules' => $on]) as $diagnostic) {
-            $data = $diagnostic->toArray();
+            $data = $diagnostic->jsonSerialize();
             $found[] = [$data['code'], $data['path'], $data['range']['startOffset'], $data['range']['endOffset']];
         }
 

@@ -19,7 +19,7 @@ final class SemanticNameFormTest extends TestCase
             static fn ($finding): bool => $finding->code === 'deprecated-semantic-name-form',
         ));
         self::assertSame([[6, 15], [20, 31]], array_map(
-            static fn ($finding): array => [$finding->startOffset, $finding->endOffset],
+            static fn ($finding): array => [$finding->range?->startOffset, $finding->range?->endOffset],
             $findings,
         ));
         self::assertSame('Press [Tab]{kbd} and [HTML]{abbr}{title="x"}.', Fixer::fix($source, ['upgrade' => true]));
@@ -123,7 +123,7 @@ final class SemanticNameFormTest extends TestCase
                         self::assertCount(1, $findings, $source);
                         self::assertSame(
                             strlen(':' . $name . '[' . $body . ']'),
-                            $findings[0]->endOffset - $findings[0]->startOffset,
+                            $findings[0]->range?->endOffset - $findings[0]->range?->startOffset,
                             $source,
                         );
                         self::assertSame($expected, Fixer::fix($source, ['upgrade' => true]), $source);
