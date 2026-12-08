@@ -21,7 +21,7 @@ final class PipeTableHeaderRowsTest extends TestCase
     public static function cases(): array
     {
         $out = [];
-        $all = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/conformance/clause-cases.json'), true);
+        $all = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/conformance/clause-cases.json'), true, 4096);
         foreach ($all['cases'] as $case) {
             if (in_array($case['id'], ['CC-2237', 'CC-2238', 'CC-2239', 'CC-2240', 'CC-2246', 'CC-2248'], true)) {
                 $out[$case['id']] = [$case['id'], $case['input'], $case['expected']['html']];

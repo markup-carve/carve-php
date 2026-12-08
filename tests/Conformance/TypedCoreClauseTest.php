@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TreeReader;
+use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use MarkupCarve\Carve\Test\Support\ClauseHost;
@@ -33,7 +34,25 @@ final class TypedCoreClauseTest extends TestCase
      *
      * @var array<string, string>
      */
-    private const KNOWN_FAIL = [];
+    private const KNOWN_FAIL = [
+        'CC-3341' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3342' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3343' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3344' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3345' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3346' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3347' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3348' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3349' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3350' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3351' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3352' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3353' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3354' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3355' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3356' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3357' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+    ];
 
     /**
      * The files of the running case, for the positions of an entry in an included file.
@@ -67,7 +86,7 @@ final class TypedCoreClauseTest extends TestCase
         if ($owner !== null) {
             try {
                 $this->check($case);
-            } catch (AssertionFailedError) {
+            } catch (AssertionFailedError|OptionError) {
                 $this->addToAssertionCount(1);
 
                 return;

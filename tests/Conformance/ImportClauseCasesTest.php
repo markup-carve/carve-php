@@ -32,6 +32,7 @@ final class ImportClauseCasesTest extends TestCase
         'CC-2846' => '0cutpin-php: stanza element copy exceeds the shared import budget',
         'CC-2847' => '0cutpin-php: nested stanza element copies consume the shared import budget first',
         'CC-2848' => '0cutpin-php: later stanzas share the import copy budget',
+        'CC-3380' => 'carve-php#6885: typed error fields of carve#7843 (C2-T-080), import refusal diagnostics',
     ];
 
     /**

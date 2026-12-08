@@ -37,7 +37,7 @@ final class ReadonlyPathCopiesTest extends TestCase
      */
     public static function trees(): array
     {
-        $cases = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/conformance/clause-cases.json'), true);
+        $cases = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/conformance/clause-cases.json'), true, 4096);
         $trees = [];
         foreach (is_array($cases) && is_array($cases['cases'] ?? null) ? $cases['cases'] : [] as $case) {
             $json = is_array($case) && is_array($case['tree'] ?? null) ? (string)json_encode($case['tree']) : null;

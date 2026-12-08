@@ -25,7 +25,7 @@ class TypedTreeArrayFormTest extends TestCase
 
     public function testEveryClauseInputMatchesTheJsonText(): void
     {
-        $cases = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/conformance/clause-cases.json'), true);
+        $cases = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/conformance/clause-cases.json'), true, 4096);
         $compared = 0;
         foreach ($cases['cases'] as $case) {
             $source = $case['input'] ?? null;
