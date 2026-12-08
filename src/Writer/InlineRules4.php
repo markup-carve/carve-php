@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Inline\Chars;
@@ -29,6 +30,18 @@ trait InlineRules4
         NodeType::SmartPunctuation->value => true,
         NodeType::Abbreviation->value => true,
         NodeType::CaptionNumber->value => true,
+    ];
+
+    /**
+     * The classes of `ATOM_KINDS`.
+     *
+     * @var array<class-string<\MarkupCarve\Carve\Ast\Node>, true>
+     */
+    private const ATOM_CLASSES = [
+        Generated\Symbol::class => true, Generated\Tag::class => true, Generated\Mention::class => true,
+        Generated\SnippetUse::class => true, Generated\NonBreakingSpace::class => true,
+        Generated\SmartPunctuation::class => true, Generated\Abbreviation::class => true,
+        Generated\CaptionNumber::class => true,
     ];
 
     /**
@@ -232,6 +245,9 @@ trait InlineRules4
      */
     private function atom(Node|array $node): ?string
     {
+        if ($node instanceof Node && !isset(self::ATOM_CLASSES[$node::class])) {
+            return null;
+        }
         $type = $this->read->kind($node);
         if (!$type instanceof NodeType || !isset(self::ATOM_KINDS[$type->value])) {
             return null;
