@@ -102,7 +102,7 @@ final class HtmlImporter
      * @param \Closure(array<array<string, mixed>>): array<array<string, mixed>>|null $finish The hub's changes to the imported children.
      * @param \Closure(array<\MarkupCarve\Carve\Diagnostics\Diagnostic>): array<\MarkupCarve\Carve\Diagnostics\Diagnostic>|null $report
      *   The hub's changes to the final diagnostics.
-     * @param bool $checksTree Internal: false leaves the tree check to the first read of `tree` (carve-php#5965). The
+     * @param bool $checksTree Internal: false leaves the returned tree to its first read (carve-php#5965). The
      *   command line writes only the source.
      * @param bool $gfmAbbreviationWords Internal: the GFM hub checks whole-word edges before resolving authored tags.
      * @param bool $markdownEdges The Markdown and GFM hub: a block's edges keep U+000C (carve#7076).
@@ -272,7 +272,16 @@ final class HtmlImporter
             $diagnostics = array_map(self::strict(...), $diagnostics);
         }
 
-        $result = new ImportResult($tree, [], $diagnostics, $source, $suppressed, $json, $hasRefusingLoss, $hasUnallowedLoss);
+        $result = new ImportResult(
+            $checksTree ? $tree : null,
+            [],
+            $diagnostics,
+            $source,
+            $suppressed,
+            $json,
+            $hasRefusingLoss,
+            $hasUnallowedLoss,
+        );
 
         return self::withRefusal($result, self::sourceRefusals($unallowed) !== []);
     }
