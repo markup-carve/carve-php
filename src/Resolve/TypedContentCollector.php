@@ -214,13 +214,18 @@ final class TypedContentCollector
      */
     private function own(array &$out, TypedFrameBuilder $item, int $mode): bool
     {
+        $closes = $item->kind !== Frame::HEADING && $item->caption === null && $item->expansion === null
+            && $item->children === [];
+        if ($closes) {
+            $item->frozen = $this->leaves->plainText($item->spans(), $mode);
+            if ($item->frozen !== null) {
+                return true;
+            }
+        }
         $nodes = $this->leaves->parseInline($item->spans(), $mode);
         $notes = $this->index($nodes);
         $item->paired = $nodes;
-        if (
-            $notes === [] && $this->maths === [] && $this->refs === [] && $item->kind !== Frame::HEADING
-            && $item->caption === null && $item->expansion === null && $item->children === []
-        ) {
+        if ($closes && $notes === [] && $this->maths === [] && $this->refs === []) {
             return true;
         }
         $this->register($out, $item, $nodes, $notes);

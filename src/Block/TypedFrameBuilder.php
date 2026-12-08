@@ -63,6 +63,13 @@ final class TypedFrameBuilder
     public ?array $paired = null;
 
     /**
+     * This block's own content, already readonly: a single run of plain text (`TypedInlineFactory::plainText()`).
+     *
+     * @var list<\MarkupCarve\Carve\Ast\InlineContent>|null
+     */
+    public ?array $frozen = null;
+
+    /**
      * Whether this block holds inline content as its children.
      */
     public readonly bool $inline;
@@ -328,7 +335,10 @@ final class TypedFrameBuilder
 
     private function inlineNode(TypedLeafFactory $leaves): Node
     {
-        if ($this->paired === null) {
+        if ($this->frozen !== null) {
+            $children = $this->frozen;
+            $this->frozen = null;
+        } elseif ($this->paired === null) {
             $children = $leaves->plainInline($this->spans(), $this->hardBreaks);
         } else {
             $children = $leaves->drainInline($this->paired);

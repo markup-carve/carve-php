@@ -120,6 +120,17 @@ final class TypedLeafFactory
     }
 
     /**
+     * @param array<int> $spans
+     * @param int $mode
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Generated\Text>|null
+     */
+    public function plainText(array $spans, int $mode): ?array
+    {
+        return $this->inlines->plainText($spans, $mode);
+    }
+
+    /**
      * Freezes paired builders and empties the list, releasing each builder once its node exists.
      *
      * @param array<\MarkupCarve\Carve\Node> $nodes

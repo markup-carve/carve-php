@@ -229,6 +229,31 @@ final class TypedInlineFactory
     }
 
     /**
+     * The readonly content of a one-span content that is a single run of plain text, as the scanner would give it;
+     * null for any other content. Such a content holds nothing for resolution.
+     *
+     * @param array<int> $spans
+     * @param int $mode Scanner mode bits.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Generated\Text>|null
+     */
+    public function plainText(array $spans, int $mode): ?array
+    {
+        if (
+            count($spans) !== 2 || ($mode & Scanner::CELL) !== 0 || $this->repair !== null
+            || $this->context->abbreviations !== []
+        ) {
+            return null;
+        }
+        $value = InlineRunner::plainValue($this->source, $spans[0], $spans[1]);
+        if ($value === null) {
+            return null;
+        }
+
+        return $value === '' ? [] : [$this->freezer->plainText($value, $spans[0], $spans[0] + strlen($value))];
+    }
+
+    /**
      * Pairs a content ahead of its closure, so resolution can fill in its results first.
      *
      * @param array<int> $spans

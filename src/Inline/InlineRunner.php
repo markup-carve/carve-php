@@ -228,6 +228,28 @@ final class InlineRunner
      *
      * @return array<\MarkupCarve\Carve\Node>
      */
+    /**
+     * The text of a one-span content that is a single run of plain text, starting at `$start`; null for any other
+     * content. Without abbreviations only: those expand inside plain words.
+     */
+    public static function plainValue(string $s, int $start, int $end): ?string
+    {
+        $length = max(0, $end - $start);
+        if (strcspn($s, Scanner::SPECIALS, $start, $length) !== $length) {
+            return null;
+        }
+        $value = substr($s, $start, $length);
+        $last = $value === '' ? ' ' : $value[-1];
+        if ($last === ' ' || $last === "\t") {
+            $value = Content::trimEnd($value);
+        }
+        if ($value === '' || strcspn($value, Tables::SMART_TRIGGERS) === strlen($value) || !Finisher::replaces($value)) {
+            return $value;
+        }
+
+        return null;
+    }
+
     public static function parse(
         string $s,
         array $spans,
@@ -248,20 +270,9 @@ final class InlineRunner
             }
         }
         if (count($spans) === 2 && $ctx->abbreviations === []) {
-            $start = $spans[0];
-            $length = max(0, $spans[1] - $start);
-            if (strcspn($s, Scanner::SPECIALS, $start, $length) === $length) {
-                $value = substr($s, $start, $length);
-                $last = $value === '' ? ' ' : $value[-1];
-                if ($last === ' ' || $last === "\t") {
-                    $value = Content::trimEnd($value);
-                }
-                if ($value === '') {
-                    return [];
-                }
-                if (strcspn($value, Tables::SMART_TRIGGERS) === strlen($value) || !Finisher::replaces($value)) {
-                    return [$ctx->text($value, $start, $start + strlen($value))];
-                }
+            $value = self::plainValue($s, $spans[0], $spans[1]);
+            if ($value !== null) {
+                return $value === '' ? [] : [$ctx->text($value, $spans[0], $spans[0] + strlen($value))];
             }
         }
         if ($depth === 0 && count($spans) > 2 && $ctx->abbreviations === []) {
