@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Extension;
 use Closure;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
+use TypeError;
 
 /**
  * A host closure `(Ast\Node, RenderHost): OutputNode` as a renderer.
@@ -16,8 +17,9 @@ use MarkupCarve\Carve\Extension\Output\OutputNode;
 final readonly class ClosureRenderer implements NodeRenderer
 {
     /**
-     * @param \Closure(\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Extension\RenderHost):
-     *     \MarkupCarve\Carve\Extension\Output\OutputNode $callback
+     * Render callback.
+     *
+     * @param \Closure $callback
      */
     public function __construct(private Closure $callback)
     {
@@ -25,6 +27,11 @@ final readonly class ClosureRenderer implements NodeRenderer
 
     public function render(Node $node, RenderHost $host): OutputNode
     {
-        return ($this->callback)($node, $host);
+        $output = ($this->callback)($node, $host);
+        if (!$output instanceof OutputNode) {
+            throw new TypeError('extension renderer must return an OutputNode');
+        }
+
+        return $output;
     }
 }
