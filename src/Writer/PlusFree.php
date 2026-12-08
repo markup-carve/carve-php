@@ -342,8 +342,8 @@ final class PlusFree
 
     /**
      * C2-W-088: puts the backslashes of attached lines, then verifies those lines: a construct a backslash exposed, as
-     * a brace that no longer holds `#a` in `{#a}`, takes the backslash on its opener in turn. A dash or other smart
-     * punctuation the lines spell is that node, not text, and stays bare.
+     * a brace that no longer holds `#a` in `{#a}`, takes the backslash on its opener in turn. An opener inside a
+     * code span, dash or other inline node the lines spell belongs to that node, not to text, and stays bare.
      *
      * @param array<int, int> $texts Ascending.
      *
@@ -376,7 +376,7 @@ final class PlusFree
 
     /**
      * The inline constructs on the lines: their punctuation openers by line, type and the column they had before this
-     * pass, and the spans of their smart punctuation.
+     * pass, and the spans of all of them.
      *
      * @param array<int, true> $lines
      *
@@ -405,9 +405,7 @@ final class PlusFree
                 if (!$inline || isset(self::PLAIN[$child->type]) || !isset($lines[$line])) {
                     continue;
                 }
-                if ($child->type === 'smart_punctuation') {
-                    $spans[] = [$child->start, $child->end];
-                }
+                $spans[] = [$child->start, $child->end];
                 if (ctype_punct($source[$child->start] ?? '')) {
                     $column = $child->start - $lineStarts[$line];
                     $column -= self::before($this->added[$line] ?? [], $column);

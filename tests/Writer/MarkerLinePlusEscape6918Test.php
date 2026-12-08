@@ -90,6 +90,7 @@ final class MarkerLinePlusEscape6918Test extends TestCase
     {
         return [
             'quoted item' => ["> - \\+\n>   q\n", "> - \\+\n>   q\n"],
+            'code span below an escaped marker stays code' => ["> - \\- +\n>   `x`\n", "> - \\- +\n>   `x`\n"],
             'dash below an escaped marker stays a dash' => ["> - +\n\\- +\n-- q\n", "> - \\- +\n>   -- q\n"],
         ];
     }
