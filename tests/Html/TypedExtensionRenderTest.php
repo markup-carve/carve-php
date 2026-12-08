@@ -12,7 +12,14 @@ use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\Fragment;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Text;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Generated\Option\Renderers;
 use MarkupCarve\Carve\Generated\Option\StandardRenderer;
@@ -183,11 +190,14 @@ final class TypedExtensionRenderTest extends TestCase
 
     public function testARendererReadsTheHostHelpers(): void
     {
-        $definition = self::definition(static function (TypedNode $node, RenderHost $host): string {
+        $definition = self::definition(static function (TypedNode $node, RenderHost $host): OutputNode {
             assert($node instanceof InlineExtension);
 
-            return '<b' . $host->attributes($node, false) . ' data-id="' . ($host->nextId)('shop') . '">'
-                . ($host->inlines)($node->fallback ?? []) . '|' . ($host->plainText)($node->fallback ?? []) . '</b>';
+            return new Element(
+                'b',
+                [...$host->attributes($node), new Attribute('data-id', $host->nextId('shop'))],
+                [$host->inlines($node->fallback ?? []), new Text('|' . $host->plainText($node->fallback ?? []))],
+            );
         });
         $options = new Options(extensions: [$definition]);
         $doc = Carve::parse("{#shop-1}\nA :shop[x *y*]{.c} b.\n", $options);
@@ -202,14 +212,14 @@ final class TypedExtensionRenderTest extends TestCase
         $definition = new ExtensionDefinition(
             'shop.card',
             '1',
-            matcher: ['form' => 'div', 'name' => 'card'],
+            matcher: new Matcher(ClaimForm::Div, 'card'),
             transform: static function (Claim $claim): ?BlockExtension {
                 $core = $claim->typedNode();
 
                 return $core instanceof Div ? new BlockExtension([], 'shop.card', $core->children, '1') : null;
             },
-            renderer: static fn (TypedNode $node, RenderHost $host): string => $node instanceof BlockExtension
-                ? '<p>' . ($host->plainText)($node->fallback) . '</p>' : '',
+            renderer: static fn (TypedNode $node, RenderHost $host): OutputNode => $node instanceof BlockExtension
+                ? new Element('p', [], [new Text($host->plainText($node->fallback))]) : new Fragment(),
         );
         $options = new Options(extensions: [$definition]);
         $doc = Carve::parse("::: card\nHello *world*\n\n- a\n- b\n:::\n", $options);
@@ -224,7 +234,7 @@ final class TypedExtensionRenderTest extends TestCase
         return new ExtensionDefinition(
             'shop.item',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'shop'],
+            matcher: new Matcher(ClaimForm::Inline, 'shop'),
             transform: static function (Claim $claim): ?InlineExtension {
                 $core = $claim->typedNode();
 

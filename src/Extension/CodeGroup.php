@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Comment;
@@ -14,9 +13,14 @@ use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Raw;
+use MarkupCarve\Carve\Extension\Output\Text;
 
 /**
- * Provisional. `::: code-group` of code blocks as one switcher with a panel per block (`carve.codeGroup`).
+ * `::: code-group` of code blocks as one switcher with a panel per block (`carve.codeGroup`).
  */
 final class CodeGroup
 {
@@ -41,21 +45,20 @@ final class CodeGroup
     }
 
     /**
-     * @param string $mode `css`: radio inputs, no script. `aria`: tab roles, needs a script to switch panels.
+     * @param \MarkupCarve\Carve\Extension\TabsMode $mode
      * @param string $wrapperClass
      * @param string $panelClass
      * @param string $labelClass
      * @param string $radioClass
      * @param string $idPrefix Prefix of the generated ids.
      * @param string|null $groupLabel Name of the group; default the `codeGroup` label (C2-H-125).
-     * @param (\Closure(string, string|null): string)|null $highlighter Replaces the core code block HTML of a panel.
-     *
-     * @throws \InvalidArgumentException
+     * @param (\Closure(string, string|null): string)|null $highlighter Replaces the core code block HTML of a panel; its
+     *   HTML is written unchanged (C2-X-086).
      *
      * @return \MarkupCarve\Carve\Extension\Bundle
      */
     public static function bundle(
-        string $mode = 'css',
+        TabsMode $mode = TabsMode::Css,
         string $wrapperClass = 'code-group',
         string $panelClass = 'code-group-panel',
         string $labelClass = 'code-group-label',
@@ -64,9 +67,6 @@ final class CodeGroup
         ?string $groupLabel = null,
         ?Closure $highlighter = null,
     ): Bundle {
-        if ($mode !== 'css' && $mode !== 'aria') {
-            throw new InvalidArgumentException('codeGroup: unknown mode ' . $mode);
-        }
         $group = new self($wrapperClass, $panelClass, $labelClass, $radioClass, $idPrefix, $groupLabel, $highlighter);
 
         return new Bundle([
@@ -74,75 +74,113 @@ final class CodeGroup
                 'carve.codeGroup',
                 '1',
                 ['panels'],
-                matcher: ['form' => 'div', 'name' => 'code-group'],
+                matcher: new Matcher(ClaimForm::Div, 'code-group'),
                 transform: new ClosureTransform(self::transform(...)),
-                renderer: new ClosureRenderer($mode === 'aria' ? $group->renderAria(...) : $group->renderCss(...)),
+                renderer: new ClosureRenderer($mode === TabsMode::Aria ? $group->renderAria(...) : $group->renderCss(...)),
                 buildTimeRenderer: new ClosureRenderer($group->renderStatic(...)),
+                trustedRaw: $highlighter !== null,
             ),
         ]);
     }
 
-    private function renderCss(TypedNode $node, RenderHost $host): string
+    private function renderCss(TypedNode $node, RenderHost $host): OutputNode
     {
-        $group = ($host->nextId)($this->idPrefix);
-        $controls = '';
-        $bodies = '';
+        $group = $host->nextId($this->idPrefix);
+        $controls = [];
+        $bodies = [];
         foreach (self::panels($node, $host) as $at => $panel) {
             $id = $group . '-tab-' . ($at + 1);
-            $writtenId = $host->attribute('id', $id);
-            $controls .= '<input type="radio" name="' . $host->attribute('id', $group) . '" id="' . $writtenId . '" class="'
-                . self::attr($this->radioClass) . '"' . ($panel['selected'] ? ' checked' : '') . '><label for="' . $writtenId
-                . '" class="' . self::attr($this->labelClass) . '">' . RenderHost::escapeText($panel['label']) . '</label>';
-            $bodies .= '<div class="' . self::attr($this->panelClass) . '" role="group" aria-label="'
-                . self::attr($panel['label']) . '">' . $this->code($panel, $host) . '</div>';
+            $input = [
+                new Attribute('type', 'radio'),
+                new Attribute('name', $group),
+                new Attribute('id', $id),
+                new Attribute('class', $this->radioClass),
+            ];
+            if ($panel['selected']) {
+                $input[] = new Attribute('checked', true);
+            }
+            $controls[] = new Element('input', $input);
+            $controls[] = new Element(
+                'label',
+                [new Attribute('for', $id), new Attribute('class', $this->labelClass)],
+                [new Text($panel['label'])],
+            );
+            $bodies[] = new Element(
+                'div',
+                [new Attribute('class', $this->panelClass), new Attribute('role', 'group'), new Attribute('aria-label', $panel['label'])],
+                [$this->code($panel, $host)],
+            );
         }
 
-        return $this->wrapper($node, $host, 'group') . $controls . $bodies . '</div>';
+        return $this->wrapper($node, $host, 'group', [...$controls, ...$bodies]);
     }
 
-    private function renderAria(TypedNode $node, RenderHost $host): string
+    private function renderAria(TypedNode $node, RenderHost $host): OutputNode
     {
-        $group = ($host->nextId)($this->idPrefix);
-        $controls = '';
-        $bodies = '';
+        $group = $host->nextId($this->idPrefix);
+        $controls = [];
+        $bodies = [];
         foreach (self::panels($node, $host) as $at => $panel) {
             $tab = $group . '-tab-' . ($at + 1);
             $body = $group . '-panel-' . ($at + 1);
             $selected = $panel['selected'];
-            $writtenTab = $host->attribute('id', $tab);
-            $writtenBody = $host->attribute('id', $body);
             // `type="button"`: a bare button inside a form would submit it.
-            $controls .= '<button type="button" role="tab" id="' . $writtenTab . '" aria-selected="' . ($selected ? 'true' : 'false')
-                . '" aria-controls="' . $writtenBody . '" class="' . self::attr($this->labelClass) . '"'
-                . ($selected ? '' : ' tabindex="-1"') . '>' . RenderHost::escapeText($panel['label']) . '</button>';
-            $bodies .= '<div role="tabpanel" id="' . $writtenBody . '" aria-labelledby="' . $writtenTab . '" class="'
-                . self::attr($this->panelClass) . '"' . ($selected ? '' : ' hidden') . '>' . $this->code($panel, $host) . '</div>';
+            $button = [
+                new Attribute('type', 'button'),
+                new Attribute('role', 'tab'),
+                new Attribute('id', $tab),
+                new Attribute('aria-selected', $selected ? 'true' : 'false'),
+                new Attribute('aria-controls', $body),
+                new Attribute('class', $this->labelClass),
+            ];
+            if (!$selected) {
+                $button[] = new Attribute('tabindex', '-1');
+            }
+            $controls[] = new Element('button', $button, [new Text($panel['label'])]);
+            $panelAttributes = [
+                new Attribute('role', 'tabpanel'),
+                new Attribute('id', $body),
+                new Attribute('aria-labelledby', $tab),
+                new Attribute('class', $this->panelClass),
+            ];
+            if (!$selected) {
+                $panelAttributes[] = new Attribute('hidden', true);
+            }
+            $bodies[] = new Element('div', $panelAttributes, [$this->code($panel, $host)]);
         }
 
-        return $this->wrapper($node, $host, 'tablist') . $controls . $bodies . '</div>';
+        return $this->wrapper($node, $host, 'tablist', [...$controls, ...$bodies]);
     }
 
     /**
      * C2-X-052: self-contained; one section per panel headed by its label, no controls and no generated ids.
      */
-    private function renderStatic(TypedNode $node, RenderHost $host): string
+    private function renderStatic(TypedNode $node, RenderHost $host): OutputNode
     {
-        $sections = '';
+        $sections = [];
         foreach (self::panels($node, $host) as $panel) {
-            $sections .= '<section class="' . self::attr($this->panelClass) . '"><h3 class="' . self::attr($this->labelClass) . '">'
-                . RenderHost::escapeText($panel['label']) . '</h3>' . $this->code($panel, $host) . '</section>';
+            $sections[] = new Element('section', [new Attribute('class', $this->panelClass)], [
+                new Element('h3', [new Attribute('class', $this->labelClass)], [new Text($panel['label'])]),
+                $this->code($panel, $host),
+            ]);
         }
 
-        return $this->wrapper($node, $host, 'group') . $sections . '</div>';
+        return $this->wrapper($node, $host, 'group', $sections);
     }
 
-    private function wrapper(TypedNode $node, RenderHost $host, string $role): string
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param \MarkupCarve\Carve\Extension\RenderHost $host
+     * @param string $role
+     * @param array<\MarkupCarve\Carve\Extension\Output\OutputNode> $children
+     */
+    private function wrapper(TypedNode $node, RenderHost $host, string $role, array $children): Element
     {
         if (!$node instanceof BlockExtension) {
-            return '<div>';
+            return new Element('div', [], $children);
         }
         $attrs = $node->attrs;
-        $name = $this->groupLabel ?? $host->label('codeGroup', 'Code examples');
+        $name = $this->groupLabel ?? $host->labels['codeGroup'] ?? 'Code examples';
         $pairs = [];
         if (AuthorAttrs::value($attrs, 'role') === null) {
             $pairs[] = ['role', $role];
@@ -152,7 +190,7 @@ final class CodeGroup
         }
         $decorated = NodeAttributes::with($attrs, [$this->wrapperClass], $pairs, true);
 
-        return '<div' . $host->attributes($node->withAttrs($decorated)) . '>';
+        return new Element('div', $host->attributes($node->withAttrs($decorated), true), $children);
     }
 
     /**
@@ -164,13 +202,14 @@ final class CodeGroup
      * } $panel
      * @param \MarkupCarve\Carve\Extension\RenderHost $host
      */
-    private function code(array $panel, RenderHost $host): string
+    private function code(array $panel, RenderHost $host): OutputNode
     {
         if ($this->highlighter === null) {
-            return ($host->blocks)([self::withoutSelected($panel['node'])]);
+            return $host->blocks([self::withoutSelected($panel['node'])]);
         }
         $block = $panel['block'];
-        $html = ($this->highlighter)(rtrim($block->value, "\n"), $block->syntax);
+        // C2-X-086: the highlighter is host code whose HTML the host vouches for.
+        $html = new Raw(($this->highlighter)(rtrim($block->value, "\n"), $block->syntax));
         $caption = $block->caption;
         if ($caption === null) {
             return $html;
@@ -178,15 +217,12 @@ final class CodeGroup
         $content = $caption->children;
         $first = $content[0] ?? null;
         $text = count($content) === 1 && $first instanceof Paragraph
-            ? ($host->inlines)($first->children) : ($host->blocks)($content);
+            ? $host->inlines($first->children) : $host->blocks($content);
 
-        return '<figure' . $host->attributes(self::withoutSelected($panel['node'])) . '>' . $html
-            . '<figcaption' . $host->attributes($caption, false) . '>' . $text . '</figcaption></figure>';
-    }
-
-    private static function attr(string $value): string
-    {
-        return RenderHost::escapeAttribute($value);
+        return new Element('figure', $host->attributes(self::withoutSelected($panel['node']), true), [
+            $html,
+            new Element('figcaption', $host->attributes($caption), [$text]),
+        ]);
     }
 
     /**
@@ -195,7 +231,7 @@ final class CodeGroup
     public static function transform(Claim $claim): ?BlockExtension
     {
         $div = $claim->typedNode();
-        if ($claim->form !== 'div' || !$div instanceof Div) {
+        if ($claim->form !== ClaimForm::Div || !$div instanceof Div) {
             return null;
         }
         $panels = array_values(array_filter($div->children, static fn (object $n): bool => !$n instanceof Comment));
@@ -265,7 +301,7 @@ final class CodeGroup
     {
         $labels = [
             trim($block->groupLabel ?? ''),
-            $block->title === null ? '' : trim(($host->plainText)($block->title)),
+            $block->title === null ? '' : trim($host->plainText($block->title)),
             $block->syntax ?? '',
         ];
         foreach ($labels as $label) {

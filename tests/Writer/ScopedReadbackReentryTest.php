@@ -6,7 +6,9 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Writer\ReadbackRound;
 use PHPUnit\Framework\TestCase;
 
@@ -18,7 +20,7 @@ final class ScopedReadbackReentryTest extends TestCase
         $extension = new ExtensionDefinition(
             'review.example',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'example'],
+            matcher: new Matcher(ClaimForm::Inline, 'example'),
             transform: static function (Claim $claim) use (&$nested): null {
                 $tree = Engine::parse('[key]');
                 $nested[] = $tree->children[0]->children[0]->type;

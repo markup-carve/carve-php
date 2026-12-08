@@ -6,6 +6,10 @@ namespace MarkupCarve\Carve\Extension;
 
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Text;
 
 /**
  * The renderer of `carve.tabs` (C2-X-043 to C2-X-048) in one of its views.
@@ -18,7 +22,7 @@ final readonly class TabsRenderer implements NodeRenderer
     {
     }
 
-    public function render(TypedNode $node, RenderHost $host): string
+    public function render(TypedNode $node, RenderHost $host): OutputNode
     {
         return match ($this->view) {
             TabsView::Css => $this->css($node, $host),
@@ -29,69 +33,90 @@ final readonly class TabsRenderer implements NodeRenderer
 
     /**
      * C2-X-043 to C2-X-048: one radio input, one linked label and one panel per tab; every panel stays in the HTML.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $node
-     * @param \MarkupCarve\Carve\Extension\RenderHost $host
-     *
-     * @return string
      */
-    private function css(TypedNode $node, RenderHost $host): string
+    private function css(TypedNode $node, RenderHost $host): OutputNode
     {
-        $controls = '';
-        $panels = '';
+        $controls = [];
+        $panels = [];
         $tabs = $this->tabsOf($node);
         $selected = $this->selected($tabs);
-        $group = $this->group($tabs, $host, false);
+        $group = $host->nextId('tabs', array_map(static fn (int $at): string => '-' . $at, array_keys($tabs)));
         foreach ($tabs as $at => $tab) {
             $title = $this->slot($tab, 'title');
-            $label = $title === [] ? 'Tab ' . ($at + 1) : ($host->plainText)($title);
+            $label = $title === [] ? 'Tab ' . ($at + 1) : $host->plainText($title);
             $id = $group . '-' . $at;
-            $writtenId = $host->attribute('id', $id);
-            $controls .= '<input type="radio" name="' . $host->attribute('id', $group) . '" id="'
-                . $writtenId . '"' . ($at === $selected ? ' checked' : '') . '>';
-            $shownTitle = $title === [] ? RenderHost::escapeText($label) : ($host->inlines)($title);
-            $controls .= '<label for="' . $writtenId . '">' . $shownTitle
-                . '</label>';
-            $panels .= '<div class="tab-panel" role="group" aria-label="' . RenderHost::escapeAttribute($label) . '">'
-                . ($host->blocks)($this->slot($tab, 'body')) . '</div>';
+            $input = [new Attribute('type', 'radio'), new Attribute('name', $group), new Attribute('id', $id)];
+            if ($at === $selected) {
+                $input[] = new Attribute('checked', true);
+            }
+            $controls[] = new Element('input', $input);
+            $controls[] = new Element('label', [new Attribute('for', $id)], [$title === [] ? new Text($label) : $host->inlines($title)]);
+            $panels[] = new Element(
+                'div',
+                [new Attribute('class', 'tab-panel'), new Attribute('role', 'group'), new Attribute('aria-label', $label)],
+                [$host->blocks($this->slot($tab, 'body'))],
+            );
         }
 
-        return $this->wrapper($node, $host, 'group')
-            . $controls . $panels . '</div>';
+        return $this->wrapper($node, $host, 'group', [...$controls, ...$panels]);
     }
 
     /**
      * C2-X-043: WAI-ARIA tablist controls and named panels, with no script.
      */
-    private function aria(TypedNode $node, RenderHost $host): string
+    private function aria(TypedNode $node, RenderHost $host): OutputNode
     {
         $tabs = $this->tabsOf($node);
         $selected = $this->selected($tabs);
-        $group = $this->group($tabs, $host, true);
-        $controls = '';
-        $panels = '';
+        $suffixes = [];
+        foreach (array_keys($tabs) as $at) {
+            array_push($suffixes, '-' . $at, '-' . $at . '-panel');
+        }
+        $group = $host->nextId('tabs', $suffixes);
+        $controls = [];
+        $panels = [];
         foreach ($tabs as $at => $tab) {
             $title = $this->slot($tab, 'title');
-            $label = $title === [] ? 'Tab ' . ($at + 1) : ($host->plainText)($title);
+            $label = $title === [] ? 'Tab ' . ($at + 1) : $host->plainText($title);
             $id = $group . '-' . $at;
             $panel = $id . '-panel';
             $active = $at === $selected;
-            $writtenId = $host->attribute('id', $id);
-            $writtenPanel = $host->attribute('id', $panel);
-            $controls .= '<button type="button" role="tab" id="' . $writtenId . '" aria-selected="' . ($active ? 'true' : 'false')
-                . '" aria-controls="' . $writtenPanel . '"' . ($active ? '' : ' tabindex="-1"') . '>'
-                . ($title === [] ? RenderHost::escapeText($label) : ($host->inlines)($title)) . '</button>';
-            $panels .= '<div class="tab-panel" role="tabpanel" id="' . $writtenPanel . '" aria-labelledby="' . $writtenId . '"'
-                . ($active ? '' : ' hidden') . '>' . ($host->blocks)($this->slot($tab, 'body')) . '</div>';
+            $button = [
+                new Attribute('type', 'button'),
+                new Attribute('role', 'tab'),
+                new Attribute('id', $id),
+                new Attribute('aria-selected', $active ? 'true' : 'false'),
+                new Attribute('aria-controls', $panel),
+            ];
+            if (!$active) {
+                $button[] = new Attribute('tabindex', '-1');
+            }
+            $controls[] = new Element('button', $button, [$title === [] ? new Text($label) : $host->inlines($title)]);
+            $panelAttributes = [
+                new Attribute('class', 'tab-panel'),
+                new Attribute('role', 'tabpanel'),
+                new Attribute('id', $panel),
+                new Attribute('aria-labelledby', $id),
+            ];
+            if (!$active) {
+                $panelAttributes[] = new Attribute('hidden', true);
+            }
+            $panels[] = new Element('div', $panelAttributes, [$host->blocks($this->slot($tab, 'body'))]);
         }
 
-        return $this->wrapper($node, $host, 'tablist') . $controls . $panels . '</div>';
+        return $this->wrapper($node, $host, 'tablist', [...$controls, ...$panels]);
     }
 
-    private function wrapper(TypedNode $node, RenderHost $host, string $role): string
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param \MarkupCarve\Carve\Extension\RenderHost $host
+     * @param string $role
+     * @param array<\MarkupCarve\Carve\Extension\Output\OutputNode> $children
+     */
+    private function wrapper(TypedNode $node, RenderHost $host, string $role, array $children): Element
     {
         if (!$node instanceof BlockExtension) {
-            return '<div>';
+            return new Element('div', [], $children);
         }
         $attrs = $node->attrs;
         $pairs = [];
@@ -99,50 +124,29 @@ final readonly class TabsRenderer implements NodeRenderer
             $pairs[] = ['role', $role];
         }
         if (AuthorAttrs::value($attrs, 'aria-label') === null && AuthorAttrs::value($attrs, 'aria-labelledby') === null) {
-            $pairs[] = ['aria-label', $host->groupLabel];
+            $pairs[] = ['aria-label', $host->labels['tabsGroup'] ?? ''];
         }
         $decorated = NodeAttributes::with($attrs, ['tabs'], $pairs, true);
 
-        return '<div' . $host->attributes($node->withAttrs($decorated)) . '>';
-    }
-
-    /**
-     * @param array<\MarkupCarve\Carve\Ast\Generated\BlockExtension> $tabs
-     * @param \MarkupCarve\Carve\Extension\RenderHost $host
-     * @param bool $aria
-     */
-    private function group(array $tabs, RenderHost $host, bool $aria): string
-    {
-        do {
-            $group = ($host->nextId)('tabs', false);
-            $conflict = false;
-            foreach ($tabs as $at => $_tab) {
-                if (($host->idTaken)($group . '-' . $at) || ($aria && ($host->idTaken)($group . '-' . $at . '-panel'))) {
-                    $conflict = true;
-
-                    break;
-                }
-            }
-        } while ($conflict);
-
-        return $group;
+        return new Element('div', $host->attributes($node->withAttrs($decorated), true), $children);
     }
 
     /**
      * C2-X-043: the build-time channel has content sections and no controls.
      */
-    private function sections(TypedNode $node, RenderHost $host): string
+    private function sections(TypedNode $node, RenderHost $host): OutputNode
     {
-        $sections = '';
+        $sections = [];
         foreach ($this->tabsOf($node) as $at => $tab) {
             $title = $this->slot($tab, 'title');
-            $label = $title === [] ? RenderHost::escapeText('Tab ' . ($at + 1)) : ($host->inlines)($title);
-            $sections .= '<section class="tabs-panel"><h3 class="tabs-label">' . $label . '</h3>'
-                . ($host->blocks)($this->slot($tab, 'body')) . '</section>';
+            $label = $title === [] ? new Text('Tab ' . ($at + 1)) : $host->inlines($title);
+            $sections[] = new Element('section', [new Attribute('class', 'tabs-panel')], [
+                new Element('h3', [new Attribute('class', 'tabs-label')], [$label]),
+                $host->blocks($this->slot($tab, 'body')),
+            ]);
         }
 
-        return $this->wrapper($node, $host, 'group')
-            . $sections . '</div>';
+        return $this->wrapper($node, $host, 'group', $sections);
     }
 
     /**

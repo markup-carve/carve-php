@@ -12,7 +12,11 @@ use MarkupCarve\Carve\Ast\Generated\TableCell;
 use MarkupCarve\Carve\Ast\TableGridRow;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Extension\Output\Fragment;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -37,16 +41,16 @@ final class HostHelpersTest extends TestCase
     public function testPlainTextAgreesWithTheRenderHost(): void
     {
         $seen = [];
-        $renderer = static function (InlineExtension $node, RenderHost $host) use (&$seen): string {
+        $renderer = static function (InlineExtension $node, RenderHost $host) use (&$seen): OutputNode {
             $fallback = $node->fallback ?? [];
-            $seen[] = [($host->plainText)($fallback), Carve::plainText($fallback)];
+            $seen[] = [$host->plainText($fallback), Carve::plainText($fallback)];
 
-            return '';
+            return new Fragment();
         };
         $definition = new ExtensionDefinition(
             'shop.product',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'product'],
+            matcher: new Matcher(ClaimForm::Inline, 'product'),
             transform: static fn (Claim $claim): InlineExtension => new InlineExtension(
                 children: [],
                 name: 'shop.product',

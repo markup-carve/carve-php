@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Extension\ListTable;
 use MarkupCarve\Carve\Extension\Tabs;
+use MarkupCarve\Carve\Extension\TabsMode;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
@@ -39,7 +40,7 @@ final class StrictStylePortTest extends TestCase
     {
         // 0.1 test: Extension/TabsExtensionTest::testWrapperAttributesUseSafeModeFiltering.
         $source = "{style=\"color:red\" data-ok=\"1\"}\n:::: tabs\n::: tab \"Tab\"\nContent.\n:::\n::::\n";
-        $options = ['extensions' => Tabs::extensions(true), 'stripAuthoredStyle' => true];
+        $options = ['extensions' => [Tabs::bundle(TabsMode::Css)], 'stripAuthoredStyle' => true];
         $html = Carve::render($source, ...Opts::render($options));
         self::assertStringContainsString('<div class="tabs" data-ok="1"', $html);
         self::assertStringNotContainsString('color:red', $html);

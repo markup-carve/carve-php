@@ -30,17 +30,17 @@ final readonly class Claim
     /**
      * @internal
      *
-     * @param string $form `div`, `fence`, `inline` or `leaf`.
+     * @param \MarkupCarve\Carve\Extension\ClaimForm $form
      * @param string $name The source name.
-     * @param array<string, string> $source The source record (C2-X-024).
+     * @param \MarkupCarve\Carve\Extension\ClaimSource $source The source record (C2-X-024).
      * @param \MarkupCarve\Carve\Extension\ClaimSite $site The claimed node and the divs inside it.
      * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes The quote glyphs smart punctuation
      *   is written with in plain text, as the render that runs the claim writes them; null writes each node's glyph.
      */
     public function __construct(
-        public string $form,
+        public ClaimForm $form,
         public string $name,
-        public array $source,
+        public ClaimSource $source,
         private ClaimSite $site,
         public ?array $quotes = null,
     ) {

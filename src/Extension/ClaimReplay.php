@@ -76,7 +76,7 @@ final class ClaimReplay
      */
     private function key(ClaimTransform $transform, Claim $claim): string
     {
-        return spl_object_id($transform) . "\0" . serialize([$claim->form, $claim->name, $claim->source]);
+        return spl_object_id($transform) . "\0" . serialize([$claim->form->value, $claim->name, $claim->source->toArray()]);
     }
 
     /**

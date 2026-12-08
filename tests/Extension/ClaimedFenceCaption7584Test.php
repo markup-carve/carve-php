@@ -14,6 +14,9 @@ use MarkupCarve\Carve\Extension\CodeGroup;
 use MarkupCarve\Carve\Extension\FencedRender;
 use MarkupCarve\Carve\Extension\ImgFence;
 use MarkupCarve\Carve\Extension\MathBlock;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Text;
 use PHPUnit\Framework\TestCase;
 
 final class ClaimedFenceCaption7584Test extends TestCase
@@ -144,10 +147,10 @@ final class ClaimedFenceCaption7584Test extends TestCase
     public function testRendererReceivesFallbackWithoutItsCaption(): void
     {
         $definition = FencedRender::mermaid()->definitions()[0]->withRenderer(
-            static function (BlockExtension $node): string {
+            static function (BlockExtension $node): OutputNode {
                 $fallback = $node->fallback[0] ?? null;
 
-                return $fallback instanceof CodeBlock && $fallback->caption === null ? '<b>code</b>' : '<b>bad</b>';
+                return new Element('b', [], [new Text($fallback instanceof CodeBlock && $fallback->caption === null ? 'code' : 'bad')]);
             },
         );
         self::assertSame(

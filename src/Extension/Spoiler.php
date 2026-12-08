@@ -7,9 +7,14 @@ namespace MarkupCarve\Carve\Extension;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\Fragment;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Text;
 
 /**
- * Provisional. `:spoiler[text]` (`carve.spoiler`) and `::: spoiler "Title"` (`carve.spoilerBlock`): hidden by the host
+ * `:spoiler[text]` (`carve.spoiler`) and `::: spoiler "Title"` (`carve.spoilerBlock`): hidden by the host
  * stylesheet or a disclosure, revealed in static mode.
  */
 final class Spoiler
@@ -19,11 +24,13 @@ final class Spoiler
         $inline = new ExtensionDefinition(
             'carve.spoiler',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'spoiler'],
+            matcher: new Matcher(ClaimForm::Inline, 'spoiler'),
             transform: new ClosureTransform(self::transform(...)),
-            renderer: new ClosureRenderer(static fn (TypedNode $node, RenderHost $host): string => self::span($node, $host, ['spoiler'])),
+            renderer: new ClosureRenderer(
+                static fn (TypedNode $node, RenderHost $host): OutputNode => self::span($node, $host, ['spoiler']),
+            ),
             // Hiding means nothing offline, so static output is revealed.
-            buildTimeRenderer: new ClosureRenderer(static fn (TypedNode $node, RenderHost $host): string => self::span(
+            buildTimeRenderer: new ClosureRenderer(static fn (TypedNode $node, RenderHost $host): OutputNode => self::span(
                 $node,
                 $host,
                 ['spoiler', 'spoiler-revealed'],
@@ -32,10 +39,10 @@ final class Spoiler
         $block = Details::definition(
             'carve.spoilerBlock',
             'spoiler',
-            static fn (TypedNode $node, RenderHost $host): string => Details::disclosure(
+            static fn (TypedNode $node, RenderHost $host): OutputNode => Details::disclosure(
                 $node,
                 $host,
-                $host->label('spoiler', 'Spoiler'),
+                $host->labels['spoiler'] ?? 'Spoiler',
                 'spoiler',
             ),
             self::section(...),
@@ -50,7 +57,7 @@ final class Spoiler
     public static function transform(Claim $claim): ?InlineExtension
     {
         $core = $claim->typedNode();
-        if ($claim->form !== 'inline' || !$core instanceof InlineExtension) {
+        if ($claim->form !== ClaimForm::Inline || !$core instanceof InlineExtension) {
             return null;
         }
 
@@ -62,33 +69,31 @@ final class Spoiler
      * @param \MarkupCarve\Carve\Extension\RenderHost $host
      * @param array<string> $classes
      */
-    private static function span(TypedNode $node, RenderHost $host, array $classes): string
+    private static function span(TypedNode $node, RenderHost $host, array $classes): OutputNode
     {
         if (!$node instanceof InlineExtension) {
-            return '';
+            return new Fragment();
         }
+        $attrs = $host->attributes($node->withAttrs(NodeAttributes::with($node->attrs, $classes)));
 
-        return '<span' . AuthorAttrs::write(NodeAttributes::with($node->attrs, $classes), $host) . '>'
-            . ($host->inlines)($node->fallback ?? []) . '</span>';
+        return new Element('span', $attrs, [$host->inlines($node->fallback ?? [])]);
     }
 
-    private static function section(TypedNode $node, RenderHost $host): string
+    private static function section(TypedNode $node, RenderHost $host): OutputNode
     {
         if (!$node instanceof BlockExtension) {
-            return '';
+            return new Fragment();
         }
         $slots = $node->slots->items ?? [];
-        $summary = $slots['title'] ?? $slots['summary'] ?? [];
-        $title = $summary === [] ? '' : trim(($host->inlines)($summary));
-        $title = $title === '' ? RenderHost::escapeText($host->label('spoiler', 'Spoiler')) : $title;
-        $heading = '<h3 class="spoiler-title">' . $title . '</h3>';
+        $summary = TitleInlines::trimmed($slots['title'] ?? $slots['summary'] ?? []);
+        $title = $summary === [] ? new Text($host->labels['spoiler'] ?? 'Spoiler') : $host->inlines($summary);
+        $heading = new Element('h3', [new Attribute('class', 'spoiler-title')], [$title]);
         $attrs = AuthorAttrs::withClass($node->attrs, 'spoiler-revealed');
 
         return Details::container(
-            '<section' . Details::attrs($node, $attrs, $host, 'spoiler') . '>',
+            new Element('section', Details::attrs($node, $attrs, $host, 'spoiler')),
             $heading,
             $slots['body'] ?? [],
-            '</section>',
             $host,
         );
     }

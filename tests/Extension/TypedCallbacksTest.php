@@ -18,11 +18,17 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\ExportHost;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ClosureRenderer;
 use MarkupCarve\Carve\Extension\ClosureTransform;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Text as OutputText;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Extension\TabsRenderer;
@@ -48,17 +54,17 @@ final class TypedCallbacksTest extends TestCase
         $definition = new ExtensionDefinition(
             'shop.product',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'product'],
+            matcher: new Matcher(ClaimForm::Inline, 'product'),
             transform: static fn (Claim $claim): InlineExtension => new InlineExtension(
                 children: [],
                 name: 'shop.product',
                 version: '1',
                 fallback: self::inlineContent($claim),
             ),
-            renderer: static function (InlineExtension $node, RenderHost $host) use (&$seen): string {
-                $seen[] = [($host->plainText)($node->fallback ?? []), Carve::plainText($node->fallback ?? [])];
+            renderer: static function (InlineExtension $node, RenderHost $host) use (&$seen): OutputNode {
+                $seen[] = [$host->plainText($node->fallback ?? []), Carve::plainText($node->fallback ?? [])];
 
-                return '<b' . $host->attributes($node) . '>' . ($host->inlines)($node->fallback ?? []) . '</b>';
+                return new Element('b', $host->attributes($node, block: true), [$host->inlines($node->fallback ?? [])]);
             },
         );
         $html = Carve::render(":product[SKU-#1 *b*]{#p}\n", new Options(extensions: [$definition]));
@@ -73,22 +79,25 @@ final class TypedCallbacksTest extends TestCase
             'media.embed',
             '1',
             ['caption'],
-            matcher: ['form' => 'fence', 'name' => 'embed'],
+            matcher: new Matcher(ClaimForm::Fence, 'embed'),
             transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
                 children: [],
                 name: 'media.embed',
                 version: '1',
-                props: new JsonValue((string)json_encode(['url' => trim($claim->source['body'] ?? '')])),
+                props: new JsonValue((string)json_encode(['url' => trim($claim->source->body)])),
                 slots: new NodeSlots(['caption' => []]),
                 fallback: [$claim->typedNode()],
             ),
-            renderer: static fn (BlockExtension $node, RenderHost $host): string => '<iframe src="' . RenderHost::escapeAttribute(
-                (string)(json_decode($node->props?->json ?? '{}', true)['url'] ?? ''),
-            ) . '"></iframe>',
+            renderer: static fn (BlockExtension $node, RenderHost $host): OutputNode => new Element('video', [
+                new Attribute(
+                    'src',
+                    (string)(json_decode($node->props?->json ?? '{}', true)['url'] ?? ''),
+                ),
+            ]),
         );
         $source = "```embed\nhttps://example.com/v/1\n```\n";
 
-        self::assertSame('<iframe src="https://example.com/v/1"></iframe>', Carve::render($source, new Options(extensions: [$definition])));
+        self::assertSame('<video src="https://example.com/v/1"></video>', Carve::render($source, new Options(extensions: [$definition])));
         self::assertSame($source, Carve::format($source, new Options(extensions: [$definition])));
     }
 
@@ -97,7 +106,7 @@ final class TypedCallbacksTest extends TestCase
         $definition = (new ExtensionDefinition(
             'carve.card',
             '1',
-            matcher: ['form' => 'div', 'name' => 'card'],
+            matcher: new Matcher(ClaimForm::Div, 'card'),
             transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
                 children: [],
                 name: 'carve.card',
@@ -134,14 +143,14 @@ final class TypedCallbacksTest extends TestCase
         $definition = new ExtensionDefinition(
             'x.y',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'y'],
+            matcher: new Matcher(ClaimForm::Inline, 'y'),
             transform: static fn (Claim $claim): InlineExtension => new InlineExtension(
                 children: [],
                 name: 'x.y',
                 version: '1',
                 fallback: self::inlineContent($claim),
             ),
-            renderer: static fn (Node $node, RenderHost $host): string => '<i>' . ($host->inlines)($node->children ?? []) . '</i>',
+            renderer: static fn (Node $node, RenderHost $host): OutputNode => new Element('i', [], [$host->inlines($node->children ?? [])]),
         );
         $result = Carve::renderWithDiagnostics(":y[a]\n", new Options(extensions: [$definition]));
 
@@ -155,17 +164,17 @@ final class TypedCallbacksTest extends TestCase
         $definition = new ExtensionDefinition(
             'x.y',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'y'],
+            matcher: new Matcher(ClaimForm::Inline, 'y'),
             transform: static fn ($claim) => new InlineExtension(
                 children: [],
                 name: 'x.y',
                 version: '1',
                 fallback: [new Text('a')],
             ),
-            renderer: static function ($node, $host): string {
+            renderer: static function ($node, $host): OutputNode {
                 self::assertInstanceOf(InlineExtension::class, $node);
 
-                return '<i' . $host->attributes($node) . '>' . ($host->inlines)($node->fallback ?? []) . '</i>';
+                return new Element('i', $host->attributes($node, block: true), [$host->inlines($node->fallback ?? [])]);
             },
         );
 
@@ -192,7 +201,7 @@ final class TypedCallbacksTest extends TestCase
         $definition = new ExtensionDefinition(
             'carve.card',
             '1',
-            matcher: ['form' => 'div', 'name' => 'card'],
+            matcher: new Matcher(ClaimForm::Div, 'card'),
             transform: static function (Claim $claim) use (&$lines): BlockExtension {
                 $node = $claim->typedNode();
                 $lines[] = $node->pos?->startLine;
@@ -250,7 +259,7 @@ final class TypedCallbacksTest extends TestCase
         $definition = new ExtensionDefinition(
             'x.y',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'y'],
+            matcher: new Matcher(ClaimForm::Inline, 'y'),
             transform: static fn (Claim $claim): InlineExtension => new InlineExtension(
                 children: [],
                 name: 'x.y',
@@ -262,8 +271,11 @@ final class TypedCallbacksTest extends TestCase
             extensions: [$definition],
             renderers: new Renderers([
 
-                'x.y' => static fn (InlineExtension $node, RenderHost $host): string => '<u'
-                . $host->attributes($node) . '>' . ($host->inlines)($node->fallback ?? []) . '</u>',
+                'x.y' => static fn (InlineExtension $node, RenderHost $host): OutputNode => new Element(
+                    'u',
+                    $host->attributes($node, block: true),
+                    [$host->inlines($node->fallback ?? [])],
+                ),
             ]),
         );
 
@@ -293,7 +305,7 @@ final class TypedCallbacksTest extends TestCase
         $definition = (new ExtensionDefinition(
             'carve.card',
             '1',
-            matcher: ['form' => 'div', 'name' => 'card'],
+            matcher: new Matcher(ClaimForm::Div, 'card'),
             transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
                 children: [],
                 name: 'carve.card',
@@ -316,15 +328,18 @@ final class TypedCallbacksTest extends TestCase
         $definition = new ExtensionDefinition(
             'x.y',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'y'],
+            matcher: new Matcher(ClaimForm::Inline, 'y'),
             transform: static fn (Claim $claim): Node|InlineExtension => new InlineExtension(
                 children: [],
                 name: 'x.y',
                 version: '1',
                 fallback: [new Text('a')],
             ),
-            renderer: static fn (InlineExtension $node, RenderHost $host): string => '<i>'
-                . ($host->inlines)($node->fallback ?? []) . '</i>',
+            renderer: static fn (InlineExtension $node, RenderHost $host): OutputNode => new Element(
+                'i',
+                [],
+                [$host->inlines($node->fallback ?? [])],
+            ),
         );
 
         self::assertSame('<p><i>a</i></p>', Carve::render(":y[b]\n", new Options(extensions: [$definition])));
@@ -348,16 +363,16 @@ final class TypedCallbacksTest extends TestCase
         $definition = new ExtensionDefinition(
             'shop.product',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'product'],
+            matcher: new Matcher(ClaimForm::Inline, 'product'),
             transform: static function (Claim $claim) use (&$calls): InlineExtension {
                 $calls['transform']++;
 
                 return new InlineExtension(children: [], name: 'shop.product', version: '1', fallback: $claim->fallbackInlines());
             },
-            renderer: static function (InlineExtension $node, RenderHost $host) use (&$calls): string {
+            renderer: static function (InlineExtension $node, RenderHost $host) use (&$calls): OutputNode {
                 $calls['render']++;
 
-                return '<b>x</b>';
+                return new Element('b', [], [new OutputText('x')]);
             },
         );
         $resolver = static function () use (&$calls): ?string {
@@ -386,13 +401,13 @@ final class TypedCallbacksTest extends TestCase
         $definition = new ExtensionDefinition(
             'shop.product',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'product'],
+            matcher: new Matcher(ClaimForm::Inline, 'product'),
             transform: static function (Claim $claim) use (&$calls): InlineExtension {
                 $calls['transform']++;
 
                 return new InlineExtension(children: [], name: 'shop.product', version: '1', fallback: $claim->fallbackInlines());
             },
-            renderer: static function (InlineExtension $node, RenderHost $host) use (&$calls): string {
+            renderer: static function (InlineExtension $node, RenderHost $host) use (&$calls): OutputNode {
                 $calls['render']++;
 
                 throw new RuntimeException('boom');
@@ -437,24 +452,24 @@ final class TypedCallbacksTest extends TestCase
         $inline = new ExtensionDefinition(
             'shop.product',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'product'],
+            matcher: new Matcher(ClaimForm::Inline, 'product'),
             transform: static function (Claim $claim) use (&$calls): InlineExtension {
                 $calls['inline']++;
 
                 return new InlineExtension(children: [], name: 'shop.product', version: '1', fallback: $claim->fallbackInlines());
             },
-            renderer: static fn (InlineExtension $node, RenderHost $host): string => '<i>i</i>',
+            renderer: static fn (InlineExtension $node, RenderHost $host): OutputNode => new Element('i', [], [new OutputText('i')]),
         );
         $box = new ExtensionDefinition(
             'media.box',
             '1',
-            matcher: ['form' => 'div', 'name' => 'box'],
+            matcher: new Matcher(ClaimForm::Div, 'box'),
             transform: static function (Claim $claim) use (&$calls): BlockExtension {
                 $calls['block']++;
 
                 return new BlockExtension(children: [], name: 'media.box', version: '1', fallback: [$claim->typedNode()]);
             },
-            renderer: static fn (BlockExtension $node, RenderHost $host): string => '<b>x</b>',
+            renderer: static fn (BlockExtension $node, RenderHost $host): OutputNode => new Element('b', [], [new OutputText('x')]),
         );
         $options = new Options(extensions: [$inline, $box]);
         $source = "::: box\n:product[x]\n:::\n";
@@ -481,22 +496,22 @@ final class TypedCallbacksTest extends TestCase
         $inner = new ExtensionDefinition(
             'media.inner',
             '1',
-            matcher: ['form' => 'div', 'name' => 'inner'],
+            matcher: new Matcher(ClaimForm::Div, 'inner'),
             transform: static function (Claim $claim) use (&$calls): BlockExtension {
                 $calls[] = 'inner';
 
                 return new BlockExtension(children: [], name: 'media.inner', version: '1', fallback: []);
             },
-            renderer: static fn (BlockExtension $node, RenderHost $host): string => '<i>i</i>',
+            renderer: static fn (BlockExtension $node, RenderHost $host): OutputNode => new Element('i', [], [new OutputText('i')]),
         );
         $outer = new ExtensionDefinition(
             'media.outer',
             '1',
-            matcher: ['form' => 'div', 'name' => 'outer'],
+            matcher: new Matcher(ClaimForm::Div, 'outer'),
             transform: static function (Claim $claim) use (&$calls): BlockExtension {
                 $calls[] = 'outer';
                 $node = $claim->typedNode();
-                $refused = str_contains($claim->source['body'] ?? '', ':x[');
+                $refused = str_contains($claim->source->body, ':x[');
 
                 return new BlockExtension(
                     children: !$refused && $node instanceof Div ? $node->children : [],
@@ -505,7 +520,11 @@ final class TypedCallbacksTest extends TestCase
                     fallback: $refused ? [$node] : [],
                 );
             },
-            renderer: static fn (BlockExtension $node, RenderHost $host): string => '<o>' . ($host->blocks)($node->children) . '</o>',
+            renderer: static fn (BlockExtension $node, RenderHost $host): OutputNode => new Element(
+                'o',
+                [],
+                [$host->blocks($node->children)],
+            ),
         );
         $options = new Options(extensions: [$inner, $outer]);
         $source = ":::: outer\n::: inner\na\n:::\n::::\n\n:::: outer\n:x[b]\n::::\n";
@@ -528,7 +547,7 @@ final class TypedCallbacksTest extends TestCase
         $item = new ExtensionDefinition(
             'media.item',
             '1',
-            matcher: ['form' => 'div', 'name' => 'item'],
+            matcher: new Matcher(ClaimForm::Div, 'item'),
             transform: static function (Claim $claim) use (&$calls): BlockExtension {
                 $node = $claim->typedNode();
                 $id = $node instanceof Div ? (string)$node->attrs?->id : '';
@@ -536,12 +555,16 @@ final class TypedCallbacksTest extends TestCase
 
                 return new BlockExtension(children: [new Paragraph([new Text($id)])], name: 'media.item', version: '1', fallback: []);
             },
-            renderer: static fn (BlockExtension $node, RenderHost $host): string => '<i>' . ($host->blocks)($node->children) . '</i>',
+            renderer: static fn (BlockExtension $node, RenderHost $host): OutputNode => new Element(
+                'i',
+                [],
+                [$host->blocks($node->children)],
+            ),
         );
         $outer = new ExtensionDefinition(
             'media.outer',
             '1',
-            matcher: ['form' => 'div', 'name' => 'outer'],
+            matcher: new Matcher(ClaimForm::Div, 'outer'),
             transform: static function (Claim $claim) use (&$calls): BlockExtension {
                 $node = $claim->typedNode();
                 $calls[] = 'outer';
@@ -553,18 +576,22 @@ final class TypedCallbacksTest extends TestCase
                     fallback: [],
                 );
             },
-            renderer: static fn (BlockExtension $node, RenderHost $host): string => '<o>' . ($host->blocks)($node->children) . '</o>',
+            renderer: static fn (BlockExtension $node, RenderHost $host): OutputNode => new Element(
+                'o',
+                [],
+                [$host->blocks($node->children)],
+            ),
         );
         $refused = new ExtensionDefinition(
             'media.bad',
             '1',
-            matcher: ['form' => 'div', 'name' => 'bad'],
+            matcher: new Matcher(ClaimForm::Div, 'bad'),
             transform: static function (Claim $claim) use (&$calls): BlockExtension {
                 $calls[] = 'bad';
 
                 return new BlockExtension(children: [], name: 'media.bad', version: '1', fallback: [$claim->typedNode()]);
             },
-            renderer: static fn (BlockExtension $node, RenderHost $host): string => '<b>bad</b>',
+            renderer: static fn (BlockExtension $node, RenderHost $host): OutputNode => new Element('b', [], [new OutputText('bad')]),
         );
         $options = new Options(extensions: [$item, $outer, $refused]);
         $source = ":::: outer\n{#inside}\n::: item\nx\n:::\n::::\n\n{#outside}\n::: item\nx\n:::\n\n::: bad\n:x[y]\n:::\n";

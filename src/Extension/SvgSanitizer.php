@@ -8,7 +8,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\UrlPolicy;
 
 /**
- * Provisional. A standalone SVG sanitizer, the port of carve-js `sanitizeSvg` (extensions/blocks/svg-sanitize.ts).
+ * A standalone SVG sanitizer, the port of carve-js `sanitizeSvg` (extensions/blocks/svg-sanitize.ts).
  *
  * A tokenizer, not a regex scrub: an element off the allowlist is dropped with its subtree, an attribute off the
  * allowlist and every `on*` handler is dropped, URL and style values are checked, and only the survivors are written
@@ -307,14 +307,14 @@ final class SvgSanitizer
      * Sanitize an SVG source string.
      *
      * @param string $source
-     * @param \MarkupCarve\Carve\Extension\SvgSanitizeOptions|array<string, mixed> $opts
+     * @param \MarkupCarve\Carve\Extension\SvgSanitizeOptions $opts
      *
      * @return array{svg: string, ok: bool} `ok` is true when the input is one well-formed `<svg>` root; when it is
      *   false, `svg` is empty and a caller shows the source as text, never the input.
      */
-    public static function sanitize(string $source, SvgSanitizeOptions|array $opts = []): array
+    public static function sanitize(string $source, SvgSanitizeOptions $opts = new SvgSanitizeOptions()): array
     {
-        $state = new self($opts instanceof SvgSanitizeOptions ? $opts : SvgSanitizeOptions::fromArray($opts));
+        $state = new self($opts);
 
         return $state->run($source);
     }
@@ -763,12 +763,13 @@ final class SvgSanitizer
         if ($scheme === '') {
             return true;
         }
-        $policy = $this->opts->urlPolicy ?? [];
-        if (isset($policy['allow'])) {
-            return in_array($scheme, array_map(strtolower(...), $policy['allow']), true);
+        $allow = $this->opts->urlPolicy?->allow;
+        if ($allow !== null) {
+            return in_array($scheme, array_map(strtolower(...), $allow), true);
         }
+        $deny = $this->opts->urlPolicy->deny ?? UrlPolicy::defaultDenyList();
 
-        return !in_array($scheme, array_map(strtolower(...), $policy['deny'] ?? UrlPolicy::defaultDenyList()), true);
+        return !in_array($scheme, array_map(strtolower(...), $deny), true);
     }
 
     /**

@@ -12,10 +12,15 @@ use MarkupCarve\Carve\Extension\Details;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ListTable;
 use MarkupCarve\Carve\Extension\Navigation;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Raw;
+use MarkupCarve\Carve\Extension\SemanticKey;
 use MarkupCarve\Carve\Extension\SemanticSpan;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Extension\Spoiler;
+use MarkupCarve\Carve\Extension\SwatchPosition;
 use MarkupCarve\Carve\Extension\Transforms;
+use MarkupCarve\Carve\Extension\TrustedRawRenderer;
 use MarkupCarve\Carve\Extension\Wikilinks;
 use MarkupCarve\Carve\OptionError;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -323,7 +328,8 @@ final class BlocksInlineTest extends TestCase
     public function testSemanticQuoteLintFollowsCustomLayerOrder(): void
     {
         $definition = new ExtensionDefinition('example.quote', '1', semanticKeys: [
-            ['abbr', 'title'], ['time', 'datetime'], ['kbd', null], ['q', null], ['cite', null],
+            new SemanticKey('abbr', 'title'), new SemanticKey('time', 'datetime'), new SemanticKey('kbd'),
+            new SemanticKey('q'), new SemanticKey('cite'),
         ]);
         $options = ['extensions' => [$definition]];
         $source = "[x]{q cite=source}\n";
@@ -387,7 +393,8 @@ final class BlocksInlineTest extends TestCase
         $this->assertStringContainsString('<table>', $html);
         $this->assertSame($html, self::html($source, ListTable::bundle(), ['mode' => 'static']));
         $this->assertStringContainsString('swatch-chip', self::html(':color[#f00]', ColorSwatch::bundle(), ['mode' => 'static']));
-        $this->assertStringContainsString('swatch-chip-only', self::html(':color[#f00]', ColorSwatch::bundle(position: 'none')));
+        $chipOnly = self::html(':color[#f00]', ColorSwatch::bundle(position: SwatchPosition::None));
+        $this->assertStringContainsString('swatch-chip-only', $chipOnly);
     }
 
     public function testListTableSpansHeadersAndColumns(): void
@@ -417,8 +424,6 @@ final class BlocksInlineTest extends TestCase
             '<p>A nope and <span class="k">banana</span> dot.</p>',
             self::html("A :color[nope] and :color[banana]{.k} dot.\n", ColorSwatch::bundle()),
         );
-        $this->expectException(InvalidArgumentException::class);
-        ColorSwatch::bundle(shape: 'star');
     }
 
     public function testDocumentTransforms(): void
@@ -452,7 +457,8 @@ final class BlocksInlineTest extends TestCase
     {
         $this->assertSame('<x>', Engine::render("::: details\nx\n:::\n", [
             'extensions' => [Details::bundle()],
-            'renderers' => ['carve.details' => static fn (): string => '<x>'],
+            // carve#7839 ruling B: a renderer returns structured output; raw HTML needs trustedRaw.
+            'renderers' => ['carve.details' => new TrustedRawRenderer(static fn (): OutputNode => new Raw('<x>'))],
         ]));
     }
 
@@ -460,7 +466,7 @@ final class BlocksInlineTest extends TestCase
     {
         $this->expectException(OptionError::class);
         $this->expectExceptionMessageMatches('/semantic keys/');
-        Engine::render('a', ['extensions' => [new ExtensionDefinition('a.b', '1', semanticKeys: [['samp', null]])]]);
+        Engine::render('a', ['extensions' => [new ExtensionDefinition('a.b', '1', semanticKeys: [new SemanticKey('samp')])]]);
     }
 
     public function testAuthoredValueWithADeniedSchemeIsWrittenEmpty(): void

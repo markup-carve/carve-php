@@ -8,6 +8,7 @@ use DOMDocument;
 use DOMXPath;
 use MarkupCarve\Carve\Extension\SvgSanitizeOptions;
 use MarkupCarve\Carve\Extension\SvgSanitizer;
+use MarkupCarve\Carve\Generated\Option\UrlPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -52,14 +53,34 @@ final class SvgSanitizerTest extends TestCase
     #[DataProvider('parityRows')]
     public function testOutputEqualsCarveJs(string $source, array $opts, string $svg, bool $ok): void
     {
-        self::assertSame(['svg' => $svg, 'ok' => $ok], SvgSanitizer::sanitize($source, $opts));
+        self::assertSame(['svg' => $svg, 'ok' => $ok], SvgSanitizer::sanitize($source, self::options($opts)));
+    }
+
+    /**
+     * @param array<string, mixed> $opts A parity row's carve-js options.
+     */
+    private static function options(array $opts): SvgSanitizeOptions
+    {
+        $policy = $opts['urlPolicy'] ?? null;
+        if (is_array($policy)) {
+            /** @var array{allow?: list<string>, deny?: list<string>} $policy */
+            $policy = new UrlPolicy(allow: $policy['allow'] ?? null, deny: $policy['deny'] ?? null);
+        }
+
+        return new SvgSanitizeOptions(
+            allowStyle: ($opts['allowStyle'] ?? false) === true,
+            allowLinks: ($opts['allowLinks'] ?? false) === true,
+            allowAnimation: ($opts['allowAnimation'] ?? false) === true,
+            allowExternalImages: ($opts['allowExternalImages'] ?? false) === true,
+            urlPolicy: $policy instanceof UrlPolicy ? $policy : null,
+        );
     }
 
     public function testEveryKeptOutputIsInertInAnHtmlParser(): void
     {
         $checked = 0;
         foreach (self::parityRows() as [$source, $opts]) {
-            $result = SvgSanitizer::sanitize($source, $opts);
+            $result = SvgSanitizer::sanitize($source, self::options($opts));
             if (!$result['ok']) {
                 self::assertSame('', $result['svg']);
 
@@ -287,18 +308,18 @@ final class SvgSanitizerTest extends TestCase
             'background:IMAGE\\2d set("https://e.example/p.png" 1x)',
         ];
         foreach ($styles as $style) {
-            $result = SvgSanitizer::sanitize("<svg style='" . $style . "'/>", ['allowStyle' => true]);
+            $result = SvgSanitizer::sanitize("<svg style='" . $style . "'/>", new SvgSanitizeOptions(allowStyle: true));
             self::assertSame('<svg xmlns="http://www.w3.org/2000/svg"/>', $result['svg'], $style);
         }
         self::assertSame(
             '<svg xmlns="http://www.w3.org/2000/svg" style="fill:red;cursor:pointer"/>',
-            SvgSanitizer::sanitize('<svg style="fill:red;cursor:pointer"/>', ['allowStyle' => true])['svg'],
+            SvgSanitizer::sanitize('<svg style="fill:red;cursor:pointer"/>', new SvgSanitizeOptions(allowStyle: true))['svg'],
         );
     }
 
     public function testAnHrefAnimationKeepsOnlyLocalReferences(): void
     {
-        $opts = ['allowAnimation' => true];
+        $opts = new SvgSanitizeOptions(allowAnimation: true);
         self::assertSame(
             '<svg xmlns="http://www.w3.org/2000/svg"><use href="#x"><set attributeName="href"/></use></svg>',
             SvgSanitizer::sanitize('<svg><use href="#x"><set attributeName="href" to="evil.svg#x"/></use></svg>', $opts)['svg'],
@@ -314,15 +335,14 @@ final class SvgSanitizerTest extends TestCase
         self::assertSame($local, SvgSanitizer::sanitize($local, $opts)['svg']);
     }
 
-    public function testOptionsObjectAndArrayAgree(): void
+    public function testAnAllowListPolicyKeepsOnlyItsSchemes(): void
     {
         $source = '<svg><a href="https://example.com/"><text>x</text></a><a href="mailto:a@b.c"><text>y</text></a></svg>';
-        $policy = ['allow' => ['HTTPS']];
+        $policy = new UrlPolicy(allow: ['HTTPS']);
         $expected = '<svg xmlns="http://www.w3.org/2000/svg"><a href="https://example.com/"><text>x</text></a>'
             . '<a><text>y</text></a></svg>';
 
         self::assertSame($expected, SvgSanitizer::sanitize($source, new SvgSanitizeOptions(allowLinks: true, urlPolicy: $policy))['svg']);
-        self::assertSame($expected, SvgSanitizer::sanitize($source, ['allowLinks' => true, 'urlPolicy' => $policy])['svg']);
     }
 
     public function testInvalidUtf8IsReadAsReplacementCharacters(): void
@@ -372,7 +392,10 @@ final class SvgSanitizerTest extends TestCase
         // Dropped before the style check, so it cannot join `ur` and `l(` after the check.
         self::assertSame(
             '<svg xmlns="http://www.w3.org/2000/svg"/>',
-            SvgSanitizer::sanitize("<svg style=\"background:ur\u{1}l(https://e.example/p)\"/>", ['allowStyle' => true])['svg'],
+            SvgSanitizer::sanitize(
+                "<svg style=\"background:ur\u{1}l(https://e.example/p)\"/>",
+                new SvgSanitizeOptions(allowStyle: true),
+            )['svg'],
         );
     }
 
@@ -406,7 +429,7 @@ final class SvgSanitizerTest extends TestCase
     public function testAnimateTransformAndAnimateMotionAreKeptUnderAllowAnimation(): void
     {
         // carve#6765
-        $opts = ['allowAnimation' => true];
+        $opts = new SvgSanitizeOptions(allowAnimation: true);
         $animation = '<animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="1s"/>';
         self::assertSame(
             '<svg xmlns="http://www.w3.org/2000/svg"><rect>' . $animation . '</rect></svg>',

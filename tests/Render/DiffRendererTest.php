@@ -6,6 +6,10 @@ namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Details;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Text;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -82,10 +86,10 @@ final class DiffRendererTest extends TestCase
         $parseOptions = ['extensions' => [Details::bundle()]];
         $options = $parseOptions + [
             'renderers' => [
-                'carve.details' => static function ($node, $host): string {
-                    $id = ($host->nextId)('box');
+                'carve.details' => static function ($node, $host): OutputNode {
+                    $id = $host->nextId('box');
 
-                    return '<a id="' . $id . '" href="#' . $id . '">box</a>';
+                    return new Element('a', [new Attribute('id', $id), new Attribute('href', '#' . $id)], [new Text('box')]);
                 },
             ],
         ];

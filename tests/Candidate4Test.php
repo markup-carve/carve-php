@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Tabs;
+use MarkupCarve\Carve\Extension\TabsMode;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TreeError;
@@ -263,14 +264,14 @@ final class Candidate4Test extends TestCase
 
     public function testC2X032ResolutionVisitsOneViewOfAnExtensionNode(): void
     {
-        $result = Carve::renderWithDiagnostics(Opts::doc(self::TABS), ...Opts::render(['extensions' => Tabs::extensions()]));
+        $result = Carve::renderWithDiagnostics(Opts::doc(self::TABS), ...Opts::render(['extensions' => [Tabs::bundle()]]));
         $this->assertStringContainsString('<h1 id="Head">Head</h1>', $result->html);
         $this->assertSame(1, substr_count($result->html, 'id="fnref1"'));
         $this->assertSame(1, substr_count($result->html, 'role="doc-backlink"'));
         $this->assertStringContainsString('see <a href="#Head">Head</a>', $result->html);
         $this->assertNotContains('duplicate-id', $result->codes());
         $this->assertContains('extension-fallback-rendered', $result->codes());
-        $html = Carve::render(self::TABS, ...Opts::render(['extensions' => Tabs::extensions(true)]));
+        $html = Carve::render(self::TABS, ...Opts::render(['extensions' => [Tabs::bundle(TabsMode::Css)]]));
         $this->assertStringContainsString('<div class="tab-panel" role="group" aria-label="A"><h1 id="Head">Head</h1>', $html);
         $this->assertSame(1, substr_count($html, 'id="fnref1"'));
         $this->assertStringContainsString('<input type="radio" name="tabs-1" id="tabs-1-0" checked><label for="tabs-1-0">A</label>', $html);
@@ -278,14 +279,14 @@ final class Candidate4Test extends TestCase
 
     public function testC2H165DegradedBlockExtensionWritesItsFallbackBlocks(): void
     {
-        $options = ['extensions' => Tabs::extensions(), 'profile' => 'comment'];
+        $options = ['extensions' => [Tabs::bundle()], 'profile' => 'comment'];
         $html = Carve::render(":::: tabs\n::: tab \"A\"\n# Head\n\nBody\n:::\n::::\n", ...Opts::render($options));
         $this->assertSame("<p>A</p>\n<p># Head</p>\n<p>Body</p>", $html);
     }
 
     public function testC2A058TabsTransformEmitsNoEmptyContainer(): void
     {
-        $json = Engine::toJson(":::: tabs\n::: tab \"A\"\nx\n:::\n::::\n", Opts::of(['extensions' => Tabs::extensions()]));
+        $json = Engine::toJson(":::: tabs\n::: tab \"A\"\nx\n:::\n::::\n", Opts::of(['extensions' => [Tabs::bundle()]]));
         $this->assertStringNotContainsString('"props":{}', $json);
         $this->assertStringNotContainsString('"slots":{}', $json);
         $this->assertStringNotContainsString('"payload":[]', $json);
@@ -294,16 +295,16 @@ final class Candidate4Test extends TestCase
 
     public function testC2X040TabsClaimOnlyTabDivsWithATitle(): void
     {
-        $tree = json_decode(Engine::toJson(":::: tabs\n::: tab\nx\n:::\n::::\n", Opts::of(['extensions' => Tabs::extensions()])), true);
+        $tree = json_decode(Engine::toJson(":::: tabs\n::: tab\nx\n:::\n::::\n", Opts::of(['extensions' => [Tabs::bundle()]])), true);
         $this->assertSame('div', $tree['children'][0]['type']);
-        $tree = json_decode(Engine::toJson("::: tab \"A\"\nx\n:::\n", Opts::of(['extensions' => Tabs::extensions()])), true);
+        $tree = json_decode(Engine::toJson("::: tab \"A\"\nx\n:::\n", Opts::of(['extensions' => [Tabs::bundle()]])), true);
         $this->assertSame('div', $tree['children'][0]['type'], 'C2-X-039: a tab div elsewhere stays a core div');
     }
 
     public function testC2L011LayoutVisitsTheSlotsOfTheTransformedTree(): void
     {
         $source = ":::: tabs\n::: tab \"A\"\n# Head\n\nBody [x].\n:::\n::::\n\n[x]: /u\n";
-        $result = Carve::parseWithLayout($source, Opts::of(['extensions' => Tabs::extensions()]));
+        $result = Carve::parseWithLayout($source, Opts::of(['extensions' => [Tabs::bundle()]]));
         $paths = array_column($result->layout->toArray()['nodes'], 'path');
         $this->assertContains('/children/0/slots/tabs/0', $paths);
         $this->assertContains('/children/0/slots/tabs/0/slots/body/0', $paths);
@@ -311,14 +312,14 @@ final class Candidate4Test extends TestCase
         foreach ($paths as $path) {
             $this->assertStringNotContainsString('/fallback', $path);
         }
-        $tree = json_decode(Engine::toJson($source, Opts::of(['extensions' => Tabs::extensions()])), true);
+        $tree = json_decode(Engine::toJson($source, Opts::of(['extensions' => [Tabs::bundle()]])), true);
         $this->assertCount(count($paths), Carve::validateLayout((string)json_encode($result->layout), $result->tree)->nodes);
     }
 
     public function testC2X045TabsSourceBodyKeepsTheNestedTabDivs(): void
     {
         $source = ":::: tabs\n::: tab \"Install\"\nRun setup.\n:::\n\n::: tab \"Use\"\nOpen the app.\n:::\n::::\n";
-        $tree = json_decode(Engine::toJson($source, Opts::of(['extensions' => Tabs::extensions()])), true);
+        $tree = json_decode(Engine::toJson($source, Opts::of(['extensions' => [Tabs::bundle()]])), true);
         $tabs = $tree['children'][0];
         $this->assertEquals(
             ['form' => 'div', 'name' => 'tabs', 'body' => "::: tab \"Install\"\nRun setup.\n:::\n\n::: tab \"Use\"\nOpen the app.\n:::\n"],

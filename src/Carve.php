@@ -660,7 +660,7 @@ final class Carve
     }
 
     /**
-     * C2-H-143: the plain text of a node or a node list, the text `RenderHost::$plainText` gives a renderer. A block
+     * C2-H-143: the plain text of a node or a node list, the text `RenderHost::plainText()` gives a renderer. A block
      * node gives the plain text of its children.
      *
      * @param \MarkupCarve\Carve\Ast\Node|array<\MarkupCarve\Carve\Ast\Node> $nodes

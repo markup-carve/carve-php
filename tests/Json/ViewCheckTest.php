@@ -152,7 +152,7 @@ final class ViewCheckTest extends TestCase
             return $view;
         };
         $spy = new ExtensionDefinition('x.spy', '1', documentTransform: new EngineViewTransform($transform));
-        $numbers = Navigation::headingNumbers();
+        $numbers = Navigation::headingNumbers()->definitions()[0];
         Carve::render(Opts::doc(self::DOC), ...Opts::render(['extensions' => [$numbers, $spy]]));
         self::assertInstanceOf(Node::class, $captured);
 

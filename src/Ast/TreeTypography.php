@@ -54,7 +54,7 @@ final class TreeTypography
         if ($quotes === null) {
             throw new LogicException('carve.smartQuotes has no quote glyphs');
         }
-        $this->quotes = $quotes;
+        $this->quotes = $quotes->toArray();
     }
 
     /**

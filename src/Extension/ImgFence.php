@@ -8,6 +8,8 @@ use DOMDocument;
 use DOMElement;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
 use RuntimeException;
 
 /**
@@ -85,7 +87,7 @@ final class ImgFence
         return new ExtensionDefinition(
             'carve.imgFence.' . $language,
             '1',
-            matcher: ['form' => 'fence', 'name' => $language],
+            matcher: new Matcher(ClaimForm::Fence, $language),
             transform: new ClosureTransform(self::transform(...)),
         );
     }
@@ -103,7 +105,7 @@ final class ImgFence
      *
      * @throws \RuntimeException
      */
-    public static function render(TypedNode $node, RenderHost $host): string
+    public static function render(TypedNode $node, RenderHost $host): Element
     {
         $first = $node instanceof BlockExtension ? $node->payload[0] ?? null : null;
         $payload = $first === null ? null : json_decode($first->value->json, false, 512, JSON_THROW_ON_ERROR);
@@ -125,8 +127,11 @@ final class ImgFence
         }
         $copy = $node->withAttrs(AuthorAttrs::withPairs($node->attrs, $kept));
 
-        return '<img src="data:image/svg+xml,' . rawurlencode($svg) . '" alt="' . RenderHost::escapeAttribute($alt) . '"'
-            . $host->attributes($copy, element: 'img') . '>';
+        return new Element('img', [
+            new Attribute('src', 'data:image/svg+xml,' . rawurlencode($svg)),
+            new Attribute('alt', $alt),
+            ...$host->attributes($copy, true),
+        ]);
     }
 
     /**

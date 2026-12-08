@@ -7,9 +7,11 @@ namespace MarkupCarve\Carve\Test\Extension;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ClaimRecord;
 use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\ClaimSite;
+use MarkupCarve\Carve\Extension\ClaimSource;
 use MarkupCarve\Carve\Extension\ClosureTransform;
 use PHPUnit\Framework\TestCase;
 
@@ -56,7 +58,7 @@ final class ClaimReplayTest extends TestCase
             }
         };
 
-        return new Claim('inline', 'product', ['form' => 'inline', 'name' => 'product', 'body' => $body], $site);
+        return new Claim(ClaimForm::Inline, 'product', new ClaimSource(ClaimForm::Inline, 'product', $body), $site);
     }
 
     private static function text(?Node $node): ?string

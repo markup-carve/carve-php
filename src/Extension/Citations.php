@@ -4,20 +4,24 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\Fragment;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Text as OutputText;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use SplObjectStorage;
 
 /**
- * Provisional. `:cite[key]` (`carve.cite`, C2-X-058) resolved against the entries of a `bibliography` or `references`
+ * `:cite[key]` (`carve.cite`, C2-X-058) resolved against the entries of a `bibliography` or `references`
  * directive and an optional CSL-JSON pool, with a generated list of the cited entries (`carve.references`).
  */
 final class Citations
@@ -33,13 +37,6 @@ final class Citations
     public const REFERENCES = 'carve.references';
 
     /**
-     * C2-X-068: the values of the host option `mode`; the first is the default.
-     *
-     * @var array<string>
-     */
-    public const MODES = ['numbered', self::AUTHOR_DATE];
-
-    /**
      * @var string
      */
     private const AUTHOR_DATE = 'author-date';
@@ -52,21 +49,17 @@ final class Citations
     private const OWN = ['locator', 'prefix', 'suffix', 'mode'];
 
     /**
-     * @param string $mode `numbered` writes `[1]`; `author-date` writes `(Author Year)`.
+     * @param \MarkupCarve\Carve\Extension\CitationMode $mode
      * @param array<mixed>|null $bibliography An external CSL-JSON pool (decoded). Keys resolve against the document's
      *   entries first, then this pool. When it is given, even empty, each use gets an id and each listed entry
      *   back-links to its uses. The extension reads no file.
      *
-     * @throws \InvalidArgumentException
-     *
      * @return \MarkupCarve\Carve\Extension\Bundle
      */
-    public static function bundle(string $mode = 'numbered', ?array $bibliography = null): Bundle
+    public static function bundle(CitationMode $mode = CitationMode::Numbered, ?array $bibliography = null): Bundle
     {
-        if (!in_array($mode, self::MODES, true)) {
-            throw new InvalidArgumentException('citations: unknown mode ' . $mode);
-        }
-        $render = new ClosureRenderer(static fn (TypedNode $node, RenderHost $host): string => self::render($node, $host, $mode));
+        $mode = $mode->value;
+        $render = new ClosureRenderer(static fn (TypedNode $node, RenderHost $host): OutputNode => self::render($node, $host, $mode));
 
         return new Bundle(
             [
@@ -86,11 +79,14 @@ final class Citations
      * C2-X-058: the standard renderer as `renderers` names it, with the transform on the cite definition so a render
      * without `renderWithDocumentTransforms()` runs it.
      *
+     * @internal
+     *
      * @return array<\MarkupCarve\Carve\Extension\ExtensionDefinition>
      */
-    public static function standardDefinitions(string $mode): array
+    public static function standardDefinitions(CitationMode $mode): array
     {
-        $render = new ClosureRenderer(static fn (TypedNode $node, RenderHost $host): string => self::render($node, $host, $mode));
+        $mode = $mode->value;
+        $render = new ClosureRenderer(static fn (TypedNode $node, RenderHost $host): OutputNode => self::render($node, $host, $mode));
         $cite = self::citeDefinition();
 
         return [
@@ -115,7 +111,7 @@ final class Citations
         return new ExtensionDefinition(
             self::CITE,
             '1',
-            matcher: ['form' => 'inline', 'name' => 'cite'],
+            matcher: new Matcher(ClaimForm::Inline, 'cite'),
             transform: new ClosureTransform(self::claim(...)),
         );
     }
@@ -126,7 +122,7 @@ final class Citations
     public static function claim(Claim $claim): ?InlineExtension
     {
         $core = $claim->typedNode();
-        if ($claim->form !== 'inline' || !$core instanceof InlineExtension) {
+        if ($claim->form !== ClaimForm::Inline || !$core instanceof InlineExtension) {
             return null;
         }
         $text = (new TypedPlainText(false, null))->of($core->children);
@@ -616,17 +612,17 @@ final class Citations
         return $item;
     }
 
-    private static function render(TypedNode $node, RenderHost $host, string $mode): string
+    private static function render(TypedNode $node, RenderHost $host, string $mode): OutputNode
     {
         if (!$node instanceof InlineExtension) {
-            return ($host->inlines)(self::fallbackOf($node));
+            return $host->inlines(self::fallbackOf($node));
         }
         $refs = (new Props($node->props))->citationRefs();
         if ($refs === null) {
-            return ($host->inlines)($node->fallback ?? []);
+            return $host->inlines($node->fallback ?? []);
         }
         $attrs = $node->attrs;
-        $text = self::citationText($attrs, $refs, $mode, $host);
+        $text = self::citationText($attrs, $refs, $mode);
         $integral = Apparatus::attributeOf($attrs, 'mode') === 'author-in-text';
         $own = $attrs !== null && ($attrs->id !== null || $attrs->classes !== null
             || array_filter($attrs->keyValues ?? [], static fn (array $p): bool => !in_array($p[0], self::OWN, true)) !== []);
@@ -636,9 +632,12 @@ final class Citations
         }
 
         $drop = static fn (string $key): bool => in_array($key, self::OWN, true);
+        $attributes = Apparatus::inlineAttributes($node, $host, 'citation', $drop);
+        if ($integral) {
+            $attributes[] = new Attribute('data-cite-mode', 'integral');
+        }
 
-        return '<span' . Apparatus::inlineAttributes($node, $host, 'citation', $drop)
-            . ($integral ? ' data-cite-mode="integral"' : '') . '>' . $text . '</span>';
+        return new Element('span', $attributes, [$text]);
     }
 
     /**
@@ -653,27 +652,28 @@ final class Citations
      * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
      * @param array<\MarkupCarve\Carve\Extension\CitationRef> $refs
      * @param string $mode
-     * @param \MarkupCarve\Carve\Extension\RenderHost $host
      *
-     * @return string
+     * @return \MarkupCarve\Carve\Extension\Output\Fragment
      */
-    private static function citationText(?Attributes $attrs, array $refs, string $mode, RenderHost $host): string
+    private static function citationText(?Attributes $attrs, array $refs, string $mode): Fragment
     {
-        $items = [];
-        foreach ($refs as $ref) {
-            $id = $ref->id !== null ? ' id="' . $host->attribute('id', $ref->id) . '"' : '';
-            $items[] = '<a' . $id . ' href="' . $host->attribute('href', $ref->href) . '" data-cite-key="'
-                . RenderHost::escapeAttribute($ref->key) . '">'
-                . RenderHost::escapeText($ref->label) . '</a>';
+        $prefix = Apparatus::attributeOf($attrs, 'prefix');
+        $locator = Apparatus::attributeOf($attrs, 'locator');
+        $suffix = Apparatus::attributeOf($attrs, 'suffix');
+        $authorDate = $mode === self::AUTHOR_DATE;
+        $children = [new OutputText(($authorDate ? '(' : '[') . ($prefix === null ? '' : $prefix . ' '))];
+        foreach (array_values($refs) as $at => $ref) {
+            if ($at > 0) {
+                $children[] = new OutputText($authorDate ? '; ' : ', ');
+            }
+            $link = $ref->id !== null ? [new Attribute('id', $ref->id)] : [];
+            $link[] = new Attribute('href', $ref->href);
+            $link[] = new Attribute('data-cite-key', $ref->key);
+            $children[] = new Element('a', $link, [new OutputText($ref->label)]);
         }
-        $part = static function (string $key, string $before, string $after) use ($attrs): string {
-            $value = Apparatus::attributeOf($attrs, $key);
+        $children[] = new OutputText(($locator === null ? '' : ', ' . $locator) . ($suffix === null ? '' : ' ' . $suffix)
+            . ($authorDate ? ')' : ']'));
 
-            return $value === null ? '' : $before . RenderHost::escapeText($value) . $after;
-        };
-        $inner = $part('prefix', '', ' ') . implode($mode === self::AUTHOR_DATE ? '; ' : ', ', $items)
-            . $part('locator', ', ', '') . $part('suffix', ' ', '');
-
-        return $mode === self::AUTHOR_DATE ? '(' . $inner . ')' : '[' . $inner . ']';
+        return new Fragment($children);
     }
 }

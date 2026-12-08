@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Extension;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Bundle;
+use MarkupCarve\Carve\Extension\CitationMode;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\Glossary;
 use MarkupCarve\Carve\Extension\IndexTerms;
@@ -256,14 +257,15 @@ final class ReferenceApparatusTest extends TestCase
             '  </ol>',
             '</div>',
         ]), $this->html($source, Citations::bundle()));
-        $this->assertStringContainsString("  <ul class=\"references\">\n  </ul>\n", $this->html($source, Citations::bundle('author-date')));
+        $authorDate = $this->html($source, Citations::bundle(CitationMode::AuthorDate));
+        $this->assertStringContainsString("  <ul class=\"references\">\n  </ul>\n", $authorDate);
     }
 
     public function testCitationsModesAndAttributes(): void
     {
         $source = "See :cite[doe] and :cite[doe]{mode=\"suppress-author\"}.\n\n::: bibliography\n"
             . ":: [doe]{author=\"Doe\" year=\"2020\"}\n: Doe, J. A book.\n:::\n";
-        $out = $this->html($source, Citations::bundle('author-date'));
+        $out = $this->html($source, Citations::bundle(CitationMode::AuthorDate));
         $this->assertStringContainsString(
             '<p>See (<a href="#ref-doe" data-cite-key="doe">Doe 2020</a>) and (<a href="#ref-doe" data-cite-key="doe">2020</a>).</p>',
             $out,

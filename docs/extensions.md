@@ -1,7 +1,7 @@
-# Standard extensions (provisional)
+# Standard extensions
 
 The standard extensions of the 0.2 catalog, ported from the carve-js reference. They follow `extensions.md` of the
-specification and may change in 0.2.x. The core never loads them: a host registers each one it wants.
+specification; their factories and the extension host are frozen as of 0.2.1. The core never loads them: a host registers each one it wants.
 
 Each factory returns an `Extension\Bundle`. Pass it in the `extensions` option of `parse`, `render`, `format`,
 `write` and `decodeTree`; pass `$bundle->transforms()` to `Carve::renderWithDocumentTransforms()` when the bundle
@@ -69,7 +69,7 @@ $html = Carve::renderWithDocumentTransforms($source, $all->transforms(), new Opt
 ## Configuration names
 
 `Extension\Name` is a string-backed enum of the names a configuration file uses for these extensions, the names the
-Laravel, Symfony, Tempest and CakePHP adapters accept. `create()` builds the extensions of one name from its options.
+Laravel, Symfony, Tempest and CakePHP adapters accept. `create()` builds the bundle of one name from its options.
 An option is snake_case and binds to the factory parameter of the same name in camelCase, so `css_class` is
 `$cssClass`; an unknown option or one of the wrong type throws `InvalidArgumentException`.
 
@@ -80,24 +80,25 @@ use MarkupCarve\Carve\Generated\Options;
 
 $source = "= Title\n\nSee [the site](https://example.com).\n";
 $extensions = [
-    ...Name::CodeCallouts->create(),
-    ...Name::ExternalLinks->create(['internal_hosts' => ['example.com']]),
-    ...Name::from('table_of_contents')->create(),
+    Name::CodeCallouts->create(),
+    Name::ExternalLinks->create(['internal_hosts' => ['example.com']]),
+    Name::from('table_of_contents')->create(),
 ];
 $html = Carve::render($source, new Options(extensions: $extensions));
 ```
 
 `tabs` takes `mode` (`css` or `aria`), `plantuml` takes `css_class`, `img_fence` takes `language` (one fence name or a
 list), and `wikilinks` takes `url_template` (with `{page}`), `css_class` and `new_window`. `index` is the same as
-`index_terms`. `Name::values()` lists every name.
+`index_terms`. `Name::values()` lists every name. An option a factory types as an enum takes the case value, as
+`'list_type' => 'ol'` or `'shape' => 'round'`; any other value is refused.
 
 ## Fenced renderers
 
 `FencedRender::bundle(language, cssClass, tag, contentMode, wrapInFigure, figureClass, label, build)` claims one or
 more fence words. Each word is its own extension, `carve.fencedRender.<word>`, version `1`.
 
-- `contentMode: 'text'` (default) writes the fence body escaped in a `<pre>`; `>` stays, so arrow syntax reaches the
-  client library as written. `'json'` writes it in `<script type="application/json">` inside a `<div>`.
+- `contentMode: FenceContent::Text` (default) writes the fence body escaped in a `<pre>`; `>` stays, so arrow syntax
+  reaches the client library as written. `FenceContent::Json` writes it in `<script type="application/json">` inside a `<div>`.
 - The css class (default: the first word) comes before the author's classes. `role="img"` and an `aria-label`
   (default: the css class; `label: ''` writes neither) are added unless the author wrote their own.
 - `build` is a host function from diagram source to self-contained HTML. It registers the static channel
@@ -130,8 +131,8 @@ registers the static channel.
 `CodeGroup::bundle(mode, wrapperClass, panelClass, labelClass, radioClass, idPrefix, groupLabel, highlighter)` claims
 a `::: code-group` div whose body is one or more code blocks; any other body stays a core div.
 
-- `mode: 'css'` (default) writes radio inputs and labels, no script. `'aria'` writes tab buttons bound to panels
-  and needs a script to switch them. Static mode writes one `<section>` per panel with an `<h3>` label.
+- `mode: TabsMode::Css` (default) writes radio inputs and labels, no script. `TabsMode::Aria` writes tab buttons
+  bound to panels and needs a script to switch them. Static mode writes one `<section>` per panel with an `<h3>` label.
 - Panel label: the bracket label, then the quoted title, then the language, then `Code N`. The first block marked
   `{selected}` is selected, the first block when none is.
 - The group name is `groupLabel`, else the `codeGroup` label of the `labels` option.
@@ -180,8 +181,8 @@ quoted title is the caption, a bracket label a `<p class="div-label">` before th
 ## Color swatch
 
 `ColorSwatch::bundle(position, shape, tint, reveal)` claims `:color[value]` for a hex, `rgb()`/`hsl()` or named
-CSS color, and writes a chip beside the value (`position`: `before`, `after` or `none`; `shape`: `square`, `round`
-or `ring`). `{contrast}` writes the value on its own color instead. Any other value stays the core span.
+CSS color, and writes a chip beside the value (`position`: a `SwatchPosition`, `Before`, `After` or `None`; `shape`: a
+`SwatchShape`, `Square`, `Round` or `Ring`). `{contrast}` writes the value on its own color instead. Any other value stays the core span.
 
 ## Semantic spans
 
@@ -270,17 +271,17 @@ index directives is capped as in 0.1. `backrefLabel` defaults to `Back to`, inde
 
 `Citations::bundle(mode, bibliography)`: `:cite[key; key]` (`carve.cite`, the one implementation of C2-X-058; its
 fallback is the key text) resolves against the description list of a `::: references` or `::: bibliography`
-directive (`carve.references`), then the decoded CSL-JSON array `bibliography`. `mode` is `numbered` (`[1]`, an
-ordered list) or `author-date` (`(Doe 2020)`, a list sorted by author, which reads `author` and `year` from a span
+directive (`carve.references`), then the decoded CSL-JSON array `bibliography`. `mode` is `CitationMode::Numbered` (`[1]`, an
+ordered list) or `CitationMode::AuthorDate` (`(Doe 2020)`, a list sorted by author, which reads `author` and `year` from a span
 around the key: `:: [doe]{author="Doe" year="2020"}`). The citation attributes `locator`, `prefix`, `suffix` and
 `mode` (`suppress-author`, `author-in-text`) shape the text. With a `bibliography`, each use gets an id and each
 entry back-links to its uses. A key without an entry keeps its text; without a directive the list goes at the end.
 
 ## Navigation
 
-`Navigation` holds nine factories. Each returns one `ExtensionDefinition` with a `documentTransform`, which
+`Navigation` holds eight factories. Each returns a `Bundle` of one definition with a `documentTransform`, which
 `render()`, `renderWithDiagnostics()` and `renderWithDocumentTransforms()` run in registration order on a copy of the
-resolved view (C2-X-053). Pass the definitions straight in `extensions`; no transform list is needed.
+resolved view (C2-X-053). Pass the bundles straight in `extensions`; no transform list is needed.
 
 ```php
 use MarkupCarve\Carve\Carve;
@@ -305,7 +306,8 @@ Carve::render($source, new Options(
 written as its fallback `<div class="toc">` and the render reports `extension-fallback-rendered` (C2-X-052).
 
 - `tableOfContents(minLevel, maxLevel, listType, cssClass, position, collapsible, summary, open)`: a `carve.toc`
-  node of nested links to the top-level headings, at the top or the bottom, written in a `<nav>` named by the
+  node of nested links to the top-level headings (`listType`: `TocListType::Ul` or `Ol`), at the top or the bottom
+  (`position`: `TocPosition::Top` or `Bottom`), written in a `<nav>` named by the
   `tocNav` label, or in a `<details>` when `collapsible`. A table placed at the bottom lands inside the last section,
   since a 0.2 section holds every block after its heading.
 - `tocPlacement()`: claims each `::: toc` directive (`carve.tocPlacement`), with the headings window from
@@ -314,7 +316,7 @@ written as its fallback `<div class="toc">` and the render reports `extension-fa
 - `headingPermalinks(symbol, cssClass, ariaLabel, levels, prepend, showOnHover, copyToClipboard)`: an anchor to its
   own id in each heading.
 - `headingNumbers(minLevel, label, crossref)`: section numbers in `<span class="section-number">`, and cross-references
-  `</#id>` written as `Section 1.2 - Title` (`crossref`: `number`, `number-title` or `title`). A number follows
+  `</#id>` written as `Section 1.2 - Title` (`crossref`: `CrossReference::Number`, `NumberTitle` or `Title`). A number follows
   nesting depth, not the level, so a skipped level repeats no number (`= A`, `=== C`, `== B` is 1, 1.1, 1.2). Only
   the top-level headings, the ones a section wraps, are numbered: headings in a quote, note, footnote or list item,
   with the class `unnumbered`, or above `minLevel` take no number.
@@ -339,10 +341,10 @@ well-formed `<svg>` root, `svg` is empty, and the host shows the source as text.
 characters XML allows: raw control characters are dropped and a numeric reference to one is escaped.
 
 The output keeps only presentational elements and attributes: no `<script>`, `<foreignObject>`, `<style>`, event
-handlers, external references or active CSS. `SvgSanitizeOptions` (or the same keys in an array) widens that:
+handlers, external references or active CSS. `SvgSanitizeOptions` widens that:
 `allowLinks` keeps `<a>` with external `href`, `allowExternalImages` keeps `<image>`, `allowAnimation` keeps
 `<animate>`, `<animateTransform>`, `<animateMotion>`, `<set>` and `<mpath>`, and `allowStyle` keeps a `style` attribute that cannot fetch or execute.
-`urlPolicy` takes the `deny` or `allow` list of the render option of the same name.
+`urlPolicy` takes a `Generated\Option\UrlPolicy`, the type of the render option of the same name.
 
 ```php
 use MarkupCarve\Carve\Extension\SvgSanitizer;

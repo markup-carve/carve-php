@@ -8,10 +8,15 @@ use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\Fragment;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Text as OutText;
 use MarkupCarve\Carve\Extension\View\CodeCalloutsTransform;
 
 /**
- * Provisional. `<n>` markers that end a code line become callout bubbles, and a following `<n> text` paragraph their
+ * `<n>` markers that end a code line become callout bubbles, and a following `<n> text` paragraph their
  * list: a document transform (C2-X-053, C2-X-054) that inserts `carve.codeCallouts.code` and `carve.codeCallouts.list`.
  */
 final class CodeCallouts
@@ -62,36 +67,38 @@ final class CodeCallouts
     /**
      * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function renderCode(TypedNode $node, RenderHost $host): string
+    public static function renderCode(TypedNode $node, RenderHost $host): OutputNode
     {
         $body = [];
-        foreach (explode("\n", self::payload($node)) as $line) {
+        foreach (explode("\n", self::payload($node)) as $at => $line) {
+            if ($at > 0) {
+                $body[] = new OutText("\n");
+            }
             if (preg_match(self::MARKER, $line, $m, PREG_OFFSET_CAPTURE) !== 1) {
-                $body[] = RenderHost::escapeText($line);
+                $body[] = new OutText($line);
 
                 continue;
             }
             $before = substr($line, 0, $m[0][1]);
-            $text = rtrim($before);
             $n = $m[1][0];
-            $body[] = RenderHost::escapeText($text) . substr($before, strlen($text))
-                . '<b class="callout" data-callout="' . $n . '">' . $n . '</b>';
+            $body[] = new OutText($before);
+            $body[] = new Element('b', [new Attribute('class', 'callout'), new Attribute('data-callout', $n)], [new OutText($n)]);
         }
         $language = $node instanceof BlockExtension ? (new Props($node->props))->string('language') : null;
-        $code = $language !== null ? ' class="language-' . RenderHost::escapeAttribute($language) . '"' : '';
+        $code = $language !== null ? [new Attribute('class', 'language-' . $language)] : [];
 
-        return '<pre' . $host->attributes($node) . '><code' . $code . '>' . implode("\n", $body) . '</code></pre>';
+        return new Element('pre', $host->attributes($node, true), [new Element('code', $code, $body)]);
     }
 
     /**
      * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function renderList(TypedNode $node, RenderHost $host): string
+    public static function renderList(TypedNode $node, RenderHost $host): OutputNode
     {
         if (!$node instanceof BlockExtension) {
-            return '';
+            return new Fragment();
         }
-        $items = '';
+        $items = [];
         foreach (self::typedLines($node->slots?->items['lines'] ?? []) as $line) {
             $head = $line[0];
             if (!$head instanceof Text) {
@@ -99,10 +106,11 @@ final class CodeCallouts
             }
             preg_match(self::ITEM, $head->value, $m);
             $first = $head->withValue((string)preg_replace(self::ITEM, '', $head->value));
-            $items .= '<li value="' . ($m[1] ?? '') . '">' . ($host->inlines)([$first, ...array_slice($line, 1)]) . '</li>';
+            $items[] = new Element('li', [new Attribute('value', $m[1] ?? '')], [$host->inlines([$first, ...array_slice($line, 1)])]);
         }
+        $attributes = $host->attributes($node->withAttrs(AuthorAttrs::withClass($node->attrs, 'callouts')), true);
 
-        return '<ol' . $host->attributes($node->withAttrs(AuthorAttrs::withClass($node->attrs, 'callouts'))) . '>' . $items . '</ol>';
+        return new Element('ol', $attributes, $items);
     }
 
     /**

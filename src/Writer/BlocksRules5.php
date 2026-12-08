@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use Closure;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Generated\Tables;
@@ -300,7 +301,8 @@ trait BlocksRules5
         foreach ($this->w->extensions as $extension) {
             $definitions = is_string($extension) ? Standard::definitions($extension) ?? [] : [$extension];
             foreach ($definitions as $definition) {
-                if ($definition instanceof ExtensionDefinition && $definition->matcher === ['form' => 'div', 'name' => $first]) {
+                $matcher = $definition instanceof ExtensionDefinition ? $definition->matcher : null;
+                if ($matcher?->form === ClaimForm::Div && $matcher->name === $first) {
                     return null;
                 }
             }

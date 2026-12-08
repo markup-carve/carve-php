@@ -11,9 +11,12 @@ use MarkupCarve\Carve\Block\IncludeShape;
 use MarkupCarve\Carve\Extension\ClaimedFence;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Extension\NodeRenderer;
+use MarkupCarve\Carve\Extension\Output\OutputWriter;
 use MarkupCarve\Carve\Extension\RenderHost;
+use MarkupCarve\Carve\Extension\TrustedRawRenderer;
 use MarkupCarve\Carve\Extension\TypedRenderHelpers;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Generated\Option\UrlPolicy as UrlPolicyOption;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -110,6 +113,8 @@ final class HtmlRenderer
      * The encoder behind the readonly nodes extension renderers read; it reads each text's line starts once.
      */
     private ?TreeEncoder $extensionEncoder = null;
+
+    private ?UrlPolicyOption $urlPolicy = null;
 
     private function __construct(private Node $doc, public Options $o, private ?string $source, ?Facts $facts)
     {
@@ -2212,54 +2217,92 @@ final class HtmlRenderer
      * C2-X-033: a registered renderer reads the readonly form of an extension node; each node it hands back to a helper
      * is the engine node it came from.
      */
-    private function renderExtension(NodeRenderer $renderer, Node $node, int $depth = 0, bool $captioned = false): string
-    {
+    private function renderExtension(
+        NodeRenderer $renderer,
+        Node $node,
+        int $depth = 0,
+        bool $captioned = false,
+        bool $block = false,
+    ): string {
         $map = new TypedNodeMap($this->sourceTexts(), encoder: $this->extensionEncoder ??= new TreeEncoder());
-
-        return $renderer->render($map->typed($node), $this->host($map, $depth, $captioned));
-    }
-
-    private function host(TypedNodeMap $map, int $depth, bool $captioned): RenderHost
-    {
-        $engine = new TypedRenderHelpers(
-            function (array $nodes, int $depth = 0): string {
-                if ($depth === 0) {
-                    return implode("\n", $this->blocks($nodes, 0));
-                }
-
-                return implode("\n", array_filter($this->blocks($nodes, $depth), static fn (string $block): bool => $block !== ''));
-            },
-            fn (array $nodes): string => $this->inline->inlines($nodes, 0),
-            static fn (array $nodes): string => PlainText::of($nodes),
-            function (Node $node, bool $block = true, bool $bare = false, ?string $element = null): string {
-                if (!$bare) {
-                    return $this->attrs($node, block: $block, element: $element);
-                }
-                $line = $block ? $this->line($node) : null;
-
-                return $line === null ? '' : ' data-source-line="' . $line . '"';
-            },
-            $map,
-        );
-
-        return new RenderHost(
-            $engine->blocks(...),
-            $engine->inlines(...),
-            $engine->plainText(...),
-            $this->state->nextExtensionId(...),
-            $this->o->profile->value,
-            $this->o->label('tabsGroup'),
-            $this->state->isIdTaken(...),
-            $engine->attributes(...),
-            $this->o->mode->value,
+        $services = $this->services($map);
+        $host = new RenderHost(
+            $services,
             $this->o->labels,
+            $this->o->profile,
+            $this->urlPolicy ??= $this->o->urlPolicyOption(),
+            $this->o->mode,
             $this->o->sourceLines,
             $depth,
-            fn (string $url): bool => UrlPolicy::passes($url, $this->o),
-            $this->o->stripAuthoredStyle,
             $captioned,
-            $this->o->idPrefix,
         );
+        $output = $renderer->render($map->typed($node), $host);
+        $svgImage = str_starts_with(PlainText::str($node->f['name'] ?? ''), 'carve.imgFence.');
+        $pad = $block ? $this->state->pad($depth) : '';
+
+        // C2-X-084: the whole output is checked before any of it is written.
+        return (new OutputWriter($this->o, $this->log, $services->content(...)))
+            ->write($output, $renderer instanceof TrustedRawRenderer, $svgImage, pad: $pad);
+    }
+
+    private function services(TypedNodeMap $map): TypedRenderHelpers
+    {
+        return new TypedRenderHelpers(
+            $this->hostBlocks(...),
+            $this->hostInlines(...),
+            PlainText::of(...),
+            $this->hostAttributes(...),
+            $this->hostNextId(...),
+            $map,
+        );
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $nodes
+     * @param int $depth
+     */
+    private function hostBlocks(array $nodes, int $depth = 0): string
+    {
+        if ($depth === 0) {
+            return implode("\n", $this->blocks($nodes, 0));
+        }
+
+        return implode("\n", array_filter($this->blocks($nodes, $depth), static fn (string $block): bool => $block !== ''));
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $nodes
+     */
+    private function hostInlines(array $nodes): string
+    {
+        return $this->inline->inlines($nodes, 0);
+    }
+
+    /**
+     * @return array<array{0: string, 1: string|null}>
+     */
+    private function hostAttributes(Node $node, bool $block, bool $bare, ?string $style): array
+    {
+        $line = $block ? $this->line($node) : null;
+        if ($bare) {
+            return $line === null ? [] : [['data-source-line', (string)$line]];
+        }
+        $attrs = $node->attrs();
+        $lang = $node->f['lang'] ?? null;
+        $lang = is_string($lang) ? $lang : null;
+
+        return $this->aw->pairs($attrs instanceof Attrs ? $attrs : null, $lang, $style, $line, AttrWriter::dirOf($node));
+    }
+
+    /**
+     * @param string $prefix
+     * @param array<string>|null $suffixes
+     */
+    private function hostNextId(string $prefix, ?array $suffixes): string
+    {
+        return $suffixes === null
+            ? $this->state->nextExtensionId($prefix)
+            : $this->state->nextSuffixedId($prefix, $suffixes);
     }
 
     /**
@@ -2317,7 +2360,7 @@ final class HtmlRenderer
         return $this->container(
             '<figure' . $this->attrs($figure, $panel ? ['carve-figure-panel'] : []) . '>',
             '</figure>',
-            [$this->state->pad($depth + 1) . $html, $this->caption('figcaption', $caption, $depth + 1)],
+            [$html, $this->caption('figcaption', $caption, $depth + 1)],
             $depth,
         );
     }
@@ -2330,7 +2373,7 @@ final class HtmlRenderer
         }
         $html = $this->extensionHtml($node, $depth, false);
         if ($html !== null) {
-            return $this->state->pad($depth) . $html;
+            return $html;
         }
         $fallback = PlainText::nodes($node->f['fallback'] ?? []);
         // An attribute that the writer drops (an event handler) leaves no carrier behind.
@@ -2348,7 +2391,7 @@ final class HtmlRenderer
         if ($renderer !== null) {
             // C2-X-034: trusted host code; its HTML is written unchanged.
             try {
-                return $this->renderExtension($renderer, $node, $depth, $captioned);
+                return $this->renderExtension($renderer, $node, $depth, $captioned, true);
             } catch (Throwable $error) {
                 $this->log->rendererFailed($node, $error);
             }

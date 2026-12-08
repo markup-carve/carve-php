@@ -12,7 +12,11 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Generated\Options;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -70,34 +74,34 @@ final class TypedClaimPositionsTest extends TestCase
 
             return new BlockExtension(children: [new Paragraph([new Text('b')])], name: $name, version: '1', fallback: []);
         };
-        $renderer = static fn (BlockExtension|InlineExtension $node, RenderHost $host): string => '<x/>';
+        $renderer = static fn (BlockExtension|InlineExtension $node, RenderHost $host): OutputNode => new Element('x');
 
         return [
             new ExtensionDefinition(
                 'm.item',
                 '1',
-                matcher: ['form' => 'div', 'name' => 'item'],
+                matcher: new Matcher(ClaimForm::Div, 'item'),
                 transform: $block('m.item'),
                 renderer: $renderer,
             ),
             new ExtensionDefinition(
                 'm.fig',
                 '1',
-                matcher: ['form' => 'fence', 'name' => 'fig'],
+                matcher: new Matcher(ClaimForm::Fence, 'fig'),
                 transform: $block('m.fig'),
                 renderer: $renderer,
             ),
             new ExtensionDefinition(
                 'm.leaf',
                 '1',
-                matcher: ['form' => 'leaf', 'name' => 'lf'],
+                matcher: new Matcher(ClaimForm::Leaf, 'lf'),
                 transform: $block('m.leaf'),
                 renderer: $renderer,
             ),
             new ExtensionDefinition(
                 'm.p',
                 '1',
-                matcher: ['form' => 'inline', 'name' => 'p'],
+                matcher: new Matcher(ClaimForm::Inline, 'p'),
                 transform: function (Claim $claim): InlineExtension {
                     $this->seen[] = $this->positions($claim);
 

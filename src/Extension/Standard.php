@@ -103,7 +103,7 @@ final class Standard
      */
     private static function tabsDefinitions(string $name): array
     {
-        return Tabs::extensions();
+        return Tabs::bundle()->definitions();
     }
 
     /**
@@ -111,7 +111,7 @@ final class Standard
      */
     private static function tabDefinitions(string $name): array
     {
-        return [Tabs::extensions()[0]];
+        return [Tabs::bundle()->definitions()[0]];
     }
 
     /**
@@ -123,7 +123,7 @@ final class Standard
             new ExtensionDefinition(
                 'carve.wiki',
                 '1',
-                matcher: ['form' => 'inline', 'name' => 'wiki'],
+                matcher: new Matcher(ClaimForm::Inline, 'wiki'),
                 transform: new ClosureTransform(self::inline(...)),
             ),
         ];
@@ -275,7 +275,7 @@ final class Standard
      */
     private static function autolinkDefinitions(string $name): array
     {
-        return [Navigation::autolink()];
+        return Navigation::autolink()->definitions();
     }
 
     /**
@@ -283,7 +283,7 @@ final class Standard
      */
     private static function externalLinksDefinitions(string $name): array
     {
-        return [Navigation::externalLinks()];
+        return Navigation::externalLinks()->definitions();
     }
 
     /**
@@ -291,7 +291,7 @@ final class Standard
      */
     private static function headingNumbersDefinitions(string $name): array
     {
-        return [Navigation::headingNumbers()];
+        return Navigation::headingNumbers()->definitions();
     }
 
     /**
@@ -299,7 +299,7 @@ final class Standard
      */
     private static function headingPermalinksDefinitions(string $name): array
     {
-        return [Navigation::headingPermalinks()];
+        return Navigation::headingPermalinks()->definitions();
     }
 
     /**
@@ -307,7 +307,7 @@ final class Standard
      */
     private static function headingReferenceDefinitions(string $name): array
     {
-        return [Navigation::headingReference()];
+        return Navigation::headingReference()->definitions();
     }
 
     /**
@@ -331,7 +331,7 @@ final class Standard
      */
     private static function tocDefinitions(string $name): array
     {
-        return [Navigation::tableOfContents()];
+        return Navigation::tableOfContents()->definitions();
     }
 
     /**
@@ -339,7 +339,7 @@ final class Standard
      */
     private static function tocPlacementDefinitions(string $name): array
     {
-        return [Navigation::tocPlacement()];
+        return Navigation::tocPlacement()->definitions();
     }
 
     /**
@@ -362,7 +362,7 @@ final class Standard
     {
         if ($name === 'carve.tabs') {
             return new TabsRenderer($mode === RenderMode::Static ? TabsView::Static
-                : ($tabsMode === 'aria' ? TabsView::Aria : TabsView::Css));
+                : ($tabsMode === TabsMode::Aria->value ? TabsView::Aria : TabsView::Css));
         }
         foreach (self::rendererBundle($name, $tabsMode)?->definitions() ?? [] as $definition) {
             if ($definition->name === $name) {
@@ -419,7 +419,7 @@ final class Standard
 
     private static function codeGroupBundle(string $mode): Bundle
     {
-        return CodeGroup::bundle($mode);
+        return CodeGroup::bundle(TabsMode::tryFrom($mode) ?? TabsMode::Css);
     }
 
     private static function detailsBundle(string $mode): Bundle

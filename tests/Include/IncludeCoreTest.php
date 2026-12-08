@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Include;
 
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\OptionError;
 use PHPUnit\Framework\TestCase;
 
@@ -61,7 +63,7 @@ final class IncludeCoreTest extends TestCase
         $extension = new ExtensionDefinition(
             'test.ping',
             '1',
-            matcher: ['form' => 'div', 'name' => 'ping'],
+            matcher: new Matcher(ClaimForm::Div, 'ping'),
             transform: static function () use (&$seen): null {
                 $seen[] = Engine::parse("---\nx\n---")->children[0]->type;
 

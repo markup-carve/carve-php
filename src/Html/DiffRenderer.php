@@ -6,11 +6,9 @@ namespace MarkupCarve\Carve\Html;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
-use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\ClosureRenderer;
 use MarkupCarve\Carve\Extension\NodeRenderer;
-use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Node;
 use UnexpectedValueException;
@@ -435,9 +433,7 @@ final class DiffRenderer
             foreach ($renderers as $name => $renderer) {
                 $inner = $renderer instanceof Closure ? new ClosureRenderer($renderer) : $renderer;
                 if ($inner instanceof NodeRenderer) {
-                    $renderers[$name] = static fn (TypedNode $node, RenderHost $host): string => self::escapeHtml(
-                        $inner->render($node, $host),
-                    );
+                    $renderers[$name] = new OldOnlyRenderer($inner);
                 }
             }
             $options['renderers'] = $renderers;

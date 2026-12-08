@@ -14,8 +14,8 @@ use MarkupCarve\Carve\Extension\View\HeadingReference;
 use MarkupCarve\Carve\Extension\View\LinkPolicyTransform;
 
 /**
- * Provisional. The navigation extensions: each factory returns one `ExtensionDefinition` with a document transform
- * (C2-X-053) that `render()` runs. The table of contents also writes through its renderer (C2-X-052).
+ * The navigation extensions: each factory returns a `Bundle` of one definition with a document transform (C2-X-053)
+ * that `render()` runs. The table of contents also writes through its renderer (C2-X-052).
  */
 final class Navigation
 {
@@ -40,7 +40,7 @@ final class Navigation
      * @param bool $showOnHover Wraps the anchor in `<span class="permalink-wrapper permalink-hover">`.
      * @param bool $copyToClipboard Adds a `data-permalink-copy` hook for host script.
      *
-     * @return \MarkupCarve\Carve\Extension\ExtensionDefinition
+     * @return \MarkupCarve\Carve\Extension\Bundle
      */
     public static function headingPermalinks(
         string $symbol = '¶',
@@ -50,17 +50,19 @@ final class Navigation
         bool $prepend = false,
         bool $showOnHover = false,
         bool $copyToClipboard = false,
-    ): ExtensionDefinition {
-        return new ExtensionDefinition(self::PERMALINKS, '1', documentTransform: new HeadingPermalinks(
-            self::PERMALINKS,
-            $symbol,
-            $cssClass,
-            $ariaLabel,
-            $levels,
-            $prepend,
-            $showOnHover,
-            $copyToClipboard,
-        ));
+    ): Bundle {
+        return new Bundle([
+            new ExtensionDefinition(self::PERMALINKS, '1', documentTransform: new HeadingPermalinks(
+                self::PERMALINKS,
+                $symbol,
+                $cssClass,
+                $ariaLabel,
+                $levels,
+                $prepend,
+                $showOnHover,
+                $copyToClipboard,
+            )),
+        ]);
     }
 
     /**
@@ -71,31 +73,32 @@ final class Navigation
      *
      * @param int $minLevel Top numbered heading level.
      * @param string $label Word before the number in a cross-reference.
-     * @param string $crossref `number`, `number-title` or `title`.
+     * @param \MarkupCarve\Carve\Extension\CrossReference $crossref
      *
-     * @return \MarkupCarve\Carve\Extension\ExtensionDefinition
+     * @return \MarkupCarve\Carve\Extension\Bundle
      */
     public static function headingNumbers(
         int $minLevel = 1,
         string $label = 'Section',
-        string $crossref = 'number-title',
-    ): ExtensionDefinition {
-        $transform = new HeadingNumbers(self::NUMBERS, $minLevel, $label, CrossReferenceForm::of($crossref), $crossref === 'number-title');
+        CrossReference $crossref = CrossReference::NumberTitle,
+    ): Bundle {
+        $form = CrossReferenceForm::from($crossref->value);
+        $transform = new HeadingNumbers(self::NUMBERS, $minLevel, $label, $form, $crossref === CrossReference::NumberTitle);
 
-        return new ExtensionDefinition(self::NUMBERS, '1', documentTransform: $transform);
+        return new Bundle([new ExtensionDefinition(self::NUMBERS, '1', documentTransform: $transform)]);
     }
 
     /**
      * Gives the class `heading-ref` to each reference link a heading resolves (`[Heading][]`, `[text][Heading]`,
      * C2-H-083). The 0.1 `[[Heading]]` spelling is gone: 0.2 adds no delimiter for it (C2-X-013, C2-X-057).
      */
-    public static function headingReference(string $cssClass = 'heading-ref'): ExtensionDefinition
+    public static function headingReference(string $cssClass = 'heading-ref'): Bundle
     {
         $classes = array_values(array_filter(explode(' ', $cssClass), static fn (string $c): bool => $c !== ''));
 
         $transform = new HeadingReference('carve.headingReference', $classes);
 
-        return new ExtensionDefinition('carve.headingReference', '1', documentTransform: $transform);
+        return new Bundle([new ExtensionDefinition('carve.headingReference', '1', documentTransform: $transform)]);
     }
 
     /**
@@ -108,14 +111,14 @@ final class Navigation
      *
      * @throws \InvalidArgumentException An internal host that is no string.
      *
-     * @return \MarkupCarve\Carve\Extension\ExtensionDefinition
+     * @return \MarkupCarve\Carve\Extension\Bundle
      */
     public static function externalLinks(
         string $target = '_blank',
         string $rel = 'noopener noreferrer',
         bool $nofollow = false,
         array $internalHosts = [],
-    ): ExtensionDefinition {
+    ): Bundle {
         if (!array_is_list($internalHosts) || array_filter($internalHosts, 'is_string') !== $internalHosts) {
             throw new InvalidArgumentException('External link internal_hosts must be a list of host names.');
         }
@@ -125,7 +128,9 @@ final class Navigation
             $rels[] = 'nofollow';
         }
 
-        return new ExtensionDefinition('carve.externalLinks', '1', documentTransform: new ExternalLinks($target, $rels, $hosts));
+        $transform = new ExternalLinks($target, $rels, $hosts);
+
+        return new Bundle([new ExtensionDefinition('carve.externalLinks', '1', documentTransform: $transform)]);
     }
 
     /**
@@ -142,7 +147,7 @@ final class Navigation
      * @param array<string> $rel Values added to the `rel` of each link that stays.
      * @param string|null $baseHost The host of the document, which decides what is internal.
      *
-     * @return \MarkupCarve\Carve\Extension\ExtensionDefinition
+     * @return \MarkupCarve\Carve\Extension\Bundle
      */
     public static function linkPolicy(
         ?array $allowedSchemes = null,
@@ -153,7 +158,7 @@ final class Navigation
         bool $allowInternal = true,
         array $rel = [],
         ?string $baseHost = null,
-    ): ExtensionDefinition {
+    ): Bundle {
         $policy = new LinkPolicy(
             $allowedSchemes,
             $deniedSchemes,
@@ -164,7 +169,9 @@ final class Navigation
             $baseHost,
         );
 
-        return new ExtensionDefinition('carve.linkPolicy', '1', documentTransform: new LinkPolicyTransform($policy, array_values($rel)));
+        $transform = new LinkPolicyTransform($policy, array_values($rel));
+
+        return new Bundle([new ExtensionDefinition('carve.linkPolicy', '1', documentTransform: $transform)]);
     }
 
     /**
@@ -173,13 +180,13 @@ final class Navigation
      *
      * @param array<string> $allowedSchemes Schemes linked in bare text; `mailto` also links bare email addresses.
      *
-     * @return \MarkupCarve\Carve\Extension\ExtensionDefinition
+     * @return \MarkupCarve\Carve\Extension\Bundle
      */
-    public static function autolink(array $allowedSchemes = ['https', 'http', 'mailto']): ExtensionDefinition
+    public static function autolink(array $allowedSchemes = ['https', 'http', 'mailto']): Bundle
     {
         $transform = new Autolinks(LinkPolicy::autolinkPattern($allowedSchemes));
 
-        return new ExtensionDefinition('carve.autolink', '1', documentTransform: $transform);
+        return new Bundle([new ExtensionDefinition('carve.autolink', '1', documentTransform: $transform)]);
     }
 
     /**
@@ -190,33 +197,35 @@ final class Navigation
      *
      * @param int $minLevel Lowest heading level listed (1-6).
      * @param int $maxLevel Highest heading level listed (1-6).
-     * @param string $listType `ul` or `ol`.
+     * @param \MarkupCarve\Carve\Extension\TocListType $listType
      * @param string $cssClass Class of the `<nav>`.
-     * @param string $position `top` or `bottom`.
+     * @param \MarkupCarve\Carve\Extension\TocPosition $position
      * @param bool $collapsible Writes a `<details>` disclosure instead of the `<nav>`.
      * @param string $summary Summary of the disclosure.
      * @param bool $open Opens the disclosure.
      *
-     * @return \MarkupCarve\Carve\Extension\ExtensionDefinition
+     * @return \MarkupCarve\Carve\Extension\Bundle
      */
     public static function tableOfContents(
         int $minLevel = 1,
         int $maxLevel = 6,
-        string $listType = 'ul',
+        TocListType $listType = TocListType::Ul,
         string $cssClass = 'toc',
-        string $position = 'top',
+        TocPosition $position = TocPosition::Top,
         bool $collapsible = false,
         string $summary = 'Table of Contents',
         bool $open = false,
-    ): ExtensionDefinition {
-        return Toc::tableOfContents(
-            Toc::clamp($minLevel),
-            Toc::clamp($maxLevel),
-            $listType === 'ol',
-            $cssClass,
-            $position === 'bottom',
-            $collapsible ? ['collapsible' => true, 'summary' => $summary] + ($open ? ['open' => true] : []) : [],
-        )->withoutRenderers();
+    ): Bundle {
+        return new Bundle([
+            Toc::tableOfContents(
+                Toc::clamp($minLevel),
+                Toc::clamp($maxLevel),
+                $listType === TocListType::Ol,
+                $cssClass,
+                $position === TocPosition::Bottom,
+                $collapsible ? ['collapsible' => true, 'summary' => $summary] + ($open ? ['open' => true] : []) : [],
+            )->withoutRenderers(),
+        ]);
     }
 
     /**
@@ -225,8 +234,8 @@ final class Navigation
      * this extension the directive stays the core `<div class="toc">`. Its renderer is registered through `renderers`
      * (`'carve.tocPlacement' => 'standard'`); without that entry the fallback is written and reported (C2-X-052).
      */
-    public static function tocPlacement(): ExtensionDefinition
+    public static function tocPlacement(): Bundle
     {
-        return Toc::placement()->withoutRenderers();
+        return new Bundle([Toc::placement()->withoutRenderers()]);
     }
 }

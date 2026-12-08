@@ -142,7 +142,7 @@ final class ExtensionSourceTest extends TestCase
         ];
 
         // A record whose node the transform does not give back is written as its fallback.
-        $result = Writer::writeWithDiagnostics($tree, null, ['extensions' => Tabs::extensions()]);
+        $result = Writer::writeWithDiagnostics($tree, null, ['extensions' => [Tabs::bundle()]]);
         $this->assertSame("F\n", $result->source);
         $this->assertSame(['structure-unspellable'], $result->codes());
         // Without the extension the core reading decides (C2-X-023).

@@ -44,8 +44,8 @@ final class ClaimScope
     public function __construct(array $definitions)
     {
         foreach ($definitions as $definition) {
-            $name = $definition->matcher['name'] ?? '';
-            match ($definition->transform === null ? null : $definition->matcher['form'] ?? null) {
+            $name = $definition->matcher->name ?? '';
+            match ($definition->transform === null ? null : $definition->matcher?->form->value) {
                 'div' => $this->divs[$name] = true,
                 'fence' => $this->fences[$name] = true,
                 'leaf' => $this->leaves[$name] = true,

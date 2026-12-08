@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Export\ExportHeadingIds;
 use MarkupCarve\Carve\Export\Exports;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
+use MarkupCarve\Carve\Extension\CitationMode;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\Extensions;
@@ -313,7 +314,7 @@ trait TreeOperations
     }
 
     /**
-     * C2-H-143: the plain text of a node or a node list of a tree, the text `RenderHost::$plainText` gives a renderer.
+     * C2-H-143: the plain text of a node or a node list of a tree, the text `RenderHost::plainText()` gives a renderer.
      * A block node gives the plain text of its children.
      *
      * @param \MarkupCarve\Carve\Node|array<\MarkupCarve\Carve\Node> $nodes
@@ -448,16 +449,16 @@ trait TreeOperations
 
     // C2-X-058: the standard cite renderer needs the bundle's references directive and its transform.
 
-    private static function citeMode(mixed $renderers): ?string
+    private static function citeMode(mixed $renderers): ?CitationMode
     {
         $renderer = is_array($renderers) ? $renderers[Citations::CITE] ?? null : null;
         if ($renderer === 'standard') {
-            return Citations::MODES[0];
+            return CitationMode::Numbered;
         }
         $mode = is_array($renderer) && array_keys($renderer) === ['standard'] && is_array($renderer['standard'])
             && array_keys($renderer['standard']) === ['mode'] ? $renderer['standard']['mode'] : null;
 
-        return in_array($mode, Citations::MODES, true) ? $mode : null;
+        return is_string($mode) ? CitationMode::tryFrom($mode) : null;
     }
 
     /**

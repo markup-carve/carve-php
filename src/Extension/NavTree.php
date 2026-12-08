@@ -20,25 +20,4 @@ final class NavTree
 
         return $node;
     }
-
-    /**
-     * Indents each line of `$html` by `$depth` levels of two spaces, except the content of a `<pre>`.
-     */
-    public static function indent(string $html, int $depth): string
-    {
-        $pad = str_repeat('  ', $depth);
-        $pre = false;
-        $out = [];
-        foreach (explode("\n", $html) as $line) {
-            $out[] = $pre || $line === '' ? $line : $pad . $line;
-            if (preg_match('/<pre[\s>]/u', $line) === 1) {
-                $pre = true;
-            }
-            if (str_contains($line, '</pre>')) {
-                $pre = false;
-            }
-        }
-
-        return implode("\n", $out);
-    }
 }

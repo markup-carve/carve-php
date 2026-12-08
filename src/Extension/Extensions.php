@@ -59,7 +59,7 @@ final class Extensions
         private array $texts,
     ) {
         foreach ($definitions as $definition) {
-            $type = self::CLAIMED_TYPES[$definition->matcher['form'] ?? ''] ?? null;
+            $type = self::CLAIMED_TYPES[$definition->matcher?->form->value ?? ''] ?? null;
             if ($type !== null && $definition->transform !== null) {
                 $this->claimants[$type][] = $definition;
             }
@@ -452,18 +452,18 @@ final class Extensions
         if ($matcher === null) {
             return null;
         }
-        $name = $matcher['name'];
-        if (!self::matches($node, $matcher['form'], $name)) {
+        $name = $matcher->name;
+        if (!self::matches($node, $matcher->form->value, $name)) {
             return null;
         }
-        $source = match ($matcher['form']) {
+        $source = match ($matcher->form->value) {
             'div' => $this->divSource($node, $name),
             'fence' => $this->fenceSource($node, $name),
             'leaf' => ['form' => 'leaf', 'name' => $name, 'body' => $this->leafBody($node, $name)],
             default => ['form' => 'inline', 'name' => $name, 'body' => $this->inlineBody($node, $name)],
         };
 
-        return new Claim($matcher['form'], $name, $source, $site, (new PlainText())->textQuotes());
+        return new Claim($matcher->form, $name, ClaimSource::fromRecord($source), $site, (new PlainText())->textQuotes());
     }
 
     private static function matches(Node $node, string $form, string $name): bool
@@ -604,13 +604,14 @@ final class Extensions
      */
     private function valid(Node $node, Claim $claim, ExtensionDefinition $definition, ?array $parent): bool
     {
-        $type = $claim->form === 'inline' ? 'inline_extension' : 'block_extension';
+        $type = $claim->form === ClaimForm::Inline ? 'inline_extension' : 'block_extension';
         $name = $node->f['name'] ?? null;
         if ($node->type !== $type || $name !== $definition->name || ($node->f['version'] ?? null) !== $definition->version) {
             return false;
         }
 
-        if ($definition->parent !== null && $definition->parent !== $parent) {
+        $own = $definition->parent;
+        if ($own !== null && ($parent === null || $own->name !== $parent['name'] || $own->slot !== $parent['slot'])) {
             return false;
         }
         $fallback = $node->f['fallback'] ?? [];
@@ -653,8 +654,8 @@ final class Extensions
 
     private function attach(Node $node, Claim $claim, Node $claimed): void
     {
-        $node->f['source'] = $claim->source;
-        $attrs = $claim->form === 'div' ? self::remainingAttrs($claimed) : $claimed->attrs();
+        $node->f['source'] = $claim->source->toArray();
+        $attrs = $claim->form === ClaimForm::Div ? self::remainingAttrs($claimed) : $claimed->attrs();
         if ($attrs instanceof Attrs) {
             $node->f['attrs'] = $attrs;
         }

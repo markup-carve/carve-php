@@ -20,27 +20,22 @@ use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 final class Tabs
 {
     /**
-     * The two registrations; `$renderer` adds the tabs renderer to `carve.tabs` in `css` or `aria` mode.
-     *
-     * @param bool $renderer
-     * @param string $mode
-     *
-     * @return array<\MarkupCarve\Carve\Extension\ExtensionDefinition>
+     * The registrations of `carve.tab` and `carve.tabs`; a mode adds the tabs renderer, null keeps the fallback.
      */
-    public static function extensions(bool $renderer = false, string $mode = 'css'): array
+    public static function bundle(?TabsMode $mode = null): Bundle
     {
-        $tab = new ExtensionDefinition('carve.tab', '1', ['title', 'body'], parent: ['name' => 'carve.tabs', 'slot' => 'tabs']);
+        $tab = new ExtensionDefinition('carve.tab', '1', ['title', 'body'], parent: new ParentSlot('carve.tabs', 'tabs'));
         $tabs = new ExtensionDefinition(
             'carve.tabs',
             '1',
             ['tabs'],
-            matcher: ['form' => 'div', 'name' => 'tabs'],
+            matcher: new Matcher(ClaimForm::Div, 'tabs'),
             transform: new ClosureTransform(self::transform(...)),
-            renderer: $renderer ? new TabsRenderer($mode === 'aria' ? TabsView::Aria : TabsView::Css) : null,
-            buildTimeRenderer: $renderer ? new TabsRenderer(TabsView::Static) : null,
+            renderer: $mode !== null ? new TabsRenderer($mode === TabsMode::Aria ? TabsView::Aria : TabsView::Css) : null,
+            buildTimeRenderer: $mode !== null ? new TabsRenderer(TabsView::Static) : null,
         );
 
-        return [$tab, $tabs];
+        return new Bundle([$tab, $tabs]);
     }
 
     /**
@@ -51,7 +46,7 @@ final class Tabs
     public static function transform(Claim $claim): ?BlockExtension
     {
         $tabs = $claim->typedNode();
-        if ($claim->form !== 'div' || !$tabs instanceof Div || $tabs->children === []) {
+        if ($claim->form !== ClaimForm::Div || !$tabs instanceof Div || $tabs->children === []) {
             return null;
         }
         $plain = new TypedPlainText(false, null);

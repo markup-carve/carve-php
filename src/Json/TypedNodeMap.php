@@ -90,6 +90,24 @@ final class TypedNodeMap
     }
 
     /**
+     * The engine node a readonly node came from, or null for one the host built itself.
+     */
+    public function mapped(TypedNode $node): ?Node
+    {
+        return $this->engine->offsetExists($node) ? $this->engine[$node] : null;
+    }
+
+    /**
+     * The engine node of the parsed node a copy (`withAttrs()` and the like) shares its position with.
+     */
+    public function origin(TypedNode $node): ?Node
+    {
+        $pos = property_exists($node, 'pos') ? $node->pos : null;
+
+        return $pos instanceof Position && $this->positions->offsetExists($pos) ? $this->positions[$pos] : null;
+    }
+
+    /**
      * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Node> $nodes
      *
      * @return array<\MarkupCarve\Carve\Node>

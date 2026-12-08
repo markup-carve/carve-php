@@ -32,6 +32,32 @@ final class RenderState
     private array $pads = [];
 
     /**
+     * C2-X-048: the next generated id `<prefix>-<n>` whose ids with each of `$suffixes` no id in use takes.
+     *
+     * @param string $prefix
+     * @param array<string> $suffixes
+     *
+     * @return string
+     */
+    public function nextSuffixedId(string $prefix, array $suffixes): string
+    {
+        do {
+            $id = $prefix . '-' . ++$this->extensionIds;
+            $taken = false;
+            foreach ($suffixes as $suffix) {
+                $taken = $taken || isset($this->taken[$id . $suffix]);
+            }
+        } while ($taken);
+        // C2-X-044: the id and each written id are in use from now on, as carve-js `useId` records them.
+        $this->taken[$id] = true;
+        foreach ($suffixes as $suffix) {
+            $this->taken[$id . $suffix] = true;
+        }
+
+        return $id;
+    }
+
+    /**
      * Paragraphs silenced by a profile in this render.
      *
      * @var \WeakMap<\MarkupCarve\Carve\Node, true>

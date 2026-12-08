@@ -160,6 +160,56 @@ final class AttrWriter
                 return ' id="' . Escape::attr(IdPrefix::map($this->o->idPrefix, 'id', $id)) . '"';
             }
         }
+
+        $pairs = $this->collect($structural, $id, $attrs, $lang, $base, $tail, $generated, $style, $sourceLine, $dir);
+
+        return $this->joinMapped($pairs, $element);
+    }
+
+    /**
+     * C2-X-033: the attributes `build()` writes as unescaped, unmapped name and value pairs, for an extension renderer.
+     *
+     * @param \MarkupCarve\Carve\Attrs|null $attrs
+     * @param string|null $lang
+     * @param string|null $style A generated style declaration.
+     * @param int|null $sourceLine
+     * @param string|null $dir
+     *
+     * @return array<array{0: string, 1: string|null}>
+     */
+    public function pairs(?Attrs $attrs, ?string $lang, ?string $style, ?int $sourceLine, ?string $dir): array
+    {
+        $generated = $style === null ? [] : ['decl' => $style, 'atAuthored' => true];
+
+        return $this->collect([], null, $attrs, $lang, style: $generated, sourceLine: $sourceLine, dir: $dir);
+    }
+
+    /**
+     * @param array<array{0: string, 1: string|null}> $structural
+     * @param string|null $id
+     * @param \MarkupCarve\Carve\Attrs|null $attrs
+     * @param string|null $lang
+     * @param array<string> $base
+     * @param array<string> $tail
+     * @param array<array{0: string, 1: string|null}> $generated
+     * @param array{decl?: string, first?: bool, align?: bool, atAuthored?: bool} $style
+     * @param int|null $sourceLine
+     * @param string|null $dir
+     *
+     * @return array<array{0: string, 1: string|null}>
+     */
+    private function collect(
+        array $structural,
+        ?string $id,
+        ?Attrs $attrs,
+        ?string $lang = null,
+        array $base = [],
+        array $tail = [],
+        array $generated = [],
+        array $style = [],
+        ?int $sourceLine = null,
+        ?string $dir = null,
+    ): array {
         $out = [];
         $seen = [];
         foreach ($structural as [$name, $value]) {
@@ -187,7 +237,7 @@ final class AttrWriter
             $out[] = ['data-source-line', (string)$sourceLine];
         }
 
-        return $this->joinMapped($out, $element);
+        return $out;
     }
 
     /**
@@ -265,7 +315,7 @@ final class AttrWriter
      * @param array<array{0: string, 1: string|null}> $out
      * @param array<string, true> $seen
      * @param \MarkupCarve\Carve\Attrs $attrs
-     * @param array{decl?: string, first?: bool, align?: bool} $style
+     * @param array{decl?: string, first?: bool, align?: bool, atAuthored?: bool} $style
      *
      * @return void
      */
@@ -274,12 +324,10 @@ final class AttrWriter
         $decl = $style['decl'] ?? null;
         $alignDecl = ($style['align'] ?? false) === true ? self::alignDecl($attrs->get('align')) : null;
         $hasStyle = $attrs->get('style') !== null && !$this->o->stripAuthoredStyle;
+        $atAuthored = $style['atAuthored'] ?? false;
         foreach ($attrs->pairs as [$name, $value]) {
             $lower = strtolower($name);
-            if (
-                !self::validName($name) || $this->dropped($lower) || isset($seen[$lower])
-                || ($lower === 'style' && $this->o->stripAuthoredStyle)
-            ) {
+            if ($this->generatedInPlace($out, $seen, $lower, $decl, $atAuthored) || $this->skipped($name, $lower, $seen)) {
                 continue;
             }
             if ($lower === 'align' && $alignDecl !== null) {
@@ -298,6 +346,39 @@ final class AttrWriter
             $out[] = [$name, $value];
             $seen[$lower] = true;
         }
+    }
+
+    /**
+     * An authored key the writer does not write: an invalid or dropped name, one already written, or a stripped style.
+     *
+     * @param string $name
+     * @param string $lower
+     * @param array<string, true> $seen
+     */
+    private function skipped(string $name, string $lower, array $seen): bool
+    {
+        return !self::validName($name) || $this->dropped($lower) || isset($seen[$lower])
+            || ($lower === 'style' && $this->o->stripAuthoredStyle);
+    }
+
+    /**
+     * C2-X-033: under `stripAuthoredStyle` the generated declarations of a renderer take the place of the authored style.
+     *
+     * @param array<array{0: string, 1: string|null}> $out
+     * @param array<string, true> $seen
+     * @param string $lower The authored key.
+     * @param string|null $decl
+     * @param bool $atAuthored
+     */
+    private function generatedInPlace(array &$out, array &$seen, string $lower, ?string $decl, bool $atAuthored): bool
+    {
+        if ($lower !== 'style' || !$atAuthored || $decl === null || !$this->o->stripAuthoredStyle || isset($seen['style'])) {
+            return false;
+        }
+        $out[] = ['style', $decl];
+        $seen['style'] = true;
+
+        return true;
     }
 
     /**

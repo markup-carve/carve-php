@@ -15,11 +15,16 @@ use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Extension\HostServices;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Content;
+use MarkupCarve\Carve\Extension\Output\OutputWriter;
 use MarkupCarve\Carve\Extension\RenderHost;
+use MarkupCarve\Carve\Extension\TrustedRawRenderer;
+use MarkupCarve\Carve\Generated\Option\UrlPolicy as UrlPolicyOption;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Html\RenderLog;
-use MarkupCarve\Carve\Html\UrlPolicy;
 use Throwable;
 
 /**
@@ -29,11 +34,15 @@ use Throwable;
  *
  * @internal
  */
-final class TypedExtensionRenderer
+final class TypedExtensionRenderer implements HostServices
 {
     public readonly TypedExtensionView $view;
 
     private ?TypedPlainText $plain = null;
+
+    private ?OutputWriter $writer = null;
+
+    private ?UrlPolicyOption $urlPolicy = null;
 
     public function __construct(
         private readonly TypedHtmlRenderer $r,
@@ -102,7 +111,7 @@ final class TypedExtensionRenderer
         } else {
             $html = $this->rendered($node, $depth);
             if ($html !== null) {
-                return $this->r->pad($depth) . $html;
+                return $html;
             }
         }
         $fallback = $node->fallback;
@@ -143,7 +152,7 @@ final class TypedExtensionRenderer
         return $this->r->container(
             $open,
             '</figure>',
-            [$this->r->pad($depth + 1) . $html, $this->figures->caption('figcaption', $caption, $depth + 1)],
+            [$html, $this->figures->caption('figcaption', $caption, $depth + 1)],
             $depth,
         );
     }
@@ -186,8 +195,17 @@ final class TypedExtensionRenderer
             return null;
         }
         try {
-            // C2-X-034: trusted host code; its HTML is written unchanged.
-            return $renderer->render($node, $this->host($depth, $captioned));
+            // C2-X-034, C2-X-084: the host checks the whole output before it writes any of it.
+            $output = $renderer->render($node, $this->host($depth, $captioned));
+
+            return ($this->writer ??= new OutputWriter($this->r->o, $this->log, $this->content(...)))
+                ->write(
+                    $output,
+                    $renderer instanceof TrustedRawRenderer,
+                    str_starts_with($node->name, 'carve.imgFence.'),
+                    $node,
+                    $node instanceof BlockExtension ? $this->r->pad($depth) : '',
+                );
         } catch (UnsupportedNode $refused) {
             throw $refused;
         } catch (Throwable $error) {
@@ -206,23 +224,27 @@ final class TypedExtensionRenderer
         $o = $this->r->o;
 
         return new RenderHost(
-            $this->blocks(...),
-            $this->inlines(...),
-            $this->plainText(...),
-            fn (string $prefix, bool $reserve = true): string => $this->inline->notes()->nextExtensionId($prefix, $reserve),
-            $o->profile->value,
-            $o->label('tabsGroup'),
-            fn (string $id): bool => $this->inline->notes()->isIdTaken($id),
-            $this->attributes(...),
-            $o->mode->value,
+            $this,
             $o->labels,
+            $o->profile,
+            $this->urlPolicy ??= $o->urlPolicyOption(),
+            $o->mode,
             $o->sourceLines,
             $depth,
-            static fn (string $url): bool => UrlPolicy::passes($url, $o),
-            $o->stripAuthoredStyle,
             $captioned,
-            $o->idPrefix,
         );
+    }
+
+    public function nextId(string $prefix, ?array $writtenSuffixes): string
+    {
+        return $writtenSuffixes === null
+            ? $this->inline->notes()->nextExtensionId($prefix)
+            : $this->inline->notes()->nextSuffixedId($prefix, $writtenSuffixes);
+    }
+
+    private function content(Content $content): string
+    {
+        return $content->block ? $this->blocks($content->nodes, $content->depth) : $this->inlines($content->nodes);
     }
 
     /**
@@ -247,7 +269,7 @@ final class TypedExtensionRenderer
     /**
      * @param array<\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent|\MarkupCarve\Carve\Ast\Node> $nodes
      */
-    private function plainText(array $nodes): string
+    public function plainText(array $nodes): string
     {
         $o = $this->r->o;
         $plain = $this->plain ??= new TypedPlainText(false, $o->smartTypography ? $o->quotes : null);
@@ -277,28 +299,40 @@ final class TypedExtensionRenderer
     }
 
     /**
-     * `HtmlRenderer::attrs()` of any node a renderer hands back; `$bare` writes only the source line of a block.
+     * C2-X-033: `HtmlRenderer::attrs()` of any node a renderer hands back, as pairs; `$bare` gives only the source line
+     * of a block.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param bool $block
+     * @param bool $bare
+     * @param string|null $style
+     *
+     * @return array<\MarkupCarve\Carve\Extension\Output\Attribute>
      */
-    private function attributes(TypedNode $node, bool $block = true, bool $bare = false, ?string $element = null): string
+    public function attributes(TypedNode $node, bool $block, bool $bare, ?string $style): array
     {
         $vars = get_object_vars($node);
         $pos = $vars['pos'] ?? null;
         $line = $block && $pos instanceof Position ? $this->r->line($pos) : null;
         if ($bare) {
-            return $line === null ? '' : ' data-source-line="' . $line . '"';
+            return $line === null ? [] : [new Attribute('data-source-line', (string)$line)];
         }
         $attributes = $vars['attrs'] ?? null;
         $lang = $vars['lang'] ?? null;
         $dir = $vars['dir'] ?? null;
-
-        return $this->aw->build(
-            [],
-            null,
+        $pairs = $this->aw->pairs(
             $this->inline->attrsOf($attributes instanceof Attributes ? $attributes : null),
             is_string($lang) ? $lang : null,
-            sourceLine: $line,
-            dir: is_string($dir) ? $dir : null,
-            element: $element,
+            $style,
+            $line,
+            is_string($dir) ? $dir : null,
         );
+
+        $attributes = [];
+        foreach ($pairs as [$name, $value]) {
+            $attributes[] = new Attribute($name, $value ?? true);
+        }
+
+        return $attributes;
     }
 }
