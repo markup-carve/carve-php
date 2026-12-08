@@ -9,6 +9,11 @@ use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use ReflectionClass;
+use ReflectionNamedType;
+use ReflectionProperty;
+use ReflectionType;
+use ReflectionUnionType;
 
 /**
  * Field reads of `NodeRead` for the writer's orchestration and repair.
@@ -19,6 +24,11 @@ use MarkupCarve\Carve\Json\TreeEquality;
  */
 trait NodeReadWrite
 {
+    /**
+     * @var array<class-string, array<int, string>> `nodeFields()` by node class, shared by every reader.
+     */
+    private static array $nodeFields = [];
+
     /**
      * The fields that hold a node or a list, by name in the order the decoded form keys them: declared fields first,
      * `children` last. Scalars and value objects are left out.
@@ -31,7 +41,7 @@ trait NodeReadWrite
     {
         $out = [];
         if ($node instanceof Node) {
-            foreach (NodeFields::nodes($node) as $name) {
+            foreach ($this->nodeFields($node) as $name) {
                 $value = $node->{$name};
                 if ($value instanceof Node || is_array($value)) {
                     $out[$name] = $value;
@@ -47,6 +57,58 @@ trait NodeReadWrite
         }
 
         return $out;
+    }
+
+    /**
+     * The properties of a node class whose declared type admits a node or a list, in declaration order with `children`
+     * last, as the decoded array form keys them.
+     *
+     * @return array<int, string>
+     */
+    private function nodeFields(Node $node): array
+    {
+        return self::$nodeFields[$node::class] ??= $this->classifyNodeFields(new ReflectionClass($node));
+    }
+
+    /**
+     * @param \ReflectionClass<\MarkupCarve\Carve\Ast\Node> $class
+     *
+     * @return array<int, string>
+     */
+    private function classifyNodeFields(ReflectionClass $class): array
+    {
+        $names = [];
+        $children = false;
+        foreach ($class->getProperties(ReflectionProperty::IS_PUBLIC) as $property) {
+            if ($property->isStatic() || !$this->holdsNodes($property->getType())) {
+                continue;
+            }
+            if ($property->getName() === 'children') {
+                $children = true;
+            } else {
+                $names[] = $property->getName();
+            }
+        }
+        if ($children) {
+            $names[] = 'children';
+        }
+
+        return $names;
+    }
+
+    private function holdsNodes(?ReflectionType $type): bool
+    {
+        foreach ($type instanceof ReflectionUnionType ? $type->getTypes() : [$type] as $one) {
+            if (!$one instanceof ReflectionNamedType) {
+                return true;
+            }
+            $name = $one->getName();
+            if (in_array($name, ['array', 'mixed', 'object'], true) || is_a($name, Node::class, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

@@ -14,10 +14,15 @@ use UnitEnum;
  *
  * Generated AST classes take each public property as the constructor argument of the same name.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
  * @internal
  */
 final class SharedDocument
 {
+    /**
+     * @var string
+     */
     private const AST_NAMESPACE = 'MarkupCarve\\Carve\\Ast\\';
 
     /**
@@ -30,9 +35,9 @@ final class SharedDocument
      */
     private array $keys = [];
 
-    public static function of(Document $document): Document
+    public function document(Document $document): Document
     {
-        $shared = (new self())->share($document);
+        $shared = $this->share($document);
         assert($shared instanceof Document);
 
         return $shared;
@@ -76,11 +81,11 @@ final class SharedDocument
     /**
      * A field value without positions, and its content key.
      *
-     * @param array<array-key, mixed>|object|int|float|bool $value
+     * @param object|array<array-key, DecodedValue>|float|int|bool $value
      *
-     * @return array{array<array-key, mixed>|object|string|int|float|bool|null, string}
+     * @return array{array<array-key, DecodedValue>|object|string|int|float|bool|null, string}
      */
-    private function value(array|object|int|float|bool $value): array
+    private function value(object|array|float|int|bool $value): array
     {
         if (is_array($value)) {
             $out = [];
@@ -92,11 +97,11 @@ final class SharedDocument
 
                     continue;
                 }
-                $part = 'N';
-                if ($item !== null) {
-                    [$out[$at], $part] = is_string($item) ? [$item, 's' . strlen($item) . ':' . $item] : $this->value($item);
+                if (is_array($item) || is_object($item) || is_int($item) || is_float($item) || is_bool($item)) {
+                    [$out[$at], $part] = $this->value($item);
                 } else {
-                    $out[$at] = null;
+                    $out[$at] = $item;
+                    $part = is_string($item) ? 's' . strlen($item) . ':' . $item : 'N';
                 }
                 $key .= "\3" . $at . "\4" . $part;
             }

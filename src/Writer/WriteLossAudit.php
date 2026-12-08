@@ -204,7 +204,7 @@ trait WriteLossAudit
             $parsed->diagnostics,
             fn (Diagnostic $entry): bool => $entry->code !== 'include-no-resolver',
         ));
-        $tree = SharedDocument::of($parsed->tree);
+        $tree = (new SharedDocument())->document($parsed->tree);
         $parseDiagnostics = EntryOrder::sort($tree, $parseDiagnostics);
         $writeLayout = $layout ?? $parsed->layout;
         $tickPaths = str_contains($source, '\\`') ? $this->wrappedHeadingLinkTickPaths($tree) : [];
