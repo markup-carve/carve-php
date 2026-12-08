@@ -52,9 +52,14 @@ final class TypedInlineFactory
     private TypedInlineFreezer $freezer;
 
     /**
-     * Null in a parse with claim scope or byte repair, whose texts close through the freezer.
+     * Made at the first content that needs the scanner.
      */
-    private ?TypedTexts $texts;
+    private ?TypedTexts $texts = null;
+
+    /**
+     * False in a parse with claim scope or byte repair, whose texts close through the freezer.
+     */
+    private bool $readonlyScan;
 
     /**
      * One repairer for the whole parse, so a string many nodes share is repaired once (C2-B-218).
@@ -71,7 +76,7 @@ final class TypedInlineFactory
         $this->context = new InlineContext();
         $this->repair = str_contains($source, "\0") || !mb_check_encoding($source, 'UTF-8') ? new NulReplacer() : null;
         $this->freezer = new TypedInlineFreezer($positions, $findings, $layout);
-        $this->texts = $this->repair === null && $positions?->scope === null ? new TypedTexts($positions) : null;
+        $this->readonlyScan = $this->repair === null && $positions?->scope === null;
     }
 
     /**
@@ -283,7 +288,9 @@ final class TypedInlineFactory
      */
     public function parse(array $spans, int $mode): array
     {
-        if ($this->texts !== null) {
+        if ($this->readonlyScan) {
+            $this->texts ??= new TypedTexts($this->positions);
+
             return array_values(InlineRunner::parse($this->source, $spans, $this->context, 0, $mode, $this->texts));
         }
         $nodes = array_values(InlineRunner::parse($this->source, $spans, $this->context, 0, $mode));
