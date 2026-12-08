@@ -292,9 +292,6 @@ trait TableWriterRules3
     private function loseEmptyGroups(Node|array $node, string $path): void
     {
         foreach ($this->w->read->childList($node) as $g => $group) {
-            if (!is_array($group)) {
-                continue;
-            }
             $at = $path . '/children/' . $g;
             if (!$this->w->read->is($group, NodeType::TableBody)) {
                 $this->w->lose($at, Kinds::name($group), null);
@@ -303,9 +300,7 @@ trait TableWriterRules3
             }
             $this->loseGroupFields($group, $at);
             foreach ($this->w->read->childList($group) as $e => $entry) {
-                if (is_array($entry)) {
-                    $this->w->lose($at . '/children/' . $e, Kinds::name($entry), null);
-                }
+                $this->w->lose($at . '/children/' . $e, Kinds::name($entry), null);
             }
         }
     }
@@ -390,7 +385,7 @@ trait TableWriterRules3
     {
         $rows = [];
         foreach ($items as $at => $item) {
-            if (is_array($item) && $this->w->read->is($item, NodeType::TableRow)) {
+            if ($this->w->read->is($item, NodeType::TableRow)) {
                 $rows[$path . '/children/' . $at] = $item;
             }
         }

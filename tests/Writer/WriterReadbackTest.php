@@ -66,7 +66,7 @@ final class WriterReadbackTest extends TestCase
                 ['structure-unspellable /children/0/children/0'],
             ],
             'C2-I-067 a destination with a line break' => [
-                $p(['type' => 'image', 'src' => "a\nb", 'alt' => 'x', 'children' => [$t('x')]]),
+                $p(['type' => 'image', 'src' => "a\nb", 'alt' => 'x']),
                 "![x](a\nb)\n",
                 ['structure-unspellable /children/0/children/0'],
             ],

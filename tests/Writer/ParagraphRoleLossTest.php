@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -28,13 +29,7 @@ final class ParagraphRoleLossTest extends TestCase
             'an image without a role' => [$paragraph([$image]), "![a](i.png)\n", ['field-unspellable /children/0']],
             'display math with its role' => [$paragraph([$math], 'math'), "$$`x`\n", []],
             'an image with its role' => [$paragraph([$image], 'image'), "![a](i.png)\n", []],
-            'a role on text' => [$paragraph([['type' => 'text', 'value' => 'q']], 'math'), "q\n", ['field-unspellable /children/0/role']],
             'display math and text' => [$paragraph([$math, ['type' => 'text', 'value' => ' y']]), "$$`x` y\n", []],
-            'display math and an empty text' => [
-                $paragraph([$math, ['type' => 'text', 'value' => '']], 'math'),
-                "$$`x`\n",
-                ['structure-unspellable /children/0'],
-            ],
             'a space and an image' => [
                 $paragraph([['type' => 'text', 'value' => ' '], $image]),
                 " ![a](i.png)\n",
@@ -62,5 +57,34 @@ final class ParagraphRoleLossTest extends TestCase
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame($source, $result->source);
         $this->assertSame($losses, array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics));
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>}>
+     */
+    public static function refusedRoles(): array
+    {
+        $math = ['type' => 'math', 'display' => true, 'value' => 'x'];
+
+        return [
+            'a role on text' => [['type' => 'paragraph', 'role' => 'math', 'children' => [['type' => 'text', 'value' => 'q']]]],
+            'display math and an empty text' => [
+                ['type' => 'paragraph', 'role' => 'math', 'children' => [$math, ['type' => 'text', 'value' => '']]],
+            ],
+        ];
+    }
+
+    /**
+     * A role its children do not make is no tree a readonly node holds, so the writer refuses it (carve-php#6658).
+     *
+     * @param array<string, mixed> $block
+     *
+     * @return void
+     */
+    #[DataProvider('refusedRoles')]
+    public function testARoleItsChildrenDoNotMakeIsRefused(array $block): void
+    {
+        $this->expectException(CarveTreeError::class);
+        Writer::writeWithDiagnostics(['type' => 'document', 'astVersion' => '3.0', 'children' => [$block]]);
     }
 }

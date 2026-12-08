@@ -39,8 +39,8 @@ final class BracketBeforeNodeTest extends TestCase
     public function testBracketBeforeASpanReadsBack(): void
     {
         $text = ['type' => 'text', 'value' => 'a [x]'];
-        $span = ['type' => 'span', 'children' => [['type' => 'text', 'value' => 'b']], 'attrs' => ['class' => 'c']];
-        $tree = ['type' => 'doc', 'children' => [['type' => 'paragraph', 'children' => [$text, $span]]]];
+        $span = ['type' => 'span', 'children' => [['type' => 'text', 'value' => 'b']], 'attrs' => ['classes' => ['c']]];
+        $tree = ['type' => 'document', 'children' => [['type' => 'paragraph', 'children' => [$text, $span]]]];
 
         $result = Engine::writeWithDiagnostics($tree);
         $this->assertSame([], $result->diagnostics);

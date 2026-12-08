@@ -52,7 +52,8 @@ final class AttributeValueLineFeedTest extends TestCase
             'children' => [
                 [
                     'type' => 'paragraph',
-                    'children' => [['type' => 'text', 'value' => 'x']],
+                    'role' => 'image',
+                    'children' => [['type' => 'image', 'src' => 'u', 'alt' => 'x']],
                     'caption' => [
 
                         'type' => 'caption',
@@ -68,7 +69,7 @@ final class AttributeValueLineFeedTest extends TestCase
         ];
 
         $result = Writer::writeWithDiagnostics($tree);
-        self::assertSame("x\n^ [y]{title=\"a b\"}\n", $result->source);
+        self::assertSame("![x](u)\n^ [y]{title=\"a b\"}\n", $result->source);
         self::assertSame(['field-unspellable'], $result->codes());
         self::assertSame(
             '/children/0/caption/children/0/children/0/attrs/keyValues/0/1',
@@ -139,6 +140,7 @@ final class AttributeValueLineFeedTest extends TestCase
                 [
                     'type' => 'include',
                     'path' => 'a.crv',
+                    'file' => 'a.crv',
                     'children' => [
                         [
                             'type' => 'paragraph',

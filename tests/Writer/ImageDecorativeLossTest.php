@@ -46,7 +46,7 @@ final class ImageDecorativeLossTest extends TestCase
             'children' => [
                 [
                     'type' => 'list',
-                    'style' => '-',
+                    'marker' => ['kind' => 'bullet', 'char' => '-'],
                     'spacing' => 'tight',
                     'children' => [
                         [

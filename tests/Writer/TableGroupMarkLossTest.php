@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -154,9 +155,9 @@ final class TableGroupMarkLossTest extends TestCase
     public function testAHeadMarkWithHeaderFalseIsNoLoss(): void
     {
         $source = "|= a |= < |\n| b | c |\n";
-        $tree = WriterTree::withOffsets(Engine::parse($source), $source);
+        $tree = Carve::parse($source);
 
-        $result = Engine::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics($tree);
         self::assertSame($source, $result->source);
         self::assertSame([], $result->diagnostics);
     }
@@ -200,12 +201,14 @@ final class TableGroupMarkLossTest extends TestCase
     public function testAMarkInABodyHeaderRowReadsBackWithHeaderFalse(): void
     {
         $source = "{body-rows=1,1 body-header-rows=1,0}\n| a | < |\n| b | c |\n| d | e |\n";
-        $tree = WriterTree::withOffsets(Engine::parse($source), $source);
-        $row = $tree['children'][0]['children'][0]['children'][0]['children'];
+        $tree = Carve::parse($source);
+        $table = $tree->children[0];
+        self::assertInstanceOf(Table::class, $table);
+        $row = $table->children[0]->children[0]->children;
 
-        self::assertTrue($row[0]['header']);
-        self::assertFalse($row[1]['header']);
-        $result = Engine::writeWithDiagnostics($tree);
+        self::assertTrue($row[0]->header);
+        self::assertFalse($row[1]->header);
+        $result = Carve::writeWithDiagnostics($tree);
         self::assertSame($source, $result->source);
         self::assertSame([], $result->diagnostics);
     }

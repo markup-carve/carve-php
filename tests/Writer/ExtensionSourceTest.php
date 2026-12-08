@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Tabs;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Test\Support\WriterGate;
 use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\ExtensionSource;
@@ -128,7 +129,7 @@ final class ExtensionSourceTest extends TestCase
         $this->assertSame([], $withExtensions->codes());
     }
 
-    public function testC2X049TabsReadBackThroughTheTransform(): void
+    public function testC2X049TabsRecordWithoutSlotsIsRefused(): void
     {
         $source = ":::: tabs\n::: tab \"A\"\nB\n:::\n::::\n";
         $tree = WriterGate::tree($source);
@@ -141,12 +142,9 @@ final class ExtensionSourceTest extends TestCase
             'source' => ['form' => 'div', 'name' => 'tabs', 'body' => "::: tab \"A\"\nB\n:::\n"],
         ];
 
-        // A record whose node the transform does not give back is written as its fallback.
-        $result = Writer::writeWithDiagnostics($tree, null, ['extensions' => [Tabs::bundle()]]);
-        $this->assertSame("F\n", $result->source);
-        $this->assertSame(['structure-unspellable'], $result->codes());
-        // Without the extension the core reading decides (C2-X-023).
-        $this->assertSame($source, Engine::write($tree));
+        // A tabs record without its slots is no tree a readonly node holds, so the writer refuses it (carve-php#6658).
+        $this->expectException(CarveTreeError::class);
+        Writer::writeWithDiagnostics($tree, null, ['extensions' => [Tabs::bundle()]]);
     }
 
     public function testWriteBlocks(): void
