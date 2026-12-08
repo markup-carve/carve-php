@@ -37,7 +37,7 @@ converter.
 | `$converter->off($event, $listener)` | No event registry in 0.2; remove the extension renderer or transform from the host configuration |
 | `$converter->addOutputTransformer($fn)` | gone: post-process the HTML string |
 | `$converter->transform($document, ...$transformers)` | gone: a `documentTransform` on an `ExtensionDefinition`, or `Extension\DocumentTransform`s passed to `Carve::renderWithDocumentTransforms()` |
-| `$converter->tryRenderHtmlStreaming($source, $sink)` | `Carve::tryRenderHtmlStreaming($source, $sink, $options)`; the sink receives the full HTML in one call |
+| `$converter->tryRenderHtmlStreaming($source, $sink)` | gone: 0.2 has no streaming renderer; call `Carve::render($source, $options)` and pass the HTML on (markup-carve/carve#7842) |
 | `getRenderer()`, `getHtmlRenderer()`, `getParser()`, `getHeadingIdTracker()` | gone: internal in 0.2 |
 | `$converter->createEditorSession($source)` | `Carve::createEditorSession($source, $options)`; edit ranges remain UTF-8 byte offsets |
 | `$converter->supportsIncrementalParagraphReuse()` | `Carve::supportsIncrementalParagraphReuse()` |
