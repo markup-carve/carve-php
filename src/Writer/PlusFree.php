@@ -173,7 +173,7 @@ final class PlusFree
      */
     private function opensBlock(Node $node, int $from, int $to): bool
     {
-        $children = $node->children ?? [];
+        $children = array_values($node->children ?? []);
         $count = count($children);
         for ($k = $this->endingAfter($children, $from); $k < $count && $children[$k]->start < $to; $k++) {
             $child = $children[$k];
@@ -328,7 +328,7 @@ final class PlusFree
      */
     private function paragraphAt(Node $node, int $at): ?Node
     {
-        $children = $node->children ?? [];
+        $children = array_values($node->children ?? []);
         $child = $children[$this->endingAfter($children, $at)] ?? null;
         if ($child === null || $child->start > $at) {
             return null;
