@@ -46,13 +46,11 @@ final class UnholdableNodes
     {
         while (true) {
             try {
-                (new WriterInput())->node($tree);
+                (new WriterInput())->document($tree);
 
                 return $tree;
             } catch (CarveTreeError $e) {
-                if (!$this->take($tree, $e->path)) {
-                    throw $e;
-                }
+                $tree = $this->take($tree, $e->path) ?? throw $e;
             }
         }
     }
@@ -74,48 +72,24 @@ final class UnholdableNodes
     /**
      * Takes out the deepest list item on `$pointer`, or the item of the list it names that is no node.
      *
-     * @param array<DecodedValue> $tree
+     * @param array<string, DecodedValue> $tree
      * @param string $pointer
+     *
+     * @return array<string, DecodedValue>|null The tree without the item, or null where no item can be taken out.
      */
-    private function take(array &$tree, string $pointer): bool
+    private function take(array $tree, string $pointer): ?array
     {
         $segments = $pointer === '' ? [] : array_slice(explode('/', $pointer), 1);
-        $current = &$tree;
-        $list = null;
-        $at = null;
-        $depth = 0;
-        foreach ($segments as $i => $segment) {
-            if (!is_array($current) || !array_key_exists($segment, $current)) {
-                break;
-            }
-            if (array_is_list($current) && is_array($current[$segment])) {
-                $list = &$current;
-                $at = (int)$segment;
-                $depth = $i;
-            }
-            $current = &$current[$segment];
-        }
-        if (is_array($current) && array_is_list($current)) {
-            foreach ($current as $index => $item) {
-                if (is_array($item) && !is_string($item['type'] ?? null)) {
-                    $list = &$current;
-                    $at = $index;
-                    $depth = count($segments);
-
-                    break;
-                }
-            }
-        }
-        if ($list === null) {
-            return false;
+        [$depth, $at, $item] = $this->target($tree, $segments);
+        if ($at === null) {
+            return null;
         }
         $parent = $this->original('/' . implode('/', array_slice($segments, 0, $depth)));
         $parent = $parent === '/' ? '' : $parent;
         $index = $this->originalIndex($parent, $at);
-        $type = is_array($list[$at]) && is_string($list[$at]['type'] ?? null) ? $list[$at]['type'] : '';
+        $type = is_array($item) && is_string($item['type'] ?? null) ? $item['type'] : '';
         $this->removed[$parent][] = $index;
         sort($this->removed[$parent]);
-        array_splice($list, $at, 1);
         $this->losses[] = new Diagnostic(
             'structure-unspellable',
             Severity::Warning,
@@ -124,7 +98,66 @@ final class UnholdableNodes
             $parent . '/' . $index,
         );
 
-        return true;
+        return $this->without($tree, array_slice($segments, 0, $depth), $at);
+    }
+
+    /**
+     * The list item `take()` takes out: the depth of its list on the pointer, its index and the item.
+     *
+     * @param array<string, DecodedValue> $tree
+     * @param array<string> $segments
+     *
+     * @return array{0: int, 1: int|null, 2: DecodedValue}
+     */
+    private function target(array $tree, array $segments): array
+    {
+        $found = [0, null, null];
+        $current = $tree;
+        foreach ($segments as $i => $segment) {
+            if (!is_array($current) || !array_key_exists($segment, $current)) {
+                break;
+            }
+            if (array_is_list($current) && is_array($current[$segment])) {
+                $found = [$i, (int)$segment, $current[$segment]];
+            }
+            $current = $current[$segment];
+        }
+        if (is_array($current) && array_is_list($current)) {
+            foreach ($current as $index => $item) {
+                if (is_array($item) && !is_string($item['type'] ?? null)) {
+                    return [count($segments), $index, $item];
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * `$value` without item `$at` of the list at `$segments`.
+     *
+     * @template TKey of array-key
+     *
+     * @param array<TKey, DecodedValue> $value
+     * @param array<string> $segments
+     * @param int $at
+     *
+     * @return array<TKey, DecodedValue>
+     */
+    private function without(array $value, array $segments, int $at): array
+    {
+        if ($segments === []) {
+            array_splice($value, $at, 1);
+
+            return $value;
+        }
+        $segment = array_shift($segments);
+        $child = $value[$segment] ?? null;
+        if (is_array($child)) {
+            $value[$segment] = $this->without($child, $segments, $at);
+        }
+
+        return $value;
     }
 
     /**
