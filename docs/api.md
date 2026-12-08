@@ -25,7 +25,7 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static lint(PreparedLint|string $source, ?Options $options = null): array`: C2-W-103, C2-W-109: the lint findings of a source, with the catalog messages, byte ranges and tree paths. A prepared handle carries its own options.
 - `static prepareLint(string $source, ?Options $options = null): PreparedLint`: C2-T-005 `prepareLint`: one parse that `lint()` and the host's own tree reads share.
 - `static importDocument(string $input, ?Options $options = null, ?PhpImport $host = null): ImportResult`: C2-T-005 `importDocument`: the tree, the canonical source and the diagnostics of the input, read by the importer of the format the host companion names (HTML by default). HTML needs `ext-dom`; the companion also carries the PHP-only HTML switch `maxDepth`.
-- `static includeDependencies(Document|string $input, ?Options $options = null): array`: C2-N-083: the includes of a tree in tree order. Source is parsed first with `$options`, which then needs `includes` for any include to be read.
+- `static includeDependencies(Document|string $input, ?Options $options = null, bool $ranges = false): array`: C2-N-083: the includes of a tree in tree order. Source is parsed first with `$options`, which then needs `includes` for any include to be read. With `$ranges`, each dependency whose node has a position carries the directive's byte range; source is then parsed with positions.
 - `static selectIncludeRegion(string $source, string $name, RegionMode $mode): ?IncludeRegion`: C2-N-037 to C2-N-041: where the region `$name` of an included file's source lies, as an include directive in `$mode` selects it; null where the region is invalid (`include-region-invalid`).
 - `static write(Document $tree, ?Options $options = null, ?Layout $layout = null): string`: C2-W-001: the canonical source of a tree; throws `CarveWriteError` when the tree holds what no source spells.
 - `static writeWithDiagnostics(Document $tree, ?Options $options = null, ?Layout $layout = null): WriteResult`: `write()` with the writer losses as diagnostics instead of a `CarveWriteError` (C2-W-134).
@@ -50,7 +50,7 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static encodeTree(Document $tree): string`: C2-A-012: the bare tree as JSON.
 - `static encodeEnvelope(Document $tree): string`: C2-A-012, C2-A-013: the tree in its envelope, for a storage or process boundary.
 - `static decodeTree(string $json, ?Options $options = null, ?AnnotationRanges $annotations = null): Document`: C2-A-188: reads the JSON of a 3.0 tree or envelope.
-- `static migrateTree(string $json, ?string $source = null): MigrationResult`: C2-A-176 to C2-A-180, C2-A-229, C2-A-230: migrate a stored 1.x, draft or 2.x tree, given as JSON; pass `json_encode($result->document)` to `decodeTree()`.
+- `static migrateTree(string $json, ?string $source = null): MigrationResult`: C2-A-176 to C2-A-180, C2-A-229, C2-A-230: migrate a stored 1.x, draft or 2.x tree, given as JSON.
 - `static validateTree(Document|string $tree, ?Options $options = null, ?AnnotationRanges $annotations = null): void`: C2-A-188: returns when the tree passes the schema and the reader checks, and throws the refusal otherwise. A string is the tree's JSON.
 - `static smartTypographyTree(Document $document, string $locale = 'en', ?Options $options = null): Document`: C2-T-061 (staged): a fresh tree with literal Unicode punctuation in its prose text; `$document` is unchanged.
 - `static plainText(Node|array $nodes): string`: C2-H-143: the plain text of a node or a node list, the text `RenderHost::$plainText` gives a renderer. A block node gives the plain text of its children.
@@ -81,7 +81,7 @@ Class. An engine with reusable, validated options: every call of `Carve` (C2-T-0
 - `renderView(Document|string $input, ?PhpRender $host = null): RenderView`
 - `renderDiff(Document $before, Document $after): string`
 - `tryRenderHtmlStreaming(string $source, Closure $sink, ?PhpRender $host = null): StreamOutcome`
-- `includeDependencies(Document|string $input): array`
+- `includeDependencies(Document|string $input, bool $ranges = false): array`
 - `mergeTree(Document $base, Document $ours, Document $theirs): MergeResult`
 - `createReversibleTreePatch(Document $before, Document $after): ReversibleTreePatch`
 - `applyReversibleTreePatch(Document $tree, ReversibleTreePatch $patch, PatchDirection $direction): Document`
@@ -2282,9 +2282,10 @@ Fields: `Document $tree`, `Layout $layout`, `array $diagnostics`, `int $suppress
 
 ### `MarkupCarve\Carve\RenderView`
 
-Class. C2-T-054: the resolved render view of a document as JSON (render-view-schema.json). Its transient fields, such as a snippet copy's `origin`, are no interchange fields, so the view is not a `Document`.
+Class. C2-T-054: the resolved render view of a document. `tree()` is the view as a `Document`; `json()` is the view as render-view-schema.json writes it, with the transient fields no interchange tree holds, such as a snippet copy's `origin`.
 
-Fields: `string $json`.
+- `json(): string`: The view as render-view-schema.json writes it, transient fields included.
+- `tree(): Document`: The view as a tree, without its transient fields; read on the first call.
 
 ### `MarkupCarve\Carve\StreamOutcome`
 
@@ -2308,10 +2309,9 @@ Fields: `string $source`, `array $diagnostics`.
 
 Class. C2-M-001: the tree of an import, its canonical Carve source and the diagnostics record.
 
-Fields: `Document $tree`, `array $diagnostics`, `string $source`, `int $suppressedDiagnostics`, `bool $hasRefusingLoss`, `bool $hasUnallowedLoss`.
+Fields: `Document $tree`, `array $diagnostics`, `string $source`, `int $suppressedDiagnostics`.
 
 - `codes(): array`
-- `treeArray(): array`: Decode the imported tree as a JSON-shaped array for legacy array consumers.
 
 ### `MarkupCarve\Carve\Diagnostics\Diagnostic`
 
@@ -2391,6 +2391,18 @@ Class. The 1-based first and last line of a selected include region (C2-N-037 to
 
 Fields: `int $start`, `int $end`.
 
+### `MarkupCarve\Carve\Include\IncludeDependency`
+
+Class. One include node of a tree (C2-N-083, C2-N-084): its path as written, the id of its including file (null for the top level without an `includeFile`), its file if read, and when asked for and the node has a position, the byte range of the directive in its including file.
+
+Fields: `string $path`, `?string $from`, `?string $file`, `bool $read`, `?IncludeRange $range`.
+
+### `MarkupCarve\Carve\Include\IncludeRange`
+
+Class. The UTF-8 byte range of an include directive in its including file (C2-N-083).
+
+Fields: `int $startOffset`, `int $endOffset`.
+
 ### `MarkupCarve\Carve\Ast\TableGridRow`
 
 Class. One row of `Carve::tableGrid()`: the row, its group and, per column, the cell that occupies the slot. A spanning cell fills every slot it covers and a slot no cell reaches is null.
@@ -2399,9 +2411,9 @@ Fields: `TableRow $row`, `Node $group`, `array $cells`.
 
 ### `MarkupCarve\Carve\Json\MigrationResult`
 
-Class. A stored tree migrated to the current shape (C2-A-176 to C2-A-180). `document` is the tree as decoded JSON; pass `json_encode($result->document)` to `Carve::decodeTree()`. `envelope` is set when the input was an envelope.
+Class. A stored tree migrated to the current shape (C2-A-176 to C2-A-180). `envelope` is the 3.0 envelope as JSON text, set when the input was an envelope; it keeps the input's vocabulary and extension declarations.
 
-Fields: `array $document`, `array $layout`, `array $diagnostics`, `?array $envelope`.
+Fields: `Document $tree`, `Layout $layout`, `array $diagnostics`, `?string $envelope`.
 
 ### `MarkupCarve\Carve\Json\PatchOperation`
 
@@ -2573,7 +2585,7 @@ Fields: `string $name`, `string $value`.
 
 Class. A source with the tree and source-layout record of one `Carve::parseWithLayout()` call (C2-T-066).
 
-Fields: `string $source`, `Document $tree`, `array $layout`.
+Fields: `string $source`, `Document $tree`, `Layout $layout`.
 
 ### `MarkupCarve\Carve\SourcePatch\SourcePatch`
 
@@ -2996,6 +3008,12 @@ Fields: `string $id`, `string $path`.
 
 - `jsonSerialize(): array`
 
+### `MarkupCarve\Carve\ProseMirror\ProseMirrorTree`
+
+Class. The tree of a ProseMirror document with where its nodes came from: for each top-level block the index of the loaded block (null for a block the editor added), and by tree path the JSON pointer of the ProseMirror node or mark.
+
+Fields: `Document $tree`, `array $origins`, `array $pointers`.
+
 ### `MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer`
 
 Class. ProseMirror JSON of a Carve 0.2 tree, in the schema of the carve-grammars Tiptap kit (`tiptap/tree.js`).
@@ -3015,8 +3033,8 @@ Class. Carve from ProseMirror JSON in the schema of the carve-grammars Tiptap ki
 - `static proseMirrorNames(): array`: Every ProseMirror node and mark name the kit maps to one Carve tree type, as name => tree type.
 - `convert(array|string $doc, ?Options $options = null): string`: The canonical Carve source of a ProseMirror document.
 - `convertWithDiagnostics(array|string $doc, ?Options $options = null): WriteResult`: The nearest Carve source and writer losses of the same tree used by `convert()`.
-- `toTree(array|string $doc): array`: The Carve 0.2 `document` tree of a ProseMirror document, as decoded AST JSON.
-- `toTreeWithOrigins(array|string $doc): array`: The tree; for each top-level block the index of the loaded block it came from (null for a block the editor added); and by tree path, the JSON pointer of the ProseMirror node or mark each tree node came from.
+- `toTree(array|string $doc): Document`: The Carve 0.2 tree of a ProseMirror document.
+- `toTreeWithOrigins(array|string $doc): ProseMirrorTree`: The tree with where its nodes came from.
 
 ## Extensions (provisional)
 

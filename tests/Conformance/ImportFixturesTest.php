@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Import\ImportLimitError;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -156,7 +157,7 @@ final class ImportFixturesTest extends TestCase
         }
         $out = [];
         if (isset($expected['tree'])) {
-            $tree = Corpus::withoutPositions($result->treeArray());
+            $tree = Corpus::withoutPositions(ImportTree::array($result));
             foreach (['srcByteLength', 'extensions', 'data'] as $field) {
                 if (!array_key_exists($field, $expected['tree'])) {
                     unset($tree[$field]);

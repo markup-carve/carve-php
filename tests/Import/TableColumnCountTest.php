@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -57,7 +58,7 @@ final class TableColumnCountTest extends TestCase
         $result = Carve::importDocument($html);
         $this->assertSame($source, $result->source);
         $this->assertSame([], $result->codes());
-        $this->assertSame(array_fill(0, $columns, ['type' => 'table_column']), $result->treeArray()['children'][0]['columns']);
+        $this->assertSame(array_fill(0, $columns, ['type' => 'table_column']), ImportTree::array($result)['children'][0]['columns']);
     }
 
     /**
@@ -67,7 +68,7 @@ final class TableColumnCountTest extends TestCase
     {
         $result = Carve::importDocument('<table><tr><td rowspan="2" colspan="2">a</td></tr><tr><td>b</td></tr></table>');
         $this->assertSame("| a | < |\n| b |\n", $result->source);
-        $this->assertCount(3, $result->treeArray()['children'][0]['columns']);
+        $this->assertCount(3, ImportTree::array($result)['children'][0]['columns']);
         $this->assertSame(
             ['/children/0/columns', '/children/0/children/0/children/0/children/0/rowspan'],
             array_map(static fn ($d): string => $d->path, $result->diagnostics),

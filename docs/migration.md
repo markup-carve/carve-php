@@ -250,7 +250,7 @@ is now a readonly `Document`, or a readonly `Ast\Node` where 0.2.0 took any node
 | `toJson(string, array)` | removed: `encodeTree(parse($source, $options))` |
 | `supportsIncrementalParagraphReuse()` | removed; it always returned `true` |
 | none | `smartTypographyTree(Document, string $locale = 'en', ?Options): Document` (C2-T-061); only `extensions` is read |
-| none | `renderView(Document\|string, ?Options, ?PhpRender): RenderView`, the view's JSON in `->json` |
+| none | `renderView(Document\|string, ?Options, ?PhpRender): RenderView`, the view as a `Document` in `->tree()`, its JSON in `->json()` |
 | none | `renderDiff(Document $before, Document $after, ?Options): string` |
 | `lint(string, array): array` | `lint(PreparedLint\|string, ?Options): array` |
 | none | `prepareLint(string, ?Options): PreparedLint` |
@@ -260,14 +260,14 @@ is now a readonly `Document`, or a readonly `Ast\Node` where 0.2.0 took any node
 | `writeTo(string, Node, array, ?WriterRegistry)` | `writeTo(string, Document, ?Options, ?WriterRegistry)` |
 | `importHtml(string, array)` | removed: `importDocument(string, ?Options, ?PhpImport)`, which reads HTML unless the `PhpImport` companion names another format |
 | `importDocument(string, array)` | `importDocument(string, ?Options, ?PhpImport)` |
-| `includeDependencies(Node\|string, array)` | `includeDependencies(Document\|string, ?Options)` |
+| `includeDependencies(Node\|string, array)` | `includeDependencies(Document\|string, ?Options, bool $ranges = false)`, a list of `Include\IncludeDependency` records |
 | `encodeTree(Node)`, `encodeEnvelope(Node)` | `encodeTree(Document)`, `encodeEnvelope(Document)`; same JSON |
 | `decodeTree(string, array): Node` | `decodeTree(string, ?Options, ?AnnotationRanges $annotations): Document`; only `extensions` is read, the annotation-range sidecar is its own argument, read with `Json\AnnotationRangesReader::fromJson()` |
 | `validateTree(Node\|array, array): void` | `validateTree(Document\|string, ?Options, ?AnnotationRanges $annotations): void`; a string is the tree's JSON |
 | `validateLayout(string, ?array $tree)` | `validateLayout(string, ?Document $tree): Layout\Layout` |
 | `applyPatch(Node, array $patch, array $options)` with `fingerprint` in the options | `applyPatch(Document, array $patch, ?string $fingerprint, ?Options): Document`; `$patch` holds `Json\PatchOperation` objects only, a stored patch reads in with `PatchOperationReader::fromJson()` |
 | `diffTree(Node, Node)`, `treeFingerprint(Node)` | `diffTree(Document, Document)`, a list of `Json\PatchOperation` whose `value` is a `Json\PatchValue` (`json_encode()` gives the RFC 6902 entry; `applyPatch()` takes them), `treeFingerprint(Document)` |
-| `migrateTree(array\|string $tree, array $options)` | `migrateTree(string $json, ?string $source)`, a `Json\MigrationResult` with `document`, `layout`, `diagnostics` (`Diagnostic` objects) and `envelope` |
+| `migrateTree(array\|string $tree, array $options)` | `migrateTree(string $json, ?string $source)`, a `Json\MigrationResult` with `tree` (a `Document`), `layout` (a `Layout`), `diagnostics` (`Diagnostic` objects) and `envelope` (JSON text or null) |
 | `headingId(string, array $options)` | `headingId(string, HeadingIds $mode = HeadingIds::KeepCase)` |
 | `positionOf(string, mixed $offset)` | `positionOf(string, int $offset)`, a `SourcePosition` with `line` and `column` |
 | `plainText(Node\|array)` | `plainText(Ast\Node\|array)` |
@@ -281,7 +281,7 @@ is now a readonly `Document`, or a readonly `Ast\Node` where 0.2.0 took any node
 | `createReversibleTreePatch(Node, Node, array)` | `createReversibleTreePatch(Document, Document, ?Options): ReversibleTreePatch` |
 | `applyReversibleTreePatch(Node, ReversibleTreePatch, PatchDirection\|string, array)` | `applyReversibleTreePatch(Document, ReversibleTreePatch, PatchDirection, ?Options): Document` |
 | `summarizeTreeChanges(Node, Node, array)` | `summarizeTreeChanges(Document, Document, ?Options): array` |
-| `createSourcePatch(SourceSnapshot, Node, array)` | `createSourcePatch(SourceSnapshot, Document, ?Options)`; `SourceSnapshot->tree` is a `Document` |
+| `createSourcePatch(SourceSnapshot, Node, array)` | `createSourcePatch(SourceSnapshot, Document, ?Options)`; `SourceSnapshot->tree` is a `Document`, `->layout` a `Layout` |
 | `formatSourcePatch(string, array)` | `formatSourcePatch(string, ?Options)` |
 | `assessTablePreservation(Node, TableTarget\|string, array)` | `assessTablePreservation(Document, TableTarget, ?Options, ?TablePreservationOptions)`; `maxDiagnostics`, `strictPreservation` and `useColors` move to the companion |
 | `renderWithTablePreservation(Node\|string, TableTarget\|string, array)` | `renderWithTablePreservation(Document\|string, TableTarget, ?Options, ?TablePreservationOptions)` |
@@ -319,9 +319,17 @@ and `parse()` throws `OptionError` for it.
 
 ### Results and errors
 
-- `ParseResult`, `LayoutResult` and `ImportResult` hold a readonly `Document` in `tree`. Use `ImportResult->treeArray()` when a JSON-shaped array is needed; the result has no `document` field.
-- `RenderView` is new: `renderView()` returns it, with the view's JSON in `$json`. A view carries transient fields,
-  such as the `origin` of a snippet copy, so it is not a `Document`.
+- `ParseResult`, `LayoutResult` and `ImportResult` hold a readonly `Document` in `tree`. `ImportResult` has no
+  `document` field, no `treeArray()` and no public constructor; for a JSON-shaped array, decode
+  `Carve::encodeTree($result->tree)`. The loss flags `hasRefusingLoss` and `hasUnallowedLoss` are gone:
+  `strictLosses` makes the import throw, and the diagnostics name every loss.
+- `RenderView` is new: `renderView()` returns it. `tree()` is the view as a `Document`; `json()` is the view as
+  render-view-schema.json writes it, with transient fields such as the `origin` of a snippet copy.
+- `MigrationResult` holds `tree` (a `Document`, which 0.2.0 called `document` and gave as an array), `layout` (a
+  `Layout`) and `envelope` (the envelope as JSON text, keeping the input's vocabulary and extension declarations).
+- `SourceSnapshot` takes the `Layout` of `parseWithLayout()` as it is, not its `toArray()`.
+- `includeDependencies()` returns `IncludeDependency` records (`path`, `from`, `file`, `read`); with
+  `ranges: true`, each one whose node has a position carries the directive's byte range in `range`.
 - `PatchError` names the failing tree path in `$path`; 0.2.0 called it `$pointer`.
 
 ### Exporters and output writers
@@ -343,6 +351,8 @@ and `parse()` throws `OptionError` for it.
 | `->renderSource(string, array)` | `->renderSource(string, ?Options)` |
 | `new ProseMirrorToCarve(['mapping' => $m])` | `new ProseMirrorToCarve($m)` |
 | `->convert($doc, array)`, `->convertWithDiagnostics($doc, array)` | `->convert($doc, ?Options)`, `->convertWithDiagnostics($doc, ?Options)` |
+| `->toTree($doc)`, an array | `->toTree($doc)`, a `Document` |
+| `->toTreeWithOrigins($doc)`, an array with `tree`, `origins` and `pointers` | a `ProseMirrorTree` with the same three fields, `tree` a `Document` |
 
 `ProseMirrorToCarve::carveTypeFor()` and `proseMirrorNames()` stay static.
 

@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Writer\Writer;
 use MarkupCarve\Carve\Writer\WriteResult;
@@ -218,7 +219,7 @@ final class ProseMirrorToCarve
      */
     public function convert(array|string $doc, ?TypedOptions $options = null): string
     {
-        $tree = Kit::map($this->withRoles($this->toTree($doc)));
+        $tree = Kit::map($this->withRoles($this->savedTree($doc)['tree']));
         $document = $this->readonly($tree);
 
         return $document !== null
@@ -234,7 +235,7 @@ final class ProseMirrorToCarve
      */
     public function convertWithDiagnostics(array|string $doc, ?TypedOptions $options = null): WriteResult
     {
-        $tree = Kit::map($this->withRoles($this->toTree($doc)));
+        $tree = Kit::map($this->withRoles($this->savedTree($doc)['tree']));
         $document = $this->readonly($tree);
 
         return $document !== null
@@ -283,20 +284,41 @@ final class ProseMirrorToCarve
     }
 
     /**
-     * The Carve 0.2 `document` tree of a ProseMirror document, as decoded AST JSON.
+     * The Carve 0.2 tree of a ProseMirror document.
      *
-     * @param array<string, mixed>|string $doc
-     *
-     * @return array<string, mixed>
+     * @param array<string, mixed>|string $doc The editor's `getJSON()`, decoded or as JSON.
      */
-    public function toTree(array|string $doc): array
+    public function toTree(array|string $doc): Document
     {
-        return $this->toTreeWithOrigins($doc)['tree'];
+        return $this->read($this->savedTree($doc)['tree']);
     }
 
     /**
-     * The tree; for each top-level block the index of the loaded block it came from (null for a block the editor
-     * added); and by tree path, the JSON pointer of the ProseMirror node or mark each tree node came from.
+     * The tree with where its nodes came from.
+     *
+     * @param array<string, mixed>|string $doc The editor's `getJSON()`, decoded or as JSON.
+     */
+    public function toTreeWithOrigins(array|string $doc): ProseMirrorTree
+    {
+        $saved = $this->savedTree($doc);
+
+        return new ProseMirrorTree($this->read($saved['tree']), $saved['origins'], $saved['pointers']);
+    }
+
+    /**
+     * @param array<string, mixed> $tree
+     */
+    private function read(array $tree): Document
+    {
+        return TreeReader::document(Kit::encode($tree));
+    }
+
+    /**
+     * The tree as the kit saves it (`tiptap/tree.js`), in its key order, with the origins and pointers of
+     * `toTreeWithOrigins()`.
+     *
+     * @internal For `convert()` and the kit wire tests: the tree as decoded AST JSON, which a host mapping can make one
+     *   no reader takes.
      *
      * @param array<string, mixed>|string $doc
      *
@@ -304,7 +326,7 @@ final class ProseMirrorToCarve
      *
      * @return array{tree: array<string, mixed>, origins: array<int|null>, pointers: array<string, string>}
      */
-    public function toTreeWithOrigins(array|string $doc): array
+    public function savedTree(array|string $doc): array
     {
         if (is_string($doc)) {
             $doc = Kit::decode($doc);

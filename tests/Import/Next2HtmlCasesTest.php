@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use PHPUnit\Framework\TestCase;
 
 final class Next2HtmlCasesTest extends TestCase
@@ -39,7 +40,7 @@ final class Next2HtmlCasesTest extends TestCase
             self::assertSame($case['expected']['carve'], $result->source, $case['id'] . ' source');
             self::assertSame(
                 Corpus::sorted($case['expected']['children']),
-                Corpus::sorted($result->treeArray()['children']),
+                Corpus::sorted(ImportTree::array($result)['children']),
                 $case['id'] . ' tree',
             );
             foreach ($case['expected']['diagnostics'] ?? [] as $code) {

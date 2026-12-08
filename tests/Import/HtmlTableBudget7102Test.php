@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\ImportLimitError;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -18,7 +19,7 @@ final class HtmlTableBudget7102Test extends TestCase
     {
         $result = Carve::importDocument('<svg><td colspan="1000">x</td></svg>', ...Opts::import(['from' => 'html', 'maxNodes' => 10]));
         self::assertSame("\n", $result->source);
-        self::assertSame([], $result->treeArray()['children']);
+        self::assertSame([], ImportTree::array($result)['children']);
         self::assertSame(['import-element-dropped'], $result->codes());
     }
 
@@ -37,7 +38,7 @@ final class HtmlTableBudget7102Test extends TestCase
     public function testTemplateContentCountsNodesButNotSlots(): void
     {
         $html = '<template><div><table><tr><td colspan="1000">x</td></tr></table></div></template>';
-        self::assertSame([], Carve::importDocument($html, Opts::of(['maxNodes' => 7]))->treeArray()['children']);
+        self::assertSame([], ImportTree::array(Carve::importDocument($html, Opts::of(['maxNodes' => 7])))['children']);
     }
 
     public function testOnlyTheFirstTableCaptionIsRead(): void
@@ -62,7 +63,7 @@ final class HtmlTableBudget7102Test extends TestCase
     public function testUnlistedEndnotesSectionTableChargesSlots(): void
     {
         $html = '<section role="doc-endnotes"><table><tr><td colspan="1000">x</td></tr></table></section>';
-        self::assertSame('table', Carve::importDocument($html)->treeArray()['children'][0]['type']);
+        self::assertSame('table', ImportTree::array(Carve::importDocument($html))['children'][0]['type']);
         $this->expectException(ImportLimitError::class);
 
         Carve::importDocument($html, Opts::of(['maxNodes' => 10]));
@@ -97,7 +98,8 @@ final class HtmlTableBudget7102Test extends TestCase
                 self::fail('The 1,000-slot clamp was not charged');
             } catch (ImportLimitError) {
             }
-            self::assertCount(1_000, Carve::importDocument($html, Opts::of(['maxNodes' => 1_004]))->treeArray()['children'][0]['columns']);
+            $imported = Carve::importDocument($html, Opts::of(['maxNodes' => 1_004]));
+            self::assertCount(1_000, ImportTree::array($imported)['children'][0]['columns']);
         }
     }
 
@@ -110,7 +112,7 @@ final class HtmlTableBudget7102Test extends TestCase
         } catch (ImportLimitError) {
         }
         $result = Carve::importDocument($html, Opts::of(['maxNodes' => 10]));
-        $head = $result->treeArray()['children'][0]['children'][0]['children'][0]['children'][0];
+        $head = ImportTree::array($result)['children'][0]['children'][0]['children'][0]['children'][0];
         self::assertSame(3, $head['colspan']);
         self::assertArrayNotHasKey('rowspan', $head);
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -35,7 +36,7 @@ final class DjotHostedDescription7322Test extends TestCase
     public function testHostedDescriptionsKeepTwoBlocks(string $input): void
     {
         $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
-        $description = self::description($result->treeArray());
+        $description = self::description(ImportTree::array($result));
 
         self::assertSame(['raw_block', 'paragraph'], array_column($description['children'], 'type'));
     }

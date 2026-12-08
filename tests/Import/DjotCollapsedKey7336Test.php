@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -20,6 +21,6 @@ final class DjotCollapsedKey7336Test extends TestCase
         self::assertCount(1, $losses);
         self::assertSame('render-loss', $losses[0]->channel->value);
         self::assertSame('/children/0/children/0/children/0/key', $losses[0]->path);
-        self::assertTrue($result->hasRefusingLoss);
+        self::assertTrue(HtmlImporter::lossFlags($result)->refusing);
     }
 }

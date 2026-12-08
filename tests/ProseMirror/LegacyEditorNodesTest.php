@@ -135,7 +135,7 @@ final class LegacyEditorNodesTest extends TestCase
     {
         $doc = self::paragraph(['type' => 'carveCommentInline', 'attrs' => ['delimited' => true, 'content' => 'n']]);
         /** @var array{children: array{array{children: array<array<string, mixed>>}}} $tree */
-        $tree = (new ProseMirrorToCarve())->toTree($doc);
+        $tree = (new ProseMirrorToCarve())->savedTree($doc)['tree'];
 
         $this->assertSame(['type' => 'comment', 'form' => 'braced', 'value' => 'n'], $tree['children'][0]['children'][1]);
     }

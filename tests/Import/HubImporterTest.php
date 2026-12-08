@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Import;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -462,7 +463,7 @@ final class HubImporterTest extends TestCase
         $result = Carve::importDocument('<p><em><a href="/u(r)l x">txt</a></em></p>');
         // carve#7509: an import spells the space, so the writer gets that destination in a supplied tree.
         $this->assertSame("/[txt](/u(r)l%20x)/\n", $result->source);
-        $supplied = $result->treeArray();
+        $supplied = ImportTree::array($result);
         $supplied['children'][0]['children'][0]['children'][0]['href'] = '/u(r)l x';
         $this->assertSame("{/[txt](/u(r)l x)/}\n", Carve::writeWithDiagnostics(Opts::doc($supplied))->source);
     }

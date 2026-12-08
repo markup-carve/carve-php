@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Cli;
 
 use JsonException;
 use MarkupCarve\Carve\Ast\AstVersion;
-use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
@@ -24,6 +23,7 @@ use MarkupCarve\Carve\Include\FileResolver;
 use MarkupCarve\Carve\InputError as CoreInputError;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\TreeMigration;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
@@ -958,16 +958,16 @@ HELP;
         $err,
     ): array {
         try {
-            $migrated = Carve::migrateTree($source);
+            $migrated = (new TreeMigration())->arrays($source);
         } catch (JsonException|TreeError $error) {
             throw new InputError($display . ': ' . $error->getMessage(), 'ast-json-invalid');
         }
         // C2-A-217: the bare tree is JCS bytes; carve-js writes the envelope in insertion order.
-        $written = $migrated->envelope !== null
-            ? json_encode($migrated->envelope, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
-            : TreeEncoder::canonical($migrated->document);
+        $written = $migrated['envelope'] !== null
+            ? json_encode($migrated['envelope'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)
+            : TreeEncoder::canonical($migrated['document']);
         fwrite($out, $written . "\n");
-        foreach ($migrated->diagnostics as $diagnostic) {
+        foreach ($migrated['diagnostics'] as $diagnostic) {
             fwrite($err, 'carve[' . $diagnostic->code . ']: ' . $diagnostic->message . "\n");
         }
 

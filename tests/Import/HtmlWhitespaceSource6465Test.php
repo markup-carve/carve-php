@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -82,7 +83,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
             $entries[0]->startOffset,
             $entries[0]->endOffset,
         ]);
-        self::assertStringNotContainsString('_htmlSource', json_encode($result->treeArray()));
+        self::assertStringNotContainsString('_htmlSource', json_encode(ImportTree::array($result)));
     }
 
     public function testEarlierOrdinaryTextOwnsLossBeforeLaterMathText(): void
@@ -181,7 +182,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
             ] as $html
         ) {
             $result = Carve::importDocument($html);
-            self::assertStringNotContainsString('_htmlSource', json_encode($result->treeArray()), $html);
+            self::assertStringNotContainsString('_htmlSource', json_encode(ImportTree::array($result)), $html);
         }
     }
 

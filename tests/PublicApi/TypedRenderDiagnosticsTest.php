@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\StreamOutcome;
+use MarkupCarve\Carve\Test\Support\DependencyArrays;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -27,8 +28,8 @@ final class TypedRenderDiagnosticsTest extends TestCase
             Carve::renderWithDiagnostics($source, ...Opts::render($typed)),
         );
         self::assertSame(
-            Carve::renderView($source, ...Opts::render($legacy))->json,
-            Carve::renderView($source, ...Opts::render($typed))->json,
+            Carve::renderView($source, ...Opts::render($legacy))->json(),
+            Carve::renderView($source, ...Opts::render($typed))->json(),
         );
         self::assertEquals(
             Carve::renderWithDocumentTransforms($source, [], ...Opts::render($legacy)),
@@ -67,8 +68,8 @@ final class TypedRenderDiagnosticsTest extends TestCase
 
         self::assertSame(Engine::toJson($source, Opts::of([])), Engine::toJson($source, Options::defaults()));
         self::assertSame(
-            Carve::includeDependencies($source, Opts::of([])),
-            Carve::includeDependencies($source, Options::defaults()),
+            DependencyArrays::of(Carve::includeDependencies($source, Opts::of([]))),
+            DependencyArrays::of(Carve::includeDependencies($source, Options::defaults())),
         );
         $this->expectException(OptionError::class);
         Carve::includeDependencies($source, Opts::of($typed));

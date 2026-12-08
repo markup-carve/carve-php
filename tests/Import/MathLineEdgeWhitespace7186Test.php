@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -74,7 +75,7 @@ final class MathLineEdgeWhitespace7186Test extends TestCase
     {
         $result = Carve::importDocument("<p><span class=\"math display\">\\[{$formula}\\]</span></p>", ...Opts::import(['from' => 'html']));
 
-        $this->assertSame($value, $result->treeArray()['children'][0]['children'][0]['value']);
+        $this->assertSame($value, ImportTree::array($result)['children'][0]['children'][0]['value']);
         $this->assertSame($reported ? ['import-whitespace-normalized'] : [], $result->codes());
         $this->assertReadsBack($result->source, $result->tree);
     }
@@ -83,7 +84,7 @@ final class MathLineEdgeWhitespace7186Test extends TestCase
     {
         $result = Carve::importDocument("<p><span class=\"math display\">\\[ a\nb \\]</span></p>", ...Opts::import(['from' => 'html']));
 
-        $this->assertSame(" a\nb ", $result->treeArray()['children'][0]['children'][0]['value']);
+        $this->assertSame(" a\nb ", ImportTree::array($result)['children'][0]['children'][0]['value']);
         $this->assertSame([], $result->diagnostics);
     }
 

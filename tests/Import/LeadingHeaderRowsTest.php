@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -22,8 +23,8 @@ final class LeadingHeaderRowsTest extends TestCase
     public function testBodyWithRowsLeftKeepsItsAttributes(): void
     {
         $result = Carve::importDocument('<table><tbody id="foo"><tr><th>A</th></tr><tr><td>b</td></tr></tbody></table>');
-        $this->assertSame('table_head', $result->treeArray()['children'][0]['children'][0]['type']);
-        $this->assertSame(['id' => 'foo'], $result->treeArray()['children'][0]['children'][1]['attrs']);
+        $this->assertSame('table_head', ImportTree::array($result)['children'][0]['children'][0]['type']);
+        $this->assertSame(['id' => 'foo'], ImportTree::array($result)['children'][0]['children'][1]['attrs']);
     }
 
     public function testHeadRowSpanEndsAtTheHead(): void

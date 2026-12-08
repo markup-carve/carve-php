@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -47,7 +49,7 @@ final class EmptyHtmlLink7316Test extends TestCase
     {
         $result = Carve::importDocument('<p>a <a href="/u"></a> b</p>');
 
-        $this->assertSame([
+        $this->assertSame(Corpus::sorted([
             [
                 'type' => 'paragraph',
                 'children' => [
@@ -56,6 +58,6 @@ final class EmptyHtmlLink7316Test extends TestCase
                     ['type' => 'text', 'value' => ' b'],
                 ],
             ],
-        ], $result->treeArray()['children']);
+        ]), Corpus::sorted(ImportTree::array($result)['children']));
     }
 }

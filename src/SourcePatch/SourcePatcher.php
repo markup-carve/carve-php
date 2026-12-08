@@ -49,7 +49,8 @@ final class SourcePatcher
             return $this->ready($this->patch($snapshot->source, $target, []));
         }
         try {
-            $planner = new SourcePlanner($snapshot->source, $base, $targetTree, $snapshot->layout, $options, $this->identity, $this->units);
+            $layout = $snapshot->layout->toArray();
+            $planner = new SourcePlanner($snapshot->source, $base, $targetTree, $layout, $options, $this->identity, $this->units);
             $edits = $planner->edits();
         } catch (CarveWriteError $e) {
             return $this->unresolved($e->diagnostics);
@@ -123,10 +124,9 @@ final class SourcePatcher
     {
         Carve::validateTree($snapshot->tree, $options);
         $tree = $this->encoded($snapshot->tree);
-        Carve::validateLayout((string)json_encode($snapshot->layout, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $snapshot->tree);
-        $layout = $snapshot->layout;
-        $expected = ($layout['encoding'] ?? null) === 'base64' ? base64_encode($snapshot->source) : $snapshot->source;
-        if (($layout['source'] ?? null) !== $expected) {
+        $layout = $snapshot->layout->toArray();
+        Carve::validateLayout((string)json_encode($layout, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $snapshot->tree);
+        if ($snapshot->layout->bytes() !== $snapshot->source) {
             throw new LayoutError('does not describe the snapshot source', '/source');
         }
         $parsed = Carve::parseWithLayout($snapshot->source, $options);

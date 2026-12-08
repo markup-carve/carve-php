@@ -44,7 +44,7 @@ final class MergeSourcePatchTest extends TestCase
     {
         $parsed = Carve::parseWithLayout($source);
 
-        return new SourceSnapshot($source, $parsed->tree, $parsed->layout->toArray());
+        return new SourceSnapshot($source, $parsed->tree, $parsed->layout);
     }
 
     private static function tree(stdClass $json): Document
@@ -244,7 +244,7 @@ final class MergeSourcePatchTest extends TestCase
     {
         $source = "a\n\nb\n";
         $parsed = Carve::parseWithLayout($source);
-        $snapshot = new SourceSnapshot($source, self::tree(self::identified($source, ['p0', 'p1'])), $parsed->layout->toArray());
+        $snapshot = new SourceSnapshot($source, self::tree(self::identified($source, ['p0', 'p1'])), $parsed->layout);
         $target = self::identified("b\n\na\n", ['p1', 'p0']);
         $result = Carve::createSourcePatch($snapshot, self::tree($target));
         $this->assertNotNull($result->patch);
@@ -255,7 +255,7 @@ final class MergeSourcePatchTest extends TestCase
     {
         $original = Carve::parseWithLayout("a\n");
         $this->expectException(LayoutError::class);
-        $stale = Carve::parseWithLayout("b\n")->layout->toArray();
+        $stale = Carve::parseWithLayout("b\n")->layout;
         Carve::createSourcePatch(new SourceSnapshot("a\n", $original->tree, $stale), $original->tree);
     }
 

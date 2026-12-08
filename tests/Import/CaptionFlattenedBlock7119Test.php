@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -105,7 +106,7 @@ final class CaptionFlattenedBlock7119Test extends TestCase
     public function testLeafAutolinkInSiblingHeadingKeepsParagraphLoss(): void
     {
         $html = '<figure><img src=i alt=x><figcaption><div><p>x</p><h1>y</h1></div></figcaption></figure>';
-        $tree = Carve::importDocument($html)->treeArray();
+        $tree = ImportTree::array(Carve::importDocument($html));
         $tree['children'][0]['caption']['children'][0]['children'][1]['children'] = [
             ['type' => 'autolink', 'href' => 'https://a.test'],
         ];

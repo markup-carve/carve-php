@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Test\Import;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Import\ImportResult;
+use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -19,7 +21,7 @@ final class HtmlBreakAttributes7250Test extends TestCase
     public function testKeepsTheAttributesOfABreakAndReportsThemOnceAtItsAttrs(): void
     {
         $result = Carve::importDocument('<p>a<br aria-label="KEPT">b</p>');
-        self::assertSame([
+        self::assertSame(Corpus::sorted([
             [
                 'type' => 'paragraph',
                 'children' => [
@@ -28,7 +30,7 @@ final class HtmlBreakAttributes7250Test extends TestCase
                     ['type' => 'text', 'value' => 'b'],
                 ],
             ],
-        ], self::children($result));
+        ]), Corpus::sorted(self::children($result)));
         self::assertSame("a\\\nb\n", $result->source);
         self::assertSame([['field-unspellable', 'warning', 'render-loss', '/children/0/children/1/attrs']], array_map(
             static fn (Diagnostic $d): array => [$d->code, $d->severity->value, $d->channel->value, (string)$d->path],
@@ -155,7 +157,7 @@ final class HtmlBreakAttributes7250Test extends TestCase
      */
     private static function children(ImportResult $result): array
     {
-        $document = $result->treeArray();
+        $document = ImportTree::array($result);
         self::assertIsArray($document);
 
         return $document['children'];

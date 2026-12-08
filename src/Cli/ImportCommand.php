@@ -263,13 +263,13 @@ final class ImportCommand
         $err,
     ): int {
         $losses = HtmlImporter::sourceRefusals($result->diagnostics);
-        if (($options['strictLosses'] ?? false) && $result->hasUnallowedLoss) {
+        if (($options['strictLosses'] ?? false) && HtmlImporter::lossFlags($result)->unallowed) {
             self::fail($err, 'render-loss', $display . ': import reported a loss', 1);
             self::writeDiagnostics($result, $display, $input, $err);
 
             return max(1, self::writeReport($result, $display, $input, $report, $err));
         }
-        if ($losses !== [] || HtmlImporter::refusesSource($result)) {
+        if ($losses !== [] || HtmlImporter::lossFlags($result)->refusesSource) {
             $named = array_map(static fn (Diagnostic $d): string => $d->code . ' at ' . ($d->path ?: '/'), $losses);
             $reason = $named === [] ? 'a writer-refused loss was suppressed' : implode(', ', $named);
             self::fail($err, 'writer-refused', $display . ': ' . $reason, 1);

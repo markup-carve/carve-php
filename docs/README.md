@@ -140,7 +140,7 @@ use MarkupCarve\Carve\Carve;
 $stored = '{"type":"document","astVersion":"2.0","extensions":[{"name":"carve.identity","version":"1",'
     . '"required":false,"slots":[]}],"children":[{"type":"paragraph","data":{"carve.identity":{"id":"p-17"}},'
     . '"children":[{"type":"text","value":"First."}]}]}';
-$tree = Carve::decodeTree(json_encode(Carve::migrateTree($stored)->document));
+$tree = Carve::migrateTree($stored)->tree;
 assert($tree->children[0]->id === 'p-17');
 ```
 
@@ -203,7 +203,7 @@ $resolver = new class implements IncludeResolver {
 };
 $options = new Options(includes: new Includes($resolver));
 assert(Carve::render('{{ intro.crv }}', $options) === '<p>Included <strong>text</strong>.</p>');
-assert(Carve::includeDependencies('{{ intro.crv }}', $options)[0]['file'] === 'db:intro.crv');
+assert(Carve::includeDependencies('{{ intro.crv }}', $options)[0]->file === 'db:intro.crv');
 ```
 
 ## Exports: Markdown, plain text and ANSI

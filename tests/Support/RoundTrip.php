@@ -80,7 +80,7 @@ final class RoundTrip
     {
         $parsed = json_decode(Engine::toJson($source, Opts::of(Corpus::parseOptions($options))), true, 4096, JSON_THROW_ON_ERROR);
         $html = Carve::render($source, ...Opts::render(['roundtrip' => true] + $options));
-        $imported = HtmlImporter::import($html, ['rawHtml' => true])->treeArray();
+        $imported = ImportTree::array(HtmlImporter::import($html, ['rawHtml' => true]));
         $trip = new self();
         $trip->rawHtml = ($options['rawHtml'] ?? false) === true;
         $excluded = self::byOptions($options) ?? $trip->excluded($parsed, $html);

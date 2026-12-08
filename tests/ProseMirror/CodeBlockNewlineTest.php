@@ -30,10 +30,10 @@ final class CodeBlockNewlineTest extends TestCase
     {
         $content = $text === '' ? [] : [['type' => 'text', 'text' => $text]];
         $doc = ['type' => 'doc', 'content' => [['type' => 'codeBlock', 'content' => $content]]];
-        $tree = (new ProseMirrorToCarve())->toTree($doc);
+        $tree = (new ProseMirrorToCarve())->savedTree($doc)['tree'];
 
         $this->assertSame($expected, $tree['children'][0]['value']);
-        $back = (new ProseMirrorToCarve())->toTree((new ProseMirrorRenderer())->render(Opts::document($tree)));
+        $back = (new ProseMirrorToCarve())->savedTree((new ProseMirrorRenderer())->render(Opts::document($tree)))['tree'];
         $this->assertSame($expected, $back['children'][0]['value']);
     }
 
@@ -43,7 +43,7 @@ final class CodeBlockNewlineTest extends TestCase
         $renderer = new ProseMirrorRenderer();
         foreach (["```\nx\n```\n", "```\nx\n\n```\n", "```\n```\n"] as $source) {
             $tree = Carve::parse($source);
-            $back = $bridge->toTree($renderer->render(Opts::document($tree)));
+            $back = $bridge->savedTree($renderer->render(Opts::document($tree)))['tree'];
             $this->assertTrue(TreeEquality::equal(
                 json_decode(Carve::encodeTree($tree), true),
                 json_decode((string)json_encode($back), true),
@@ -61,7 +61,7 @@ final class CodeBlockNewlineTest extends TestCase
                 ['type' => 'code_block', 'value' => 'x'],
             ],
         ];
-        $back = (new ProseMirrorToCarve())->toTree((new ProseMirrorRenderer())->render(Opts::document($tree)));
+        $back = (new ProseMirrorToCarve())->savedTree((new ProseMirrorRenderer())->render(Opts::document($tree)))['tree'];
         $this->assertSame('x', $back['children'][0]['value']);
     }
 
@@ -80,7 +80,7 @@ final class CodeBlockNewlineTest extends TestCase
                         ['type' => 'code_block', 'value' => $value],
                     ],
                 ];
-                $back = $bridge->toTree($renderer->render(Opts::document($tree)));
+                $back = $bridge->savedTree($renderer->render(Opts::document($tree)))['tree'];
                 $this->assertSame($value, $back['children'][0]['value'], "$length bytes, $newlines newlines");
             }
         }

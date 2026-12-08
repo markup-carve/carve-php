@@ -69,8 +69,9 @@ assert($written->source === "== Title\n\n*bold*\n" && $written->diagnostics === 
 `convertWithDiagnostics()` takes the same input and options and returns a `WriteResult` with the nearest source and
 writer diagnostics instead of throwing on a writer loss. Its `source` and `diagnostics` fields are shown above.
 
-`toTree()` returns the tree as decoded AST JSON, and
-`toTreeWithOrigins()` also says, for each top-level block, which loaded block it came from (`null` for a block the
+`toTree()` returns the tree as a `Document`. It throws `TreeError` when a host `mapping` gives a tree the reader
+refuses; `convert()` still writes such a tree with what it cannot spell reported. `toTreeWithOrigins()` returns a
+`ProseMirrorTree` that also says, for each top-level block, which loaded block it came from (`null` for a block the
 editor added), and gives the `pointers` of [Editor positions for findings](#editor-positions-for-findings).
 
 ## Application nodes
@@ -199,7 +200,7 @@ assert($bridge->pointerFor($finding->path) === '/content/1');
 
 A tree node with no ProseMirror node of its own (a span mark cell, a table section, the content of a `carveBlock`)
 gets the pointer of its nearest ancestor that has one. An inline container made from a mark points at that mark on
-the first text it covers (`/content/0/content/3/marks/0`). `toTreeWithOrigins()['pointers']` has the whole map, tree
+the first text it covers (`/content/0/content/3/marks/0`). `toTreeWithOrigins()->pointers` has the whole map, tree
 path => pointer; the kit returns the same map from `proseMirrorToTreeWithOrigins()` and resolves a path with
 `proseMirrorPointer(pointers, path)`.
 
@@ -242,8 +243,7 @@ assert($bridge->ignoredAttributes() === [
 ]);
 ```
 
-The decoded tree of `toTree()` goes to `Carve::render()` and to the Markdown, plain text and ANSI exporters as it
-is, with no `Carve::decodeTree()` in between.
+The `Document` of `toTree()` goes to `Carve::render()` and to the Markdown, plain text and ANSI exporters as it is.
 
 ## Destinations the editor would resolve
 

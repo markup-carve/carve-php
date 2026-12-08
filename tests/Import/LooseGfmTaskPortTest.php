@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -18,7 +19,7 @@ final class LooseGfmTaskPortTest extends TestCase
         $result = Carve::importDocument("* [ ] foo\n\n* [ ] bar\n", ...Opts::import(['from' => 'gfm']));
 
         self::assertSame("- [ ] foo\n\n- [ ] bar\n", $result->source);
-        self::assertSame(' ', $result->treeArray()['children'][0]['children'][0]['task']['mark']);
-        self::assertSame(' ', $result->treeArray()['children'][0]['children'][1]['task']['mark']);
+        self::assertSame(' ', ImportTree::array($result)['children'][0]['children'][0]['task']['mark']);
+        self::assertSame(' ', ImportTree::array($result)['children'][0]['children'][1]['task']['mark']);
     }
 }

@@ -329,17 +329,20 @@ final class Carve
 
     /**
      * C2-N-083: the includes of a tree in tree order. Source is parsed first with `$options`, which then needs `includes`
-     * for any include to be read.
+     * for any include to be read. With `$ranges`, each dependency whose node has a position carries the directive's
+     * byte range; source is then parsed with positions.
      *
-     * @return array<array{path: string, from: string|null, file: string|null, read: bool}>
+     * @return array<\MarkupCarve\Carve\Include\IncludeDependency>
      */
-    public static function includeDependencies(Document|string $input, ?TypedOptions $options = null): array
+    public static function includeDependencies(Document|string $input, ?TypedOptions $options = null, bool $ranges = false): array
     {
         $opts = $options === null
             ? self::$defaultParseOptions ??= (new OptionsConverter(TypedOptions::defaults()))->toInternalFor(['parse', 'resolve'])
             : (new OptionsConverter($options))->toInternalFor(['parse', 'resolve']);
 
-        return (new TypedDependencies())->of(is_string($input) ? self::parse($input, $options, false) : $input, $opts->includeFile);
+        $tree = is_string($input) ? self::parse($input, $options, $ranges) : $input;
+
+        return (new TypedDependencies())->of($tree, $opts->includeFile, $ranges);
     }
 
     /**
@@ -613,8 +616,7 @@ final class Carve
     }
 
     /**
-     * C2-A-176 to C2-A-180, C2-A-229, C2-A-230: migrate a stored 1.x, draft or 2.x tree, given as JSON; pass
-     * `json_encode($result->document)` to `decodeTree()`.
+     * C2-A-176 to C2-A-180, C2-A-229, C2-A-230: migrate a stored 1.x, draft or 2.x tree, given as JSON.
      *
      * @param string $json
      * @param string|null $source The original source, for the source-layout record.
