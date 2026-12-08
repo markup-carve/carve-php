@@ -10,7 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Djot list ownership as djot.js 0.3.2 reads it (carve-php#6866, #6877, carve#7816) and GFM comment runs in list items
+ * Djot list ownership as djot.js 0.3.2 reads it (carve-php#6866, #6877, carve#7816, carve#7836) and GFM comment runs in list items
  * (carve-js#6397, carve#7822).
  */
 final class ListOwnership6866Test extends TestCase
@@ -38,6 +38,9 @@ final class ListOwnership6866Test extends TestCase
                 "- li\n- - n\n\n\n\n  - y\n",
             ],
             'tab-indented first item takes a line at two spaces' => ["\t- li\n- * n\n  * o\n", "- li\n- - n\n  - o\n"],
+            'carve#7836 tab counts one column' => [" - li\n- n\n\n\tx\n", "- li\n- n\n\nx\n"],
+            'carve#7836 space at the first column' => [" - li\n- n\n\n x\n", "- li\n- n\n\nx\n"],
+            'carve#7836 tab after a space stays in the item' => [" - li\n- n\n\n \tx\n", "- li\n\n- n\n\n  x\n"],
             'carve-php#6877' => ["1. - x\n\n   1. li\n  - n\n", ". - x\n\n  . li\n\n  - n\n"],
             'carve-php#6877 quote' => ["1. - x\n\n   1. li\n  > q\n", ". - x\n\n  . li\n\n  > q\n"],
             'carve-php#6877 wide marker' => ["10. - x\n\n    1. li\n  - n\n", "{start=10}\n. - x\n\n  . li\n\n  - n\n"],
