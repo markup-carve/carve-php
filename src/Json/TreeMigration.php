@@ -391,10 +391,17 @@ final class TreeMigration
         }
     }
 
+    private function refusedJson(JsonException $e): CarveTreeError
+    {
+        $reason = $e->getCode() === JSON_ERROR_DEPTH ? TreeErrorReason::TooDeep : TreeErrorReason::JsonSyntax;
+
+        return new CarveTreeError('', $reason, $e->getMessage(), $e);
+    }
+
     /**
      * @param array<string, mixed>|string $input
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      *
      * @return array{0: array<string, mixed>, 1: bool, 2: array<string, mixed>, 3: bool} The last member says whether
      *   the document is a tree of this contract (C2-A-230), once a 2.x tree went through C2-A-229.
@@ -405,24 +412,24 @@ final class TreeMigration
             try {
                 $decoded = json_decode($input, false, 4096, JSON_THROW_ON_ERROR);
                 $input = $decoded instanceof stdClass ? $this->decodedObject($decoded) : $decoded;
-            } catch (JsonException) {
-                throw new TreeError('schema', '');
+            } catch (JsonException $e) {
+                throw $this->refusedJson($e);
             }
         }
         if (!is_array($input)) {
-            throw new TreeError('schema', '');
+            throw new CarveTreeError('', TreeErrorReason::NotATree, 'not a tree');
         }
         $envelope = !isset($input['type']);
         $old = $envelope ? ($input['document'] ?? null) : $input;
         if (!is_array($old) || ($old['type'] ?? null) !== 'document') {
-            throw new TreeError('schema', $envelope ? '/document' : '');
+            throw new CarveTreeError($envelope ? '/document' : '', TreeErrorReason::NotATree, 'the root is no document');
         }
         $version = $old['astVersion'] ?? $input['astVersion'] ?? null;
         $known = in_array($version, ['0.2', '1.0', '1.1', '1.2'], true)
             || (is_string($version) && preg_match('/^2\.(0|[1-9][0-9]*)$/D', $version) === 1)
             || AstVersion::isCurrent(is_string($version) ? $version : null);
         if ($version !== null && !$known) {
-            throw new TreeError('version', $envelope ? '/document/astVersion' : '/astVersion');
+            throw new CarveTreeError($envelope ? '/document/astVersion' : '/astVersion', TreeErrorReason::UnsupportedVersion, 'version');
         }
         [$old, $original, $current] = $this->contract($this->jsonObject($old), $this->jsonObject($input), $envelope);
 

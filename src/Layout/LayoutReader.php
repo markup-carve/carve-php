@@ -23,7 +23,7 @@ final class LayoutReader
      * @param \MarkupCarve\Carve\Layout\DeclaredSlots|null $slots The slots declared in the tree the record belongs to;
      *   with them the slots of an extension node are ordered by its declaration (C2-X-020).
      *
-     * @throws \MarkupCarve\Carve\Layout\LayoutError
+     * @throws \MarkupCarve\Carve\Layout\CarveLayoutError
      *
      * @return array<mixed>
      */
@@ -32,11 +32,14 @@ final class LayoutReader
         try {
             $value = json_decode($json, false, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
-            throw new LayoutError('not-json', '');
+            throw new CarveLayoutError('', LayoutErrorReason::InvalidRecord, 'not-json');
+        }
+        if ($value instanceof stdClass && isset($value->version) && $value->version !== Layout::VERSION) {
+            throw new CarveLayoutError('/version', LayoutErrorReason::UnsupportedVersion, 'unsupported layout version');
         }
         $validator = new SchemaValidator(self::schema());
         if (!$value instanceof stdClass || !$validator->valid($value, self::schema(), '')) {
-            throw new LayoutError('schema', '');
+            throw new CarveLayoutError('', LayoutErrorReason::InvalidRecord, 'schema');
         }
         $length = self::inputLength($value);
         $order = new SlotOrder($slots);
@@ -46,7 +49,11 @@ final class LayoutReader
             self::entry($entry, $at, $length);
             $path = (string)$entry->path;
             if ($previous !== null && !$order->after($path, $previous)) {
-                throw new LayoutError($path === $previous ? 'duplicate-path' : 'document-order', $at . '/path');
+                throw new CarveLayoutError(
+                    $at . '/path',
+                    LayoutErrorReason::EntryOrder,
+                    $path === $previous ? 'duplicate-path' : 'document-order',
+                );
             }
             $previous = $path;
         }
@@ -60,7 +67,7 @@ final class LayoutReader
             $path = dirname(__DIR__, 2) . '/spec/data/layout-schema.json';
             $schema = json_decode((string)file_get_contents($path), false, 512, JSON_THROW_ON_ERROR);
             if (!$schema instanceof stdClass) {
-                throw new LayoutError('schema', '');
+                throw new CarveLayoutError('', LayoutErrorReason::InvalidRecord, 'schema');
             }
             self::$schema = $schema;
         }
@@ -73,7 +80,7 @@ final class LayoutReader
      *
      * @param \stdClass $record
      *
-     * @throws \MarkupCarve\Carve\Layout\LayoutError
+     * @throws \MarkupCarve\Carve\Layout\CarveLayoutError
      *
      * @return int
      */
@@ -85,10 +92,10 @@ final class LayoutReader
         }
         $bytes = base64_decode($source, true);
         if ($bytes === false) {
-            throw new LayoutError('base64', '/source');
+            throw new CarveLayoutError('/source', LayoutErrorReason::InvalidEncoding, 'base64');
         }
         if (mb_check_encoding($bytes, 'UTF-8')) {
-            throw new LayoutError('base64-of-utf8', '/encoding');
+            throw new CarveLayoutError('/encoding', LayoutErrorReason::InvalidEncoding, 'base64-of-utf8');
         }
 
         return strlen($bytes);
@@ -99,33 +106,33 @@ final class LayoutReader
      * @param string $at
      * @param int $length
      *
-     * @throws \MarkupCarve\Carve\Layout\LayoutError
+     * @throws \MarkupCarve\Carve\Layout\CarveLayoutError
      */
     private static function entry(stdClass $entry, string $at, int $length): void
     {
         if ($entry->startByte > $entry->endByte) {
-            throw new LayoutError('range', $at . '/startByte');
+            throw new CarveLayoutError($at . '/startByte', LayoutErrorReason::InvalidRange, 'range');
         }
         if ($entry->endByte > $length) {
-            throw new LayoutError('range', $at . '/endByte');
+            throw new CarveLayoutError($at . '/endByte', LayoutErrorReason::InvalidRange, 'range');
         }
         // C2-L-027
         if (isset($entry->openerRaw) !== isset($entry->closerRaw)) {
-            throw new LayoutError('runs-pair', $at);
+            throw new CarveLayoutError($at, LayoutErrorReason::UnpairedRaw, 'runs-pair');
         }
         if (isset($entry->openerRaw) && $entry->openerRaw === '') {
-            throw new LayoutError('opener-empty', $at . '/openerRaw');
+            throw new CarveLayoutError($at . '/openerRaw', LayoutErrorReason::UnpairedRaw, 'opener-empty');
         }
         // C2-L-011: the nodes in a fallback have no entry.
         if (str_contains($entry->path . '/', '/fallback/')) {
-            throw new LayoutError('fallback-entry', $at . '/path');
+            throw new CarveLayoutError($at . '/path', LayoutErrorReason::InvalidRecord, 'fallback-entry');
         }
         // C2-L-020, C2-L-048: sorted by line, those of one line by row, those of one row by col.
         $last = [0, -1, -1];
         foreach ($entry->wraps ?? [] as $k => $wrap) {
             $key = [$wrap->line, $wrap->row ?? 0, $wrap->col ?? 0];
             if ($key < $last) {
-                throw new LayoutError('wraps-order', $at . '/wraps/' . $k);
+                throw new CarveLayoutError($at . '/wraps/' . $k, LayoutErrorReason::InvalidWraps, 'wraps-order');
             }
             $last = $key;
         }

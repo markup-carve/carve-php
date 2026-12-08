@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\HtmlImporter;
-use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Import\ImportLimitError;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Import\ImportLimitOption;
 use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
@@ -24,8 +25,7 @@ final class HtmlImportNodeBudgetTest extends TestCase
             Carve::importDocument('<p>x</p>', ...Opts::import(['from' => 'html', 'maxNodes' => 1]));
             self::fail('A budget below the parsed node count must refuse the import');
         } catch (ImportLimitError $error) {
-            self::assertSame('nodes', $error->limit);
-            self::assertInstanceOf(ImportInputError::class, $error);
+            self::assertSame([ImportFormat::Html, ImportLimitOption::MaxNodes, 1], [$error->from, $error->option, $error->limit]);
         }
         self::assertSame("x\n", HtmlImporter::import('<p>x</p>', ['maxNodes' => 2])->source);
         self::assertSame("x\n", Carve::importDocument('<p>x</p>', ...Opts::import(['from' => 'html', 'maxNodes' => 3]))->source);
@@ -78,10 +78,10 @@ final class HtmlImportNodeBudgetTest extends TestCase
             try {
                 Carve::importDocument('<p>x</p>', Opts::of(['maxNodes' => $value]));
                 self::fail('Invalid maxNodes option accepted');
-            } catch (OptionError) {
+            } catch (CarveOptionError) {
             }
         }
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         Carve::importDocument('x', ...Opts::import(['from' => 'gfm', 'maxNodes' => 1]));
     }
 }

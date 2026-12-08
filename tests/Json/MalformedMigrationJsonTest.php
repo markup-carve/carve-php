@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Json;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -17,9 +18,9 @@ final class MalformedMigrationJsonTest extends TestCase
             try {
                 Carve::migrateTree(Opts::json($input));
                 self::fail('Expected a tree error for ' . $input);
-            } catch (TreeError $error) {
-                self::assertSame('schema', $error->reason);
-                self::assertSame('', $error->pointer);
+            } catch (CarveTreeError $error) {
+                self::assertSame(TreeErrorReason::JsonSyntax, $error->reason);
+                self::assertSame('', $error->path);
             }
         }
     }

@@ -45,7 +45,7 @@ use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\UrlPolicy as TypedUrlPolicy;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\UrlPolicy;
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Node as EngineNode;
@@ -338,7 +338,7 @@ final class ProseMirrorRenderer
         foreach (Kit::nodes($children) as $child) {
             try {
                 $out[] = TypedTree::fromEncoded($child);
-            } catch (TreeError) {
+            } catch (CarveTreeError) {
                 continue;
             }
         }

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -25,7 +26,6 @@ use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Import\ImportLimitError;
 use MarkupCarve\Carve\LintResult;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -85,18 +85,18 @@ final class TypedOptionsStageBTest extends TestCase
         try {
             (new OptionsConverter($htmlImport))->toInternal();
             self::fail('a HTML-only budget must not be discarded');
-        } catch (OptionError $error) {
+        } catch (CarveOptionError $error) {
             self::assertSame('option maxNodes: HTML only', $error->getMessage());
         }
     }
 
     public function testInvalidCountPreservesTheCurrentRefusalPath(): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         $this->expectExceptionMessage('option headingShift: above its maximum 5');
         try {
             new Options(headingShift: 6);
-        } catch (OptionError $error) {
+        } catch (CarveOptionError $error) {
             self::assertSame('/headingShift', $error->path);
 
             throw $error;
@@ -122,7 +122,7 @@ final class TypedOptionsStageBTest extends TestCase
             try {
                 $make();
                 self::fail('expected an option refusal');
-            } catch (OptionError $error) {
+            } catch (CarveOptionError $error) {
                 self::assertContains($error->path, ['/includes', '/urlPolicy', '/social']);
             }
         }
@@ -158,13 +158,13 @@ final class TypedOptionsStageBTest extends TestCase
         try {
             new Renderers(['carve.tabs' => new StandardRenderer(mode: 'invalid')]);
             self::fail('expected an invalid renderer refusal');
-        } catch (OptionError $error) {
+        } catch (CarveOptionError $error) {
             self::assertSame('/renderers', $error->path);
         }
         try {
             new PhpImport(from: ImportFormat::Djot, math: true);
             self::fail('expected a Markdown-only refusal');
-        } catch (OptionError $error) {
+        } catch (CarveOptionError $error) {
             self::assertSame('option math: Markdown or GFM only', $error->getMessage());
         }
     }

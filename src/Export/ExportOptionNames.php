@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export;
 
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\OptionErrorReason;
 
 /**
  * Refuses an option the export of a target does not read; `useColors` of the ANSI export is checked by its caller.
@@ -24,19 +25,19 @@ final class ExportOptionNames
      * @param string $target
      * @param array<int, string> $names
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     public function check(string $target, array $names): void
     {
         foreach ($names as $name) {
             // C2-H-209: the Markdown export reads `headingShift`; the plain-text and ANSI exports refuse it.
             if ($name === 'headingShift' && $target !== 'markdown') {
-                throw new OptionError('option headingShift: not read by the ' . $target . ' export', path: '/headingShift');
+                throw new CarveOptionError('headingShift', 'not read by the ' . $target . ' export', OptionErrorReason::UnreadOption);
             }
             // C2-H-126: the Markdown export reads `social`; the plain-text and ANSI exports refuse it as unknown.
             $own = $target === 'markdown' ? ['headingShift', 'social'] : ['headingShift'];
             if (!in_array($name, [...self::OPTIONS, ...$own], true)) {
-                throw new OptionError('unknown option ' . $name);
+                throw new CarveOptionError($name, 'unknown option', OptionErrorReason::UnknownOption);
             }
         }
     }

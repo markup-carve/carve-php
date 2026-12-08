@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -39,7 +39,7 @@ final class ImportMathOptIn7026Test extends TestCase
             try {
                 Carve::importDocument('text', ...Opts::import($options));
                 self::fail('Expected an invalid math option to be refused');
-            } catch (OptionError $error) {
+            } catch (CarveOptionError $error) {
                 self::assertStringContainsString('option math:', $error->getMessage());
             }
         }

@@ -227,7 +227,7 @@ $document = Carve::decodeTree($json, new Options()); // a readonly Document
 | `Options::from($array)` | removed; build `Options` directly. `Options::defaults()` gives the defaults |
 | a changed copy of an array | `$options->withProfile(...)`, `withHeadingShift(...)`, `withRawHtml(...)` |
 
-An unknown or malformed value still throws `OptionError`, now when the `Options` object is built. Its message and its
+An unknown or malformed value still throws `CarveOptionError`, now when the `Options` object is built. Its message and its
 `path` are the same as before.
 
 ## Every public change
@@ -290,7 +290,7 @@ Beyond the calls of C2-T-005, `Carve` keeps `SPEC_VERSION`, `NODE_TYPES`, `versi
 `includeRegion()`, `plainText()`, `tableGrid()`, `safeCodeFence()`, `writers()`, `writeTo()`,
 `validateLayout()`, `createEditorSession()`, `renderWithDocumentTransforms()` and `tryRenderHtmlStreaming()`, which
 carve-js and carve-rs offer too. `lint()` keeps one call for source and a `PreparedLint` handle, as the specification
-lists it; options passed with a handle throw `OptionError` because they belong to `prepareLint()`.
+lists it; options passed with a handle throw `CarveOptionError` because they belong to `prepareLint()`.
 
 ### `CarveEngine`
 
@@ -315,7 +315,7 @@ It offers every call of `Carve` that takes options, without the options argument
 `formatSourcePatch()`, `assessTablePreservation()` and `renderWithTablePreservation()`. The tree calls read only the
 engine's `extensions`, and `formatSourcePatch()` only `alignTables`, `normalize` and `extensions`. The other calls
 refuse an option they do not read, as on `Carve`, so keep one engine per kind of call: `profile` is a render option
-and `parse()` throws `OptionError` for it.
+and `parse()` throws `CarveOptionError` for it.
 
 ### Results and errors
 
@@ -330,7 +330,6 @@ and `parse()` throws `OptionError` for it.
 - `SourceSnapshot` takes the `Layout` of `parseWithLayout()` as it is, not its `toArray()`.
 - `includeDependencies()` returns `IncludeDependency` records (`path`, `from`, `file`, `read`); with
   `ranges: true`, each one whose node has a position carries the directive's byte range in `range`.
-- `PatchError` names the failing tree path in `$path`; 0.2.0 called it `$pointer`.
 - `Diagnostic` carries its position as `?ByteRange $range` (`startOffset`, `endOffset`) instead of the ints
   `$startOffset` and `$endOffset` with `-1` for no range: read `$d->range?->startOffset` and test
   `$d->range === null` where 0.2.0 tested `$d->startOffset < 0`. An `IncludeSite` carries `?ByteRange $range` too.
@@ -347,6 +346,45 @@ and `parse()` throws `OptionError` for it.
   in `Channel::RenderLoss`.
 - `SourcePatchDiagnostic` stays a separate type with `startByte` and `endByte`: a source patch reports in the
   shape of C2-T-066, not in the diagnostics record.
+
+### Errors
+
+The errors follow the spec error table (`data/errors.json`, C2-T-006, C2-T-080): the spec names, the fields of
+each row and a backed enum of reason codes. The prose that 0.2.0 kept in `reason` is now only in the message, and
+the message is engine text, so match on the class and the fields.
+
+| 0.2.0 | Typed API |
+|---|---|
+| `InputError` | `CarveInputError` with `profile` (`RenderProfile`) and `limit` (the profile's byte limit) |
+| `OptionError`, nullable `path` | `CarveOptionError` with `option` (the catalog name), `path` (always set) and `reason` (`OptionErrorReason`: `invalid-value`, `unknown-option`, `unread-option`, `unsupported-option`) |
+| `RenderError` | `CarveRenderError`, `diagnostics` unchanged |
+| `Json\TreeError`, `reason` prose, `pointer` | `Json\CarveTreeError` with `path` and `reason` (`Json\TreeErrorReason`, 14 codes) |
+| `Json\PatchError`, `reason` prose | `Json\CarvePatchError` with `path` and `reason` (`Json\PatchErrorReason`) |
+| `Layout\LayoutError`, `reason` prose, `pointer` | `Layout\CarveLayoutError` with `path` and `reason` (`Layout\LayoutErrorReason`) |
+| `Merge\MergeError` | `Merge\CarveMergeError` with `reason` (`Merge\MergeErrorReason::InconsistentState`) |
+| `SourcePatch\SourcePatchError`, `reason` prose | `SourcePatch\CarveSourcePatchError` with `path` and `reason` (`SourcePatch\SourcePatchErrorReason`) |
+| `Import\ImportInputError` | adds `from` (`ImportFormat`) and `reason` (`Import\ImportInputReason`); the class is final |
+| `Import\ImportLimitError extends ImportInputError`, `limit` `'nodes'` or `'depth'` | `Import\ImportLimitError` on its own: `from`, `option` (`Import\ImportLimitOption::MaxNodes` or `MaxDepth`) and `limit`, the integer budget. Catch both import errors where 0.2.0 caught `ImportInputError` |
+| `Import\Bbcode\BbcodeInputTooLargeError` | `ImportInputError` with `from` `ImportFormat::Bbcode` and `reason` `ImportInputReason::InputTooLong` |
+
+```php
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Json\TreeErrorReason;
+
+try {
+    Carve::decodeTree($json);
+} catch (CarveTreeError $e) {
+    $retry = match ($e->reason) {
+        TreeErrorReason::UnsupportedVersion => true,
+        default => false,
+    };
+}
+```
+
+`SourcePatchReader::read()` and `ReversibleTreePatchReader::fromJson()` throw the patch error with its `path` and
+`reason`. A direction that arrives as text goes through `ReversibleTreePatchReader::direction()`, which throws
+`CarveOptionError` for `direction`.
 
 ### Exporters and output writers
 

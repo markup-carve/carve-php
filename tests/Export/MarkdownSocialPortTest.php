@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Export;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -77,15 +77,15 @@ final class MarkdownSocialPortTest extends TestCase
     {
         try {
             self::markdown('@a', ['social' => ['mentionUrl' => 1]]);
-            self::fail('no OptionError');
-        } catch (OptionError $error) {
+            self::fail('no CarveOptionError');
+        } catch (CarveOptionError $error) {
             self::assertStringContainsString('social', $error->getMessage());
         }
         foreach ([new PlainTextExporter(), new AnsiExporter()] as $exporter) {
             try {
                 $exporter->export(Carve::parse('@a'), Opts::of(['social' => self::TEMPLATES]));
-                self::fail('no OptionError');
-            } catch (OptionError $error) {
+                self::fail('no CarveOptionError');
+            } catch (CarveOptionError $error) {
                 self::assertStringContainsString('unknown option', $error->getMessage());
             }
         }

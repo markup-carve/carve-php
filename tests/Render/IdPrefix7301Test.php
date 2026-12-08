@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Render;
 
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\CodeGroup;
 use MarkupCarve\Carve\Extension\TabsMode;
 use MarkupCarve\Carve\Html\IdPrefix;
-use MarkupCarve\Carve\OptionError;
 use PHPUnit\Framework\TestCase;
 
 final class IdPrefix7301Test extends TestCase
@@ -48,7 +48,7 @@ final class IdPrefix7301Test extends TestCase
 
     public function testInvalidPrefixIsRejected(): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         Engine::render('Hello', ['idPrefix' => 'bad prefix']);
     }
 

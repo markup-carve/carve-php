@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Json;
 
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeDecoder;
-use MarkupCarve\Carve\Json\TreeError;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -44,7 +44,7 @@ final class DecodedTreeMemoryTest extends TestCase
         $node = TreeDecoder::json((string)json_encode($tree));
         $this->assertNotNull($node);
 
-        $this->expectException(TreeError::class);
+        $this->expectException(CarveTreeError::class);
         $this->expectExceptionMessage('/children/1/pos/startLine');
         Engine::render($node);
     }

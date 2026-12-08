@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Generated\Option;
 
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Options as LegacyOptions;
 
 /**
@@ -20,7 +20,7 @@ final readonly class UrlPolicy
     public function __construct(public ?array $allow = null, public ?array $deny = null)
     {
         if ($allow !== null && $deny !== null) {
-            throw new OptionError('option urlPolicy: both a deny list and an allow list', path: '/urlPolicy');
+            throw new CarveOptionError('urlPolicy', 'both a deny list and an allow list');
         }
         LegacyOptions::from(['urlPolicy' => $this->toArray()]);
     }

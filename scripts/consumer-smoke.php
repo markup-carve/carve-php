@@ -17,7 +17,7 @@ use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Include\FileResolver;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Output\OutputWriter;
 
 require __DIR__ . '/vendor/autoload.php';
@@ -104,5 +104,5 @@ try {
     Carve::render('a', new Options(headingShift: -1));
     check(false, 'option error');
 } catch (CarveException $e) {
-    check($e instanceof OptionError, 'option error');
+    check($e instanceof CarveOptionError, 'option error');
 }

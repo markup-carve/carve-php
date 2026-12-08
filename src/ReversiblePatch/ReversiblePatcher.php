@@ -6,7 +6,8 @@ namespace MarkupCarve\Carve\ReversiblePatch;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Json\PatchError;
+use MarkupCarve\Carve\Json\CarvePatchError;
+use MarkupCarve\Carve\Json\PatchErrorReason;
 use MarkupCarve\Carve\Json\TreePatch;
 
 /**
@@ -54,8 +55,8 @@ final class ReversiblePatcher
         }
         try {
             $result = TreePatch::apply($json, $patch->operations($direction), null, $this->read);
-        } catch (PatchError $e) {
-            $prefix = str_starts_with($e->reason, 'the result is no tree') ? '/result' : '/' . $direction->value;
+        } catch (CarvePatchError $e) {
+            $prefix = $e->reason === PatchErrorReason::ResultInvalid ? '/result' : '/' . $direction->value;
 
             throw new CarveReversiblePatchError($prefix . $e->path, ReversiblePatchReason::ReplayRefused);
         }

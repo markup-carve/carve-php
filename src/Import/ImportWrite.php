@@ -7,9 +7,11 @@ namespace MarkupCarve\Carve\Import;
 use JsonException;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\DecodedExpansions;
 use MarkupCarve\Carve\Json\TreeDepth;
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Writer\HeapPages;
@@ -27,6 +29,11 @@ use MarkupCarve\Carve\Writer\Writer;
  */
 final class ImportWrite
 {
+    /**
+     * @var string
+     */
+    private const TOO_DEEP = 'The input exceeds the nesting limits of a tree (C2-A-171)';
+
     /**
      * Heap the arrays leave free that is worth handing back before the tree is built.
      *
@@ -69,7 +76,7 @@ final class ImportWrite
      *
      * @param array<string, DecodedValue> $document
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError ! An engine defect.
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError ! An engine defect.
      */
     public function write(array &$document): void
     {
@@ -116,7 +123,7 @@ final class ImportWrite
     {
         $json = json_encode($document, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE, 100000);
         if ($json === false) {
-            throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
+            throw new ImportInputError(ImportFormat::Html, ImportInputReason::TooDeep, self::TOO_DEEP);
         }
 
         return $json;
@@ -124,13 +131,13 @@ final class ImportWrite
 
     /**
      * @throws \MarkupCarve\Carve\Import\ImportInputError
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     public function readJson(string $json): Document
     {
         try {
             return TreeReader::document($json);
-        } catch (TreeError $e) {
+        } catch (CarveTreeError $e) {
             throw $this->refusal($e);
         }
     }
@@ -139,13 +146,13 @@ final class ImportWrite
      * Every check of `readJson()` without the tree.
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private function check(string $json): void
     {
         try {
             TreeReader::check($json);
-        } catch (TreeError $e) {
+        } catch (CarveTreeError $e) {
             throw $this->refusal($e);
         }
     }
@@ -153,10 +160,10 @@ final class ImportWrite
     /**
      * A refused tree deeper than the reader takes is the input's (C2-A-171); any other refusal is an engine defect.
      */
-    private function refusal(TreeError $e): ImportInputError|TreeError
+    private function refusal(CarveTreeError $e): ImportInputError|CarveTreeError
     {
-        if ($e->reason === 'depth' || ($e->pointer === '' && $e->getPrevious() instanceof JsonException)) {
-            return new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
+        if ($e->reason === TreeErrorReason::TooDeep || ($e->path === '' && $e->getPrevious() instanceof JsonException)) {
+            return new ImportInputError(ImportFormat::Html, ImportInputReason::TooDeep, self::TOO_DEEP);
         }
 
         return $e;

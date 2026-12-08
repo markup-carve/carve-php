@@ -73,13 +73,13 @@ final class TreeChanges
      * @param \MarkupCarve\Carve\Generated\Options|null $options
      * @param array<string> $allowed
      *
-     * @throws \MarkupCarve\Carve\OptionError An option outside `$allowed`.
+     * @throws \MarkupCarve\Carve\CarveOptionError An option outside `$allowed`.
      */
     public function only(?TypedOptions $options, array $allowed): TypedOptions
     {
         foreach (array_keys((new OptionsConverter($options))->toSelectedArray()) as $name) {
             if (!in_array($name, $allowed, true)) {
-                throw new OptionError('unknown option ' . $name);
+                throw new CarveOptionError($name, 'unknown option', OptionErrorReason::UnknownOption);
             }
         }
 

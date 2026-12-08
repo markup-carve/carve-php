@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Preservation;
 
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
-use MarkupCarve\Carve\OptionError;
 
 /**
  * The switches of a table preservation run that are no render option (C2-T-074, C2-T-075).
@@ -18,7 +18,7 @@ final readonly class TablePreservationOptions
      * @param bool|null $useColors The ANSI target only: false keeps the layout without SGR sequences.
      * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $render The HTML target only: the PHP render switches.
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     public function __construct(
         public int $maxDiagnostics = 100,
@@ -27,7 +27,7 @@ final readonly class TablePreservationOptions
         public ?PhpRender $render = null,
     ) {
         if ($maxDiagnostics < 0) {
-            throw new OptionError('option maxDiagnostics: not a count', path: '/maxDiagnostics');
+            throw new CarveOptionError('maxDiagnostics', 'not a count');
         }
     }
 

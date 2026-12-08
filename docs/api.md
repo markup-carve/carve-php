@@ -2878,6 +2878,7 @@ Fields: `array $forward`, `array $inverse`, `string $beforeFingerprint`, `string
 
 Class. Reads a reversible tree patch back from its serialized form or from the members of `toArray()`.
 
+- `direction(string $direction): PatchDirection`: The direction a caller names as text, refused as the `direction` argument when it is neither (C2-T-071).
 - `fromJson(string $json): ReversibleTreePatch`: Reads a serialized patch, as `json_encode()` of a patch gives it.
 - `fromArray(array $data): ReversibleTreePatch`: Reads a patch held as an array with the members of `toArray()`, whose operations may be `PatchOperation` objects or decoded entries.
 
@@ -2926,17 +2927,29 @@ Fields: `string $name`, `string $value`.
 
 Interface. Implemented by every error a public call throws (C2-T-006, C2-T-040), so a host can catch them all at once.
 
-### `MarkupCarve\Carve\OptionError`
+### `MarkupCarve\Carve\CarveOptionError`
 
-Class. The one documented exception: an option name or value that options.json does not allow.
+Class. An option or argument a call refuses (C2-H-137, C2-T-005). `option` is the name `options.json` or the clause gives it, `path` is `/` and that name with the pointer into a nested value below it, `reason` one code of the row in `data/errors.json` (C2-T-080).
 
-Fields: `?string $path`.
+Fields: `string $path`, `string $option`, `OptionErrorReason $reason`.
 
-### `MarkupCarve\Carve\InputError`
+### `MarkupCarve\Carve\OptionErrorReason`
 
-Class.
+Enum. The reason codes of `CarveOptionError` in `data/errors.json` (C2-T-080); a later contract version may add a code.
 
-### `MarkupCarve\Carve\RenderError`
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\CarveInputError`
+
+Class. A source longer than the `max_length` of its profile, in UTF-8 bytes (C2-H-163).
+
+Fields: `RenderProfile $profile`, `int $limit`.
+
+### `MarkupCarve\Carve\CarveRenderError`
 
 Class.
 
@@ -2948,21 +2961,53 @@ Class. C2-W-134: a `format` or `write` call that returns only source and whose w
 
 Fields: `array $diagnostics`.
 
-### `MarkupCarve\Carve\Json\TreeError`
+### `MarkupCarve\Carve\Json\CarveTreeError`
 
-Class.
+Class. A tree or AST JSON value the reader refuses (C2-A-188, C2-T-006). `path` is an RFC 6901 pointer, empty for the whole value; `reason` is one code of the row in `data/errors.json` (C2-T-080). The detail goes to the message only.
 
-Fields: `string $reason`, `string $pointer`.
+Fields: `string $path`, `TreeErrorReason $reason`.
 
-### `MarkupCarve\Carve\Json\PatchError`
+### `MarkupCarve\Carve\Json\TreeErrorReason`
 
-Class. A patch that cannot be applied: `path` points into the patch or the resulting tree (C2-T-045).
+Enum. The reason codes of `CarveTreeError` in `data/errors.json` (C2-T-080); a later contract version may add a code.
 
-Fields: `string $path`, `string $reason`.
+Fields: `string $name`, `string $value`.
 
-### `MarkupCarve\Carve\Merge\MergeError`
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
 
-Class. `CarveMergeError`: a merge that cannot produce a result at all (C2-T-063).
+### `MarkupCarve\Carve\Json\CarvePatchError`
+
+Class. A JSON Patch that `applyPatch` refuses, applying nothing (C2-T-045). `path` is an RFC 6901 pointer, empty for the whole value; `reason` is one code of the row in `data/errors.json` (C2-T-080). The detail goes to the message only.
+
+Fields: `string $path`, `PatchErrorReason $reason`.
+
+### `MarkupCarve\Carve\Json\PatchErrorReason`
+
+Enum. The reason codes of `CarvePatchError` in `data/errors.json` (C2-T-080); a later contract version may add a code.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Merge\CarveMergeError`
+
+Class. A merge that cannot produce a result at all (C2-T-063); a structural conflict is a `Conflicted` result instead.
+
+Fields: `MergeErrorReason $reason`.
+
+### `MarkupCarve\Carve\Merge\MergeErrorReason`
+
+Enum. The reason codes of `CarveMergeError` in `data/errors.json` (C2-T-080); a later contract version may add a code.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
 
 ### `MarkupCarve\Carve\ReversiblePatch\CarveReversiblePatchError`
 
@@ -2970,11 +3015,21 @@ Class. A malformed, stale or failed reversible tree patch (C2-T-072); `path` is 
 
 Fields: `string $path`, `ReversiblePatchReason $reason`.
 
-### `MarkupCarve\Carve\SourcePatch\SourcePatchError`
+### `MarkupCarve\Carve\SourcePatch\CarveSourcePatchError`
 
-Class. `CarveSourcePatchError`: a patch that does not apply to the source, with the RFC 6901 pointer into the patch.
+Class. A source patch that `applySourcePatch` refuses, applying no edit (C2-T-068); `path` points into the patch. `path` is an RFC 6901 pointer, empty for the whole value; `reason` is one code of the row in `data/errors.json` (C2-T-080). The detail goes to the message only.
 
-Fields: `string $path`, `string $reason`.
+Fields: `string $path`, `SourcePatchErrorReason $reason`.
+
+### `MarkupCarve\Carve\SourcePatch\SourcePatchErrorReason`
+
+Enum. The reason codes of `CarveSourcePatchError` in `data/errors.json` (C2-T-080); a later contract version may add a code.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
 
 ### `MarkupCarve\Carve\Preservation\CarvePreservationError`
 
@@ -2982,25 +3037,53 @@ Class. C2-T-074: `strictPreservation` refused a report with findings; the report
 
 Fields: `TablePreservationReport $report`.
 
-### `MarkupCarve\Carve\Layout\LayoutError`
+### `MarkupCarve\Carve\Layout\CarveLayoutError`
 
-Class. A source-layout record a reader refuses (C2-L-008, C2-L-058); `pointer` names the field inside the record.
+Class. A source-layout sidecar the reader refuses (C2-L-058). `path` is an RFC 6901 pointer, empty for the whole value; `reason` is one code of the row in `data/errors.json` (C2-T-080). The detail goes to the message only.
 
-Fields: `string $reason`, `string $pointer`.
+Fields: `string $path`, `LayoutErrorReason $reason`.
+
+### `MarkupCarve\Carve\Layout\LayoutErrorReason`
+
+Enum. The reason codes of `CarveLayoutError` in `data/errors.json` (C2-T-080); a later contract version may add a code.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
 
 ### `MarkupCarve\Carve\Import\ImportInputError`
 
-Class. C2-M-006: an input the importer refuses; the command line reports it as `import-input-invalid`.
+Class. C2-M-006: an input the importer refuses; the command line reports it as `import-input-invalid`. `from` is the format of the import, `reason` one code of the row in `data/errors.json` (C2-T-080).
+
+Fields: `ImportFormat $from`, `ImportInputReason $reason`.
 
 ### `MarkupCarve\Carve\Import\ImportLimitError`
 
-Class. A caller's HTML node or depth budget was exceeded before an import result could be returned.
+Class. An import past the caller's budget (C2-M-114): `option` names the budget, `limit` its value (C2-T-080). The command line reports it as `import-input-invalid`.
 
-Fields: `string $limit`.
+Fields: `ImportFormat $from`, `ImportLimitOption $option`, `int $limit`.
 
-### `MarkupCarve\Carve\Import\Bbcode\BbcodeInputTooLargeError`
+### `MarkupCarve\Carve\Import\ImportInputReason`
 
-Class. C2-T-079: a BBCode input past the byte limit, refused before any tree is made.
+Enum. The reason codes of `ImportInputError` in `data/errors.json` (C2-T-080); a later contract version may add a code.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Import\ImportLimitOption`
+
+Enum. The import option whose budget an `ImportLimitError` names.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
 
 ### `MarkupCarve\Carve\Ast\EditorChangeError`
 
@@ -3047,7 +3130,7 @@ Class.
 
 ### `MarkupCarve\Carve\Output\OutputWriter`
 
-Interface. A writer of one output target. It reads a tree and the typed options; it validates its own options and throws `OptionError` for one it does not take.
+Interface. A writer of one output target. It reads a tree and the typed options; it validates its own options and throws `CarveOptionError` for one it does not take.
 
 - `target(): string`: The target name, unique in a registry: `html`, `carve`, `markdown`, `plain`, `ansi` or a host's own.
 - `write(Document $tree, ?Options $options = null): string`

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Render;
 
 use Closure;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\AnsiExporter;
@@ -16,7 +17,6 @@ use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\Navigation;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Test\Support\Corpus;
@@ -165,11 +165,11 @@ final class HeadingShiftTest extends TestCase
             try {
                 $exporter->export($tree, Opts::of(['headingShift' => 0]));
                 self::fail('refused');
-            } catch (OptionError $error) {
+            } catch (CarveOptionError $error) {
                 self::assertSame('/headingShift', $error->path);
             }
         }
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         (new MarkdownExporter())->export($tree, Opts::of(['headingShift' => 6]));
     }
 
@@ -256,7 +256,7 @@ final class HeadingShiftTest extends TestCase
         try {
             $call();
             self::fail('refused');
-        } catch (OptionError $error) {
+        } catch (CarveOptionError $error) {
             self::assertSame($expected['refusal']['path'], $error->path);
         }
     }

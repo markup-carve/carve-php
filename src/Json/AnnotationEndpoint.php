@@ -12,15 +12,15 @@ use JsonSerializable;
 final readonly class AnnotationEndpoint implements JsonSerializable
 {
     /**
-     * @throws \MarkupCarve\Carve\Json\TreeError With a path relative to the endpoint.
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError With a path relative to the endpoint.
      */
     public function __construct(public string $path, public int $offset)
     {
         if (!(new PatchEntryReader())->isPointer($path)) {
-            throw new TreeError('annotation-range-schema', '/path');
+            throw new CarveTreeError('/path', TreeErrorReason::InvalidAnnotations, 'annotation-range-schema');
         }
         if ($offset < 0) {
-            throw new TreeError('annotation-range-schema', '/offset');
+            throw new CarveTreeError('/offset', TreeErrorReason::InvalidAnnotations, 'annotation-range-schema');
         }
     }
 

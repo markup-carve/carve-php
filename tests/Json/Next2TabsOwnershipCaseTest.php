@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Json;
 
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeReader;
 use PHPUnit\Framework\TestCase;
 
@@ -22,8 +22,8 @@ final class Next2TabsOwnershipCaseTest extends TestCase
         try {
             TreeReader::read(json_encode($case['tree'], JSON_THROW_ON_ERROR));
             self::fail('CC-468 must be refused');
-        } catch (TreeError $error) {
-            self::assertSame('/children/0', $error->pointer);
+        } catch (CarveTreeError $error) {
+            self::assertSame('/children/0', $error->path);
         }
     }
 }

@@ -6,9 +6,9 @@ namespace MarkupCarve\Carve\Test\Parity;
 
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Cli\Command;
-use MarkupCarve\Carve\OptionError;
-use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -34,7 +34,7 @@ final class Candidate16Test extends TestCase
     {
         $source = isset($case['inputBytes']) ? (string)hex2bin(str_replace(' ', '', $case['inputBytes'])) : $case['input'];
         if (isset($case['expected']['refusal'])) {
-            $this->expectException(OptionError::class);
+            $this->expectException(CarveOptionError::class);
             $this->expectExceptionMessage('offset');
         }
         $position = Carve::positionOf($source, $case['offset']);
@@ -90,7 +90,7 @@ final class Candidate16Test extends TestCase
     {
         $options = ['allowLosses' => ['destination-denied'], 'strictLosses' => true];
         self::assertSame('<p><a href="">a</a></p>', Carve::render("[a](javascript:x)\n", ...Opts::render($options)));
-        $this->expectException(RenderError::class);
+        $this->expectException(CarveRenderError::class);
         Carve::render("[a](javascript:x)\n\n``` =latex\nb\n```\n", ...Opts::render($options));
     }
 
@@ -101,7 +101,7 @@ final class Candidate16Test extends TestCase
         $result = Carve::parseWithDiagnostics($source, Opts::of(['includes' => ['resolver' => $resolver, 'maxDiagnostics' => 1]]));
         self::assertSame(['include-not-found'], $result->codes());
         self::assertSame(2, $result->suppressedDiagnostics);
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         Carve::parse($source, Opts::of(['includes' => ['resolver' => $resolver, 'maxDiagnostics' => 101]]));
     }
 
@@ -143,7 +143,7 @@ final class Candidate16Test extends TestCase
 
     public function testCodeBlockRendererRefusesANonTextResult(): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         $this->expectExceptionMessage('codeBlockRenderer');
         Carve::render("``` ts\nx\n```\n", ...Opts::render(['codeBlockRenderer' => static fn (CodeBlock $node, string $default): int => 1]));
     }

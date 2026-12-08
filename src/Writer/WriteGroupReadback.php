@@ -13,8 +13,8 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeEquality;
-use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Layout\Layout;
@@ -549,7 +549,7 @@ trait WriteGroupReadback
             } elseif (is_array($tree)) {
                 Engine::validateTree($tree, isset($options['extensions']) ? ['extensions' => $options['extensions']] : []);
             }
-        } catch (TreeError) {
+        } catch (CarveTreeError) {
             return false;
         }
 

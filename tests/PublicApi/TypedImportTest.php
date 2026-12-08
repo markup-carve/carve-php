@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Generated\Option\Adapter;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Options;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -29,7 +29,7 @@ final class TypedImportTest extends TestCase
         try {
             Carve::importDocument('<p>Text.</p>', new Options(sections: true));
             self::fail('a render-only option must be refused');
-        } catch (OptionError $error) {
+        } catch (CarveOptionError $error) {
             self::assertSame('/sections', $error->path);
         }
     }

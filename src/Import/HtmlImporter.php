@@ -8,18 +8,19 @@ use Closure;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Generated\Option\Adapter;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\Typed\TypedViewResolver;
 use MarkupCarve\Carve\Json\TreeDepth;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
-use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Carve\Writer\HeapPages;
 use MarkupCarve\Carve\Writer\Kinds;
 use MarkupCarve\Carve\Writer\Writer;
@@ -38,6 +39,11 @@ final class HtmlImporter
      * @var int
      */
     private const FREED = 4 * 1024 * 1024;
+
+    /**
+     * @var string
+     */
+    private const TOO_DEEP = 'The input exceeds the nesting limits of a tree (C2-A-171)';
 
     /**
      * @var \WeakMap<\MarkupCarve\Carve\Import\ImportResult, \MarkupCarve\Carve\Import\LossFlags>|null
@@ -113,8 +119,8 @@ final class HtmlImporter
      * @param bool $referenceTooltips Internal: the Markdown and GFM hub resolves a reference use's title as its tooltip.
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError C2-M-006, or without `ext-dom`.
-     * @throws \MarkupCarve\Carve\OptionError ! An option the importer reads has a value it refuses.
-     * @throws \MarkupCarve\Carve\Json\TreeError ! A tree the reader refuses for another reason: an engine defect.
+     * @throws \MarkupCarve\Carve\CarveOptionError ! An option the importer reads has a value it refuses.
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError ! A tree the reader refuses for another reason: an engine defect.
      *
      * @return \MarkupCarve\Carve\Import\ImportResult
      */
@@ -137,7 +143,11 @@ final class HtmlImporter
         bool $referenceTooltips = false,
     ): ImportResult {
         if (!HtmlParser::available()) {
-            throw new ImportInputError('HTML import requires the PHP DOM extension (ext-dom)');
+            throw new ImportInputError(
+                ImportFormat::Html,
+                ImportInputReason::InvalidInput,
+                'HTML import requires the PHP DOM extension (ext-dom)',
+            );
         }
         $maxNodes = self::nodeLimit($options);
         $maxDepth = self::depthLimit($options);
@@ -166,7 +176,7 @@ final class HtmlImporter
         $root = HtmlParser::parse($parsed, $legacyParser);
         $nodeBudget = HtmlNodeBudget::check($root, $maxNodes, $maxDepth);
         if ($deepPrefix || ($direct && self::exceedsForeignBlockDepth($root))) {
-            throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
+            throw new ImportInputError(ImportFormat::Html, ImportInputReason::TooDeep, self::TOO_DEEP);
         }
         $reportRanges = SourceLocations::assign($html, $root);
         // The generic adapter has no pass, and the common import does not load the editor adapters.
@@ -224,7 +234,7 @@ final class HtmlImporter
             $document['dir'] = $context->rootDir;
         }
         if (TreeDepth::exceeds($document)) {
-            throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
+            throw new ImportInputError(ImportFormat::Html, ImportInputReason::TooDeep, self::TOO_DEEP);
         }
         $diagnostics = $context->diagnostics;
         // C2-M-074: the writer's loss entries follow the importer's.
@@ -268,7 +278,7 @@ final class HtmlImporter
      * @param \MarkupCarve\Carve\Import\ImportResult $result
      * @param array<string, mixed> $options
      *
-     * @throws \MarkupCarve\Carve\RenderError
+     * @throws \MarkupCarve\Carve\CarveRenderError
      *
      * @return \MarkupCarve\Carve\Import\ImportResult
      */
@@ -278,7 +288,7 @@ final class HtmlImporter
             return $result;
         }
 
-        throw new RenderError(array_values(array_filter(
+        throw new CarveRenderError(array_values(array_filter(
             $result->diagnostics,
             static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss,
         )));
@@ -380,15 +390,15 @@ final class HtmlImporter
     /**
      * @param array<string, mixed> $options
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     private static function validateImportOptions(array $options): void
     {
         if (array_key_exists('alignmentClasses', $options)) {
-            throw new OptionError('option alignmentClasses: unavailable in 0.2; transform imported alignment in the host');
+            throw new CarveOptionError('alignmentClasses', 'unavailable in 0.2; transform imported alignment in the host');
         }
         if (array_key_exists('maxDiagnostics', $options)) {
-            throw new OptionError('option maxDiagnostics: use maxLosses instead');
+            throw new CarveOptionError('maxDiagnostics', 'use maxLosses instead');
         }
         Options::from($options);
     }
@@ -398,7 +408,7 @@ final class HtmlImporter
      *
      * @param array<string, mixed> $options
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     private static function nodeLimit(array &$options): ?int
     {
@@ -407,7 +417,7 @@ final class HtmlImporter
         }
         $limit = $options['maxNodes'];
         if (!is_int($limit) || $limit < 0) {
-            throw new OptionError('option maxNodes: not a count');
+            throw new CarveOptionError('maxNodes', 'not a count');
         }
         unset($options['maxNodes']);
 
@@ -418,19 +428,19 @@ final class HtmlImporter
      * A prefix deeper than the tree allows, without parsing it: one caller budget at or below that depth is exceeded
      * whatever follows the prefix. With both budgets set, the walk decides which one the input exceeds first.
      *
-     * @throws \MarkupCarve\Carve\Import\ImportInputError
      * @throws \MarkupCarve\Carve\Import\ImportLimitError
+     * @throws \MarkupCarve\Carve\Import\ImportInputError
      */
     private static function refuseDeepPrefix(bool $budgeted, ?int $maxNodes, ?int $maxDepth): void
     {
         if (!$budgeted) {
-            throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
+            throw new ImportInputError(ImportFormat::Html, ImportInputReason::TooDeep, self::TOO_DEEP);
         }
         if ($maxNodes === null && $maxDepth !== null && $maxDepth <= Tables::BLOCK_DEPTH) {
-            throw new ImportLimitError('depth');
+            throw new ImportLimitError(ImportFormat::Html, ImportLimitOption::MaxDepth, $maxDepth);
         }
         if ($maxDepth === null && $maxNodes !== null && $maxNodes <= Tables::BLOCK_DEPTH) {
-            throw new ImportLimitError();
+            throw new ImportLimitError(ImportFormat::Html, ImportLimitOption::MaxNodes, $maxNodes);
         }
     }
 
@@ -439,7 +449,7 @@ final class HtmlImporter
      *
      * @param array<string, mixed> $options
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     private static function depthLimit(array &$options): ?int
     {
@@ -448,7 +458,7 @@ final class HtmlImporter
         }
         $limit = $options['maxDepth'];
         if (!is_int($limit) || $limit < 0) {
-            throw new OptionError('option maxDepth: not a count');
+            throw new CarveOptionError('maxDepth', 'not a count');
         }
         unset($options['maxDepth']);
 
@@ -721,7 +731,7 @@ final class HtmlImporter
         $probe = ['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $probe];
         // C2-M-001, C2-M-006: the tree passes the reader; one deeper than its limits is refused.
         if (TreeDepth::exceeds($probe)) {
-            throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
+            throw new ImportInputError(ImportFormat::Html, ImportInputReason::TooDeep, self::TOO_DEEP);
         }
         $read = new ImportWrite($context, false);
         $probe = $read->readJson($read->encode($probe));

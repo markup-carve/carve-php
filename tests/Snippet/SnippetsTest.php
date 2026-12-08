@@ -474,14 +474,14 @@ final class SnippetsTest extends TestCase
     public function testC2A221ABlockUseInATitleIsRefused(): void
     {
         // C2-A-221: the schema refuses the wrong mode per list (refused tree snippet-use-mode-mismatch, carve#7372).
-        $this->expectExceptionMessage('schema at /children/0/title/0');
+        $this->expectExceptionMessage(' at /children/0/title/0');
         TreeReader::read('{"type":"document","astVersion":"3.0","children":[{"type":"admonition","kind":"note",'
             . '"title":[{"type":"snippet_use","name":"v","mode":"block"}],"children":[]}]}');
     }
 
     public function testC2A221AUseWhoseModeDoesNotMatchItsListIsRefused(): void
     {
-        $this->expectExceptionMessage('schema at /children/0');
+        $this->expectExceptionMessage(' at /children/0');
         TreeReader::read('{"type":"document","astVersion":"3.0","children":[{"type":"snippet_use","name":"v","mode":"inline"}]}');
     }
 

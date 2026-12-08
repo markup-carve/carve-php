@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Conformance;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
@@ -12,11 +13,10 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\HtmlRenderer;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
-use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TreeReader;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use MarkupCarve\Carve\Test\Support\ClauseHost;
@@ -86,7 +86,7 @@ final class TypedCoreClauseTest extends TestCase
         if ($owner !== null) {
             try {
                 $this->check($case);
-            } catch (AssertionFailedError|OptionError) {
+            } catch (AssertionFailedError|CarveOptionError) {
                 $this->addToAssertionCount(1);
 
                 return;
@@ -234,7 +234,7 @@ final class TypedCoreClauseTest extends TestCase
             $options['annotations'] = $case['annotations'];
         }
         if (isset($expected['refusal'])) {
-            $this->expectException(TreeError::class);
+            $this->expectException(CarveTreeError::class);
             TreeReader::read($json, $options);
 
             return;
@@ -276,7 +276,8 @@ final class TypedCoreClauseTest extends TestCase
             }
             self::assertTrue($found, $item['code'] . ' at the stated location and channel');
         }
-        if ($expected['diagnosticsComplete'] ?? false) {
+        // An empty list states that the call reports nothing (CC-1069, CC-1100).
+        if (($expected['diagnosticsComplete'] ?? false) || ($expected['diagnostics'] ?? null) === []) {
             self::assertCount(count($expected['diagnostics']), $actual);
         }
     }

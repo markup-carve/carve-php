@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve\Test;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\PatchError;
+use MarkupCarve\Carve\Json\CarvePatchError;
 use MarkupCarve\Carve\Json\PatchOperation;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Node;
@@ -79,7 +79,7 @@ final class Candidate17TreeCallsTest extends TestCase
                 Opts::operations($case['patch']),
                 ...Opts::patch($fingerprint === null ? [] : ['fingerprint' => $fingerprint]),
             );
-        } catch (PatchError $error) {
+        } catch (CarvePatchError $error) {
             self::assertSame($expected['refusal']['path'], $error->path);
 
             return;

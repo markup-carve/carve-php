@@ -11,9 +11,9 @@ use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Extension\Navigation;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\SchemaValidator;
 use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -169,8 +169,8 @@ final class TransformCheckCostTest extends TestCase
             $check();
 
             return 'ok';
-        } catch (TreeError $e) {
-            return 'TreeError ' . $e->getMessage();
+        } catch (CarveTreeError $e) {
+            return 'CarveTreeError ' . $e->getMessage();
         } catch (Throwable $e) {
             return $e::class;
         }

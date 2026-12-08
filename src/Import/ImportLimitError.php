@@ -4,19 +4,21 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
-/**
- * A caller's HTML node or depth budget was exceeded before an import result could be returned.
- */
-final class ImportLimitError extends ImportInputError
-{
-    public readonly string $limit;
+use MarkupCarve\Carve\CarveException;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
+use RuntimeException;
 
-    /**
-     * @param string $limit `nodes` or `depth`.
-     */
-    public function __construct(string $limit = 'nodes')
-    {
-        parent::__construct('HTML import ' . $limit . ' limit exceeded');
-        $this->limit = $limit;
+/**
+ * An import past the caller's budget (C2-M-114): `option` names the budget, `limit` its value (C2-T-080). The command
+ * line reports it as `import-input-invalid`.
+ */
+final class ImportLimitError extends RuntimeException implements CarveException
+{
+    public function __construct(
+        public readonly ImportFormat $from,
+        public readonly ImportLimitOption $option,
+        public readonly int $limit,
+    ) {
+        parent::__construct($from->value . ' import exceeds ' . $option->value . ' ' . $limit);
     }
 }

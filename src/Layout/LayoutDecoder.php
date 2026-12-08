@@ -47,18 +47,18 @@ final class LayoutDecoder
     /**
      * @param array<mixed> $record
      *
-     * @throws \MarkupCarve\Carve\Layout\LayoutError
+     * @throws \MarkupCarve\Carve\Layout\CarveLayoutError
      */
     public function layout(array $record): Layout
     {
         $entries = $record['nodes'] ?? null;
         if (!is_array($entries) || !array_is_list($entries)) {
-            throw new LayoutError('not a list', '/nodes');
+            throw new CarveLayoutError('/nodes', LayoutErrorReason::InvalidRecord, 'not a list');
         }
         $nodes = [];
         foreach ($entries as $index => $entry) {
             if (!is_array($entry)) {
-                throw new LayoutError('not an object', '/nodes/' . $index);
+                throw new CarveLayoutError('/nodes/' . $index, LayoutErrorReason::InvalidRecord, 'not an object');
             }
             $nodes[] = $this->node($entry, '/nodes/' . $index);
         }
@@ -66,10 +66,10 @@ final class LayoutDecoder
         return new Layout(
             $nodes,
             isset($record['encoding']) ? LayoutEncoding::tryFrom($this->string($record, 'encoding', ''))
-                ?? throw new LayoutError('unknown encoding', '/encoding') : null,
+                ?? throw new CarveLayoutError('/encoding', LayoutErrorReason::InvalidRecord, 'unknown encoding') : null,
             isset($record['source']) ? $this->string($record, 'source', '') : null,
             isset($record['lineEndings']) ? LineEndings::tryFrom($this->string($record, 'lineEndings', ''))
-                ?? throw new LayoutError('unknown line endings', '/lineEndings') : null,
+                ?? throw new CarveLayoutError('/lineEndings', LayoutErrorReason::InvalidRecord, 'unknown line endings') : null,
             is_bool($record['bom'] ?? null) ? $record['bom'] : null,
         );
     }
@@ -129,7 +129,7 @@ final class LayoutDecoder
      * @param string $at
      * @param \Closure(string): (TEnum|null) $from
      *
-     * @throws \MarkupCarve\Carve\Layout\LayoutError
+     * @throws \MarkupCarve\Carve\Layout\CarveLayoutError
      *
      * @return TEnum|null
      */
@@ -139,24 +139,28 @@ final class LayoutDecoder
             return null;
         }
 
-        return $from($this->string($entry, $key, $at)) ?? throw new LayoutError('unknown ' . $key, $at . '/' . $key);
+        return $from($this->string($entry, $key, $at)) ?? throw new CarveLayoutError(
+            $at . '/' . $key,
+            LayoutErrorReason::InvalidRecord,
+            'unknown ' . $key,
+        );
     }
 
     /**
-     * @throws \MarkupCarve\Carve\Layout\LayoutError
+     * @throws \MarkupCarve\Carve\Layout\CarveLayoutError
      *
      * @return array<\MarkupCarve\Carve\Layout\LayoutWrap>
      */
     private function wraps(mixed $value, string $at): array
     {
         if (!is_array($value) || !array_is_list($value)) {
-            throw new LayoutError('not a list', $at);
+            throw new CarveLayoutError($at, LayoutErrorReason::InvalidRecord, 'not a list');
         }
         $out = [];
         foreach ($value as $index => $wrap) {
             $where = $at . '/' . $index;
             if (!is_array($wrap)) {
-                throw new LayoutError('not an object', $where);
+                throw new CarveLayoutError($where, LayoutErrorReason::InvalidRecord, 'not an object');
             }
             $out[] = new LayoutWrap(
                 $this->int($wrap, 'line', $where),
@@ -171,19 +175,19 @@ final class LayoutDecoder
     }
 
     /**
-     * @throws \MarkupCarve\Carve\Layout\LayoutError
+     * @throws \MarkupCarve\Carve\Layout\CarveLayoutError
      *
      * @return array<\MarkupCarve\Carve\Layout\LazyComment>
      */
     private function lazyComments(mixed $value, string $at): array
     {
         if (!is_array($value) || !array_is_list($value)) {
-            throw new LayoutError('not a list', $at);
+            throw new CarveLayoutError($at, LayoutErrorReason::InvalidRecord, 'not a list');
         }
         $out = [];
         foreach ($value as $index => $item) {
             if (!is_array($item) || !is_int($item[0] ?? null) || !is_int($item[1] ?? null) || !is_string($item[2] ?? null)) {
-                throw new LayoutError('not a lazy comment', $at . '/' . $index);
+                throw new CarveLayoutError($at . '/' . $index, LayoutErrorReason::InvalidRecord, 'not a lazy comment');
             }
             $out[] = new LazyComment($item[0], $item[1], $item[2]);
         }
@@ -192,17 +196,17 @@ final class LayoutDecoder
     }
 
     /**
-     * @throws \MarkupCarve\Carve\Layout\LayoutError
+     * @throws \MarkupCarve\Carve\Layout\CarveLayoutError
      */
     private function optionSpelling(mixed $value, string $at): OptionSpelling
     {
         if (!is_array($value)) {
-            throw new LayoutError('not an object', $at);
+            throw new CarveLayoutError($at, LayoutErrorReason::InvalidRecord, 'not an object');
         }
         $spellings = [];
         foreach ($value as $key => $spelling) {
             if (!in_array($key, self::OPTIONS, true) || !is_string($spelling)) {
-                throw new LayoutError('not an include option spelling', $at . '/' . $key);
+                throw new CarveLayoutError($at . '/' . $key, LayoutErrorReason::InvalidRecord, 'not an include option spelling');
             }
             $spellings[$key] = $spelling;
         }
@@ -215,13 +219,13 @@ final class LayoutDecoder
      * @param string $key
      * @param string $at
      *
-     * @throws \MarkupCarve\Carve\Layout\LayoutError
+     * @throws \MarkupCarve\Carve\Layout\CarveLayoutError
      */
     private function string(array $map, string $key, string $at): string
     {
         $value = $map[$key] ?? null;
 
-        return is_string($value) ? $value : throw new LayoutError('not a string', $at . '/' . $key);
+        return is_string($value) ? $value : throw new CarveLayoutError($at . '/' . $key, LayoutErrorReason::InvalidRecord, 'not a string');
     }
 
     /**
@@ -229,12 +233,12 @@ final class LayoutDecoder
      * @param string $key
      * @param string $at
      *
-     * @throws \MarkupCarve\Carve\Layout\LayoutError
+     * @throws \MarkupCarve\Carve\Layout\CarveLayoutError
      */
     private function int(array $map, string $key, string $at): int
     {
         $value = $map[$key] ?? null;
 
-        return is_int($value) ? $value : throw new LayoutError('not an integer', $at . '/' . $key);
+        return is_int($value) ? $value : throw new CarveLayoutError($at . '/' . $key, LayoutErrorReason::InvalidRecord, 'not an integer');
     }
 }

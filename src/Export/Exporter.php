@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Export;
 
 use Closure;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
@@ -26,7 +27,6 @@ use MarkupCarve\Carve\Html\Social;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Facts;
 use MarkupCarve\Carve\Resolve\PlainText;
@@ -347,14 +347,14 @@ final class Exporter
      *
      * @param \Closure(): T $run
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return T
      */
     public function nested(Closure $run): mixed
     {
         if ($this->depth >= self::MAX_DEPTH) {
-            throw new OptionError('option document: nested deeper than ' . self::MAX_DEPTH . ' levels');
+            throw new CarveOptionError('document', 'nested deeper than ' . self::MAX_DEPTH . ' levels');
         }
         $this->depth++;
         try {

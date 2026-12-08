@@ -6,9 +6,10 @@ namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Resolve\Resolver;
 use WeakMap;
 
@@ -24,19 +25,19 @@ final class PublishedHeadingIds
     /**
      * @param mixed $value The caller's option value.
      *
-     * @throws \MarkupCarve\Carve\OptionError A value that is not a list of ids.
+     * @throws \MarkupCarve\Carve\CarveOptionError A value that is not a list of ids.
      *
      * @return array<string>
      */
     public static function read(mixed $value): array
     {
         if (!is_array($value) || !array_is_list($value)) {
-            throw new OptionError('option preserveHeadingIds: not a list of ids');
+            throw new CarveOptionError('preserveHeadingIds', 'not a list of ids');
         }
         foreach ($value as $id) {
             // A failed match is ill-formed UTF-8, which no id may hold.
             if (!is_string($id) || $id === '' || preg_match('/\s/u', $id) !== 0) {
-                throw new OptionError('option preserveHeadingIds: not a list of ids');
+                throw new CarveOptionError('preserveHeadingIds', 'not a list of ids');
             }
         }
 
@@ -48,16 +49,21 @@ final class PublishedHeadingIds
      *
      * @param array<mixed> $children The imported document children.
      * @param array<string> $ids
+     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $from
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError A list whose length is not the number of headings.
      *
      * @return array<mixed>
      */
-    public static function apply(array $children, array $ids): array
+    public static function apply(array $children, array $ids, ImportFormat $from): array
     {
         $count = self::count($children);
         if ($count !== count($ids)) {
-            throw new ImportInputError('preserveHeadingIds gives ' . count($ids) . ' ids for ' . $count . ' headings');
+            throw new ImportInputError(
+                $from,
+                ImportInputReason::InvalidInput,
+                'preserveHeadingIds gives ' . count($ids) . ' ids for ' . $count . ' headings',
+            );
         }
         if ($ids === []) {
             return $children;

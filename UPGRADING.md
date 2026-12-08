@@ -34,7 +34,12 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
 6. **Exporters and writers.** `export()` and `write()` take a `Document` and `?Options`; ANSI colors are a
    constructor switch, `new AnsiExporter(useColors: false)`. A host `OutputWriter` implements
    `write(Document $tree, ?Options $options = null): string`.
-7. **Errors.** `PatchError` names the failing tree path in `$path` instead of `$pointer`.
+7. **Errors.** The errors take the names and fields of the spec error table (C2-T-006, C2-T-080):
+   `InputError`, `OptionError`, `RenderError`, `Json\TreeError`, `Json\PatchError`, `Layout\LayoutError`,
+   `Merge\MergeError` and `SourcePatch\SourcePatchError` gain the `Carve` prefix. `reason` is a backed enum of
+   codes, `$pointer` is `$path`, and the prose moves to the message. `ImportLimitError` no longer extends
+   `ImportInputError`, and `Import\Bbcode\BbcodeInputTooLargeError` is gone. The
+   [error table in docs/migration.md](docs/migration.md#errors) lists every change.
 8. **Diagnostics.** `Diagnostic::$severity` is a `Severity` enum (`Error`, `Warning`, `Hint`, `Info`),
    `$channel` a `Channel` enum, and `$fidelity` and `$confidence` are `Fidelity` and `Confidence` enums, all from
    `MarkupCarve\Carve\Diagnostics`. Compare with the case (`$d->channel === Channel::RenderLoss`) or read `->value`

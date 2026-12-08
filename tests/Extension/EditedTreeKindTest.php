@@ -40,7 +40,7 @@ final class EditedTreeKindTest extends TestCase
         self::assertSame(NodeType::Table, $table->kind);
         $table->type = 'paragraph';
 
-        $this->expectExceptionMessage('tableGrid: not a table node but paragraph');
+        $this->expectExceptionMessage('table: not a table node but paragraph');
         Engine::tableGrid($table);
     }
 

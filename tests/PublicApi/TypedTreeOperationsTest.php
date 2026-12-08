@@ -12,8 +12,8 @@ use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\NodeData;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\PatchOperation;
-use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Test\Support\DependencyArrays;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -104,7 +104,7 @@ final class TypedTreeOperationsTest extends TestCase
     {
         try {
             $validate();
-        } catch (TreeError $e) {
+        } catch (CarveTreeError $e) {
             return $e->getMessage();
         }
 

@@ -7,7 +7,7 @@ namespace MarkupCarve\Carve\Test\Layout;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Layout\LayoutError;
+use MarkupCarve\Carve\Layout\CarveLayoutError;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Held;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -42,8 +42,8 @@ final class LayoutTest extends TestCase
             try {
                 Engine::validateLayout($json);
                 $this->fail($entry['id'] . ' is read');
-            } catch (LayoutError $e) {
-                $this->assertNotSame('', $e->reason);
+            } catch (CarveLayoutError $e) {
+                $this->assertStringContainsString(' at ', $e->getMessage());
 
                 return;
             }
@@ -176,7 +176,7 @@ final class LayoutTest extends TestCase
                 ['path' => $second, 'startByte' => 0, 'endByte' => 1],
             ],
         ];
-        $this->expectException(LayoutError::class);
+        $this->expectException(CarveLayoutError::class);
         Engine::validateLayout((string)json_encode($record));
     }
 
@@ -202,7 +202,7 @@ final class LayoutTest extends TestCase
         ];
         $this->assertCount(3, Engine::validateLayout((string)json_encode($record), $tree)['nodes']);
         [$record['nodes'][1], $record['nodes'][2]] = [$record['nodes'][2], $record['nodes'][1]];
-        $this->expectException(LayoutError::class);
+        $this->expectException(CarveLayoutError::class);
         Engine::validateLayout((string)json_encode($record), $tree);
     }
 
@@ -219,7 +219,7 @@ final class LayoutTest extends TestCase
                 ['path' => '/children/0/fallback/0', 'startByte' => 0, 'endByte' => 1],
             ],
         ];
-        $this->expectException(LayoutError::class);
+        $this->expectException(CarveLayoutError::class);
         Engine::validateLayout((string)json_encode($record));
     }
 

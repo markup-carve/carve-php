@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Test\Conformance;
 
 use BackedEnum;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\AssertionFailedError;
@@ -72,8 +72,8 @@ final class LintClauseTest extends TestCase
             try {
                 Carve::lint($source, Opts::of(Corpus::caseOptions($case)));
                 $this->fail('Expected a lint option refusal.');
-            } catch (OptionError $error) {
-                $this->assertInstanceOf(OptionError::class, $error);
+            } catch (CarveOptionError $error) {
+                $this->assertInstanceOf(CarveOptionError::class, $error);
             }
 
             return;

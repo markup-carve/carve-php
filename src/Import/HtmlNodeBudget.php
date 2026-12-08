@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
+
 /**
  * Counts parsed HTML nodes and their depth before import and covered table slots as the table reader builds cells.
  *
@@ -41,14 +43,14 @@ final class HtmlNodeBudget
         while ($pending !== []) {
             [$node, $parent] = array_pop($pending);
             if ($maximum !== null && ++$count > $maximum) {
-                throw new ImportLimitError();
+                throw new ImportLimitError(ImportFormat::Html, ImportLimitOption::MaxNodes, $maximum);
             }
             if ($node->kind !== HtmlNode::ELEMENT) {
                 continue;
             }
             $depth = isset(self::DOCUMENT_FRAME[$node->name]) ? $parent : $parent + 1;
             if ($maxDepth !== null && $depth > $maxDepth) {
-                throw new ImportLimitError('depth');
+                throw new ImportLimitError(ImportFormat::Html, ImportLimitOption::MaxDepth, $maxDepth);
             }
             foreach ($node->children as $child) {
                 $pending[] = [$child, $depth];
@@ -68,14 +70,14 @@ final class HtmlNodeBudget
         $rows = $rowspan === 0 ? $rowsLeft : min($rowspan, 65_534, $rowsLeft);
         $this->count += max(1, $columns) * max(1, $rows) - 1;
         if ($this->count > $this->maximum) {
-            throw new ImportLimitError();
+            throw new ImportLimitError(ImportFormat::Html, ImportLimitOption::MaxNodes, $this->maximum);
         }
     }
 
     public function chargeCopy(): void
     {
         if (++$this->count > $this->maximum) {
-            throw new ImportLimitError();
+            throw new ImportLimitError(ImportFormat::Html, ImportLimitOption::MaxNodes, $this->maximum);
         }
     }
 }

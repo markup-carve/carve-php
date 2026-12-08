@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Cli;
 
 use JsonException;
 use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\CarveInputError;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
@@ -21,12 +23,10 @@ use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Generated\Option\RenderMode;
 use MarkupCarve\Carve\Include\FileResolver;
-use MarkupCarve\Carve\InputError as CoreInputError;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TreeMigration;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Utf8;
 use MarkupCarve\Carve\Writer\CarveWriteError;
@@ -219,7 +219,7 @@ HELP;
         }
         try {
             return self::execute($args, $in, $out, $err);
-        } catch (OptionError $e) {
+        } catch (CarveOptionError|UsageError $e) {
             fwrite($err, 'carve[usage]: ' . $e->getMessage() . "\n");
 
             return 2;
@@ -227,7 +227,7 @@ HELP;
             fwrite($err, 'carve[' . $e->category . ']: ' . $e->getMessage() . "\n");
 
             return 2;
-        } catch (CoreInputError $e) {
+        } catch (CarveInputError $e) {
             fwrite($err, 'carve[input-invalid]: ' . $e->getMessage() . "\n");
 
             return 2;
@@ -245,9 +245,10 @@ HELP;
      * @param resource $out
      * @param resource $err
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\Cli\UsageError
+     * @throws \MarkupCarve\Carve\CarveOptionError ! From the options the command passes on.
      * @throws \MarkupCarve\Carve\Cli\InputError ! From file and output handling.
-     * @throws \MarkupCarve\Carve\InputError ! From tree decoding.
+     * @throws \MarkupCarve\Carve\CarveInputError ! From tree decoding.
      * @throws \MarkupCarve\Carve\Writer\CarveWriteError ! From checked writing.
      *
      * @return int
@@ -258,7 +259,7 @@ HELP;
         $files = $parsed['files'] === [] ? ['-'] : $parsed['files'];
         self::validateCombination($parsed);
         if (($parsed['values']['write'] ?? false) && in_array('-', $files, true)) {
-            throw new OptionError('cannot write standard input in place');
+            throw new UsageError('cannot write standard input in place');
         }
         [$status, $records, $includeRecords] = self::runFiles($parsed, $files, $in, $out, $err);
         if (($parsed['values']['llms'] ?? false) === true) {
@@ -441,7 +442,7 @@ HELP;
      * @param int $i
      * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\Cli\UsageError
      *
      * @return int The index of the last argument read.
      */
@@ -461,7 +462,7 @@ HELP;
             return $equals !== false ? $i : $i + 1;
         }
         if (!isset(self::SWITCHES[$name]) || $equals !== false) {
-            throw new OptionError('unknown option ' . $arg);
+            throw new UsageError('unknown option ' . $arg);
         }
         self::applySwitch($parsed, $name, $on);
 
@@ -489,7 +490,7 @@ HELP;
      * @param array<string> $given The flags as written.
      * @param string $command
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\Cli\UsageError
      */
     private static function assertFlagScope(array $given, string $command): void
     {
@@ -499,7 +500,7 @@ HELP;
         $flags = [...self::commandFlags($command), 'option'];
         foreach ($given as $arg) {
             if (!in_array(self::flagName($arg)[0], $flags, true)) {
-                throw new OptionError(self::SCOPE_MESSAGES[$arg] ?? 'unknown flag ' . explode('=', $arg, 2)[0] . ' for ' . $command);
+                throw new UsageError(self::SCOPE_MESSAGES[$arg] ?? 'unknown flag ' . explode('=', $arg, 2)[0] . ' for ' . $command);
             }
         }
     }
@@ -508,16 +509,16 @@ HELP;
      * @param string|null $setting
      * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\Cli\UsageError
      */
     private static function namedOption(?string $setting, array &$parsed): void
     {
         if ($setting === null || !str_contains($setting, '=')) {
-            throw new OptionError('--option takes NAME=JSON');
+            throw new UsageError('--option takes NAME=JSON');
         }
         [$key, $value] = explode('=', $setting, 2);
         if ($key === '') {
-            throw new OptionError('--option takes NAME=JSON');
+            throw new UsageError('--option takes NAME=JSON');
         }
         $parsed['options'][$key] = self::json('option', $value, $key);
     }
@@ -548,14 +549,14 @@ HELP;
      *
      * @param string $value
      *
-     * @throws \MarkupCarve\Carve\OptionError For an unknown format.
+     * @throws \MarkupCarve\Carve\Cli\UsageError For an unknown format.
      *
      * @return string
      */
     private static function renderTarget(string $value): string
     {
         if (!in_array($value, self::RENDER_TARGETS, true)) {
-            throw new OptionError('unknown output format ' . $value . ' for --to; known formats: ' . implode(', ', self::RENDER_TARGETS));
+            throw new UsageError('unknown output format ' . $value . ' for --to; known formats: ' . implode(', ', self::RENDER_TARGETS));
         }
 
         return $value;
@@ -566,7 +567,7 @@ HELP;
      * @param string|null $value
      * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\Cli\UsageError
      *
      * @return void
      */
@@ -578,7 +579,7 @@ HELP;
             return;
         }
         if ($value === null) {
-            throw new OptionError('missing value for --' . $name);
+            throw new UsageError('missing value for --' . $name);
         }
         if ($name === 'heading-ids') {
             $parsed['options']['headingIds'] = $value;
@@ -632,14 +633,14 @@ HELP;
      * @param string|null $value
      * @param array<string, mixed> $options
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\Cli\UsageError
      *
      * @return void
      */
     public static function optionFlag(string $name, ?string $value, array &$options): void
     {
         if ($value === null) {
-            throw new OptionError('missing value for --' . $name);
+            throw new UsageError('missing value for --' . $name);
         }
         $option = self::OPTION_FLAGS[$name];
         if ($option === 'allowLosses') {
@@ -649,7 +650,7 @@ HELP;
             $options[$option] = $list;
         } elseif ($option === 'maxLosses' || $option === 'headingShift') {
             if (preg_match('/^(0|[1-9][0-9]*)$/', $value) !== 1) {
-                throw new OptionError('--' . $name . ' takes a count');
+                throw new UsageError('--' . $name . ' takes a count');
             }
             $options[$option] = (int)$value;
         } else {
@@ -721,7 +722,7 @@ HELP;
      *
      * @param array<string, mixed> $settings
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\Cli\UsageError
      *
      * @return \MarkupCarve\Carve\Extension\CitationMode
      */
@@ -729,7 +730,7 @@ HELP;
     {
         foreach (array_keys($settings) as $option) {
             if ($option !== 'mode') {
-                throw new OptionError('--extension-options: ' . Citations::CITE . ' has no option ' . $option);
+                throw new UsageError('--extension-options: ' . Citations::CITE . ' has no option ' . $option);
             }
         }
         $mode = array_key_exists('mode', $settings) ? $settings['mode'] : CitationMode::Numbered->value;
@@ -737,7 +738,7 @@ HELP;
         if ($case === null) {
             $values = array_map(static fn (CitationMode $case): string => $case->value, CitationMode::cases());
 
-            throw new OptionError('--extension-options: ' . Citations::CITE . ' mode is ' . implode(' or ', $values));
+            throw new UsageError('--extension-options: ' . Citations::CITE . ' mode is ' . implode(' or ', $values));
         }
 
         return $case;
@@ -746,7 +747,7 @@ HELP;
     /**
      * @param string $value
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\Cli\UsageError
      *
      * @return array<string>
      */
@@ -754,13 +755,13 @@ HELP;
     {
         $names = self::json('extensions', $value);
         if (!is_array($names) || !array_is_list($names)) {
-            throw new OptionError('--extensions takes a JSON list of standard extension names');
+            throw new UsageError('--extensions takes a JSON list of standard extension names');
         }
         foreach ($names as $name) {
             if (!is_string($name) || Standard::definitions($name) === null) {
                 $shown = json_encode($name, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
-                throw new OptionError('--extensions: ' . $shown . ' is no standard extension');
+                throw new UsageError('--extensions: ' . $shown . ' is no standard extension');
             }
         }
 
@@ -771,7 +772,7 @@ HELP;
      * @param string $value
      * @param array<string> $names The names `--extensions` lists.
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\Cli\UsageError
      *
      * @return array<string, array<string, mixed>>
      */
@@ -779,19 +780,19 @@ HELP;
     {
         $decoded = json_decode($value);
         if (!$decoded instanceof stdClass) {
-            throw new OptionError('--extension-options takes a JSON object keyed by extension name');
+            throw new UsageError('--extension-options takes a JSON object keyed by extension name');
         }
         $byName = [];
         foreach (get_object_vars($decoded) as $name => $settings) {
             $name = (string)$name;
             if (Standard::definitions($name) === null) {
-                throw new OptionError('--extension-options: ' . $name . ' is no standard extension');
+                throw new UsageError('--extension-options: ' . $name . ' is no standard extension');
             }
             if (!in_array($name, $names, true)) {
-                throw new OptionError('--extension-options: ' . $name . ' is not in --extensions');
+                throw new UsageError('--extension-options: ' . $name . ' is not in --extensions');
             }
             if (!$settings instanceof stdClass) {
-                throw new OptionError('--extension-options: the options of ' . $name . ' are not an object');
+                throw new UsageError('--extension-options: the options of ' . $name . ' are not an object');
             }
             $byName[$name] = get_object_vars($settings);
         }
@@ -803,7 +804,7 @@ HELP;
     {
         $decoded = json_decode($value, true);
         if (json_last_error() !== JSON_ERROR_NONE) {
-            throw new OptionError('bad JSON for --' . $name);
+            throw new UsageError('bad JSON for --' . $name);
         }
 
         // Associative decoding loses the distinction between [] and {}, and a null
@@ -817,20 +818,20 @@ HELP;
         };
         $first = substr(ltrim($value), 0, 1);
         if ($shape === 'map' && $first !== '{') {
-            throw new OptionError('option ' . $option . ': not a map');
+            throw new UsageError('option ' . $option . ': not a map');
         }
         if ($shape === 'object' && $first !== '{') {
-            throw new OptionError('option ' . $option . ': not an object');
+            throw new UsageError('option ' . $option . ': not an object');
         }
         if ($shape === 'list' && $first !== '[') {
-            throw new OptionError('option ' . $option . ': not a list');
+            throw new UsageError('option ' . $option . ': not a list');
         }
         if ($option === 'urlPolicy' || $option === 'url-policy') {
             $raw = json_decode($value);
             if ($raw instanceof stdClass) {
                 foreach (['allow', 'deny'] as $field) {
                     if (property_exists($raw, $field) && !is_array($raw->$field)) {
-                        throw new OptionError('option urlPolicy: not a list of strings');
+                        throw new UsageError('option urlPolicy: not a list of strings');
                     }
                 }
             }
@@ -922,7 +923,7 @@ HELP;
     ): array {
         try {
             $migrated = (new TreeMigration())->arrays($source);
-        } catch (JsonException|TreeError $error) {
+        } catch (JsonException|CarveTreeError $error) {
             throw new InputError($display . ': ' . $error->getMessage(), 'ast-json-invalid');
         }
         // C2-A-217: the bare tree is JCS bytes; carve-js writes the envelope in insertion order.
@@ -953,8 +954,8 @@ HELP;
      * @param resource $out
      * @param resource $err
      *
-     * @throws \MarkupCarve\Carve\InputError
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\Cli\InputError
+     * @throws \MarkupCarve\Carve\Cli\UsageError
      *
      * @return array<mixed>
      */
@@ -971,10 +972,10 @@ HELP;
     ): array {
         $view = $parsed['values']['view'] ?? 'parsed';
         if ($view !== 'parsed' && $view !== 'render') {
-            throw new OptionError('--view must be parsed or render');
+            throw new UsageError('--view must be parsed or render');
         }
         if ($view === 'render' && ($parsed['values']['envelope'] ?? false)) {
-            throw new OptionError('--envelope needs --view parsed');
+            throw new UsageError('--envelope needs --view parsed');
         }
         $encoded = $view === 'render'
             ? TreeEncoder::renderViewJson(Engine::renderView($source, $options), $source)
@@ -1153,7 +1154,7 @@ HELP;
      * @param resource $out
      * @param resource $err
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\Cli\UsageError
      *
      * @return array<mixed>
      */
@@ -1170,13 +1171,13 @@ HELP;
     ): array {
         $to = $parsed['values']['to'] ?? 'html';
         if (isset($parsed['values']['color']) && $to !== 'ansi') {
-            throw new OptionError('option --color is only read by ANSI export');
+            throw new UsageError('option --color is only read by ANSI export');
         }
         if (isset($options['stripAuthoredStyle']) && $to !== 'html') {
-            throw new OptionError('option --strip-authored-style is only read by HTML rendering');
+            throw new UsageError('option --strip-authored-style is only read by HTML rendering');
         }
         if (isset($options['idPrefix']) && $to !== 'html') {
-            throw new OptionError('option --id-prefix is only read by HTML rendering');
+            throw new UsageError('option --id-prefix is only read by HTML rendering');
         }
         $input = ($parsed['values']['from-ast'] ?? false) ? self::decodedTree($source, $options) : $source;
 
@@ -1202,7 +1203,7 @@ HELP;
      * @param resource $out
      * @param resource $err
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\Cli\UsageError
      *
      * @return array<mixed>
      */
@@ -1225,7 +1226,7 @@ HELP;
         $exportTarget = $parsed['values']['to'] ?? 'html';
         $exporterClass = self::EXPORTERS[$exportTarget] ?? null;
         if ($exporterClass === null) {
-            throw new OptionError('bad value for --to');
+            throw new UsageError('bad value for --to');
         }
         $exportKeys = ['smartTypography', 'urlPolicy', 'headingShift', 'extensions', 'profile'];
         if ($exportTarget === 'markdown') {
@@ -1511,20 +1512,20 @@ HELP;
     /**
      * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\Cli\UsageError
      */
     private static function validateCombination(array $parsed): void
     {
         $v = $parsed['values'];
         $fix = $v['fix'] ?? false;
         if (($v['write'] ?? false) && $parsed['command'] === 'lint' && !$fix) {
-            throw new OptionError('--write requires --fix');
+            throw new UsageError('--write requires --fix');
         }
         if ($fix && ($v['json'] ?? false) && !($v['write'] ?? false)) {
-            throw new OptionError('--json with --fix requires --write');
+            throw new UsageError('--json with --fix requires --write');
         }
         if (($v['llms'] ?? false) && (($v['json'] ?? false) || $fix)) {
-            throw new OptionError('--llms cannot be combined with --json or --fix');
+            throw new UsageError('--llms cannot be combined with --json or --fix');
         }
         self::validateReportFormat($parsed);
         self::validateOutputCombination($parsed);
@@ -1533,7 +1534,7 @@ HELP;
     /**
      * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\Cli\UsageError
      */
     private static function validateReportFormat(array $parsed): void
     {
@@ -1545,14 +1546,14 @@ HELP;
             || (($v['normalize'] ?? false) && ($v['from-ast'] ?? false))
             )
         ) {
-            throw new OptionError('conflicting fmt flags');
+            throw new UsageError('conflicting fmt flags');
         }
     }
 
     /**
      * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\Cli\UsageError
      */
     private static function validateOutputCombination(array $parsed): void
     {
@@ -1566,7 +1567,7 @@ HELP;
             $parent = realpath(dirname($path));
             $destination = ($parent === false ? dirname($path) : $parent) . '/' . basename($path);
             if (isset($destinations[$destination])) {
-                throw new OptionError('output and report paths must differ');
+                throw new UsageError('output and report paths must differ');
             }
             $destinations[$destination] = true;
         }
@@ -1574,7 +1575,7 @@ HELP;
             isset($v['output']) && $parsed['command'] === 'fmt'
             && (($v['write'] ?? false) || ($v['check'] ?? false) || ($v['diff'] ?? false))
         ) {
-            throw new OptionError('--output conflicts with fmt write, check or diff');
+            throw new UsageError('--output conflicts with fmt write, check or diff');
         }
         $paths = [];
         foreach (['report-losses', 'report-includes', 'output'] as $flag) {
@@ -1582,7 +1583,7 @@ HELP;
             if (is_string($path) && $path !== '-') {
                 $absolute = self::absoluteOutputPath($path);
                 if (isset($paths[$absolute])) {
-                    throw new OptionError('--' . $flag . ' shares a path with --' . $paths[$absolute]);
+                    throw new UsageError('--' . $flag . ' shares a path with --' . $paths[$absolute]);
                 }
                 $paths[$absolute] = $flag;
             }
@@ -1716,7 +1717,7 @@ HELP;
     {
         try {
             return Engine::decodeTree($json, array_intersect_key($options, ['extensions' => true]));
-        } catch (TreeError $error) {
+        } catch (CarveTreeError $error) {
             throw new InputError($error->getMessage(), 'ast-json-invalid');
         }
     }
@@ -1827,7 +1828,7 @@ HELP;
      * @param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
      * @param string $file
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\Cli\UsageError
      *
      * @return string|null
      */
@@ -1840,7 +1841,7 @@ HELP;
         }
         $canonical = realpath(is_string($root) ? $root : dirname((string)$input));
         if ($canonical === false) {
-            throw new OptionError('include root is unavailable');
+            throw new UsageError('include root is unavailable');
         }
 
         return $canonical;

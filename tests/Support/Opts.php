@@ -8,6 +8,7 @@ use Closure;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\Name;
@@ -37,7 +38,7 @@ use MarkupCarve\Carve\Include\ResolverBridge;
 use MarkupCarve\Carve\Json\AnnotationRanges;
 use MarkupCarve\Carve\Json\AnnotationRangesReader;
 use MarkupCarve\Carve\Json\PatchOperationReader;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\OptionErrorReason;
 use MarkupCarve\Carve\Options as EngineOptions;
 use MarkupCarve\Carve\Preservation\TablePreservationOptions;
 use MarkupCarve\Carve\Preservation\TableTarget;
@@ -45,7 +46,7 @@ use MarkupCarve\Carve\ReversiblePatch\PatchDirection;
 
 /**
  * The typed options of an option map as the spec fixtures spell it (`options` of a clause case, corpus row or
- * readiness row). A value the map spells wrong is refused with the engine's own `OptionError`.
+ * readiness row). A value the map spells wrong is refused with the engine's own `CarveOptionError`.
  */
 final class Opts
 {
@@ -65,7 +66,7 @@ final class Opts
     /**
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed>|null $map
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     public static function of(Options|array|null $map): ?Options
     {
@@ -76,7 +77,7 @@ final class Opts
             return null;
         }
         if (array_key_exists('maxNodes', $map) && (!is_int($map['maxNodes']) || $map['maxNodes'] < 0)) {
-            throw new OptionError('option maxNodes: not a count', path: '/maxNodes');
+            throw new CarveOptionError('maxNodes', 'not a count');
         }
         $map = self::expandProviders($map);
         EngineOptions::from(array_diff_key(self::engineIncludes($map), ['maxNodes' => true]));
@@ -107,7 +108,7 @@ final class Opts
      *
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed>|null $map
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array{0: \MarkupCarve\Carve\Generated\Options|null, 1: \MarkupCarve\Carve\Generated\Option\PhpRender|null}
      */
@@ -119,7 +120,7 @@ final class Opts
         $host = array_intersect_key($map, array_flip(self::RENDER_HOST));
         foreach ($host as $name => $value) {
             if (!is_bool($value)) {
-                throw new OptionError('option ' . $name . ': not a boolean', path: '/' . $name);
+                throw new CarveOptionError($name, 'not a boolean');
             }
         }
 
@@ -134,7 +135,7 @@ final class Opts
      *
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed>|null $map
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array{0: \MarkupCarve\Carve\Generated\Options|null, 1: \MarkupCarve\Carve\Generated\Option\PhpImport|null}
      */
@@ -148,18 +149,19 @@ final class Opts
             PublishedHeadingIds::read($host['preserveHeadingIds']);
         }
         if (array_key_exists('maxDepth', $host) && (!is_int($host['maxDepth']) || $host['maxDepth'] < 0)) {
-            throw new OptionError('option maxDepth: not a count', path: '/maxDepth');
+            throw new CarveOptionError('maxDepth', 'not a count');
         }
         foreach (['math', 'highlight', 'fencedDivs', 'attributes', 'inlineFootnotes', 'abbreviations'] as $name) {
             if (array_key_exists($name, $host) && !is_bool($host[$name])) {
-                throw new OptionError('option ' . $name . ': not a boolean');
+                throw new CarveOptionError($name, 'not a boolean');
             }
         }
         if (isset($host['from'])) {
             $from = ImportFormat::tryFrom(is_string($host['from']) ? $host['from'] : '');
             if ($from === null) {
-                throw new OptionError(
-                    'option from: unknown input format ' . (is_string($host['from']) ? $host['from'] : get_debug_type($host['from'])),
+                throw new CarveOptionError(
+                    'from',
+                    'unknown input format ' . (is_string($host['from']) ? $host['from'] : get_debug_type($host['from'])),
                 );
             }
             $host['from'] = $from;
@@ -206,7 +208,7 @@ final class Opts
     /**
      * @param array<string, mixed>|null $map `fingerprint` and the tree-reader options.
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array{0: string|null, 1: \MarkupCarve\Carve\Generated\Options|null}
      */
@@ -216,7 +218,7 @@ final class Opts
         $fingerprint = $map['fingerprint'] ?? null;
         unset($map['fingerprint']);
         if ($fingerprint !== null && !is_string($fingerprint)) {
-            throw new OptionError('option fingerprint: not a string');
+            throw new CarveOptionError('fingerprint', 'not a string');
         }
 
         return [$fingerprint, self::of($map)];
@@ -225,7 +227,7 @@ final class Opts
     /**
      * @param array<string, mixed> $map `headingIds`.
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array<\MarkupCarve\Carve\Generated\Option\HeadingIds>
      */
@@ -233,7 +235,7 @@ final class Opts
     {
         foreach (array_keys($map) as $name) {
             if ($name !== 'headingIds') {
-                throw new OptionError('option ' . $name . ': not an option of headingId');
+                throw new CarveOptionError($name, 'not an option of headingId', OptionErrorReason::UnreadOption);
             }
         }
         EngineOptions::from($map);
@@ -274,12 +276,12 @@ final class Opts
     /**
      * A table target as the fixtures spell it; an unknown name is refused as the engine refuses it.
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     public static function tableTarget(TableTarget|string $target): TableTarget
     {
         return $target instanceof TableTarget ? $target : TableTarget::tryFrom($target)
-            ?? throw new OptionError('option target: unsupported table target', path: '/target');
+            ?? throw new CarveOptionError('target', 'unsupported table target');
     }
 
     /**
@@ -287,7 +289,7 @@ final class Opts
      *
      * @param array<string, mixed> $map
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array{0: \MarkupCarve\Carve\Generated\Options|null, 1: \MarkupCarve\Carve\Preservation\TablePreservationOptions|null}
      */
@@ -295,11 +297,11 @@ final class Opts
     {
         $run = array_intersect_key($map, ['maxDiagnostics' => true, 'strictPreservation' => true, 'useColors' => true]);
         if (array_key_exists('maxDiagnostics', $run) && !is_int($run['maxDiagnostics'])) {
-            throw new OptionError('option maxDiagnostics: not a count', path: '/maxDiagnostics');
+            throw new CarveOptionError('maxDiagnostics', 'not a count');
         }
         foreach (['strictPreservation', 'useColors'] as $name) {
             if (array_key_exists($name, $run) && !is_bool($run[$name])) {
-                throw new OptionError('option ' . $name . ': not a boolean', path: '/' . $name);
+                throw new CarveOptionError($name, 'not a boolean');
             }
         }
 
@@ -312,12 +314,12 @@ final class Opts
     }
 
     /**
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     public static function direction(PatchDirection|string $direction): PatchDirection
     {
         return $direction instanceof PatchDirection ? $direction : PatchDirection::tryFrom($direction)
-            ?? throw new OptionError('option direction: forward or inverse required');
+            ?? throw new CarveOptionError('direction', 'forward or inverse required');
     }
 
     /**

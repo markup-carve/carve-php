@@ -31,16 +31,16 @@ final readonly class AnnotationRanges implements JsonSerializable
     /**
      * @param array<object> $ranges Declared `AnnotationRange`; PHP does not check the items of an array.
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private function checkList(array $ranges): void
     {
         if (!array_is_list($ranges)) {
-            throw new TreeError('annotation-range-schema', '/ranges');
+            throw new CarveTreeError('/ranges', TreeErrorReason::InvalidAnnotations, 'annotation-range-schema');
         }
         foreach ($ranges as $index => $range) {
             if (!$range instanceof AnnotationRange) {
-                throw new TreeError('annotation-range-schema', '/ranges/' . $index);
+                throw new CarveTreeError('/ranges/' . $index, TreeErrorReason::InvalidAnnotations, 'annotation-range-schema');
             }
         }
     }

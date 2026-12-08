@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -93,7 +93,7 @@ final class EnvelopeDeclarationLiftTest extends TestCase
         $envelope = '{"astVersion":"3.0","extensions":[' . $reordered . '],"document":' . $bare . '}';
         self::assertSame($bare, Carve::encodeTree(Carve::decodeTree($envelope)));
 
-        $this->expectException(TreeError::class);
+        $this->expectException(CarveTreeError::class);
         $this->expectExceptionMessage('extension-declaration');
         $other = '{"version":"1","slots":["b"],"required":false,"name":"x.note"}';
         Carve::decodeTree('{"astVersion":"3.0","extensions":[' . $other . '],"document":' . $bare . '}');

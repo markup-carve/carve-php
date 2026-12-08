@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Json;
 
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeDecoder;
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\Json\TreeReader;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
@@ -48,7 +49,7 @@ final class FastTreeValidatorParityTest extends TestCase
     public function testEnvelopeDocumentMustBeADocumentNode(): void
     {
         self::assertSame(
-            ['reject', 'schema', ''],
+            ['reject', TreeErrorReason::NotATree, ''],
             self::compare('{"astVersion":"3.0","document":{"type":"text","value":"x"}}'),
         );
         self::assertSame('accept', self::compare(
@@ -136,14 +137,14 @@ final class FastTreeValidatorParityTest extends TestCase
     }
 
     /**
-     * @return array{string, string, string}|array{string, string}
+     * @return array{string, \MarkupCarve\Carve\Json\TreeErrorReason, string}|array{string, string}
      */
     private static function outcome(callable $read): array
     {
         try {
             return ['accept', Engine::encodeTree($read())];
-        } catch (TreeError $error) {
-            return ['reject', $error->reason, $error->pointer];
+        } catch (CarveTreeError $error) {
+            return ['reject', $error->reason, $error->path];
         }
     }
 

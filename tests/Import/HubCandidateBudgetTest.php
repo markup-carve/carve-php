@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\Hub\InlineBudgetParser;
 use MarkupCarve\Carve\Import\ImportInputError;
+use MarkupCarve\Carve\Import\ImportInputReason;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -38,10 +40,14 @@ final class HubCandidateBudgetTest extends TestCase
     #[DataProvider('formats')]
     public function testRefusesALinePastTheBound(string $from): void
     {
-        $this->expectException(ImportInputError::class);
-        $this->expectExceptionMessage($from . ': an inline block holds more than ' . self::BOUND);
-
-        Carve::importDocument(str_repeat('[', self::BOUND + 1) . "\n", ...Opts::import(['from' => $from]));
+        try {
+            Carve::importDocument(str_repeat('[', self::BOUND + 1) . "\n", ...Opts::import(['from' => $from]));
+            $this->fail('accepted');
+        } catch (ImportInputError $error) {
+            $this->assertSame(ImportFormat::from($from), $error->from);
+            $this->assertSame(ImportInputReason::InvalidInput, $error->reason);
+            $this->assertStringStartsWith('an inline block holds more than ' . self::BOUND, $error->getMessage());
+        }
     }
 
     #[DataProvider('formats')]

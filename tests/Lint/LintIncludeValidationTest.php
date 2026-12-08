@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -14,7 +14,7 @@ final class LintIncludeValidationTest extends TestCase
 {
     public function testInvalidIncludesStillFailWithoutAnIncludeOpener(): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         $this->expectExceptionMessage('option includes: not a resolver or an object with a resolver');
 
         Engine::lint('plain', ['includes' => 'bad']);

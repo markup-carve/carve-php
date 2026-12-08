@@ -17,7 +17,7 @@ final class TableSpanCheck
      * @param \stdClass $group
      * @param string $path
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     public function check(stdClass $group, string $path): void
     {
@@ -35,7 +35,7 @@ final class TableSpanCheck
                 }
                 $cellPath = $path . '/children/' . $r . '/children/' . $c;
                 if (($cell->rowspan ?? 1) > count($rows) - $offset) {
-                    throw new TreeError('table-rowspan-group', $cellPath);
+                    throw new CarveTreeError($cellPath, TreeErrorReason::ReaderCheck, 'table-rowspan-group');
                 }
                 $this->spanCounts($cell, $cellPath, $this->markRun($cells, $c), $this->marksBelow($rows, $offset, $c));
             }
@@ -43,15 +43,15 @@ final class TableSpanCheck
     }
 
     /**
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private function spanCounts(stdClass $cell, string $path, int $columns, int $rows): void
     {
         if ($columns > 0 && isset($cell->colspan) && $cell->colspan !== $columns + 1) {
-            throw new TreeError('a count contradicts its authored span mark', $path . '/colspan');
+            throw new CarveTreeError($path . '/colspan', TreeErrorReason::ReaderCheck, 'a count contradicts its authored span mark');
         }
         if ($rows > 0 && isset($cell->rowspan) && $cell->rowspan !== $rows + 1) {
-            throw new TreeError('a count contradicts its authored span mark', $path . '/rowspan');
+            throw new CarveTreeError($path . '/rowspan', TreeErrorReason::ReaderCheck, 'a count contradicts its authored span mark');
         }
     }
 

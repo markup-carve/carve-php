@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Export;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Export\MarkdownExporter;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -87,7 +87,7 @@ final class MarkdownCarriers7244PortTest extends TestCase
 
     public function testRefusesANonBooleanRoundtrip(): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         (new MarkdownExporter())->export(Carve::parse("x\n"), Opts::of(['roundtrip' => 'yes']));
     }
 

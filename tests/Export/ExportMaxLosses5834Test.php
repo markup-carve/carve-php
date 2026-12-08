@@ -6,11 +6,11 @@ namespace MarkupCarve\Carve\Test\Export;
 
 use Closure;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\CarveExportError;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -75,10 +75,10 @@ final class ExportMaxLosses5834Test extends TestCase
             try {
                 (new MarkdownExporter())->export($document, Opts::of(['maxLosses' => $value]));
                 self::fail('maxLosses ' . var_export($value, true) . ' must be refused');
-            } catch (OptionError) {
+            } catch (CarveOptionError) {
             }
         }
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         (new MarkdownExporter())->export($document, Opts::of(['maxRenderLosses' => 0]));
     }
 

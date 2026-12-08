@@ -6,12 +6,12 @@ namespace MarkupCarve\Carve\Test\Html;
 
 use Closure;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Json\TypedSources;
-use MarkupCarve\Carve\RenderError;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -162,7 +162,7 @@ final class TypedRenderLossesTest extends TestCase
     {
         $doc = Carve::parse("[x](javascript:1)\n");
 
-        $this->expectException(RenderError::class);
+        $this->expectException(CarveRenderError::class);
         (new ReadonlyHtml())->html($doc, new Options(strictLosses: true));
     }
 

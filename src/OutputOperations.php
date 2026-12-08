@@ -70,7 +70,7 @@ trait OutputOperations
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      * @param \MarkupCarve\Carve\Options $opts
      *
-     * @throws \MarkupCarve\Carve\RenderError
+     * @throws \MarkupCarve\Carve\CarveRenderError
      *
      * @return string
      */
@@ -113,7 +113,7 @@ trait OutputOperations
 
         [$html, $log] = HtmlRenderer::renderWithLog($doc, $opts, $source, $facts, true);
         if ($opts->strictLosses && $log->entries !== []) {
-            throw new RenderError();
+            throw new CarveRenderError();
         }
 
         return $html;
@@ -141,7 +141,7 @@ trait OutputOperations
      * @param \MarkupCarve\Carve\PreparedLint|string $source
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
@@ -149,7 +149,7 @@ trait OutputOperations
     {
         if ($options instanceof TypedOptions) {
             if ($source instanceof PreparedLint) {
-                throw new OptionError('option lint: options belong to prepareLint');
+                throw new CarveOptionError('lint', 'options belong to prepareLint', OptionErrorReason::UnreadOption);
             }
 
             return Linter::lint($source, $options);
@@ -167,12 +167,12 @@ trait OutputOperations
      * The HTML importer (import-html.md): the tree, the canonical source and the diagnostics of an HTML string. Options:
      * `adapter` (C2-M-102), `rawHtml` (C2-M-066), `labels` (C2-M-101), `listTable` (C2-M-112), `maxNodes`,
      * `maxDepth` (the deepest element nesting, carve-js#5846) and `strictLosses` (C2-M-082): an unallowed loss refuses
-     * the import with `RenderError` and returns no tree or source. Needs `ext-dom`.
+     * the import with `CarveRenderError` and returns no tree or source. Needs `ext-dom`.
      *
      * @param string $html
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      *
-     * @throws \MarkupCarve\Carve\RenderError ! An unallowed loss under `strictLosses`.
+     * @throws \MarkupCarve\Carve\CarveRenderError ! An unallowed loss under `strictLosses`.
      *
      * @return \MarkupCarve\Carve\Import\ImportResult
      */
@@ -331,7 +331,7 @@ trait OutputOperations
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      * @param \MarkupCarve\Carve\Options $opts
      *
-     * @throws \MarkupCarve\Carve\RenderError
+     * @throws \MarkupCarve\Carve\CarveRenderError
      *
      * @return string
      */
@@ -344,7 +344,7 @@ trait OutputOperations
         HeadingShift::apply($doc, $opts->headingShift, $opts->rendered);
         [$html, $log] = HtmlRenderer::renderWithLog($doc, $opts, $source, $facts, true);
         if ($opts->strictLosses && $log->entries !== []) {
-            throw new RenderError();
+            throw new CarveRenderError();
         }
 
         return $html;
@@ -378,8 +378,8 @@ trait OutputOperations
      *   each id the renderer would not generate becomes the heading's authored id; another count throws `ImportInputError`.
      * @param \MarkupCarve\Carve\Generated\Option\PhpImport|null $host PHP-only import switches.
      *
-     * @throws \MarkupCarve\Carve\OptionError
-     * @throws \MarkupCarve\Carve\RenderError ! An HTML or BBCode import with an unallowed loss under `strictLosses`.
+     * @throws \MarkupCarve\Carve\CarveOptionError
+     * @throws \MarkupCarve\Carve\CarveRenderError ! An HTML or BBCode import with an unallowed loss under `strictLosses`.
      * @throws \MarkupCarve\Carve\Import\ImportInputError ! An input the library or the HTML importer refuses, a missing
      *   library, or a Markdown inline block past 16,384 inline candidate positions.
      *
@@ -408,7 +408,7 @@ trait OutputOperations
         if (array_key_exists('preserveHeadingIds', $options)) {
             $headingIds = PublishedHeadingIds::read($options['preserveHeadingIds']);
             if (in_array($format, [null, ImportFormat::Html, ImportFormat::Bbcode], true)) {
-                throw new OptionError('option preserveHeadingIds: Markdown, GFM or Djot only');
+                throw new CarveOptionError('preserveHeadingIds', 'Markdown, GFM or Djot only', OptionErrorReason::UnreadOption);
             }
             unset($options['preserveHeadingIds']);
         }
@@ -431,7 +431,7 @@ trait OutputOperations
             return self::importHtml($input, $options);
         }
         if ($format === null) {
-            throw new OptionError('option from: unknown input format ' . (is_string($from) ? $from : get_debug_type($from)));
+            throw new CarveOptionError('from', 'unknown input format ' . (is_string($from) ? $from : get_debug_type($from)));
         }
         self::refuseHtmlBudgets($options);
         $math = self::hubFlag($options, 'math', $format);

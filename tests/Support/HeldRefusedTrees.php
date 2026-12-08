@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Support;
 
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeReader;
 use PHPUnit\Framework\Assert;
 
@@ -27,7 +27,7 @@ final class HeldRefusedTrees
     {
         try {
             TreeReader::read(json_encode($tree, JSON_THROW_ON_ERROR));
-        } catch (TreeError) {
+        } catch (CarveTreeError) {
             Assert::fail($id . ' is refused now: remove it from HeldRefusedTrees (' . self::IDS[$id] . ')');
         }
         Assert::assertTrue(true);

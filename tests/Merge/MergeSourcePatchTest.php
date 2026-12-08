@@ -7,10 +7,10 @@ namespace MarkupCarve\Carve\Test\Merge;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeEquality;
-use MarkupCarve\Carve\Layout\LayoutError;
+use MarkupCarve\Carve\Layout\CarveLayoutError;
 use MarkupCarve\Carve\Merge\ConflictReason;
 use MarkupCarve\Carve\Merge\MergeStatus;
-use MarkupCarve\Carve\SourcePatch\SourcePatchError;
+use MarkupCarve\Carve\SourcePatch\CarveSourcePatchError;
 use MarkupCarve\Carve\SourcePatch\SourcePatchReader;
 use MarkupCarve\Carve\SourcePatch\SourcePatchStatus;
 use MarkupCarve\Carve\SourcePatch\SourceSnapshot;
@@ -254,7 +254,7 @@ final class MergeSourcePatchTest extends TestCase
     public function testAStaleLayoutIsRefusedBeforePlanning(): void
     {
         $original = Carve::parseWithLayout("a\n");
-        $this->expectException(LayoutError::class);
+        $this->expectException(CarveLayoutError::class);
         $stale = Carve::parseWithLayout("b\n")->layout;
         Carve::createSourcePatch(new SourceSnapshot("a\n", $original->tree, $stale), $original->tree);
     }
@@ -282,7 +282,7 @@ final class MergeSourcePatchTest extends TestCase
                 'extra' => 1,
             ]);
             $this->fail('expected refusal');
-        } catch (SourcePatchError $e) {
+        } catch (CarveSourcePatchError $e) {
             $this->assertSame('/extra', $e->path);
         }
         $patch = (new SourcePatchReader())->read(json_decode((string)json_encode(Carve::formatSourcePatch('a')->patch), true));

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\CarveOptionError;
 
 /**
  * The registration of an extension (C2-X-001, C2-X-002, C2-X-033): its qualified name and version, the slots in the
@@ -159,12 +159,12 @@ final class ExtensionDefinition
      * @param \MarkupCarve\Carve\Extension\NodeExporter|\Closure $exporter A closure has the shape of
      *   `NodeExporter::export()`: it gets the readonly node.
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     public function withExporter(string $target, NodeExporter|Closure $exporter): self
     {
         if (!in_array($target, ['markdown', 'plain', 'ansi'], true)) {
-            throw new OptionError('unknown extension export target ' . $target);
+            throw new CarveOptionError('target', 'unknown extension export target ' . $target);
         }
         $exporters = $this->exporters;
         $exporters[$target] = $exporter;

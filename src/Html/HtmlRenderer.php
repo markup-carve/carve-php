@@ -8,6 +8,7 @@ use Generator;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\IncludeShape;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\ClaimedFence;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Extension\NodeRenderer;
@@ -22,7 +23,6 @@ use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Facts;
 use MarkupCarve\Carve\Resolve\PlainText;
@@ -867,7 +867,7 @@ final class HtmlRenderer
      * @param \MarkupCarve\Carve\Node $node
      * @param int $depth
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return string
      */
@@ -878,7 +878,7 @@ final class HtmlRenderer
             // C2-H-206, C2-H-207: trusted host HTML in place of the default, or null to keep it.
             $host = ($this->o->codeBlockRenderer)($node, $html, new TypedNodeMap($this->sourceTexts()));
             if ($host !== null && !is_string($host)) {
-                throw new OptionError('option codeBlockRenderer: returned a value that is neither text nor nothing');
+                throw new CarveOptionError('codeBlockRenderer', 'returned a value that is neither text nor nothing');
             }
             $html = $host ?? $html;
         }

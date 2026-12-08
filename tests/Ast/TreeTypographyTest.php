@@ -7,14 +7,15 @@ namespace MarkupCarve\Carve\Test\Ast;
 use MarkupCarve\Carve\Ast\TreeTypography;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveEngine;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\SmartQuotes;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeEquality;
-use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\OptionErrorReason;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -221,7 +222,7 @@ final class TreeTypographyTest extends TestCase
         $input['extensions'] = [['name' => 'example.foo', 'version' => '1', 'required' => true, 'slots' => []]];
         $definition = new ExtensionDefinition('example.foo', '1');
         self::assertSame('“Hello”…', self::text(self::typography($input, ['extensions' => [$definition]])));
-        $this->expectException(TreeError::class);
+        $this->expectException(CarveTreeError::class);
         self::typography($input);
     }
 
@@ -259,7 +260,7 @@ final class TreeTypographyTest extends TestCase
     #[DataProvider('invalidOptions')]
     public function testRefusesInvalidOptions(array $options): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         self::typography(self::tree('x'), $options);
     }
 
@@ -294,16 +295,16 @@ final class TreeTypographyTest extends TestCase
      * @param \MarkupCarve\Carve\Node|array<string, mixed> $document
      * @param array<string, mixed> $options `locale` and `extensions`.
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     private static function typography(Node|array $document, array $options = []): Node
     {
         foreach (array_diff(array_keys($options), ['locale', 'extensions']) as $name) {
-            throw new OptionError('unknown option ' . $name);
+            throw new CarveOptionError($name, 'unknown option', OptionErrorReason::UnknownOption);
         }
         $locale = $options['locale'] ?? 'en';
         if (!is_string($locale)) {
-            throw new OptionError('option locale: expected a string', path: '/locale');
+            throw new CarveOptionError('locale', 'expected a string');
         }
         unset($options['locale']);
         $json = $document instanceof Node

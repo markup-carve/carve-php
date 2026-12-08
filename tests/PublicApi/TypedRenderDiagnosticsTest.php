@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\StreamOutcome;
 use MarkupCarve\Carve\Test\Support\DependencyArrays;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -42,7 +42,7 @@ final class TypedRenderDiagnosticsTest extends TestCase
         try {
             Carve::renderWithDiagnostics('Text.', new Options(alignTables: true));
             self::fail('a formatter option must be refused by render');
-        } catch (OptionError $error) {
+        } catch (CarveOptionError $error) {
             self::assertSame('/alignTables', $error->path);
         }
     }
@@ -71,7 +71,7 @@ final class TypedRenderDiagnosticsTest extends TestCase
             DependencyArrays::of(Carve::includeDependencies($source, Opts::of([]))),
             DependencyArrays::of(Carve::includeDependencies($source, Options::defaults())),
         );
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         Carve::includeDependencies($source, Opts::of($typed));
     }
 

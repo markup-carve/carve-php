@@ -45,6 +45,7 @@ use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Export\Exporter;
 use MarkupCarve\Carve\Export\Text as Sgr;
 use MarkupCarve\Carve\Html\Escape;
@@ -52,7 +53,6 @@ use MarkupCarve\Carve\Html\InlineRenderer;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Html\Typed\TypedXrefs;
 use MarkupCarve\Carve\Html\UrlPolicy;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 
 /**
@@ -160,12 +160,12 @@ final class TypedTextInlines implements TypedXrefText
     /**
      * Exporter::nested(): a supplied tree nested past the bound is refused.
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     public function enter(): void
     {
         if ($this->depth >= Exporter::MAX_DEPTH) {
-            throw new OptionError('option document: nested deeper than ' . Exporter::MAX_DEPTH . ' levels');
+            throw new CarveOptionError('document', 'nested deeper than ' . Exporter::MAX_DEPTH . ' levels');
         }
         $this->depth++;
     }

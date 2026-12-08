@@ -6,13 +6,13 @@ namespace MarkupCarve\Carve\Test\Extension;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\CodeCallouts;
 use MarkupCarve\Carve\Extension\CodeGroup;
 use MarkupCarve\Carve\Extension\FencedRender;
 use MarkupCarve\Carve\Extension\MathBlock;
 use MarkupCarve\Carve\Extension\TabsMode;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -217,7 +217,7 @@ final class FencedRenderersTest extends TestCase
 
     public function testASecondClaimOfOneFenceWordFails(): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         $this->expectExceptionMessageMatches('/duplicate/');
         self::html("```mermaid\na\n```", Bundle::merge(FencedRender::mermaid(), FencedRender::bundle('mermaid', cssClass: 'm')));
     }

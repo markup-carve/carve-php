@@ -20,7 +20,7 @@ final class AnnotationRangesReader
     private const FLAGS = JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION;
 
     /**
-     * @throws \MarkupCarve\Carve\Json\TreeError `annotation-range-schema` with the pointer into the sidecar.
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError `annotation-range-schema` with the pointer into the sidecar.
      */
     public function fromJson(string $json): AnnotationRanges
     {
@@ -29,7 +29,7 @@ final class AnnotationRangesReader
         $list = $value->ranges ?? null;
         foreach (is_array($list) ? $list : [] as $index => $range) {
             if (!$range instanceof stdClass || !is_string($range->id ?? null)) {
-                throw new TreeError('annotation-range-schema', '');
+                throw new CarveTreeError('', TreeErrorReason::InvalidAnnotations, 'annotation-range-schema');
             }
             $data = $range->data ?? null;
             $ranges[] = new AnnotationRange(
@@ -46,13 +46,13 @@ final class AnnotationRangesReader
     /**
      * A schema-checked endpoint.
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private function endpoint(stdClass $range, string $side): AnnotationEndpoint
     {
         $endpoint = $range->{$side} ?? null;
         if (!$endpoint instanceof stdClass) {
-            throw new TreeError('annotation-range-schema', '');
+            throw new CarveTreeError('', TreeErrorReason::InvalidAnnotations, 'annotation-range-schema');
         }
         $offset = $endpoint->offset ?? null;
         // The schema's `integer` also takes an integral float such as `0.0`.
@@ -60,14 +60,14 @@ final class AnnotationRangesReader
             $offset = (int)$offset;
         }
         if (!is_string($endpoint->path ?? null) || !is_int($offset)) {
-            throw new TreeError('annotation-range-schema', '');
+            throw new CarveTreeError('', TreeErrorReason::InvalidAnnotations, 'annotation-range-schema');
         }
 
         return new AnnotationEndpoint($endpoint->path, $offset);
     }
 
     /**
-     * @throws \MarkupCarve\Carve\Json\TreeError A value such as `1e999` that decodes to infinity.
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError A value such as `1e999` that decodes to infinity.
      *
      * @return array<string, \MarkupCarve\Carve\Ast\Value\JsonValue>
      */
@@ -78,7 +78,11 @@ final class AnnotationRangesReader
             try {
                 $out[(string)$key] = new JsonValue(json_encode($value, self::FLAGS));
             } catch (JsonException) {
-                throw new TreeError('annotation-range-schema', $at . str_replace(['~', '/'], ['~0', '~1'], (string)$key));
+                throw new CarveTreeError(
+                    $at . str_replace(['~', '/'], ['~0', '~1'], (string)$key),
+                    TreeErrorReason::InvalidAnnotations,
+                    'annotation-range-schema',
+                );
             }
         }
 

@@ -7,7 +7,7 @@ namespace MarkupCarve\Carve\Test;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Html\HtmlRenderer;
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -131,7 +131,7 @@ final class Candidate3Test extends TestCase
     {
         $json = '{"type":"document","astVersion":"3.0","children":[{"type":"paragraph","attrs":{"keyValues":[['
             . json_encode($key) . ',"1"]]},"children":[{"type":"text","value":"x"}]}]}';
-        $this->expectException(TreeError::class);
+        $this->expectException(CarveTreeError::class);
         TreeReader::read($json);
     }
 

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Html\Escape;
-use MarkupCarve\Carve\InputError;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Test\Support\DocGenerator;
 use MarkupCarve\Carve\Test\Support\Linearity;
@@ -132,7 +132,7 @@ final class HardeningTest extends TestCase
             try {
                 Carve::render(str_repeat('a', $size), ...Opts::render(['profile' => $profile]));
                 $this->fail('The oversized input was accepted.');
-            } catch (InputError) {
+            } catch (CarveInputError) {
                 $this->addToAssertionCount(1);
             }
         }

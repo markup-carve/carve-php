@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\Generated\Tables;
-use MarkupCarve\Carve\OptionError;
 
 /**
  * Work split from the engine class without changing its call contract.
@@ -178,32 +178,32 @@ trait LintTail
      *
      * @param array<string, mixed> $options
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     private static function validate(array $options): void
     {
         foreach (array_keys($options) as $name) {
             if (!in_array($name, ['rules', 'platforms', 'upgrade', 'includes', 'extensions', 'headingIds'], true)) {
-                throw new OptionError('option ' . $name . ': unknown option');
+                throw new CarveOptionError($name, 'unknown option');
             }
         }
         $platforms = $options['platforms'] ?? null;
         if ($platforms !== null && (!is_array($platforms) || !array_is_list($platforms) || array_diff($platforms, ['github']) !== [])) {
-            throw new OptionError('option platforms: not a list of supported platform names');
+            throw new CarveOptionError('platforms', 'not a list of supported platform names');
         }
         if (isset($options['upgrade']) && !is_bool($options['upgrade'])) {
-            throw new OptionError('option upgrade: not a boolean');
+            throw new CarveOptionError('upgrade', 'not a boolean');
         }
         $rules = $options['rules'] ?? null;
         if ($rules === null) {
             return;
         }
         if (!is_array($rules) || ($rules !== [] && array_is_list($rules))) {
-            throw new OptionError('option rules: not a map');
+            throw new CarveOptionError('rules', 'not a map');
         }
         foreach ($rules as $name => $value) {
             if (!isset(Tables::LINT_CATALOG[$name]) || !is_string($value) || RuleState::tryFrom($value) === null) {
-                throw new OptionError('option rules: invalid rule ' . $name);
+                throw new CarveOptionError('rules', 'invalid rule ' . $name);
             }
         }
     }

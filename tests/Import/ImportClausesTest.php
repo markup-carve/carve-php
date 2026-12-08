@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HtmlParser;
 use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Import\ImportResult;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\ImportTree;
 use PHPUnit\Framework\TestCase;
@@ -115,7 +115,7 @@ final class ImportClausesTest extends TestCase
 
     public function testC2M006ChecksOptionsBeforeTheDepthFastPath(): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
 
         HtmlImporter::import(str_repeat('<blockquote>', 201) . 'a', ['rawHtml' => 'bad']);
     }

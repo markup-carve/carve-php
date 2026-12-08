@@ -6,7 +6,8 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 
 use Closure;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -101,7 +102,7 @@ final class AnnotationRangeDataTest extends TestCase
      * @param array<string, mixed> $tree
      * @param array<string, mixed> $sidecar
      * @param string $pointer
-     * @param string $reason
+     * @param string $reason The detail the message starts with.
      */
     private function assertRefused(array $tree, array $sidecar, string $pointer, string $reason): void
     {
@@ -123,9 +124,10 @@ final class AnnotationRangeDataTest extends TestCase
         try {
             $call();
             self::fail('range data accepted at ' . $pointer);
-        } catch (TreeError $error) {
-            self::assertSame($pointer, $error->pointer);
-            self::assertSame($reason, $error->reason);
+        } catch (CarveTreeError $error) {
+            self::assertSame($pointer, $error->path);
+            self::assertSame(TreeErrorReason::InvalidAnnotations, $error->reason);
+            self::assertSame($reason . ' at ' . $pointer, $error->getMessage());
         }
     }
 }

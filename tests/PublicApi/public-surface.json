@@ -5725,6 +5725,72 @@
         "methods": [],
         "properties": []
     },
+    "MarkupCarve\\Carve\\CarveInputError": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": "RuntimeException",
+        "interfaces": [
+            "MarkupCarve\\Carve\\CarveException",
+            "Stringable",
+            "Throwable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(MarkupCarve\\Carve\\Generated\\Option\\RenderProfile $profile, int $limit)"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\Generated\\Option\\RenderProfile $profile",
+            "readonly int $limit"
+        ]
+    },
+    "MarkupCarve\\Carve\\CarveOptionError": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": "InvalidArgumentException",
+        "interfaces": [
+            "MarkupCarve\\Carve\\CarveException",
+            "Stringable",
+            "Throwable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $option, string $detail, MarkupCarve\\Carve\\OptionErrorReason $reason = MarkupCarve\\Carve\\OptionErrorReason::InvalidValue, string $below = '', ?Throwable $previous = NULL)"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\OptionErrorReason $reason",
+            "readonly string $option",
+            "readonly string $path"
+        ]
+    },
+    "MarkupCarve\\Carve\\CarveRenderError": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": "RuntimeException",
+        "interfaces": [
+            "MarkupCarve\\Carve\\CarveException",
+            "Stringable",
+            "Throwable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(array $diagnostics = array (\n))"
+        ],
+        "properties": [
+            "readonly array $diagnostics"
+        ]
+    },
     "MarkupCarve\\Carve\\Diagnostics\\ByteRange": {
         "kind": "class",
         "modifiers": [
@@ -7932,28 +7998,11 @@
             "readonly string $idPrefix"
         ]
     },
-    "MarkupCarve\\Carve\\Import\\Bbcode\\BbcodeInputTooLargeError": {
+    "MarkupCarve\\Carve\\Import\\ImportInputError": {
         "kind": "class",
         "modifiers": [
             "final"
         ],
-        "parent": "MarkupCarve\\Carve\\Import\\ImportInputError",
-        "interfaces": [
-            "MarkupCarve\\Carve\\CarveException",
-            "Stringable",
-            "Throwable"
-        ],
-        "traits": [],
-        "backing": null,
-        "constants": [],
-        "methods": [
-            "__construct(int $length)"
-        ],
-        "properties": []
-    },
-    "MarkupCarve\\Carve\\Import\\ImportInputError": {
-        "kind": "class",
-        "modifiers": [],
         "parent": "RuntimeException",
         "interfaces": [
             "MarkupCarve\\Carve\\CarveException",
@@ -7963,15 +8012,49 @@
         "traits": [],
         "backing": null,
         "constants": [],
-        "methods": [],
-        "properties": []
+        "methods": [
+            "__construct(MarkupCarve\\Carve\\Generated\\Option\\ImportFormat $from, MarkupCarve\\Carve\\Import\\ImportInputReason $reason, string $detail, ?Throwable $previous = NULL)",
+            "withFrom(MarkupCarve\\Carve\\Generated\\Option\\ImportFormat $from): MarkupCarve\\Carve\\Import\\ImportInputError"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\Generated\\Option\\ImportFormat $from",
+            "readonly MarkupCarve\\Carve\\Import\\ImportInputReason $reason"
+        ]
+    },
+    "MarkupCarve\\Carve\\Import\\ImportInputReason": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case InputTooLong = \"input-too-long\"",
+            "case InvalidEncoding = \"invalid-encoding\"",
+            "case InvalidInput = \"invalid-input\"",
+            "case TooDeep = \"too-deep\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
     },
     "MarkupCarve\\Carve\\Import\\ImportLimitError": {
         "kind": "class",
         "modifiers": [
             "final"
         ],
-        "parent": "MarkupCarve\\Carve\\Import\\ImportInputError",
+        "parent": "RuntimeException",
         "interfaces": [
             "MarkupCarve\\Carve\\CarveException",
             "Stringable",
@@ -7981,10 +8064,38 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $limit = 'nodes')"
+            "__construct(MarkupCarve\\Carve\\Generated\\Option\\ImportFormat $from, MarkupCarve\\Carve\\Import\\ImportLimitOption $option, int $limit)"
         ],
         "properties": [
-            "readonly string $limit"
+            "readonly MarkupCarve\\Carve\\Generated\\Option\\ImportFormat $from",
+            "readonly MarkupCarve\\Carve\\Import\\ImportLimitOption $option",
+            "readonly int $limit"
+        ]
+    },
+    "MarkupCarve\\Carve\\Import\\ImportLimitOption": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case MaxDepth = \"maxDepth\"",
+            "case MaxNodes = \"maxNodes\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
         ]
     },
     "MarkupCarve\\Carve\\Import\\ImportResult": {
@@ -8208,23 +8319,6 @@
             "readonly string $value"
         ]
     },
-    "MarkupCarve\\Carve\\InputError": {
-        "kind": "class",
-        "modifiers": [
-            "final"
-        ],
-        "parent": "RuntimeException",
-        "interfaces": [
-            "MarkupCarve\\Carve\\CarveException",
-            "Stringable",
-            "Throwable"
-        ],
-        "traits": [],
-        "backing": null,
-        "constants": [],
-        "methods": [],
-        "properties": []
-    },
     "MarkupCarve\\Carve\\Json\\AnnotationEndpoint": {
         "kind": "class",
         "modifiers": [
@@ -8307,6 +8401,50 @@
         ],
         "properties": []
     },
+    "MarkupCarve\\Carve\\Json\\CarvePatchError": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": "UnexpectedValueException",
+        "interfaces": [
+            "MarkupCarve\\Carve\\CarveException",
+            "Stringable",
+            "Throwable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $path, MarkupCarve\\Carve\\Json\\PatchErrorReason $reason, string $detail = '', ?Throwable $previous = NULL)"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\Json\\PatchErrorReason $reason",
+            "readonly string $path"
+        ]
+    },
+    "MarkupCarve\\Carve\\Json\\CarveTreeError": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": "UnexpectedValueException",
+        "interfaces": [
+            "MarkupCarve\\Carve\\CarveException",
+            "Stringable",
+            "Throwable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $path, MarkupCarve\\Carve\\Json\\TreeErrorReason $reason, string $detail = '', ?Throwable $previous = NULL)"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\Json\\TreeErrorReason $reason",
+            "readonly string $path"
+        ]
+    },
     "MarkupCarve\\Carve\\Json\\MigrationResult": {
         "kind": "class",
         "modifiers": [
@@ -8334,26 +8472,34 @@
             "readonly array $diagnostics"
         ]
     },
-    "MarkupCarve\\Carve\\Json\\PatchError": {
-        "kind": "class",
+    "MarkupCarve\\Carve\\Json\\PatchErrorReason": {
+        "kind": "enum",
         "modifiers": [
             "final"
         ],
-        "parent": "UnexpectedValueException",
+        "parent": null,
         "interfaces": [
-            "MarkupCarve\\Carve\\CarveException",
-            "Stringable",
-            "Throwable"
+            "BackedEnum",
+            "UnitEnum"
         ],
         "traits": [],
-        "backing": null,
-        "constants": [],
+        "backing": "string",
+        "constants": [
+            "case InvalidOperation = \"invalid-operation\"",
+            "case InvalidPatch = \"invalid-patch\"",
+            "case MissingMember = \"missing-member\"",
+            "case ResultInvalid = \"result-invalid\"",
+            "case StaleTree = \"stale-tree\"",
+            "case TestFailed = \"test-failed\""
+        ],
         "methods": [
-            "__construct(string $path, string $reason)"
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
         ],
         "properties": [
-            "readonly string $path",
-            "readonly string $reason"
+            "readonly string $name",
+            "readonly string $value"
         ]
     },
     "MarkupCarve\\Carve\\Json\\PatchOp": {
@@ -8447,26 +8593,42 @@
             "readonly string $json"
         ]
     },
-    "MarkupCarve\\Carve\\Json\\TreeError": {
-        "kind": "class",
+    "MarkupCarve\\Carve\\Json\\TreeErrorReason": {
+        "kind": "enum",
         "modifiers": [
             "final"
         ],
-        "parent": "UnexpectedValueException",
+        "parent": null,
         "interfaces": [
-            "MarkupCarve\\Carve\\CarveException",
-            "Stringable",
-            "Throwable"
+            "BackedEnum",
+            "UnitEnum"
         ],
         "traits": [],
-        "backing": null,
-        "constants": [],
+        "backing": "string",
+        "constants": [
+            "case InvalidAnnotations = \"invalid-annotations\"",
+            "case InvalidEnvelope = \"invalid-envelope\"",
+            "case InvalidExtension = \"invalid-extension\"",
+            "case InvalidValue = \"invalid-value\"",
+            "case JsonNumber = \"json-number\"",
+            "case JsonSyntax = \"json-syntax\"",
+            "case MisplacedNode = \"misplaced-node\"",
+            "case NotATree = \"not-a-tree\"",
+            "case ReaderCheck = \"reader-check\"",
+            "case TooDeep = \"too-deep\"",
+            "case UnknownField = \"unknown-field\"",
+            "case UnknownNodeType = \"unknown-node-type\"",
+            "case UnknownRequiredExtension = \"unknown-required-extension\"",
+            "case UnsupportedVersion = \"unsupported-version\""
+        ],
         "methods": [
-            "__construct(string $reason, string $pointer, ?Throwable $previous = NULL)"
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
         ],
         "properties": [
-            "readonly string $pointer",
-            "readonly string $reason"
+            "readonly string $name",
+            "readonly string $value"
         ]
     },
     "MarkupCarve\\Carve\\LayoutResult": {
@@ -8520,6 +8682,28 @@
         "properties": [
             "readonly string $name",
             "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\Layout\\CarveLayoutError": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": "UnexpectedValueException",
+        "interfaces": [
+            "MarkupCarve\\Carve\\CarveException",
+            "Stringable",
+            "Throwable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $path, MarkupCarve\\Carve\\Layout\\LayoutErrorReason $reason, string $detail = '', ?Throwable $previous = NULL)"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\Layout\\LayoutErrorReason $reason",
+            "readonly string $path"
         ]
     },
     "MarkupCarve\\Carve\\Layout\\ContinuationStyle": {
@@ -8608,26 +8792,36 @@
             "readonly string $value"
         ]
     },
-    "MarkupCarve\\Carve\\Layout\\LayoutError": {
-        "kind": "class",
+    "MarkupCarve\\Carve\\Layout\\LayoutErrorReason": {
+        "kind": "enum",
         "modifiers": [
             "final"
         ],
-        "parent": "UnexpectedValueException",
+        "parent": null,
         "interfaces": [
-            "MarkupCarve\\Carve\\CarveException",
-            "Stringable",
-            "Throwable"
+            "BackedEnum",
+            "UnitEnum"
         ],
         "traits": [],
-        "backing": null,
-        "constants": [],
+        "backing": "string",
+        "constants": [
+            "case EntryOrder = \"entry-order\"",
+            "case InvalidEncoding = \"invalid-encoding\"",
+            "case InvalidRange = \"invalid-range\"",
+            "case InvalidRecord = \"invalid-record\"",
+            "case InvalidWraps = \"invalid-wraps\"",
+            "case TreeMismatch = \"tree-mismatch\"",
+            "case UnpairedRaw = \"unpaired-raw\"",
+            "case UnsupportedVersion = \"unsupported-version\""
+        ],
         "methods": [
-            "__construct(string $reason, string $pointer)"
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
         ],
         "properties": [
-            "readonly string $pointer",
-            "readonly string $reason"
+            "readonly string $name",
+            "readonly string $value"
         ]
     },
     "MarkupCarve\\Carve\\Layout\\LayoutNode": {
@@ -8794,6 +8988,27 @@
             "readonly string $value"
         ]
     },
+    "MarkupCarve\\Carve\\Merge\\CarveMergeError": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": "UnexpectedValueException",
+        "interfaces": [
+            "MarkupCarve\\Carve\\CarveException",
+            "Stringable",
+            "Throwable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $detail, MarkupCarve\\Carve\\Merge\\MergeErrorReason $reason = MarkupCarve\\Carve\\Merge\\MergeErrorReason::InconsistentState)"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\Merge\\MergeErrorReason $reason"
+        ]
+    },
     "MarkupCarve\\Carve\\Merge\\ConflictReason": {
         "kind": "enum",
         "modifiers": [
@@ -8847,22 +9062,30 @@
             "readonly string $path"
         ]
     },
-    "MarkupCarve\\Carve\\Merge\\MergeError": {
-        "kind": "class",
+    "MarkupCarve\\Carve\\Merge\\MergeErrorReason": {
+        "kind": "enum",
         "modifiers": [
             "final"
         ],
-        "parent": "UnexpectedValueException",
+        "parent": null,
         "interfaces": [
-            "MarkupCarve\\Carve\\CarveException",
-            "Stringable",
-            "Throwable"
+            "BackedEnum",
+            "UnitEnum"
         ],
         "traits": [],
-        "backing": null,
-        "constants": [],
-        "methods": [],
-        "properties": []
+        "backing": "string",
+        "constants": [
+            "case InconsistentState = \"inconsistent-state\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
     },
     "MarkupCarve\\Carve\\Merge\\MergeResult": {
         "kind": "class",
@@ -8913,25 +9136,32 @@
             "readonly string $value"
         ]
     },
-    "MarkupCarve\\Carve\\OptionError": {
-        "kind": "class",
+    "MarkupCarve\\Carve\\OptionErrorReason": {
+        "kind": "enum",
         "modifiers": [
             "final"
         ],
-        "parent": "InvalidArgumentException",
+        "parent": null,
         "interfaces": [
-            "MarkupCarve\\Carve\\CarveException",
-            "Stringable",
-            "Throwable"
+            "BackedEnum",
+            "UnitEnum"
         ],
         "traits": [],
-        "backing": null,
-        "constants": [],
+        "backing": "string",
+        "constants": [
+            "case InvalidValue = \"invalid-value\"",
+            "case UnknownOption = \"unknown-option\"",
+            "case UnreadOption = \"unread-option\"",
+            "case UnsupportedOption = \"unsupported-option\""
+        ],
         "methods": [
-            "__construct(string $message = '', int $code = 0, ?Throwable $previous = NULL, ?string $path = NULL)"
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
         ],
         "properties": [
-            "readonly ?string $path"
+            "readonly string $name",
+            "readonly string $value"
         ]
     },
     "MarkupCarve\\Carve\\Output\\CarveWriter": {
@@ -9318,27 +9548,6 @@
             "readonly array $pointers"
         ]
     },
-    "MarkupCarve\\Carve\\RenderError": {
-        "kind": "class",
-        "modifiers": [
-            "final"
-        ],
-        "parent": "RuntimeException",
-        "interfaces": [
-            "MarkupCarve\\Carve\\CarveException",
-            "Stringable",
-            "Throwable"
-        ],
-        "traits": [],
-        "backing": null,
-        "constants": [],
-        "methods": [
-            "__construct(array $diagnostics = array (\n))"
-        ],
-        "properties": [
-            "readonly array $diagnostics"
-        ]
-    },
     "MarkupCarve\\Carve\\RenderResult": {
         "kind": "class",
         "modifiers": [
@@ -9501,6 +9710,7 @@
         "constants": [],
         "methods": [
             "__construct()",
+            "direction(string $direction): MarkupCarve\\Carve\\ReversiblePatch\\PatchDirection",
             "fromArray(array $data): MarkupCarve\\Carve\\ReversiblePatch\\ReversibleTreePatch",
             "fromJson(string $json): MarkupCarve\\Carve\\ReversiblePatch\\ReversibleTreePatch"
         ],
@@ -9559,6 +9769,28 @@
         "properties": [
             "readonly string $name",
             "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\SourcePatch\\CarveSourcePatchError": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": "UnexpectedValueException",
+        "interfaces": [
+            "MarkupCarve\\Carve\\CarveException",
+            "Stringable",
+            "Throwable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $path, MarkupCarve\\Carve\\SourcePatch\\SourcePatchErrorReason $reason, string $detail = '', ?Throwable $previous = NULL)"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\SourcePatch\\SourcePatchErrorReason $reason",
+            "readonly string $path"
         ]
     },
     "MarkupCarve\\Carve\\SourcePatch\\SourceEdit": {
@@ -9632,26 +9864,36 @@
             "readonly string $path"
         ]
     },
-    "MarkupCarve\\Carve\\SourcePatch\\SourcePatchError": {
-        "kind": "class",
+    "MarkupCarve\\Carve\\SourcePatch\\SourcePatchErrorReason": {
+        "kind": "enum",
         "modifiers": [
             "final"
         ],
-        "parent": "UnexpectedValueException",
+        "parent": null,
         "interfaces": [
-            "MarkupCarve\\Carve\\CarveException",
-            "Stringable",
-            "Throwable"
+            "BackedEnum",
+            "UnitEnum"
         ],
         "traits": [],
-        "backing": null,
-        "constants": [],
+        "backing": "string",
+        "constants": [
+            "case AmbiguousInsertion = \"ambiguous-insertion\"",
+            "case InvalidFingerprint = \"invalid-fingerprint\"",
+            "case InvalidPatch = \"invalid-patch\"",
+            "case InvalidUtf8Boundary = \"invalid-utf8-boundary\"",
+            "case OutOfBounds = \"out-of-bounds\"",
+            "case OutOfOrderOrOverlap = \"out-of-order-or-overlap\"",
+            "case StaleSource = \"stale-source\"",
+            "case UnsupportedVersion = \"unsupported-version\""
+        ],
         "methods": [
-            "__construct(string $path, string $reason)"
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
         ],
         "properties": [
-            "readonly string $path",
-            "readonly string $reason"
+            "readonly string $name",
+            "readonly string $value"
         ]
     },
     "MarkupCarve\\Carve\\SourcePatch\\SourcePatchReader": {

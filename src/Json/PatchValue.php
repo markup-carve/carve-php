@@ -19,12 +19,12 @@ final readonly class PatchValue
     public const DEPTH = 100000;
 
     /**
-     * @throws \MarkupCarve\Carve\Json\PatchError
+     * @throws \MarkupCarve\Carve\Json\CarvePatchError
      */
     public function __construct(public string $json)
     {
         if (!$this->valid($json)) {
-            throw new PatchError('', 'not a JSON value');
+            throw new CarvePatchError('', PatchErrorReason::InvalidOperation, 'not a JSON value');
         }
     }
 

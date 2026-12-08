@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
@@ -21,7 +21,7 @@ final class ApiAuditCompatibilityTest extends TestCase
                 try {
                     $import('<p>x</p>', [$name => true]);
                     self::fail('accepted ' . $name);
-                } catch (OptionError $error) {
+                } catch (CarveOptionError $error) {
                     self::assertStringContainsString($name, $error->getMessage());
                     if ($name === 'maxDiagnostics') {
                         self::assertStringContainsString('maxLosses', $error->getMessage());

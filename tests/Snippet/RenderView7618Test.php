@@ -7,7 +7,7 @@ namespace MarkupCarve\Carve\Test\Snippet;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\SmartQuotes;
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -56,7 +56,7 @@ final class RenderView7618Test extends TestCase
         $view = Carve::renderView("{\$v}: X\n\n{{ \$v }}\n");
         $this->assertSame('v', json_decode($view->json(), true)['children'][1]['origin']['name']);
 
-        $this->expectException(TreeError::class);
+        $this->expectException(CarveTreeError::class);
         $this->expectExceptionMessage('/children/1/origin');
         Carve::decodeTree($view->json());
     }
@@ -65,7 +65,7 @@ final class RenderView7618Test extends TestCase
     {
         $view = Carve::renderView("{\$v}: X\n\nA {{ \$v }} B.\n");
 
-        $this->expectException(TreeError::class);
+        $this->expectException(CarveTreeError::class);
         $this->expectExceptionMessage('/children/1/children/1/origin');
         Carve::decodeTree($view->json());
     }

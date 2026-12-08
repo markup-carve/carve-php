@@ -44,7 +44,7 @@ final class RenderView
     /**
      * The view as a tree, without its transient fields; read on the first call.
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError ! A view the reader refuses: an engine defect.
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError ! A view the reader refuses: an engine defect.
      */
     public function tree(): Document
     {

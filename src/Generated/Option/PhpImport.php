@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Generated\Option;
 
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Import\PublishedHeadingIds;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\OptionErrorReason;
 
 /**
  * PHP host import format, kept separate from normative Options.
@@ -28,15 +29,15 @@ final readonly class PhpImport
         public ?bool $abbreviations = null,
     ) {
         if ($maxDepth !== null && $maxDepth < 0) {
-            throw new OptionError('option maxDepth: not a count');
+            throw new CarveOptionError('maxDepth', 'not a count');
         }
         if ($maxDepth !== null && $from !== ImportFormat::Html) {
-            throw new OptionError('option maxDepth: HTML only');
+            throw new CarveOptionError('maxDepth', 'HTML only', OptionErrorReason::UnreadOption);
         }
         if ($preserveHeadingIds !== null) {
             PublishedHeadingIds::read($preserveHeadingIds);
             if ($from === ImportFormat::Html || $from === ImportFormat::Bbcode) {
-                throw new OptionError('option preserveHeadingIds: Markdown, GFM or Djot only');
+                throw new CarveOptionError('preserveHeadingIds', 'Markdown, GFM or Djot only', OptionErrorReason::UnreadOption);
             }
         }
         if ($from !== ImportFormat::Markdown && $from !== ImportFormat::Gfm) {
@@ -48,7 +49,7 @@ final readonly class PhpImport
     {
         foreach (['math', 'highlight', 'fencedDivs', 'attributes', 'inlineFootnotes', 'abbreviations'] as $name) {
             if ($this->{$name} !== null) {
-                throw new OptionError('option ' . $name . ': Markdown or GFM only');
+                throw new CarveOptionError($name, 'Markdown or GFM only', OptionErrorReason::UnreadOption);
             }
         }
     }
@@ -82,7 +83,7 @@ final readonly class PhpImport
     public function assertTypedOptions(bool $typed): void
     {
         if (!$typed) {
-            throw new OptionError('option import: a PHP companion requires typed Options', path: '/import');
+            throw new CarveOptionError('import', 'a PHP companion requires typed Options');
         }
     }
 }

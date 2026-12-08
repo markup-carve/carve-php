@@ -10,7 +10,8 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TreePatch;
-use MarkupCarve\Carve\Layout\LayoutError;
+use MarkupCarve\Carve\Layout\CarveLayoutError;
+use MarkupCarve\Carve\Layout\LayoutErrorReason;
 use MarkupCarve\Carve\Merge\JsonValue;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use MarkupCarve\Carve\Writer\Writer;
@@ -36,8 +37,8 @@ final class SourcePatcher
      * @param \MarkupCarve\Carve\Ast\Generated\Document $target
      * @param \MarkupCarve\Carve\Generated\Options $options `extensions` only.
      *
-     * @throws \MarkupCarve\Carve\Layout\LayoutError
-     * @throws \MarkupCarve\Carve\Json\TreeError
+     * @throws \MarkupCarve\Carve\Layout\CarveLayoutError
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     public function create(SourceSnapshot $snapshot, Document $target, Options $options): SourcePatchResult
     {
@@ -118,7 +119,7 @@ final class SourcePatcher
      * @param \MarkupCarve\Carve\SourcePatch\SourceSnapshot $snapshot
      * @param \MarkupCarve\Carve\Generated\Options $options
      *
-     * @throws \MarkupCarve\Carve\Layout\LayoutError
+     * @throws \MarkupCarve\Carve\Layout\CarveLayoutError
      */
     private function checkSnapshot(SourceSnapshot $snapshot, Options $options): void
     {
@@ -127,11 +128,11 @@ final class SourcePatcher
         $layout = $snapshot->layout->toArray();
         Carve::validateLayout((string)json_encode($layout, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $snapshot->tree);
         if ($snapshot->layout->bytes() !== $snapshot->source) {
-            throw new LayoutError('does not describe the snapshot source', '/source');
+            throw new CarveLayoutError('/source', LayoutErrorReason::TreeMismatch, 'does not describe the snapshot source');
         }
         $parsed = Carve::parseWithLayout($snapshot->source, $options);
         if (!TreeEquality::equal($this->encoded($parsed->tree), $this->identity->free($tree)) || $parsed->layout->toArray() !== $layout) {
-            throw new LayoutError('does not describe the snapshot tree and source', '');
+            throw new CarveLayoutError('', LayoutErrorReason::TreeMismatch, 'does not describe the snapshot tree and source');
         }
     }
 

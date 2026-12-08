@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Export;
 
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\CarveExportError;
 use MarkupCarve\Carve\Export\ExportHost;
@@ -24,7 +25,6 @@ use MarkupCarve\Carve\Generated\Option\UrlPolicy;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Json\TypedSources;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options as EngineOptions;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -121,7 +121,7 @@ final class TypedTextExportTest extends TestCase
         self::assertSame(['raw-format-dropped'], (new PlainTextExporter())->export($raw)->codes());
         self::assertNotNull((new TypedExports())->text($raw, null, TypedTextTarget::Ansi));
 
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         $this->expectExceptionMessage('option headingShift: not read by the plain export');
         (new TypedExports())->text($raw, new Options(headingShift: 1), TypedTextTarget::Plain);
     }

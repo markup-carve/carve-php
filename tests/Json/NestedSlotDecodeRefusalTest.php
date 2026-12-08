@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Json;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Json\TreeErrorReason;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -45,10 +46,11 @@ final class NestedSlotDecodeRefusalTest extends TestCase
         try {
             Carve::decodeTree($json);
             $this->fail('the tree was accepted');
-        } catch (TreeError $e) {
-            $this->assertSame('schema', $e->reason);
+        } catch (CarveTreeError $e) {
+            $this->assertSame(TreeErrorReason::InvalidValue, $e->reason);
+            $this->assertStringStartsWith('$', $e->getMessage(), 'a schema refusal');
             $expected = '/children/0' . str_repeat('/slots/s/0', self::LEVELS) . '/children/0/value';
-            $this->assertSame($expected, $e->pointer);
+            $this->assertSame($expected, $e->path);
         }
         // Doubling per level made this take hours; linear work takes milliseconds.
         $this->assertLessThan(10.0, microtime(true) - $start);
@@ -89,9 +91,10 @@ final class NestedSlotDecodeRefusalTest extends TestCase
         try {
             Carve::decodeTree($json);
             $this->fail('the tree was accepted');
-        } catch (TreeError $e) {
-            $this->assertSame('schema', $e->reason);
-            $this->assertSame('/children/0/slots/s/0', $e->pointer);
+        } catch (CarveTreeError $e) {
+            $this->assertSame(TreeErrorReason::InvalidValue, $e->reason);
+            $this->assertStringStartsWith('$', $e->getMessage(), 'a schema refusal');
+            $this->assertSame('/children/0/slots/s/0', $e->path);
         }
     }
 }

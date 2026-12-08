@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Import\HtmlImporter;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Conformance\ImportClauseCasesTest;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\ImportTree;
@@ -53,8 +53,8 @@ final class EditorAdapterTest extends TestCase
         if (isset($expected['refusal'])) {
             try {
                 HtmlImporter::import($case['html'], $case['options']);
-                $this->fail('no OptionError');
-            } catch (OptionError) {
+                $this->fail('no CarveOptionError');
+            } catch (CarveOptionError) {
                 $this->addToAssertionCount(1);
             }
 
@@ -80,13 +80,13 @@ final class EditorAdapterTest extends TestCase
     public function testTheHubRefusesAnAdapter(): void
     {
         $this->assertSame("a\n", Carve::importDocument('a', ...Opts::import(['from' => 'markdown', 'adapter' => 'generic']))->source);
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         Carve::importDocument('a', ...Opts::import(['from' => 'gfm', 'adapter' => 'google-docs']));
     }
 
     public function testParseRefusesTheImportOption(): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         Carve::parse('a', Opts::of(['adapter' => 'word']));
     }
 

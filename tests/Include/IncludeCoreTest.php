@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Include;
 
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
-use MarkupCarve\Carve\OptionError;
 use PHPUnit\Framework\TestCase;
 
 final class IncludeCoreTest extends TestCase
@@ -19,7 +19,7 @@ final class IncludeCoreTest extends TestCase
             try {
                 Engine::parse('', ['includes' => $value]);
                 $this->fail('The includes option was accepted.');
-            } catch (OptionError) {
+            } catch (CarveOptionError) {
                 $this->addToAssertionCount(1);
             }
         }

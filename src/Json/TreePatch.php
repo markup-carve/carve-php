@@ -70,19 +70,23 @@ final class TreePatch
      * @param string|null $fingerprint The fingerprint of `$json` the patch was made against.
      * @param \Closure(string): TTree $read The tree reader.
      *
-     * @throws \MarkupCarve\Carve\Json\PatchError
+     * @throws \MarkupCarve\Carve\Json\CarvePatchError
      *
      * @return TTree
      */
     public static function apply(string $json, array $patch, ?string $fingerprint, Closure $read): object
     {
         if (!array_is_list($patch)) {
-            throw new PatchError('', 'the patch is not a list of operations');
+            throw new CarvePatchError('', PatchErrorReason::InvalidPatch, 'the patch is not a list of operations');
         }
         if ($fingerprint !== null) {
             $actual = self::fingerprint($json);
             if ($actual !== $fingerprint) {
-                throw new PatchError('', 'the tree has the fingerprint ' . $actual . ', not ' . $fingerprint);
+                throw new CarvePatchError(
+                    '',
+                    PatchErrorReason::StaleTree,
+                    'the tree has the fingerprint ' . $actual . ', not ' . $fingerprint,
+                );
             }
         }
         $root = (new JsonValue())->decode($json);
@@ -91,8 +95,8 @@ final class TreePatch
         }
         try {
             return $read((string)json_encode($root, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
-        } catch (TreeError $e) {
-            throw new PatchError($e->pointer, 'the result is no tree: ' . $e->reason);
+        } catch (CarveTreeError $e) {
+            throw new CarvePatchError($e->path, PatchErrorReason::ResultInvalid, 'the result is no tree: ' . $e->getMessage());
         }
     }
 
@@ -249,7 +253,7 @@ final class TreePatch
      * @param \MarkupCarve\Carve\Json\PatchOperation $operation
      * @param string $at
      *
-     * @throws \MarkupCarve\Carve\Json\PatchError
+     * @throws \MarkupCarve\Carve\Json\CarvePatchError
      *
      * @return mixed
      */
@@ -264,7 +268,7 @@ final class TreePatch
             PatchOp::Remove => self::remove($root, $path, $at . '/path'),
             PatchOp::Test => self::same(self::walk($root, $path, $at . '/path'), $value)
                 ? $root
-                : throw new PatchError($at . '/value', 'the test failed'),
+                : throw new CarvePatchError($at . '/value', PatchErrorReason::TestFailed, 'the test failed'),
             PatchOp::Move, PatchOp::Copy => self::transfer($root, $operation->op, self::pointer((string)$operation->from), $path, $at),
         };
     }
@@ -275,7 +279,7 @@ final class TreePatch
      * @param string $at
      * @param bool $adding
      *
-     * @throws \MarkupCarve\Carve\Json\PatchError
+     * @throws \MarkupCarve\Carve\Json\CarvePatchError
      *
      * @return string|int The index or member name.
      */
@@ -286,20 +290,20 @@ final class TreePatch
                 return count($container);
             }
             if (preg_match('/^(0|[1-9][0-9]*)$/', $key) !== 1) {
-                throw new PatchError($at, $key . ' is no index');
+                throw new CarvePatchError($at, PatchErrorReason::MissingMember, $key . ' is no index');
             }
             $index = (int)$key;
             if ($index > count($container) || (!$adding && $index === count($container))) {
-                throw new PatchError($at, 'index ' . $key . ' is out of range');
+                throw new CarvePatchError($at, PatchErrorReason::MissingMember, 'index ' . $key . ' is out of range');
             }
 
             return $index;
         }
         if (!$container instanceof stdClass) {
-            throw new PatchError($at, 'the target has no members');
+            throw new CarvePatchError($at, PatchErrorReason::MissingMember, 'the target has no members');
         }
         if (!$adding && !property_exists($container, $key)) {
-            throw new PatchError($at, 'no member ' . $key);
+            throw new CarvePatchError($at, PatchErrorReason::MissingMember, 'no member ' . $key);
         }
 
         return $key;
@@ -361,14 +365,14 @@ final class TreePatch
      * @param array<string> $parts
      * @param string $at
      *
-     * @throws \MarkupCarve\Carve\Json\PatchError
+     * @throws \MarkupCarve\Carve\Json\CarvePatchError
      *
      * @return mixed
      */
     private static function remove(mixed $root, array $parts, string $at): mixed
     {
         if ($parts === []) {
-            throw new PatchError($at, 'the root cannot be removed');
+            throw new CarvePatchError($at, PatchErrorReason::InvalidOperation, 'the root cannot be removed');
         }
         $last = array_pop($parts);
         $parent = self::walk($root, $parts, $at);
@@ -416,7 +420,7 @@ final class TreePatch
      * @param array<string> $path
      * @param string $at
      *
-     * @throws \MarkupCarve\Carve\Json\PatchError
+     * @throws \MarkupCarve\Carve\Json\CarvePatchError
      *
      * @return mixed
      */
@@ -431,7 +435,7 @@ final class TreePatch
                 return $root;
             }
             if (count($path) > count($from) && array_slice($path, 0, count($from)) === $from) {
-                throw new PatchError($at . '/path', 'a value cannot move into itself');
+                throw new CarvePatchError($at . '/path', PatchErrorReason::InvalidOperation, 'a value cannot move into itself');
             }
             $root = self::remove($root, $from, $at . '/from');
         }

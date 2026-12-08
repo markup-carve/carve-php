@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -68,8 +68,8 @@ final class AnnotationRangesTest extends TestCase
             try {
                 $call();
                 self::fail('duplicate range accepted');
-            } catch (TreeError $error) {
-                self::assertSame('/ranges/1/id', $error->pointer);
+            } catch (CarveTreeError $error) {
+                self::assertSame('/ranges/1/id', $error->path);
             }
         }
     }
