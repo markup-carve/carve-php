@@ -38,7 +38,7 @@ final class PublicSurfaceTest extends TestCase
             'supportsIncrementalParagraphReuse',
             'tableGrid', 'toHtml',
             'toJson',
-            'treeFingerprint', 'tryRenderHtmlStreaming', 'validateLayout',
+            'treeFingerprint', 'validateLayout',
             'validateTree', 'version', 'write', 'writeTo', 'writeWithDiagnostics', 'writers',
         ], $names);
     }
