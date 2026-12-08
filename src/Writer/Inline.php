@@ -4876,7 +4876,7 @@ final class Inline
                 }
             }
 
-            return '{% ' . $value . ' %}';
+            return (str_starts_with($value, "\n") ? '{%' : '{% ') . $value . ' %}';
         }
         $kept = rtrim($value, " \t");
         if ($kept !== $value || str_contains($kept, "\n")) {
