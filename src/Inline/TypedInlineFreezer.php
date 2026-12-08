@@ -5,6 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Inline;
 
 use LogicException;
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\Enum\RefForm;
+use MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind;
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
+use MarkupCarve\Carve\Ast\Enum\TargetKind;
+use MarkupCarve\Carve\Ast\Enum\XrefDisplay;
+use MarkupCarve\Carve\Ast\Enum\XrefNamespace;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\Autolink;
 use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
@@ -252,7 +259,7 @@ final class TypedInlineFreezer
                 pos: $pos,
                 lang: $lang,
             ),
-            default => new Comment($f['form'], $f['value'], pos: $pos),
+            default => new Comment(CommentForm::from($f['form']), $f['value'], pos: $pos),
         };
     }
 
@@ -265,9 +272,9 @@ final class TypedInlineFreezer
         return match ($node->kind) {
             NodeType::Xref => new Xref(
                 $f['key'],
-                $f['namespace'],
+                XrefNamespace::from($f['namespace']),
                 href: $f['href'] ?? null,
-                display: $f['display'] ?? null,
+                display: isset($f['display']) ? XrefDisplay::from($f['display']) : null,
                 attrs: $attrs,
                 pos: $pos,
                 lang: $lang,
@@ -296,13 +303,13 @@ final class TypedInlineFreezer
             $this->freezeAll($node->children ?? []),
             href: $f['href'] ?? null,
             tooltip: $f['tooltip'] ?? null,
-            targetKind: $f['targetKind'] ?? null,
+            targetKind: isset($f['targetKind']) ? TargetKind::from($f['targetKind']) : null,
             key: $f['key'] ?? null,
             namespace: $f['namespace'] ?? null,
             attrs: $attrs,
             pos: $pos,
             lang: $lang,
-            refForm: $f['refForm'] ?? null,
+            refForm: isset($f['refForm']) ? RefForm::from($f['refForm']) : null,
         );
     }
 
@@ -317,10 +324,10 @@ final class TypedInlineFreezer
             alt: $f['alt'] ?? null,
             decorative: $f['decorative'] ?? null,
             tooltip: $f['tooltip'] ?? null,
-            targetKind: $f['targetKind'] ?? null,
+            targetKind: isset($f['targetKind']) ? TargetKind::from($f['targetKind']) : null,
             key: $f['key'] ?? null,
             namespace: $f['namespace'] ?? null,
-            refForm: $f['refForm'] ?? null,
+            refForm: isset($f['refForm']) ? RefForm::from($f['refForm']) : null,
             attrs: $attrs,
             pos: $pos,
             lang: $lang,
@@ -345,14 +352,14 @@ final class TypedInlineFreezer
             NodeType::Autolink => new Autolink($f['href'], text: $f['text'] ?? null, attrs: $attrs, pos: $pos, lang: $lang),
             NodeType::Mention => new Mention($f['target'], $f['kind'], label: $f['label'] ?? null, attrs: $attrs, pos: $pos, lang: $lang),
             NodeType::SmartPunctuation => new SmartPunctuation(
-                $f['kind'],
+                SmartPunctuationKind::from($f['kind']),
                 $f['source'],
                 $f['glyph'],
                 attrs: $attrs,
                 pos: $pos,
                 lang: $lang,
             ),
-            NodeType::SnippetUse => new SnippetUse($f['name'], $f['mode'], pos: $pos),
+            NodeType::SnippetUse => new SnippetUse($f['name'], SnippetMode::from($f['mode']), pos: $pos),
             NodeType::CaptionNumber => new CaptionNumber($f['n'] ?? null, attrs: $attrs, pos: $pos, lang: $lang),
             NodeType::InlineExtension => $this->extension($node, $f['name'], $attrs, $pos, $lang),
             default => throw new LogicException('Typed inline closure is not implemented for ' . $node->type),

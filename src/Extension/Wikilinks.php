@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -75,7 +76,7 @@ final class Wikilinks
      */
     private static function linkText(InlineExtension $node, RenderHost $host, string $page, string $anchor): string
     {
-        $body = $node->source?->form === 'inline' ? $node->source->body : null;
+        $body = $node->source?->form === InlineExtensionForm::Inline ? $node->source->body : null;
         if ($body !== null && !str_contains($body, '|')) {
             return $page === '' ? $anchor : $page;
         }

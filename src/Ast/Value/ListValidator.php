@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Ast\Value;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Node;
 
@@ -50,7 +51,7 @@ final class ListValidator
      * @param string|null $itemPattern
      * @param int|null $itemMinLength
      * @param string|null $tupleKeyPattern
-     * @param string|null $forbiddenSnippetMode
+     * @param \MarkupCarve\Carve\Ast\Enum\SnippetMode|null $forbiddenSnippetMode
      *
      * @throws \InvalidArgumentException
      */
@@ -58,7 +59,7 @@ final class ListValidator
         iterable $items,
         string $expected,
         array $allowed = [],
-        ?string $forbiddenSnippetMode = null,
+        ?SnippetMode $forbiddenSnippetMode = null,
         ?string $tupleKeyPattern = null,
         ?int $itemMinLength = null,
         ?string $itemPattern = null,

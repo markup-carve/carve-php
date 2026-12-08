@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Ast\Generated;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
+use MarkupCarve\Carve\Ast\Enum\Dir;
 use MarkupCarve\Carve\Ast\InlineNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -40,11 +41,9 @@ final readonly class Ruby extends InlineNode implements Attributed
 
     public ?Metadata $metadata;
 
-    public ?string $dir;
+    public ?Dir $dir;
 
     public ?string $lang;
-
-    public ?string $id;
 
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\Generated\RubyPair> $pairs
@@ -54,7 +53,7 @@ final readonly class Ruby extends InlineNode implements Attributed
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
      * @param string|null $id
      * @param string|null $lang
-     * @param string|null $dir
+     * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      *
      * @throws \InvalidArgumentException
@@ -66,7 +65,7 @@ final readonly class Ruby extends InlineNode implements Attributed
         ?Position $pos = null,
         ?array $segments = null,
         ?Metadata $metadata = null,
-        ?string $dir = null,
+        ?Dir $dir = null,
         ?string $lang = null,
         ?string $id = null,
     ) {
@@ -86,31 +85,17 @@ final readonly class Ruby extends InlineNode implements Attributed
         }
         $this->segments = $segments;
         $this->metadata = $metadata;
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
         $this->dir = $dir;
         $this->lang = $lang;
         if ($id !== null && $id === '') {
             throw new InvalidArgumentException('Invalid id');
         }
-        $this->id = $id;
+        parent::__construct($id);
     }
 
     public function type(): NodeType
     {
         return NodeType::Ruby;
-    }
-
-    public function nodeId(): ?string
-    {
-        return $this->id;
     }
 
     public function attributes(): ?Attributes
@@ -219,7 +204,7 @@ final readonly class Ruby extends InlineNode implements Attributed
         );
     }
 
-    public function withDir(?string $dir): self
+    public function withDir(?Dir $dir): self
     {
         return new self(
             pairs: $this->pairs,

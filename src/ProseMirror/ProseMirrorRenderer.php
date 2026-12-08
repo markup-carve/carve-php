@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\ProseMirror;
 
 use Closure;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\TaskMark;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\Caption;
@@ -606,7 +607,7 @@ final class ProseMirrorRenderer
         }
         $itemAttrs = ['carve' => Kit::carveAttr($itemFields)];
         if ($tasks) {
-            $itemAttrs['checked'] = in_array($item->task?->mark, ['x', 'X'], true);
+            $itemAttrs['checked'] = $item->task?->mark === TaskMark::X;
         }
         // Tiptap items start with a paragraph; an empty one, which the way back drops, leads any other block.
         $blocks = $this->blocks($item->children);

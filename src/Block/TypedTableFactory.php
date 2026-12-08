@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Block;
 
 use LogicException;
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\Enum\TableAlign;
+use MarkupCarve\Carve\Ast\Enum\TableCellSpan;
+use MarkupCarve\Carve\Ast\Enum\TableVerticalAlign;
 use MarkupCarve\Carve\Ast\Generated\CellParagraph;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Table;
@@ -214,7 +218,7 @@ final class TypedTableFactory
         foreach ($frame->rows as $item) {
             if (!$item->isRow) {
                 $comment = new Comment(
-                    'line',
+                    CommentForm::Line,
                     Utf8::repairIfNeeded($item->value),
                     pos: $this->positions?->typedPosition($item->start, $item->end),
                 );
@@ -417,8 +421,8 @@ final class TypedTableFactory
             $rawWidth = trim($widthList[$at] ?? '', " \t");
             $columns[] = $alignment->column(
                 $at,
-                $align === '' ? null : $align,
-                $valign === '' ? null : $valign,
+                $align === '' ? null : TableAlign::from($align),
+                $valign === '' ? null : TableVerticalAlign::from($valign),
                 $rawWidth === '' ? null : (float)$rawWidth / 100,
             );
         }
@@ -491,28 +495,19 @@ final class TypedTableFactory
             return new ClosedCell(
                 [],
                 false,
-                span: $cell->span,
+                span: TableCellSpan::from($cell->span),
                 pos: $this->positions?->typedPosition($cell->start, $cell->end),
             );
         }
-        $paragraph = new CellParagraph([]);
         $joins = [];
-        if ($cell->joined) {
-            $paragraph = new CellParagraph($this->joinedInline($cell, $joins));
-        } elseif ($cell->ce > $cell->cs) {
-            $paragraph = new CellParagraph(
-                children: $this->inlines->plainInline([$cell->cs, $cell->ce], mode: Scanner::CELL),
-                pos: $this->positions?->typedPosition($cell->cs, $cell->ce),
-            );
-        }
-
+        $paragraph = $this->cellParagraph($cell, $joins);
         $closed = new ClosedCell(
             children: [$paragraph],
             header: $cell->header,
             colspan: $cell->colspan > 1 ? $cell->colspan : null,
             rowspan: $cell->rowspan > 1 ? $cell->rowspan : null,
-            align: $cell->align,
-            valign: $cell->valign,
+            align: $cell->align === null ? null : TableAlign::from($cell->align),
+            valign: $cell->valign === null ? null : TableVerticalAlign::from($cell->valign),
             attrs: $cell->attrs?->finishTyped(),
             pos: $cell->joined || $cell->start < 0 || $cell->end < $cell->start
                 ? null : $this->positions?->typedPosition($cell->start, $cell->end),
@@ -524,6 +519,27 @@ final class TypedTableFactory
         }
 
         return $closed;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Block\TableCell $cell
+     * @param array<int, array{int, int}> $joins
+     *
+     * @return \MarkupCarve\Carve\Ast\Generated\CellParagraph
+     */
+    private function cellParagraph(TableCell $cell, array &$joins): CellParagraph
+    {
+        if ($cell->joined) {
+            return new CellParagraph($this->joinedInline($cell, $joins));
+        }
+        if ($cell->ce > $cell->cs) {
+            return new CellParagraph(
+                children: $this->inlines->plainInline([$cell->cs, $cell->ce], mode: Scanner::CELL),
+                pos: $this->positions?->typedPosition($cell->cs, $cell->ce),
+            );
+        }
+
+        return new CellParagraph([]);
     }
 
     /**

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
+use MarkupCarve\Carve\Ast\Enum\TableAlign;
+use MarkupCarve\Carve\Ast\Enum\TableCellSpan;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\Caption;
@@ -122,7 +124,7 @@ final class TypedMarkdownListTable
         $columns = [];
         for ($at = 0; $at < $width; $at++) {
             $align = strtolower(trim($aligns[$at] ?? ''));
-            $columns[] = new TableColumn(align: isset(self::ALIGNS[$align]) ? $align : null);
+            $columns[] = new TableColumn(align: isset(self::ALIGNS[$align]) ? TableAlign::from($align) : null);
         }
         $inlines = array_values(array_filter($title, static fn (object $node): bool => $node instanceof InlineContent));
         $caption = $inlines === [] ? null : new Caption([new Paragraph($inlines)]);
@@ -229,7 +231,7 @@ final class TypedMarkdownListTable
     {
         $mark = $this->span($item, $blocks);
         if ($mark !== null) {
-            $cell = new TableCell([], false, $mark);
+            $cell = new TableCell([], false, TableCellSpan::from($mark));
             $this->losses->copied($cell, $item);
             $this->spans[$cell] = $item;
 

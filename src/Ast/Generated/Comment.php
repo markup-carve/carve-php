@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Ast\Generated;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\Enum\Dir;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -24,7 +26,7 @@ use MarkupCarve\Carve\Ast\Value\Position;
  */
 final readonly class Comment extends Node implements BlockContent, InlineContent, Attributed
 {
-    public string $form;
+    public CommentForm $form;
 
     public string $value;
 
@@ -41,14 +43,12 @@ final readonly class Comment extends Node implements BlockContent, InlineContent
 
     public ?Metadata $metadata;
 
-    public ?string $dir;
+    public ?Dir $dir;
 
     public ?string $lang;
 
-    public ?string $id;
-
     /**
-     * @param string $form
+     * @param \MarkupCarve\Carve\Ast\Enum\CommentForm $form
      * @param string $value
      * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
      * @param \MarkupCarve\Carve\Ast\Value\NodeData|null $data
@@ -56,32 +56,23 @@ final readonly class Comment extends Node implements BlockContent, InlineContent
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
      * @param string|null $id
      * @param string|null $lang
-     * @param string|null $dir
+     * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      *
      * @throws \InvalidArgumentException
      */
     public function __construct(
-        string $form,
+        CommentForm $form,
         string $value,
         ?Attributes $attrs = null,
         ?NodeData $data = null,
         ?Position $pos = null,
         ?array $segments = null,
         ?Metadata $metadata = null,
-        ?string $dir = null,
+        ?Dir $dir = null,
         ?string $lang = null,
         ?string $id = null,
     ) {
-        if (
-            !in_array($form, [
-                0 => 'block',
-                1 => 'line',
-                2 => 'braced',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid form');
-        }
         $this->form = $form;
         $this->value = $value;
         $this->attrs = $attrs;
@@ -95,31 +86,17 @@ final readonly class Comment extends Node implements BlockContent, InlineContent
         }
         $this->segments = $segments;
         $this->metadata = $metadata;
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
         $this->dir = $dir;
         $this->lang = $lang;
         if ($id !== null && $id === '') {
             throw new InvalidArgumentException('Invalid id');
         }
-        $this->id = $id;
+        parent::__construct($id);
     }
 
     public function type(): NodeType
     {
         return NodeType::Comment;
-    }
-
-    public function nodeId(): ?string
-    {
-        return $this->id;
     }
 
     public function attributes(): ?Attributes
@@ -132,7 +109,7 @@ final readonly class Comment extends Node implements BlockContent, InlineContent
         return $this->data;
     }
 
-    public function withForm(string $form): self
+    public function withForm(CommentForm $form): self
     {
         return new self(
             form: $form,
@@ -247,7 +224,7 @@ final readonly class Comment extends Node implements BlockContent, InlineContent
         );
     }
 
-    public function withDir(?string $dir): self
+    public function withDir(?Dir $dir): self
     {
         return new self(
             form: $this->form,

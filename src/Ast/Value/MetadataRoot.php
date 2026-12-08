@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Ast\Value;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\Autolink;
@@ -258,7 +259,7 @@ final readonly class MetadataRoot
             foreach ($title as $item) {
                 if (
                     !isset(self::TITLE_CLASSES[get_debug_type($item)])
-                    || ($item instanceof SnippetUse && $item->mode === 'block')
+                    || ($item instanceof SnippetUse && $item->mode === SnippetMode::Block)
                 ) {
                     ListValidator::elements([$item], InlineContent::class, [
                         NodeType::Abbreviation,
@@ -298,7 +299,7 @@ final readonly class MetadataRoot
                         NodeType::Text,
                         NodeType::Underline,
                         NodeType::Xref,
-                    ], 'block');
+                    ], SnippetMode::Block);
                 }
             }
         }
@@ -310,7 +311,7 @@ final readonly class MetadataRoot
             foreach ($subtitle as $item) {
                 if (
                     !isset(self::SUBTITLE_CLASSES[get_debug_type($item)])
-                    || ($item instanceof SnippetUse && $item->mode === 'block')
+                    || ($item instanceof SnippetUse && $item->mode === SnippetMode::Block)
                 ) {
                     ListValidator::elements([$item], InlineContent::class, [
                         NodeType::Abbreviation,
@@ -350,7 +351,7 @@ final readonly class MetadataRoot
                         NodeType::Text,
                         NodeType::Underline,
                         NodeType::Xref,
-                    ], 'block');
+                    ], SnippetMode::Block);
                 }
             }
         }
@@ -619,7 +620,7 @@ final readonly class MetadataRoot
             foreach ($abstract as $item) {
                 if (
                     !isset(self::ABSTRACT_CLASSES[get_debug_type($item)])
-                    || ($item instanceof SnippetUse && $item->mode === 'inline')
+                    || ($item instanceof SnippetUse && $item->mode === SnippetMode::Inline)
                 ) {
                     ListValidator::elements([$item], BlockContent::class, [
                         NodeType::Admonition,
@@ -642,7 +643,7 @@ final readonly class MetadataRoot
                         NodeType::SnippetUse,
                         NodeType::Table,
                         NodeType::ThematicBreak,
-                    ], 'inline');
+                    ], SnippetMode::Inline);
                 }
             }
         }

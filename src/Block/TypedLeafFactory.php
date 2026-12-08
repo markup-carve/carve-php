@@ -6,6 +6,15 @@ namespace MarkupCarve\Carve\Block;
 
 use LogicException;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\AdmonitionKind;
+use MarkupCarve\Carve\Ast\Enum\BulletChar;
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\Enum\DirectiveKind;
+use MarkupCarve\Carve\Ast\Enum\ListSpacing;
+use MarkupCarve\Carve\Ast\Enum\OrderedDelimiter;
+use MarkupCarve\Carve\Ast\Enum\OrderedStyle;
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
+use MarkupCarve\Carve\Ast\Enum\TaskMark;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
@@ -147,14 +156,14 @@ final class TypedLeafFactory
                 lang: $frame->attrs?->lang,
             ),
             Frame::COMMENT_LINE => new Comment(
-                form: 'line',
+                form: CommentForm::Line,
                 value: Utf8::repairIfNeeded($frame->value),
                 attrs: $this->attributes($frame),
                 pos: $this->position($frame),
                 lang: $frame->attrs?->lang,
             ),
             Frame::COMMENT_BLOCK => new Comment(
-                form: 'block',
+                form: CommentForm::Block,
                 value: Utf8::repairIfNeeded($this->commentBody($frame)),
                 attrs: $this->attributes($frame),
                 pos: $this->position($frame),
@@ -191,7 +200,7 @@ final class TypedLeafFactory
             ),
             Frame::SNIPPET_USE => new SnippetUse(
                 name: Utf8::repairIfNeeded($frame->value),
-                mode: 'block',
+                mode: SnippetMode::Block,
                 pos: $this->position($frame),
             ),
             default => throw new LogicException('Frame kind is not a typed definition'),
@@ -368,7 +377,7 @@ final class TypedLeafFactory
         }
         foreach ($lazyComments as [$commentStart, $commentEnd, $value]) {
             $children[] = new Comment(
-                form: 'line',
+                form: CommentForm::Line,
                 value: Utf8::repairIfNeeded($value),
                 pos: $this->positions?->typedPosition($commentStart, $commentEnd),
             );
@@ -447,7 +456,7 @@ final class TypedLeafFactory
             Frame::LIST => $this->listNode($frame, $children),
             Frame::ITEM => new ListItem(
                 children: $this->blockChildren($children),
-                task: $frame->task === null ? null : new ListItemTask($frame->task),
+                task: $frame->task === null ? null : new ListItemTask(TaskMark::from($frame->task)),
                 attrs: $this->attributes($frame),
                 pos: $this->position($frame),
                 lang: $frame->attrs?->lang,
@@ -546,7 +555,7 @@ final class TypedLeafFactory
             ),
             NodeType::Admonition => new Admonition(
                 children: $blocks,
-                kind: $frame->divKind,
+                kind: AdmonitionKind::from($frame->divKind),
                 title: $title,
                 groupLabel: $frame->label === null ? null : Utf8::repairIfNeeded($frame->label),
                 attrs: $attrs->finishTyped(),
@@ -555,7 +564,7 @@ final class TypedLeafFactory
             ),
             NodeType::Directive => new Directive(
                 children: $blocks,
-                kind: $frame->divKind,
+                kind: DirectiveKind::from($frame->divKind),
                 title: $title,
                 groupLabel: $frame->label === null ? null : Utf8::repairIfNeeded($frame->label),
                 attrs: $attrs->finishTyped(),
@@ -589,7 +598,7 @@ final class TypedLeafFactory
         return new ListNode(
             children: $children,
             marker: $this->listMarker($frame),
-            spacing: $frame->loose ? 'loose' : 'tight',
+            spacing: $frame->loose ? ListSpacing::Loose : ListSpacing::Tight,
             attrs: $this->attributes($frame),
             pos: $this->position($frame),
             lang: $frame->attrs?->lang,
@@ -630,8 +639,13 @@ final class TypedLeafFactory
         }
 
         return $marker->ordered
-            ? new ListNodeMarkerOrdered('ordered', $marker->style, $marker->delimiter, $value === 1 ? null : $value)
-            : new ListNodeMarkerBullet('bullet', $marker->char);
+            ? new ListNodeMarkerOrdered(
+                'ordered',
+                OrderedStyle::from($marker->style),
+                OrderedDelimiter::from($marker->delimiter),
+                $value === 1 ? null : $value,
+            )
+            : new ListNodeMarkerBullet('bullet', BulletChar::from($marker->char));
     }
 
     /**

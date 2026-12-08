@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use BackedEnum;
 use Closure;
 use MarkupCarve\Carve\Ast\Generated\Delete;
 use MarkupCarve\Carve\Ast\Generated\Document;
@@ -170,6 +171,7 @@ trait WriteCandidateAndSourceRules
                 if ($value instanceof NodeType) {
                     continue;
                 }
+                $value = $value instanceof BackedEnum ? $value->value : $value;
                 if (is_object($value) || is_array($value)) {
                     $pending[] = $value;
                 } elseif (!isset(self::NO_SPELLING[$key]) && is_string($value) && strpbrk($value, self::PUNCTUATION) !== false) {

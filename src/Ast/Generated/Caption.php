@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Ast\Generated;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\Dir;
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -117,11 +119,9 @@ final readonly class Caption extends Node implements Attributed
 
     public ?Metadata $metadata;
 
-    public ?string $dir;
+    public ?Dir $dir;
 
     public ?string $lang;
-
-    public ?string $id;
 
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\BlockContent> $children
@@ -132,7 +132,7 @@ final readonly class Caption extends Node implements Attributed
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
      * @param string|null $id
      * @param string|null $lang
-     * @param string|null $dir
+     * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      *
      * @throws \InvalidArgumentException
@@ -145,7 +145,7 @@ final readonly class Caption extends Node implements Attributed
         ?Position $pos = null,
         ?array $segments = null,
         ?Metadata $metadata = null,
-        ?string $dir = null,
+        ?Dir $dir = null,
         ?string $lang = null,
         ?string $id = null,
     ) {
@@ -155,7 +155,7 @@ final readonly class Caption extends Node implements Attributed
         foreach ($children as $item) {
             if (
                 !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
-                || ($item instanceof SnippetUse && $item->mode === 'inline')
+                || ($item instanceof SnippetUse && $item->mode === SnippetMode::Inline)
             ) {
                 ListValidator::elements([$item], BlockContent::class, [
                     NodeType::Admonition,
@@ -178,7 +178,7 @@ final readonly class Caption extends Node implements Attributed
                     NodeType::SnippetUse,
                     NodeType::Table,
                     NodeType::ThematicBreak,
-                ], 'inline');
+                ], SnippetMode::Inline);
             }
         }
         $this->children = $children;
@@ -189,7 +189,7 @@ final readonly class Caption extends Node implements Attributed
             foreach ($short as $item) {
                 if (
                     !isset(self::SHORT_CLASSES[get_debug_type($item)])
-                    || ($item instanceof SnippetUse && $item->mode === 'block')
+                    || ($item instanceof SnippetUse && $item->mode === SnippetMode::Block)
                 ) {
                     ListValidator::elements([$item], InlineContent::class, [
                         NodeType::Abbreviation,
@@ -229,7 +229,7 @@ final readonly class Caption extends Node implements Attributed
                         NodeType::Text,
                         NodeType::Underline,
                         NodeType::Xref,
-                    ], 'block');
+                    ], SnippetMode::Block);
                 }
             }
         }
@@ -239,19 +239,14 @@ final readonly class Caption extends Node implements Attributed
         $this->pos = $pos;
         $this->segments = $this->validateSegments($segments);
         $this->metadata = $metadata;
-        $this->dir = $this->validateDir($dir);
+        $this->dir = $dir;
         $this->lang = $lang;
-        $this->id = $this->validateId($id);
+        parent::__construct($this->validateId($id));
     }
 
     public function type(): NodeType
     {
         return NodeType::Caption;
-    }
-
-    public function nodeId(): ?string
-    {
-        return $this->id;
     }
 
     public function attributes(): ?Attributes
@@ -385,7 +380,7 @@ final readonly class Caption extends Node implements Attributed
         );
     }
 
-    public function withDir(?string $dir): self
+    public function withDir(?Dir $dir): self
     {
         return new self(
             children: $this->children,
@@ -461,21 +456,6 @@ final readonly class Caption extends Node implements Attributed
         }
 
         return $segments;
-    }
-
-    private function validateDir(?string $dir): ?string
-    {
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
-
-        return $dir;
     }
 
     private function validateId(?string $id): ?string

@@ -65,13 +65,13 @@ final class TypedSpans
         $inner = $this->inline->inlines($node->children, true);
         $this->abbrSpan -= $abbr ? 1 : 0;
         if ($layers === []) {
-            return '<span' . $this->aw->build([], null, $attrs, $node->lang, dir: $node->dir) . '>' . $inner . '</span>';
+            return '<span' . $this->aw->build([], null, $attrs, $node->lang, dir: $node->dir?->value) . '>' . $inner . '</span>';
         }
         $last = count($layers) - 1;
         foreach ($layers as $i => [$key, $target, $value]) {
             $structural = $this->semanticStructural($key, $target, $value, $citation, $i === $last, $rest);
             $attr = $i === $last
-                ? $this->aw->build($structural, null, $rest, $node->lang, dir: $node->dir)
+                ? $this->aw->build($structural, null, $rest, $node->lang, dir: $node->dir?->value)
                 : AttrWriter::join($structural, $this->o->xhtml);
             $inner = '<' . $key . $attr . '>' . $inner . '</' . $key . '>';
         }
@@ -136,7 +136,7 @@ final class TypedSpans
         $this->spend(strlen($expansion));
         $attrs = $this->inline->attrsOf($node->attrs);
 
-        $built = $this->aw->build([['title', $expansion]], null, $attrs, $node->lang, dir: $node->dir);
+        $built = $this->aw->build([['title', $expansion]], null, $attrs, $node->lang, dir: $node->dir?->value);
 
         return '<abbr' . $built . '>' . $term . '</abbr>';
     }

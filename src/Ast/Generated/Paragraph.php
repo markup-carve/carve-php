@@ -7,6 +7,9 @@ namespace MarkupCarve\Carve\Ast\Generated;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\BlockNode;
+use MarkupCarve\Carve\Ast\Enum\Dir;
+use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -87,13 +90,11 @@ final readonly class Paragraph extends BlockNode implements Attributed
 
     public ?Metadata $metadata;
 
-    public ?string $dir;
+    public ?Dir $dir;
 
     public ?string $lang;
 
-    public ?string $role;
-
-    public ?string $id;
+    public ?ParagraphRole $role;
 
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $children
@@ -103,9 +104,9 @@ final readonly class Paragraph extends BlockNode implements Attributed
      * @param \MarkupCarve\Carve\Ast\Generated\Caption|null $caption
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
      * @param string|null $id
-     * @param string|null $role
+     * @param \MarkupCarve\Carve\Ast\Enum\ParagraphRole|null $role
      * @param string|null $lang
-     * @param string|null $dir
+     * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      *
      * @throws \InvalidArgumentException
@@ -118,9 +119,9 @@ final readonly class Paragraph extends BlockNode implements Attributed
         ?Position $pos = null,
         ?array $segments = null,
         ?Metadata $metadata = null,
-        ?string $dir = null,
+        ?Dir $dir = null,
         ?string $lang = null,
-        ?string $role = null,
+        ?ParagraphRole $role = null,
         ?string $id = null,
     ) {
         if (!array_is_list($children)) {
@@ -129,7 +130,7 @@ final readonly class Paragraph extends BlockNode implements Attributed
         foreach ($children as $item) {
             if (
                 !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
-                || ($item instanceof SnippetUse && $item->mode === 'block')
+                || ($item instanceof SnippetUse && $item->mode === SnippetMode::Block)
             ) {
                 ListValidator::elements([$item], InlineContent::class, [
                     NodeType::Abbreviation,
@@ -169,7 +170,7 @@ final readonly class Paragraph extends BlockNode implements Attributed
                     NodeType::Text,
                     NodeType::Underline,
                     NodeType::Xref,
-                ], 'block');
+                ], SnippetMode::Block);
             }
         }
         $this->children = $children;
@@ -185,30 +186,13 @@ final readonly class Paragraph extends BlockNode implements Attributed
         }
         $this->segments = $segments;
         $this->metadata = $metadata;
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
         $this->dir = $dir;
         $this->lang = $lang;
-        if (
-            $role !== null && !in_array($role, [
-                0 => 'image',
-                1 => 'math',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid role');
-        }
         $this->role = $role;
         if ($id !== null && $id === '') {
             throw new InvalidArgumentException('Invalid id');
         }
-        $this->id = $id;
+        parent::__construct($id);
         $this->validateRelations();
     }
 
@@ -217,10 +201,10 @@ final readonly class Paragraph extends BlockNode implements Attributed
         if ($this->caption !== null && $this->role === null) {
             throw new InvalidArgumentException('Missing role for caption');
         }
-        if ($this->role === 'image' || $this->role === 'math') {
+        if ($this->role !== null) {
             $count = 0;
             foreach ($this->children as $child) {
-                $primary = $this->role === 'image'
+                $primary = $this->role === ParagraphRole::Image
                     ? $child instanceof Image
                     : ($child instanceof Math && $child->display);
                 if ($primary) {
@@ -238,11 +222,6 @@ final readonly class Paragraph extends BlockNode implements Attributed
     public function type(): NodeType
     {
         return NodeType::Paragraph;
-    }
-
-    public function nodeId(): ?string
-    {
-        return $this->id;
     }
 
     public function attributes(): ?Attributes
@@ -380,7 +359,7 @@ final readonly class Paragraph extends BlockNode implements Attributed
         );
     }
 
-    public function withDir(?string $dir): self
+    public function withDir(?Dir $dir): self
     {
         return new self(
             children: $this->children,
@@ -414,7 +393,7 @@ final readonly class Paragraph extends BlockNode implements Attributed
         );
     }
 
-    public function withRole(?string $role): self
+    public function withRole(?ParagraphRole $role): self
     {
         return new self(
             children: $this->children,

@@ -5,6 +5,7 @@ declare(strict_types=1);
 // Run by consumer-smoke.sh inside a scratch project: one call of every public entry of Carve.
 
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveEngine;
 use MarkupCarve\Carve\CarveException;
@@ -77,7 +78,7 @@ $after = Carve::applyPatch($before, $patch, Carve::treeFingerprint($before));
 check(Carve::diffTree($after, Carve::parse("a c\n")) === [], 'diffTree, applyPatch, treeFingerprint');
 check(str_starts_with(Carve::sourceFingerprint('abc'), 'sha256:ba7816bf'), 'sourceFingerprint');
 check(Carve::headingId('A b') === 'A-b', 'headingId');
-check(Carve::SPEC_VERSION['version'] === '0.2' && in_array('text', Carve::NODE_TYPES['inline'], true), 'SPEC_VERSION, NODE_TYPES');
+check(Carve::SPEC_VERSION['version'] === '0.2' && in_array(NodeType::Text, Carve::NODE_TYPES['inline'], true), 'SPEC_VERSION, NODE_TYPES');
 check(Carve::version() !== '', 'version');
 $registry = Carve::writers()->register(new class implements OutputWriter {
     public function target(): string

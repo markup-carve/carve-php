@@ -83,7 +83,7 @@ final class TypedCodeBlocks
         $syntax = $node->syntax;
         $class = $syntax !== null && $syntax !== '' ? ' class="' . Escape::attr('language-' . $syntax) . '"' : '';
 
-        $built = $this->aw->build($structural, null, $attrs, $node->lang, sourceLine: $this->r->line($node->pos), dir: $node->dir);
+        $built = $this->aw->build($structural, null, $attrs, $node->lang, sourceLine: $this->r->line($node->pos), dir: $node->dir?->value);
 
         return '<pre' . $built . '><code' . $class . '>'
             . Escape::text($node->value) . '</code></pre>';

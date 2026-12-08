@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Image;
 use MarkupCarve\Carve\Ast\Generated\Link;
@@ -77,7 +78,7 @@ final class NodeRulesB
     public static function commentInLabel(Node $node, string $path, Context $c): void
     {
         $pos = Support::pos($node);
-        if (!$node instanceof Comment || $node->form !== 'line' || $pos === null) {
+        if (!$node instanceof Comment || $node->form !== CommentForm::Line || $pos === null) {
             return;
         }
         $parent = Support::parent($path);

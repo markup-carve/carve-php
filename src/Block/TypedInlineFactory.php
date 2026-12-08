@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Block;
 
 use LogicException;
+use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\Caption;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
@@ -86,7 +87,7 @@ final class TypedInlineFactory
                 attrs: $this->attributes($frame),
                 pos: $this->position($frame),
                 lang: $frame->attrs?->lang,
-                role: $frame->role !== null && $this->holdsRole($children, $frame->role) ? $frame->role : null,
+                role: $frame->role !== null && $this->holdsRole($children, $frame->role) ? ParagraphRole::from($frame->role) : null,
             ),
             Frame::HEADING => new Heading(
                 children: $children,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension\View;
 
+use MarkupCarve\Carve\Ast\Enum\DirectiveKind;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\Directive;
 use MarkupCarve\Carve\Ast\Generated\Document;
@@ -59,7 +60,7 @@ final readonly class TocPlacement implements ViewTransform
         $entries = [];
         $directives = 0;
         ViewRewrite::document($view, function (Node $node, int $depth) use (&$entries, &$directives, $titles): ?array {
-            if ($node instanceof Directive && $node->kind === 'toc') {
+            if ($node instanceof Directive && $node->kind === DirectiveKind::Toc) {
                 $directives++;
             }
             $id = $node instanceof Heading && $depth === 0 ? $this->edit->headingId($node) : null;
@@ -79,7 +80,7 @@ final readonly class TocPlacement implements ViewTransform
             if ($node instanceof Heading && $depth === 0) {
                 $run->openLevel($node->level);
             }
-            if (!$node instanceof Directive || $node->kind !== 'toc') {
+            if (!$node instanceof Directive || $node->kind !== DirectiveKind::Toc) {
                 return null;
             }
             // The authored body renders before this nav. Place the nested placements first, then charge this one.

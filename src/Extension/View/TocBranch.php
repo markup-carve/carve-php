@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension\View;
 
+use MarkupCarve\Carve\Ast\Enum\BulletChar;
+use MarkupCarve\Carve\Ast\Enum\ListSpacing;
+use MarkupCarve\Carve\Ast\Enum\OrderedDelimiter;
+use MarkupCarve\Carve\Ast\Enum\OrderedStyle;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
@@ -61,8 +65,9 @@ final class TocBranch
             }
             $items[] = new ListItem($children);
         }
-        $marker = $ordered ? new ListNodeMarkerOrdered('ordered', '1', '.') : new ListNodeMarkerBullet('bullet', '-');
+        $marker = $ordered ? new ListNodeMarkerOrdered('ordered', OrderedStyle::Decimal, OrderedDelimiter::Period)
+            : new ListNodeMarkerBullet('bullet', BulletChar::Hyphen);
 
-        return new ListNode($items, $marker, 'tight');
+        return new ListNode($items, $marker, ListSpacing::Tight);
     }
 }

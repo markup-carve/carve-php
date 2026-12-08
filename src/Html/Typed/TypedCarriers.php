@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\Enum\BulletChar;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
@@ -74,7 +75,7 @@ final class TypedCarriers
     public function ordered(ListNodeMarkerOrdered $marker): array
     {
         $structural = [];
-        $type = Tables::ORDERED_HTML_TYPE[$marker->style] ?? null;
+        $type = Tables::ORDERED_HTML_TYPE[$marker->style->value] ?? null;
         if ($type !== null) {
             $structural[] = ['type', $type];
         }
@@ -82,7 +83,7 @@ final class TypedCarriers
         if ($start !== 1) {
             $structural[] = ['start', (string)$start];
         }
-        $delim = Tables::ORDERED_DATA_DELIM[$marker->delimiter] ?? null;
+        $delim = Tables::ORDERED_DATA_DELIM[$marker->delimiter->value] ?? null;
         if ($delim !== null) {
             $structural[] = ['data-delim', $delim];
         }
@@ -98,8 +99,8 @@ final class TypedCarriers
     public function list(ListNode $node, bool $tight, int $items): array
     {
         $out = [];
-        if ($node->marker instanceof ListNodeMarkerBullet && $node->marker->char !== '-') {
-            $out[] = ['data-marker', $node->marker->char];
+        if ($node->marker instanceof ListNodeMarkerBullet && $node->marker->char !== BulletChar::Hyphen) {
+            $out[] = ['data-marker', $node->marker->char->value];
         }
         if ($tight) {
             $out[] = ['data-carve-tight', null];

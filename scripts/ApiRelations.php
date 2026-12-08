@@ -104,10 +104,10 @@ PHP
     private function paragraphRules(): string
     {
         return <<<'PHP'
-        if ($this->role === 'image' || $this->role === 'math') {
+        if ($this->role !== null) {
             $count = 0;
             foreach ($this->children as $child) {
-                $primary = $this->role === 'image'
+                $primary = $this->role === \MarkupCarve\Carve\Ast\Enum\ParagraphRole::Image
                     ? $child instanceof Image
                     : ($child instanceof Math && $child->display);
                 if ($primary) {
@@ -134,7 +134,7 @@ PHP
             }
             $slots = $this->slots->items;
             if ($this->name === 'carve.tabs') {
-                if ($this->source !== null && ($this->source->form !== 'div' || $this->source->name !== 'tabs')) {
+                if ($this->source !== null && ($this->source->form !== \MarkupCarve\Carve\Ast\Enum\BlockExtensionForm::Div || $this->source->name !== 'tabs')) {
                     throw new \InvalidArgumentException('Invalid tabs source');
                 }
                 if (array_keys($slots) !== ['tabs'] || $slots['tabs'] === []) {
@@ -146,7 +146,7 @@ PHP
                     }
                 }
             } else {
-                if ($this->source !== null && ($this->source->form !== 'div' || $this->source->name !== 'tab')) {
+                if ($this->source !== null && ($this->source->form !== \MarkupCarve\Carve\Ast\Enum\BlockExtensionForm::Div || $this->source->name !== 'tab')) {
                     throw new \InvalidArgumentException('Invalid tab source');
                 }
                 if (!isset($slots['body']) || array_diff(array_keys($slots), ['body', 'title']) !== []) {

@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Generated;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Enum\BulletChar;
+use MarkupCarve\Carve\Ast\Enum\OrderedDelimiter;
+use MarkupCarve\Carve\Ast\Enum\OrderedStyle;
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\Caption;
 use MarkupCarve\Carve\Ast\Generated\Document;
@@ -33,6 +37,7 @@ use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Ast\Value\Position;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
+use ReflectionNamedType;
 
 /**
  * The additive public AST surface follows every kind and field in the pinned schema.
@@ -66,6 +71,10 @@ final class ApiSchemaTest extends TestCase
             foreach ($definition['required'] as $field) {
                 if ($field !== 'type') {
                     $args[$field] = $this->sample($definition['properties'][$field], $field);
+                    $declared = $reflection->getProperty($field)->getType();
+                    if ($declared instanceof ReflectionNamedType && enum_exists($declared->getName()) && is_string($args[$field])) {
+                        $args[$field] = $declared->getName()::from($args[$field]);
+                    }
                 }
             }
             if ($kind === 'image') {
@@ -94,8 +103,8 @@ final class ApiSchemaTest extends TestCase
                 fn (): IncludeNodeOptions => new IncludeNodeOptions(cols: []),
                 fn (): IncludeNodeOptions => new IncludeNodeOptions(shift: 1000000000),
                 fn (): IncludeNodeOptions => new IncludeNodeOptions(code: '<'),
-                fn (): Document => new Document([new SnippetUse('x', 'inline')], '3.0'),
-                fn (): Paragraph => new Paragraph([new SnippetUse('x', 'block')]),
+                fn (): Document => new Document([new SnippetUse('x', SnippetMode::Inline)], '3.0'),
+                fn (): Paragraph => new Paragraph([new SnippetUse('x', SnippetMode::Block)]),
                 fn (): InlineExtension => new InlineExtension([], 'x', slots: new NodeSlots(['body' => [new Paragraph([])]])),
                 fn (): Attributes => new Attributes(keyValues: [[17]]),
                 fn (): Attributes => new Attributes(keyValues: [['id', 'x']]),
@@ -113,7 +122,7 @@ final class ApiSchemaTest extends TestCase
                 fn (): IncludeNode => new IncludeNode('p', invalid: ['bad']),
                 fn (): IncludeNodeOptions => new IncludeNodeOptions(cols: ['']),
                 fn (): CarveAnnotation => new CarveAnnotation(['']),
-                fn (): ListNodeMarkerOrdered => new ListNodeMarkerOrdered('ordered', '1', '.', 1),
+                fn (): ListNodeMarkerOrdered => new ListNodeMarkerOrdered('ordered', OrderedStyle::Decimal, OrderedDelimiter::Period, 1),
             ] as $invalid
         ) {
             try {
@@ -124,7 +133,7 @@ final class ApiSchemaTest extends TestCase
             }
         }
         self::assertSame(NodeType::Text, (new Text('ok'))->type());
-        self::assertSame(2, (new ListNodeMarkerOrdered('ordered', '1', '.', 2))->start);
+        self::assertSame(2, (new ListNodeMarkerOrdered('ordered', OrderedStyle::Decimal, OrderedDelimiter::Period, 2))->start);
         self::assertNotNull((new IncludeNode(
             'p',
             options: new IncludeNodeOptions(code: true),
@@ -142,9 +151,9 @@ final class ApiSchemaTest extends TestCase
             'example.generic',
             [],
             '1',
-            slots: new NodeSlots(['body' => [new SnippetUse('inline-snippet', 'inline')]]),
+            slots: new NodeSlots(['body' => [new SnippetUse('inline-snippet', SnippetMode::Inline)]]),
         );
-        self::assertSame('inline', $generic->slots->items['body'][0]->mode);
+        self::assertSame(SnippetMode::Inline, $generic->slots->items['body'][0]->mode);
         $tab = new BlockExtension(
             [],
             'carve.tab',
@@ -194,7 +203,7 @@ final class ApiSchemaTest extends TestCase
     private function sample(array $shape, string $field): object|array|string|float|int|bool
     {
         if ($field === 'marker') {
-            return new ListNodeMarkerBullet('bullet', '-');
+            return new ListNodeMarkerBullet('bullet', BulletChar::Hyphen);
         }
         if (isset($shape['const'])) {
             return $shape['const'];

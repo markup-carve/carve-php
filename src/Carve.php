@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\EditorSession;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\TreeTypography;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Extension\ClaimReplay;
@@ -77,9 +78,9 @@ final class Carve
     /**
      * The node types of the pinned tree schema: those a document holds as blocks, and those a paragraph holds.
      *
-     * @var array{block: array<string>, inline: array<string>}
+     * @var array{block: list<\MarkupCarve\Carve\Ast\NodeType>, inline: list<\MarkupCarve\Carve\Ast\NodeType>}
      */
-    public const NODE_TYPES = Tables::NODE_TYPES;
+    public const NODE_TYPES = ['block' => NodeType::BLOCK, 'inline' => NodeType::INLINE];
 
     private static ?Options $defaultParseOptions = null;
 

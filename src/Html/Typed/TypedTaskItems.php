@@ -76,7 +76,7 @@ final class TypedTaskItems
             ['task'],
             style: $style,
             sourceLine: $this->r->line($item->pos),
-            dir: $item->dir,
+            dir: $item->dir?->value,
         ) . '>' . $box;
     }
 

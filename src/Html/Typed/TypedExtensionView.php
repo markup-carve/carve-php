@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\Caption;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
@@ -76,7 +77,7 @@ final class TypedExtensionView
             return null;
         }
         $source = $node->source;
-        if ($source !== null ? $source->form !== 'fence' : $node->children !== [] || $node->slots !== null) {
+        if ($source !== null ? $source->form !== BlockExtensionForm::Fence : $node->children !== [] || $node->slots !== null) {
             return null;
         }
 

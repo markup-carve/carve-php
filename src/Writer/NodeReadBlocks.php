@@ -48,7 +48,7 @@ trait NodeReadBlocks
         if ($node instanceof Node) {
             $marker = $node instanceof ListNode ? $node->marker : null;
 
-            return $marker instanceof ListNodeMarkerOrdered ? $marker->delimiter : null;
+            return $marker instanceof ListNodeMarkerOrdered ? $marker->delimiter->value : null;
         }
 
         return $this->markerField($node, 'delimiter');
@@ -64,7 +64,7 @@ trait NodeReadBlocks
         if ($node instanceof Node) {
             $marker = $node instanceof ListNode ? $node->marker : null;
 
-            return $marker instanceof ListNodeMarkerBullet ? $marker->char : null;
+            return $marker instanceof ListNodeMarkerBullet ? $marker->char->value : null;
         }
 
         return $this->markerField($node, 'char');
@@ -80,7 +80,7 @@ trait NodeReadBlocks
         if ($node instanceof Node) {
             $marker = $node instanceof ListNode ? $node->marker : null;
 
-            return $marker instanceof ListNodeMarkerOrdered ? $marker->style : null;
+            return $marker instanceof ListNodeMarkerOrdered ? $marker->style->value : null;
         }
 
         return $this->markerField($node, 'style');
@@ -112,7 +112,7 @@ trait NodeReadBlocks
     public function taskMark(Node|array|null $node): ?string
     {
         if ($node instanceof Node) {
-            return $node instanceof ListItem ? $node->task?->mark : null;
+            return $node instanceof ListItem ? $node->task?->mark->value : null;
         }
         $task = $node['task'] ?? null;
         $mark = is_array($task) ? $task['mark'] ?? null : null;
@@ -179,7 +179,7 @@ trait NodeReadBlocks
     public function sourceForm(Node|array|null $node): ?string
     {
         if ($node instanceof Node) {
-            return $node instanceof BlockExtension ? $node->source?->form : null;
+            return $node instanceof BlockExtension ? $node->source?->form->value : null;
         }
 
         return $this->sourceField($node, 'form');

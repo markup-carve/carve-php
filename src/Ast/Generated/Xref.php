@@ -6,6 +6,9 @@ namespace MarkupCarve\Carve\Ast\Generated;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
+use MarkupCarve\Carve\Ast\Enum\Dir;
+use MarkupCarve\Carve\Ast\Enum\XrefDisplay;
+use MarkupCarve\Carve\Ast\Enum\XrefNamespace;
 use MarkupCarve\Carve\Ast\InlineNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -24,7 +27,7 @@ final readonly class Xref extends InlineNode implements Attributed
 {
     public string $key;
 
-    public string $namespace;
+    public XrefNamespace $namespace;
 
     public ?string $href;
 
@@ -41,56 +44,43 @@ final readonly class Xref extends InlineNode implements Attributed
 
     public ?Metadata $metadata;
 
-    public ?string $dir;
+    public ?Dir $dir;
 
     public ?string $lang;
 
-    public ?string $display;
-
-    public ?string $id;
+    public ?XrefDisplay $display;
 
     /**
      * @param string $key
-     * @param string $namespace
+     * @param \MarkupCarve\Carve\Ast\Enum\XrefNamespace $namespace
      * @param string|null $href
      * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
      * @param \MarkupCarve\Carve\Ast\Value\NodeData|null $data
      * @param \MarkupCarve\Carve\Ast\Value\Position|null $pos
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
      * @param string|null $id
-     * @param string|null $display
+     * @param \MarkupCarve\Carve\Ast\Enum\XrefDisplay|null $display
      * @param string|null $lang
-     * @param string|null $dir
+     * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      *
      * @throws \InvalidArgumentException
      */
     public function __construct(
         string $key,
-        string $namespace,
+        XrefNamespace $namespace,
         ?string $href = null,
         ?Attributes $attrs = null,
         ?NodeData $data = null,
         ?Position $pos = null,
         ?array $segments = null,
         ?Metadata $metadata = null,
-        ?string $dir = null,
+        ?Dir $dir = null,
         ?string $lang = null,
-        ?string $display = null,
+        ?XrefDisplay $display = null,
         ?string $id = null,
     ) {
         $this->key = $key;
-        if (
-            !in_array($namespace, [
-                0 => 'link',
-                1 => 'footnote',
-                2 => 'citation',
-                3 => 'abbr',
-                4 => 'heading',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid namespace');
-        }
         $this->namespace = $namespace;
         $this->href = $href;
         $this->attrs = $attrs;
@@ -104,42 +94,18 @@ final readonly class Xref extends InlineNode implements Attributed
         }
         $this->segments = $segments;
         $this->metadata = $metadata;
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
         $this->dir = $dir;
         $this->lang = $lang;
-        if (
-            $display !== null && !in_array($display, [
-                0 => 'number',
-                1 => 'page',
-                2 => 'title',
-                3 => 'full',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid display');
-        }
         $this->display = $display;
         if ($id !== null && $id === '') {
             throw new InvalidArgumentException('Invalid id');
         }
-        $this->id = $id;
+        parent::__construct($id);
     }
 
     public function type(): NodeType
     {
         return NodeType::Xref;
-    }
-
-    public function nodeId(): ?string
-    {
-        return $this->id;
     }
 
     public function attributes(): ?Attributes
@@ -170,7 +136,7 @@ final readonly class Xref extends InlineNode implements Attributed
         );
     }
 
-    public function withNamespace(string $namespace): self
+    public function withNamespace(XrefNamespace $namespace): self
     {
         return new self(
             key: $this->key,
@@ -299,7 +265,7 @@ final readonly class Xref extends InlineNode implements Attributed
         );
     }
 
-    public function withDir(?string $dir): self
+    public function withDir(?Dir $dir): self
     {
         return new self(
             key: $this->key,
@@ -335,7 +301,7 @@ final readonly class Xref extends InlineNode implements Attributed
         );
     }
 
-    public function withDisplay(?string $display): self
+    public function withDisplay(?XrefDisplay $display): self
     {
         return new self(
             key: $this->key,

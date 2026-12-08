@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\Dir;
+use MarkupCarve\Carve\Ast\Enum\ListSpacing;
+use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
@@ -288,7 +291,7 @@ final class TypedHtmlRenderer
      *
      * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attributes
      * @param string|null $lang
-     * @param string|null $dir
+     * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param array<array{0: string, 1: string|null}> $structural
      * @param array{decl?: string, first?: bool, align?: bool} $style
      * @param int|null $line
@@ -298,7 +301,7 @@ final class TypedHtmlRenderer
     public function attrs(
         ?Attributes $attributes,
         ?string $lang,
-        ?string $dir,
+        ?Dir $dir,
         array $structural = [],
         array $style = [],
         ?int $line = null,
@@ -306,8 +309,9 @@ final class TypedHtmlRenderer
         if ($attributes === null && $lang === null && $dir === null && $structural === [] && !isset($style['decl']) && $line === null) {
             return '';
         }
+        $attrs = $this->inline->attrsOf($attributes);
 
-        return $this->aw->build($structural, null, $this->inline->attrsOf($attributes), $lang, style: $style, sourceLine: $line, dir: $dir);
+        return $this->aw->build($structural, null, $attrs, $lang, style: $style, sourceLine: $line, dir: $dir?->value);
     }
 
     /**
@@ -491,7 +495,7 @@ final class TypedHtmlRenderer
         if (!$this->visible($node)) {
             return null;
         }
-        $image = $node->role === 'image' ? $this->figures->blockImage($node) : null;
+        $image = $node->role === ParagraphRole::Image ? $this->figures->blockImage($node) : null;
         if ($image !== null) {
             return $this->pad($depth) . $this->figures->imageParagraph($image, $node);
         }
@@ -565,7 +569,7 @@ final class TypedHtmlRenderer
                 $node->lang,
                 style: ['align' => true],
                 sourceLine: $this->line($node->pos),
-                dir: $node->dir,
+                dir: $node->dir?->value,
             ) . '>';
         }
 
@@ -648,7 +652,7 @@ final class TypedHtmlRenderer
     {
         $marker = $node->marker;
         $ordered = $marker instanceof ListNodeMarkerOrdered;
-        $tight = $node->spacing !== 'loose';
+        $tight = $node->spacing !== ListSpacing::Loose;
         $items = [];
         $task = false;
         foreach ($node->children as $item) {
@@ -671,7 +675,7 @@ final class TypedHtmlRenderer
                 $node->lang,
                 ['task-list'],
                 sourceLine: $this->line($node->pos),
-                dir: $node->dir,
+                dir: $node->dir?->value,
             )
             : $this->attrs($node->attrs, $node->lang, $node->dir, $structural, line: $this->line($node->pos))) . '>';
         if ($items === []) {
@@ -688,7 +692,7 @@ final class TypedHtmlRenderer
     {
         $open = $item->task === null
             ? $this->pad($depth) . '<li' . $this->attrs($item->attrs, $item->lang, $item->dir, line: $this->line($item->pos)) . '>'
-            : $this->pad($depth) . $this->tasks->open($item, $item->task->mark, $ordered);
+            : $this->pad($depth) . $this->tasks->open($item, $item->task->mark->value, $ordered);
         $rest = array_values(array_filter($this->expanded($item->children), $this->visible(...)));
         if ($rest === []) {
             return $open . '</li>';
@@ -740,7 +744,7 @@ final class TypedHtmlRenderer
      */
     public function writesParagraph(Paragraph $node): bool
     {
-        return $node->caption === null && ($node->role !== 'image' || $this->figures->blockImage($node) === null);
+        return $node->caption === null && ($node->role !== ParagraphRole::Image || $this->figures->blockImage($node) === null);
     }
 
     /**
@@ -823,7 +827,7 @@ final class TypedHtmlRenderer
             $node->lang,
             style: ['align' => true],
             sourceLine: $this->line($node->pos),
-            dir: $node->dir,
+            dir: $node->dir?->value,
         );
 
         return $this->pad($depth) . '<div' . $attrs . '>' . $this->inline->inlines($node->children) . '</div>';

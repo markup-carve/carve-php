@@ -19,16 +19,12 @@ final readonly class CountingRoot extends Node
      */
     public function __construct(private array $kids, private ArrayObject $reads)
     {
+        parent::__construct(null);
     }
 
     public function type(): NodeType
     {
         return NodeType::Document;
-    }
-
-    public function nodeId(): ?string
-    {
-        return null;
     }
 
     public function __isset(string $name): bool

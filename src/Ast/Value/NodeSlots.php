@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Ast\Value;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
@@ -223,7 +224,7 @@ final readonly class NodeSlots
     public function assertInline(): void
     {
         foreach ($this->items as $nodes) {
-            ListValidator::elements($nodes, Node::class, self::INLINE_TYPES, 'block');
+            ListValidator::elements($nodes, Node::class, self::INLINE_TYPES, SnippetMode::Block);
         }
     }
 
@@ -238,9 +239,9 @@ final readonly class NodeSlots
     {
         foreach ($this->items as $name => $nodes) {
             if ($name === 'title') {
-                ListValidator::elements($nodes, Node::class, self::TAB_TITLE_TYPES, 'block');
+                ListValidator::elements($nodes, Node::class, self::TAB_TITLE_TYPES, SnippetMode::Block);
             } else {
-                ListValidator::elements($nodes, Node::class, self::TAB_BODY_TYPES, 'inline');
+                ListValidator::elements($nodes, Node::class, self::TAB_BODY_TYPES, SnippetMode::Inline);
             }
         }
     }

@@ -66,13 +66,18 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
     `EditorIdentity` of `EditorNodeId` entries (`idsByPath()` gives the old `array_column()` map), and `changedPaths`
     is null on revision 0. `json_encode()` gives the old JSON shape.
 14. **AST 3.0.** Trees carry `"astVersion": "3.0"` and node identity is the core `id` field of every node class
-    (`$node->id`, `withId()`, `nodeId()`), no longer `data["carve.identity"]`. `decodeTree()` and `validateTree()`
+    (`$node->id`, `withId()`), no longer `data["carve.identity"]`. `decodeTree()` and `validateTree()`
     refuse a 2.x tree and any `carve.identity` declaration; run stored trees through `migrateTree()` or
     `carve migrate-ast` once. Supply ids as `id`; `write()` and `render()` ignore them.
 15. **`carve import` exit status.** A `field-unspellable` or `structure-unspellable` loss no longer fails the file:
     `carve import` writes the nearest source, prints the loss on standard error and exits 0. Only a `writer-refused`
     loss still fails. A pipeline that must fail on any loss passes `--strict-losses` (C2-T-034). `importDocument()`
     and `importHtml()` are unchanged.
+16. **Enum fields.** Closed string fields of the tree are backed enums from `MarkupCarve\Carve\Ast\Enum`: `dir` is a
+    `Dir`, table `align` a `TableAlign`, a comment `form` a `CommentForm`, a reference `refForm` a `RefForm`, and so
+    on. Write `$node->dir === Dir::Rtl` instead of `$node->dir === 'rtl'`, or `$node->dir?->value` for the string, and
+    pass cases to constructors. `TreeChange::$nodeType` and `LocatedNode::$type` are `NodeType` cases, and
+    `Carve::NODE_TYPES` lists `NodeType` cases. `nodeId()` is gone; read `$node->id`. AST JSON is unchanged.
 
 ## New
 

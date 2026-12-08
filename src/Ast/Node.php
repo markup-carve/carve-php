@@ -12,10 +12,15 @@ namespace MarkupCarve\Carve\Ast;
  */
 abstract readonly class Node
 {
-    abstract public function type(): NodeType;
-
     /**
      * The host node id (C2-A-224), or null.
      */
-    abstract public function nodeId(): ?string;
+    public ?string $id;
+
+    protected function __construct(?string $id)
+    {
+        $this->id = $id;
+    }
+
+    abstract public function type(): NodeType;
 }

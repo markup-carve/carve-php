@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use BackedEnum;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
@@ -136,7 +137,7 @@ final class NodeRead
     {
         $value = $node instanceof Node ? $node->form ?? null : $node['form'] ?? null;
 
-        return is_string($value) ? $value : null;
+        return $value instanceof BackedEnum ? (string)$value->value : (is_string($value) ? $value : null);
     }
 
     /**
@@ -171,7 +172,7 @@ final class NodeRead
     {
         $value = $node instanceof Node ? $node->{$field} ?? null : $node[$field] ?? null;
 
-        return is_string($value) ? $value : null;
+        return $value instanceof BackedEnum ? (string)$value->value : (is_string($value) ? $value : null);
     }
 
     /**
@@ -261,6 +262,9 @@ final class NodeRead
     private function raw(Node|array|null $node, string $field): Node|array|string|int|bool|null
     {
         $value = $node instanceof Node ? ($node->{$field} ?? null) : ($node[$field] ?? null);
+        if ($value instanceof BackedEnum) {
+            return $value->value;
+        }
 
         return $value instanceof Node || is_array($value) || is_string($value) || is_int($value) || is_bool($value)
             ? $value : null;

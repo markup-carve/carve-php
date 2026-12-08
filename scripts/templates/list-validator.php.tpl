@@ -26,7 +26,7 @@ final class ListValidator
         iterable $items,
         string $expected,
         array $allowed = [],
-        ?string $forbiddenSnippetMode = null,
+        ?\MarkupCarve\Carve\Ast\Enum\SnippetMode $forbiddenSnippetMode = null,
         ?string $tupleKeyPattern = null,
         ?int $itemMinLength = null,
         ?string $itemPattern = null,

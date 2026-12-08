@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
+use MarkupCarve\Carve\Ast\Enum\AdmonitionKind;
+use MarkupCarve\Carve\Ast\Enum\TableAlign;
+use MarkupCarve\Carve\Ast\Enum\TableCellSpan;
+use MarkupCarve\Carve\Ast\Enum\TableVerticalAlign;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
@@ -469,7 +473,7 @@ final class TypedTreeSinkTest extends TestCase
         self::assertNotNull($sink->root);
         $admonition = $sink->root->children[0];
         self::assertInstanceOf(Admonition::class, $admonition);
-        self::assertSame('note', $admonition->kind);
+        self::assertSame(AdmonitionKind::Note, $admonition->kind);
         self::assertInstanceOf(ThematicBreak::class, $admonition->children[0]);
     }
 
@@ -634,8 +638,8 @@ final class TypedTreeSinkTest extends TestCase
         self::assertInstanceOf(Table::class, $table);
         self::assertSame(['row'], $table->children[1]->children[0]->attrs?->classes);
         self::assertSame(['item'], $table->children[1]->children[0]->children[0]->attrs?->classes);
-        self::assertSame('bottom', $table->children[1]->children[0]->children[1]->valign);
-        self::assertSame('right', $table->children[0]->children[0]->children[1]->align);
+        self::assertSame(TableVerticalAlign::Bottom, $table->children[1]->children[0]->children[1]->valign);
+        self::assertSame(TableAlign::Right, $table->children[0]->children[0]->children[1]->align);
     }
 
     public function testTypedTableColumnsConsumeOnlyValidDeclarations(): void
@@ -648,10 +652,10 @@ final class TypedTreeSinkTest extends TestCase
         $table = $sink->root->children[0];
         self::assertInstanceOf(Table::class, $table);
         self::assertSame(['x'], $table->attrs?->classes);
-        self::assertSame('left', $table->columns[0]->align);
-        self::assertSame('right', $table->columns[1]->align);
-        self::assertSame('left', $table->columns[0]->resolvedAlign);
-        self::assertSame('right', $table->columns[1]->resolvedAlign);
+        self::assertSame(TableAlign::Left, $table->columns[0]->align);
+        self::assertSame(TableAlign::Right, $table->columns[1]->align);
+        self::assertSame(TableAlign::Left, $table->columns[0]->resolvedAlign);
+        self::assertSame(TableAlign::Right, $table->columns[1]->resolvedAlign);
         self::assertSame(0.4, $table->columns[0]->width);
         self::assertSame(0.6, $table->columns[1]->width);
 
@@ -671,9 +675,9 @@ final class TypedTreeSinkTest extends TestCase
         self::assertNotNull($sink->root);
         $table = $sink->root->children[0];
         self::assertInstanceOf(Table::class, $table);
-        self::assertSame('right', $table->columns[0]->resolvedAlign);
-        self::assertSame('top', $table->columns[0]->resolvedValign);
-        self::assertSame('bottom', $table->columns[1]->resolvedValign);
+        self::assertSame(TableAlign::Right, $table->columns[0]->resolvedAlign);
+        self::assertSame(TableVerticalAlign::Top, $table->columns[0]->resolvedValign);
+        self::assertSame(TableVerticalAlign::Bottom, $table->columns[1]->resolvedValign);
     }
 
     public function testTypedTableSpanMarksUpdateTheCoveredCells(): void
@@ -687,9 +691,9 @@ final class TypedTreeSinkTest extends TestCase
         self::assertInstanceOf(Table::class, $table);
         $rows = $table->children[0]->children;
         self::assertSame(2, $rows[0]->children[0]->colspan);
-        self::assertSame('colspan', $rows[0]->children[1]->span);
+        self::assertSame(TableCellSpan::Colspan, $rows[0]->children[1]->span);
         self::assertSame(2, $rows[1]->children[0]->rowspan);
-        self::assertSame('rowspan', $rows[2]->children[0]->span);
+        self::assertSame(TableCellSpan::Rowspan, $rows[2]->children[0]->span);
     }
 
     public function testHeaderSpanRowsStayInTheTypedHeadGroup(): void

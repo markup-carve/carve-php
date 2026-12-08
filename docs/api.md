@@ -286,7 +286,6 @@ Fields: `?array $allow`, `?array $deny`.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`: The host node id (C2-A-224), or null.
 
 ### `MarkupCarve\Carve\Ast\BlockNode`
 
@@ -333,12 +332,235 @@ Class. Visits a readonly tree in the pinned schema's structural slot order.
 - `filter(NodeType|string $filter): Generator`
 - `children(Node $node): array`: The direct child nodes of a node, in slot order.
 
+### `MarkupCarve\Carve\Ast\Enum\AdmonitionKind`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\BlockExtensionForm`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\BulletChar`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\CitationMode`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\CommentForm`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\Dir`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\DirectiveKind`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\DocumentStage`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\InlineExtensionForm`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\ListSpacing`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\OrderedDelimiter`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\OrderedStyle`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\ParagraphRole`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\RefForm`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\RunningPlacement`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\SnippetMode`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\StyleAlignment`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\StyleDirection`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\TableAlign`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\TableCellScope`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\TableCellSpan`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\TableVerticalAlign`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\TargetKind`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\TaskMark`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\TocTarget`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\XrefDisplay`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Ast\Enum\XrefNamespace`
+
+Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
 ### `MarkupCarve\Carve\Ast\Generated\Abbreviation`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withKey(string $key): Abbreviation`
@@ -349,7 +571,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Abbreviation`
 - `withSegments(?array $segments): Abbreviation`
 - `withMetadata(?Metadata $metadata): Abbreviation`
-- `withDir(?string $dir): Abbreviation`
+- `withDir(?Dir $dir): Abbreviation`
 - `withLang(?string $lang): Abbreviation`
 - `withId(?string $id): Abbreviation`
 
@@ -358,7 +580,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withExpansion(string $expansion): AbbreviationDef`
@@ -369,7 +590,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): AbbreviationDef`
 - `withSegments(?array $segments): AbbreviationDef`
 - `withMetadata(?Metadata $metadata): AbbreviationDef`
-- `withDir(?string $dir): AbbreviationDef`
+- `withDir(?Dir $dir): AbbreviationDef`
 - `withLang(?string $lang): AbbreviationDef`
 - `withId(?string $id): AbbreviationDef`
 
@@ -378,11 +599,10 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): Admonition`
-- `withKind(string $kind): Admonition`
+- `withKind(AdmonitionKind $kind): Admonition`
 - `withTitle(?array $title): Admonition`
 - `withGroupLabel(?string $groupLabel): Admonition`
 - `withAttrs(?Attributes $attrs): Admonition`
@@ -390,7 +610,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Admonition`
 - `withSegments(?array $segments): Admonition`
 - `withMetadata(?Metadata $metadata): Admonition`
-- `withDir(?string $dir): Admonition`
+- `withDir(?Dir $dir): Admonition`
 - `withLang(?string $lang): Admonition`
 - `withId(?string $id): Admonition`
 - `withChild(int $index, BlockContent $child): Admonition`
@@ -400,7 +620,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withHref(string $href): Autolink`
@@ -410,7 +629,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Autolink`
 - `withSegments(?array $segments): Autolink`
 - `withMetadata(?Metadata $metadata): Autolink`
-- `withDir(?string $dir): Autolink`
+- `withDir(?Dir $dir): Autolink`
 - `withLang(?string $lang): Autolink`
 - `withId(?string $id): Autolink`
 
@@ -419,7 +638,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): BlockExtension`
@@ -435,7 +653,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): BlockExtension`
 - `withSegments(?array $segments): BlockExtension`
 - `withMetadata(?Metadata $metadata): BlockExtension`
-- `withDir(?string $dir): BlockExtension`
+- `withDir(?Dir $dir): BlockExtension`
 - `withLang(?string $lang): BlockExtension`
 - `withSource(?BlockExtensionSource $source): BlockExtension`
 - `withId(?string $id): BlockExtension`
@@ -446,7 +664,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): BlockQuote`
@@ -456,7 +673,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): BlockQuote`
 - `withSegments(?array $segments): BlockQuote`
 - `withMetadata(?Metadata $metadata): BlockQuote`
-- `withDir(?string $dir): BlockQuote`
+- `withDir(?Dir $dir): BlockQuote`
 - `withLang(?string $lang): BlockQuote`
 - `withId(?string $id): BlockQuote`
 - `withChild(int $index, BlockContent $child): BlockQuote`
@@ -466,7 +683,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): Caption`
@@ -476,7 +692,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Caption`
 - `withSegments(?array $segments): Caption`
 - `withMetadata(?Metadata $metadata): Caption`
-- `withDir(?string $dir): Caption`
+- `withDir(?Dir $dir): Caption`
 - `withLang(?string $lang): Caption`
 - `withId(?string $id): Caption`
 - `withChild(int $index, BlockContent $child): Caption`
@@ -486,7 +702,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withN(?int $n): CaptionNumber`
@@ -495,7 +710,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): CaptionNumber`
 - `withSegments(?array $segments): CaptionNumber`
 - `withMetadata(?Metadata $metadata): CaptionNumber`
-- `withDir(?string $dir): CaptionNumber`
+- `withDir(?Dir $dir): CaptionNumber`
 - `withLang(?string $lang): CaptionNumber`
 - `withId(?string $id): CaptionNumber`
 
@@ -504,7 +719,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): CellParagraph`
@@ -513,7 +727,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): CellParagraph`
 - `withSegments(?array $segments): CellParagraph`
 - `withMetadata(?Metadata $metadata): CellParagraph`
-- `withDir(?string $dir): CellParagraph`
+- `withDir(?Dir $dir): CellParagraph`
 - `withLang(?string $lang): CellParagraph`
 - `withId(?string $id): CellParagraph`
 - `withChild(int $index, InlineContent $child): CellParagraph`
@@ -523,7 +737,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withKey(string $key): Citation`
@@ -531,7 +744,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPrefix(?array $prefix): Citation`
 - `withLocator(?CitationLocator $locator): Citation`
 - `withSuffix(?array $suffix): Citation`
-- `withMode(?string $mode): Citation`
+- `withMode(?CitationMode $mode): Citation`
 - `withNumber(?int $number): Citation`
 - `withUseIndex(?bool $useIndex): Citation`
 - `withAttrs(?Attributes $attrs): Citation`
@@ -539,7 +752,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Citation`
 - `withSegments(?array $segments): Citation`
 - `withMetadata(?Metadata $metadata): Citation`
-- `withDir(?string $dir): Citation`
+- `withDir(?Dir $dir): Citation`
 - `withLang(?string $lang): Citation`
 - `withId(?string $id): Citation`
 
@@ -548,7 +761,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): CitationDefinition`
@@ -559,7 +771,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): CitationDefinition`
 - `withSegments(?array $segments): CitationDefinition`
 - `withMetadata(?Metadata $metadata): CitationDefinition`
-- `withDir(?string $dir): CitationDefinition`
+- `withDir(?Dir $dir): CitationDefinition`
 - `withLang(?string $lang): CitationDefinition`
 - `withId(?string $id): CitationDefinition`
 - `withChild(int $index, InlineContent $child): CitationDefinition`
@@ -569,7 +781,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): CitationGroup`
@@ -579,7 +790,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): CitationGroup`
 - `withSegments(?array $segments): CitationGroup`
 - `withMetadata(?Metadata $metadata): CitationGroup`
-- `withDir(?string $dir): CitationGroup`
+- `withDir(?Dir $dir): CitationGroup`
 - `withLang(?string $lang): CitationGroup`
 - `withId(?string $id): CitationGroup`
 - `withChild(int $index, Node $child): CitationGroup`
@@ -589,7 +800,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withValue(string $value): Code`
@@ -598,7 +808,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Code`
 - `withSegments(?array $segments): Code`
 - `withMetadata(?Metadata $metadata): Code`
-- `withDir(?string $dir): Code`
+- `withDir(?Dir $dir): Code`
 - `withLang(?string $lang): Code`
 - `withId(?string $id): Code`
 
@@ -607,7 +817,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withValue(string $value): CodeBlock`
@@ -620,7 +829,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): CodeBlock`
 - `withSegments(?array $segments): CodeBlock`
 - `withMetadata(?Metadata $metadata): CodeBlock`
-- `withDir(?string $dir): CodeBlock`
+- `withDir(?Dir $dir): CodeBlock`
 - `withLang(?string $lang): CodeBlock`
 - `withId(?string $id): CodeBlock`
 
@@ -629,17 +838,16 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
-- `withForm(string $form): Comment`
+- `withForm(CommentForm $form): Comment`
 - `withValue(string $value): Comment`
 - `withAttrs(?Attributes $attrs): Comment`
 - `withData(?NodeData $data): Comment`
 - `withPos(?Position $pos): Comment`
 - `withSegments(?array $segments): Comment`
 - `withMetadata(?Metadata $metadata): Comment`
-- `withDir(?string $dir): Comment`
+- `withDir(?Dir $dir): Comment`
 - `withLang(?string $lang): Comment`
 - `withId(?string $id): Comment`
 
@@ -648,7 +856,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withValue(string $value): CriticComment`
@@ -657,7 +864,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): CriticComment`
 - `withSegments(?array $segments): CriticComment`
 - `withMetadata(?Metadata $metadata): CriticComment`
-- `withDir(?string $dir): CriticComment`
+- `withDir(?Dir $dir): CriticComment`
 - `withLang(?string $lang): CriticComment`
 - `withId(?string $id): CriticComment`
 
@@ -666,7 +873,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): DefinitionDescription`
@@ -675,7 +881,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): DefinitionDescription`
 - `withSegments(?array $segments): DefinitionDescription`
 - `withMetadata(?Metadata $metadata): DefinitionDescription`
-- `withDir(?string $dir): DefinitionDescription`
+- `withDir(?Dir $dir): DefinitionDescription`
 - `withLang(?string $lang): DefinitionDescription`
 - `withId(?string $id): DefinitionDescription`
 - `withChild(int $index, BlockContent $child): DefinitionDescription`
@@ -685,7 +891,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): DefinitionList`
@@ -694,7 +899,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): DefinitionList`
 - `withSegments(?array $segments): DefinitionList`
 - `withMetadata(?Metadata $metadata): DefinitionList`
-- `withDir(?string $dir): DefinitionList`
+- `withDir(?Dir $dir): DefinitionList`
 - `withLang(?string $lang): DefinitionList`
 - `withId(?string $id): DefinitionList`
 - `withChild(int $index, Node $child): DefinitionList`
@@ -704,7 +909,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): DefinitionTerm`
@@ -713,7 +917,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): DefinitionTerm`
 - `withSegments(?array $segments): DefinitionTerm`
 - `withMetadata(?Metadata $metadata): DefinitionTerm`
-- `withDir(?string $dir): DefinitionTerm`
+- `withDir(?Dir $dir): DefinitionTerm`
 - `withLang(?string $lang): DefinitionTerm`
 - `withId(?string $id): DefinitionTerm`
 - `withChild(int $index, InlineContent $child): DefinitionTerm`
@@ -723,7 +927,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): Delete`
@@ -732,7 +935,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Delete`
 - `withSegments(?array $segments): Delete`
 - `withMetadata(?Metadata $metadata): Delete`
-- `withDir(?string $dir): Delete`
+- `withDir(?Dir $dir): Delete`
 - `withLang(?string $lang): Delete`
 - `withId(?string $id): Delete`
 - `withChild(int $index, InlineContent $child): Delete`
@@ -742,20 +945,19 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): Directive`
-- `withKind(string $kind): Directive`
+- `withKind(DirectiveKind $kind): Directive`
 - `withTitle(?array $title): Directive`
 - `withGroupLabel(?string $groupLabel): Directive`
-- `withTocTarget(?string $tocTarget): Directive`
+- `withTocTarget(?TocTarget $tocTarget): Directive`
 - `withAttrs(?Attributes $attrs): Directive`
 - `withData(?NodeData $data): Directive`
 - `withPos(?Position $pos): Directive`
 - `withSegments(?array $segments): Directive`
 - `withMetadata(?Metadata $metadata): Directive`
-- `withDir(?string $dir): Directive`
+- `withDir(?Dir $dir): Directive`
 - `withLang(?string $lang): Directive`
 - `withId(?string $id): Directive`
 - `withChild(int $index, BlockContent $child): Directive`
@@ -765,7 +967,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): Div`
@@ -776,7 +977,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Div`
 - `withSegments(?array $segments): Div`
 - `withMetadata(?Metadata $metadata): Div`
-- `withDir(?string $dir): Div`
+- `withDir(?Dir $dir): Div`
 - `withLang(?string $lang): Div`
 - `withId(?string $id): Div`
 - `withChild(int $index, BlockContent $child): Div`
@@ -786,7 +987,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `withChildren(array $children): Document`
 - `withAstVersion(string $astVersion): Document`
 - `withSrcByteLength(?int $srcByteLength): Document`
@@ -798,7 +998,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Document`
 - `withSegments(?array $segments): Document`
 - `withMetadata(?MetadataRoot $metadata): Document`
-- `withDir(?string $dir): Document`
+- `withDir(?Dir $dir): Document`
 - `withLang(?string $lang): Document`
 - `withId(?string $id): Document`
 - `withChild(int $index, BlockContent $child): Document`
@@ -808,7 +1008,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): Emphasis`
@@ -817,7 +1016,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Emphasis`
 - `withSegments(?array $segments): Emphasis`
 - `withMetadata(?Metadata $metadata): Emphasis`
-- `withDir(?string $dir): Emphasis`
+- `withDir(?Dir $dir): Emphasis`
 - `withLang(?string $lang): Emphasis`
 - `withId(?string $id): Emphasis`
 - `withChild(int $index, InlineContent $child): Emphasis`
@@ -827,7 +1026,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): FigureGroup`
@@ -837,7 +1035,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): FigureGroup`
 - `withSegments(?array $segments): FigureGroup`
 - `withMetadata(?Metadata $metadata): FigureGroup`
-- `withDir(?string $dir): FigureGroup`
+- `withDir(?Dir $dir): FigureGroup`
 - `withLang(?string $lang): FigureGroup`
 - `withId(?string $id): FigureGroup`
 - `withChild(int $index, BlockContent $child): FigureGroup`
@@ -847,7 +1045,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): Footnote`
@@ -858,7 +1055,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Footnote`
 - `withSegments(?array $segments): Footnote`
 - `withMetadata(?Metadata $metadata): Footnote`
-- `withDir(?string $dir): Footnote`
+- `withDir(?Dir $dir): Footnote`
 - `withLang(?string $lang): Footnote`
 - `withId(?string $id): Footnote`
 - `withChild(int $index, BlockContent $child): Footnote`
@@ -868,7 +1065,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withKey(string $key): FootnoteRef`
@@ -879,7 +1075,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): FootnoteRef`
 - `withSegments(?array $segments): FootnoteRef`
 - `withMetadata(?Metadata $metadata): FootnoteRef`
-- `withDir(?string $dir): FootnoteRef`
+- `withDir(?Dir $dir): FootnoteRef`
 - `withLang(?string $lang): FootnoteRef`
 - `withId(?string $id): FootnoteRef`
 
@@ -888,7 +1084,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withFormat(string $format): Frontmatter`
@@ -898,7 +1093,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Frontmatter`
 - `withSegments(?array $segments): Frontmatter`
 - `withMetadata(?Metadata $metadata): Frontmatter`
-- `withDir(?string $dir): Frontmatter`
+- `withDir(?Dir $dir): Frontmatter`
 - `withLang(?string $lang): Frontmatter`
 - `withId(?string $id): Frontmatter`
 
@@ -907,7 +1102,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withAttrs(?Attributes $attrs): HardBreak`
@@ -915,7 +1109,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): HardBreak`
 - `withSegments(?array $segments): HardBreak`
 - `withMetadata(?Metadata $metadata): HardBreak`
-- `withDir(?string $dir): HardBreak`
+- `withDir(?Dir $dir): HardBreak`
 - `withLang(?string $lang): HardBreak`
 - `withId(?string $id): HardBreak`
 
@@ -924,7 +1118,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): Heading`
@@ -935,7 +1128,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Heading`
 - `withSegments(?array $segments): Heading`
 - `withMetadata(?Metadata $metadata): Heading`
-- `withDir(?string $dir): Heading`
+- `withDir(?Dir $dir): Heading`
 - `withLang(?string $lang): Heading`
 - `withId(?string $id): Heading`
 - `withChild(int $index, InlineContent $child): Heading`
@@ -945,7 +1138,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): Highlight`
@@ -954,7 +1146,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Highlight`
 - `withSegments(?array $segments): Highlight`
 - `withMetadata(?Metadata $metadata): Highlight`
-- `withDir(?string $dir): Highlight`
+- `withDir(?Dir $dir): Highlight`
 - `withLang(?string $lang): Highlight`
 - `withId(?string $id): Highlight`
 - `withChild(int $index, InlineContent $child): Highlight`
@@ -964,14 +1156,13 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withSrc(?string $src): Image`
 - `withAlt(?string $alt): Image`
 - `withDecorative(?bool $decorative): Image`
 - `withTooltip(?string $tooltip): Image`
-- `withTargetKind(?string $targetKind): Image`
+- `withTargetKind(?TargetKind $targetKind): Image`
 - `withKey(?string $key): Image`
 - `withNamespace(?string $namespace): Image`
 - `withResourceId(?string $resourceId): Image`
@@ -980,9 +1171,9 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Image`
 - `withSegments(?array $segments): Image`
 - `withMetadata(?Metadata $metadata): Image`
-- `withDir(?string $dir): Image`
+- `withDir(?Dir $dir): Image`
 - `withLang(?string $lang): Image`
-- `withRefForm(?string $refForm): Image`
+- `withRefForm(?RefForm $refForm): Image`
 - `withLongDescription(?array $longDescription): Image`
 - `withId(?string $id): Image`
 
@@ -991,7 +1182,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withPath(string $path): IncludeNode`
@@ -1006,7 +1196,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): IncludeNode`
 - `withSegments(?array $segments): IncludeNode`
 - `withMetadata(?Metadata $metadata): IncludeNode`
-- `withDir(?string $dir): IncludeNode`
+- `withDir(?Dir $dir): IncludeNode`
 - `withLang(?string $lang): IncludeNode`
 - `withId(?string $id): IncludeNode`
 - `withChild(int $index, BlockContent $child): IncludeNode`
@@ -1016,7 +1206,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): InlineExtension`
@@ -1032,7 +1221,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): InlineExtension`
 - `withSegments(?array $segments): InlineExtension`
 - `withMetadata(?Metadata $metadata): InlineExtension`
-- `withDir(?string $dir): InlineExtension`
+- `withDir(?Dir $dir): InlineExtension`
 - `withLang(?string $lang): InlineExtension`
 - `withSource(?InlineExtensionSource $source): InlineExtension`
 - `withId(?string $id): InlineExtension`
@@ -1043,7 +1232,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): InlineFootnote`
@@ -1053,7 +1241,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): InlineFootnote`
 - `withSegments(?array $segments): InlineFootnote`
 - `withMetadata(?Metadata $metadata): InlineFootnote`
-- `withDir(?string $dir): InlineFootnote`
+- `withDir(?Dir $dir): InlineFootnote`
 - `withLang(?string $lang): InlineFootnote`
 - `withId(?string $id): InlineFootnote`
 - `withChild(int $index, InlineContent $child): InlineFootnote`
@@ -1063,7 +1251,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): Insert`
@@ -1072,7 +1259,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Insert`
 - `withSegments(?array $segments): Insert`
 - `withMetadata(?Metadata $metadata): Insert`
-- `withDir(?string $dir): Insert`
+- `withDir(?Dir $dir): Insert`
 - `withLang(?string $lang): Insert`
 - `withId(?string $id): Insert`
 - `withChild(int $index, InlineContent $child): Insert`
@@ -1082,7 +1269,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withName(string $name): LeafExtension`
@@ -1092,7 +1278,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): LeafExtension`
 - `withSegments(?array $segments): LeafExtension`
 - `withMetadata(?Metadata $metadata): LeafExtension`
-- `withDir(?string $dir): LeafExtension`
+- `withDir(?Dir $dir): LeafExtension`
 - `withLang(?string $lang): LeafExtension`
 - `withId(?string $id): LeafExtension`
 - `withChild(int $index, InlineContent $child): LeafExtension`
@@ -1102,7 +1288,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): Line`
@@ -1111,7 +1296,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Line`
 - `withSegments(?array $segments): Line`
 - `withMetadata(?Metadata $metadata): Line`
-- `withDir(?string $dir): Line`
+- `withDir(?Dir $dir): Line`
 - `withLang(?string $lang): Line`
 - `withId(?string $id): Line`
 - `withChild(int $index, InlineContent $child): Line`
@@ -1121,7 +1306,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): LineBlock`
@@ -1130,7 +1314,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): LineBlock`
 - `withSegments(?array $segments): LineBlock`
 - `withMetadata(?Metadata $metadata): LineBlock`
-- `withDir(?string $dir): LineBlock`
+- `withDir(?Dir $dir): LineBlock`
 - `withLang(?string $lang): LineBlock`
 - `withId(?string $id): LineBlock`
 - `withChild(int $index, Node $child): LineBlock`
@@ -1140,13 +1324,12 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): Link`
 - `withHref(?string $href): Link`
 - `withTooltip(?string $tooltip): Link`
-- `withTargetKind(?string $targetKind): Link`
+- `withTargetKind(?TargetKind $targetKind): Link`
 - `withKey(?string $key): Link`
 - `withNamespace(?string $namespace): Link`
 - `withAttrs(?Attributes $attrs): Link`
@@ -1154,9 +1337,9 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Link`
 - `withSegments(?array $segments): Link`
 - `withMetadata(?Metadata $metadata): Link`
-- `withDir(?string $dir): Link`
+- `withDir(?Dir $dir): Link`
 - `withLang(?string $lang): Link`
-- `withRefForm(?string $refForm): Link`
+- `withRefForm(?RefForm $refForm): Link`
 - `withId(?string $id): Link`
 - `withChild(int $index, InlineContent $child): Link`
 
@@ -1165,7 +1348,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withHref(string $href): LinkReferenceDefinition`
@@ -1176,7 +1358,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): LinkReferenceDefinition`
 - `withSegments(?array $segments): LinkReferenceDefinition`
 - `withMetadata(?Metadata $metadata): LinkReferenceDefinition`
-- `withDir(?string $dir): LinkReferenceDefinition`
+- `withDir(?Dir $dir): LinkReferenceDefinition`
 - `withLang(?string $lang): LinkReferenceDefinition`
 - `withTooltip(?string $tooltip): LinkReferenceDefinition`
 - `withId(?string $id): LinkReferenceDefinition`
@@ -1186,7 +1368,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): ListItem`
@@ -1196,7 +1377,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): ListItem`
 - `withSegments(?array $segments): ListItem`
 - `withMetadata(?Metadata $metadata): ListItem`
-- `withDir(?string $dir): ListItem`
+- `withDir(?Dir $dir): ListItem`
 - `withLang(?string $lang): ListItem`
 - `withId(?string $id): ListItem`
 - `withChild(int $index, BlockContent $child): ListItem`
@@ -1206,18 +1387,17 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): ListNode`
 - `withMarker(ListNodeMarker $marker): ListNode`
-- `withSpacing(string $spacing): ListNode`
+- `withSpacing(ListSpacing $spacing): ListNode`
 - `withAttrs(?Attributes $attrs): ListNode`
 - `withData(?NodeData $data): ListNode`
 - `withPos(?Position $pos): ListNode`
 - `withSegments(?array $segments): ListNode`
 - `withMetadata(?Metadata $metadata): ListNode`
-- `withDir(?string $dir): ListNode`
+- `withDir(?Dir $dir): ListNode`
 - `withLang(?string $lang): ListNode`
 - `withId(?string $id): ListNode`
 - `withChild(int $index, Node $child): ListNode`
@@ -1227,7 +1407,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withValue(string $value): LiteralInline`
@@ -1236,7 +1415,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): LiteralInline`
 - `withSegments(?array $segments): LiteralInline`
 - `withMetadata(?Metadata $metadata): LiteralInline`
-- `withDir(?string $dir): LiteralInline`
+- `withDir(?Dir $dir): LiteralInline`
 - `withLang(?string $lang): LiteralInline`
 - `withId(?string $id): LiteralInline`
 
@@ -1245,7 +1424,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withDisplay(bool $display): Math`
@@ -1257,7 +1435,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Math`
 - `withSegments(?array $segments): Math`
 - `withMetadata(?Metadata $metadata): Math`
-- `withDir(?string $dir): Math`
+- `withDir(?Dir $dir): Math`
 - `withLang(?string $lang): Math`
 - `withId(?string $id): Math`
 
@@ -1266,7 +1444,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withTarget(string $target): Mention`
@@ -1277,7 +1454,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Mention`
 - `withSegments(?array $segments): Mention`
 - `withMetadata(?Metadata $metadata): Mention`
-- `withDir(?string $dir): Mention`
+- `withDir(?Dir $dir): Mention`
 - `withLang(?string $lang): Mention`
 - `withId(?string $id): Mention`
 
@@ -1286,7 +1463,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withAttrs(?Attributes $attrs): NonBreakingSpace`
@@ -1294,7 +1470,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): NonBreakingSpace`
 - `withSegments(?array $segments): NonBreakingSpace`
 - `withMetadata(?Metadata $metadata): NonBreakingSpace`
-- `withDir(?string $dir): NonBreakingSpace`
+- `withDir(?Dir $dir): NonBreakingSpace`
 - `withLang(?string $lang): NonBreakingSpace`
 - `withId(?string $id): NonBreakingSpace`
 
@@ -1303,7 +1479,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): Paragraph`
@@ -1313,9 +1488,9 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Paragraph`
 - `withSegments(?array $segments): Paragraph`
 - `withMetadata(?Metadata $metadata): Paragraph`
-- `withDir(?string $dir): Paragraph`
+- `withDir(?Dir $dir): Paragraph`
 - `withLang(?string $lang): Paragraph`
-- `withRole(?string $role): Paragraph`
+- `withRole(?ParagraphRole $role): Paragraph`
 - `withId(?string $id): Paragraph`
 - `withChild(int $index, InlineContent $child): Paragraph`
 
@@ -1324,7 +1499,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withFormat(string $format): RawBlock`
@@ -1334,7 +1508,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): RawBlock`
 - `withSegments(?array $segments): RawBlock`
 - `withMetadata(?Metadata $metadata): RawBlock`
-- `withDir(?string $dir): RawBlock`
+- `withDir(?Dir $dir): RawBlock`
 - `withLang(?string $lang): RawBlock`
 - `withId(?string $id): RawBlock`
 
@@ -1343,7 +1517,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withFormat(string $format): RawInline`
@@ -1353,7 +1526,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): RawInline`
 - `withSegments(?array $segments): RawInline`
 - `withMetadata(?Metadata $metadata): RawInline`
-- `withDir(?string $dir): RawInline`
+- `withDir(?Dir $dir): RawInline`
 - `withLang(?string $lang): RawInline`
 - `withId(?string $id): RawInline`
 
@@ -1362,7 +1535,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withPairs(array $pairs): Ruby`
@@ -1371,7 +1543,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Ruby`
 - `withSegments(?array $segments): Ruby`
 - `withMetadata(?Metadata $metadata): Ruby`
-- `withDir(?string $dir): Ruby`
+- `withDir(?Dir $dir): Ruby`
 - `withLang(?string $lang): Ruby`
 - `withId(?string $id): Ruby`
 
@@ -1380,7 +1552,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withBase(array $base): RubyPair`
@@ -1390,7 +1561,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): RubyPair`
 - `withSegments(?array $segments): RubyPair`
 - `withMetadata(?Metadata $metadata): RubyPair`
-- `withDir(?string $dir): RubyPair`
+- `withDir(?Dir $dir): RubyPair`
 - `withLang(?string $lang): RubyPair`
 - `withId(?string $id): RubyPair`
 
@@ -1399,7 +1570,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): Section`
@@ -1409,7 +1579,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Section`
 - `withSegments(?array $segments): Section`
 - `withMetadata(?Metadata $metadata): Section`
-- `withDir(?string $dir): Section`
+- `withDir(?Dir $dir): Section`
 - `withLang(?string $lang): Section`
 - `withId(?string $id): Section`
 - `withChild(int $index, BlockContent $child): Section`
@@ -1419,7 +1589,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): SmallCaps`
@@ -1428,7 +1597,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): SmallCaps`
 - `withSegments(?array $segments): SmallCaps`
 - `withMetadata(?Metadata $metadata): SmallCaps`
-- `withDir(?string $dir): SmallCaps`
+- `withDir(?Dir $dir): SmallCaps`
 - `withLang(?string $lang): SmallCaps`
 - `withId(?string $id): SmallCaps`
 - `withChild(int $index, InlineContent $child): SmallCaps`
@@ -1438,10 +1607,9 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
-- `withKind(string $kind): SmartPunctuation`
+- `withKind(SmartPunctuationKind $kind): SmartPunctuation`
 - `withSource(string $source): SmartPunctuation`
 - `withGlyph(string $glyph): SmartPunctuation`
 - `withAttrs(?Attributes $attrs): SmartPunctuation`
@@ -1449,7 +1617,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): SmartPunctuation`
 - `withSegments(?array $segments): SmartPunctuation`
 - `withMetadata(?Metadata $metadata): SmartPunctuation`
-- `withDir(?string $dir): SmartPunctuation`
+- `withDir(?Dir $dir): SmartPunctuation`
 - `withLang(?string $lang): SmartPunctuation`
 - `withId(?string $id): SmartPunctuation`
 
@@ -1458,7 +1626,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `withName(string $name): SnippetDefinition`
 - `withChildren(array $children): SnippetDefinition`
 - `withAttrs(?SnippetDefinitionAttrs $attrs): SnippetDefinition`
@@ -1466,7 +1633,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): SnippetDefinition`
 - `withSegments(?array $segments): SnippetDefinition`
 - `withMetadata(?Metadata $metadata): SnippetDefinition`
-- `withDir(?string $dir): SnippetDefinition`
+- `withDir(?Dir $dir): SnippetDefinition`
 - `withLang(?string $lang): SnippetDefinition`
 - `withId(?string $id): SnippetDefinition`
 - `withChild(int $index, InlineContent $child): SnippetDefinition`
@@ -1476,9 +1643,8 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `withName(string $name): SnippetUse`
-- `withMode(string $mode): SnippetUse`
+- `withMode(SnippetMode $mode): SnippetUse`
 - `withData(?NodeData $data): SnippetUse`
 - `withPos(?Position $pos): SnippetUse`
 - `withSegments(?array $segments): SnippetUse`
@@ -1489,7 +1655,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withAttrs(?Attributes $attrs): SoftBreak`
@@ -1497,7 +1662,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): SoftBreak`
 - `withSegments(?array $segments): SoftBreak`
 - `withMetadata(?Metadata $metadata): SoftBreak`
-- `withDir(?string $dir): SoftBreak`
+- `withDir(?Dir $dir): SoftBreak`
 - `withLang(?string $lang): SoftBreak`
 - `withId(?string $id): SoftBreak`
 
@@ -1506,7 +1671,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): Span`
@@ -1515,7 +1679,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Span`
 - `withSegments(?array $segments): Span`
 - `withMetadata(?Metadata $metadata): Span`
-- `withDir(?string $dir): Span`
+- `withDir(?Dir $dir): Span`
 - `withLang(?string $lang): Span`
 - `withId(?string $id): Span`
 - `withChild(int $index, InlineContent $child): Span`
@@ -1525,7 +1689,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): Strike`
@@ -1534,7 +1697,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Strike`
 - `withSegments(?array $segments): Strike`
 - `withMetadata(?Metadata $metadata): Strike`
-- `withDir(?string $dir): Strike`
+- `withDir(?Dir $dir): Strike`
 - `withLang(?string $lang): Strike`
 - `withId(?string $id): Strike`
 - `withChild(int $index, InlineContent $child): Strike`
@@ -1544,7 +1707,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): Strong`
@@ -1553,7 +1715,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Strong`
 - `withSegments(?array $segments): Strong`
 - `withMetadata(?Metadata $metadata): Strong`
-- `withDir(?string $dir): Strong`
+- `withDir(?Dir $dir): Strong`
 - `withLang(?string $lang): Strong`
 - `withId(?string $id): Strong`
 - `withChild(int $index, InlineContent $child): Strong`
@@ -1563,7 +1725,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): Subscript`
@@ -1572,7 +1733,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Subscript`
 - `withSegments(?array $segments): Subscript`
 - `withMetadata(?Metadata $metadata): Subscript`
-- `withDir(?string $dir): Subscript`
+- `withDir(?Dir $dir): Subscript`
 - `withLang(?string $lang): Subscript`
 - `withId(?string $id): Subscript`
 - `withChild(int $index, InlineContent $child): Subscript`
@@ -1582,7 +1743,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): Superscript`
@@ -1591,7 +1751,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Superscript`
 - `withSegments(?array $segments): Superscript`
 - `withMetadata(?Metadata $metadata): Superscript`
-- `withDir(?string $dir): Superscript`
+- `withDir(?Dir $dir): Superscript`
 - `withLang(?string $lang): Superscript`
 - `withId(?string $id): Superscript`
 - `withChild(int $index, InlineContent $child): Superscript`
@@ -1601,7 +1761,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withName(string $name): Symbol`
@@ -1610,7 +1769,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Symbol`
 - `withSegments(?array $segments): Symbol`
 - `withMetadata(?Metadata $metadata): Symbol`
-- `withDir(?string $dir): Symbol`
+- `withDir(?Dir $dir): Symbol`
 - `withLang(?string $lang): Symbol`
 - `withId(?string $id): Symbol`
 
@@ -1619,7 +1778,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): Table`
@@ -1630,7 +1788,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Table`
 - `withSegments(?array $segments): Table`
 - `withMetadata(?Metadata $metadata): Table`
-- `withDir(?string $dir): Table`
+- `withDir(?Dir $dir): Table`
 - `withLang(?string $lang): Table`
 - `withId(?string $id): Table`
 - `withChild(int $index, Node $child): Table`
@@ -1640,7 +1798,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): TableBody`
@@ -1650,7 +1807,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): TableBody`
 - `withSegments(?array $segments): TableBody`
 - `withMetadata(?Metadata $metadata): TableBody`
-- `withDir(?string $dir): TableBody`
+- `withDir(?Dir $dir): TableBody`
 - `withLang(?string $lang): TableBody`
 - `withId(?string $id): TableBody`
 - `withChild(int $index, Node $child): TableBody`
@@ -1660,24 +1817,23 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): TableCell`
 - `withHeader(bool $header): TableCell`
-- `withSpan(?string $span): TableCell`
+- `withSpan(?TableCellSpan $span): TableCell`
 - `withColspan(?int $colspan): TableCell`
 - `withRowspan(?int $rowspan): TableCell`
-- `withAlign(?string $align): TableCell`
-- `withValign(?string $valign): TableCell`
+- `withAlign(?TableAlign $align): TableCell`
+- `withValign(?TableVerticalAlign $valign): TableCell`
 - `withAttrs(?Attributes $attrs): TableCell`
 - `withData(?NodeData $data): TableCell`
 - `withPos(?Position $pos): TableCell`
 - `withSegments(?array $segments): TableCell`
 - `withMetadata(?Metadata $metadata): TableCell`
-- `withDir(?string $dir): TableCell`
+- `withDir(?Dir $dir): TableCell`
 - `withLang(?string $lang): TableCell`
-- `withScope(?string $scope): TableCell`
+- `withScope(?TableCellScope $scope): TableCell`
 - `withHeaderIds(?array $headerIds): TableCell`
 - `withId(?string $id): TableCell`
 - `withChild(int $index, Node $child): TableCell`
@@ -1687,20 +1843,19 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
-- `withAlign(?string $align): TableColumn`
-- `withValign(?string $valign): TableColumn`
+- `withAlign(?TableAlign $align): TableColumn`
+- `withValign(?TableVerticalAlign $valign): TableColumn`
 - `withWidth(?float $width): TableColumn`
-- `withResolvedAlign(?string $resolvedAlign): TableColumn`
-- `withResolvedValign(?string $resolvedValign): TableColumn`
+- `withResolvedAlign(?TableAlign $resolvedAlign): TableColumn`
+- `withResolvedValign(?TableVerticalAlign $resolvedValign): TableColumn`
 - `withAttrs(?Attributes $attrs): TableColumn`
 - `withData(?NodeData $data): TableColumn`
 - `withPos(?Position $pos): TableColumn`
 - `withSegments(?array $segments): TableColumn`
 - `withMetadata(?Metadata $metadata): TableColumn`
-- `withDir(?string $dir): TableColumn`
+- `withDir(?Dir $dir): TableColumn`
 - `withLang(?string $lang): TableColumn`
 - `withId(?string $id): TableColumn`
 
@@ -1709,7 +1864,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): TableFoot`
@@ -1718,7 +1872,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): TableFoot`
 - `withSegments(?array $segments): TableFoot`
 - `withMetadata(?Metadata $metadata): TableFoot`
-- `withDir(?string $dir): TableFoot`
+- `withDir(?Dir $dir): TableFoot`
 - `withLang(?string $lang): TableFoot`
 - `withId(?string $id): TableFoot`
 - `withChild(int $index, Node $child): TableFoot`
@@ -1728,7 +1882,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): TableHead`
@@ -1737,7 +1890,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): TableHead`
 - `withSegments(?array $segments): TableHead`
 - `withMetadata(?Metadata $metadata): TableHead`
-- `withDir(?string $dir): TableHead`
+- `withDir(?Dir $dir): TableHead`
 - `withLang(?string $lang): TableHead`
 - `withId(?string $id): TableHead`
 - `withChild(int $index, Node $child): TableHead`
@@ -1747,7 +1900,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): TableRow`
@@ -1756,7 +1908,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): TableRow`
 - `withSegments(?array $segments): TableRow`
 - `withMetadata(?Metadata $metadata): TableRow`
-- `withDir(?string $dir): TableRow`
+- `withDir(?Dir $dir): TableRow`
 - `withLang(?string $lang): TableRow`
 - `withId(?string $id): TableRow`
 - `withChild(int $index, Node $child): TableRow`
@@ -1766,7 +1918,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withName(string $name): Tag`
@@ -1775,7 +1926,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Tag`
 - `withSegments(?array $segments): Tag`
 - `withMetadata(?Metadata $metadata): Tag`
-- `withDir(?string $dir): Tag`
+- `withDir(?Dir $dir): Tag`
 - `withLang(?string $lang): Tag`
 - `withId(?string $id): Tag`
 
@@ -1784,7 +1935,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withValue(string $value): Text`
@@ -1793,7 +1943,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Text`
 - `withSegments(?array $segments): Text`
 - `withMetadata(?Metadata $metadata): Text`
-- `withDir(?string $dir): Text`
+- `withDir(?Dir $dir): Text`
 - `withLang(?string $lang): Text`
 - `withId(?string $id): Text`
 
@@ -1802,7 +1952,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withAttrs(?Attributes $attrs): ThematicBreak`
@@ -1810,7 +1959,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): ThematicBreak`
 - `withSegments(?array $segments): ThematicBreak`
 - `withMetadata(?Metadata $metadata): ThematicBreak`
-- `withDir(?string $dir): ThematicBreak`
+- `withDir(?Dir $dir): ThematicBreak`
 - `withLang(?string $lang): ThematicBreak`
 - `withId(?string $id): ThematicBreak`
 
@@ -1819,7 +1968,6 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withChildren(array $children): Underline`
@@ -1828,7 +1976,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPos(?Position $pos): Underline`
 - `withSegments(?array $segments): Underline`
 - `withMetadata(?Metadata $metadata): Underline`
-- `withDir(?string $dir): Underline`
+- `withDir(?Dir $dir): Underline`
 - `withLang(?string $lang): Underline`
 - `withId(?string $id): Underline`
 - `withChild(int $index, InlineContent $child): Underline`
@@ -1838,20 +1986,19 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `type(): NodeType`
-- `nodeId(): ?string`
 - `attributes(): ?Attributes`
 - `nodeData(): ?NodeData`
 - `withKey(string $key): Xref`
-- `withNamespace(string $namespace): Xref`
+- `withNamespace(XrefNamespace $namespace): Xref`
 - `withHref(?string $href): Xref`
 - `withAttrs(?Attributes $attrs): Xref`
 - `withData(?NodeData $data): Xref`
 - `withPos(?Position $pos): Xref`
 - `withSegments(?array $segments): Xref`
 - `withMetadata(?Metadata $metadata): Xref`
-- `withDir(?string $dir): Xref`
+- `withDir(?Dir $dir): Xref`
 - `withLang(?string $lang): Xref`
-- `withDisplay(?string $display): Xref`
+- `withDisplay(?XrefDisplay $display): Xref`
 - `withId(?string $id): Xref`
 
 ### `MarkupCarve\Carve\Ast\Value\Attributes`
@@ -1873,7 +2020,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
-- `withForm(string $form): BlockExtensionSource`
+- `withForm(BlockExtensionForm $form): BlockExtensionSource`
 - `withName(string $name): BlockExtensionSource`
 - `withBody(string $body): BlockExtensionSource`
 - `withTitle(?string $title): BlockExtensionSource`
@@ -1913,28 +2060,28 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `withNamedStyle(?string $namedStyle): CarveStyleNode`
-- `withAlignment(?string $alignment): CarveStyleNode`
+- `withAlignment(?StyleAlignment $alignment): CarveStyleNode`
 - `withIndentPt(?float $indentPt): CarveStyleNode`
 - `withSpacingBeforePt(?float $spacingBeforePt): CarveStyleNode`
 - `withSpacingAfterPt(?float $spacingAfterPt): CarveStyleNode`
 - `withPageBreakBefore(?bool $pageBreakBefore): CarveStyleNode`
 - `withKeepWithNext(?bool $keepWithNext): CarveStyleNode`
 - `withLanguage(?string $language): CarveStyleNode`
-- `withDirection(?string $direction): CarveStyleNode`
+- `withDirection(?StyleDirection $direction): CarveStyleNode`
 
 ### `MarkupCarve\Carve\Ast\Value\CarveStyleRoot`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `withNamedStyle(?string $namedStyle): CarveStyleRoot`
-- `withAlignment(?string $alignment): CarveStyleRoot`
+- `withAlignment(?StyleAlignment $alignment): CarveStyleRoot`
 - `withIndentPt(?float $indentPt): CarveStyleRoot`
 - `withSpacingBeforePt(?float $spacingBeforePt): CarveStyleRoot`
 - `withSpacingAfterPt(?float $spacingAfterPt): CarveStyleRoot`
 - `withPageBreakBefore(?bool $pageBreakBefore): CarveStyleRoot`
 - `withKeepWithNext(?bool $keepWithNext): CarveStyleRoot`
 - `withLanguage(?string $language): CarveStyleRoot`
-- `withDirection(?string $direction): CarveStyleRoot`
+- `withDirection(?StyleDirection $direction): CarveStyleRoot`
 - `withNamedStyles(?CarveStyleRootNamedStyles $namedStyles): CarveStyleRoot`
 - `withPage(?CarveStyleRootPage $page): CarveStyleRoot`
 
@@ -1947,14 +2094,14 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `withNamedStyle(?string $namedStyle): CarveStyleRootNamedStylesItem`
-- `withAlignment(?string $alignment): CarveStyleRootNamedStylesItem`
+- `withAlignment(?StyleAlignment $alignment): CarveStyleRootNamedStylesItem`
 - `withIndentPt(?float $indentPt): CarveStyleRootNamedStylesItem`
 - `withSpacingBeforePt(?float $spacingBeforePt): CarveStyleRootNamedStylesItem`
 - `withSpacingAfterPt(?float $spacingAfterPt): CarveStyleRootNamedStylesItem`
 - `withPageBreakBefore(?bool $pageBreakBefore): CarveStyleRootNamedStylesItem`
 - `withKeepWithNext(?bool $keepWithNext): CarveStyleRootNamedStylesItem`
 - `withLanguage(?string $language): CarveStyleRootNamedStylesItem`
-- `withDirection(?string $direction): CarveStyleRootNamedStylesItem`
+- `withDirection(?StyleDirection $direction): CarveStyleRootNamedStylesItem`
 
 ### `MarkupCarve\Carve\Ast\Value\CarveStyleRootPage`
 
@@ -2029,7 +2176,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
-- `withForm(string $form): InlineExtensionSource`
+- `withForm(InlineExtensionForm $form): InlineExtensionSource`
 - `withName(string $name): InlineExtensionSource`
 - `withBody(string $body): InlineExtensionSource`
 - `withTitle(?string $title): InlineExtensionSource`
@@ -2048,7 +2195,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
-- `withMark(string $mark): ListItemTask`
+- `withMark(TaskMark $mark): ListItemTask`
 
 ### `MarkupCarve\Carve\Ast\Value\ListNodeMarker`
 
@@ -2059,15 +2206,15 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `withKind(string $kind): ListNodeMarkerBullet`
-- `withChar(string $char): ListNodeMarkerBullet`
+- `withChar(BulletChar $char): ListNodeMarkerBullet`
 
 ### `MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
 - `withKind(string $kind): ListNodeMarkerOrdered`
-- `withStyle(string $style): ListNodeMarkerOrdered`
-- `withDelimiter(string $delimiter): ListNodeMarkerOrdered`
+- `withStyle(OrderedStyle $style): ListNodeMarkerOrdered`
+- `withDelimiter(OrderedDelimiter $delimiter): ListNodeMarkerOrdered`
 - `withStart(?int $start): ListNodeMarkerOrdered`
 
 ### `MarkupCarve\Carve\Ast\Value\Metadata`
@@ -2125,14 +2272,14 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
-- `withPlacement(string $placement): MetadataRootFootersItem`
+- `withPlacement(RunningPlacement $placement): MetadataRootFootersItem`
 - `withChildren(array $children): MetadataRootFootersItem`
 
 ### `MarkupCarve\Carve\Ast\Value\MetadataRootHeadersItem`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
-- `withPlacement(string $placement): MetadataRootHeadersItem`
+- `withPlacement(RunningPlacement $placement): MetadataRootHeadersItem`
 - `withChildren(array $children): MetadataRootHeadersItem`
 
 ### `MarkupCarve\Carve\Ast\Value\MetadataValue`
@@ -2719,7 +2866,7 @@ Fields: `string $name`, `string $value`.
 
 Class. One semantic change between two trees (C2-T-073). `path` points into the later tree, or into the earlier tree for a removal; `field` names the changed schema field of a `changed` record.
 
-Fields: `TreeChangeKind $kind`, `string $path`, `?string $nodeType`, `?string $beforePath`, `?string $afterPath`, `?string $field`.
+Fields: `TreeChangeKind $kind`, `string $path`, `?NodeType $nodeType`, `?string $beforePath`, `?string $afterPath`, `?string $field`.
 
 - `toArray(): array`
 - `jsonSerialize(): array`

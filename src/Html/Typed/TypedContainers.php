@@ -81,10 +81,10 @@ final class TypedContainers
             null,
             $this->inline->attrsOf($node->attrs),
             $node->lang,
-            [$node->kind],
+            [$node->kind->value],
             style: ['align' => true],
             sourceLine: $this->r->line($node->pos),
-            dir: $node->dir,
+            dir: $node->dir?->value,
         );
 
         return $this->r->container('<div' . $attrs . '>', '</div>', $children, $depth);
@@ -107,15 +107,15 @@ final class TypedContainers
             }
             $generated[] = $titleId !== null
                 ? ['aria-labelledby', $titleId]
-                : ['aria-label', $this->r->o->label('admonition' . ucfirst($node->kind))];
+                : ['aria-label', $this->r->o->label('admonition' . ucfirst($node->kind->value))];
         }
         $children = array_merge(
             $this->titleAndLabel($node->title, $node->groupLabel, $depth + 1, $titleId),
             $this->r->blocks($node->children, $depth + 1),
         );
-        $kinds = ['admonition', $node->kind];
+        $kinds = ['admonition', $node->kind->value];
         $line = $this->r->line($node->pos);
-        $built = $this->aw->build([], null, $attrs, $node->lang, $kinds, [], $generated, sourceLine: $line, dir: $node->dir);
+        $built = $this->aw->build([], null, $attrs, $node->lang, $kinds, [], $generated, sourceLine: $line, dir: $node->dir?->value);
         $open = '<aside' . $built . '>';
 
         return $this->r->container($open, '</aside>', $children, $depth);
@@ -138,7 +138,7 @@ final class TypedContainers
             $node->lang,
             ['ext-' . $node->name],
             sourceLine: $this->r->line($node->pos),
-            dir: $node->dir,
+            dir: $node->dir?->value,
         );
 
         return $this->r->pad($depth) . '<div' . $attrs . '>' . $this->inline->inlines($node->children) . '</div>';
@@ -192,7 +192,7 @@ final class TypedContainers
             ['line-block'],
             style: ['align' => true],
             sourceLine: $this->r->line($node->pos),
-            dir: $node->dir,
+            dir: $node->dir?->value,
         ) . '>';
 
         return $this->r->container($open, '</div>', $children, $depth);

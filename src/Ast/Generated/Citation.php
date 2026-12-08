@@ -6,6 +6,9 @@ namespace MarkupCarve\Carve\Ast\Generated;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
+use MarkupCarve\Carve\Ast\Enum\CitationMode;
+use MarkupCarve\Carve\Ast\Enum\Dir;
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -126,7 +129,7 @@ final readonly class Citation extends Node implements Attributed
      */
     public ?array $suffix;
 
-    public ?string $mode;
+    public ?CitationMode $mode;
 
     public ?int $number;
 
@@ -145,11 +148,9 @@ final readonly class Citation extends Node implements Attributed
 
     public ?Metadata $metadata;
 
-    public ?string $dir;
+    public ?Dir $dir;
 
     public ?string $lang;
-
-    public ?string $id;
 
     /**
      * @param string $key
@@ -162,11 +163,11 @@ final readonly class Citation extends Node implements Attributed
      * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
      * @param bool|null $useIndex
      * @param int|null $number
-     * @param string|null $mode
+     * @param \MarkupCarve\Carve\Ast\Enum\CitationMode|null $mode
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
      * @param string|null $id
      * @param string|null $lang
-     * @param string|null $dir
+     * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      *
      * @throws \InvalidArgumentException
@@ -177,7 +178,7 @@ final readonly class Citation extends Node implements Attributed
         ?array $prefix = null,
         ?CitationLocator $locator = null,
         ?array $suffix = null,
-        ?string $mode = null,
+        ?CitationMode $mode = null,
         ?int $number = null,
         ?bool $useIndex = null,
         ?Attributes $attrs = null,
@@ -185,7 +186,7 @@ final readonly class Citation extends Node implements Attributed
         ?Position $pos = null,
         ?array $segments = null,
         ?Metadata $metadata = null,
-        ?string $dir = null,
+        ?Dir $dir = null,
         ?string $lang = null,
         ?string $id = null,
     ) {
@@ -201,7 +202,7 @@ final readonly class Citation extends Node implements Attributed
             foreach ($prefix as $item) {
                 if (
                     !isset(self::PREFIX_CLASSES[get_debug_type($item)])
-                    || ($item instanceof SnippetUse && $item->mode === 'block')
+                    || ($item instanceof SnippetUse && $item->mode === SnippetMode::Block)
                 ) {
                     ListValidator::elements([$item], InlineContent::class, [
                         NodeType::Abbreviation,
@@ -241,21 +242,13 @@ final readonly class Citation extends Node implements Attributed
                         NodeType::Text,
                         NodeType::Underline,
                         NodeType::Xref,
-                    ], 'block');
+                    ], SnippetMode::Block);
                 }
             }
         }
         $this->prefix = $prefix;
         $this->locator = $locator;
         $this->suffix = $this->validateSuffix($suffix);
-        if (
-            $mode !== null && !in_array($mode, [
-                0 => 'author-in-text',
-                1 => 'suppress-author',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid mode');
-        }
         $this->mode = $mode;
         if ($number !== null && $number < 0) {
             throw new InvalidArgumentException('Invalid number');
@@ -265,21 +258,22 @@ final readonly class Citation extends Node implements Attributed
         $this->attrs = $attrs;
         $this->data = $data;
         $this->pos = $pos;
-        $this->segments = $this->validateSegments($segments);
+        if ($segments !== null && !array_is_list($segments)) {
+            throw new InvalidArgumentException('Invalid segments');
+        }
+        if ($segments !== null) {
+            ListValidator::elements($segments, Position::class);
+        }
+        $this->segments = $segments;
         $this->metadata = $metadata;
-        $this->dir = $this->validateDir($dir);
+        $this->dir = $dir;
         $this->lang = $lang;
-        $this->id = $this->validateId($id);
+        parent::__construct($this->validateId($id));
     }
 
     public function type(): NodeType
     {
         return NodeType::Citation;
-    }
-
-    public function nodeId(): ?string
-    {
-        return $this->id;
     }
 
     public function attributes(): ?Attributes
@@ -408,7 +402,7 @@ final readonly class Citation extends Node implements Attributed
         );
     }
 
-    public function withMode(?string $mode): self
+    public function withMode(?CitationMode $mode): self
     {
         return new self(
             key: $this->key,
@@ -587,7 +581,7 @@ final readonly class Citation extends Node implements Attributed
         );
     }
 
-    public function withDir(?string $dir): self
+    public function withDir(?Dir $dir): self
     {
         return new self(
             key: $this->key,
@@ -669,7 +663,7 @@ final readonly class Citation extends Node implements Attributed
             foreach ($suffix as $item) {
                 if (
                     !isset(self::SUFFIX_CLASSES[get_debug_type($item)])
-                    || ($item instanceof SnippetUse && $item->mode === 'block')
+                    || ($item instanceof SnippetUse && $item->mode === SnippetMode::Block)
                 ) {
                     ListValidator::elements([$item], InlineContent::class, [
                         NodeType::Abbreviation,
@@ -709,46 +703,12 @@ final readonly class Citation extends Node implements Attributed
                         NodeType::Text,
                         NodeType::Underline,
                         NodeType::Xref,
-                    ], 'block');
+                    ], SnippetMode::Block);
                 }
             }
         }
 
         return $suffix;
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Value\Position>|null
-     */
-    private function validateSegments(?array $segments): ?array
-    {
-        if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
-        }
-        if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
-        }
-
-        return $segments;
-    }
-
-    private function validateDir(?string $dir): ?string
-    {
-        if (
-            $dir !== null && !in_array($dir, [
-                0 => 'ltr',
-                1 => 'rtl',
-                2 => 'auto',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid dir');
-        }
-
-        return $dir;
     }
 
     private function validateId(?string $id): ?string

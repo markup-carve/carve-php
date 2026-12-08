@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use BackedEnum;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
@@ -101,6 +102,9 @@ final class Support
     public static function str(Node $node, string $field): ?string
     {
         $value = property_exists($node, $field) ? $node->{$field} : null;
+        if ($value instanceof BackedEnum) {
+            return (string)$value->value;
+        }
 
         return is_string($value) ? $value : null;
     }

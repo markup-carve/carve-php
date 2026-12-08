@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension\View;
 
+use MarkupCarve\Carve\Ast\Enum\DirectiveKind;
 use MarkupCarve\Carve\Ast\Generated\DefinitionList;
 use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Generated\Directive;
@@ -82,7 +83,7 @@ final readonly class GlossaryTransform implements ScopedViewTransform
      */
     private function isGlossary(Node $node): bool
     {
-        return $node instanceof Directive && $node->kind === 'glossary';
+        return $node instanceof Directive && $node->kind === DirectiveKind::Glossary;
     }
 
     /**

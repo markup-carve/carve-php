@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Extension;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
@@ -280,14 +282,14 @@ final class TypedClaims
 
         return $node instanceof InlineExtension
             ? $node->withSource(new InlineExtensionSource(
-                'inline',
+                InlineExtensionForm::Inline,
                 $source['name'],
                 $source['body'],
                 $source['title'] ?? null,
                 $source['groupLabel'] ?? null,
             ))->withPos($this->positionOf($claimed))
             : $node->withSource(new BlockExtensionSource(
-                $source['form'],
+                BlockExtensionForm::from($source['form']),
                 $source['name'],
                 $source['body'],
                 $source['title'] ?? null,

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\ListSpacing;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
@@ -467,13 +468,13 @@ final class TypedTextExport
         $out = '';
         $ordered = $node->marker instanceof ListNodeMarkerOrdered;
         $counter = $node->marker instanceof ListNodeMarkerOrdered ? $node->marker->start ?? 1 : 1;
-        $tight = $node->spacing === 'tight';
+        $tight = $node->spacing === ListSpacing::Tight;
         foreach ($node->children as $item) {
             if (!$item instanceof ListItem) {
                 continue;
             }
             $indent = str_repeat('  ', max(0, $this->listDepth - 1 - $this->indentBase));
-            $mark = $this->itemMarker($ordered, $counter++, $item->task?->mark);
+            $mark = $this->itemMarker($ordered, $counter++, $item->task?->mark->value);
             // A comment writes nothing, so it does not take the marker line from the first visible block.
             $children = array_values(array_filter($item->children, static fn (BlockContent $child): bool => !$child instanceof Comment));
             $first = $children === [] ? '' : $this->blocks([$children[0]]);

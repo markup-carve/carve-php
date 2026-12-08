@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\Enum\TableCellSpan;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\TableBody;
 use MarkupCarve\Carve\Ast\Generated\TableCell;
@@ -177,8 +178,8 @@ final class TypedTableGrid
                 $id = spl_object_id($cell);
                 $c = $this->column[$id];
                 $o = match ($cell->span) {
-                    'colspan' => $owner[$r][$c - 1] ?? null,
-                    'rowspan' => $owner[$r - 1][$c] ?? null,
+                    TableCellSpan::Colspan => $owner[$r][$c - 1] ?? null,
+                    TableCellSpan::Rowspan => $owner[$r - 1][$c] ?? null,
                     default => null,
                 };
                 if ($o === null) {

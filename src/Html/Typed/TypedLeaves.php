@@ -37,16 +37,17 @@ final class TypedLeaves
         return match (true) {
             $node instanceof RawInline => $this->rawInline($node),
             $node instanceof CaptionNumber => $this->captionNumber($node),
-            $node instanceof Symbol => $node->attrs === null && $node->lang === null
-                ? $this->o->symbols[$node->name] ?? Escape::text(':' . $node->name . ':')
-                : '<span' . $this->aw->build([], null, $this->inline->attrsOf($node->attrs), $node->lang, dir: $node->dir) . '>'
-                    . ($this->o->symbols[$node->name] ?? Escape::text(':' . $node->name . ':')) . '</span>',
-            $node instanceof LiteralInline => $node->attrs === null && $node->lang === null && $node->dir === null
-                ? Escape::text($node->value)
-                : '<span' . $this->aw->build([], null, $this->inline->attrsOf($node->attrs), $node->lang, dir: $node->dir) . '>'
-                    . Escape::text($node->value) . '</span>',
+            $node instanceof Symbol => $this->symbol($node),
+            $node instanceof LiteralInline => $this->literal($node),
             $node instanceof SmallCaps => '<span'
-                . $this->aw->build([], null, $this->inline->attrsOf($node->attrs), $node->lang, ['smallcaps'], dir: $node->dir) . '>'
+                . $this->aw->build(
+                    [],
+                    null,
+                    $this->inline->attrsOf($node->attrs),
+                    $node->lang,
+                    ['smallcaps'],
+                    dir: $node->dir?->value,
+                ) . '>'
                 . $this->inline->inlines($node->children, true) . '</span>',
             $node instanceof CriticComment => '<span' . $this->aw->build(
                 [],
@@ -54,11 +55,32 @@ final class TypedLeaves
                 AttrWriter::revision('critic_comment', $this->inline->attrsOf($node->attrs)),
                 $node->lang,
                 ['critic-comment'],
-                dir: $node->dir,
+                dir: $node->dir?->value,
             ) . '>' . Escape::text($node->value) . '</span>',
             $node instanceof InlineExtension => $this->extension($node),
             default => null,
         };
+    }
+
+    private function symbol(Symbol $node): string
+    {
+        $glyph = $this->o->symbols[$node->name] ?? Escape::text(':' . $node->name . ':');
+        if ($node->attrs === null && $node->lang === null) {
+            return $glyph;
+        }
+
+        return '<span' . $this->aw->build([], null, $this->inline->attrsOf($node->attrs), $node->lang, dir: $node->dir?->value) . '>'
+            . $glyph . '</span>';
+    }
+
+    private function literal(LiteralInline $node): string
+    {
+        if ($node->attrs === null && $node->lang === null && $node->dir === null) {
+            return Escape::text($node->value);
+        }
+
+        return '<span' . $this->aw->build([], null, $this->inline->attrsOf($node->attrs), $node->lang, dir: $node->dir?->value) . '>'
+            . Escape::text($node->value) . '</span>';
     }
 
     /**
@@ -76,7 +98,8 @@ final class TypedLeaves
             throw new UnsupportedNode();
         }
 
-        $attrs = $this->aw->build([], null, $this->inline->attrsOf($node->attrs), $node->lang, ['ext-' . $node->name], dir: $node->dir);
+        $own = $this->inline->attrsOf($node->attrs);
+        $attrs = $this->aw->build([], null, $own, $node->lang, ['ext-' . $node->name], dir: $node->dir?->value);
 
         return '<span' . $attrs . '>' . $this->inline->inlines($node->children, true) . '</span>';
     }
@@ -118,7 +141,7 @@ final class TypedLeaves
             ['math', $node->display ? 'display' : 'inline'],
             [],
             [['role', 'math']],
-            dir: $node->dir,
+            dir: $node->dir?->value,
         ) . '>' . ($node->display ? '\\[' : '\\(') . Escape::text($node->value) . ($node->display ? '\\]' : '\\)') . '</span>';
         $number = $this->inline->resolution->equationNumber($node);
         if ($node->display && $number !== null && $node->numberPrefix !== null) {

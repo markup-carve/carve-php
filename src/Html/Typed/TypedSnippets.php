@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\Autolink;
@@ -378,7 +379,7 @@ final class TypedSnippets
         }
         [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost($def);
         // C2-H-214: a block use, or a definition with attributes, wraps its copy; each use pays for its own wrapper.
-        $inline = $use->mode !== 'block';
+        $inline = $use->mode !== SnippetMode::Block;
         if (!$inline || $def->attrs !== null) {
             $count++;
             $bytes += strlen($inline ? 'span' : 'paragraph') + $this->attrsBytes($this->attributes($def));
@@ -439,14 +440,14 @@ final class TypedSnippets
         if ($node instanceof Link) {
             // A reference in a definition resolves in each copy (C2-N-092): the engine path's.
             return $node->key === null ? strlen($node->href ?? '') + strlen($node->tooltip ?? '')
-                + strlen($node->targetKind ?? '') + strlen($node->namespace ?? '') + strlen($node->refForm ?? '')
+                + strlen($node->targetKind->value ?? '') + strlen($node->namespace ?? '') + strlen($node->refForm->value ?? '')
                 : throw new UnsupportedNode();
         }
 
         return match (true) {
             $node instanceof Text, $node instanceof Code => strlen($node->value),
             $node instanceof Math => strlen($node->value) + strlen($node->numberPrefix ?? ''),
-            $node instanceof SmartPunctuation => strlen($node->kind) + strlen($node->source) + strlen($node->glyph),
+            $node instanceof SmartPunctuation => strlen($node->kind->value) + strlen($node->source) + strlen($node->glyph),
             default => $this->namedStrings($node),
         };
     }
@@ -461,7 +462,7 @@ final class TypedSnippets
             $node instanceof Abbreviation => strlen($node->key) + strlen($node->namespace) + strlen($node->expansion ?? ''),
             $node instanceof Mention => strlen($node->target) + strlen($node->kind) + strlen($node->label ?? ''),
             $node instanceof Tag, $node instanceof Symbol => strlen($node->name),
-            $node instanceof SnippetUse => strlen($node->name) + strlen($node->mode),
+            $node instanceof SnippetUse => strlen($node->name) + strlen($node->mode->value),
             default => 0,
         };
     }
@@ -491,7 +492,7 @@ final class TypedSnippets
             throw new UnsupportedNode();
         }
 
-        return $this->attrsBytes($node->attrs) + strlen($node->lang ?? '') + strlen($node->dir ?? '');
+        return $this->attrsBytes($node->attrs) + strlen($node->lang ?? '') + strlen($node->dir->value ?? '');
     }
 
     private function attrsBytes(?Attributes $attrs): int

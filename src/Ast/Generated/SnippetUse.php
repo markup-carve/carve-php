@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Ast\Generated;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -23,7 +24,7 @@ final readonly class SnippetUse extends Node implements BlockContent, InlineCont
 {
     public string $name;
 
-    public string $mode;
+    public SnippetMode $mode;
 
     public ?NodeData $data;
 
@@ -34,11 +35,9 @@ final readonly class SnippetUse extends Node implements BlockContent, InlineCont
      */
     public ?array $segments;
 
-    public ?string $id;
-
     /**
      * @param string $name
-     * @param string $mode
+     * @param \MarkupCarve\Carve\Ast\Enum\SnippetMode $mode
      * @param \MarkupCarve\Carve\Ast\Value\NodeData|null $data
      * @param \MarkupCarve\Carve\Ast\Value\Position|null $pos
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
@@ -48,7 +47,7 @@ final readonly class SnippetUse extends Node implements BlockContent, InlineCont
      */
     public function __construct(
         string $name,
-        string $mode,
+        SnippetMode $mode,
         ?NodeData $data = null,
         ?Position $pos = null,
         ?array $segments = null,
@@ -63,14 +62,6 @@ final readonly class SnippetUse extends Node implements BlockContent, InlineCont
             throw new InvalidArgumentException('Invalid name');
         }
         $this->name = $name;
-        if (
-            !in_array($mode, [
-                0 => 'inline',
-                1 => 'block',
-            ], true)
-        ) {
-            throw new InvalidArgumentException('Invalid mode');
-        }
         $this->mode = $mode;
         $this->data = $data;
         $this->pos = $pos;
@@ -84,17 +75,12 @@ final readonly class SnippetUse extends Node implements BlockContent, InlineCont
         if ($id !== null && $id === '') {
             throw new InvalidArgumentException('Invalid id');
         }
-        $this->id = $id;
+        parent::__construct($id);
     }
 
     public function type(): NodeType
     {
         return NodeType::SnippetUse;
-    }
-
-    public function nodeId(): ?string
-    {
-        return $this->id;
     }
 
     public function withName(string $name): self
@@ -109,7 +95,7 @@ final readonly class SnippetUse extends Node implements BlockContent, InlineCont
         );
     }
 
-    public function withMode(string $mode): self
+    public function withMode(SnippetMode $mode): self
     {
         return new self(
             name: $this->name,

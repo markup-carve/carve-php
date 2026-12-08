@@ -31,6 +31,8 @@ final class ApiGenerator
     /** @var list<string> Class constants of the class being emitted. */
     private array $classConstants = [];
 
+    private ApiEnumGenerator $enums;
+
     public function __construct(private readonly string $root)
     {
         $data = $root . '/spec/data/';
@@ -44,6 +46,7 @@ final class ApiGenerator
             $bytes .= $name . "\0" . $content . "\0";
         }
         $this->hash = hash('sha256', $bytes);
+        $this->enums = new ApiEnumGenerator();
         /** @var array<string, array-key|bool|float|array|object|null> $schema */
         $schema = json_decode((string) file_get_contents($data . $names[0]), true, 512, JSON_THROW_ON_ERROR);
         $this->schema = $schema;
@@ -95,6 +98,7 @@ final class ApiGenerator
         }
         $this->emitValueRecords();
         $this->emitRewriter();
+        $this->files += $this->enums->emit($this->header(...));
         ksort($this->files);
         $result = [];
         foreach ($this->files as $path => $code) {
@@ -210,6 +214,11 @@ final class ApiGenerator
         foreach ($defs as $name => $definition) {
             $code .= '    case ' . $this->nodeName($name) . ' = ' . var_export($name, true) . ";\n";
         }
+        foreach (['BLOCK' => [$this->blocks, 'a document'], 'INLINE' => [$this->inlines, 'a paragraph']] as $constant => [$kinds, $host]) {
+            $cases = array_map(fn (string $kind): string => '        self::' . $this->nodeName($kind) . ",\n", array_keys($kinds));
+            $code .= "\n    /**\n     * The node types $host holds as children.\n     *\n     * @var list<self>\n     */\n"
+                . "    public const $constant = [\n" . implode('', $cases) . "    ];\n";
+        }
         return $code . "}\n";
     }
 
@@ -217,9 +226,11 @@ final class ApiGenerator
     {
         $extends = $parent === null ? '' : " extends $parent";
         $implements = in_array($name, ['BlockNode', 'InlineNode'], true) ? ' implements ' . str_replace('Node', 'Content', $name) : '';
+        // The base declares and sets `id` for every node, so code that holds any node reads it.
         $method = $parent === null
-            ? "\n    abstract public function type(): NodeType;\n\n    /**\n     * The host node id (C2-A-224), or null.\n     */\n"
-                . "    abstract public function nodeId(): ?string;\n"
+            ? "\n    /**\n     * The host node id (C2-A-224), or null.\n     */\n    public ?string \$id;\n\n"
+                . "    protected function __construct(?string \$id)\n    {\n        \$this->id = \$id;\n    }\n\n"
+                . "    abstract public function type(): NodeType;\n"
             : '';
         return $this->header('MarkupCarve\\Carve\\Ast') . $this->pendingSurfaceDoc()
             . "abstract readonly class $name$extends$implements\n{" . $method . "}\n";
@@ -370,6 +381,11 @@ PHP
         $args = [];
         $params = [];
         foreach ($fields as $field) {
+            $args[] = $field['arg'];
+            if ($typeBody !== null && $field['name'] === 'id') {
+                // The base node declares `id`; a redeclared property would take a second slot in every node.
+                continue;
+            }
             if ($field['doc'] !== null) {
                 $documented = $field['doc'] . (str_contains($field['php'], 'null') || str_starts_with($field['php'], '?') ? '|null' : '');
                 $code .= "    /** @var $documented */\n    public {$field['php']} \${$field['name']};\n\n";
@@ -378,7 +394,6 @@ PHP
             } else {
                 $code .= "    public {$field['php']} \${$field['name']};\n\n";
             }
-            $args[] = $field['arg'];
         }
         if ($params !== []) {
             $code .= "    /**\n" . implode("\n", $params) . "\n     */\n";
@@ -410,7 +425,9 @@ PHP
                 $methods[] = $field;
                 $value = '$this->validate' . $this->name($field['name']) . '(' . $value . ')';
             }
-            $code .= "        \$this->{$field['name']} = $value;\n";
+            $code .= $typeBody !== null && $field['name'] === 'id'
+                ? "        parent::__construct($value);\n"
+                : "        \$this->{$field['name']} = $value;\n";
         }
         if ($name === 'InlineExtension') {
             $code .= "        \$slots?->assertInline();\n";
@@ -426,7 +443,6 @@ PHP
         $code .= $relations;
         if ($typeBody !== null) {
             $code .= "\n    public function type(): \\MarkupCarve\\Carve\\Ast\\NodeType\n    {\n        $typeBody\n    }\n";
-            $code .= "\n    public function nodeId(): ?string\n    {\n        return \$this->id;\n    }\n";
         }
         if ($attributed) {
             $code .= "\n    public function attributes(): ?Attributes\n    {\n        return \$this->attrs;\n    }\n"
@@ -563,7 +579,9 @@ PHP
             return $this->info(get_debug_type($schema['const']));
         }
         if (isset($schema['enum'])) {
-            return $this->info(get_debug_type($schema['enum'][0]));
+            $values = $schema['enum'];
+
+            return $this->info(is_string($values[0]) ? $this->enums->type($values, $owner, $field) : get_debug_type($values[0]));
         }
         return match ($schema['type'] ?? null) {
             'string' => $this->info('string'),
@@ -604,6 +622,7 @@ PHP
         if (!is_array($definition)) {
             throw new RuntimeException("Unknown schema definition $name");
         }
+        $name = ApiValueNames::of($name);
         $this->records[$name] ??= ['schema' => $definition];
         return $this->info('\\MarkupCarve\\Carve\\Ast\\Value\\' . $name);
     }
@@ -629,12 +648,13 @@ PHP
         }
         $objectVariants = array_filter($options, static fn (array $option): bool => isset($option['properties']['kind']['const']));
         if (count($objectVariants) === count($options)) {
-            $this->records[$owner] ??= ['schema' => ['oneOf' => $options]];
+            $base = ApiValueNames::of($owner);
+            $this->records[$base] ??= ['schema' => ['oneOf' => $options]];
             foreach ($options as $option) {
-                $variant = $owner . $this->name($option['properties']['kind']['const']);
-                $this->records[$variant] ??= ['schema' => $option, 'base' => $owner];
+                $variant = ApiValueNames::of($owner . $this->name($option['properties']['kind']['const']));
+                $this->records[$variant] ??= ['schema' => $option, 'base' => $base];
             }
-            return $this->info('\\MarkupCarve\\Carve\\Ast\\Value\\' . $owner);
+            return $this->info('\\MarkupCarve\\Carve\\Ast\\Value\\' . $base);
         }
         $described = array_map(fn (array $option): array => $this->describe($option, $owner), $options);
         $types = array_map(static fn (array $info): string => $info['php'], $described);
@@ -677,8 +697,9 @@ PHP
             return $this->info('\\MarkupCarve\\Carve\\Ast\\Value\\' . $name);
         }
         if (is_array($schema['additionalProperties'] ?? null) && !isset($schema['properties'])) {
-            $this->records[$owner] ??= ['schema' => $schema];
-            return $this->info('\\MarkupCarve\\Carve\\Ast\\Value\\' . $owner);
+            $name = ApiValueNames::of($owner);
+            $this->records[$name] ??= ['schema' => $schema];
+            return $this->info('\\MarkupCarve\\Carve\\Ast\\Value\\' . $name);
         }
         if (!isset($schema['properties']) || $schema['properties'] === []) {
             return $this->info('\\MarkupCarve\\Carve\\Ast\\Value\\JsonValue');
@@ -694,6 +715,7 @@ PHP
         if (isset($this->records[$name]) && $this->records[$name]['schema'] !== $schema) {
             $name = $owner;
         }
+        $name = ApiValueNames::of($name);
         $this->records[$name] ??= ['schema' => $schema];
         return $this->info('\\MarkupCarve\\Carve\\Ast\\Value\\' . $name);
     }
@@ -756,7 +778,7 @@ PHP
         if (isset($schema['not']['const'])) {
             $checks[] = $this->guard($prefix . "$var === " . var_export($schema['not']['const'], true), $name);
         }
-        if (isset($schema['enum'])) {
+        if (isset($schema['enum']) && !is_string($schema['enum'][0])) {
             $checks[] = $this->guard($prefix . '!in_array(' . $var . ', ' . var_export($schema['enum'], true) . ', true)', $name);
         }
         if (($schema['type'] ?? null) === 'number') {
@@ -843,7 +865,7 @@ PHP
         $mode = $schema['items']['not']['properties']['mode']['const'] ?? null;
         if (is_string($mode)) {
             $condition .= "\n                || (\$item instanceof \\MarkupCarve\\Carve\\Ast\\Generated\\SnippetUse && \$item->mode === "
-                . var_export($mode, true) . ')';
+                . $this->snippetMode($mode) . ')';
         }
         return "foreach (\$$name as \$item) {\n            if ($condition) {\n                "
             . "\\MarkupCarve\\Carve\\Ast\\Value\\ListValidator::elements([\$item], $itemType::class$arguments);\n            }\n        }";
@@ -859,7 +881,7 @@ PHP
         if ($nodeTypes !== []) {
             $kinds = array_map(fn (string $kind): string => '\\MarkupCarve\\Carve\\Ast\\NodeType::' . $this->nodeName($kind), $nodeTypes);
             $allowed = "[\n                " . implode(",\n                ", $kinds) . ",\n            ]";
-        } elseif (isset($items['enum'])) {
+        } elseif (isset($items['enum']) && !is_string($items['enum'][0])) {
             $allowed = var_export($items['enum'], true);
         }
         $tuple = $items['prefixItems'] ?? null;
@@ -869,7 +891,7 @@ PHP
         $regex = static fn (string $pattern): string => var_export('~' . str_replace('~', '\\~', $pattern) . '~uD', true);
         $arguments = [
             $allowed,
-            var_export($items['not']['properties']['mode']['const'] ?? null, true),
+            $this->snippetMode($items['not']['properties']['mode']['const'] ?? null),
             $tuple === null ? 'null' : $regex($tuple[0]['pattern']),
             var_export($items['minLength'] ?? null, true),
             isset($items['pattern']) ? $regex($items['pattern']) : 'null',
@@ -878,6 +900,11 @@ PHP
             array_pop($arguments);
         }
         return count($arguments) === 1 && $allowed === '[]' ? '' : ', ' . implode(', ', $arguments);
+    }
+
+    private function snippetMode(?string $mode): string
+    {
+        return $mode === null ? 'null' : $this->enums->caseOf('\\' . ApiEnumGenerator::NAMESPACE . '\\SnippetMode', $mode);
     }
 
     private function guard(string $condition, string $field): string

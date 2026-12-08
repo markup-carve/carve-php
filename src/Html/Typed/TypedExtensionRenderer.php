@@ -108,8 +108,9 @@ final class TypedExtensionRenderer
         $fallback = $node->fallback;
         $attrs = $this->inline->attrsOf($node->attrs);
         // An attribute that the writer drops (an event handler) leaves no carrier behind.
-        if ($this->aw->build([], null, $attrs, $node->lang, dir: $node->dir) !== '') {
-            $open = '<div' . $this->aw->build([], null, $attrs, $node->lang, sourceLine: $this->r->line($node->pos), dir: $node->dir) . '>';
+        if ($this->aw->build([], null, $attrs, $node->lang, dir: $node->dir?->value) !== '') {
+            $line = $this->r->line($node->pos);
+            $open = '<div' . $this->aw->build([], null, $attrs, $node->lang, sourceLine: $line, dir: $node->dir?->value) . '>';
 
             return $this->r->container($open, '</div>', $this->r->blocks($fallback, $depth + 1), $depth);
         }
@@ -137,7 +138,7 @@ final class TypedExtensionRenderer
             return $this->figures->captioned($core, $depth);
         }
         $line = $this->r->line($node->pos);
-        $open = '<figure' . $this->aw->build([], null, $outer, $node->lang, sourceLine: $line, dir: $node->dir) . '>';
+        $open = '<figure' . $this->aw->build([], null, $outer, $node->lang, sourceLine: $line, dir: $node->dir?->value) . '>';
 
         return $this->r->container(
             $open,
@@ -162,7 +163,7 @@ final class TypedExtensionRenderer
             return $content;
         }
 
-        return '<span' . $this->aw->build([], null, $attrs, $node->lang, dir: $node->dir) . '>' . $content . '</span>';
+        return '<span' . $this->aw->build([], null, $attrs, $node->lang, dir: $node->dir?->value) . '>' . $content . '</span>';
     }
 
     /**

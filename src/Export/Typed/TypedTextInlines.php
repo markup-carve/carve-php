@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
+use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\Autolink;
 use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
@@ -363,11 +364,11 @@ final class TypedTextInlines implements TypedXrefText
     /**
      * Exporter::referenceLabel(): the label of an unresolved reference with its attributes as text.
      */
-    private function referenceLabel(?string $refForm, string $key, ?Attributes $attributes, ?string $lang): string
+    private function referenceLabel(?RefForm $refForm, string $key, ?Attributes $attributes, ?string $lang): string
     {
         $label = match ($refForm) {
-            'collapsed' => '[]',
-            'shortcut' => '',
+            RefForm::Collapsed => '[]',
+            RefForm::Shortcut => '',
             default => '[' . $key . ']',
         };
 

@@ -419,7 +419,7 @@ final class ReferenceForms
                     && ($inline instanceof Link || $inline instanceof Image)
                     && $inline->type()->value === $node['type']
                     && $inline->key === $node['key']
-                    && $inline->refForm === $node['refForm'];
+                    && $inline->refForm?->value === $node['refForm'];
             }
 
             return $spelled;

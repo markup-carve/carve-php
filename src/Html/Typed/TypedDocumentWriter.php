@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\Enum\DirectiveKind;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Directive;
 use MarkupCarve\Carve\Ast\Generated\Document;
@@ -86,7 +87,7 @@ final class TypedDocumentWriter
                 $this->inline->linkDefs[$child->key] ??= $child;
             }
             $definitions = $definitions || ($notes && $child instanceof Footnote);
-            if ($notes && $placing === null && $child instanceof Directive && $child->kind === 'footnotes') {
+            if ($notes && $placing === null && $child instanceof Directive && $child->kind === DirectiveKind::Footnotes) {
                 $placing = $child;
             }
         }

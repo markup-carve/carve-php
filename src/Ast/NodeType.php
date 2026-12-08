@@ -88,4 +88,83 @@ enum NodeType: string
     case Underline = 'underline';
     case Xref = 'xref';
     case RubyPair = 'ruby_pair';
+
+    /**
+     * The node types a document holds as children.
+     *
+     * @var list<self>
+     */
+    public const BLOCK = [
+        self::Frontmatter,
+        self::Admonition,
+        self::BlockExtension,
+        self::BlockQuote,
+        self::CodeBlock,
+        self::Comment,
+        self::DefinitionList,
+        self::Directive,
+        self::Div,
+        self::FigureGroup,
+        self::Heading,
+        self::IncludeNode,
+        self::LeafExtension,
+        self::LineBlock,
+        self::ListNode,
+        self::Paragraph,
+        self::RawBlock,
+        self::Section,
+        self::SnippetUse,
+        self::Table,
+        self::ThematicBreak,
+        self::Footnote,
+        self::LinkReferenceDefinition,
+        self::AbbreviationDef,
+        self::SnippetDefinition,
+        self::CitationDefinition,
+    ];
+
+    /**
+     * The node types a paragraph holds as children.
+     *
+     * @var list<self>
+     */
+    public const INLINE = [
+        self::Abbreviation,
+        self::Autolink,
+        self::CaptionNumber,
+        self::CitationGroup,
+        self::Code,
+        self::Comment,
+        self::CriticComment,
+        self::Delete,
+        self::Emphasis,
+        self::FootnoteRef,
+        self::HardBreak,
+        self::Highlight,
+        self::Image,
+        self::InlineExtension,
+        self::InlineFootnote,
+        self::Insert,
+        self::Link,
+        self::LiteralInline,
+        self::Math,
+        self::Mention,
+        self::NonBreakingSpace,
+        self::RawInline,
+        self::Ruby,
+        self::SmallCaps,
+        self::SmartPunctuation,
+        self::SnippetUse,
+        self::SoftBreak,
+        self::Span,
+        self::Strike,
+        self::Strong,
+        self::Subscript,
+        self::Superscript,
+        self::Symbol,
+        self::Tag,
+        self::Text,
+        self::Underline,
+        self::Xref,
+    ];
 }

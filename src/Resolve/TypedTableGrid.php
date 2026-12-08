@@ -81,7 +81,7 @@ final class TypedTableGrid
         }
         $shadow = $this->remember(Node::of(NodeType::TableCell), $cell);
         $shadow->f = array_filter(
-            ['colspan' => $cell->colspan, 'rowspan' => $cell->rowspan, 'span' => $cell->span],
+            ['colspan' => $cell->colspan, 'rowspan' => $cell->rowspan, 'span' => $cell->span?->value],
             static fn (int|string|null $value): bool => $value !== null,
         );
 

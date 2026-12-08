@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use BackedEnum;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
@@ -449,6 +450,7 @@ trait InlineRules3
             if ($key === $skip) {
                 continue;
             }
+            $value = $value instanceof BackedEnum ? $value->value : $value;
             if (
                 is_string($value) ? str_contains($value, $mark)
                 : ($value instanceof Node || is_array($value)) && self::holds($value, $mark)

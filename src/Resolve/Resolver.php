@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Resolve;
 
 use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Ast\Enum\DocumentStage;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\Findings;
@@ -40,6 +41,13 @@ final class Resolver
      * @var array<string>
      */
     public const STAGES = ['referenceResolution', 'tableAlignment'];
+
+    /**
+     * `STAGES` as the readonly tree holds them.
+     *
+     * @var list<\MarkupCarve\Carve\Ast\Enum\DocumentStage>
+     */
+    public const DOCUMENT_STAGES = [DocumentStage::ReferenceResolution, DocumentStage::TableAlignment];
 
     /**
      * The `headingIds` value each tree was last resolved with, which its `generatedId` fields carry.

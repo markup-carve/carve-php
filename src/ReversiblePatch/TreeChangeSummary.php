@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ReversiblePatch;
 
 use Closure;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Merge\Absent;
 use MarkupCarve\Carve\Merge\SemanticTree;
 use stdClass;
@@ -69,14 +70,14 @@ final class TreeChangeSummary
      * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null $value
      * @param bool $ast
      */
-    private function nodeType(Absent|stdClass|array|string|float|int|bool|null $value, bool $ast): ?string
+    private function nodeType(Absent|stdClass|array|string|float|int|bool|null $value, bool $ast): ?NodeType
     {
         if (!$ast || !$value instanceof stdClass) {
             return null;
         }
         $type = $value->type ?? null;
 
-        return is_string($type) && $this->semanticTree->isNode($type) ? $type : null;
+        return is_string($type) && $this->semanticTree->isNode($type) ? NodeType::tryFrom($type) : null;
     }
 
     /**

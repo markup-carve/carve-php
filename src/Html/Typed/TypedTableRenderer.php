@@ -59,7 +59,8 @@ final class TypedTableRenderer
             }
         }
         $line = $this->r->line($table->pos);
-        $open = '<table' . $this->aw->build([], null, $this->tableAttrs($table), $table->lang, sourceLine: $line, dir: $table->dir) . '>';
+        $attrs = $this->aw->build([], null, $this->tableAttrs($table), $table->lang, sourceLine: $line, dir: $table->dir?->value);
+        $open = '<table' . $attrs . '>';
         if ($lines === []) {
             return $this->r->pad($depth) . $open . "\n" . $this->r->pad($depth) . '</table>';
         }
@@ -153,7 +154,7 @@ final class TypedTableRenderer
                 $cell->attrs === null ? null : $this->cellAttrs($cell),
                 $cell->lang,
                 style: $this->style($cell, $columns[$index] ?? null),
-                dir: $cell->dir,
+                dir: $cell->dir?->value,
             );
             $out .= '<' . $tag . $attrs . '>' . $this->content($cell, $depth) . '</' . $tag . '>';
         }
@@ -180,9 +181,9 @@ final class TypedTableRenderer
             $structural[] = ['colspan', (string)$cols];
         }
         if ($header) {
-            $structural[] = ['scope', $cell->scope ?? ($head ? 'col' : 'row')];
+            $structural[] = ['scope', $cell->scope->value ?? ($head ? 'col' : 'row')];
         } elseif ($cell->scope !== null) {
-            $structural[] = ['scope', $cell->scope];
+            $structural[] = ['scope', $cell->scope->value];
         }
         if ($cell->headerIds !== null && $cell->headerIds !== []) {
             $structural[] = ['headers', implode(' ', $cell->headerIds)];
@@ -198,12 +199,12 @@ final class TypedTableRenderer
     {
         $decl = [];
         $align = $cell->align ?? $column?->resolvedAlign;
-        if ($align !== null && $align !== 'none') {
-            $decl[] = 'text-align: ' . $align . ';';
+        if ($align !== null) {
+            $decl[] = 'text-align: ' . $align->value . ';';
         }
         $valign = $cell->valign ?? $column?->resolvedValign;
         if ($valign !== null) {
-            $decl[] = 'vertical-align: ' . $valign . ';';
+            $decl[] = 'vertical-align: ' . $valign->value . ';';
         }
 
         return $decl === [] ? [] : ['decl' => implode(' ', $decl), 'first' => true];
