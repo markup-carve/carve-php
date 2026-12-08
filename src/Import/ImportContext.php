@@ -26,7 +26,7 @@ final class ImportContext
     /**
      * The notes of the footnote section by the id of their item (C2-H-089).
      *
-     * @var array<string, array{item: \MarkupCarve\Carve\Import\HtmlNode, label: string|null, inline: bool}>
+     * @var array<string, \MarkupCarve\Carve\Import\NoteEntry>
      */
     public array $notes = [];
 
