@@ -70,14 +70,15 @@ final class ReadonlyRenderViewTest extends TestCase
     }
 
     /**
-     * A copy of a definition with a note reference numbers the notes again: the engine's.
+     * A copy of a definition with a note reference numbers the notes again: the view is resolved again after the
+     * expansion, as the engine resolves it.
      */
     #[DataProvider('expandedDocuments')]
-    public function testWhatTheRenderChangesTakesTheEnginePath(string $source, ?Options $options): void
+    public function testWhatTheRenderChangesIsResolvedAgain(string $source, ?Options $options): void
     {
         $doc = Carve::parse($source);
 
-        self::assertNull((new ReadonlyRenderView())->of($doc, $options, null));
+        self::assertSame(self::engineView($source, $options, null), (new ReadonlyRenderView())->of($doc, $options, null));
         self::assertSame(self::engineView($source, $options, null), Carve::renderView($doc, $options)->json());
     }
 

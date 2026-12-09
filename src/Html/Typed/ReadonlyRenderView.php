@@ -46,22 +46,81 @@ use MarkupCarve\Carve\Writer\ReadonlyInput;
 final class ReadonlyRenderView
 {
     /**
+     * @throws \MarkupCarve\Carve\CarveInputError C2-H-163: the source of a parse past the profile's length bound.
+     *
      * @return string|null The view as JSON, or null for the engine path.
      */
     public function of(Document $input, ?TypedOptions $options, ?PhpRender $host): ?string
     {
         $opts = $this->options($options, $host);
         $origin = TypedSources::origin($input);
-        if (
-            $origin?->headingIds === null || $origin->rendered !== null || $opts->headingIds !== $origin->headingIds
-            || !$this->takes($opts) || $opts->symbols !== []
-        ) {
+        if ($origin === null) {
+            return $this->unparsed($input, $opts);
+        }
+        if ($origin->headingIds === null || $origin->rendered !== null || !$this->takes($opts)) {
             return null;
         }
+        if ($this->tooLong($origin->source, $opts)) {
+            throw new CarveInputError($opts->profile, (int)Profile::maxLength($opts->profile));
+        }
+        if ($opts->headingIds === $origin->headingIds && $opts->symbols === []) {
+            // A tree is resolved again: its view has the stages of the resolution alone.
+            $json = $this->json($input->withStages(Resolver::DOCUMENT_STAGES), $opts, $origin->source, $origin->snippets);
+            if ($json !== null) {
+                return $json;
+            }
+        }
 
-        // A tree is resolved again: its view has the stages of the resolution alone.
-        return $this->tooLong($origin->source, $opts)
-            ? null : $this->json($input->withStages(Resolver::DOCUMENT_STAGES), $opts, $origin->source, $origin->snippets);
+        return $this->unparsed($input, $opts);
+    }
+
+    /**
+     * The view resolved again on readonly nodes, as the engine resolves a copy of the tree (C2-A-188): the uses
+     * expanded, then every result derived again with the render options. This is the view of a tree with no parse
+     * behind it (`decodeTree()`, a host's tree), and of a parse the options resolve otherwise or whose copies take
+     * results of their own. An expanded include, whose definitions resolve per file (C2-N-053), takes the engine path.
+     */
+    private function unparsed(Document $doc, Options $opts): ?string
+    {
+        if (!$this->takes($opts)) {
+            return null;
+        }
+        $origins = new TypedViewOrigins();
+        try {
+            if ($this->scan($doc)) {
+                $refs = new TypedMarkdownCopyRefs($doc, $opts);
+                $expander = new TypedMarkdownSnippets($doc, $refs);
+                $refs->targets = new TypedMarkdownTargets($expander, $doc);
+                $doc = $expander->expandWithOrigins($doc, $origins);
+            }
+            $writer = new TypedResultWriter((new TypedViewResolver($opts))->resolve($doc));
+        } catch (UnsupportedNode) {
+            return null;
+        }
+        $resolved = $writer->document($doc);
+        foreach ($writer->replaced($resolved, $doc) as $from => $to) {
+            $origins->carry($from, $to);
+        }
+
+        return $this->encoded($resolved->withStages(Resolver::DOCUMENT_STAGES), $opts, $origins);
+    }
+
+    /**
+     * Whether the tree holds a snippet use.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode An expanded include.
+     */
+    private function scan(Document $doc): bool
+    {
+        $uses = false;
+        foreach ((new NodeWalker($doc))->walk() as $node) {
+            if ($node instanceof IncludeNode && $node->children !== null) {
+                throw new UnsupportedNode();
+            }
+            $uses = $uses || $node instanceof SnippetUse;
+        }
+
+        return $uses;
     }
 
     /**
@@ -88,7 +147,8 @@ final class ReadonlyRenderView
             return null;
         }
 
-        return $this->json($tree, $opts, $source, TypedSources::origin($tree)->snippets ?? true);
+        return $this->json($tree, $opts, $source, TypedSources::origin($tree)->snippets ?? true)
+            ?? $this->unparsed($tree, $opts);
     }
 
     /**
@@ -172,6 +232,15 @@ final class ReadonlyRenderView
                 return null;
             }
         }
+
+        return $this->encoded($doc, $opts, $origins);
+    }
+
+    /**
+     * The view as JSON: the heading shift applied (C2-H-208), each copy with its origin.
+     */
+    private function encoded(Document $doc, Options $opts, ?TypedViewOrigins $origins): ?string
+    {
         $overlay = new TypedViewOverlay($origins);
         if ($opts->headingShift !== 0 && !$this->shifted($doc, $opts->headingShift, $overlay)) {
             return null;
@@ -228,7 +297,9 @@ final class ReadonlyRenderView
     {
         foreach ((new NodeWalker($doc))->walk() as $node) {
             if ($node instanceof Heading) {
-                $overlay->replace($node, [$node->withLevel($node->level + $shift)]);
+                $shifted = $node->withLevel($node->level + $shift);
+                $overlay->origins?->carry($node, $shifted);
+                $overlay->replace($node, [$shifted]);
             } elseif ($this->isExtension($node)) {
                 return false;
             }
