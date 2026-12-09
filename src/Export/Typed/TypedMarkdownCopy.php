@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
+use BackedEnum;
 use LogicException;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\Autolink;
@@ -121,6 +122,10 @@ final class TypedMarkdownCopy
         $reference = ($node instanceof Link || $node instanceof Image) && $node->key !== null;
         $bytes = 0;
         foreach (get_object_vars($node) as $field => $value) {
+            // The engine stores an enum field (a use's mode, a punctuation kind) as its string.
+            if ($value instanceof BackedEnum) {
+                $value = $value->value;
+            }
             if (!is_string($value)) {
                 continue;
             }
