@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
+use MarkupCarve\Carve\Inline\InlineBuilder;
+
 /**
  * C2-B-218: NUL and malformed UTF-8 read as U+FFFD while offsets keep the source byte positions.
  *
@@ -49,6 +51,45 @@ final class NulReplacer
                 $stack[] = $child;
             }
         }
+    }
+
+    /**
+     * Repairs the string fields of scanned inline builders before resolution reads their keys and texts.
+     *
+     * @param array<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     */
+    public function repairBuilders(array $nodes): void
+    {
+        foreach ($nodes as $node) {
+            if (!$node instanceof InlineBuilder) {
+                continue;
+            }
+            $node->value = $this->string($node->value);
+            $node->variant = $this->string($node->variant);
+            $node->href = $this->string($node->href);
+            $node->alt = $this->string($node->alt);
+            $node->tooltip = $this->string($node->tooltip);
+            $node->key = $this->string($node->key);
+            $node->name = $this->string($node->name);
+            $node->text = $this->string($node->text);
+            $node->lang = $this->string($node->lang);
+            if ($node->attrs !== null) {
+                $stack = [];
+                $this->value($node->attrs, $stack);
+            }
+            if ($node->children !== null) {
+                $this->repairBuilders($node->children);
+            }
+        }
+    }
+
+    private function string(?string $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        return strlen($value) < self::SHARED_BYTES ? Utf8::repair($value) : ($this->repaired[$value] ??= Utf8::repair($value));
     }
 
     /**

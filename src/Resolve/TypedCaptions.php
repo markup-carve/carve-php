@@ -8,7 +8,7 @@ use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Block\TypedFrameBuilder;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Inline\InlineBuilder;
 use MarkupCarve\Carve\Utf8;
 
 /**
@@ -64,15 +64,10 @@ final class TypedCaptions
         $mark = $this->mark($contents);
         if ($mark !== null) {
             if (!$panel) {
-                $mark[0]->f['n'] = $this->next(Resolver::labelKey($mark[1], $this->symbols));
+                $mark[0]->number = $this->next(Resolver::labelKey($mark[1], $this->symbols));
                 $this->target($item);
             }
             $owned = true;
-        }
-        foreach ($contents as $content) {
-            if (!$content->caption) {
-                $this->math($content->maths, $owned);
-            }
         }
         $figure = $item->nodeType() === NodeType::FigureGroup;
         foreach ($item->children as $child) {
@@ -85,11 +80,6 @@ final class TypedCaptions
         foreach ($item->expansion->children ?? [] as $child) {
             $this->block($child, $owned, false);
         }
-        foreach ($contents as $content) {
-            if ($content->caption) {
-                $this->math($content->maths, $owned);
-            }
-        }
     }
 
     /**
@@ -97,7 +87,10 @@ final class TypedCaptions
      *
      * @param list<\MarkupCarve\Carve\Resolve\TypedContent> $contents
      *
-     * @return array{0: \MarkupCarve\Carve\Node, 1: list<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent>}|null
+     * @return array{
+     *     0: \MarkupCarve\Carve\Inline\InlineBuilder,
+     *     1: list<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent>,
+     * }|null
      */
     private function mark(array $contents): ?array
     {
@@ -107,7 +100,7 @@ final class TypedCaptions
             }
             $before = [];
             foreach ($content->nodes as $inline) {
-                if ($inline instanceof Node && $inline->kind === NodeType::CaptionNumber) {
+                if ($inline instanceof InlineBuilder && $inline->kind === NodeType::CaptionNumber) {
                     return [$inline, $before];
                 }
                 $before[] = $inline;
@@ -115,21 +108,6 @@ final class TypedCaptions
         }
 
         return null;
-    }
-
-    /**
-     * @param array<\MarkupCarve\Carve\Node> $nodes
-     * @param bool $owned
-     */
-    private function math(array $nodes, bool $owned): void
-    {
-        foreach ($nodes as $node) {
-            $prefix = $node->f['numberPrefix'] ?? null;
-            unset($node->f['number']);
-            if (!$owned && is_string($prefix) && ($node->f['display'] ?? false) === true) {
-                $node->f['number'] = $this->next($prefix);
-            }
-        }
     }
 
     private function isPanel(TypedFrameBuilder|AstNode $child): bool

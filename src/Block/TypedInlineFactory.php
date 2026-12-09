@@ -24,11 +24,10 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Ast\Value\SnippetDefinitionAttrs;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
+use MarkupCarve\Carve\Inline\InlineCloser;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Inline\Scanner;
-use MarkupCarve\Carve\Inline\TypedInlineFreezer;
-use MarkupCarve\Carve\Inline\TypedTexts;
 use MarkupCarve\Carve\Layout\LayoutFacts;
 use MarkupCarve\Carve\NulReplacer;
 use MarkupCarve\Carve\Utf8;
@@ -45,21 +44,16 @@ final class TypedInlineFactory
     /**
      * Contents paired ahead of closure, by spans and mode.
      *
-     * @var array<string, list<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent>>
+     * @var array<string, list<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent>>
      */
     private array $paired = [];
 
-    private TypedInlineFreezer $freezer;
+    private InlineCloser $closer;
 
     /**
-     * Made at the first content that needs the scanner.
+     * False in a parse with claim scope or byte repair, whose nodes all close after resolution.
      */
-    private ?TypedTexts $texts = null;
-
-    /**
-     * False in a parse with claim scope or byte repair, whose texts close through the freezer.
-     */
-    private bool $readonlyScan;
+    private bool $direct;
 
     /**
      * One repairer for the whole parse, so a string many nodes share is repaired once (C2-B-218).
@@ -75,8 +69,8 @@ final class TypedInlineFactory
     ) {
         $this->context = new InlineContext();
         $this->repair = str_contains($source, "\0") || !mb_check_encoding($source, 'UTF-8') ? new NulReplacer() : null;
-        $this->freezer = new TypedInlineFreezer($positions, $findings, $layout);
-        $this->readonlyScan = $this->repair === null && $positions?->scope === null;
+        $this->closer = new InlineCloser($positions, $findings, $layout);
+        $this->direct = $this->repair === null && $this->closer->direct();
     }
 
     /**
@@ -202,7 +196,7 @@ final class TypedInlineFactory
         $key = implode(',', $caption->spans) . ':' . $mode;
         $nodes = $this->paired[$key] ?? $this->parse($caption->spans, $mode);
         unset($this->paired[$key]);
-        $paragraph = new Paragraph(children: $this->freezer->drainCopy($nodes));
+        $paragraph = new Paragraph(children: $this->closer->drainCopy($nodes));
 
         return (new CaptionCopy())->of(new Caption(children: [$paragraph]));
     }
@@ -242,17 +236,17 @@ final class TypedInlineFactory
         $nodes = $this->paired[$key] ?? $this->parse($spans, $mode);
         unset($this->paired[$key]);
 
-        return $this->freezer->drain($nodes);
+        return $this->closer->drain($nodes);
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param array<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent> $nodes
      *
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>
      */
     public function drain(array &$nodes): array
     {
-        return $this->freezer->drain($nodes);
+        return $this->closer->drain($nodes);
     }
 
     /**
@@ -274,7 +268,7 @@ final class TypedInlineFactory
             return null;
         }
 
-        return $value === '' ? [] : [$this->freezer->plainText($value, $spans[0], $spans[0] + strlen($value))];
+        return $value === '' ? [] : [$this->closer->text($value, $spans[0], $spans[0] + strlen($value))];
     }
 
     /**
@@ -283,7 +277,7 @@ final class TypedInlineFactory
      * @param array<int> $spans
      * @param int $mode Scanner mode bits.
      *
-     * @return list<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent>
+     * @return list<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent>
      */
     public function pair(array $spans, int $mode): array
     {
@@ -298,21 +292,15 @@ final class TypedInlineFactory
      * @param array<int> $spans
      * @param int $mode
      *
-     * @return list<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent>
+     * @return list<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent>
      */
     public function parse(array $spans, int $mode): array
     {
-        if ($this->readonlyScan) {
-            $this->texts ??= new TypedTexts($this->positions);
-
-            return array_values(InlineRunner::parse($this->source, $spans, $this->context, 0, $mode, $this->texts));
+        if ($this->direct) {
+            return InlineRunner::builders($this->source, $spans, $this->context, 0, $mode, $this->closer);
         }
-        $nodes = array_values(InlineRunner::parse($this->source, $spans, $this->context, 0, $mode));
-        if ($this->repair !== null) {
-            foreach ($nodes as $node) {
-                $this->repair->repair($node);
-            }
-        }
+        $nodes = InlineRunner::builders($this->source, $spans, $this->context, 0, $mode);
+        $this->repair?->repairBuilders($nodes);
 
         return $nodes;
     }

@@ -6,13 +6,12 @@ namespace MarkupCarve\Carve\Inline;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
-use MarkupCarve\Carve\Node;
 
 /**
  * The delimiter stack (C2-I-008, C2-I-046 to C2-I-061) over one token list of the scanner. Bare and
  * braced entries share the stack; a pair that closes removes every entry opened after its opener.
  *
- * Item shapes: [0, value, ts, te, literal] text; [1, Node, ts, te, host, child TokenList or null] node;
+ * Item shapes: [0, value, ts, te, literal] text; [1, InlineBuilder, ts, te, host, child TokenList or null] node;
  * [3, Attrs, ts, te] attribute block, attached later.
  *
  * @internal
@@ -102,7 +101,7 @@ final class Delimiters
     {
         $type = $tok[0];
         if ($type === Scanner::NODE && $tok[5] instanceof TokenList) {
-            if ($tok[1] instanceof Node && $tok[1]->kind === NodeType::Image) {
+            if ($tok[1] instanceof InlineBuilder && $tok[1]->kind === NodeType::Image) {
                 $tok[5] = null;
                 $this->items[] = $tok;
 

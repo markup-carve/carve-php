@@ -101,14 +101,14 @@ final class InlineRunner
         $kind = $node->kind;
         $mode = $bits | ($kind === NodeType::Line ? Scanner::LINE_BLOCK : 0) | ($kind === NodeType::CellParagraph ? Scanner::CELL : 0);
         if (isset($node->layout['wrapAt'])) {
-            $node->children = self::wrappedCell($this->source, $node, $this->context, $mode);
+            $node->children = (new EngineInlines())->of(self::wrappedCell($this->source, $node, $this->context, $mode));
             $node->lines = null;
 
             return;
         }
         $node->children = self::parse($this->source, $node->lines ?? [], $this->context, 0, $mode);
         $node->lines = null;
-        if ($kind === NodeType::Paragraph && isset($node->f['role']) && !self::holdsRole($node->children, $node->f['role'])) {
+        if ($kind === NodeType::Paragraph && isset($node->f['role']) && !$this->holdsRole($node->children, $node->f['role'])) {
             // C2-A-136: source shape may outlive an inline pair stopped by the depth limit.
             unset($node->f['role']);
         }
@@ -130,7 +130,7 @@ final class InlineRunner
      *
      * @return bool
      */
-    private static function holdsRole(array $children, mixed $role): bool
+    private function holdsRole(array $children, mixed $role): bool
     {
         if ($children === [] || $children[0]->type !== $role) {
             return false;
@@ -211,32 +211,57 @@ final class InlineRunner
     }
 
     /**
-     * The inline nodes of one content. With `$texts` (a typed parse), what resolution never touches is built readonly
-     * (`TypedTexts`); the rest stays engine nodes the typed parse freezes after resolution.
-     *
-     * @phpstan-return ($texts is null
-     *     ? array<\MarkupCarve\Carve\Node>
-     *     : array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent>)
+     * The engine inline nodes of one content, for the engine parse and its callers.
      *
      * @param string $s
      * @param array<int> $spans
      * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
      * @param int $depth
      * @param int $mode Bits of the Scanner mode constants.
-     * @param \MarkupCarve\Carve\Inline\TypedTexts|null $texts
      *
-     * @return array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent>
+     * @return list<\MarkupCarve\Carve\Node>
      */
-    public static function parse(
+    public static function parse(string $s, array $spans, InlineContext $ctx, int $depth = 0, int $mode = 0): array
+    {
+        // The plain paths of `builders()`, made as engine nodes without a builder to convert.
+        if (($mode & Scanner::CELL) === 0 && count($spans) === 2) {
+            $value = $ctx->plainRun($s, $spans[0], $spans[1]);
+            if ($value !== null) {
+                return $value === '' ? [] : [(new EngineLeaves())->text($value, $spans[0], $spans[0] + strlen($value))];
+            }
+        } elseif (($mode & Scanner::CELL) === 0 && $depth === 0 && count($spans) > 2 && $ctx->abbreviations === []) {
+            $plain = self::plainLines($s, $spans, $mode, new EngineLeaves());
+            if ($plain !== null) {
+                return $plain;
+            }
+        }
+
+        return (new EngineInlines())->of(self::builders($s, $spans, $ctx, $depth, $mode));
+    }
+
+    /**
+     * The inline nodes of one content. With `$closer` (a typed parse), what resolution never touches closes readonly
+     * as it is paired; the rest stays builders the typed parse closes after resolution.
+     *
+     * @param string $s
+     * @param array<int> $spans
+     * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
+     * @param int $depth
+     * @param int $mode Bits of the Scanner mode constants.
+     * @param \MarkupCarve\Carve\Inline\InlineCloser|null $closer
+     *
+     * @return list<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    public static function builders(
         string $s,
         array $spans,
         InlineContext $ctx,
         int $depth = 0,
         int $mode = 0,
-        ?TypedTexts $texts = null,
+        ?InlineCloser $closer = null,
     ): array {
         if (($mode & Scanner::CELL) !== 0 && count($spans) > 2) {
-            // Fragments join their texts in place, on engine nodes.
+            // Fragments join their texts in place, on builders.
             return self::cellFragments($s, $spans, $ctx, $depth, $mode);
         }
         if (
@@ -245,19 +270,17 @@ final class InlineRunner
         ) {
             $single = self::singleToken($s, $spans[0], $spans[1]);
             if ($single !== null) {
-                return [$texts === null ? $single : $texts->single($single)];
+                return [$closer === null ? $single : $closer->closeSingle($single)];
             }
         }
+        // `plain()` inline: this runs once per content of the document.
         if (count($spans) === 2) {
             $value = $ctx->plainRun($s, $spans[0], $spans[1]);
             if ($value !== null) {
-                $end = $spans[0] + strlen($value);
-
-                return $value === '' ? [] : [$texts === null ? $ctx->text($value, $spans[0], $end) : $texts->text($value, $spans[0], $end)];
+                return $value === '' ? [] : [($closer ?? $ctx)->text($value, $spans[0], $spans[0] + strlen($value))];
             }
-        }
-        if ($depth === 0 && count($spans) > 2 && $ctx->abbreviations === []) {
-            $plain = self::plainLines($s, $spans, $mode, $ctx, $texts);
+        } elseif ($depth === 0 && count($spans) > 2 && $ctx->abbreviations === []) {
+            $plain = self::plainLines($s, $spans, $mode, $closer ?? $ctx);
             if ($plain !== null) {
                 return $plain;
             }
@@ -272,20 +295,13 @@ final class InlineRunner
             $start = $content->src(0);
             $end = $content->src($len);
 
-            return [$texts === null ? $ctx->text($t, $start, $end) : $texts->text($t, $start, $end)];
+            return [$closer === null ? $ctx->text($t, $start, $end) : $closer->text($t, $start, $end)];
         }
         [$scanner, $tokens] = self::scan($content, $ctx, $depth, $mode);
         // Handed over whole: `Delimiters::run()` frees each token as it reads it only while no list here holds it.
         $items = Delimiters::run($scanner, array_splice($tokens, 0), $depth);
-        $finisher = new Finisher($scanner, $ctx, $texts);
-        if ($texts !== null) {
-            return $finisher->build($items, -1, true);
-        }
-        // Without typed texts the finisher makes engine nodes only.
-        /** @var array<\MarkupCarve\Carve\Node> $nodes */
-        $nodes = $finisher->build($items, -1, true);
 
-        return $nodes;
+        return (new Finisher($scanner, $ctx, $closer))->build($items, -1, true);
     }
 
     /**
@@ -296,9 +312,9 @@ final class InlineRunner
      * @param int $start
      * @param int $end
      *
-     * @return \MarkupCarve\Carve\Node|null
+     * @return \MarkupCarve\Carve\Inline\InlineBuilder|null
      */
-    private static function singleToken(string $s, int $start, int $end): ?Node
+    private static function singleToken(string $s, int $start, int $end): ?InlineBuilder
     {
         $length = $end - $start;
         if ($length < 3) {
@@ -313,8 +329,10 @@ final class InlineRunner
             if ($value === '' || strcspn($value, "`\r\n") !== strlen($value)) {
                 return null;
             }
-            $node = Node::span(NodeType::Code, $start, $end);
-            $node->f['value'] = $value;
+            $node = new InlineBuilder(NodeType::Code, 'code');
+            $node->start = $start;
+            $node->end = $end;
+            $node->value = $value;
 
             return $node;
         }
@@ -328,8 +346,14 @@ final class InlineRunner
         if (strcspn($inner, Scanner::SPECIALS . Tables::SMART_TRIGGERS) !== strlen($inner)) {
             return null;
         }
-        $node = Node::span($mark === '*' ? NodeType::Strong : NodeType::Emphasis, $start, $end);
-        $node->children = [Node::text($inner, $start + 1, $end - 1)];
+        $node = $mark === '*' ? new InlineBuilder(NodeType::Strong, 'strong') : new InlineBuilder(NodeType::Emphasis, 'emphasis');
+        $node->start = $start;
+        $node->end = $end;
+        $text = new InlineBuilder(NodeType::Text, 'text');
+        $text->value = $inner;
+        $text->start = $start + 1;
+        $text->end = $end - 1;
+        $node->children = [$text];
 
         return $node;
     }
@@ -407,21 +431,18 @@ final class InlineRunner
     /**
      * Lines with no special character and nothing to replace: the nodes the scanner and finisher make, without them.
      *
-     * @phpstan-return ($texts is null
-     *     ? array<\MarkupCarve\Carve\Node>|null
-     *     : array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent>|null)
+     * @template T of object
      *
      * @param string $s
      * @param array<int> $spans
      * @param int $mode
-     * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
-     * @param \MarkupCarve\Carve\Inline\TypedTexts|null $texts
+     * @param \MarkupCarve\Carve\Inline\InlineLeaves<T> $leaves
      *
-     * @return array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent>|null Null when a line needs the scanner.
+     * @return list<T>|null Null when a line needs the scanner.
      */
-    private static function plainLines(string $s, array $spans, int $mode, InlineContext $ctx, ?TypedTexts $texts): ?array
+    private static function plainLines(string $s, array $spans, int $mode, InlineLeaves $leaves): ?array
     {
-        $type = ($mode & Scanner::HARD_BREAKS) !== 0 ? NodeType::HardBreak : NodeType::SoftBreak;
+        $hard = ($mode & Scanner::HARD_BREAKS) !== 0;
         $out = [];
         $end = -1;
         $n = count($spans);
@@ -446,10 +467,10 @@ final class InlineRunner
                 return null;
             }
             if ($k > 0) {
-                $out[] = $texts === null ? $ctx->node($type, $end, $start) : $texts->lineBreak($type === NodeType::HardBreak, $end, $start);
+                $out[] = $leaves->lineBreak($hard, $end, $start);
             }
             $end = $start + strlen($value);
-            $out[] = $texts === null ? $ctx->text($value, $start, $end) : $texts->text($value, $start, $end);
+            $out[] = $leaves->text($value, $start, $end);
         }
 
         return $out;
@@ -486,7 +507,7 @@ final class InlineRunner
      * @param array<int, array{0: int, 1: int}>|null $joins Per fragment pair, the child that holds its joining space and
      *   the offset behind it.
      *
-     * @return array<\MarkupCarve\Carve\Node>
+     * @return list<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent>
      */
     private static function cellFragments(
         string $s,
@@ -502,20 +523,22 @@ final class InlineRunner
             if ($spans[$i + 1] <= $spans[$i]) {
                 continue;
             }
-            $piece = self::parse($s, [$spans[$i], $spans[$i + 1]], $ctx, $depth, $mode);
+            $piece = self::builders($s, [$spans[$i], $spans[$i + 1]], $ctx, $depth, $mode);
             if ($piece === []) {
                 continue;
             }
             if ($out !== []) {
-                self::appendText($out, Node::text(' ', -1, -1));
+                $space = new InlineBuilder(NodeType::Text, 'text');
+                $space->value = ' ';
+                self::appendText($out, $space);
                 $last = $out[count($out) - 1];
-                $joins[intdiv($i, 2)] = [count($out) - 1, strlen(is_string($last->f['value'] ?? null) ? $last->f['value'] : '')];
+                $joins[intdiv($i, 2)] = [count($out) - 1, $last instanceof InlineBuilder ? strlen((string)$last->value) : 0];
             } else {
                 // C2-L-048: content that starts in a continuation row has no joining space.
                 $joins[intdiv($i, 2)] = [0, 0];
             }
             foreach ($piece as $node) {
-                if ($node->kind === NodeType::Text) {
+                if ($node instanceof InlineBuilder && $node->kind === NodeType::Text) {
                     self::appendText($out, $node);
                 } else {
                     $out[] = $node;
@@ -535,7 +558,7 @@ final class InlineRunner
      * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
      * @param int $mode
      *
-     * @return array<\MarkupCarve\Carve\Node>
+     * @return list<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent>
      */
     private static function wrappedCell(string $s, Node $node, InlineContext $ctx, int $mode): array
     {
@@ -560,27 +583,20 @@ final class InlineRunner
     /**
      * C2-A-094: adjacent text fragments are one node; a synthetic join has no source position.
      *
-     * @param array<\MarkupCarve\Carve\Node> $out
-     * @param \MarkupCarve\Carve\Node $node
+     * @param list<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent> $out
+     * @param \MarkupCarve\Carve\Inline\InlineBuilder $node
      *
      * @return void
      */
-    private static function appendText(array &$out, Node $node): void
+    private static function appendText(array &$out, InlineBuilder $node): void
     {
         $last = $out === [] ? null : $out[count($out) - 1];
-        if ($last === null || $last->kind !== NodeType::Text) {
+        if (!$last instanceof InlineBuilder || $last->kind !== NodeType::Text) {
             $out[] = $node;
 
             return;
         }
-        $left = $last->f['value'] ?? null;
-        $right = $node->f['value'] ?? null;
-        if (!is_string($left) || !is_string($right)) {
-            $out[] = $node;
-
-            return;
-        }
-        $last->f['value'] = $left . $right;
+        $last->value = $last->value . $node->value;
         if ($last->end >= 0 && $last->end === $node->start) {
             $last->end = $node->end;
         } else {

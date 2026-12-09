@@ -65,7 +65,7 @@ final class TypedFrameBuilder
      * The scanner's builders of this block's own inline content, once resolution has paired them; plain texts and
      * breaks are readonly already.
      *
-     * @var array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent>|null
+     * @var array<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent>|null
      */
     public ?array $paired = null;
 

@@ -17,9 +17,12 @@ use MarkupCarve\Carve\Node;
  * What the inline pass knows from the block pass (C2-I-001, C2-I-125): the keys of the link
  * definitions, the footnote labels and the abbreviation definitions of the whole document.
  *
+ * Without a closer it makes the plain texts and line breaks of a content as builders.
+ *
  * @internal
+ * @implements \MarkupCarve\Carve\Inline\InlineLeaves<\MarkupCarve\Carve\Inline\InlineBuilder>
  */
-final class InlineContext
+final class InlineContext implements InlineLeaves
 {
     /**
      * Folded link definition keys (C2-I-079).
@@ -56,23 +59,23 @@ final class InlineContext
      * One blank node per kind for this parse. The inline pass clones them, which costs less than a constructor call
      * that derives the kind each node carries.
      *
-     * @var array<string, \MarkupCarve\Carve\Node>
+     * @var array<string, \MarkupCarve\Carve\Inline\InlineBuilder>
      */
     public array $blanks = [];
 
     /**
      * The blank text node, cloned on the hottest path without a lookup.
      */
-    public readonly Node $textBlank;
+    public readonly InlineBuilder $textBlank;
 
     public function __construct()
     {
-        $this->textBlank = Node::of(NodeType::Text);
+        $this->textBlank = new InlineBuilder(NodeType::Text, 'text');
     }
 
-    public function node(NodeType $kind, int $start, int $end): Node
+    public function node(NodeType $kind, int $start, int $end): InlineBuilder
     {
-        $node = clone ($this->blanks[$kind->value] ??= Node::of($kind));
+        $node = clone ($this->blanks[$kind->value] ??= new InlineBuilder($kind, $kind->value));
         $node->start = $start;
         $node->end = $end;
 
@@ -104,10 +107,15 @@ final class InlineContext
         return null;
     }
 
-    public function text(string $value, int $start, int $end): Node
+    public function lineBreak(bool $hard, int $start, int $end): InlineBuilder
+    {
+        return $this->node($hard ? NodeType::HardBreak : NodeType::SoftBreak, $start, $end);
+    }
+
+    public function text(string $value, int $start, int $end): InlineBuilder
     {
         $node = clone $this->textBlank;
-        $node->f = ['value' => $value];
+        $node->value = $value;
         $node->start = $start;
         $node->end = $end;
 

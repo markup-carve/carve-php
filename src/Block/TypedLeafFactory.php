@@ -111,7 +111,7 @@ final class TypedLeafFactory
      * @param array<int> $spans
      * @param int $mode
      *
-     * @return list<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent>
+     * @return list<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent>
      */
     public function pair(array $spans, int $mode): array
     {
@@ -122,7 +122,7 @@ final class TypedLeafFactory
      * @param array<int> $spans
      * @param int $mode
      *
-     * @return list<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent>
+     * @return list<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent>
      */
     public function parseInline(array $spans, int $mode): array
     {
@@ -132,7 +132,7 @@ final class TypedLeafFactory
     /**
      * Freezes paired builders and empties the list, releasing each builder once its node exists.
      *
-     * @param array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param array<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent> $nodes
      *
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>
      */
