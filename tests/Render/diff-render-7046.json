@@ -1,0 +1,67 @@
+{
+  "description": "renderDiff cases from the sweep of carve-php#7046, outputs as carve-js main writes them (C2-H-219 to C2-H-221).",
+  "cases": [
+    {
+      "id": "PHP-7071",
+      "summary": "a variable substitution in the after tree",
+      "before": "a\n",
+      "after": "{$v}: X\n\n{{ $v }}\n",
+      "options": {},
+      "expected": {
+        "html": "<p><del class=\"carve-diff\">a</del><ins class=\"carve-diff\">X</ins></p>"
+      }
+    },
+    {
+      "id": "PHP-7072",
+      "summary": "a list item that only gains a nested list keeps its text",
+      "before": "- a\n- b\n",
+      "after": "- a\n  - b\n",
+      "options": {},
+      "expected": {
+        "html": "<ul>\n  <li>a\n    <ins class=\"carve-diff\">\n      <ul>\n        <li>b</li>\n      </ul>\n    </ins>\n  </li>\n  <li><del class=\"carve-diff\">b</del></li>\n</ul>"
+      }
+    },
+    {
+      "id": "PHP-7073",
+      "summary": "a changed reference definition keeps the paragraph that uses it paired",
+      "before": "[a]: /url\n\nSee [a].\n",
+      "after": "[a]: /u\n\nPara\n\nSee [a].\n",
+      "options": {},
+      "expected": {
+        "html": "<ins class=\"carve-diff\">\n  <p>Para</p>\n</ins>\n<p>See <del class=\"carve-diff\"><a href=\"/url\">a</a></del><ins class=\"carve-diff\"><a href=\"/u\">a</a></ins>.</p>"
+      }
+    },
+    {
+      "id": "PHP-7074",
+      "summary": "a head group only the old table has stays before the body",
+      "before": "{header-rows=1 footer-rows=1}\n| a |\n| b |\n| c |\n",
+      "after": "{footer-rows=2 body-rows}\n|= F |\n| x |\n",
+      "options": {},
+      "expected": {
+        "html": "<table>\n  <thead>\n    <tr><td><del class=\"carve-diff\">a</del></td></tr>\n  </thead>\n  <tbody>\n    <tr><td><del class=\"carve-diff\">b</del></td></tr>\n  </tbody>\n  <tfoot>\n    <tr><td><del class=\"carve-diff\">c</del></td><th scope=\"row\"><ins class=\"carve-diff\">F</ins></th></tr>\n    <tr><td><ins class=\"carve-diff\">x</ins></td></tr>\n  </tfoot>\n</table>"
+      }
+    },
+    {
+      "id": "PHP-7075",
+      "summary": "a marked heading keeps its soft-break line unindented",
+      "before": "a\n",
+      "after": "# a\n  b\n",
+      "options": {},
+      "expected": {
+        "html": "<del class=\"carve-diff\">\n  <p>a</p>\n</del>\n<section id=\"a-b\">\n  <ins class=\"carve-diff\">\n    <h1>a\nb</h1>\n  </ins>\n</section>"
+      }
+    },
+    {
+      "id": "PHP-raw-input-item",
+      "summary": "a raw input in a list item is not a task checkbox, and an equal raw node stays unmarked",
+      "before": "- old `<input>`{=html} tail\n",
+      "after": "- new `<input>`{=html} tail\n",
+      "options": {
+        "rawHtml": true
+      },
+      "expected": {
+        "html": "<ul>\n  <li><del class=\"carve-diff\">old</del><ins class=\"carve-diff\">new</ins> <input> tail</li>\n</ul>"
+      }
+    }
+  ]
+}

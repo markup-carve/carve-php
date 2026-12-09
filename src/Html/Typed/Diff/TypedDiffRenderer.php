@@ -254,12 +254,30 @@ final class TypedDiffRenderer
     {
         $before = $this->inlineFragment($step->old, true);
         $after = $this->inlineFragment($step->next);
+        $same = $this->markup->inert($after);
+        if ($this->markup->inert($before) === $same || ($this->oldOnlyOptions() && $this->liveSame($step->old, $same))) {
+            return $after;
+        }
 
-        return $this->markup->inert($before) === $this->markup->inert($after) ? $after
-            : $this->markup->mark(DiffStepKind::Old, $before) . $this->markup->mark(DiffStepKind::New, $after);
+        return $this->markup->mark(DiffStepKind::Old, $before) . $this->markup->mark(DiffStepKind::New, $after);
     }
 
-    private function inlineFragment(Node|string|null $item, bool $deleted = false): string
+    /**
+     * The old-only options (C2-H-222) change what an equal node writes.
+     */
+    private function oldOnlyOptions(): bool
+    {
+        $o = $this->nextHtml->o;
+
+        return $o->rawHtml || $o->roundtrip || $o->sourceLines || $o->typedCodeBlockRenderer !== null;
+    }
+
+    private function liveSame(Node|string|null $old, string $same): bool
+    {
+        return $this->markup->inert($this->inlineFragment($old, false, true)) === $same;
+    }
+
+    private function inlineFragment(Node|string|null $item, bool $deleted = false, bool $oldLive = false): string
     {
         $node = $this->node($item);
         if ($node instanceof SoftBreak) {
@@ -272,7 +290,7 @@ final class TypedDiffRenderer
             throw new UnsupportedNode();
         }
 
-        return $this->markup->inside($this->fragment(new Paragraph([$node]), $deleted));
+        return $this->markup->inside($this->fragment(new Paragraph([$node]), $deleted, $oldLive));
     }
 
     private function fullProfile(): bool

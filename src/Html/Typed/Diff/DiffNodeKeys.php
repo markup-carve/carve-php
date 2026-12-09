@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use WeakMap;
 
@@ -93,10 +94,17 @@ final class DiffNodeKeys
     private function nodeText(Node $node, bool $deep): string
     {
         // Generated nodes hold public properties only, so the cast keys them by name.
-        $out = 'N' . $node->type()->value . '{';
+        $type = $node->type()->value;
+        $out = 'N' . $type . '{';
         $text = !$deep && $node instanceof Text;
-        foreach ((array)$node as $name => $value) {
+        $fields = (array)$node;
+        $results = Tables::AST_RESULTS[$type] ?? null;
+        $keyed = $results !== null && ($fields['key'] ?? null) !== null;
+        foreach ($fields as $name => $value) {
             if ($value === null || $this->skipped((string)$name, $deep, $text)) {
+                continue;
+            }
+            if ($results !== null && $this->result($results[$name] ?? null, $keyed)) {
                 continue;
             }
             if ($value === [] && isset(TreeEncoder::OMIT_EMPTY[$name])) {
@@ -111,6 +119,19 @@ final class DiffNodeKeys
     private function skipped(string $name, bool $deep, bool $text): bool
     {
         return isset(self::IGNORED[$name]) || (!$deep && (isset(self::CHILD_SLOTS[$name]) || ($text && $name === 'value')));
+    }
+
+    /**
+     * C2-A-161, C2-A-162: a result field, such as a reference use's destination, makes no change. Span-derived cell
+     * spans are compared: equal span marks give equal spans.
+     */
+    private function result(?string $when, bool $keyed): bool
+    {
+        return match ($when) {
+            null, 'derived from authored span mark' => false,
+            'reference use' => $keyed,
+            default => true,
+        };
     }
 
     private function label(string $name): string

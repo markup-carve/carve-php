@@ -10,17 +10,24 @@ use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\ClosureRenderer;
 use MarkupCarve\Carve\Extension\NodeRenderer;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Snippet\Expander;
 use UnexpectedValueException;
 
 /**
- * @phpstan-type DiffNode array{type:string,children?:list<DiffNode>,caption?:DiffNode,value?:string,kind?:string,level?:int,span?:mixed}
+ * @phpstan-type DiffNode array{
+ *     type:string,children?:list<DiffNode>,caption?:DiffNode,value?:string,kind?:string,level?:int,span?:mixed,
+ *     task?:array<string, string>,
+ * }
  * @phpstan-type Step array{kind:'same'|'pair',old:DiffNode,next:DiffNode}|array{kind:'old',old:DiffNode}|array{kind:'new',next:DiffNode}
  *
  * @internal
  */
 final class DiffRenderer
 {
+    private DiffMarkup $markup;
+
     /**
      * Live attributes that must keep canonical values.
      *
@@ -47,16 +54,6 @@ final class DiffRenderer
     ];
 
     /**
-     * @var string
-     */
-    private const INS = '<ins class="carve-diff">';
-
-    /**
-     * @var string
-     */
-    private const DEL = '<del class="carve-diff">';
-
-    /**
      * Hold both render views and the options for this diff call.
      *
      * @phpstan-param DiffNode $next
@@ -68,6 +65,7 @@ final class DiffRenderer
      */
     private function __construct(private array $old, private array $next, private array $options)
     {
+        $this->markup = new DiffMarkup();
     }
 
     /**
@@ -106,7 +104,21 @@ final class DiffRenderer
      */
     private static function readView(Node $source, array $options): array
     {
-        $value = json_decode(Engine::encodeTree(Engine::renderView($source, $options)), true, 512, JSON_THROW_ON_ERROR);
+        $view = Engine::renderView($source, $options);
+        // The render view's `origin` is not an interchange field, and HTML never reads it.
+        $pending = [$view];
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            unset($node->f['origin']);
+            Expander::eachList($node, static function (iterable $nodes) use (&$pending): void {
+                foreach ($nodes as $child) {
+                    if ($child instanceof Node) {
+                        $pending[] = $child;
+                    }
+                }
+            });
+        }
+        $value = json_decode(Engine::encodeTree($view), true, 512, JSON_THROW_ON_ERROR);
         self::validateNode($value);
 
         return $value;
@@ -174,9 +186,12 @@ final class DiffRenderer
         return $out;
     }
 
+    /**
+     * C2-A-161: result fields, such as a reference link's destination, make no change.
+     */
     private static function equal(mixed $a, mixed $b): bool
     {
-        return self::normalized($a) === self::normalized($b);
+        return TreeEquality::normalize($a) === TreeEquality::normalize($b);
     }
 
     private static function compatible(mixed $a, mixed $b): bool
@@ -186,7 +201,7 @@ final class DiffRenderer
         }
 
         return ($a['type'] ?? null) === ($b['type'] ?? null)
-            && self::normalized($a, false, false) === self::normalized($b, false, false);
+            && TreeEquality::normalize(self::normalized($a, false, false)) === TreeEquality::normalize(self::normalized($b, false, false));
     }
 
     /**
@@ -205,7 +220,7 @@ final class DiffRenderer
         $ids = [[], []];
         foreach ([$a, $b] as $side => $items) {
             foreach ($items as $item) {
-                $value = self::normalized($item);
+                $value = TreeEquality::normalize($item);
                 if (is_array($value)) {
                     // `===` holds for -0.0 and 0.0, serialize() tells them apart.
                     array_walk_recursive($value, static function (string|int|float|bool|null &$leaf): void {
@@ -333,9 +348,9 @@ final class DiffRenderer
         ], true)));
         $doc['children'] = [$node, ...$definitions];
         $options = $deleted ? $this->oldOptions() : $this->options;
-        $html = self::withoutNotes(Engine::render($doc, $options));
+        $html = $this->markup->withoutNotes(Engine::render($doc, $options));
 
-        return $deleted ? self::inert($html) : $html;
+        return $deleted ? $this->markup->inert($html) : $html;
     }
 
     /**
@@ -378,62 +393,6 @@ final class DiffRenderer
         return str_replace("\u{00A0}", '&nbsp;', htmlspecialchars($value, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8'));
     }
 
-    private static function withoutNotes(string $html): string
-    {
-        $start = strrpos($html, '<section role="doc-endnotes"');
-        if ($start === false) {
-            return $html;
-        }
-        $end = strpos($html, '</section>', $start);
-
-        return $end === false ? $html : rtrim(substr($html, 0, $start)) . substr($html, $end + 10);
-    }
-
-    private static function inert(string $html): string
-    {
-        return preg_replace_callback(
-            '/<[A-Za-z][^>]*>/',
-            static fn (array $m): string => preg_replace(
-                '/\s(?:id|name|data-carve-[\w-]+|data-source-[\w-]+)="[^"]*"/',
-                '',
-                $m[0],
-            ) ?? $m[0],
-            $html,
-        ) ?? $html;
-    }
-
-    private static function mark(string $kind, string $html, bool $block = false): string
-    {
-        if ($html === '') {
-            return '';
-        }
-        $open = $kind === 'old' ? self::DEL : self::INS;
-        $close = $kind === 'old' ? '</del>' : '</ins>';
-        if (!$block) {
-            return $open . $html . $close;
-        }
-        $content = preg_replace('/(^|\n)([ \t]*)(?=<(?!\/code>))/', '$1  $2', $html) ?? $html;
-
-        return $open . "\n" . $content . "\n" . $close;
-    }
-
-    private static function inside(string $html): string
-    {
-        $start = strpos($html, '>');
-        $end = strrpos($html, '</');
-
-        return $start !== false && $end !== false && $end > $start ? substr($html, $start + 1, $end - $start - 1) : $html;
-    }
-
-    private static function withInside(string $html, string $value): string
-    {
-        $start = strpos($html, '>');
-        $end = strrpos($html, '</');
-
-        return $start !== false && $end !== false && $end > $start
-            ? substr($html, 0, $start + 1) . $value . substr($html, $end) : $html;
-    }
-
     /**
      * inlineFragment diff rendering step.
      *
@@ -441,8 +400,9 @@ final class DiffRenderer
      *
      * @param array<mixed> $node
      * @param bool $deleted
+     * @param bool $oldLive
      */
-    private function inlineFragment(array $node, bool $deleted = false): string
+    private function inlineFragment(array $node, bool $deleted = false, bool $oldLive = false): string
     {
         if ($node['type'] === 'soft_break') {
             return "\n";
@@ -451,7 +411,7 @@ final class DiffRenderer
             return Escape::text($node['value'] ?? '');
         }
 
-        return self::inside($this->fragment(['type' => 'paragraph', 'children' => [$node]], $deleted));
+        return $this->markup->inside($this->fragment(['type' => 'paragraph', 'children' => [$node]], $deleted, $oldLive));
     }
 
     /**
@@ -487,7 +447,7 @@ final class DiffRenderer
         $added = '';
         foreach (self::align(self::tokens($old), self::tokens($next), false) as $step) {
             if ($step['kind'] === 'same') {
-                $out .= self::mark('old', $removed) . self::mark('new', $added);
+                $out .= $this->markup->mark('old', $removed) . $this->markup->mark('new', $added);
                 $removed = $added = '';
                 $out .= $this->inlineFragment(['type' => 'text', 'value' => $step['next']]);
             } elseif ($step['kind'] === 'old') {
@@ -497,7 +457,7 @@ final class DiffRenderer
             }
         }
 
-        return $out . self::mark('old', $removed) . self::mark('new', $added);
+        return $out . $this->markup->mark('old', $removed) . $this->markup->mark('new', $added);
     }
 
     /**
@@ -515,11 +475,11 @@ final class DiffRenderer
             return $this->textDiff($a['value'] ?? '', $b['value'] ?? '');
         }
         if (isset($a['children'], $b['children'])) {
-            return self::withInside($this->inlineFragment($b), $this->inlineSteps($a['children'], $b['children']));
+            return $this->markup->withInside($this->inlineFragment($b), $this->inlineSteps($a['children'], $b['children']));
         }
 
-        return self::mark('old', $this->inlineFragment($a, true))
-            . self::mark('new', $this->inlineFragment($b));
+        return $this->markup->mark('old', $this->inlineFragment($a, true))
+            . $this->markup->mark('new', $this->inlineFragment($b));
     }
 
     /**
@@ -534,16 +494,16 @@ final class DiffRenderer
         foreach (self::align($a, $b) as $step) {
             $kind = $step['kind'];
             if ($kind === 'old' && isset($step['old'])) {
-                $out .= self::mark('old', $this->inlineFragment($step['old'], true));
+                $out .= $this->markup->mark('old', $this->inlineFragment($step['old'], true));
             } elseif ($kind === 'new' && isset($step['next'])) {
-                $out .= self::mark('new', $this->inlineFragment($step['next']));
+                $out .= $this->markup->mark('new', $this->inlineFragment($step['next']));
             } elseif ($kind === 'pair' && isset($step['old'], $step['next'])) {
                 $out .= $this->pairedInline($step['old'], $step['next']);
             } elseif (isset($step['old'], $step['next'])) {
-                $before = $this->inlineFragment($step['old'], true);
                 $after = $this->inlineFragment($step['next']);
-                $out .= self::inert($before) === self::inert($after) ? $after
-                    : self::mark('old', $before) . self::mark('new', $after);
+                $live = $this->inlineFragment($step['old'], false, true);
+                $out .= $this->markup->inert($live) === $this->markup->inert($after) ? $after
+                    : $this->markup->mark('old', $this->inlineFragment($step['old'], true)) . $this->markup->mark('new', $after);
             }
         }
 
@@ -589,7 +549,7 @@ final class DiffRenderer
             }
             $html = $this->blockStep($step);
             if ($html !== '') {
-                $out[] = str_repeat('  ', count($levels)) . str_replace("\n", "\n" . str_repeat('  ', count($levels)), $html);
+                $out[] = $this->markup->indent($html, count($levels));
             }
         }
         while ($levels !== []) {
@@ -629,9 +589,9 @@ final class DiffRenderer
         $heading = substr($html, $line + 1, strrpos($html, "\n") - $line - 1);
         $heading = preg_replace('/^  /m', '', $heading) ?? $heading;
         if ($step['kind'] === 'new') {
-            $heading = self::mark('new', $heading, true);
+            $heading = $this->markup->mark('new', $heading, true);
         }
-        $out[] = str_repeat('  ', count($levels)) . str_replace("\n", "\n" . str_repeat('  ', count($levels)), $heading);
+        $out[] = $this->markup->indent($heading, count($levels));
 
         return true;
     }
@@ -642,7 +602,8 @@ final class DiffRenderer
         $after = $this->noteSection($this->next);
 
         return $before === $after ? $after : implode("\n", array_filter([
-            self::mark('old', self::inert($this->noteSection($this->old, true)), true), self::mark('new', $after, true),
+            $this->markup->mark('old', $this->markup->inert($this->noteSection($this->old, true)), true),
+            $this->markup->mark('new', $after, true),
         ]));
     }
 
@@ -718,19 +679,19 @@ final class DiffRenderer
     private function blockStep(array $step): string
     {
         if ($step['kind'] === 'old') {
-            return self::mark('old', $this->fragment($step['old'], true), true);
+            return $this->markup->mark('old', $this->fragment($step['old'], true), true);
         }
         if ($step['kind'] === 'new') {
-            return self::mark('new', $this->fragment($step['next']), true);
+            return $this->markup->mark('new', $this->fragment($step['next']), true);
         }
         $old = $step['old'];
         $next = $step['next'];
         $before = $this->fragment($old, true);
         $after = $this->fragment($next);
-        if ($step['kind'] === 'same' && self::inert($before) === self::inert($after)) {
+        if ($step['kind'] === 'same' && $this->markup->inert($before) === $this->markup->inert($after)) {
             return $after;
         }
-        if ($step['kind'] === 'same' && self::inert($this->fragment($old, false, true)) === self::inert($after)) {
+        if ($step['kind'] === 'same' && $this->markup->inert($this->fragment($old, false, true)) === $this->markup->inert($after)) {
             return $after;
         }
 
@@ -758,7 +719,9 @@ final class DiffRenderer
                 return $this->captionDiff($after, $old, $next);
             }
 
-            return $this->captionDiff($this->replaceText($after, $this->inlineSteps($old['children'], $next['children'])), $old, $next);
+            $body = $this->markup->replaceText($after, $this->inlineSteps($old['children'], $next['children']));
+
+            return $this->captionDiff($body, $old, $next);
         }
         if ($next['type'] === 'block_quote') {
             return $this->captionDiff($this->quoteDiff($old, $next, $after), $old, $next);
@@ -768,32 +731,20 @@ final class DiffRenderer
         }
         if ($next['type'] === 'table') {
             if ($this->definitionsDiffer()) {
-                return self::mark('old', $before, true) . "\n" . self::mark('new', $after, true);
+                return $this->markup->mark('old', $before, true) . "\n" . $this->markup->mark('new', $after, true);
             }
 
             return $this->captionDiff($this->tableDiff($old, $next, $after), $old, $next);
         }
         if ($next['type'] === 'definition_list') {
             if ($this->definitionsDiffer()) {
-                return self::mark('old', $before, true) . "\n" . self::mark('new', $after, true);
+                return $this->markup->mark('old', $before, true) . "\n" . $this->markup->mark('new', $after, true);
             }
 
             return $this->definitionDiff($old, $next, $after);
         }
 
-        return self::mark('old', $before, true) . "\n" . self::mark('new', $after, true);
-    }
-
-    private function replaceText(string $html, string $body): string
-    {
-        if (!preg_match('/<(p|h[1-6]|li|dt|dd)\b[^>]*>/', $html, $match, PREG_OFFSET_CAPTURE)) {
-            return self::withInside($html, $body);
-        }
-        $tag = $match[1][0];
-        $start = $match[0][1] + strlen($match[0][0]);
-        $end = strpos($html, '</' . $tag . '>', $start);
-
-        return $end === false ? $html : substr($html, 0, $start) . $body . substr($html, $end);
+        return $this->markup->mark('old', $before, true) . "\n" . $this->markup->mark('new', $after, true);
     }
 
     /**
@@ -814,7 +765,7 @@ final class DiffRenderer
             count($a) === 1 && count($b) === 1 && $a[0]['type'] === 'paragraph' && $b[0]['type'] === 'paragraph'
             && !str_contains($html, "\n")
         ) {
-            return $this->replaceText($html, $this->inlineSteps($a[0]['children'] ?? [], $b[0]['children'] ?? []));
+            return $this->markup->replaceText($html, $this->inlineSteps($a[0]['children'] ?? [], $b[0]['children'] ?? []));
         }
         $start = strpos($html, '<blockquote');
         $open = $start === false ? false : strpos($html, '>', $start);
@@ -823,13 +774,11 @@ final class DiffRenderer
             return $html;
         }
         $body = $this->blockSteps($a, $b);
-        $prefix = substr($html, 0, $start);
-        preg_match('/(?:^|\n)( *)$/', $prefix, $indent);
+        preg_match('/(?:^|\n)( *)$/', substr($html, 0, $start), $indent);
         $level = intdiv(strlen($indent[1] ?? ''), 2);
-        $padding = str_repeat('  ', $level + 1);
+        $inner = $body === '' ? "\n" : "\n" . $this->markup->indent($body, $level + 1) . "\n" . str_repeat('  ', $level);
 
-        return substr($html, 0, $open + 1) . "\n" . $padding . str_replace("\n", "\n" . $padding, $body)
-            . "\n" . str_repeat('  ', $level) . substr($html, $close);
+        return substr($html, 0, $open + 1) . $inner . substr($html, $close);
     }
 
     /**
@@ -841,11 +790,12 @@ final class DiffRenderer
      * @param array<mixed> $list
      * @param array<mixed> $item
      * @param bool $deleted
+     * @param bool $oldLive
      */
-    private function itemHtml(array $list, array $item, bool $deleted): string
+    private function itemHtml(array $list, array $item, bool $deleted, bool $oldLive = false): string
     {
         $list['children'] = [$item];
-        $html = $this->fragment($list, $deleted);
+        $html = $this->fragment($list, $deleted, $oldLive);
         $start = strpos($html, '<li');
         $end = strrpos($html, '</li>');
 
@@ -876,7 +826,7 @@ final class DiffRenderer
         $head = strrpos(substr($html, 0, $first), "\n");
         $head = $head === false ? $first : $head + 1;
 
-        return substr($html, 0, $head) . '  ' . implode("\n  ", $out) . substr($html, $end + 5);
+        return substr($html, 0, $head) . preg_replace('/^/m', '  ', implode("\n", $out)) . substr($html, $end + 5);
     }
 
     /**
@@ -898,23 +848,47 @@ final class DiffRenderer
         if ($kind === 'old' || $kind === 'new') {
             $target = $kind === 'old' ? $before : $after;
 
-            return self::withInside($target, self::mark($kind, self::inside($target)));
+            return $this->markup->withInside($target, $this->markup->mark($kind, $this->markup->inside($target)));
         }
-        if ($kind === 'same') {
+        $live = $step['kind'] === 'same' ? $this->itemHtml($old, $step['old'], false, true) : null;
+        if ($live !== null && $this->markup->inert($live) === $this->markup->inert($after)) {
             return $after;
         }
-        $a = $step['old']['children'][0] ?? null;
-        $b = $step['next']['children'][0] ?? null;
-        $nested = count($step['old']['children'] ?? []) > 1 || count($step['next']['children'] ?? []) > 1;
-        if (!$nested && $a !== null && $b !== null && $a['type'] === 'paragraph' && $b['type'] === 'paragraph') {
-            return $this->replaceText($after, $this->inlineSteps($a['children'] ?? [], $b['children'] ?? []));
+        $left = $step['old']['children'] ?? [];
+        $right = $step['next']['children'] ?? [];
+        $task = isset($step['next']['task']);
+        if (count($left) > 1 || count($right) > 1) {
+            return $this->nestedItem($left, $right, $after, $task);
+        }
+        $a = $left[0] ?? null;
+        $b = $right[0] ?? null;
+        if ($a !== null && $b !== null && $a['type'] === 'paragraph' && $b['type'] === 'paragraph') {
+            return $this->markup->replaceItemText($after, $this->inlineSteps($a['children'] ?? [], $b['children'] ?? []), $task);
         }
 
-        return self::withInside($after, str_replace(
-            "\n",
-            "\n  ",
-            self::mark('old', self::inside($before)) . self::mark('new', self::inside($after)),
-        ));
+        return $this->markup->pairInside($before, $after);
+    }
+
+    /**
+     * C2-H-220: a paired item with more than one block aligns its blocks, in the after item's `li`.
+     *
+     * @param list<DiffNode> $a
+     * @param list<DiffNode> $b
+     * @param string $after
+     * @param bool $task
+     */
+    private function nestedItem(array $a, array $b, string $after, bool $task): string
+    {
+        $content = $this->blockSteps($a, $b);
+        if (!str_contains($after, '<p')) {
+            $content = preg_replace('~^<p\b[^>]*>(.*?)</p>~s', '$1', $content) ?? $content;
+        }
+        if ($task && preg_match('/<input\b[^>]*>/', $after, $control)) {
+            $at = str_starts_with($content, '<p') ? (int)strpos($content, '>') + 1 : 0;
+            $content = substr($content, 0, $at) . $control[0] . ' ' . substr($content, $at);
+        }
+
+        return $this->markup->withInside($after, $this->markup->indent($content, 1));
     }
 
     /**
@@ -971,7 +945,7 @@ final class DiffRenderer
                 $rows[] = $this->rowStep($step, $old, $next, $a ?? ['type' => $type], $b ?? ['type' => $type]);
             }
             $replacement = '<' . $tag . ">\n" . implode("\n", array_map(
-                static fn (string $row): string => '    ' . str_replace("\n", "\n    ", $row),
+                fn (string $row): string => $this->markup->indent($row, 2),
                 $rows,
             )) . "\n  </" . $tag . '>';
             $html = $b !== null ? (preg_replace('~<' . $tag . '\\b[^>]*>.*?</' . $tag . '>~s', $replacement, $html, 1) ?? $html)
@@ -983,11 +957,8 @@ final class DiffRenderer
 
     private function insertTableGroup(string $html, string $type, string $replacement): string
     {
-        $anchor = $type === 'table_head' ? '<tbody' : ($type === 'table_body' ? '<tfoot' : '</table>');
-        $at = strpos($html, $anchor);
-        if ($at === false) {
-            $at = strpos($html, '</table>');
-        }
+        $anchor = $type === 'table_head' ? '~<(?:tbody|tfoot)\b~' : ($type === 'table_body' ? '~<tfoot\b~' : '~</table>~');
+        $at = preg_match($anchor, $html, $found, PREG_OFFSET_CAPTURE) ? $found[0][1] : strpos($html, '</table>');
         if ($at === false) {
             return $html;
         }
@@ -1053,7 +1024,7 @@ final class DiffRenderer
 
         return preg_replace_callback(
             '~(<t[dh]\\b[^>]*>)(.*?)(</t[dh]>)~s',
-            static fn (array $m): string => $m[1] . self::mark($kind, $m[2]) . $m[3],
+            fn (array $m): string => $m[1] . $this->markup->mark($kind, $m[2]) . $m[3],
             $target,
         ) ?? $target;
     }
@@ -1110,17 +1081,17 @@ final class DiffRenderer
         if ($step['kind'] === 'old' || $step['kind'] === 'new') {
             $target = $step['kind'] === 'old' ? $left : $right;
 
-            return self::withInside($target, self::mark($step['kind'], self::inside($target)));
+            return $this->markup->withInside($target, $this->markup->mark($step['kind'], $this->markup->inside($target)));
         }
-        if ($step['kind'] === 'same' && self::inert($left) === self::inert($right)) {
+        if ($step['kind'] === 'same' && $this->markup->inert($left) === $this->markup->inert($right)) {
             return $right;
         }
         $oldText = $step['old']['children'][0]['children'] ?? null;
         $newText = $step['next']['children'][0]['children'] ?? null;
 
         return $oldText !== null && $newText !== null
-            ? self::withInside($right, $this->inlineSteps($oldText, $newText))
-            : self::withInside($left, self::mark('old', self::inside($left)));
+            ? $this->markup->withInside($right, $this->inlineSteps($oldText, $newText))
+            : $this->markup->withInside($left, $this->markup->mark('old', $this->markup->inside($left)));
     }
 
     /**
@@ -1140,7 +1111,7 @@ final class DiffRenderer
             $items[] = $this->definitionStep($step, $old, $next);
         }
 
-        return self::withInside($html, "\n  " . implode("\n  ", $items) . "\n");
+        return $this->markup->withInside($html, "\n  " . implode("\n  ", $items) . "\n");
     }
 
     /**
@@ -1163,9 +1134,9 @@ final class DiffRenderer
         if ($step['kind'] === 'old' || $step['kind'] === 'new') {
             $target = $step['kind'] === 'old' ? $before : $after;
 
-            return self::withInside($target, self::mark($step['kind'], self::inside($target)));
+            return $this->markup->withInside($target, $this->markup->mark($step['kind'], $this->markup->inside($target)));
         }
-        if ($step['kind'] === 'same' && self::inert($before) === self::inert($after)) {
+        if ($step['kind'] === 'same' && $this->markup->inert($before) === $this->markup->inert($after)) {
             return $after;
         }
         if ($a === null || $b === null) {
@@ -1192,8 +1163,8 @@ final class DiffRenderer
         $right = $b['type'] === 'definition_term' ? ($b['children'] ?? []) : ($b['children'][0]['children'] ?? null);
 
         return $left !== null && $right !== null && !str_contains($after, '<p')
-            ? self::withInside($after, $this->inlineSteps($left, $right))
-            : self::withInside($after, self::mark('old', self::inside($before)) . self::mark('new', self::inside($after)));
+            ? $this->markup->withInside($after, $this->inlineSteps($left, $right))
+            : $this->markup->pairInside($before, $after);
     }
 
     /**

@@ -190,6 +190,27 @@ final readonly class DiffMarkup
     /**
      * `$html` with the content of its first text element replaced by `$body`.
      */
+
+    /**
+     * The item's text, after the checkbox of a task item.
+     */
+    public function replaceItemText(string $html, string $value, bool $task): string
+    {
+        if (!$task || !preg_match('/<input\b[^>]*>/', $html, $control, PREG_OFFSET_CAPTURE)) {
+            return $this->replaceText($html, $value);
+        }
+        $start = $control[0][1] + strlen($control[0][0]);
+        $paragraph = strpos($html, '</p>', $start);
+        $item = (int)strrpos($html, '</li>');
+        $end = $paragraph === false ? $item : min($paragraph, $item);
+        if ($end < $start) {
+            return $html;
+        }
+        preg_match('/^\s*/', substr($html, $start, $end - $start), $spacing);
+
+        return substr($html, 0, $start) . ($spacing[0] ?? '') . $value . substr($html, $end);
+    }
+
     public function replaceText(string $html, string $body): string
     {
         if (!preg_match('/<(p|h[1-6]|li|dt|dd)\b[^>]*>/', $html, $match, PREG_OFFSET_CAPTURE)) {

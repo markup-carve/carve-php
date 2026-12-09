@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Generated\DefinitionList;
 use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Table;
@@ -39,7 +40,11 @@ final readonly class DiffStructures
      *
      * @var array<class-string<RowGroup>, string>
      */
-    private const GROUP_ANCHORS = [TableHead::class => '<tbody', TableBody::class => '<tfoot', TableFoot::class => '</table>'];
+    private const GROUP_ANCHORS = [
+        TableHead::class => '~<(?:tbody|tfoot)\b~',
+        TableBody::class => '~<tfoot\b~',
+        TableFoot::class => '~</table>~',
+    ];
 
     /**
      * @var string
@@ -138,9 +143,9 @@ final readonly class DiffStructures
         );
     }
 
-    private function itemHtml(ListNode $list, Node $item, bool $deleted): string
+    private function itemHtml(ListNode $list, Node $item, bool $deleted, bool $oldLive = false): string
     {
-        $html = $this->diff->fragment($list->withChildren([$item]), $deleted);
+        $html = $this->diff->fragment($list->withChildren([$item]), $deleted, $oldLive);
         $start = strpos($html, '<li');
         $end = strrpos($html, '</li>');
 
@@ -158,18 +163,24 @@ final readonly class DiffStructures
         if ($step->kind === DiffStepKind::Old || $step->kind === DiffStepKind::New) {
             return $this->markup->markInside($step->kind, $step->kind === DiffStepKind::Old ? $before : $after);
         }
-        if ($step->kind === DiffStepKind::Same) {
+        $item = $this->diff->node($step->old);
+        if (
+            $step->kind === DiffStepKind::Same
+            && $this->markup->inert($this->itemHtml($old, $item, false, true)) === $this->markup->inert($after)
+        ) {
             return $after;
         }
-        $left = $this->diff->children($this->diff->node($step->old)) ?? [];
-        $right = $this->diff->children($this->diff->node($step->next)) ?? [];
+        $left = $this->diff->children($item) ?? [];
+        $nextItem = $this->diff->node($step->next);
+        $right = $this->diff->children($nextItem) ?? [];
+        $task = $nextItem instanceof ListItem && $nextItem->task !== null;
         $a = $left[0] ?? null;
         $b = $right[0] ?? null;
         if (count($left) > 1 || count($right) > 1) {
             return $this->nestedBlocks($left, $right, $after);
         }
         if ($a instanceof Paragraph && $b instanceof Paragraph) {
-            return $this->markup->replaceText($after, $this->diff->inlineSteps($a->children, $b->children));
+            return $this->markup->replaceItemText($after, $this->diff->inlineSteps($a->children, $b->children), $task);
         }
 
         return $this->markup->withInside(
@@ -363,10 +374,7 @@ final readonly class DiffStructures
 
     private function insertTableGroup(string $html, string $anchor, string $replacement): string
     {
-        $at = strpos($html, $anchor);
-        if ($at === false) {
-            $at = strpos($html, '</table>');
-        }
+        $at = preg_match($anchor, $html, $found, PREG_OFFSET_CAPTURE) ? $found[0][1] : strpos($html, '</table>');
         if ($at === false) {
             return $html;
         }
