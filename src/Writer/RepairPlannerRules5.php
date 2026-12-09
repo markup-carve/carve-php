@@ -503,7 +503,7 @@ trait RepairPlannerRules5
         if ($next === null || $owner === null) {
             return false;
         }
-        $mark = self::firstMark($this->nodeRead, $next, $nextPath, self::closer($this->nodeRead, $owner), $this->escapes);
+        $mark = $this->firstMark($next, $nextPath, $this->closer($owner), $this->escapes);
 
         return $mark !== null && $this->addEscape($mark[0], $mark[1]);
     }

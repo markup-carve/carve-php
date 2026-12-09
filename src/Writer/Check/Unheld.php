@@ -15,24 +15,28 @@ use MarkupCarve\Carve\Ast\NodeType;
  */
 final class Unheld
 {
-    public static function report(Check $check, Node $parsed): void
+    public function __construct(private readonly Check $c)
     {
-        $source = $check->source;
-        $stop = $check->stopNode;
-        $writer = $check->w->groupWriter;
+    }
+
+    public function report(Node $parsed): void
+    {
+        $source = $this->c->source;
+        $stop = $this->c->stopNode;
+        $writer = $this->c->w->groupWriter;
         if (
             $source === null || $stop === null || $parsed->start === null || !$writer instanceof TreeGroupWriter
-            || !self::opensFrom($parsed->children(), $check->stopByte)
+            || !self::opensFrom($parsed->children(), $this->c->stopByte)
         ) {
             return;
         }
-        $candidate = $writer->marked($check->w, $check->w->group);
+        $candidate = $writer->marked($this->c->w, $this->c->w->group);
         $spelling = $candidate['source'];
         $shift = $source === $spelling ? 0 : (substr($source, 1) === $spelling ? 1 : -1);
         if ($shift < 0) {
             return;
         }
-        self::reportMarked($check, $parsed, $stop, $source, $candidate, $shift);
+        $this->reportMarked($parsed, $stop, $source, $candidate, $shift);
     }
 
     /**
@@ -56,20 +60,19 @@ final class Unheld
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $check
      * @param \MarkupCarve\Carve\Writer\Check\Node $parsed
      * @param \MarkupCarve\Carve\Writer\Check\Node $stop
      * @param string $source
      * @param array<string, mixed> $candidate
      * @param int $shift
      */
-    private static function reportMarked(Check $check, Node $parsed, Node $stop, string $source, array $candidate, int $shift): void
+    private function reportMarked(Node $parsed, Node $stop, string $source, array $candidate, int $shift): void
     {
         $ranges = $candidate['ranges'] ?? null;
         if (!is_array($ranges)) {
             return;
         }
-        $first = $check->w->groupFirst;
+        $first = $this->c->w->groupFirst;
         $rebase = static fn (string $path): string => preg_replace_callback(
             '~^/children/(\d+)~',
             static fn (array $match): string => '/children/' . ((int)$match[1] - $first),
@@ -80,7 +83,7 @@ final class Unheld
             return;
         }
         $behind = $span[1] + $shift;
-        $texts = self::writtenTexts($check->w->group, $ranges, $rebase, $shift);
+        $texts = self::writtenTexts($this->c->w->group, $ranges, $rebase, $shift);
         $held = is_string($candidate['compactNodes'] ?? null) ? $candidate['compactNodes'] : '';
         $types = [];
         foreach (is_array($candidate['nodeTypes'] ?? null) ? $candidate['nodeTypes'] : [] as $id => $type) {
@@ -90,14 +93,13 @@ final class Unheld
         }
         $pending = array_reverse($parsed->children());
         while (($node = array_pop($pending)) !== null) {
-            if (!self::reportNode($check, $node, $texts, $held, $types, $shift, $source, $behind)) {
+            if (!$this->reportNode($node, $texts, $held, $types, $shift, $source, $behind)) {
                 array_push($pending, ...array_reverse($node->children()));
             }
         }
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $check
      * @param \MarkupCarve\Carve\Writer\Check\Node $node
      * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\Node, int, int}> $texts
      * @param string $held Packed source offsets and type ids, in source order.
@@ -106,8 +108,7 @@ final class Unheld
      * @param int $behind
      * @param string $source
      */
-    private static function reportNode(
-        Check $check,
+    private function reportNode(
         Node $node,
         array $texts,
         string $held,
@@ -137,8 +138,8 @@ final class Unheld
         if ((($text->value ?? '')[$offset] ?? '') === '[' && isset(Compare::BRACKETED[$owner->type])) {
             return true;
         }
-        if (!self::readsIntoCloser($owner, $text, $offset) && Compare::escapeAt($check, $text, $offset)) {
-            Check::add($check->constructs, $check->last());
+        if (!self::readsIntoCloser($owner, $text, $offset) && $this->c->compare()->escapeAt($text, $offset)) {
+            Check::add($this->c->constructs, $this->c->last());
         }
 
         return true;

@@ -16,39 +16,38 @@ trait PassesRules1
      * placed before the first write, and new ones go through the repair again until no pair is left. A pair round that
      * loses a node is taken back.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      */
-    public static function writeGroup(WriterState $w, Node $document, array $group, bool $first): void
+    public function writeGroup(Node $document, array $group, bool $first): void
     {
-        $w->group = $group;
+        $this->w->group = $group;
         $early = [];
-        foreach (Notes::earlyTextNoteClosers($w, $group) as $escape) {
-            if (!in_array($escape->at, $w->escapesOf($escape->node), true)) {
+        foreach (Notes::earlyTextNoteClosers($this->w, $group) as $escape) {
+            if (!in_array($escape->at, $this->w->escapesOf($escape->node), true)) {
                 $early[] = $escape;
             }
         }
-        Round::addEscapes($w, $early);
+        Round::addEscapes($this->w, $early);
         // carve-js `pairReach`: plain paragraphs take their pair escapes before the write (EARLY_PAIRS), any other
         // group once its other escapes are settled (LATE_PAIRS).
         if (self::onlyPlain($group)) {
-            Round::addEscapes($w, $w->pairEscapes($group));
+            Round::addEscapes($this->w, $this->w->pairEscapes($group));
         }
-        if (!self::authoredCappedParagraph($w, $document, $group, $first)) {
-            self::repairGroup($w, $document, $group, $first);
+        if (!$this->authoredCappedParagraph($document, $group, $first)) {
+            $this->repairGroup($document, $group, $first);
         }
         for ($round = 0; $round < self::MAX_PAIR_ROUNDS; $round++) {
-            $asked = $w->pairEscapes($group);
+            $asked = $this->w->pairEscapes($group);
             if ($asked === []) {
                 return;
             }
-            $before = self::save($w);
-            Round::addEscapes($w, $asked);
-            self::repairGroup($w, $document, $group, $first);
-            if (count($w->lossLog) > $before->losses) {
-                self::restore($w, $before);
+            $before = $this->save();
+            Round::addEscapes($this->w, $asked);
+            $this->repairGroup($document, $group, $first);
+            if (count($this->w->lossLog) > $before->losses) {
+                $this->restore($before);
 
                 return;
             }
@@ -80,21 +79,20 @@ trait PassesRules1
     /**
      * The authored spelling can settle a missing pair before the ordered rounds.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      */
-    private static function authoredCappedParagraph(WriterState $w, Node $document, array $group, bool $first): bool
+    private function authoredCappedParagraph(Node $document, array $group, bool $first): bool
     {
         if (
-            !in_array($w->planWhy, ['line start [', 'depth cap'], true) || !$first || $w->groupFirst !== 0
+            !in_array($this->w->planWhy, ['line start [', 'depth cap'], true) || !$first || $this->w->groupFirst !== 0
             || count($group) !== 1 || count($document->children()) !== 1 || $group[0]->kind !== NodeType::Paragraph
-            || $w->linkKeys !== [] || $w->abbreviations !== [] || ($w->options['extensions'] ?? []) !== []
+            || $this->w->linkKeys !== [] || $this->w->abbreviations !== [] || ($this->w->options['extensions'] ?? []) !== []
         ) {
             return false;
         }
-        $source = $w->authored;
+        $source = $this->w->authored;
         if (
             $source === null || preg_match('/^[ \n\x{FEFF}]/u', $source) === 1 || !str_ends_with($source, "\n")
             || str_ends_with($source, "\n\n") || strpbrk($source, "\\\r\t") !== false
@@ -109,22 +107,22 @@ trait PassesRules1
         if ($wanted === null) {
             return false;
         }
-        $saved = self::save($w);
-        $w->writeGroup($group);
-        $got = Counter::pairs($w->lines);
+        $saved = $this->save();
+        $this->w->writeGroup($group);
+        $got = Counter::pairs($this->w->lines);
         if ($got !== null && count($got) < $wanted) {
-            $parsed = Compare::parseChunk($w, $source);
+            $parsed = Compare::parseChunk($this->w, $source);
             $paragraph = $parsed->children()[0] ?? null;
             if (
-                !$w->exhausted() && $paragraph !== null && Counter::treePairs($paragraph) !== null
+                !$this->w->exhausted() && $paragraph !== null && Counter::treePairs($paragraph) !== null
                 && self::matchesGroup($parsed->children(), $group)
             ) {
-                $w->lines = explode("\n", substr($source, 0, -1));
+                $this->w->lines = explode("\n", substr($source, 0, -1));
 
                 return true;
             }
         }
-        self::restore($w, $saved);
+        $this->restore($saved);
 
         return false;
     }
@@ -133,98 +131,97 @@ trait PassesRules1
      * C2-W-089: the group is parsed again and written again until it reads back as its blocks. `first` says that the
      * group starts the document, where line 1 can open frontmatter (C2-B-161).
      *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      */
-    public static function repairGroup(WriterState $w, Node $document, array $group, bool $first): void
+    public function repairGroup(Node $document, array $group, bool $first): void
     {
-        $reported = count($w->lossLog);
+        $reported = count($this->w->lossLog);
         $memo = new PassMemo();
-        self::dropLinkFallback($w);
+        $this->dropLinkFallback();
         // A bracket left open in a bracketed node's content would consume that node's closer. These independent
         // escapes are placed before the readback instead of found one nest per parse.
         $forest = [];
         foreach (Forest::simpleSpanForest($group) as $escape) {
-            if (!in_array($escape->at, $w->escapes[spl_object_id($escape->node)] ?? [], true)) {
+            if (!in_array($escape->at, $this->w->escapes[spl_object_id($escape->node)] ?? [], true)) {
                 $forest[] = $escape;
             }
         }
-        Round::addEscapes($w, $forest);
+        Round::addEscapes($this->w, $forest);
         $caret = [];
         foreach (self::caretLineEscapes($group) as $text) {
-            if (!in_array(0, $w->escapes[spl_object_id($text)] ?? [], true)) {
+            if (!in_array(0, $this->w->escapes[spl_object_id($text)] ?? [], true)) {
                 $caret[] = new Escape($text, 0);
             }
         }
-        Round::addEscapes($w, $caret);
+        Round::addEscapes($this->w, $caret);
         $notes = [];
-        foreach (Notes::earlyLoneNoteBrackets($w, $group) as $escape) {
-            if (!in_array($escape->at, $w->escapesOf($escape->node), true)) {
+        foreach (Notes::earlyLoneNoteBrackets($this->w, $group) as $escape) {
+            if (!in_array($escape->at, $this->w->escapesOf($escape->node), true)) {
                 $notes[] = $escape;
             }
         }
-        Round::addEscapes($w, $notes);
-        $w->kindRounds = true;
-        $saved = self::save($w);
-        self::repairOnce($w, $document, $group, $first, $memo);
-        $kindEscapes = $w->escapes;
-        if (self::passSettled($w, $group, $first, $reported)) {
+        Round::addEscapes($this->w, $notes);
+        $this->w->kindRounds = true;
+        $saved = $this->save();
+        $this->repairOnce($document, $group, $first, $memo);
+        $kindEscapes = $this->w->escapes;
+        if ($this->passSettled($group, $first, $reported)) {
             return;
         }
-        self::restore($w, $saved);
-        $before = self::save($w);
+        $this->restore($saved);
+        $before = $this->save();
         // C2-W-005: where that loses a node, the closer repairs give their kind too, the smallest departure that keeps it.
-        $w->closerKinds = true;
-        self::repairOnce($w, $document, $group, $first, $memo);
-        $w->closerKinds = false;
-        if (self::passSettled($w, $group, $first, $reported)) {
+        $this->w->closerKinds = true;
+        $this->repairOnce($document, $group, $first, $memo);
+        $this->w->closerKinds = false;
+        if ($this->passSettled($group, $first, $reported)) {
             return;
         }
         // C2-W-088: where the rounds by kind lose a node, the rounds of the reported openers only give the form.
-        self::restore($w, $before);
-        $unrepaired = self::save($w);
-        $w->kindRounds = false;
-        self::repairOnce($w, $document, $group, $first, $memo);
-        $w->kindRounds = true;
-        if (self::passSettled($w, $group, $first, $reported)) {
+        $this->restore($before);
+        $unrepaired = $this->save();
+        $this->w->kindRounds = false;
+        $this->repairOnce($document, $group, $first, $memo);
+        $this->w->kindRounds = true;
+        if ($this->passSettled($group, $first, $reported)) {
             return;
         }
         // C2-W-125: where every form loses a node, a trial that gives the tree only with a backslash behind it is kept.
         $last = $unrepaired;
-        $w->trialLog = [];
+        $this->w->trialLog = [];
         foreach ([true, false] as $kinds) {
-            self::restore($w, $last);
-            $last = self::save($w);
-            $w->wholeTrials = true;
-            $w->trialsRetested = false;
-            $w->kindRounds = $kinds;
-            self::repairOnce($w, $document, $group, $first, $memo);
-            $w->wholeTrials = false;
-            $w->kindRounds = true;
-            $keeps = self::lostUnspelled($w, $reported) || self::keepsEscapes($w->escapes, $kindEscapes);
-            if ($keeps && self::passSettled($w, $group, $first, $reported)) {
-                $w->trialLog = null;
+            $this->restore($last);
+            $last = $this->save();
+            $this->w->wholeTrials = true;
+            $this->w->trialsRetested = false;
+            $this->w->kindRounds = $kinds;
+            $this->repairOnce($document, $group, $first, $memo);
+            $this->w->wholeTrials = false;
+            $this->w->kindRounds = true;
+            $keeps = $this->lostUnspelled($reported) || self::keepsEscapes($this->w->escapes, $kindEscapes);
+            if ($keeps && $this->passSettled($group, $first, $reported)) {
+                $this->w->trialLog = null;
 
                 return;
             }
         }
-        $w->trialLog = null;
-        self::restore($w, $last);
-        $w->kindRounds = false;
-        self::repairOnce($w, $document, $group, $first, $memo);
-        $w->kindRounds = true;
+        $this->w->trialLog = null;
+        $this->restore($last);
+        $this->w->kindRounds = false;
+        $this->repairOnce($document, $group, $first, $memo);
+        $this->w->kindRounds = true;
     }
 
     /**
      * C2-A-175: whether the pass lost a ruby or small caps. Such a group is judged as carve-js judges it, without the
      * `keepsEscapes` guard.
      */
-    private static function lostUnspelled(WriterState $w, int $reported): bool
+    private function lostUnspelled(int $reported): bool
     {
-        foreach (array_slice($w->lossLog, $reported) as [$node]) {
-            if (Compare::hasNoSpelling($w, $node)) {
+        foreach (array_slice($this->w->lossLog, $reported) as [$node]) {
+            if (Compare::hasNoSpelling($this->w, $node)) {
                 return true;
             }
         }
@@ -336,59 +333,58 @@ trait PassesRules1
     /**
      * The rounds of one pass (carve-js `repairRounds` and `nextRound`).
      *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      * @param \MarkupCarve\Carve\Writer\Check\PassMemo $memo
      */
-    private static function repairOnce(WriterState $w, Node $document, array $group, bool $first, PassMemo $memo): void
+    private function repairOnce(Node $document, array $group, bool $first, PassMemo $memo): void
     {
-        $memo->memoPass($w, 'rounds', static fn (): bool => self::repairRounds($w, $document, $group, $first));
+        $w = $this->w;
+        $memo->memoPass($w, 'rounds', static fn (): bool => $w->passes()->repairRounds($document, $group, $first));
     }
 
     /**
      * The rounds of one pass; whether they reached a limit of C2-W-133 (carve-js `repairRounds`).
      *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      */
-    private static function repairRounds(WriterState $w, Node $document, array $group, bool $first): bool
+    private function repairRounds(Node $document, array $group, bool $first): bool
     {
-        $w->shared->cappedRuns = [];
-        $w->shared->contentKeys = [];
-        $w->linkFallback = false;
-        $w->sawLink = false;
-        $reported = count($w->lossLog);
+        $this->w->shared->cappedRuns = [];
+        $this->w->shared->contentKeys = [];
+        $this->w->linkFallback = false;
+        $this->w->sawLink = false;
+        $reported = count($this->w->lossLog);
         $seen = [];
         $recent = [];
         $nodes = self::groupNodes($group);
         $chain = new Chain();
         $bulk = null;
         for ($round = 0;; $round++) {
-            $before = $chain->watch($w);
+            $before = $chain->watch($this->w);
             if ($round > 0) {
-                Kinds::releaseLargeGroup($w);
-                $w->parsed = null;
-                $w->lastCheck = null;
+                Kinds::releaseLargeGroup($this->w);
+                $this->w->parsed = null;
+                $this->w->lastCheck = null;
             }
-            self::resetLines($w);
-            $w->writeGroup($group);
-            foreach ($w->lines as $line) {
-                $w->shared->rewritten += strlen($line) + 1;
+            $this->resetLines();
+            $this->w->writeGroup($group);
+            foreach ($this->w->lines as $line) {
+                $this->w->shared->rewritten += strlen($line) + 1;
             }
-            if ($w->lines === []) {
-                return $w->exhausted();
+            if ($this->w->lines === []) {
+                return $this->w->exhausted();
             }
-            $key = self::repairKey($w, $nodes);
-            $limited = $round >= self::MAX_ROUNDS || $w->exhausted();
+            $key = $this->repairKey($nodes);
+            $limited = $round >= self::MAX_ROUNDS || $this->w->exhausted();
             if ($limited || isset($seen[$key])) {
                 // carve-js `refuseRepair`: the rounds repeat or run out, so the group's first block has no spelling.
-                $w->refuse($group[0]);
+                $this->w->refuse($group[0]);
 
-                if (!$chain->advance($w, $group, $recent, $seen, $round, $before, ChainStep::start($w), false)) {
+                if (!$chain->advance($this->w, $group, $recent, $seen, $round, $before, ChainStep::start($this->w), false)) {
                     continue;
                 }
 
@@ -399,27 +395,27 @@ trait PassesRules1
             if (count($recent) > self::RECENT_KEYS) {
                 unset($seen[array_shift($recent)]);
             }
-            $lead = $first && !$w->blankFirst;
-            $step = ChainStep::start($w);
-            foreach ($w->lines as $line) {
+            $lead = $first && !$this->w->blankFirst;
+            $step = ChainStep::start($this->w);
+            foreach ($this->w->lines as $line) {
                 $step->written += strlen($line) + 1;
             }
             $step->source = $step->written + ($lead ? 0 : 1);
-            $bare = $round === 0 && $w->kindRounds && !$w->closerKinds && !$w->wholeTrials ? self::save($w) : null;
-            $settled = Round::settle($w, $document, $group, $lead, $round === 0, $step);
-            $settled = $settled && !($bulk !== null && $w->passes->reportedOpenersOnly($w, $group, $lead, $bulk));
-            $beforeKinds = $w->lastCheck?->beforeKinds;
+            $bare = $round === 0 && $this->w->kindRounds && !$this->w->closerKinds && !$this->w->wholeTrials ? $this->save() : null;
+            $settled = Round::settle($this->w, $document, $group, $lead, $round === 0, $step);
+            $settled = $settled && !($bulk !== null && $this->reportedOpenersOnly($group, $lead, $bulk));
+            $beforeKinds = $this->w->lastCheck?->beforeKinds;
             $bulk = $bare !== null && $beforeKinds !== null ? new BulkKindCandidate($bare, $beforeKinds) : null;
-            if (!$chain->advance($w, $group, $recent, $seen, $round, $before, $step, $settled)) {
+            if (!$chain->advance($this->w, $group, $recent, $seen, $round, $before, $step, $settled)) {
                 continue;
             }
             // A limit that the round ran out is caught at the start of the next round, which loses the group.
-            if ($settled || $w->shared->chars > $w->shared->limit) {
+            if ($settled || $this->w->shared->chars > $this->w->shared->limit) {
                 continue;
             }
-            self::finishRounds($w, $group, $first && !$w->blankFirst, $reported);
+            $this->finishRounds($group, $first && !$this->w->blankFirst, $reported);
 
-            return $w->exhausted();
+            return $this->w->exhausted();
         }
     }
 
@@ -428,36 +424,35 @@ trait PassesRules1
      * back, one candidate from the bare text takes only the escapes the bare parse and that failed verify parse asked
      * for. It is kept where it reads back; otherwise the rounds go on from the failed candidate.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $lead
      * @param \MarkupCarve\Carve\Writer\Check\BulkKindCandidate $bulk
      */
-    public function reportedOpenersOnly(WriterState $w, array $group, bool $lead, BulkKindCandidate $bulk): bool
+    public function reportedOpenersOnly(array $group, bool $lead, BulkKindCandidate $bulk): bool
     {
-        $verify = $w->lastCheck;
+        $verify = $this->w->lastCheck;
         if ($verify === null || !$verify->allTicks($verify->constructs)) {
             return false;
         }
-        $failed = self::save($w);
-        self::restore($w, $bulk->bare);
+        $failed = $this->save();
+        $this->restore($bulk->bare);
         $added = [];
         foreach ([...$bulk->reported, ...($verify->beforeKinds ?? $verify->escapes)] as $escape) {
             $id = spl_object_id($escape->node);
-            if (!in_array($escape->at, $w->escapes[$id] ?? [], true) && !isset($added[$id][$escape->at])) {
+            if (!in_array($escape->at, $this->w->escapes[$id] ?? [], true) && !isset($added[$id][$escape->at])) {
                 $added[$id][$escape->at] = $escape;
             }
         }
-        Round::addEscapes($w, array_merge(...array_map(array_values(...), array_values($added))));
-        self::resetLines($w);
-        $w->writeGroup($group);
-        $parsed = Compare::parseChunk($w, Round::source($w, $lead));
+        Round::addEscapes($this->w, array_merge(...array_map(array_values(...), array_values($added))));
+        $this->resetLines();
+        $this->w->writeGroup($group);
+        $parsed = Compare::parseChunk($this->w, Round::source($this->w, $lead));
         if (self::matchesGroup($parsed->children(), $group)) {
-            $w->parsed = $parsed;
+            $this->w->parsed = $parsed;
 
             return true;
         }
-        self::restore($w, $failed);
+        $this->restore($failed);
 
         return false;
     }
@@ -465,18 +460,17 @@ trait PassesRules1
     /**
      * The group reads back or asks for no more change: the escapes the rounds placed are cut to those it needs.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      * @param int $reported
      */
-    private static function finishRounds(WriterState $w, array $group, bool $first, int $reported): void
+    private function finishRounds(array $group, bool $first, int $reported): void
     {
-        self::trimCappedRuns($w, $group, $first);
-        if (count($w->lossLog) === $reported) {
-            self::reportUnread($w, $group);
+        $this->trimCappedRuns($group, $first);
+        if (count($this->w->lossLog) === $reported) {
+            $this->reportUnread($group);
         }
-        self::pruneGroupEscapes($w, $group, $first);
+        $this->pruneGroupEscapes($group, $first);
     }
 
     /**
@@ -484,20 +478,20 @@ trait PassesRules1
      * that reads back. Those placed at once are kept up to the shortest run, in their order, with which the group
      * reads back.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      */
-    private static function trimCappedRuns(WriterState $w, array $group, bool $first): void
+    private function trimCappedRuns(array $group, bool $first): void
     {
-        $placed = self::placedCappedRuns($w);
+        $w = $this->w;
+        $placed = $this->placedCappedRuns();
         $w->shared->cappedRuns = [];
         if ($placed === [] || $w->parsed === null || !self::matchesGroup($w->parsed->children(), $group)) {
             return;
         }
         $written = static function (int $keep) use ($w, $group, $first, $placed): Node {
-            self::dropEscapes($w, array_slice($placed, $keep));
-            self::resetLines($w);
+            $w->passes()->dropEscapes(array_slice($placed, $keep));
+            $w->passes()->resetLines();
             $w->writeGroup($group);
 
             return Compare::parseChunk($w, Round::source($w, $first));
@@ -542,11 +536,11 @@ trait PassesRules1
      *
      * @return list<array{\MarkupCarve\Carve\Writer\Check\Node, int}>
      */
-    private static function placedCappedRuns(WriterState $w): array
+    private function placedCappedRuns(): array
     {
         $placed = [];
-        foreach ($w->shared->cappedRuns as [$node, $at]) {
-            if (in_array($at, $w->escapesOf($node), true)) {
+        foreach ($this->w->shared->cappedRuns as [$node, $at]) {
+            if (in_array($at, $this->w->escapesOf($node), true)) {
                 $placed[] = [$node, $at];
             }
         }
@@ -555,11 +549,11 @@ trait PassesRules1
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, int}> $dropped
      */
-    private static function dropEscapes(WriterState $w, array $dropped): void
+    private function dropEscapes(array $dropped): void
     {
+        $w = $this->w;
         foreach ($dropped as [$node, $at]) {
             $id = spl_object_id($node);
             $w->escapes[$id] = array_values(array_filter($w->escapes[$id] ?? [], static fn (int $offset): bool => $offset !== $at));
@@ -569,19 +563,18 @@ trait PassesRules1
     /**
      * The rounds ended with no loss reported, yet a block reads back different: the first such block is lost.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      */
-    private static function reportUnread(WriterState $w, array $group): void
+    private function reportUnread(array $group): void
     {
-        $parsed = $w->parsed?->children() ?? [];
+        $parsed = $this->w->parsed?->children() ?? [];
         $count = count($group);
         for ($at = 0, $n = max($count, count($parsed)); $at < $n; $at++) {
             $block = $parsed[$at] ?? null;
-            if ($block !== null && $at < $count && Compare::writerEqual($w, $group[$at], $block)) {
+            if ($block !== null && $at < $count && Compare::writerEqual($this->w, $group[$at], $block)) {
                 continue;
             }
-            $w->lose($group[min($at, $count - 1)], null);
+            $this->w->lose($group[min($at, $count - 1)], null);
 
             return;
         }

@@ -77,15 +77,14 @@ trait CompareRules6
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
      * @param \MarkupCarve\Carve\Writer\Check\Node $owner
      */
-    private static function compareWritten(Check $c, array $es, array $as, Node $owner): void
+    private function compareWritten(array $es, array $as, Node $owner): void
     {
         $at = new Cursor();
-        if ($c->boxed !== null && ($es[0] ?? null) === $c->boxed) {
+        if ($this->c->boxed !== null && ($es[0] ?? null) === $this->c->boxed) {
             self::stepOverBox($es, $at);
         }
         $esCount = count($es);
@@ -93,16 +92,16 @@ trait CompareRules6
             self::setAnchor($es, $as, $at);
             $e = $es[$at->i];
             $more = $e->kind === NodeType::Text
-                ? self::matchText($c, $e, $es, $as, $at, $owner)
-                : self::matchNode($c, $e, $es, $as, $at, $owner);
+                ? $this->matchText($e, $es, $as, $at, $owner)
+                : $this->matchNode($e, $es, $as, $at, $owner);
             if (
-                !$more && !self::resync($c, $es, $as, $at) && !self::stepOverLostText($c, $es, $as, $at)
-                && !self::resyncNextConstructLine($c, $es, $as, $at)
+                !$more && !$this->resync($es, $as, $at) && !$this->stepOverLostText($es, $as, $at)
+                && !$this->resyncNextConstructLine($es, $as, $at)
             ) {
-                if ($c->stopNode === null) {
-                    $c->stopNode = $e;
+                if ($this->c->stopNode === null) {
+                    $this->c->stopNode = $e;
                     $next = $as[$at->j] ?? $as[count($as) - 1] ?? null;
-                    $c->stopByte = $next === null ? 0 : ($next->start ?? 0);
+                    $this->c->stopByte = $next === null ? 0 : ($next->start ?? 0);
                 }
 
                 return;
@@ -113,22 +112,22 @@ trait CompareRules6
         }
         // C2-W-005, C2-W-069: the content read on past its end, as its closer paired later, so the node takes the
         // braced form in every round, the kind rounds included (carve#6482).
-        if (self::isPaired($owner) && self::hasOtherForm($c, $owner)) {
-            self::changeForm($c, $owner);
-        } elseif (!self::escapeUnclosedBrackets($c, $owner)) {
-            $c->losses[] = [$owner, null];
+        if (self::isPaired($owner) && $this->hasOtherForm($owner)) {
+            $this->changeForm($owner);
+        } elseif (!$this->escapeUnclosedBrackets($owner)) {
+            $this->c->losses[] = [$owner, null];
         }
     }
 
     /**
      * A C2-W-125 bracket repair: its backslash gives no kind (C2-W-088), as that of a closer.
      */
-    public static function escapeBracket(Check $c, Node $text, int $at): bool
+    public function escapeBracket(Node $text, int $at): bool
     {
-        if (!self::escapeAt($c, $text, $at)) {
+        if (!$this->escapeAt($text, $at)) {
             return false;
         }
-        Check::add($c->closers, $c->last());
+        Check::add($this->c->closers, $this->c->last());
 
         return true;
     }
@@ -137,18 +136,19 @@ trait CompareRules6
      * C2-W-125, case five: a bare `[` of the content of a bracketed node that no bare `]` of that content closes pairs
      * with the closer of the node, so the node reads on past its end. Each such `[` takes the backslash.
      */
-    public static function escapeUnclosedBrackets(Check $c, Node $owner): bool
+    public function escapeUnclosedBrackets(Node $owner): bool
     {
+        $c = $this->c;
         if (!isset(self::BRACKETED[$owner->type])) {
             return false;
         }
         $open = [];
         $inner = null;
-        $bare = static fn (Node $node, int $offset): bool => !self::isEscaped($c, $node, $offset);
+        $bare = static fn (Node $node, int $offset): bool => !$c->compare()->isEscaped($node, $offset);
         self::contentClosers($owner->children(), $bare, $inner, $open);
         $asked = false;
         foreach ($open as [$text, $at]) {
-            $asked = self::escapeBracket($c, $text, $at) || $asked;
+            $asked = $this->escapeBracket($text, $at) || $asked;
         }
         // What the node took from behind its end is read again once it closes in place.
         if ($asked) {
@@ -161,27 +161,27 @@ trait CompareRules6
     /**
      * Compares a node that the writer took from the sidecar as it was typed: any difference sends it back to the tree form.
      */
-    private static function compareRaw(Check $c, Node $e, Node $a): void
+    private function compareRaw(Node $e, Node $a): void
     {
-        $probe = new Check($c->w);
-        $probe->flags = $c->flags;
-        self::compareFields($probe, $e, $a);
+        $probe = new Check($this->c->w);
+        $probe->flags = $this->c->flags;
+        $probe->compare()->compareFields($e, $a);
         if ($e->hasChildren()) {
-            self::compareInlines($probe, $e->children(), $a->children(), $e);
+            $probe->compare()->compareInlines($e->children(), $a->children(), $e);
         }
         // A difference behind another change of this round may come from that change, so the next round decides.
-        if ($probe->changes() + count($probe->losses) > 0 && $c->changes() === 0) {
-            self::changeForm($c, $e);
+        if ($probe->changes() + count($probe->losses) > 0 && $this->c->changes() === 0) {
+            $this->changeForm($e);
         } elseif ($probe->changes() + count($probe->losses) > 0) {
-            $c->misaligned = true;
+            $this->c->misaligned = true;
         }
     }
 
-    private static function compareFields(Check $c, Node $e, Node $a): void
+    private function compareFields(Node $e, Node $a): void
     {
-        $field = self::differingField($c, $e, $a);
+        $field = $this->differingField($e, $a);
         if ($field !== null) {
-            $c->losses[] = [$e, $field];
+            $this->c->losses[] = [$e, $field];
         }
     }
 
@@ -199,29 +199,29 @@ trait CompareRules6
         };
     }
 
-    public static function contentFlags(Check $c, Node $e): int
+    public function contentFlags(Node $e): int
     {
-        return ($c->flags & ~Spell::AT_PAIRED_END) | self::contentFlag($e->type);
+        return ($this->c->flags & ~Spell::AT_PAIRED_END) | self::contentFlag($e->type);
     }
 
-    private static function compareInline(Check $c, Node $e, Node $a): void
+    private function compareInline(Node $e, Node $a): void
     {
         if (self::sourceCoreEquivalent($e, $a)) {
             return;
         }
-        if ($e->field('key') !== null && self::hasOtherForm($c, $e)) {
-            self::compareRaw($c, $e, $a);
+        if ($e->field('key') !== null && $this->hasOtherForm($e)) {
+            $this->compareRaw($e, $a);
 
             return;
         }
-        self::compareFields($c, $e, $a);
+        $this->compareFields($e, $a);
         if (!$e->hasChildren()) {
             return;
         }
-        $outer = $c->flags;
-        $c->flags = self::contentFlags($c, $e);
-        self::compareInlines($c, $e->children(), $a->children(), $e);
-        $c->flags = $outer;
+        $outer = $this->c->flags;
+        $this->c->flags = $this->contentFlags($e);
+        $this->compareInlines($e->children(), $a->children(), $e);
+        $this->c->flags = $outer;
     }
 
     /**
@@ -236,63 +236,61 @@ trait CompareRules6
     /**
      * The block `e` read back as a block of another type.
      */
-    private static function blockMismatch(Check $c, Node $e): void
+    private function blockMismatch(Node $e): void
     {
-        $c->misaligned = true;
+        $this->c->misaligned = true;
         // C2-W-092: the first line of a paragraph read as a block opener.
         if ($e->kind === NodeType::Paragraph && $e->children() !== []) {
-            self::escapeLineStart($c, $e->children(), 0, $e);
+            $this->escapeLineStart($e->children(), 0, $e);
         } else {
-            $c->losses[] = [$e, null];
+            $this->c->losses[] = [$e, null];
         }
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $title
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $parsed
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
      */
-    private static function compareTitle(Check $c, array $title, array $parsed, Node $e): void
+    private function compareTitle(array $title, array $parsed, Node $e): void
     {
-        $outer = $c->inTitle;
-        $c->inTitle = isset(self::QUOTED_TITLES[$e->type]);
-        self::compareInlines($c, $title, $parsed, $e);
-        $c->inTitle = $outer;
+        $outer = $this->c->inTitle;
+        $this->c->inTitle = isset(self::QUOTED_TITLES[$e->type]);
+        $this->compareInlines($title, $parsed, $e);
+        $this->c->inTitle = $outer;
     }
 
     /**
      * The bytes `$nodes` take in the written source.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      */
-    private static function spelling(Check $c, array $nodes): string
+    private function spelling(array $nodes): string
     {
-        $spelled = $c->w->spell->inlines($c->w, $nodes, $c->flags);
+        $spelled = $this->c->w->spell->inlines($this->c->w, $nodes, $this->c->flags);
 
-        return $c->inTitle ? Blocks::titleQuotes($spelled) : $spelled;
+        return $this->c->inTitle ? Blocks::titleQuotes($spelled) : $spelled;
     }
 
     /**
      * The block `e` has no block in the parse: the block above it took its lines.
      */
-    private static function missingBlock(Check $c, Node $e): void
+    private function missingBlock(Node $e): void
     {
         // C2-W-016: a paragraph whose line holds only a CR, and spaces, is a blank line once the line ending takes the CR.
         $first = $e->kind === NodeType::Paragraph ? ($e->children()[0] ?? null) : null;
         if ($first?->kind === NodeType::Text && self::endsLineWithCr($first->value ?? '', 0)) {
-            $c->losses[] = [$first, 'value'];
+            $this->c->losses[] = [$first, 'value'];
 
             return;
         }
         // C2-W-092: a paragraph that reads as a line of the block above. C2-W-059: a comment stands behind a blank line.
         if ($e->kind === NodeType::Paragraph && $e->children() !== []) {
-            self::escapeLineStart($c, $e->children(), 0, $e);
-        } elseif (self::hasOtherForm($c, $e)) {
-            self::changeForm($c, $e);
+            $this->escapeLineStart($e->children(), 0, $e);
+        } elseif ($this->hasOtherForm($e)) {
+            $this->changeForm($e);
         } else {
-            $c->losses[] = [$e, null];
+            $this->c->losses[] = [$e, null];
         }
     }
 
@@ -360,54 +358,54 @@ trait CompareRules6
      * C2-B-169, C2-B-178: a text backtick can split a header row at a pipe of a code span, which takes the row out of
      * the head. Its cells then ask for the escape. False, with nothing asked for, where they ask for none.
      */
-    private static function compareRegrouped(Check $c, Node $e, Node $a): bool
+    private function compareRegrouped(Node $e, Node $a): bool
     {
         if (self::sameGroups($e, $a)) {
             return false;
         }
-        $before = $c->changes();
-        $losses = count($c->losses);
-        $misaligned = $c->misaligned;
+        $before = $this->c->changes();
+        $losses = count($this->c->losses);
+        $misaligned = $this->c->misaligned;
         $parsed = self::tableRows($a);
         foreach (array_slice(self::tableRows($e), 0, count($parsed)) as $at => $row) {
-            self::compareBlock($c, $row, $parsed[$at]);
+            $this->compareBlock($row, $parsed[$at]);
         }
-        if ($c->changes() > $before) {
+        if ($this->c->changes() > $before) {
             return true;
         }
-        array_splice($c->losses, $losses);
-        $c->misaligned = $misaligned;
+        array_splice($this->c->losses, $losses);
+        $this->c->misaligned = $misaligned;
 
         return false;
     }
 
-    private static function compareChildren(Check $c, Node $e, Node $a, bool $absorbed): void
+    private function compareChildren(Node $e, Node $a, bool $absorbed): void
     {
         // C2-N-081: the children of an include are a result of its expansion, which the source does not hold.
         if ($e->kind === NodeType::IncludeNode) {
             return;
         }
-        if ($e->kind === NodeType::Table && self::compareRegrouped($c, $e, $a)) {
+        if ($e->kind === NodeType::Table && $this->compareRegrouped($e, $a)) {
             return;
         }
-        self::compareBlocks($c, $e->children(), $a->children(), $e, $absorbed);
+        $this->compareBlocks($e->children(), $a->children(), $e, $absorbed);
     }
 
-    private static function compareSlots(Check $c, Node $e, Node $a): void
+    private function compareSlots(Node $e, Node $a): void
     {
         $title = $e->slot('title');
         $parsedTitle = $a->slot('title');
         if ($title !== null) {
-            self::compareTitle($c, $title, $parsedTitle ?? [], $e);
+            $this->compareTitle($title, $parsedTitle ?? [], $e);
         } elseif ($parsedTitle !== null) {
-            $c->losses[] = [$e, 'title'];
+            $this->c->losses[] = [$e, 'title'];
         }
         $caption = ($e->slot('caption') ?? [])[0] ?? null;
         $parsedCaption = ($a->slot('caption') ?? [])[0] ?? null;
         if ($caption !== null && $parsedCaption !== null) {
-            self::compareBlock($c, $caption, $parsedCaption);
+            $this->compareBlock($caption, $parsedCaption);
         } elseif ($caption !== null || $parsedCaption !== null) {
-            $c->losses[] = [$caption ?? $e, $caption === null ? 'caption' : null];
+            $this->c->losses[] = [$caption ?? $e, $caption === null ? 'caption' : null];
         }
     }
 
@@ -416,17 +414,17 @@ trait CompareRules6
      * takes the backslash and gives the kind `[` (C2-W-088), and the comparison of that text starts behind the box.
      * Returns false where there is no such box.
      */
-    private static function escapeTaskBox(Check $c, Node $e, Node $a): bool
+    private function escapeTaskBox(Node $e, Node $a): bool
     {
         if ($e->kind !== NodeType::ListItem || $e->field('task') !== null || $a->field('task') === null) {
             return false;
         }
         $lead = (($e->children()[0] ?? null)?->children() ?? [])[0] ?? null;
-        if ($lead?->kind !== NodeType::Text || !str_starts_with($lead->value ?? '', '[') || !self::escapeAt($c, $lead, 0)) {
+        if ($lead?->kind !== NodeType::Text || !str_starts_with($lead->value ?? '', '[') || !$this->escapeAt($lead, 0)) {
             return false;
         }
-        $c->boxed = $lead;
-        $c->misaligned = true;
+        $this->c->boxed = $lead;
+        $this->c->misaligned = true;
 
         return true;
     }
@@ -434,51 +432,51 @@ trait CompareRules6
     /**
      * Compares one block with its parse. Returns false where the blocks behind it cannot be compared.
      */
-    private static function compareBlock(Check $c, Node $e, Node $a, bool $absorbed = false): bool
+    private function compareBlock(Node $e, Node $a, bool $absorbed = false): bool
     {
-        if ($c->w->isLost($e) || self::sourceCoreEquivalent($e, $a)) {
+        if ($this->c->w->isLost($e) || self::sourceCoreEquivalent($e, $a)) {
             return true;
         }
         if ($e->type !== $a->type) {
             // A line-block line can be read as a comment fence instead of as text.
             if ($e->kind === NodeType::Line && $a->kind === NodeType::Comment) {
-                self::escapeLineStart($c, $e->children(), 0, $e);
+                $this->escapeLineStart($e->children(), 0, $e);
             } else {
-                self::blockMismatch($c, $e);
+                $this->blockMismatch($e);
             }
 
             return false;
         }
-        $marks = $c->spanMarks;
-        $flags = $c->flags;
+        $marks = $this->c->spanMarks;
+        $flags = $this->c->flags;
         if ($e->kind === NodeType::Table) {
-            $c->spanMarks = self::hasSpanMarks($e) || self::hasSpanMarks($a);
+            $this->c->spanMarks = self::hasSpanMarks($e) || self::hasSpanMarks($a);
         }
         if ($e->kind === NodeType::TableCell) {
-            $c->flags |= Spell::IN_CELL;
+            $this->c->flags |= Spell::IN_CELL;
         }
         if ($e->kind === NodeType::Paragraph && $e->field('attrs') === null && $a->field('attrs') !== null) {
-            self::escapeLineStart($c, $e->children(), 0, $e);
+            $this->escapeLineStart($e->children(), 0, $e);
         }
-        if (!self::escapeTaskBox($c, $e, $a)) {
-            self::compareFields($c, $e, $a);
+        if (!$this->escapeTaskBox($e, $a)) {
+            $this->compareFields($e, $a);
         }
         // A content that ended early in another block keeps nothing of this one from being compared.
-        $c->cut = false;
+        $this->c->cut = false;
         if (self::isInlineParent($e)) {
-            $outerStop = $c->stopNode;
-            $c->stopNode = null;
-            self::compareInlines($c, $e->children(), $a->children(), $e);
-            if ($c->stopNode !== null && $c->w->kindRounds) {
-                Unheld::report($c, $a);
+            $outerStop = $this->c->stopNode;
+            $this->c->stopNode = null;
+            $this->compareInlines($e->children(), $a->children(), $e);
+            if ($this->c->stopNode !== null && $this->c->w->kindRounds) {
+                $this->c->unheld()->report($a);
             }
-            $c->stopNode = $outerStop ?? $c->stopNode;
+            $this->c->stopNode = $outerStop ?? $this->c->stopNode;
         } else {
-            self::compareChildren($c, $e, $a, $absorbed);
+            $this->compareChildren($e, $a, $absorbed);
         }
-        self::compareSlots($c, $e, $a);
-        $c->spanMarks = $marks;
-        $c->flags = $flags;
+        $this->compareSlots($e, $a);
+        $this->c->spanMarks = $marks;
+        $this->c->flags = $flags;
 
         return true;
     }
@@ -574,8 +572,8 @@ trait CompareRules6
     /**
      * Whether the escapes of this round already touch `node`.
      */
-    public static function isPending(Check $c, ?Node $node): bool
+    public function isPending(?Node $node): bool
     {
-        return $node?->kind === NodeType::Text && isset($c->marks[spl_object_id($node)]);
+        return $node?->kind === NodeType::Text && isset($this->c->marks[spl_object_id($node)]);
     }
 }

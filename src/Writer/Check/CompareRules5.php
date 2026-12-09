@@ -14,22 +14,21 @@ trait CompareRules5
     /**
      * Loses the siblings from the cursor on whose spelling starts before `end`.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param int $end
      * @param \MarkupCarve\Carve\Writer\Check\Taken $taken
      * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
      */
-    private static function loseBefore(Check $c, array $es, Cursor $at, Taken $taken, int $end): void
+    private function loseBefore(array $es, Cursor $at, Taken $taken, int $end): void
     {
         $esCount = count($es);
         while ($taken->offset < $end && $at->i < $esCount && !$es[$at->i]->isBreak()) {
             $to = self::gluedEnd($es, $at->i);
-            $taken->spelled = self::spelling($c, array_slice($es, $at->i, $to - $at->i));
+            $taken->spelled = $this->spelling(array_slice($es, $at->i, $to - $at->i));
             $taken->start = $taken->offset;
             $taken->offset += strlen($taken->spelled);
             for (; $at->i < $to; $at->i++) {
-                $c->losses[] = [$es[$at->i], $es[$at->i]->kind === NodeType::Text ? 'value' : null];
+                $this->c->losses[] = [$es[$at->i], $es[$at->i]->kind === NodeType::Text ? 'value' : null];
             }
         }
     }
@@ -84,13 +83,12 @@ trait CompareRules5
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param \MarkupCarve\Carve\Writer\Check\Node $actual
      * @param \MarkupCarve\Carve\Writer\Check\Node $expected
      * @param int $at
      */
-    private static function repairCommentCloser(Check $c, array $es, int $at, Node $expected, Node $actual): void
+    private function repairCommentCloser(array $es, int $at, Node $expected, Node $actual): void
     {
         if ($expected->kind !== NodeType::Comment || $actual->kind !== NodeType::Comment || $expected->field('form') !== 'line') {
             return;
@@ -98,8 +96,8 @@ trait CompareRules5
         $want = $expected->value ?? '';
         $have = $actual->value ?? '';
         if (!str_contains($want, ']') && str_contains($have, ']')) {
-            if (!self::repairBracketBeforeComment($c, $es, $at)) {
-                self::repairBraceBeforeComment($c, $es, $at);
+            if (!$this->repairBracketBeforeComment($es, $at)) {
+                $this->repairBraceBeforeComment($es, $at);
             }
 
             return;
@@ -112,7 +110,7 @@ trait CompareRules5
             return;
         }
         foreach (self::bracketsBeforeComment($before->value ?? '') as $bracket) {
-            if (self::escapeAt($c, $before, $bracket)) {
+            if ($this->escapeAt($before, $bracket)) {
                 return;
             }
         }
@@ -121,11 +119,10 @@ trait CompareRules5
     /**
      * The adjacent open braces remain text when the final bracket or caret keeps the comment inside its bracket.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param int $at
      */
-    private static function repairBracketBeforeComment(Check $c, array $es, int $at): bool
+    private function repairBracketBeforeComment(array $es, int $at): bool
     {
         $before = $es[$at - 1] ?? null;
         $value = $before->value ?? '';
@@ -138,7 +135,7 @@ trait CompareRules5
         }
         $last = strlen($value) - 1;
 
-        return ($value[$last] === ']' || $value[$last] === '^') && self::escapeAt($c, $before, $last);
+        return ($value[$last] === ']' || $value[$last] === '^') && $this->escapeAt($before, $last);
     }
 
     /**
@@ -159,11 +156,10 @@ trait CompareRules5
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param int $at
      */
-    private static function repairBraceBeforeComment(Check $c, array $es, int $at): void
+    private function repairBraceBeforeComment(array $es, int $at): void
     {
         for ($index = $at - 1; $index >= 0; $index--) {
             $node = $es[$index];
@@ -175,7 +171,7 @@ trait CompareRules5
             }
             $value = $node->value ?? '';
             for ($brace = strlen($value) - 2; $brace >= 0; $brace--) {
-                if ($value[$brace] === '{' && str_contains('*/-=', $value[$brace + 1]) && self::escapeAt($c, $node, $brace)) {
+                if ($value[$brace] === '{' && str_contains('*/-=', $value[$brace + 1]) && $this->escapeAt($node, $brace)) {
                     return;
                 }
             }
@@ -234,12 +230,11 @@ trait CompareRules5
      * After the two lists could not be compared further: moves the cursor to the next node of the expected list at
      * whose start, on the same line, a node of the parse starts too (C2-W-091). False where there is no such place.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
      * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
      */
-    private static function resync(Check $c, array $es, array $as, Cursor $at): bool
+    private function resync(array $es, array $as, Cursor $at): bool
     {
         $failedEnd = ($as[$at->j] ?? null)?->end;
         if ($at->anchor < 0 || $failedEnd === null || ($as[$at->j]->start === null)) {
@@ -255,18 +250,18 @@ trait CompareRules5
             }
             // The node alone, not as a list of one: a list places escapes for its end, which would land in the real writer.
             $node = $es[$k];
-            $plainLength = $c->w->spell instanceof TreeSpell
-                ? $c->w->spell->plainTextLength($c->w, $node, $c->flags) : null;
+            $plainLength = $this->c->w->spell instanceof TreeSpell
+                ? $this->c->w->spell->plainTextLength($this->c->w, $node, $this->c->flags) : null;
             if ($plainLength !== null) {
                 $offset += $plainLength;
 
                 continue;
             }
-            $own = $c->w->spell instanceof TreeSpell
-                ? $c->w->spell->inlineForResync($c->w, $node, $c->flags)
-                : $c->w->spell->inline($c->w, $node, $c->flags);
+            $own = $this->c->w->spell instanceof TreeSpell
+                ? $this->c->w->spell->inlineForResync($this->c->w, $node, $this->c->flags)
+                : $this->c->w->spell->inline($this->c->w, $node, $this->c->flags);
             // Container prefixes on later lines would stand between the offsets.
-            if (str_contains($own, "\n") && !self::spelledAt($c, $offset, $own)) {
+            if (str_contains($own, "\n") && !$this->spelledAt($offset, $own)) {
                 return false;
             }
             $offset += strlen($own);
@@ -290,12 +285,11 @@ trait CompareRules5
      * A leading space or tab of supplied text can be lost at a paragraph start while the rest of the text joins the
      * next node in the read-back parse. Continue at the surviving suffix (C2-W-117).
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
      * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
      */
-    private static function stepOverLostText(Check $c, array $es, array $as, Cursor $at): bool
+    private function stepOverLostText(array $es, array $as, Cursor $at): bool
     {
         $expected = $es[$at->i] ?? null;
         $actual = $as[$at->j] ?? null;
@@ -307,9 +301,9 @@ trait CompareRules5
             return false;
         }
         if (self::hasAuthoredTextFields($expected)) {
-            $last = count($c->losses) - 1;
-            if ($last >= 0 && $c->losses[$last][0] === $expected) {
-                $c->losses[$last] = [$expected, ''];
+            $last = count($this->c->losses) - 1;
+            if ($last >= 0 && $this->c->losses[$last][0] === $expected) {
+                $this->c->losses[$last] = [$expected, ''];
             }
         }
         $at->i++;
@@ -341,32 +335,31 @@ trait CompareRules5
     /**
      * The line ends in the spelling of `es` before `es[end]`.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param int $end
      */
-    private static function writtenBreaks(Check $c, array $es, int $end): int
+    private function writtenBreaks(array $es, int $end): int
     {
-        $prior = $c->breakPrefix;
-        $changed = $c->changes();
+        $prior = $this->c->breakPrefix;
+        $changed = $this->c->changes();
         $current = $prior !== null && $prior['head'] === ($es[0] ?? null) && $prior['length'] === count($es)
             && $prior['end'] <= $end && $prior['changes'] === $changed
-            && $prior['escapes'] === count($c->w->escapes) && $prior['forms'] === count($c->w->forms)
-            && $prior['flags'] === $c->flags ? $prior : null;
+            && $prior['escapes'] === count($this->c->w->escapes) && $prior['forms'] === count($this->c->w->forms)
+            && $prior['flags'] === $this->c->flags ? $prior : null;
         $breaks = $current['breaks'] ?? 0;
         for ($k = $current['end'] ?? 0; $k < $end; $k++) {
-            $breaks += substr_count($c->w->spell->inline($c->w, $es[$k], $c->flags), "\n");
+            $breaks += substr_count($this->c->w->spell->inline($this->c->w, $es[$k], $this->c->flags), "\n");
         }
 
-        $c->breakPrefix = [
+        $this->c->breakPrefix = [
             'head' => $es[0] ?? null,
             'length' => count($es),
             'end' => $end,
             'breaks' => $breaks,
             'changes' => $changed,
-            'escapes' => count($c->w->escapes),
-            'forms' => count($c->w->forms),
-            'flags' => $c->flags,
+            'escapes' => count($this->c->w->escapes),
+            'forms' => count($this->c->w->forms),
+            'flags' => $this->c->flags,
         ];
 
         return $breaks;
@@ -375,12 +368,11 @@ trait CompareRules5
     /**
      * A failed construct on one line cannot hide constructs on following lines of the same paragraph.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
      * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
      */
-    private static function resyncNextConstructLine(Check $c, array $es, array $as, Cursor $at): bool
+    private function resyncNextConstructLine(array $es, array $as, Cursor $at): bool
     {
         if (($es[$at->i] ?? null)?->kind === NodeType::Text) {
             return false;
@@ -393,12 +385,12 @@ trait CompareRules5
         $first = $as[0]->line ?? null;
         $actual = $as[$j]->line;
         // The line is read from the written spelling: the positions of the tree are those of its source.
-        if ($first === null || $actual === null || $actual - $first !== self::writtenBreaks($c, $es, $i)) {
+        if ($first === null || $actual === null || $actual - $first !== $this->writtenBreaks($es, $i)) {
             return false;
         }
-        if ($c->changes() === 0) {
+        if ($this->c->changes() === 0) {
             for ($k = $at->i; $k < $i; $k++) {
-                $c->losses[] = [$es[$k], null];
+                $this->c->losses[] = [$es[$k], null];
             }
         }
 
@@ -406,35 +398,34 @@ trait CompareRules5
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
      * @param \MarkupCarve\Carve\Writer\Check\Node $owner
      */
-    public static function compareInlines(Check $c, array $es, array $as, Node $owner): void
+    public function compareInlines(array $es, array $as, Node $owner): void
     {
-        $outer = $c->owner;
-        $c->owner = $owner;
-        self::compareList($c, $es, $as, $owner);
-        $c->owner = $outer;
+        $outer = $this->c->owner;
+        $this->c->owner = $owner;
+        $this->compareList($es, $as, $owner);
+        $this->c->owner = $outer;
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $written
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
      * @param \MarkupCarve\Carve\Writer\Check\Node $owner
      */
-    private static function compareList(Check $c, array $written, array $as, Node $owner): void
+    private function compareList(array $written, array $as, Node $owner): void
     {
-        $es = self::withLostContent($c, $written);
+        $c = $this->c;
+        $es = $this->withLostContent($written);
         if ($es === $written) {
-            self::compareWritten($c, $es, $as, $owner);
+            $this->compareWritten($es, $as, $owner);
 
             return;
         }
         $before = count($c->losses);
-        self::compareWritten($c, $es, $as, $owner);
+        $this->compareWritten($es, $as, $owner);
         // C2-A-175: the lost node is reported already; what its content reads as is no loss of its own.
         $kept = array_filter(
             array_slice($c->losses, $before),
@@ -447,24 +438,23 @@ trait CompareRules5
      * C2-A-175: `$es` with each lost ruby or small caps replaced by its content in written order, nested ones too, or
      * `$es` itself.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Node>
      */
-    private static function withLostContent(Check $c, array $es): array
+    private function withLostContent(array $es): array
     {
         $any = false;
         foreach ($es as $node) {
-            $any = $any || self::hasNoSpelling($c->w, $node);
+            $any = $any || self::hasNoSpelling($this->c->w, $node);
         }
         if (!$any) {
             return $es;
         }
         $out = [];
         foreach ($es as $node) {
-            if (self::hasNoSpelling($c->w, $node)) {
-                array_push($out, ...self::withLostContent($c, self::lostContent($c, $node)));
+            if (self::hasNoSpelling($this->c->w, $node)) {
+                array_push($out, ...$this->withLostContent($this->lostContent($node)));
             } else {
                 $out[] = $node;
             }
@@ -484,7 +474,7 @@ trait CompareRules5
     /**
      * @return list<\MarkupCarve\Carve\Writer\Check\Node>
      */
-    private static function lostContent(Check $c, Node $node): array
+    private function lostContent(Node $node): array
     {
         if ($node->kind !== NodeType::Ruby) {
             return $node->children();
@@ -494,9 +484,9 @@ trait CompareRules5
             array_push(
                 $nodes,
                 ...($pair->slot('base') ?? []),
-                ...[self::pairMark($c, $pair, '(')],
+                ...[$this->pairMark($pair, '(')],
                 ...($pair->slot('annotation') ?? []),
-                ...[self::pairMark($c, $pair, ')')],
+                ...[$this->pairMark($pair, ')')],
             );
         }
 
@@ -506,10 +496,10 @@ trait CompareRules5
     /**
      * The stand-in for a parenthesis of the ruby fallback, which takes no escape.
      */
-    private static function pairMark(Check $c, Node $pair, string $mark): Node
+    private function pairMark(Node $pair, string $mark): Node
     {
-        $node = Respell::standIn($c->w, $pair, 'ruby', $mark);
-        $c->w->shared->lostContent[spl_object_id($node)] = true;
+        $node = Respell::standIn($this->c->w, $pair, 'ruby', $mark);
+        $this->c->w->shared->lostContent[spl_object_id($node)] = true;
 
         return $node;
     }

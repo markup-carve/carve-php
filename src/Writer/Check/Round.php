@@ -36,4 +36,8 @@ final class Round
      * @var int The nesting of inline nodes stays under the depth cap of the parser.
      */
     private const MAX_LEAF_DEPTH = 200;
+
+    public function __construct(private readonly Check $c)
+    {
+    }
 }

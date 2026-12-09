@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Test\Writer\PlannerTrace;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\Check\Node;
-use MarkupCarve\Carve\Writer\Check\Passes;
 use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
 use MarkupCarve\Carve\Writer\Check\TreeSpell;
 use MarkupCarve\Carve\Writer\Check\WriterState;
@@ -22,7 +21,7 @@ final class HypotheticalEscapesTest extends TestCase
         $writer = new WriterState(new TreeSpell());
         $writer->groupWriter = new TreeGroupWriter();
 
-        Passes::writeGroup($writer, $document, $document->children(), true);
+        $writer->passes()->writeGroup($document, $document->children(), true);
 
         self::assertSame('{_\=._} {_b\=._}', implode("\n", $writer->lines));
         self::assertSame([], $writer->lost);

@@ -21,16 +21,15 @@ trait KindsRules2
     /**
      * Where each text leaf of a group stands in its written source, as a byte offset, with the escapes it was written with.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $check
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param string $source
      *
      * @return Starts
      */
-    public static function locateTexts(Check $check, array $group, string $source): array
+    public function locateTexts(array $group, string $source): array
     {
         $starts = [];
-        $inert = self::inertRanges($check->w->parsed?->children() ?? []);
+        $inert = self::inertRanges($this->c->w->parsed?->children() ?? []);
         $pending = array_map(static fn (Node $node): array => [$node, false], array_reverse($group));
         $cursor = 0;
         while (($entry = array_pop($pending)) !== null) {
@@ -44,7 +43,7 @@ trait KindsRules2
                 continue;
             }
             $value = $node->value ?? '';
-            $escapes = $check->w->spell->escapeOffsets($check->w, $node, $inCell ? Spell::IN_CELL : 0);
+            $escapes = $this->c->w->spell->escapeOffsets($this->c->w, $node, $inCell ? Spell::IN_CELL : 0);
             $written = '';
             $from = 0;
             $last = -1;
@@ -233,10 +232,9 @@ trait KindsRules2
      * C2-W-125, case five: a `[` that is escaped in the content of a bracketed node leaves the `]` that closes it in
      * the text bare, which would end that node early; that `]` takes its backslash in the same round.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $check
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      */
-    public static function escapePartnerClosers(Check $check, array $group): void
+    public function escapePartnerClosers(array $group): void
     {
         $pending = $group;
         while (($node = array_pop($pending)) !== null) {
@@ -248,8 +246,8 @@ trait KindsRules2
             $open = [];
             $inner = [];
             foreach (Compare::contentClosers($node->children(), static fn (): bool => true, $inner, $open) as [$text, $at, $partner]) {
-                if ($partner !== null && Compare::isEscaped($check, $partner[0], $partner[1])) {
-                    Compare::escapeAt($check, $text, $at);
+                if ($partner !== null && $this->c->compare()->isEscaped($partner[0], $partner[1])) {
+                    $this->c->compare()->escapeAt($text, $at);
                 }
             }
             // The bracketed nodes inside the content are read in turn, as carve-js pushes them onto `pending`.

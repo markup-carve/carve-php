@@ -228,6 +228,70 @@ final class Check
     }
 
     /**
+     * A Compare service for this check; it holds no state of its own, so it is built per use and no cycle keeps the check alive.
+     */
+    public function compare(): Compare
+    {
+        return new Compare($this);
+    }
+
+    /**
+     * A Respell service for this check; it holds no state of its own, so it is built per use and no cycle keeps the check alive.
+     */
+    public function respell(): Respell
+    {
+        return new Respell($this);
+    }
+
+    /**
+     * A Kinds service for this check; it holds no state of its own, so it is built per use and no cycle keeps the check alive.
+     */
+    public function kinds(): Kinds
+    {
+        return new Kinds($this);
+    }
+
+    /**
+     * A Smart service for this check; it holds no state of its own, so it is built per use and no cycle keeps the check alive.
+     */
+    public function smart(): Smart
+    {
+        return new Smart($this);
+    }
+
+    /**
+     * A Unheld service for this check; it holds no state of its own, so it is built per use and no cycle keeps the check alive.
+     */
+    public function unheld(): Unheld
+    {
+        return new Unheld($this);
+    }
+
+    /**
+     * A Notes service for this check; it holds no state of its own, so it is built per use and no cycle keeps the check alive.
+     */
+    public function notes(): Notes
+    {
+        return new Notes($this);
+    }
+
+    /**
+     * A CloserBatch service for this check; it holds no state of its own, so it is built per use and no cycle keeps the check alive.
+     */
+    public function closerBatch(): CloserBatch
+    {
+        return new CloserBatch($this);
+    }
+
+    /**
+     * A Round service for this check; it holds no state of its own, so it is built per use and no cycle keeps the check alive.
+     */
+    public function round(): Round
+    {
+        return new Round($this);
+    }
+
+    /**
      * carve-js `changes`.
      */
     public function changes(): int

@@ -15,16 +15,19 @@ use MarkupCarve\Carve\Writer\PlanSmart;
  */
 final class Smart
 {
+    public function __construct(private readonly Check $c)
+    {
+    }
+
     /**
      * Report quote neighbors in a construct's span after its opener escape, except delimiters that cannot open.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param \MarkupCarve\Carve\Writer\Check\Node $a
      * @param int $from
      * @param int $i
      */
-    public static function escapeInnerQuotes(Check $c, array $es, int $i, int $from, Node $a): void
+    public function escapeInnerQuotes(array $es, int $i, int $from, Node $a): void
     {
         if ($a->start === null || $a->end === null) {
             return;
@@ -41,9 +44,9 @@ final class Smart
             return;
         }
         $e = $es[$i];
-        $escapes = $c->w->escapesOf($e);
+        $escapes = $this->c->w->escapesOf($e);
         $before = count(array_filter($escapes, static fn (int $at): bool => $at < $from));
-        $offset = $a->start + strlen($c->w->spell->inline($c->w, $e, $c->flags)) - $from - $before;
+        $offset = $a->start + strlen($this->c->w->spell->inline($this->c->w, $e, $this->c->flags)) - $from - $before;
         $esCount = count($es);
         for ($k = $i + 1; $k < $esCount && $offset < $a->end; $k++) {
             $node = $es[$k];
@@ -54,9 +57,9 @@ final class Smart
                 && !self::terminalDelimiter($next, $es, $k + 1)
                 && !self::readsBackAsText((string)$node->string('source'), (string)$node->string('kind'), $es[$k - 1] ?? null, $next)
             ) {
-                self::escapeSmartNeighbor($c, $next, false);
+                $this->escapeSmartNeighbor($next, false);
             }
-            $offset += strlen($c->w->spell->inline($c->w, $node, $c->flags));
+            $offset += strlen($this->c->w->spell->inline($this->c->w, $node, $this->c->flags));
         }
     }
 
@@ -129,25 +132,24 @@ final class Smart
     /**
      * A text quote whose own opener is being escaped can restore the following smart quote on the next parse.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param \MarkupCarve\Carve\Writer\Check\Node|null $next
      * @param int $i
      */
-    public static function escapeSmartSideAfterConstruct(Check $c, array $es, int $i, ?Node $next): bool
+    public function escapeSmartSideAfterConstruct(array $es, int $i, ?Node $next): bool
     {
-        $before = count($c->escapes);
-        $changed = self::escapeSmartSide($c, Compare::textAt($es, $i - 1), $next);
+        $before = count($this->c->escapes);
+        $changed = $this->escapeSmartSide(Compare::textAt($es, $i - 1), $next);
         $prior = Compare::textAt($es, $i - 1);
         $value = $prior->value ?? '';
         if ($prior !== null && (str_ends_with($value, '"') || str_ends_with($value, "'"))) {
             $held = false;
-            foreach ($c->constructs as $escape) {
+            foreach ($this->c->constructs as $escape) {
                 $held = $held || ($escape->node === $prior && $escape->at === strlen($value) - 1);
             }
             if ($held) {
-                foreach (array_slice($c->escapes, $before) as $escape) {
-                    Check::add($c->behind, $escape);
+                foreach (array_slice($this->c->escapes, $before) as $escape) {
+                    Check::add($this->c->behind, $escape);
                 }
             }
         }
@@ -158,35 +160,35 @@ final class Smart
     /**
      * C2-I-105: the smart punctuation between `before` and `next` read as another kind; a neighbor takes the backslash.
      */
-    public static function escapeSmartSide(Check $c, ?Node $before, ?Node $next): bool
+    public function escapeSmartSide(?Node $before, ?Node $next): bool
     {
-        $leftChanges = Compare::isPending($c, $before);
-        if ($next !== null && self::escapeSmartNeighbor($c, $next, $leftChanges)) {
+        $leftChanges = $this->c->compare()->isPending($before);
+        if ($next !== null && $this->escapeSmartNeighbor($next, $leftChanges)) {
             return true;
         }
 
         // Where the text before it changes in this round, the next round reads its direction again.
-        return $before !== null && !$leftChanges && Compare::escapeAt($c, $before, strlen($before->value ?? '') - 1);
+        return $before !== null && !$leftChanges && $this->c->compare()->escapeAt($before, strlen($before->value ?? '') - 1);
     }
 
     /**
      * The neighbor of a quote that read in another direction takes the backslash.
      */
-    public static function escapeSmartNeighbor(Check $c, Node $next, bool $leftChanges): bool
+    public function escapeSmartNeighbor(Node $next, bool $leftChanges): bool
     {
-        if (self::moveSigilEscape($c, $next)) {
+        if ($this->moveSigilEscape($next)) {
             return true;
         }
-        $bracket = $leftChanges ? self::sigilBracket($c, $next) : -1;
+        $bracket = $leftChanges ? $this->sigilBracket($next) : -1;
 
-        return ($bracket > 0 && Compare::escapeAt($c, $next, $bracket)) || self::escapeComparison($c, $next)
-            || Compare::escapeAt($c, $next, 0);
+        return ($bracket > 0 && $this->c->compare()->escapeAt($next, $bracket)) || $this->escapeComparison($next)
+            || $this->c->compare()->escapeAt($next, 0);
     }
 
     /**
      * The bracket of the sigil opener `:name[` at the start of `next` while it is bare, or -1.
      */
-    private static function sigilBracket(Check $c, Node $next): int
+    private function sigilBracket(Node $next): int
     {
         $value = $next->value ?? '';
         if (($value[0] ?? '') !== ':') {
@@ -198,7 +200,7 @@ final class Smart
             $bracket++;
         }
 
-        return $bracket === 1 || ($value[$bracket] ?? '') !== '[' || Compare::isEscaped($c, $next, $bracket) ? -1 : $bracket;
+        return $bracket === 1 || ($value[$bracket] ?? '') !== '[' || $this->c->compare()->isEscaped($next, $bracket) ? -1 : $bracket;
     }
 
     /**
@@ -212,32 +214,32 @@ final class Smart
     /**
      * C2-W-125, case seven: the second character of a comparison sign can take the escape without flipping a quote.
      */
-    private static function escapeComparison(Check $c, Node $next): bool
+    private function escapeComparison(Node $next): bool
     {
         $value = $next->value ?? '';
         if (strlen($value) < 2 || !str_contains('!<>', $value[0]) || $value[1] !== '=') {
             return false;
         }
 
-        return Compare::escapeAt($c, $next, 1);
+        return $this->c->compare()->escapeAt($next, 1);
     }
 
     /**
      * C2-W-125, case seven: the escape of the sigil opener `:name[` at the start of `next` changed the direction of
      * the quote before it, so the backslash goes before the bracket of that opener.
      */
-    private static function moveSigilEscape(Check $c, Node $next): bool
+    private function moveSigilEscape(Node $next): bool
     {
-        if (!Compare::isEscaped($c, $next, 0)) {
+        if (!$this->c->compare()->isEscaped($next, 0)) {
             return false;
         }
-        $bracket = self::sigilBracket($c, $next);
+        $bracket = $this->sigilBracket($next);
         if ($bracket < 0) {
             return false;
         }
-        $c->retracted[] = new Escape($next, 0);
-        Compare::mark($c, $next, 0, false);
+        $this->c->retracted[] = new Escape($next, 0);
+        $this->c->compare()->mark($next, 0, false);
 
-        return Compare::escapeAt($c, $next, $bracket);
+        return $this->c->compare()->escapeAt($next, $bracket);
     }
 }

@@ -21,8 +21,6 @@ final class WriterState
 
     public CompareSession $compare;
 
-    public readonly Passes $passes;
-
     /**
      * @var array{list<\MarkupCarve\Carve\Writer\Check\Node>, array<int, \MarkupCarve\Carve\Writer\Check\KindBlock>}|null
      */
@@ -226,9 +224,16 @@ final class WriterState
     public function __construct(public Spell $spell, ?TextWriteContext $text = null, ?CompareSession $compare = null)
     {
         $this->shared = new Shared();
-        $this->passes = new Passes();
         $this->text = $text ?? new TextWriteContext();
         $this->compare = $compare ?? new CompareSession($this->text);
+    }
+
+    /**
+     * A Passes service for this writer state; it holds no state of its own, so it is built per use and no cycle keeps the state alive.
+     */
+    public function passes(): Passes
+    {
+        return new Passes($this);
     }
 
     /**

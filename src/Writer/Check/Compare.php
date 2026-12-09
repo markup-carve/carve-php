@@ -136,4 +136,8 @@ final class Compare
         'leaf_extension' => true,
         'small_caps' => true,
     ];
+
+    public function __construct(private readonly Check $c)
+    {
+    }
 }

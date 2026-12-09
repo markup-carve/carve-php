@@ -81,14 +81,13 @@ trait KindsRules1
     /**
      * `kindBlocks` of a group, kept while the rounds of the same writer repair the same blocks.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $check
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      *
      * @return array<int, \MarkupCarve\Carve\Writer\Check\KindBlock>
      */
-    private static function groupKindBlocks(Check $check, array $group): array
+    private function groupKindBlocks(array $group): array
     {
-        $known = $check->w->kindBlockCache;
+        $known = $this->c->w->kindBlockCache;
         if ($known !== null && count($known[0]) === count($group)) {
             $same = true;
             foreach ($known[0] as $at => $node) {
@@ -98,8 +97,8 @@ trait KindsRules1
                 return $known[1];
             }
         }
-        $owners = self::kindBlocks($check->w, $group);
-        $check->w->kindBlockCache = [$group, $owners];
+        $owners = self::kindBlocks($this->c->w, $group);
+        $this->c->w->kindBlockCache = [$group, $owners];
 
         return $owners;
     }
@@ -418,14 +417,13 @@ trait KindsRules1
      *
      * @phpstan-param Starts|null $starts
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $check
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param array<int, \MarkupCarve\Carve\Writer\Check\Escape> $noKind
      * @param array|null $starts
      */
-    public static function escapeKinds(Check $check, array $group, array $noKind = [], ?array $starts = null): void
+    public function escapeKinds(array $group, array $noKind = [], ?array $starts = null): void
     {
-        self::addKinds($check, self::reportedKinds($check, $group, $noKind, $starts));
+        $this->addKinds($this->reportedKinds($group, $noKind, $starts));
     }
 
     /**
@@ -434,21 +432,20 @@ trait KindsRules1
      *
      * @phpstan-param Starts|null $starts
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $check
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param array<int, \MarkupCarve\Carve\Writer\Check\Escape> $noKind
      * @param bool $all
      * @param array|null $starts
      */
-    public static function escapeKindsBeside(Check $check, array $group, array $noKind, bool $all, ?array $starts = null): bool
+    public function escapeKindsBeside(array $group, array $noKind, bool $all, ?array $starts = null): bool
     {
-        $kept = self::reportedKinds($check, $group, $noKind, $starts);
+        $kept = $this->reportedKinds($group, $noKind, $starts);
         $any = false;
-        foreach ($check->escapes as $escape) {
+        foreach ($this->c->escapes as $escape) {
             $any = $any || Check::has($noKind, $escape);
         }
-        $every = $any ? self::reportedKinds($check, $group, [], $starts) : $kept;
-        self::addKinds($check, $all ? $every : $kept);
+        $every = $any ? $this->reportedKinds($group, [], $starts) : $kept;
+        $this->addKinds($all ? $every : $kept);
         if (count($every) !== count($kept)) {
             return true;
         }
@@ -466,32 +463,31 @@ trait KindsRules1
      *
      * @phpstan-param Starts|null $starts
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $check
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param array<int, \MarkupCarve\Carve\Writer\Check\Escape> $noKind
      * @param array|null $starts
      *
      * @return list<array{\MarkupCarve\Carve\Writer\Check\KindBlock, string}>
      */
-    private static function reportedKinds(Check $check, array $group, array $noKind, ?array $starts): array
+    private function reportedKinds(array $group, array $noKind, ?array $starts): array
     {
         $trials = [];
-        foreach ($check->trials as $trial) {
+        foreach ($this->c->trials as $trial) {
             $trials[spl_object_id($trial)] = true;
         }
         $candidates = [];
         $anyBrace = false;
-        foreach ($check->escapes as $escape) {
+        foreach ($this->c->escapes as $escape) {
             if (
-                isset($check->ownEscapes[spl_object_id($escape->node)][$escape->at]) || isset($trials[spl_object_id($escape)])
-                || Check::has($noKind, $escape) || Check::has($check->lengthening, $escape)
+                isset($this->c->ownEscapes[spl_object_id($escape->node)][$escape->at]) || isset($trials[spl_object_id($escape)])
+                || Check::has($noKind, $escape) || Check::has($this->c->lengthening, $escape)
             ) {
                 continue;
             }
             $candidates[] = $escape;
             $anyBrace = $anyBrace || (($escape->node->value ?? '')[$escape->at] ?? '') === '{';
         }
-        $braces = $anyBrace ? self::braceContext($check, $group, $starts) : null;
+        $braces = $anyBrace ? $this->braceContext($group, $starts) : null;
         $reported = array_values(array_filter(
             $candidates,
             static fn (Escape $escape): bool => self::reportedBrace($braces, $escape->node, $escape->at),
@@ -500,14 +496,14 @@ trait KindsRules1
         if ($reported === []) {
             return $kinds;
         }
-        $owners = self::groupKindBlocks($check, $group);
+        $owners = $this->groupKindBlocks($group);
         $done = [];
         foreach ($reported as $escape) {
             $block = $owners[spl_object_id($escape->node)] ?? null;
             if ($block === null) {
                 continue;
             }
-            $key = self::reportedKey($check, $block, $escape->node, $escape->at, $braces);
+            $key = $this->reportedKey($block, $escape->node, $escape->at, $braces);
             $id = spl_object_id($block);
             if (isset($done[$id][$key])) {
                 continue;
@@ -520,21 +516,20 @@ trait KindsRules1
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $check
      * @param list<array{\MarkupCarve\Carve\Writer\Check\KindBlock, string}> $kinds
      */
-    private static function addKinds(Check $check, array $kinds): void
+    private function addKinds(array $kinds): void
     {
         foreach ($kinds as [$block, $key]) {
             if (str_starts_with($key, '{')) {
-                $check->w->shared->reportedBraceKinds[$key] = true;
+                $this->c->w->shared->reportedBraceKinds[$key] = true;
             }
             foreach ($block->leaves as $index => $leaf) {
                 if ($leaf->text === null) {
                     continue;
                 }
                 foreach (self::kindOffsets($key, $block, $index) as $offset) {
-                    Compare::escapeAt($check, $leaf->text, $offset);
+                    $this->c->compare()->escapeAt($leaf->text, $offset);
                 }
             }
         }
@@ -543,17 +538,16 @@ trait KindsRules1
     /**
      * @phpstan-param BraceContext|null $braces
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $check
      * @param \MarkupCarve\Carve\Writer\Check\KindBlock $block
      * @param \MarkupCarve\Carve\Writer\Check\Node $node
      * @param int $at
      * @param array|null $braces
      */
-    private static function reportedKey(Check $check, KindBlock $block, Node $node, int $at, ?array $braces): string
+    private function reportedKey(KindBlock $block, Node $node, int $at, ?array $braces): string
     {
         $index = $block->places[spl_object_id($node)] ?? -1;
         $inline = self::commentKind($braces, $node, $at) ?? self::kindKey($block, $index, $at, false);
-        $line = isset($check->lineEscapes[spl_object_id($node)][$at])
+        $line = isset($this->c->lineEscapes[spl_object_id($node)][$at])
             || ($at === 0 && ($block->leaves[$index]->lineStart ?? false) && $inline === '{');
 
         return $line ? self::kindKey($block, $index, $at, true) : $inline;
@@ -564,21 +558,20 @@ trait KindsRules1
      *
      * @phpstan-param Starts|null $located
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $check
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param array|null $located
      *
      * @return BraceContext|null
      */
-    private static function braceContext(Check $check, array $group, ?array $located): ?array
+    private function braceContext(array $group, ?array $located): ?array
     {
-        $source = $check->source;
-        $parsed = $check->w->parsed;
+        $source = $this->c->source;
+        $parsed = $this->c->w->parsed;
         if ($source === null || $parsed === null) {
             return null;
         }
         $comments = [];
-        $starts = $located ?? self::locateTexts($check, $group, $source);
+        $starts = $located ?? $this->locateTexts($group, $source);
 
         return ['ranges' => self::parsedTextRanges($parsed->children(), $comments), 'starts' => $starts, 'comments' => $comments];
     }

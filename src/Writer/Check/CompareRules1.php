@@ -101,7 +101,7 @@ trait CompareRules1
         return true;
     }
 
-    private static function isCompared(Check $c, Node $node, string $name): bool
+    private function isCompared(Node $node, string $name): bool
     {
         // C2-A-162: `skipped` reads the position from the carve-js result table, where the PHP tree packs it in `pos`.
         if ($name === 'pos' || in_array($name, self::NODE_SLOTS, true)) {
@@ -115,16 +115,16 @@ trait CompareRules1
             return !$node->hasSlot('title');
         }
 
-        return !self::skipped($node->fieldMap() + ['type' => $node->type], $name, $c->spanMarks);
+        return !self::skipped($node->fieldMap() + ['type' => $node->type], $name, $this->c->spanMarks);
     }
 
     /**
      * C2-W-136, C2-W-050: the `attrs` of `e` as the parse holds them: without the keys the writer reported and did not
      * write, and with each value in the spelling the writer gave it.
      */
-    private static function writtenAttrs(Check $c, Node $e): mixed
+    private function writtenAttrs(Node $e): mixed
     {
-        $keys = $c->w->lostKeys[spl_object_id($e)] ?? null;
+        $keys = $this->c->w->lostKeys[spl_object_id($e)] ?? null;
         $attrs = $e->field('attrs');
         if (!is_array($attrs)) {
             return $attrs;
@@ -190,18 +190,18 @@ trait CompareRules1
     /**
      * The name of the first field in which `e` and `a` differ, or null.
      */
-    public static function differingField(Check $c, Node $e, Node $a): ?string
+    public function differingField(Node $e, Node $a): ?string
     {
         foreach ($e->fieldMap() as $name => $field) {
             $name = (string)$name;
-            $value = $name === 'attrs' ? self::writtenAttrs($c, $e) : $field;
-            if ($value !== null && self::isCompared($c, $e, $name) && !self::sameValue($value, $a->field($name))) {
+            $value = $name === 'attrs' ? $this->writtenAttrs($e) : $field;
+            if ($value !== null && $this->isCompared($e, $name) && !self::sameValue($value, $a->field($name))) {
                 return $name;
             }
         }
         foreach ($a->fieldMap() as $name => $value) {
             $name = (string)$name;
-            if ($value !== null && !isset($e->fieldMap()[$name]) && self::isCompared($c, $a, $name)) {
+            if ($value !== null && !isset($e->fieldMap()[$name]) && $this->isCompared($a, $name)) {
                 return $name;
             }
         }
@@ -212,42 +212,42 @@ trait CompareRules1
     /**
      * Asks for the other spelling of `node`.
      */
-    public static function changeForm(Check $c, Node $node): void
+    public function changeForm(Node $node): void
     {
-        $c->forms[] = $node;
-        $c->respelled[spl_object_id($node)] = $node;
+        $this->c->forms[] = $node;
+        $this->c->respelled[spl_object_id($node)] = $node;
     }
 
-    public static function mark(Check $c, Node $node, int $at, bool $escaped): void
+    public function mark(Node $node, int $at, bool $escaped): void
     {
-        $c->marks[spl_object_id($node)][$at] = $escaped;
+        $this->c->marks[spl_object_id($node)][$at] = $escaped;
     }
 
-    public static function isEscaped(Check $c, Node $node, int $at): bool
+    public function isEscaped(Node $node, int $at): bool
     {
-        $asked = $c->marks[spl_object_id($node)][$at] ?? null;
+        $asked = $this->c->marks[spl_object_id($node)][$at] ?? null;
         if ($asked !== null) {
             return $asked;
         }
 
-        return in_array($at, $c->w->escapesOf($node), true);
+        return in_array($at, $this->c->w->escapesOf($node), true);
     }
 
     /**
      * Asks for a backslash before the character `at` of the text node. False where that character takes none.
      */
-    public static function escapeAt(Check $c, Node $node, int $at): bool
+    public function escapeAt(Node $node, int $at): bool
     {
         $value = $node->value ?? '';
-        if ($at < 0 || $at >= strlen($value) || !self::isAsciiPunctuation($value[$at]) || self::isEscaped($c, $node, $at)) {
+        if ($at < 0 || $at >= strlen($value) || !self::isAsciiPunctuation($value[$at]) || $this->isEscaped($node, $at)) {
             return false;
         }
         // C2-A-175: text written for a lost node takes only the escapes of the bracket it stands in.
-        if (isset($c->w->shared->lostContent[spl_object_id($node)]) && $value[$at] !== '[' && $value[$at] !== ']') {
+        if (isset($this->c->w->shared->lostContent[spl_object_id($node)]) && $value[$at] !== '[' && $value[$at] !== ']') {
             return false;
         }
-        $c->escapes[] = new Escape($node, $at);
-        self::mark($c, $node, $at, true);
+        $this->c->escapes[] = new Escape($node, $at);
+        $this->mark($node, $at, true);
 
         return true;
     }
@@ -330,11 +330,10 @@ trait CompareRules1
     /**
      * Escapes the opener of the text that `texts` hold joined, at the character it falls on in whichever node.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $texts
      * @param bool $inLine
      */
-    private static function escapeLeadingOpener(Check $c, array $texts, bool $inLine = false): bool
+    private function escapeLeadingOpener(array $texts, bool $inLine = false): bool
     {
         if ($texts === []) {
             return false;
@@ -352,14 +351,14 @@ trait CompareRules1
                 $offset -= $length;
                 $k++;
             }
-            if (!self::escapeAt($c, $texts[$k], $offset)) {
+            if (!$this->escapeAt($texts[$k], $offset)) {
                 continue;
             }
             // C2-W-088: the line kind is read from the first text of the line; a run split over nodes gives no kind.
             if ($k === 0) {
-                $c->lineEscapes[spl_object_id($texts[$k])][$offset] = true;
+                $this->c->lineEscapes[spl_object_id($texts[$k])][$offset] = true;
             } else {
-                $c->ownEscapes[spl_object_id($texts[$k])][$offset] = true;
+                $this->c->ownEscapes[spl_object_id($texts[$k])][$offset] = true;
             }
 
             return true;
@@ -371,32 +370,31 @@ trait CompareRules1
     /**
      * The line that starts at `nodes[from]` opened a block: escapes its opener (C2-W-090, C2-W-092).
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      * @param \MarkupCarve\Carve\Writer\Check\Node $owner
      * @param int $from
      */
-    public static function escapeLineStart(Check $c, array $nodes, int $from, Node $owner): void
+    public function escapeLineStart(array $nodes, int $from, Node $owner): void
     {
-        $c->misaligned = true;
-        if (self::escapeAttributeLinesAbove($c, $nodes, $from, $owner)) {
+        $this->c->misaligned = true;
+        if ($this->escapeAttributeLinesAbove($nodes, $from, $owner)) {
             return;
         }
         $first = $nodes[$from] ?? null;
-        if (self::escapeLeadingOpener($c, self::leadingTexts($nodes, $from), $owner->kind === NodeType::Line)) {
+        if ($this->escapeLeadingOpener(self::leadingTexts($nodes, $from), $owner->kind === NodeType::Line)) {
             return;
         }
         $nodesCount = count($nodes);
         for ($at = $from + 1; $at < $nodesCount && !$nodes[$at]->isBreak(); $at++) {
-            if ($nodes[$at]->kind === NodeType::Text && self::escapeAt($c, $nodes[$at], 0)) {
+            if ($nodes[$at]->kind === NodeType::Text && $this->escapeAt($nodes[$at], 0)) {
                 return;
             }
         }
         // The markup of the first node of the line reads as a block opener: its other spelling may not (C2-W-005).
-        if ($first !== null && self::hasOtherForm($c, $first)) {
-            self::changeForm($c, $first);
+        if ($first !== null && $this->hasOtherForm($first)) {
+            $this->changeForm($first);
         } else {
-            $c->losses[] = [$first ?? $owner, null];
+            $this->c->losses[] = [$first ?? $owner, null];
         }
     }
 
@@ -404,12 +402,11 @@ trait CompareRules1
      * C2-I-028: where every line of the block above `nodes[from]` is a whole attribute block, they read as attribute
      * lines and the line at `from` starts a block of its own; the first brace takes the backslash (C2-W-125 case one).
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      * @param \MarkupCarve\Carve\Writer\Check\Node $owner
      * @param int $from
      */
-    private static function escapeAttributeLinesAbove(Check $c, array $nodes, int $from, Node $owner): bool
+    private function escapeAttributeLinesAbove(array $nodes, int $from, Node $owner): bool
     {
         $first = $nodes[0] ?? null;
         if (
@@ -434,7 +431,7 @@ trait CompareRules1
             }
         }
 
-        return self::escapeAt($c, $first, 0);
+        return $this->escapeAt($first, 0);
     }
 
     /**
@@ -445,20 +442,20 @@ trait CompareRules1
         return AttributeParser::read($text, 0, strlen($text), new Attrs()) === strlen($text);
     }
 
-    public static function hasOtherForm(Check $c, Node $node): bool
+    public function hasOtherForm(Node $node): bool
     {
-        if ($c->w->form($node) > 0 || isset($c->respelled[spl_object_id($node)])) {
+        if ($this->c->w->form($node) > 0 || isset($this->c->respelled[spl_object_id($node)])) {
             return false;
         }
         // C2-W-069: a pair braced for its content or place has no bare form; asking for one would only restart the rounds.
         if ($node->kind === NodeType::Emphasis || $node->kind === NodeType::Strong) {
-            return !$c->w->isBracedAnyway($node);
+            return !$this->c->w->isBracedAnyway($node);
         }
         if ($node->kind === NodeType::Comment) {
             return true;
         }
 
-        return $c->w->recordedRaw($node) !== null;
+        return $this->c->w->recordedRaw($node) !== null;
     }
 
     /**
@@ -493,7 +490,7 @@ trait CompareRules1
      * joins that markup, or else before its last opening brace, which may open a brace form that takes the markup
      * (C2-I-043).
      */
-    public static function escapeEnd(Check $c, ?Node $text, bool $braces, ?string $behind = null): bool
+    public function escapeEnd(?Node $text, bool $braces, ?string $behind = null): bool
     {
         if ($text === null) {
             return false;
@@ -502,13 +499,13 @@ trait CompareRules1
         $last = $value === '' ? '' : $value[strlen($value) - 1];
         if (
             $last !== '' && str_contains(self::JOINING, $last) && ($behind === null || self::joins($last, $behind))
-            && self::escapeAt($c, $text, strlen($value) - 1)
+            && $this->escapeAt($text, strlen($value) - 1)
         ) {
             return true;
         }
         $brace = strrpos($value, '{');
 
-        return $braces && $brace !== false && self::escapeAt($c, $text, $brace);
+        return $braces && $brace !== false && $this->escapeAt($text, $brace);
     }
 
     /**
@@ -527,7 +524,7 @@ trait CompareRules1
      * Asks for a backslash before the first bare closing mark of `e` in its content, or before the first bracket in it.
      * C2-W-125, case five: of brackets, each bare `]` that closes no bare `[` of the content ends `e` early in turn.
      */
-    public static function escapeInContent(Check $c, Node $e): bool
+    public function escapeInContent(Node $e): bool
     {
         $mark = self::CLOSING_MARKS[$e->type] ?? null;
         if ($mark === null || !$e->hasChildren()) {
@@ -535,25 +532,26 @@ trait CompareRules1
         }
         if (
             $mark === ']'
-            && (self::escapeLoneClosers($c, $e) || (!self::readsBracketConstruct($c, $e) && self::escapeUnclosedBrackets($c, $e)))
+            && ($this->escapeLoneClosers($e) || (!$this->readsBracketConstruct($e) && $this->escapeUnclosedBrackets($e)))
         ) {
             return true;
         }
 
-        return self::escapeCloser($c, $e->children(), 0, 0, $mark)
-            || ($mark === ']' && self::escapeMark($c, $e->children(), 0, 0, '['));
+        return $this->escapeCloser($e->children(), 0, 0, $mark)
+            || ($mark === ']' && $this->escapeMark($e->children(), 0, 0, '['));
     }
 
-    private static function escapeLoneClosers(Check $c, Node $e): bool
+    private function escapeLoneClosers(Node $e): bool
     {
+        $c = $this->c;
         $asked = false;
         $open = [];
         $inner = null;
-        $bare = static fn (Node $node, int $at): bool => !self::isEscaped($c, $node, $at);
+        $bare = static fn (Node $node, int $at): bool => !$c->compare()->isEscaped($node, $at);
         $closers = self::contentClosers($e->children(), $bare, $inner, $open);
         foreach ($closers as [$text, $at, $partner]) {
             if ($partner === null) {
-                $asked = self::escapeAt($c, $text, $at) || $asked;
+                $asked = $this->escapeAt($text, $at) || $asked;
             }
         }
 

@@ -31,4 +31,8 @@ final class Passes
      * @var int
      */
     private const MAX_PAIR_ROUNDS = 64;
+
+    public function __construct(private readonly WriterState $w)
+    {
+    }
 }

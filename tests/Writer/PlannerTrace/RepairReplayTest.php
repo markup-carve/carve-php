@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer\PlannerTrace;
 
 use MarkupCarve\Carve\Writer\Check\Node;
-use MarkupCarve\Carve\Writer\Check\Passes;
 use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
 use MarkupCarve\Carve\Writer\Check\TreeSpell;
 use MarkupCarve\Carve\Writer\Check\WriterState;
@@ -76,7 +75,7 @@ final class RepairReplayTest extends TestCase
         foreach ($document->children() as $at => $group) {
             $w = new WriterState(new TreeSpell());
             $w->groupWriter = new TreeGroupWriter();
-            Passes::writeGroup($w, $document, [$group], $written === []);
+            $w->passes()->writeGroup($document, [$group], $written === []);
             $lost = $lost || $w->lost !== [];
             if ($w->lines !== []) {
                 $written[] = implode("\n", $w->lines);
