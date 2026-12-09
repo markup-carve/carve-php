@@ -8,7 +8,6 @@ use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\Node;
-use MarkupCarve\Carve\Writer\Check\Passes;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -432,7 +431,7 @@ trait WriteLocalAndUnspelledRepair
                 $authored,
                 $planWhy,
             );
-            Passes::writeGroup($w, $document, array_slice($nodes, $first, $last - $first + 1), !$written);
+            $w->passes()->writeGroup($document, array_slice($nodes, $first, $last - $first + 1), !$written);
             $charged = $w->shared->chars;
             $rewritten = $w->shared->rewritten;
             $lost = $lost || $w->lost !== [];

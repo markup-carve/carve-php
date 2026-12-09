@@ -71,24 +71,24 @@ trait CompareRules2
      * C2-W-026, C2-W-092: a line inside the content of `e` that has the shape of a block opener may have opened a
      * block and so ended `e`. The first such line takes the escape of its opener.
      */
-    public static function escapeContentLine(Check $c, Node $e): bool
+    public function escapeContentLine(Node $e): bool
     {
         if (!$e->hasChildren()) {
             return false;
         }
         $nodes = $e->children();
         foreach ($nodes as $at => $node) {
-            if ($node->hasChildren() && self::escapeContentLine($c, $node)) {
+            if ($node->hasChildren() && $this->escapeContentLine($node)) {
                 return true;
             }
             $next = $nodes[$at + 1] ?? null;
             if (
                 !$node->isBreak() || $next?->kind !== NodeType::Text || !self::hasOpenerShape($nodes, $at + 1)
-                || !self::opensBlockAlone($c, $nodes, $at + 1)
+                || !$this->opensBlockAlone($nodes, $at + 1)
             ) {
                 continue;
             }
-            if (self::escapeLeadingOpener($c, self::leadingTexts($nodes, $at + 1))) {
+            if ($this->escapeLeadingOpener(self::leadingTexts($nodes, $at + 1))) {
                 return true;
             }
         }
@@ -99,25 +99,24 @@ trait CompareRules2
     /**
      * Whether the line that starts at `nodes[from]`, written alone, opens a block: its parse is no single paragraph.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      * @param int $from
      */
-    private static function opensBlockAlone(Check $c, array $nodes, int $from): bool
+    private function opensBlockAlone(array $nodes, int $from): bool
     {
         $end = $from;
         $nodesCount = count($nodes);
         while ($end < $nodesCount && !$nodes[$end]->isBreak()) {
             $end++;
         }
-        $line = $c->w->spell->inlines($c->w, array_slice($nodes, $from, $end - $from), $c->flags);
-        $known = $c->w->shared->lineOpens[$line] ?? null;
+        $line = $this->c->w->spell->inlines($this->c->w, array_slice($nodes, $from, $end - $from), $this->c->flags);
+        $known = $this->c->w->shared->lineOpens[$line] ?? null;
         if ($known !== null) {
             return $known;
         }
-        $blocks = self::parseChunk($c->w, $line)->children();
+        $blocks = self::parseChunk($this->c->w, $line)->children();
         $opens = count($blocks) !== 1 || $blocks[0]->kind !== NodeType::Paragraph;
-        $c->w->shared->lineOpens[$line] = $opens;
+        $this->c->w->shared->lineOpens[$line] = $opens;
 
         return $opens;
     }
@@ -190,19 +189,18 @@ trait CompareRules2
     /**
      * The text of `e` holds, at `at`, what the parse read as the construct `a`.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param \MarkupCarve\Carve\Writer\Check\Node $a
      * @param int $at
      * @param int $i
      */
-    private static function escapeOpener(Check $c, array $es, int $i, int $at, Node $a): void
+    private function escapeOpener(array $es, int $i, int $at, Node $a): void
     {
         $e = $es[$i];
         $value = $e->value ?? '';
         // C2-I-023: a line comment takes the spaces before it.
         $start = $at + strspn($value, " \t", min($at, strlen($value)));
-        if ($a->kind === NodeType::InlineFootnote && self::escapeEarlyNoteCloser($c, $es, $i, $start)) {
+        if ($a->kind === NodeType::InlineFootnote && $this->escapeEarlyNoteCloser($es, $i, $start)) {
             return;
         }
         // C2-W-099: the shifted character is one of the source run, which may go on in the text nodes behind `e`.
@@ -216,13 +214,13 @@ trait CompareRules2
             $shifted -= $length;
             $holder = $es[$k];
         }
-        if (self::escapeAt($c, $holder, $shifted)) {
+        if ($this->escapeAt($holder, $shifted)) {
             $opener = ($holder->value ?? '')[$shifted] ?? '';
             if (($opener === '[' && self::isChainOpener($a)) || ($opener === '`' && isset(self::SPAN_TYPES[$a->type]))) {
-                $c->chains[] = [$holder, $shifted, $a];
+                $this->c->chains[] = [$holder, $shifted, $a];
             }
-        } elseif (!self::escapeAt($c, $e, $start)) {
-            $c->losses[] = [$e, 'value'];
+        } elseif (!$this->escapeAt($e, $start)) {
+            $this->c->losses[] = [$e, 'value'];
         }
     }
 
@@ -230,12 +228,11 @@ trait CompareRules2
      * C2-W-125, case eight: a text `^[` whose span keeps a caret pair of the tree ordinary (C2-I-089) stays bare, and
      * the bare `]` that closed it early takes the backslash. Each round reaches the next such `]` in turn.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param int $start
      * @param int $i
      */
-    private static function escapeEarlyNoteCloser(Check $c, array $es, int $i, int $start): bool
+    private function escapeEarlyNoteCloser(array $es, int $i, int $start): bool
     {
         $value = $es[$i]->value ?? '';
         // The `[` of the opener can start the next text node of a supplied tree.
@@ -246,15 +243,15 @@ trait CompareRules2
         if (($value[$start] ?? '') !== '^' || $bracket !== '[' || !self::anyCaretPair(array_slice($es, $i + 1))) {
             return false;
         }
-        if (isset($c->notesDone[spl_object_id($es[$i])][$start])) {
+        if (isset($this->c->notesDone[spl_object_id($es[$i])][$start])) {
             return true;
         }
-        $closer = $split ? self::earlyNoteCloser($c, $es, $i + 1, 1) : self::earlyNoteCloser($c, $es, $i, $start + 2);
-        if ($closer === null || !self::escapeCloserOf($c, $closer)) {
+        $closer = $split ? $this->earlyNoteCloser($es, $i + 1, 1) : $this->earlyNoteCloser($es, $i, $start + 2);
+        if ($closer === null || !$this->escapeCloserOf($closer)) {
             return false;
         }
-        $c->earlyCloser = true;
-        self::laterNoteClosers($c, $es, $i, $start + 2);
+        $this->c->earlyCloser = true;
+        $this->laterNoteClosers($es, $i, $start + 2);
 
         return true;
     }
@@ -274,15 +271,14 @@ trait CompareRules2
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param array{\MarkupCarve\Carve\Writer\Check\Node, int} $closer
      */
-    private static function escapeCloserOf(Check $c, array $closer): bool
+    private function escapeCloserOf(array $closer): bool
     {
-        if (!self::escapeAt($c, $closer[0], $closer[1])) {
+        if (!$this->escapeAt($closer[0], $closer[1])) {
             return false;
         }
-        Check::add($c->closers, $c->last());
+        Check::add($this->c->closers, $this->c->last());
 
         return true;
     }
@@ -290,12 +286,11 @@ trait CompareRules2
     /**
      * C2-W-088: each later text `^[` before a caret pair takes its early closer in the same round.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param int $from
      * @param int $i
      */
-    private static function laterNoteClosers(Check $c, array $es, int $i, int $from): void
+    private function laterNoteClosers(array $es, int $i, int $from): void
     {
         $esCount = count($es);
         for ($k = $i; $k < $esCount; $k++) {
@@ -306,14 +301,14 @@ trait CompareRules2
             $value = $text->value ?? '';
             $first = $k === $i ? min($from, strlen($value)) : 0;
             for ($at = strpos($value, '^[', $first); $at !== false; $at = strpos($value, '^[', $at + 2)) {
-                if (self::isEscaped($c, $text, $at) || self::isEscaped($c, $text, $at + 1)) {
+                if ($this->isEscaped($text, $at) || $this->isEscaped($text, $at + 1)) {
                     continue;
                 }
-                $closer = self::earlyNoteCloser($c, $es, $k, $at + 2);
-                if ($closer === null || !self::escapeCloserOf($c, $closer)) {
+                $closer = $this->earlyNoteCloser($es, $k, $at + 2);
+                if ($closer === null || !$this->escapeCloserOf($closer)) {
                     continue;
                 }
-                $c->notesDone[spl_object_id($text)][$at] = true;
+                $this->c->notesDone[spl_object_id($text)][$at] = true;
                 if ($at + 2 > strlen($value)) {
                     break;
                 }
@@ -324,21 +319,20 @@ trait CompareRules2
     /**
      * The bare `]` of the text from `es[i]` at `from` on that no bare `[` there pairs with, or null.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param int $from
      * @param int $i
      *
      * @return array{\MarkupCarve\Carve\Writer\Check\Node, int}|null
      */
-    private static function earlyNoteCloser(Check $c, array $es, int $i, int $from): ?array
+    private function earlyNoteCloser(array $es, int $i, int $from): ?array
     {
         $depth = 0;
         // A node of the tree between, as a strong, a code span or a link, holds no bracket of the note.
         $esCount = count($es);
         for ($k = $i; $k < $esCount; $k++) {
             $text = $es[$k];
-            $at = $text->kind === NodeType::Text ? self::unpairedCloser($c, $text, $k === $i ? $from : 0, $depth) : -1;
+            $at = $text->kind === NodeType::Text ? $this->unpairedCloser($text, $k === $i ? $from : 0, $depth) : -1;
             if ($at >= 0) {
                 return [$text, $at];
             }
@@ -347,12 +341,12 @@ trait CompareRules2
         return null;
     }
 
-    private static function unpairedCloser(Check $c, Node $text, int $from, int &$depth): int
+    private function unpairedCloser(Node $text, int $from, int &$depth): int
     {
         $value = $text->value ?? '';
         for ($at = $from, $length = strlen($value); $at < $length; $at++) {
             $char = $value[$at];
-            if (($char !== '[' && $char !== ']') || self::isEscaped($c, $text, $at)) {
+            if (($char !== '[' && $char !== ']') || $this->isEscaped($text, $at)) {
                 continue;
             }
             if ($char === '[') {
@@ -423,7 +417,7 @@ trait CompareRules2
      * The bracket at `at` of the text `node` opened the construct `a`, which `isChainOpener` names. The brackets of
      * its run that form the same construct one per parse are placed in one round (C2-W-088, C2-I-118).
      */
-    private static function escapeBrackets(Check $c, Node $node, int $at, Node $a): void
+    private function escapeBrackets(Node $node, int $at, Node $a): void
     {
         $value = $node->value ?? '';
         [$start, $end] = self::bracketRun($value, $at);
@@ -432,7 +426,7 @@ trait CompareRules2
             return;
         }
         if ($a->kind === NodeType::FootnoteRef) {
-            self::escapeLabels($c, $node, $at, $end);
+            $this->escapeLabels($node, $at, $end);
 
             return;
         }
@@ -448,7 +442,7 @@ trait CompareRules2
             if (!$opens($k)) {
                 break;
             }
-            self::escapeAt($c, $node, $k);
+            $this->escapeAt($node, $k);
         }
         for ($k = $at + 1; $k < $end; $k++) {
             if ($value[$k] !== '[') {
@@ -457,7 +451,7 @@ trait CompareRules2
             if (!$opens($k)) {
                 return;
             }
-            self::escapeAt($c, $node, $k);
+            $this->escapeAt($node, $k);
         }
     }
 
@@ -496,7 +490,7 @@ trait CompareRules2
     /**
      * The `[^` behind the footnote reference at `at`, up to the run end `end` (C2-I-079).
      */
-    private static function escapeLabels(Check $c, Node $node, int $at, int $end): void
+    private function escapeLabels(Node $node, int $at, int $end): void
     {
         $value = $node->value ?? '';
         for ($k = $at + 1; $k < $end; $k++) {
@@ -506,7 +500,7 @@ trait CompareRules2
             if (($value[$k + 1] ?? '') !== '^' || $k + 2 >= $end) {
                 return;
             }
-            self::escapeAt($c, $node, $k);
+            $this->escapeAt($node, $k);
         }
     }
 
@@ -541,7 +535,7 @@ trait CompareRules2
     /**
      * C2-W-088: each equal-length run before the last one becomes the next opener when the one before it is escaped.
      */
-    private static function escapeFollowingRuns(Check $c, Node $node, int $from, int $width): void
+    private function escapeFollowingRuns(Node $node, int $from, int $width): void
     {
         $value = $node->value ?? '';
         $starts = [];
@@ -558,7 +552,7 @@ trait CompareRules2
         }
         $startsCount = count($starts);
         for ($at = 0; $at + 1 < $startsCount; $at++) {
-            self::escapeAt($c, $node, $starts[$at]);
+            $this->escapeAt($node, $starts[$at]);
         }
     }
 }

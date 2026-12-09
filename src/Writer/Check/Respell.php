@@ -71,42 +71,45 @@ final class Respell
         'escapeTextNote', 'keyCaret', 'inContentAlone', 'noteCaret', 'escapeAttributeKey',
     ];
 
+    public function __construct(private readonly Check $c)
+    {
+    }
+
     /**
      * The node `es[i]` did not read back. The ways to make it form are tried one per round (C2-W-088).
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param int $i
      */
-    public static function respell(Check $c, array $es, int $i): bool
+    public function respell(array $es, int $i): bool
     {
         $e = $es[$i];
         // A node that the writer reported as lost when it wrote it reads back as something else (C2-W-124).
-        if ($c->w->isLost($e) || Compare::holdsLostBreak($c, $e)) {
+        if ($this->c->w->isLost($e) || $this->c->compare()->holdsLostBreak($e)) {
             return false;
         }
         // Its escapes would only serve a node around it, and none can form (carve#6543).
-        if (self::noneForms($c, $e)) {
-            $c->losses[] = [$e, null];
+        if ($this->noneForms($e)) {
+            $this->c->losses[] = [$e, null];
 
             return false;
         }
         $id = spl_object_id($e);
-        $attempt = $c->w->attempts[$id] ?? new Attempt(0, [], $e);
-        $c->w->attempts[$id] = $attempt;
-        $before = count($c->escapes);
+        $attempt = $this->c->w->attempts[$id] ?? new Attempt(0, [], $e);
+        $this->c->w->attempts[$id] = $attempt;
+        $before = count($this->c->escapes);
         $stepsCount = count(self::STEPS);
         while ($attempt->step < $stepsCount) {
             $step = self::STEPS[$attempt->step++];
-            if (!self::step($step, $c, $es, $i, $attempt)) {
+            if (!$this->step($step, $es, $i, $attempt)) {
                 continue;
             }
-            $escapesCount = count($c->escapes);
+            $escapesCount = count($this->c->escapes);
             for ($at = $before; $at < $escapesCount; $at++) {
-                $escape = $c->escapes[$at];
+                $escape = $this->c->escapes[$at];
                 $attempt->escapes[] = $escape;
-                if (self::isTrial($c, $step, $escape)) {
-                    self::addTrial($c, $step, $escape, $e);
+                if ($this->isTrial($step, $escape)) {
+                    $this->addTrial($step, $escape, $e);
                 }
             }
             // A deferred escape can leave another opener for the next round.
@@ -116,80 +119,78 @@ final class Respell
 
             return true;
         }
-        $c->losses[] = [$e, null];
+        $this->c->losses[] = [$e, null];
 
         return false;
     }
 
     /**
      * @param string $step
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param \MarkupCarve\Carve\Writer\Check\Attempt $attempt
      * @param int $i
      */
-    private static function step(string $step, Check $c, array $es, int $i, Attempt $attempt): bool
+    private function step(string $step, array $es, int $i, Attempt $attempt): bool
     {
         $e = $es[$i];
 
         return match ($step) {
-            'braceAtContentEnd' => self::braceAtContentEnd($c, $e),
-            'escapeBefore' => self::escapeBefore($c, $es, $i),
-            'markAtContentEdgeForm' => Compare::markAtContentEdge($c, $e) && self::otherForm($c, $es, $i, $attempt),
-            'contentBraceBeforeStart' => self::contentBraceBeforeStart($c, $e),
-            'contentStart' => self::escapeContentStart($c, $e),
-            'footnoteBrace' => self::escapeFootnoteBrace($c, $e),
-            'contentConstruct' => self::escapeContentConstruct($c, $e),
-            'escapeContentOpener' => self::escapeContentOpener($c, $e),
-            'escapeAcrossCloser' => self::escapeAcrossCloser($c, $es, $i),
-            'escapeInside' => self::escapeInside($c, $es, $i),
-            default => self::stepMiddle($step, $c, $es, $i, $attempt),
+            'braceAtContentEnd' => $this->braceAtContentEnd($e),
+            'escapeBefore' => $this->escapeBefore($es, $i),
+            'markAtContentEdgeForm' => $this->c->compare()->markAtContentEdge($e) && $this->otherForm($es, $i, $attempt),
+            'contentBraceBeforeStart' => $this->contentBraceBeforeStart($e),
+            'contentStart' => $this->escapeContentStart($e),
+            'footnoteBrace' => $this->escapeFootnoteBrace($e),
+            'contentConstruct' => $this->escapeContentConstruct($e),
+            'escapeContentOpener' => $this->escapeContentOpener($e),
+            'escapeAcrossCloser' => $this->escapeAcrossCloser($es, $i),
+            'escapeInside' => $this->escapeInside($es, $i),
+            default => $this->stepMiddle($step, $es, $i, $attempt),
         };
     }
 
     /**
      * @param string $step
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param \MarkupCarve\Carve\Writer\Check\Attempt $attempt
      * @param int $i
      */
-    private static function stepMiddle(string $step, Check $c, array $es, int $i, Attempt $attempt): bool
+    private function stepMiddle(string $step, array $es, int $i, Attempt $attempt): bool
     {
         $e = $es[$i];
+        $compare = $this->c->compare();
 
         return match ($step) {
-            'escapeCloserBeforeBrace' => self::escapeCloserBeforeBrace($c, $es, $i),
+            'escapeCloserBeforeBrace' => $this->escapeCloserBeforeBrace($es, $i),
             // C2-W-125: case five precedes case six, so a lone `[` of the content is escaped before the text behind.
-            'unclosedBrackets' => !Compare::readsOtherBracketConstruct($c, $es, $i) && Compare::escapeUnclosedBrackets($c, $e),
-            'escapeAfter' => self::escapeAfter($c, $es, $i),
-            'contentLine' => Compare::escapeContentLine($c, $e),
-            'escapeOwnerBrackets' => self::escapeOwnerBrackets($c, $es, $i),
-            'ownerMark' => self::escapeOwnerMark($c, $e),
-            'otherFormStep' => Compare::hasOtherForm($c, $e) && self::otherForm($c, $es, $i, $attempt),
-            'inContent' => Compare::escapeInContent($c, $e),
-            'escapeLoneBracket' => self::escapeLoneBracket($c, $es, $i),
-            default => self::stepLast($step, $c, $es, $i, $attempt),
+            'unclosedBrackets' => !$compare->readsOtherBracketConstruct($es, $i) && $compare->escapeUnclosedBrackets($e),
+            'escapeAfter' => $this->escapeAfter($es, $i),
+            'contentLine' => $compare->escapeContentLine($e),
+            'escapeOwnerBrackets' => $this->escapeOwnerBrackets($es, $i),
+            'ownerMark' => $this->escapeOwnerMark($e),
+            'otherFormStep' => $compare->hasOtherForm($e) && $this->otherForm($es, $i, $attempt),
+            'inContent' => $compare->escapeInContent($e),
+            'escapeLoneBracket' => $this->escapeLoneBracket($es, $i),
+            default => $this->stepLast($step, $es, $i, $attempt),
         };
     }
 
     /**
      * @param string $step
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param \MarkupCarve\Carve\Writer\Check\Attempt $attempt
      * @param int $i
      */
-    private static function stepLast(string $step, Check $c, array $es, int $i, Attempt $attempt): bool
+    private function stepLast(string $step, array $es, int $i, Attempt $attempt): bool
     {
         $e = $es[$i];
 
         return match ($step) {
-            'escapeTextNote' => self::escapeTextNote($c, $es, $i),
-            'keyCaret' => self::escapeKeyCaret($c, $e),
-            'inContentAlone' => self::inContentAlone($c, $es, $i, $attempt),
-            'noteCaret' => self::escapeNoteCaret($c, $e),
-            'escapeAttributeKey' => self::escapeAttributeKey($c, $es, $i),
+            'escapeTextNote' => $this->escapeTextNote($es, $i),
+            'keyCaret' => $this->escapeKeyCaret($e),
+            'inContentAlone' => $this->inContentAlone($es, $i, $attempt),
+            'noteCaret' => $this->escapeNoteCaret($e),
+            'escapeAttributeKey' => $this->escapeAttributeKey($es, $i),
             default => false,
         };
     }
@@ -197,17 +198,17 @@ final class Respell
     /**
      * Records the escape a step asked for as a trial, with what the round needs to know of it.
      */
-    private static function addTrial(Check $c, string $step, Escape $escape, Node $e): void
+    private function addTrial(string $step, Escape $escape, Node $e): void
     {
-        $c->trials[] = $escape;
+        $this->c->trials[] = $escape;
         if ($step === 'contentStart') {
-            Check::add($c->leadTrials, $escape);
+            Check::add($this->c->leadTrials, $escape);
         }
         if (self::stopsCodeSpan($step, $escape)) {
-            Check::add($c->codeTrials, $escape);
+            Check::add($this->c->codeTrials, $escape);
             // C2-W-088: a run behind the node's closer closes a code span opened in the content; it opens none.
             if ($step === 'escapeAcrossCloser' && !in_array($escape->node, Compare::textsBelow($e, true), true)) {
-                Check::add($c->codeClosers, $escape);
+                Check::add($this->c->codeClosers, $escape);
             }
         }
     }
@@ -215,19 +216,18 @@ final class Respell
     /**
      * The other spelling of `es[i]`, without the escapes the steps before asked for.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param \MarkupCarve\Carve\Writer\Check\Attempt $attempt
      * @param int $i
      */
-    private static function otherForm(Check $c, array $es, int $i, Attempt $attempt): bool
+    private function otherForm(array $es, int $i, Attempt $attempt): bool
     {
         foreach ($attempt->escapes as $escape) {
-            $c->retracted[] = $escape;
-            Compare::mark($c, $escape->node, $escape->at, false);
+            $this->c->retracted[] = $escape;
+            $this->c->compare()->mark($escape->node, $escape->at, false);
         }
         $attempt->escapes = [];
-        Compare::changeForm($c, $es[$i]);
+        $this->c->compare()->changeForm($es[$i]);
 
         return true;
     }
@@ -235,9 +235,9 @@ final class Respell
     /**
      * Whether the escape a step asked for is a C2-W-125 trial, which the round tests on its own and which gives no kind.
      */
-    private static function isTrial(Check $c, string $step, Escape $escape): bool
+    private function isTrial(string $step, Escape $escape): bool
     {
-        return $step !== 'escapeLoneBracket' && $step !== 'escapeOwnerBrackets' && !Check::has($c->reported, $escape);
+        return $step !== 'escapeLoneBracket' && $step !== 'escapeOwnerBrackets' && !Check::has($this->c->reported, $escape);
     }
 
     /**
@@ -249,36 +249,35 @@ final class Respell
             && (($escape->node->value ?? '')[$escape->at] ?? '') === '`';
     }
 
-    private static function braceAtContentEnd(Check $c, Node $node): bool
+    private function braceAtContentEnd(Node $node): bool
     {
         // Case one leads only when this parse formed no node of this kind.
-        foreach ($c->parsed as $candidate) {
+        foreach ($this->c->parsed as $candidate) {
             if ($candidate->kind !== NodeType::Text) {
                 return false;
             }
         }
 
-        return Compare::escapeOpeningBrace($c, $node);
+        return $this->c->compare()->escapeOpeningBrace($node);
     }
 
-    private static function contentBraceBeforeStart(Check $c, Node $node): bool
+    private function contentBraceBeforeStart(Node $node): bool
     {
         $mark = Compare::CLOSING_MARKS[$node->type] ?? null;
         $first = $node->children()[0] ?? null;
 
         // C2-W-125: case one precedes the content-start trial where both could form this node.
         return $mark !== null && $first?->kind === NodeType::Text && str_starts_with($first->value ?? '', $mark)
-            && Compare::escapeOpeningBrace($c, $node);
+            && $this->c->compare()->escapeOpeningBrace($node);
     }
 
     /**
      * C2-W-125, case nine: the braced opener of `es[i]` reads as the key of a valid attribute block (C2-I-043).
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param int $i
      */
-    private static function escapeAttributeKey(Check $c, array $es, int $i): bool
+    private function escapeAttributeKey(array $es, int $i): bool
     {
         $first = $es[$i]->children()[0] ?? null;
         if ($first?->kind !== NodeType::Text) {
@@ -289,33 +288,32 @@ final class Respell
         if (($value[$equals] ?? '') !== '=') {
             return false;
         }
-        $text = $c->w->spell->inlines($c->w, array_slice($es, $i), $c->flags);
+        $text = $this->c->w->spell->inlines($this->c->w, array_slice($es, $i), $this->c->flags);
         if (($text[0] ?? '') !== '{' || AttributeParser::read($text, 0, strlen($text), new Attrs()) < 0) {
             return false;
         }
 
-        return Compare::escapeAt($c, $first, $equals);
+        return $this->c->compare()->escapeAt($first, $equals);
     }
 
     /**
      * C2-W-125: the backslash of a closer in the content is taken back on its own, without the earlier trials.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param \MarkupCarve\Carve\Writer\Check\Attempt $attempt
      * @param int $i
      */
-    private static function inContentAlone(Check $c, array $es, int $i, Attempt $attempt): bool
+    private function inContentAlone(array $es, int $i, Attempt $attempt): bool
     {
         if (count($attempt->escapes) < 2) {
             return false;
         }
         foreach ($attempt->escapes as $escape) {
-            $c->retracted[] = $escape;
-            Compare::mark($c, $escape->node, $escape->at, false);
+            $this->c->retracted[] = $escape;
+            $this->c->compare()->mark($escape->node, $escape->at, false);
         }
         $attempt->escapes = [];
-        Compare::escapeInContent($c, $es[$i]);
+        $this->c->compare()->escapeInContent($es[$i]);
 
         return true;
     }
@@ -324,15 +322,15 @@ final class Respell
      * C2-W-125, case five: the leading caret of a reference whose key is its content takes the backslash where the
      * bare caret keeps the link from forming.
      */
-    private static function escapeKeyCaret(Check $c, Node $e): bool
+    private function escapeKeyCaret(Node $e): bool
     {
-        if ($e->kind !== NodeType::Link || ($c->flags & Spell::IN_NOTE) !== 0 || !self::keyIsContent($e)) {
+        if ($e->kind !== NodeType::Link || ($this->c->flags & Spell::IN_NOTE) !== 0 || !self::keyIsContent($e)) {
             return false;
         }
         $first = $e->children()[0] ?? null;
 
-        return $first?->kind === NodeType::Text && str_starts_with($first->value ?? '', '^') && !Compare::isEscaped($c, $first, 0)
-            && Compare::escapeAt($c, $first, 0);
+        return $first?->kind === NodeType::Text && str_starts_with($first->value ?? '', '^') && !$this->c->compare()->isEscaped($first, 0)
+            && $this->c->compare()->escapeAt($first, 0);
     }
 
     /**
@@ -348,7 +346,7 @@ final class Respell
     /**
      * C2-I-089, C2-W-125, case five: link or span text in a note is written with its leading caret bare; each is tried.
      */
-    private static function escapeNoteCaret(Check $c, Node $e): bool
+    private function escapeNoteCaret(Node $e): bool
     {
         if ($e->kind !== NodeType::InlineFootnote) {
             return false;
@@ -356,8 +354,8 @@ final class Respell
         $asked = false;
         foreach ($e->children() as $child) {
             $first = $child->children()[0] ?? null;
-            if (Compare::leadingCaret($child) && $first?->kind === NodeType::Text && !Compare::isEscaped($c, $first, 0)) {
-                $asked = Compare::escapeAt($c, $first, 0) || $asked;
+            if (Compare::leadingCaret($child) && $first?->kind === NodeType::Text && !$this->c->compare()->isEscaped($first, 0)) {
+                $asked = $this->c->compare()->escapeAt($first, 0) || $asked;
             }
         }
 
@@ -367,15 +365,14 @@ final class Respell
     /**
      * C2-I-089, C2-W-125: each `^[` of text before `es[i]` takes the backslash at its bracket (C2-W-090).
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param int $i
      */
-    private static function escapeTextNote(Check $c, array $es, int $i): bool
+    private function escapeTextNote(array $es, int $i): bool
     {
-        $prior = $c->noteScan;
+        $prior = $this->c->noteScan;
         $from = $prior !== null && $prior['head'] === ($es[0] ?? null) && $prior['length'] === count($es)
-            && $prior['end'] <= $i && $prior['retracted'] === count($c->retracted) ? $prior['end'] : 0;
+            && $prior['end'] <= $i && $prior['retracted'] === count($this->c->retracted) ? $prior['end'] : 0;
         $asked = false;
         for ($j = $from; $j < $i; $j++) {
             $text = $es[$j];
@@ -384,16 +381,16 @@ final class Respell
             }
             $value = $text->value ?? '';
             for ($at = strpos($value, '^['); $at !== false; $at = strpos($value, '^[', $at + 1)) {
-                if (!Compare::isEscaped($c, $text, $at) && !Compare::isEscaped($c, $text, $at + 1)) {
-                    $asked = Compare::escapeAt($c, $text, $at + 1) || $asked;
+                if (!$this->c->compare()->isEscaped($text, $at) && !$this->c->compare()->isEscaped($text, $at + 1)) {
+                    $asked = $this->c->compare()->escapeAt($text, $at + 1) || $asked;
                 }
             }
         }
-        $c->noteScan = [
+        $this->c->noteScan = [
             'head' => $es[0] ?? null,
             'length' => count($es),
             'end' => $i,
-            'retracted' => count($c->retracted),
+            'retracted' => count($this->c->retracted),
         ];
 
         return $asked;
@@ -402,31 +399,30 @@ final class Respell
     /**
      * C2-W-125: a lone bracket in the content of an inline footnote or extension, where its closer was not asked for.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param int $i
      */
-    private static function escapeLoneBracket(Check $c, array $es, int $i): bool
+    private function escapeLoneBracket(array $es, int $i): bool
     {
         $e = $es[$i];
         if (($e->kind !== NodeType::InlineFootnote && $e->kind !== NodeType::InlineExtension) || !$e->hasChildren()) {
             return false;
         }
-        $kindless = !Compare::readsBracketConstruct($c, $e);
+        $kindless = !$this->c->compare()->readsBracketConstruct($e);
         $asked = false;
         // C2-W-088: where the parse holds no construct of its own there, the backslash is one of C2-W-125 and gives no kind.
-        foreach (self::unclosedOpeners($c, $e) as [$text, $at]) {
-            $asked = ($kindless ? Compare::escapeBracket($c, $text, $at) : Compare::escapeAt($c, $text, $at)) || $asked;
+        foreach ($this->unclosedOpeners($e) as [$text, $at]) {
+            $asked = ($kindless ? $this->c->compare()->escapeBracket($text, $at) : $this->c->compare()->escapeAt($text, $at)) || $asked;
         }
 
-        return $asked || Compare::escapeMark($c, $e->children(), 0, 0, '[');
+        return $asked || $this->c->compare()->escapeMark($e->children(), 0, 0, '[');
     }
 
-    public static function escapeUnclosedOpeners(Check $c, Node $e): bool
+    public function escapeUnclosedOpeners(Node $e): bool
     {
         $asked = false;
-        foreach (self::unclosedOpeners($c, $e) as [$text, $at]) {
-            $asked = Compare::escapeAt($c, $text, $at) || $asked;
+        foreach ($this->unclosedOpeners($e) as [$text, $at]) {
+            $asked = $this->c->compare()->escapeAt($text, $at) || $asked;
         }
 
         return $asked;
@@ -437,14 +433,14 @@ final class Respell
      *
      * @return list<array{\MarkupCarve\Carve\Writer\Check\Node, int}>
      */
-    private static function unclosedOpeners(Check $c, Node $e): array
+    private function unclosedOpeners(Node $e): array
     {
         $open = [];
         foreach (Compare::textsBelow($e) as $text) {
             $value = $text->value ?? '';
             for ($at = 0, $length = strlen($value); $at < $length; $at++) {
                 $char = $value[$at];
-                if (($char !== '[' && $char !== ']') || Compare::isEscaped($c, $text, $at)) {
+                if (($char !== '[' && $char !== ']') || $this->c->compare()->isEscaped($text, $at)) {
                     continue;
                 }
                 if ($char === '[') {
@@ -462,9 +458,9 @@ final class Respell
      * C2-W-125: a closer, or a lone bracket, of the node around `e` stands in the content of `e` and ended that node
      * early. Its first one takes the backslash.
      */
-    private static function escapeOwnerMark(Check $c, Node $e): bool
+    private function escapeOwnerMark(Node $e): bool
     {
-        $owner = $c->owner;
+        $owner = $this->c->owner;
         $mark = $owner === null ? null : (Compare::CLOSING_MARKS[$owner->type] ?? null);
         if ($owner === null || $mark === null || !$e->hasChildren()) {
             return false;
@@ -473,30 +469,30 @@ final class Respell
             return false;
         }
         // C2-W-069, C2-W-093: a paired owner whose delimiter pairs in the content takes the braced form, as in `closedEarly`.
-        if (Compare::isPaired($owner) && Compare::hasOtherForm($c, $owner)) {
+        if (Compare::isPaired($owner) && $this->c->compare()->hasOtherForm($owner)) {
             foreach (Compare::textsBelow($e) as $text) {
                 if (self::holdsPairingMark($text->value ?? '', $mark)) {
-                    Compare::changeForm($c, $owner);
+                    $this->c->compare()->changeForm($owner);
 
                     return true;
                 }
             }
         }
 
-        return Compare::escapeCloser($c, $e->children(), 0, 0, $mark)
-            || ($mark === ']' && Compare::escapeMark($c, $e->children(), 0, 0, '['));
+        return $this->c->compare()->escapeCloser($e->children(), 0, 0, $mark)
+            || ($mark === ']' && $this->c->compare()->escapeMark($e->children(), 0, 0, '['));
     }
 
     /**
      * C2-W-125, case five: the bare `]` below `e` that close no bare `[` of the content of the bracketed node around
      * `e`, or else the bare `[` below `e` that no `]` of that content closes.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param int $i
      */
-    private static function escapeOwnerBrackets(Check $c, array $es, int $i): bool
+    private function escapeOwnerBrackets(array $es, int $i): bool
     {
+        $c = $this->c;
         $owner = $c->owner;
         $e = $es[$i];
         if ($owner === null || !isset(Compare::BRACKETED[$owner->type]) || $e->writtenInlines() === []) {
@@ -508,18 +504,18 @@ final class Respell
         }
         $open = [];
         $inner = null;
-        $bare = static fn (Node $node, int $offset): bool => !Compare::isEscaped($c, $node, $offset);
+        $bare = static fn (Node $node, int $offset): bool => !$c->compare()->isEscaped($node, $offset);
         $closers = Compare::contentClosers($owner->children(), $bare, $inner, $open);
         $asked = false;
         foreach ($closers as [$text, $at, $partner]) {
             if ($partner === null && isset($below[spl_object_id($text)])) {
-                $asked = Compare::escapeBracket($c, $text, $at) || $asked;
+                $asked = $this->c->compare()->escapeBracket($text, $at) || $asked;
             }
         }
         if (!$asked) {
             foreach ($open as [$text, $at]) {
                 if (isset($below[spl_object_id($text)])) {
-                    $asked = Compare::escapeBracket($c, $text, $at) || $asked;
+                    $asked = $this->c->compare()->escapeBracket($text, $at) || $asked;
                 }
             }
         }
@@ -530,31 +526,30 @@ final class Respell
     /**
      * Asks for the escape that keeps the text before `es[i]` from reading on into its opening markup.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param int $i
      */
-    private static function escapeBefore(Check $c, array $es, int $i): bool
+    private function escapeBefore(array $es, int $i): bool
     {
         $before = $i > 0 ? Compare::lastText($es[$i - 1]) : null;
 
-        return Compare::escapeEnd($c, $before, true) || self::escapeNameSigil($c, $before, $es[$i])
-            || self::escapeBeforeExtension($c, $es, $i);
+        return $this->c->compare()->escapeEnd($before, true) || $this->escapeNameSigil($before, $es[$i])
+            || $this->escapeBeforeExtension($es, $i);
     }
 
     /**
      * C2-I-129: escape a literal colon before an extension, including across braced comments.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param int $i
      *
      * @return bool
      */
-    private static function escapeBeforeExtension(Check $c, array $es, int $i): bool
+    private function escapeBeforeExtension(array $es, int $i): bool
     {
         $e = $es[$i];
-        if ($e->kind !== NodeType::InlineExtension || !str_starts_with($c->w->spell->inlines($c->w, [$e], $c->flags), ':')) {
+        $w = $this->c->w;
+        if ($e->kind !== NodeType::InlineExtension || !str_starts_with($w->spell->inlines($w, [$e], $this->c->flags), ':')) {
             return false;
         }
         $at = $i - 1;
@@ -564,15 +559,15 @@ final class Respell
         $text = $at >= 0 ? Compare::lastText($es[$at]) : null;
         $value = $text === null ? '' : ($text->value ?? '');
 
-        return $text !== null && str_ends_with($value, ':') && Compare::escapeAt($c, $text, strlen($value) - 1);
+        return $text !== null && str_ends_with($value, ':') && $this->c->compare()->escapeAt($text, strlen($value) - 1);
     }
 
     /**
      * C2-W-125, case three: the sigil `:name` glued before the bracket of `e` reads it as an extension.
      */
-    private static function escapeNameSigil(Check $c, ?Node $text, Node $e): bool
+    private function escapeNameSigil(?Node $text, Node $e): bool
     {
-        if ($text === null || !str_starts_with($c->w->spell->inlines($c->w, [$e], $c->flags), '[')) {
+        if ($text === null || !str_starts_with($this->c->w->spell->inlines($this->c->w, [$e], $this->c->flags), '[')) {
             return false;
         }
         $value = $text->value ?? '';
@@ -590,25 +585,25 @@ final class Respell
         }
 
         return $start < strlen($value) && $start > 0 && $value[$start - 1] === ':'
-            && ($start < 2 || $value[$start - 2] !== ':') && Compare::escapeAt($c, $text, $start - 1);
+            && ($start < 2 || $value[$start - 2] !== ':') && $this->c->compare()->escapeAt($text, $start - 1);
     }
 
     /**
      * C2-W-099, C2-W-093: a content that starts with the mark of its own opener continues the run of that mark.
      */
-    private static function escapeContentStart(Check $c, Node $e): bool
+    private function escapeContentStart(Node $e): bool
     {
         $mark = Compare::CLOSING_MARKS[$e->type] ?? null;
         $first = $e->children()[0] ?? null;
 
         return $mark !== null && $mark !== ']' && $first?->kind === NodeType::Text && str_starts_with($first->value ?? '', $mark)
-            && Compare::escapeAt($c, $first, 0);
+            && $this->c->compare()->escapeAt($first, 0);
     }
 
     /**
      * An opener in superscript text mixed with other content can take the wrapper's closer.
      */
-    private static function escapeContentOpener(Check $c, Node $e): bool
+    private function escapeContentOpener(Node $e): bool
     {
         if ($e->kind !== NodeType::Superscript || !$e->hasChildren()) {
             return false;
@@ -621,14 +616,14 @@ final class Respell
                 continue;
             }
             for ($at = strpos($value, '{^'); $at !== false; $at = strpos($value, '{^', $at + 1)) {
-                $found = Compare::escapeAt($c, $child, $at) || $found;
+                $found = $this->c->compare()->escapeAt($child, $at) || $found;
             }
         }
 
         return $found;
     }
 
-    private static function escapeFootnoteBrace(Check $c, Node $e): bool
+    private function escapeFootnoteBrace(Node $e): bool
     {
         if ($e->kind !== NodeType::InlineFootnote) {
             return false;
@@ -647,48 +642,45 @@ final class Respell
             return false;
         }
 
-        return Compare::escapeAt($c, $first, $match[0][1]);
+        return $this->c->compare()->escapeAt($first, $match[0][1]);
     }
 
     /**
      * Asks for the escape of the first character of the text behind `es[i]` (C2-I-104, C2-W-125).
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param int $i
      */
-    private static function escapeAfter(Check $c, array $es, int $i): bool
+    private function escapeAfter(array $es, int $i): bool
     {
         $next = Compare::textAt($es, $i + 1);
 
-        return $next !== null && Compare::escapeAt($c, $next, 0);
+        return $next !== null && $this->c->compare()->escapeAt($next, 0);
     }
 
     /**
      * Asks for the escape that keeps the end of the content of `es[i]` from reading on into its closing markup.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param int $i
      */
-    private static function escapeInside(Check $c, array $es, int $i): bool
+    private function escapeInside(array $es, int $i): bool
     {
         $e = $es[$i] ?? null;
         if ($e === null || !$e->hasChildren()) {
             return false;
         }
 
-        return Compare::escapeEnd($c, Compare::lastText($e), true, self::closerOf($c->w, $e, $c->flags));
+        return $this->c->compare()->escapeEnd(Compare::lastText($e), true, self::closerOf($this->c->w, $e, $this->c->flags));
     }
 
     /**
      * C2-W-125, case five: a closer in content precedes a brace that follows the node.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param int $i
      */
-    private static function escapeCloserBeforeBrace(Check $c, array $es, int $i): bool
+    private function escapeCloserBeforeBrace(array $es, int $i): bool
     {
         $e = $es[$i] ?? null;
         $next = $es[$i + 1] ?? null;
@@ -699,24 +691,23 @@ final class Respell
             return false;
         }
 
-        return Compare::escapeInContent($c, $e);
+        return $this->c->compare()->escapeInContent($e);
     }
 
     /**
      * The writer of a probe of the inlines `expected`: its own attempts, losses and escapes. Only the escapes of the
      * probed text nodes are read, so only those are copied.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
      */
-    private static function probeWriter(Check $c, array $expected): WriterState
+    private function probeWriter(array $expected): WriterState
     {
-        $w = clone $c->w;
+        $w = clone $this->c->w;
         $w->escapes = [];
         $w->escaped = [];
         foreach ($expected as $node) {
             foreach ($node->kind === NodeType::Text ? [$node] : Compare::textsBelow($node) as $text) {
-                $own = $c->w->escapes[spl_object_id($text)] ?? null;
+                $own = $this->c->w->escapes[spl_object_id($text)] ?? null;
                 if ($own !== null) {
                     $w->escapes[spl_object_id($text)] = $own;
                     $w->escaped[spl_object_id($text)] = $text;
@@ -759,29 +750,29 @@ final class Respell
      * one paragraph, which tells nothing; otherwise whether an escape was asked for. A probe is made once for each
      * state it reads (`probeKey`) and replayed after.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
      * @param string $site
      * @param int $flags
      * @param \Closure(\MarkupCarve\Carve\Writer\Check\Node, int): bool $takes
      */
-    private static function probeEscapes(Check $c, Node $e, array $expected, int $flags, string $site, Closure $takes): ?bool
+    private function probeEscapes(Node $e, array $expected, int $flags, string $site, Closure $takes): ?bool
     {
-        $key = self::probeKey($c, $e, $expected, $flags, $site);
+        $c = $this->c;
+        $key = $this->probeKey($e, $expected, $flags, $site);
         $known = $c->w->shared->probes[$key] ?? null;
         if ($known !== null) {
             foreach ($known['taken'] as [$node, $at]) {
-                Compare::escapeAt($c, $node, $at);
+                $this->c->compare()->escapeAt($node, $at);
             }
             foreach ($known['leads'] as [$node, $at]) {
-                self::markLead($c, $node, $at);
+                $this->markLead($node, $at);
             }
 
             return $known['found'];
         }
         $before = count($c->escapes);
-        $found = self::runProbe($c, $e, $expected, $flags, $takes);
+        $found = $this->runProbe($e, $expected, $flags, $takes);
         $taken = array_slice($c->escapes, $before);
         // A probe cut short by the limit is not kept: its group is refused (C2-W-133).
         if (!$c->w->exhausted()) {
@@ -799,49 +790,47 @@ final class Respell
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
      * @param int $flags
      * @param \Closure(\MarkupCarve\Carve\Writer\Check\Node, int): bool $takes
      */
-    private static function runProbe(Check $c, Node $e, array $expected, int $flags, Closure $takes): ?bool
+    private function runProbe(Node $e, array $expected, int $flags, Closure $takes): ?bool
     {
-        $w = self::probeWriter($c, $expected);
+        $w = $this->probeWriter($expected);
         try {
-            return self::probeRounds($c, $w, $e, $expected, $flags, $takes);
+            return $this->probeRounds($w, $e, $expected, $flags, $takes);
         } finally {
             // carve-js spreads the writer into the probe, so the forms a probe write decides are the writer's own.
-            $c->w->forms = $w->forms;
-            $c->w->glued = $w->glued;
-            $c->w->bracedAnyway = $w->bracedAnyway;
-            $c->w->linkPlaced = $w->linkPlaced;
-            $c->w->lossLog = $w->lossLog;
-            $c->w->refusals = $w->refusals;
-            $c->w->starts = $w->starts;
-            $c->w->raws = $w->raws;
+            $this->c->w->forms = $w->forms;
+            $this->c->w->glued = $w->glued;
+            $this->c->w->bracedAnyway = $w->bracedAnyway;
+            $this->c->w->linkPlaced = $w->linkPlaced;
+            $this->c->w->lossLog = $w->lossLog;
+            $this->c->w->refusals = $w->refusals;
+            $this->c->w->starts = $w->starts;
+            $this->c->w->raws = $w->raws;
         }
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
      * @param int $flags
      * @param \Closure(\MarkupCarve\Carve\Writer\Check\Node, int): bool $takes
      */
-    private static function probeRounds(Check $c, WriterState $w, Node $e, array $expected, int $flags, Closure $takes): ?bool
+    private function probeRounds(WriterState $w, Node $e, array $expected, int $flags, Closure $takes): ?bool
     {
         $found = false;
         $chains = [];
         for ($round = 0; $round < self::MAX_PROBE_ROUNDS; $round++) {
             // C2-W-133: past the repair limit the group is refused after this round, so nothing more is probed.
-            if ($c->w->exhausted()) {
+            if ($this->c->w->exhausted()) {
                 return $found;
             }
             $pure = false;
-            $taken = self::probeRound($c, $w, $e, $expected, $flags, $takes, $pure);
+            $taken = $this->probeRound($w, $e, $expected, $flags, $takes, $pure);
             // A first parse that is no paragraph, or that differs where no escape helps, tells nothing.
             if ($taken === null) {
                 return $round === 0 ? null : $found;
@@ -851,8 +840,7 @@ final class Respell
             }
             $found = true;
             self::addProbeEscapes($w, $taken);
-            [$chains, $skipped] = self::advanceProbeChain(
-                $c,
+            [$chains, $skipped] = $this->advanceProbeChain(
                 $w,
                 $e,
                 $expected,
@@ -893,7 +881,6 @@ final class Respell
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
@@ -905,8 +892,7 @@ final class Respell
      *
      * @return array{list<list<\MarkupCarve\Carve\Writer\Check\Escape>>, int}
      */
-    private static function advanceProbeChain(
-        Check $c,
+    private function advanceProbeChain(
         WriterState $w,
         Node $e,
         array $expected,
@@ -925,7 +911,7 @@ final class Respell
             }
             $candidates = $index === 0 ? Chain::openersBefore($w, $expected, $only)
                 : self::forwardProbeOpeners($w, $expected, $only);
-            $skipped = self::batchProbeBrackets($c, $w, $e, $expected, $flags, $takes, $candidates, $remaining);
+            $skipped = $this->batchProbeBrackets($w, $e, $expected, $flags, $takes, $candidates, $remaining);
             if ($skipped > 0) {
                 return [[], $skipped];
             }
@@ -967,7 +953,6 @@ final class Respell
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
@@ -976,8 +961,7 @@ final class Respell
      * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $candidates
      * @param int $remaining
      */
-    private static function batchProbeBrackets(
-        Check $c,
+    private function batchProbeBrackets(
         WriterState $w,
         Node $e,
         array $expected,
@@ -986,29 +970,29 @@ final class Respell
         array $candidates,
         int $remaining,
     ): int {
-        if ($remaining < 3 || $c->leadTrials !== [] || self::hasNonAtom($expected)) {
+        if ($remaining < 3 || $this->c->leadTrials !== [] || self::hasNonAtom($expected)) {
             return 0;
         }
         for ($size = min($remaining - 1, count($candidates) - 1); $size >= 2; $size >>= 1) {
-            $attempt = self::trialProbeBatch($c, $w, $expected, $flags, $candidates, $size);
-            if ($attempt === null || $c->w->shared->chars + $attempt[2] > $c->w->shared->limit) {
+            $attempt = $this->trialProbeBatch($w, $expected, $flags, $candidates, $size);
+            if ($attempt === null || $this->c->w->shared->chars + $attempt[2] > $this->c->w->shared->limit) {
                 continue;
             }
             [$trial, $probe, $charged] = $attempt;
             $pure = false;
-            $next = self::probeRound($trial, $probe, $e, $expected, $flags, $takes, $pure);
-            if (!self::batchProbeMatches($c, $trial, $next, $candidates[$size], $pure === true)) {
+            $next = $trial->respell()->probeRound($probe, $e, $expected, $flags, $takes, $pure);
+            if (!$this->batchProbeMatches($trial, $next, $candidates[$size], $pure === true)) {
                 continue;
             }
             foreach (array_slice($candidates, 0, $size + 1) as $escape) {
-                Compare::escapeAt($c, $escape->node, $escape->at);
+                $this->c->compare()->escapeAt($escape->node, $escape->at);
                 self::addProbeEscapes($w, [$escape]);
             }
-            $c->w->shared->parses += $size + 1;
-            $c->w->shared->chars += $charged;
-            if ($c->w->pass !== null) {
-                $c->w->pass->skipped[0] += $size + 1;
-                $c->w->pass->skipped[1] += $charged;
+            $this->c->w->shared->parses += $size + 1;
+            $this->c->w->shared->chars += $charged;
+            if ($this->c->w->pass !== null) {
+                $this->c->w->pass->skipped[0] += $size + 1;
+                $this->c->w->pass->skipped[1] += $charged;
             }
 
             return $size + 1;
@@ -1032,20 +1016,18 @@ final class Respell
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param \MarkupCarve\Carve\Writer\Check\Check $trial
      * @param list<\MarkupCarve\Carve\Writer\Check\Escape>|null $next
      * @param bool $pure
      * @param \MarkupCarve\Carve\Writer\Check\Escape $target
      */
-    private static function batchProbeMatches(Check $c, Check $trial, ?array $next, Escape $target, bool $pure): bool
+    private function batchProbeMatches(Check $trial, ?array $next, Escape $target, bool $pure): bool
     {
         return $pure && $next !== null && count($next) === 1 && self::sameEscape($next[0], $target)
-            && count($trial->leadTrials) === count($c->leadTrials);
+            && count($trial->leadTrials) === count($this->c->leadTrials);
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
      * @param int $flags
@@ -1054,28 +1036,27 @@ final class Respell
      *
      * @return array{\MarkupCarve\Carve\Writer\Check\Check, \MarkupCarve\Carve\Writer\Check\WriterState, int}|null
      */
-    private static function trialProbeBatch(
-        Check $c,
+    private function trialProbeBatch(
         WriterState $w,
         array $expected,
         int $flags,
         array $candidates,
         int $size,
     ): ?array {
-        $parent = self::isolatedProbeWriter($c->w);
-        $parentCheck = clone $c;
+        $parent = self::isolatedProbeWriter($this->c->w);
+        $parentCheck = clone $this->c;
         $parentCheck->w = $parent;
-        $probe = self::probeWriter($parentCheck, $expected);
+        $probe = $parentCheck->respell()->probeWriter($expected);
         $probe->escapes = $w->escapes;
         $probe->escaped = $w->escaped;
         $trial = clone $parentCheck;
         if (self::singleBracketCandidates($candidates, $size)) {
-            $charged = self::fastProbeCharge($c, $trial, $probe, $expected, $flags, $candidates, $size);
+            $charged = $this->fastProbeCharge($trial, $probe, $expected, $flags, $candidates, $size);
             if ($charged !== false) {
                 return $charged === null ? null : [$trial, $probe, $charged];
             }
         }
-        $charged = self::countProbeSources($c, $trial, $probe, $expected, $flags, $candidates, $size);
+        $charged = $this->countProbeSources($trial, $probe, $expected, $flags, $candidates, $size);
 
         return $charged === null ? null : [$trial, $probe, $charged];
     }
@@ -1109,7 +1090,6 @@ final class Respell
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param \MarkupCarve\Carve\Writer\Check\Check $trial
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $probe
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
@@ -1119,8 +1099,7 @@ final class Respell
      *
      * @return int|false|null False requests the ordinary count; null rejects the trial.
      */
-    private static function fastProbeCharge(
-        Check $c,
+    private function fastProbeCharge(
         Check $trial,
         WriterState $probe,
         array $expected,
@@ -1129,13 +1108,13 @@ final class Respell
         int $size,
     ): int|false|null {
         $first = $probe->spell->inlines($probe, $expected, $flags) . "\n";
-        foreach (array_keys($c->w->shared->parseCache->trees) as $source) {
+        foreach (array_keys($this->c->w->shared->parseCache->trees) as $source) {
             if (strlen($source) >= strlen($first) && strlen($source) <= strlen($first) + $size) {
                 return false;
             }
         }
         foreach (array_slice($candidates, 0, $size) as $escape) {
-            if (!Compare::escapeAt($trial, $escape->node, $escape->at)) {
+            if (!$trial->compare()->escapeAt($escape->node, $escape->at)) {
                 return null;
             }
             self::addProbeEscapes($probe, [$escape]);
@@ -1148,7 +1127,6 @@ final class Respell
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param \MarkupCarve\Carve\Writer\Check\Check $trial
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $probe
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
@@ -1156,8 +1134,7 @@ final class Respell
      * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $candidates
      * @param int $size
      */
-    private static function countProbeSources(
-        Check $c,
+    private function countProbeSources(
         Check $trial,
         WriterState $probe,
         array $expected,
@@ -1168,7 +1145,7 @@ final class Respell
         $charged = 0;
         for ($at = 0; $at <= $size; $at++) {
             $source = $probe->spell->inlines($probe, $expected, $flags) . "\n";
-            if (strlen($source) <= 8192 && array_key_exists($source, $c->w->shared->parseCache->trees)) {
+            if (strlen($source) <= 8192 && array_key_exists($source, $this->c->w->shared->parseCache->trees)) {
                 return null;
             }
             $charged += strlen($source);
@@ -1176,7 +1153,7 @@ final class Respell
                 break;
             }
             $escape = $candidates[$at];
-            if (!Compare::escapeAt($trial, $escape->node, $escape->at)) {
+            if (!$trial->compare()->escapeAt($escape->node, $escape->at)) {
                 return null;
             }
             self::addProbeEscapes($probe, [$escape]);
@@ -1186,21 +1163,19 @@ final class Respell
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param \MarkupCarve\Carve\Writer\Check\Check $probe
      * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $taken
      */
-    private static function pureProbeStep(Check $c, Check $probe, array $taken): bool
+    private function pureProbeStep(Check $probe, array $taken): bool
     {
         return count($taken) === 1 && count($probe->escapes) === 1 && $probe->forms === []
             && $probe->retracted === [] && $probe->trials === [] && $probe->losses === []
-            && !$probe->misaligned && count($probe->constructs) === 1 && $c->leadTrials === [];
+            && !$probe->misaligned && count($probe->constructs) === 1 && $this->c->leadTrials === [];
     }
 
     /**
      * One round of a probe: the escapes it takes over into `c`, or null where its parse tells nothing.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
@@ -1210,8 +1185,7 @@ final class Respell
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Escape>|null
      */
-    private static function probeRound(
-        Check $c,
+    private function probeRound(
         WriterState $w,
         Node $e,
         array $expected,
@@ -1220,27 +1194,27 @@ final class Respell
         ?bool &$pure = null,
     ): ?array {
         $source = $w->spell->inlines($w, $expected, $flags) . "\n";
-        $parsed = Compare::parseChunk($c->w, $source)->children();
+        $parsed = Compare::parseChunk($this->c->w, $source)->children();
         $block = $parsed[0] ?? null;
         if (count($parsed) !== 1 || $block?->kind !== NodeType::Paragraph) {
             return null;
         }
         $probe = new Check($w);
-        $formsAround = $c->formsAround || !self::unformable($e, $c->flags);
-        foreach ($c->around as [$list, $at, $around]) {
+        $formsAround = $this->c->formsAround || !self::unformable($e, $this->c->flags);
+        foreach ($this->c->around as [$list, $at, $around]) {
             $formsAround = $formsAround || !self::unformable($list[$at], $around);
         }
         $probe->formsAround = $formsAround;
         $probe->flags = $flags;
         $probe->source = $source;
-        if ($e->kind === NodeType::InlineFootnote && !Compare::readsBracketConstruct($c, $e)) {
+        if ($e->kind === NodeType::InlineFootnote && !$this->c->compare()->readsBracketConstruct($e)) {
             $probe->note = $e;
         }
-        Compare::compareInlines($probe, $expected, $block->children(), $e);
+        $probe->compare()->compareInlines($expected, $block->children(), $e);
         // C2-W-125, case five: the lone brackets of such a note keep it open in its context.
         if ($probe->note !== null) {
             $before = count($probe->escapes);
-            self::escapeUnclosedOpeners($probe, $probe->note);
+            $probe->respell()->escapeUnclosedOpeners($probe->note);
             foreach (array_slice($probe->escapes, $before) as $escape) {
                 Check::add($probe->closers, $escape);
             }
@@ -1249,22 +1223,22 @@ final class Respell
         // A closer that ended a node early is no reported construct: its backslash is C2-W-125's and gives no kind.
         if ($w->kindRounds) {
             $leaf = [Node::of(NodeType::Paragraph, $expected)];
-            Kinds::escapeKinds($probe, $leaf, $probe->closers + $probe->readOn);
-            Kinds::escapePartnerClosers($probe, $leaf);
+            $probe->kinds()->escapeKinds($leaf, $probe->closers + $probe->readOn);
+            $probe->kinds()->escapePartnerClosers($leaf);
         }
-        Compare::extendChains($probe);
+        $probe->compare()->extendChains();
         $taken = [];
         foreach ($probe->escapes as $escape) {
-            if ($takes($escape->node, $escape->at) && Compare::escapeAt($c, $escape->node, $escape->at)) {
-                $taken[] = $c->last();
+            if ($takes($escape->node, $escape->at) && $this->c->compare()->escapeAt($escape->node, $escape->at)) {
+                $taken[] = $this->c->last();
                 if (Check::has($probe->leadTrials, $escape)) {
-                    self::markLead($c, $escape->node, $escape->at);
+                    $this->markLead($escape->node, $escape->at);
                 }
             }
         }
 
         if ($pure !== null) {
-            $pure = self::pureProbeStep($c, $probe, $taken);
+            $pure = $this->pureProbeStep($probe, $taken);
         }
 
         return $taken === [] && $probe->losses !== [] ? null : $taken;
@@ -1273,11 +1247,11 @@ final class Respell
     /**
      * Marks the escape `[node, at]` that `c` holds as a content-start trial, which the round tests in its context.
      */
-    private static function markLead(Check $c, Node $node, int $at): void
+    private function markLead(Node $node, int $at): void
     {
-        foreach ($c->escapes as $escape) {
+        foreach ($this->c->escapes as $escape) {
             if ($escape->node === $node && $escape->at === $at) {
-                Check::add($c->leadTrials, $escape);
+                Check::add($this->c->leadTrials, $escape);
 
                 return;
             }
@@ -1317,23 +1291,22 @@ final class Respell
     /**
      * The state a probe reads, as a key.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
      * @param string $site
      * @param int $flags
      */
-    private static function probeKey(Check $c, Node $e, array $expected, int $flags, string $site): string
+    private function probeKey(Node $e, array $expected, int $flags, string $site): string
     {
-        $w = $c->w;
-        $parts = [$site, $flags, $w->kindRounds, self::nodeIdOf($w, $e), self::nodeState($c, $e)];
+        $w = $this->c->w;
+        $parts = [$site, $flags, $w->kindRounds, self::nodeIdOf($w, $e), $this->nodeState($e)];
         foreach ($expected as $node) {
             $parts[] = self::nodeIdOf($w, $node);
         }
         $pending = $expected;
         while (($node = array_pop($pending)) !== null) {
             array_push($pending, ...$node->writtenInlines());
-            $state = self::nodeState($c, $node);
+            $state = $this->nodeState($node);
             if ($state !== null) {
                 $parts[] = self::nodeIdOf($w, $node);
                 $parts[] = $state;
@@ -1348,12 +1321,12 @@ final class Respell
      *
      * @return list<mixed>|null
      */
-    private static function nodeState(Check $c, Node $node): ?array
+    private function nodeState(Node $node): ?array
     {
-        $w = $c->w;
+        $w = $this->c->w;
         $id = spl_object_id($node);
         $escapes = $node->kind === NodeType::Text ? ($w->escapes[$id] ?? null) : null;
-        $marks = $node->kind === NodeType::Text ? ($c->marks[$id] ?? null) : null;
+        $marks = $node->kind === NodeType::Text ? ($this->c->marks[$id] ?? null) : null;
         $form = $w->forms[$id] ?? null;
         $keys = $w->lostKeys[$id] ?? null;
         $lost = isset($w->lost[$id]);
@@ -1368,8 +1341,9 @@ final class Respell
      * C2-W-088: the content of `e`, written and parsed on its own, holds a construct that the tree does not. A content
      * that does not read as one paragraph tells nothing.
      */
-    private static function escapeContentConstruct(Check $c, Node $e): bool
+    private function escapeContentConstruct(Node $e): bool
     {
+        $c = $this->c;
         $children = $e->children();
         if ($children === []) {
             return false;
@@ -1384,7 +1358,7 @@ final class Respell
             ? [[$word, ...$children], [$word, ...$flat]]
             : [$children, [$word, ...$children], [$word, ...$flat]];
         foreach ($variants as $expected) {
-            $found = self::probeEscapes($c, $e, $expected, Compare::contentFlags($c, $e), 'content', static fn (): bool => true);
+            $found = $this->probeEscapes($e, $expected, $this->c->compare()->contentFlags($e), 'content', static fn (): bool => true);
             if ($found !== null) {
                 return $found;
             }
@@ -1398,15 +1372,14 @@ final class Respell
      * into the inlines behind it keeps the node from forming. The content, the closing mark as text and the inlines
      * behind it are probed together.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param int $i
      */
-    private static function escapeAcrossCloser(Check $c, array $es, int $i): bool
+    private function escapeAcrossCloser(array $es, int $i): bool
     {
         $e = $es[$i];
-        $flags = Compare::contentFlags($c, $e);
-        $suffix = self::mayCross($c, $e, $flags) ? self::closerOf($c->w, $e, $c->flags) : null;
+        $flags = $this->c->compare()->contentFlags($e);
+        $suffix = $this->mayCross($e, $flags) ? self::closerOf($this->c->w, $e, $this->c->flags) : null;
         if ($suffix === null) {
             return false;
         }
@@ -1416,20 +1389,20 @@ final class Respell
         while ($end < $esCount && $end - $i <= self::MAX_ACROSS) {
             $end++;
         }
-        $outer = $end === count($es) ? self::outerInlines($c, $end - $i) : [];
-        $closer = self::standIn($c->w, $e, 'closer', $suffix);
-        $word = self::standIn($c->w, $e, 'word', 'x');
+        $outer = $end === count($es) ? $this->outerInlines($end - $i) : [];
+        $closer = self::standIn($this->c->w, $e, 'closer', $suffix);
+        $word = self::standIn($this->c->w, $e, 'word', 'x');
         $inlines = [...$e->children(), $closer, ...array_slice($es, $i + 1, $end - $i - 1), ...$outer];
         // The stand-ins take no escape, and neither does a mark of the node in its content (C2-W-069).
         $mark = Compare::CLOSING_MARKS[$e->type] ?? null;
-        $marks = $outer !== [] ? self::aroundMarks($c, $mark) : '';
+        $marks = $outer !== [] ? $this->aroundMarks($mark) : '';
         $takes = self::acrossCloserTakes($e, $outer, $closer, $word, $mark, $marks);
-        $before = count($c->escapes);
+        $before = count($this->c->escapes);
         // A note's content is read behind its sigil, which the probe stands in for with a mark that opens nothing.
-        $sigil = $e->kind === NodeType::InlineFootnote ? self::standIn($c->w, $e, 'sigil', ';') : null;
-        $found = self::probeAcrossCloser($c, $e, $inlines, $flags, $sigil, $word, $takes);
+        $sigil = $e->kind === NodeType::InlineFootnote ? self::standIn($this->c->w, $e, 'sigil', ';') : null;
+        $found = $this->probeAcrossCloser($e, $inlines, $flags, $sigil, $word, $takes);
         if ($found && $outer !== []) {
-            self::reportOpeners($c, $before);
+            $this->reportOpeners($before);
         }
 
         return $found;
@@ -1473,7 +1446,6 @@ final class Respell
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $inlines
      * @param \MarkupCarve\Carve\Writer\Check\Node $word
@@ -1481,8 +1453,7 @@ final class Respell
      * @param int $flags
      * @param \Closure(\MarkupCarve\Carve\Writer\Check\Node, int): bool $takes
      */
-    private static function probeAcrossCloser(
-        Check $c,
+    private function probeAcrossCloser(
         Node $e,
         array $inlines,
         int $flags,
@@ -1491,18 +1462,13 @@ final class Respell
         Closure $takes,
     ): bool {
         if ($sigil !== null) {
-            return self::probeEscapes(
-                $c,
-                $e,
-                [$sigil, ...$inlines],
-                $flags,
-                'across',
-                static fn (Node $node, int $at): bool => $node !== $sigil && $takes($node, $at),
-            ) === true;
+            $unlessSigil = static fn (Node $node, int $at): bool => $node !== $sigil && $takes($node, $at);
+
+            return $this->probeEscapes($e, [$sigil, ...$inlines], $flags, 'across', $unlessSigil) === true;
         }
 
-        return self::probeEscapes($c, $e, $inlines, $flags, 'across', $takes) === true
-            || self::probeEscapes($c, $e, [$word, ...$inlines], $flags, 'across', $takes) === true;
+        return $this->probeEscapes($e, $inlines, $flags, 'across', $takes) === true
+            || $this->probeEscapes($e, [$word, ...$inlines], $flags, 'across', $takes) === true;
     }
 
     /**
@@ -1540,12 +1506,12 @@ final class Respell
     /**
      * Neither `e` nor a node around it can form, so no escape makes one form.
      */
-    private static function noneForms(Check $c, Node $e): bool
+    private function noneForms(Node $e): bool
     {
-        if (!self::unformable($e, $c->flags) || $c->formsAround) {
+        if (!self::unformable($e, $this->c->flags) || $this->c->formsAround) {
             return false;
         }
-        foreach ($c->around as [$list, $at, $flags]) {
+        foreach ($this->c->around as [$list, $at, $flags]) {
             if (!self::unformable($list[$at], $flags)) {
                 return false;
             }
@@ -1562,7 +1528,7 @@ final class Respell
     /**
      * Whether a construct can open in the content of `e` and run on over its closer.
      */
-    private static function mayCross(Check $c, Node $e, int $flags): bool
+    private function mayCross(Node $e, int $flags): bool
     {
         if ((!self::isPairedMark($e) && $e->kind !== NodeType::Span && $e->kind !== NodeType::InlineFootnote) || !$e->hasChildren()) {
             return false;
@@ -1575,18 +1541,18 @@ final class Respell
             return false;
         }
 
-        return $e->kind !== NodeType::Link || self::canCrossLinkCloser($c->w, $e->children(), $flags);
+        return $e->kind !== NodeType::Link || self::canCrossLinkCloser($this->c->w, $e->children(), $flags);
     }
 
     /**
      * The opener of a construct that runs on over the closers around its node is reported; any other is a trial.
      */
-    private static function reportOpeners(Check $c, int $from): void
+    private function reportOpeners(int $from): void
     {
-        foreach (array_slice($c->escapes, $from) as $escape) {
+        foreach (array_slice($this->c->escapes, $from) as $escape) {
             $char = ($escape->node->value ?? '')[$escape->at] ?? '';
             if ($char !== '' && str_contains(self::ACROSS_OPENERS, $char)) {
-                Check::add($c->reported, $escape);
+                Check::add($this->c->reported, $escape);
             }
         }
     }
@@ -1597,17 +1563,17 @@ final class Respell
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Node>
      */
-    private static function outerInlines(Check $c, int $taken): array
+    private function outerInlines(int $taken): array
     {
         $inlines = [];
-        for ($k = count($c->around) - 1; $k >= 0 && $taken <= self::MAX_ACROSS; $k--) {
-            [$list, $at, $flags] = $c->around[$k];
+        for ($k = count($this->c->around) - 1; $k >= 0 && $taken <= self::MAX_ACROSS; $k--) {
+            [$list, $at, $flags] = $this->c->around[$k];
             $owner = $list[$at];
-            $suffix = self::closerOf($c->w, $owner, $flags);
+            $suffix = self::closerOf($this->c->w, $owner, $flags);
             if ($suffix === null) {
                 break;
             }
-            $inlines[] = self::standIn($c->w, $owner, 'closer', self::closingStandIn($owner, $suffix));
+            $inlines[] = self::standIn($this->c->w, $owner, 'closer', self::closingStandIn($owner, $suffix));
             $end = $at + 1;
             $listCount = count($list);
             while ($end < $listCount && $taken <= self::MAX_ACROSS) {
@@ -1625,10 +1591,10 @@ final class Respell
     /**
      * The mark `mark` and those of the paired nodes around the content under comparison.
      */
-    private static function aroundMarks(Check $c, ?string $mark): string
+    private function aroundMarks(?string $mark): string
     {
         $marks = $mark ?? '';
-        foreach ($c->around as [$list, $at]) {
+        foreach ($this->c->around as [$list, $at]) {
             $owner = $list[$at];
             if (self::isPairedMark($owner) && $owner->kind !== NodeType::Link) {
                 $marks .= Compare::CLOSING_MARKS[$owner->type] ?? '';

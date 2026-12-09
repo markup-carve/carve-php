@@ -21,17 +21,16 @@ trait RoundRules2
      * to each braced node of the group with the same content.
      *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param \MarkupCarve\Carve\Writer\Check\Check $check
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      */
-    private static function extendClosers(WriterState $w, Check $check, array $group): void
+    private function extendClosers(WriterState $w, array $group): void
     {
-        if ($check->earlyClosers === []) {
+        if ($this->c->earlyClosers === []) {
             return;
         }
         $asked = [];
         $shapes = [];
-        foreach ($check->earlyClosers as [$owner, $escape]) {
+        foreach ($this->c->earlyClosers as [$owner, $escape]) {
             $path = self::pathTo($owner, $escape->node);
             if ($path === null) {
                 continue;
@@ -47,8 +46,8 @@ trait RoundRules2
             $braced = self::writtenBraced($w, $node) && isset($shapes[self::shapeOf($node)]);
             $found = $braced ? ($asked[self::contentKey($w, $node)] ?? null) : null;
             $text = $found === null || $found[0] === $node ? null : self::follow($node, $found[1]);
-            if ($text !== null && Compare::escapeAt($check, $text, $found[2])) {
-                Check::add($check->closers, $check->last());
+            if ($text !== null && $this->c->compare()->escapeAt($text, $found[2])) {
+                Check::add($this->c->closers, $this->c->last());
             }
         }
     }
@@ -119,24 +118,24 @@ trait RoundRules2
     /**
      * C2-W-092, C2-W-152: a line whose opener this round escapes takes no second backslash on that opener.
      */
-    private static function dropLineDuplicates(Check $check): void
+    private function dropLineDuplicates(): void
     {
-        if ($check->lineEscapes === []) {
+        if ($this->c->lineEscapes === []) {
             return;
         }
         $trials = [];
-        foreach ($check->trials as $trial) {
+        foreach ($this->c->trials as $trial) {
             $trials[spl_object_id($trial)] = true;
         }
-        for ($place = count($check->escapes) - 1; $place >= 0; $place--) {
-            $escape = $check->escapes[$place];
-            $line = $check->lineEscapes[spl_object_id($escape->node)] ?? null;
+        for ($place = count($this->c->escapes) - 1; $place >= 0; $place--) {
+            $escape = $this->c->escapes[$place];
+            $line = $this->c->lineEscapes[spl_object_id($escape->node)] ?? null;
             $opener = $line !== null && in_array($escape->at, Compare::openerOffsets($escape->node->value ?? ''), true);
             if (!$opener || isset($line[$escape->at])) {
                 continue;
             }
-            if (isset($trials[spl_object_id($escape)]) || isset($check->ownEscapes[spl_object_id($escape->node)][$escape->at])) {
-                array_splice($check->escapes, $place, 1);
+            if (isset($trials[spl_object_id($escape)]) || isset($this->c->ownEscapes[spl_object_id($escape->node)][$escape->at])) {
+                array_splice($this->c->escapes, $place, 1);
             }
         }
     }
@@ -258,10 +257,10 @@ trait RoundRules2
      *
      * @return non-empty-list<\MarkupCarve\Carve\Writer\Check\Escape>|null
      */
-    private static function retestLog(WriterState $w, Check $check): ?array
+    private function retestLog(WriterState $w): ?array
     {
         $log = $w->trialLog;
-        if ($check->changes() > 0 || $check->losses === []) {
+        if ($this->c->changes() > 0 || $this->c->losses === []) {
             return null;
         }
         if ($log === null || $w->trialsRetested || count($log) > self::MAX_RETESTED_TRIALS) {
@@ -280,12 +279,11 @@ trait RoundRules2
      *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param \MarkupCarve\Carve\Writer\Check\Check $check
      * @param bool $first
      */
-    private static function retestTrials(WriterState $w, array $group, bool $first, Check $check): void
+    private function retestTrials(WriterState $w, array $group, bool $first): void
     {
-        $log = self::retestLog($w, $check);
+        $log = $this->retestLog($w);
         if ($log === null) {
             return;
         }
@@ -326,7 +324,7 @@ trait RoundRules2
         }
         foreach ($log as $bit => $escape) {
             if (($found & (1 << $bit)) !== 0) {
-                $check->escapes[] = $escape;
+                $this->c->escapes[] = $escape;
             }
         }
     }
@@ -358,57 +356,56 @@ trait RoundRules2
     /**
      * C2-W-088: backtick trials that the test kept stopped a code span of the parse, which reports the backtick kind.
      */
-    private static function keepCodeTrial(Check $check): void
+    private function keepCodeTrial(): void
     {
-        if ($check->trials === []) {
+        if ($this->c->trials === []) {
             return;
         }
-        foreach ($check->trials as $trial) {
-            if (!Check::has($check->codeTrials, $trial) || !in_array($trial, $check->escapes, true)) {
+        foreach ($this->c->trials as $trial) {
+            if (!Check::has($this->c->codeTrials, $trial) || !in_array($trial, $this->c->escapes, true)) {
                 return;
             }
         }
-        $check->trials = [];
+        $this->c->trials = [];
     }
 
     /**
      * C2-W-088 (CC-1568): every opener of each reported kind; a backslash of a C2-W-125 closer repair gives no kind.
      *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param \MarkupCarve\Carve\Writer\Check\Check $check
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      */
-    private static function escapeReportedKinds(WriterState $w, Check $check, array $group): void
+    private function escapeReportedKinds(WriterState $w, array $group): void
     {
+        $check = $this->c;
         // The comparison can reach a missing tree node before it reaches a construct in that node's text: where the
         // parse opened a construct on the trial's text brace, it is a reported opener, not a C2-W-125 trial.
-        $located = $check->source === null || $check->trials === [] ? null : Kinds::locateTexts($check, $group, $check->source);
+        $located = $check->source === null || $check->trials === [] ? null : $this->c->kinds()->locateTexts($group, $check->source);
         if ($located !== null) {
             $opened = self::parsedStarts($check->w->parsed);
             $check->trials = array_values(array_filter(
                 $check->trials,
-                static fn (Escape $trial): bool => !self::trialOpensBracedConstruct($check, $trial, $located, $opened),
+                static fn (Escape $trial): bool => !$check->round()->trialOpensBracedConstruct($trial, $located, $opened),
             ));
         }
         // The switch changes the pass only where the asked escapes it keeps from giving a kind would add one.
-        if (Kinds::escapeKindsBeside($check, $group, $check->closers + $check->readOn, $w->closerKinds, $located)) {
+        if ($this->c->kinds()->escapeKindsBeside($group, $check->closers + $check->readOn, $w->closerKinds, $located)) {
             PassMemo::noteRead($w, PassMemo::READ_CLOSER_KINDS);
         }
-        Kinds::escapePartnerClosers($check, $group);
+        $this->c->kinds()->escapePartnerClosers($group);
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $check
      * @param \MarkupCarve\Carve\Writer\Check\Escape $trial
      * @param array<int, array{int, list<int>}> $located
      * @param array<string, array<int, true>> $opened
      */
-    private static function trialOpensBracedConstruct(Check $check, Escape $trial, array $located, array $opened): bool
+    private function trialOpensBracedConstruct(Escape $trial, array $located, array $opened): bool
     {
         $value = $trial->node->value ?? '';
         $type = WriterTables::BRACED_NODES[$value[$trial->at + 1] ?? ''] ?? null;
-        $source = $check->source;
-        if (($value[$trial->at] ?? '') !== '{' || $type === null || $source === null || $check->w->parsed === null) {
+        $source = $this->c->source;
+        if (($value[$trial->at] ?? '') !== '{' || $type === null || $source === null || $this->c->w->parsed === null) {
             return false;
         }
         $place = $located[spl_object_id($trial->node)] ?? null;
@@ -447,35 +444,35 @@ trait RoundRules2
     /**
      * Takes over what a comparison asked for. False where it asked for no change.
      */
-    public static function applyChanges(WriterState $w, Check $check): bool
+    public function applyChanges(WriterState $w): bool
     {
         // C2-W-091: where a node first takes its other form, the pass starts again in that spelling.
-        foreach ($check->forms as $node) {
+        foreach ($this->c->forms as $node) {
             if (!isset($w->forms[spl_object_id($node)])) {
                 $w->escapes = [];
                 $w->escaped = [];
                 $w->attempts = [];
-                foreach ($check->forms as $form) {
+                foreach ($this->c->forms as $form) {
                     self::setForm($w, $form);
                 }
 
                 return true;
             }
         }
-        foreach ($check->retracted as $escape) {
+        foreach ($this->c->retracted as $escape) {
             self::removeEscape($w, $escape);
         }
-        self::addEscapes($w, $check->escapes);
-        foreach ($check->forms as $node) {
+        self::addEscapes($w, $this->c->escapes);
+        foreach ($this->c->forms as $node) {
             self::setForm($w, $node);
         }
-        if ($check->changes() > 0) {
+        if ($this->c->changes() > 0) {
             return true;
         }
-        foreach ($check->losses as [$node]) {
+        foreach ($this->c->losses as [$node]) {
             self::refuseLeafLines($w, $node, 0);
         }
-        foreach ($check->losses as [$node, $field]) {
+        foreach ($this->c->losses as [$node, $field]) {
             $w->lose($node, $field);
         }
 

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer\PlannerTrace;
 
 use MarkupCarve\Carve\Writer\Check\Node;
-use MarkupCarve\Carve\Writer\Check\Passes;
 use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
 use MarkupCarve\Carve\Writer\Check\TreeSpell;
 use MarkupCarve\Carve\Writer\Check\WriterState;
@@ -57,7 +56,7 @@ final class WriteLossesTest extends TestCase
         $document = Node::mirror(['type' => 'document', 'children' => [$paragraph]]);
         $w = new WriterState(new TreeSpell());
         $w->groupWriter = new TreeGroupWriter();
-        Passes::writeGroup($w, $document, $document->children(), true);
+        $w->passes()->writeGroup($document, $document->children(), true);
 
         return [implode("\n", $w->lines), $w->lost !== []];
     }

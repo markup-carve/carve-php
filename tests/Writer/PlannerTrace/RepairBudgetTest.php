@@ -8,7 +8,6 @@ use MarkupCarve\Carve\Writer\Check\Check;
 use MarkupCarve\Carve\Writer\Check\Escape;
 use MarkupCarve\Carve\Writer\Check\GroupWriter;
 use MarkupCarve\Carve\Writer\Check\Node;
-use MarkupCarve\Carve\Writer\Check\Passes;
 use MarkupCarve\Carve\Writer\Check\Round;
 use MarkupCarve\Carve\Writer\Check\TreeSpell;
 use MarkupCarve\Carve\Writer\Check\WriterState;
@@ -26,7 +25,7 @@ final class RepairBudgetTest extends TestCase
         $writer->groupWriter = self::groupWriter('wrong');
         $writer->verbatimGroupWriter = self::groupWriter('expected');
 
-        Passes::writeGroup($writer, $document, $document->children(), true);
+        $writer->passes()->writeGroup($document, $document->children(), true);
 
         self::assertSame(['wrong'], $writer->lines);
         self::assertNotEmpty($writer->lossLog);
@@ -61,7 +60,7 @@ final class RepairBudgetTest extends TestCase
         $check = new Check($writer);
         $check->losses[] = [$group[0], null];
 
-        (new ReflectionMethod(Round::class, 'retestTrials'))->invoke(null, $writer, $group, true, $check);
+        (new ReflectionMethod(Round::class, 'retestTrials'))->invoke($check->round(), $writer, $group, true);
 
         self::assertSame(0, $groupWriter->writes);
         self::assertSame(0, $writer->shared->chars);

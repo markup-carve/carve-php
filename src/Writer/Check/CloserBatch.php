@@ -11,20 +11,24 @@ namespace MarkupCarve\Carve\Writer\Check;
  */
 final class CloserBatch
 {
+    public function __construct(private readonly Check $c)
+    {
+    }
+
     /**
      * The escape of a round that asks for nothing but the escape of one construct's opener (write-chain.ts).
      */
-    public static function openerOnly(Check $check): ?Escape
+    public function openerOnly(): ?Escape
     {
         if (
-            count($check->escapes) !== 1 || count($check->forms) + count($check->retracted) + count($check->trials) > 0
-            || $check->losses !== [] || $check->misaligned || count($check->constructs) !== 1
+            count($this->c->escapes) !== 1 || count($this->c->forms) + count($this->c->retracted) + count($this->c->trials) > 0
+            || $this->c->losses !== [] || $this->c->misaligned || count($this->c->constructs) !== 1
         ) {
             return null;
         }
-        $escape = $check->escapes[0];
+        $escape = $this->c->escapes[0];
 
-        return Check::has($check->constructs, $escape) ? $escape : null;
+        return Check::has($this->c->constructs, $escape) ? $escape : null;
     }
 
     /**
@@ -32,16 +36,16 @@ final class CloserBatch
      * run together instead of reparsing the whole group for each closer. The same decision applies when equal text
      * nodes occur more than once in a group. Read-back and escape pruning still decide the result.
      */
-    public static function extend(Check $check): void
+    public function extend(): void
     {
         if (
-            $check->escapes === [] || count($check->escapes) !== count($check->closers) || $check->constructs !== []
-            || $check->forms !== []
-            || $check->retracted !== [] || $check->trials !== [] || $check->misaligned
+            $this->c->escapes === [] || count($this->c->escapes) !== count($this->c->closers) || $this->c->constructs !== []
+            || $this->c->forms !== []
+            || $this->c->retracted !== [] || $this->c->trials !== [] || $this->c->misaligned
         ) {
             return;
         }
-        $openers = $check->escapes;
+        $openers = $this->c->escapes;
         $first = $openers[0];
         $value = $first->node->value ?? '';
         $pair = substr($value, $first->at, 2);
@@ -52,7 +56,7 @@ final class CloserBatch
         foreach ($openers as $escape) {
             $id = spl_object_id($escape->node);
             if (
-                isset($seen[$id]) || !Check::has($check->closers, $escape) || $escape->at !== $first->at
+                isset($seen[$id]) || !Check::has($this->c->closers, $escape) || $escape->at !== $first->at
                 || ($escape->node->value ?? '') !== $value
             ) {
                 return;
@@ -64,7 +68,7 @@ final class CloserBatch
                 break;
             }
             foreach ($openers as $escape) {
-                Compare::escapeAt($check, $escape->node, $offset);
+                $this->c->compare()->escapeAt($escape->node, $offset);
             }
         }
     }

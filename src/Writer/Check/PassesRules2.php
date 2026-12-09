@@ -16,28 +16,27 @@ trait PassesRules2
      * C2-W-003: each prunable backslash of the written group that the group reads back without is taken out of the
      * lines, left to right (carve-js `pruneGroupEscapes`, without the batch rounds of `pruneBatch`).
      *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      */
-    private static function pruneGroupEscapes(WriterState $w, array $group, bool $first): void
+    private function pruneGroupEscapes(array $group, bool $first): void
     {
-        $source = Round::source($w, $first);
+        $source = Round::source($this->w, $first);
         for ($at = strpos($source, '\\'); $at !== false; $at = strpos($source, '\\', $at + 1)) {
-            if ($w->exhausted()) {
+            if ($this->w->exhausted()) {
                 break;
             }
             $before = $at > 0 ? ($source[$at - 1] ?? '') : '';
             // C2-W-125, case two: a backslash directly behind a quote mark is the escape of the neighbor that decides its direction.
             $quoted = $before === '"' || $before === "'";
-            if ($quoted || self::reportedBraceEscape($w, $source, $at) || !self::prunableOpener($w, $source, $at)) {
+            if ($quoted || $this->reportedBraceEscape($source, $at) || !$this->prunableOpener($source, $at)) {
                 continue;
             }
             $candidate = substr($source, 0, $at) . substr($source, $at + 1);
-            $parsed = Compare::parseChunk($w, $candidate);
+            $parsed = Compare::parseChunk($this->w, $candidate);
             if (self::matchesGroup($parsed->children(), $group)) {
                 $source = $candidate;
-                $w->parsed = $parsed;
+                $this->w->parsed = $parsed;
                 $at--;
             }
         }
@@ -53,26 +52,26 @@ trait PassesRules2
             },
             $source,
         );
-        if ($canonical !== null && $canonical !== $source && !$w->exhausted()) {
-            $parsed = Compare::parseChunk($w, $canonical);
+        if ($canonical !== null && $canonical !== $source && !$this->w->exhausted()) {
+            $parsed = Compare::parseChunk($this->w, $canonical);
             if (self::matchesGroup($parsed->children(), $group)) {
                 $source = $canonical;
-                $w->parsed = $parsed;
+                $this->w->parsed = $parsed;
             }
         }
         $lines = substr($source, $first ? 0 : 1, -1);
-        $w->lines = explode("\n", $lines);
+        $this->w->lines = explode("\n", $lines);
     }
 
     /**
      * A backslash placed by a reported brace kind stays even when removing it would still read back.
      */
-    private static function reportedBraceEscape(WriterState $w, string $source, int $at): bool
+    private function reportedBraceEscape(string $source, int $at): bool
     {
         if (($source[$at + 1] ?? '') !== '{') {
             return false;
         }
-        $kinds = $w->shared->reportedBraceKinds;
+        $kinds = $this->w->shared->reportedBraceKinds;
 
         return isset($kinds['{']) || isset($kinds['{' . ($source[$at + 2] ?? '')]);
     }
@@ -81,14 +80,14 @@ trait PassesRules2
      * The backslashes the prune may take out (carve-js `prunableOpener`). Not ported yet, so kept: a `\*` behind a
      * break, a `\^` in link text, a `\[^]` and a `{#` brace beside an escaped hyphen.
      */
-    private static function prunableOpener(WriterState $w, string $source, int $at): bool
+    private function prunableOpener(string $source, int $at): bool
     {
         $next = $source[$at + 1] ?? '';
         // C2-W-125, case five: behind a text `^[` whose caret pairs are ordinary brackets, link text can start with a
         // bare caret.
         if ($next === '^') {
             return ($at > 0 ? ($source[$at - 1] ?? '') : '') === '[' && !self::isNoteBracket($source, $at - 1)
-                && self::behindNoteOpener($w, $source, $at);
+                && $this->behindNoteOpener($source, $at);
         }
         if ($next === '[') {
             return self::prunableBracket($source, $at);
@@ -98,7 +97,7 @@ trait PassesRules2
         }
         $mark = $source[$at + 2] ?? '';
         if ($mark === '/' || $mark === '*') {
-            return !self::opensBarePair($w, $at);
+            return !$this->opensBarePair($at);
         }
         if ($mark !== '#') {
             return false;
@@ -137,15 +136,15 @@ trait PassesRules2
      * Whether the offset `at` stands inside the brackets of a `^[` on its line, its backslashes read as text. The
      * offsets of the last line asked are kept, as the prune asks for each backslash of it.
      */
-    private static function behindNoteOpener(WriterState $w, string $source, int $at): bool
+    private function behindNoteOpener(string $source, int $at): bool
     {
         $found = $at === 0 ? false : strrpos($source, "\n", $at - strlen($source));
         $lineStart = $found === false ? 0 : $found + 1;
-        if ($w->noteSpans === null || $w->noteSpans[0] !== $source || $w->noteSpans[1] !== $lineStart) {
-            $w->noteSpans = [$source, $lineStart, self::noteSpans($source, $lineStart)];
+        if ($this->w->noteSpans === null || $this->w->noteSpans[0] !== $source || $this->w->noteSpans[1] !== $lineStart) {
+            $this->w->noteSpans = [$source, $lineStart, self::noteSpans($source, $lineStart)];
         }
 
-        return isset($w->noteSpans[2][$at]);
+        return isset($this->w->noteSpans[2][$at]);
     }
 
     /**
@@ -176,9 +175,9 @@ trait PassesRules2
      * Whether the parse opens a bare emphasis or strong at the mark behind the `\{` at `at`. Without the backslash `{`
      * and the mark read as one braced opener, so that pair cannot form and the backslash stays (C2-I-057).
      */
-    private static function opensBarePair(WriterState $w, int $at): bool
+    private function opensBarePair(int $at): bool
     {
-        $pending = $w->parsed?->children() ?? [];
+        $pending = $this->w->parsed?->children() ?? [];
         while (($node = array_pop($pending)) !== null) {
             if (($node->kind === NodeType::Emphasis || $node->kind === NodeType::Strong) && $node->start === $at + 2) {
                 return true;
@@ -211,24 +210,23 @@ trait PassesRules2
      * C2-A-175: a ruby or small caps has no spelling, so its loss alone is no sign of a pass that failed, where the group
      * reads back as its tree with each such node read as its content.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      * @param int $reported
      */
-    private static function onlyUnspelledLost(WriterState $w, array $group, bool $first, int $reported): bool
+    private function onlyUnspelledLost(array $group, bool $first, int $reported): bool
     {
-        foreach (array_slice($w->lossLog, $reported) as [$node]) {
-            if (!Compare::hasNoSpelling($w, $node)) {
+        foreach (array_slice($this->w->lossLog, $reported) as [$node]) {
+            if (!Compare::hasNoSpelling($this->w, $node)) {
                 return false;
             }
         }
-        $parsed = Compare::parseChunk($w, Round::source($w, $first && !$w->blankFirst))->children();
+        $parsed = Compare::parseChunk($this->w, Round::source($this->w, $first && !$this->w->blankFirst))->children();
         if (count($parsed) !== count($group)) {
             return false;
         }
         foreach ($parsed as $index => $block) {
-            $read = Compare::withLostContentRead($w, $group[$index]);
+            $read = Compare::withLostContentRead($this->w, $group[$index]);
             if (($read === null ? $group[$index]->print() : TreeEquality::fingerprint($read)) !== $block->print()) {
                 return false;
             }
@@ -240,46 +238,45 @@ trait PassesRules2
     /**
      * C2-W-075 (carve#6813): a pass settles the group where it reports no loss.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param int $reported
      * @param bool $first
      */
-    private static function passSettled(WriterState $w, array $group, bool $first, int $reported): bool
+    private function passSettled(array $group, bool $first, int $reported): bool
     {
-        if ($w->exhausted()) {
+        if ($this->w->exhausted()) {
             return false;
         }
-        if (count($w->lossLog) === $reported) {
+        if (count($this->w->lossLog) === $reported) {
             return true;
         }
-        if (self::onlyUnspelledLost($w, $group, $first, $reported)) {
+        if ($this->onlyUnspelledLost($group, $first, $reported)) {
             return true;
         }
-        if ($w->verbatimGroupWriter === null || !self::onlyKeysLost($w, $reported)) {
+        if ($this->w->verbatimGroupWriter === null || !$this->onlyKeysLost($reported)) {
             return false;
         }
-        $trial = clone $w;
-        $trial->groupWriter = $w->verbatimGroupWriter;
+        $trial = clone $this->w;
+        $trial->groupWriter = $this->w->verbatimGroupWriter;
         $trial->lines = [];
         $trial->starts = [];
         $trial->writeGroup($group);
-        $parsed = Compare::parseChunk($trial, Round::source($trial, $first && !$w->blankFirst));
+        $parsed = Compare::parseChunk($trial, Round::source($trial, $first && !$this->w->blankFirst));
         if ($trial->exhausted() || !self::matchesGroup($parsed->children(), $group)) {
             return false;
         }
-        $w->lines = $trial->lines;
-        $w->starts = $trial->starts;
-        $w->groupCandidate = $trial->groupCandidate;
-        $w->groupBare = $trial->groupBare;
-        $w->rollBackLosses($reported);
+        $this->w->lines = $trial->lines;
+        $this->w->starts = $trial->starts;
+        $this->w->groupCandidate = $trial->groupCandidate;
+        $this->w->groupBare = $trial->groupBare;
+        $this->w->rollBackLosses($reported);
 
         return true;
     }
 
-    private static function onlyKeysLost(WriterState $w, int $reported): bool
+    private function onlyKeysLost(int $reported): bool
     {
-        foreach (array_slice($w->lossLog, $reported) as [, $field]) {
+        foreach (array_slice($this->w->lossLog, $reported) as [, $field]) {
             if ($field !== 'key') {
                 return false;
             }
@@ -292,18 +289,17 @@ trait PassesRules2
      * C2-W-133: the repair state of the group, including the attempts that can change its next round. A node without
      * escapes, form, attempt or loss adds nothing (carve-js `repairKey`).
      *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes The nodes of the group (carve-js `groupNodes`).
      */
-    private static function repairKey(WriterState $w, array $nodes): string
+    private function repairKey(array $nodes): string
     {
         $states = '';
         foreach ($nodes as $node) {
             $id = spl_object_id($node);
-            $escapes = $node->kind === NodeType::Text ? ($w->escapes[$id] ?? null) : null;
-            $form = $w->forms[$id] ?? null;
-            $attempt = $w->attempts[$id] ?? null;
-            $lost = isset($w->lost[$id]);
+            $escapes = $node->kind === NodeType::Text ? ($this->w->escapes[$id] ?? null) : null;
+            $form = $this->w->forms[$id] ?? null;
+            $attempt = $this->w->attempts[$id] ?? null;
+            $lost = isset($this->w->lost[$id]);
             if ($escapes === null && $form === null && $attempt === null && !$lost) {
                 continue;
             }
@@ -315,7 +311,7 @@ trait PassesRules2
                 . ($attempt->step ?? '-') . ":{$tried}:" . ($lost ? 1 : 0) . ';';
         }
 
-        return json_encode([$w->lines, $w->blankFirst, count($w->lossLog)]) . $states;
+        return json_encode([$this->w->lines, $this->w->blankFirst, count($this->w->lossLog)]) . $states;
     }
 
     /**
@@ -339,56 +335,57 @@ trait PassesRules2
         return $nodes;
     }
 
-    private static function dropLinkFallback(WriterState $w): void
+    private function dropLinkFallback(): void
     {
+        $w = $this->w;
         foreach ($w->linkPlaced as $id => $placed) {
             if (isset($w->escapes[$id])) {
                 $w->escapes[$id] = array_values(array_filter($w->escapes[$id], static fn (int $at): bool => !isset($placed[$at])));
             }
         }
-        $w->linkPlaced = [];
+        $this->w->linkPlaced = [];
     }
 
-    private static function resetLines(WriterState $w): void
+    private function resetLines(): void
     {
-        foreach (array_keys($w->glued) as $id) {
-            if (($w->forms[$id] ?? 0) === 1) {
-                unset($w->forms[$id]);
+        foreach (array_keys($this->w->glued) as $id) {
+            if (($this->w->forms[$id] ?? 0) === 1) {
+                unset($this->w->forms[$id]);
             }
         }
-        $w->glued = [];
-        $w->lines = [];
-        $w->starts = [];
+        $this->w->glued = [];
+        $this->w->lines = [];
+        $this->w->starts = [];
     }
 
-    private static function save(WriterState $w): GroupSnapshot
+    private function save(): GroupSnapshot
     {
         return new GroupSnapshot(
-            $w->lines,
-            $w->escapes,
-            $w->escaped,
-            $w->forms,
-            $w->glued,
-            $w->bracedAnyway,
-            self::copyAttempts($w->attempts),
-            $w->blankFirst,
-            count($w->lossLog),
-            $w->parsed,
+            $this->w->lines,
+            $this->w->escapes,
+            $this->w->escaped,
+            $this->w->forms,
+            $this->w->glued,
+            $this->w->bracedAnyway,
+            self::copyAttempts($this->w->attempts),
+            $this->w->blankFirst,
+            count($this->w->lossLog),
+            $this->w->parsed,
         );
     }
 
-    private static function restore(WriterState $w, GroupSnapshot $saved): void
+    private function restore(GroupSnapshot $saved): void
     {
-        $w->lines = $saved->lines;
-        $w->escapes = $saved->escapes;
-        $w->escaped = $saved->escaped;
-        $w->forms = $saved->forms;
-        $w->glued = $saved->glued;
-        $w->bracedAnyway = $saved->bracedAnyway;
-        $w->attempts = self::copyAttempts($saved->attempts);
-        $w->blankFirst = $saved->blankFirst;
-        $w->rollBackLosses($saved->losses);
-        $w->parsed = $saved->parsed;
+        $this->w->lines = $saved->lines;
+        $this->w->escapes = $saved->escapes;
+        $this->w->escaped = $saved->escaped;
+        $this->w->forms = $saved->forms;
+        $this->w->glued = $saved->glued;
+        $this->w->bracedAnyway = $saved->bracedAnyway;
+        $this->w->attempts = self::copyAttempts($saved->attempts);
+        $this->w->blankFirst = $saved->blankFirst;
+        $this->w->rollBackLosses($saved->losses);
+        $this->w->parsed = $saved->parsed;
     }
 
     /**

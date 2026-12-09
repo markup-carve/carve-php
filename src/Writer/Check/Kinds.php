@@ -25,4 +25,8 @@ final class Kinds
      * @var string
      */
     private const LINE_FIRST = '!#$%*+-.:=>[^`{|';
+
+    public function __construct(private readonly Check $c)
+    {
+    }
 }

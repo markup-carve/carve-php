@@ -34,9 +34,9 @@ trait CompareRules4
      * C2-I-118: in a group past the depth cap, a bracket construct the parse read over text of the tree opens on the
      * last bracket the reader pushed. Records the opener and the end of the construct for `escapeCappedRun`.
      */
-    private static function recordCappedRun(Check $c, Node $e, int $from, int $end, int $shift): void
+    private function recordCappedRun(Node $e, int $from, int $end, int $shift): void
     {
-        if ($c->w->planWhy !== 'depth cap') {
+        if ($this->c->w->planWhy !== 'depth cap') {
             return;
         }
         $value = $e->value ?? '';
@@ -46,29 +46,29 @@ trait CompareRules4
             $at++;
         }
         $at += $shift;
-        if (($value[$at] ?? '') === '[' && ($c->marks[spl_object_id($e)][$at] ?? null) === true) {
-            $c->capped[] = [$e, $at, $stop];
+        if (($value[$at] ?? '') === '[' && ($this->c->marks[spl_object_id($e)][$at] ?? null) === true) {
+            $this->c->capped[] = [$e, $at, $stop];
         }
     }
 
     /**
      * C2-I-118: where the escape of one capped opener is all a round asks, the escapes behind it are placed in this round.
      */
-    public static function escapeCappedRun(Check $c): void
+    public function escapeCappedRun(): void
     {
-        $capped = $c->capped[0] ?? null;
-        $c->capped = [];
-        if ($capped === null || count($c->escapes) !== 1 || count($c->retracted) + count($c->forms) > 0) {
+        $capped = $this->c->capped[0] ?? null;
+        $this->c->capped = [];
+        if ($capped === null || count($this->c->escapes) !== 1 || count($this->c->retracted) + count($this->c->forms) > 0) {
             return;
         }
         [$e, $opener, $stop] = $capped;
-        if ($c->escapes[0]->node !== $e || $c->escapes[0]->at !== $opener) {
+        if ($this->c->escapes[0]->node !== $e || $this->c->escapes[0]->at !== $opener) {
             return;
         }
         $value = $e->value ?? '';
         for ($at = strpos($value, '[', $opener + 1); $at !== false && $at < $stop; $at = strpos($value, '[', $at + 1)) {
-            if (self::escapeAt($c, $e, $at)) {
-                $c->w->shared->cappedRuns[] = [$e, $at];
+            if ($this->escapeAt($e, $at)) {
+                $this->c->w->shared->cappedRuns[] = [$e, $at];
             }
         }
     }
@@ -76,26 +76,26 @@ trait CompareRules4
     /**
      * C2-I-089: a caret pair that a probe of note content reads, where the note's parse in its context holds none.
      */
-    private static function inNoteOnly(Check $c, Node $a): bool
+    private function inNoteOnly(Node $a): bool
     {
-        return $c->note !== null && ($a->kind === NodeType::FootnoteRef || $a->kind === NodeType::InlineFootnote);
+        return $this->c->note !== null && ($a->kind === NodeType::FootnoteRef || $a->kind === NodeType::InlineFootnote);
     }
 
     /**
      * Whether the parse in its context reads a bracket construct where the note `e` is written.
      */
-    public static function readsBracketConstruct(Check $c, Node $e): bool
+    public function readsBracketConstruct(Node $e): bool
     {
-        $list = $c->parsed;
-        $first = $list[$c->parsedAt] ?? null;
+        $list = $this->c->parsed;
+        $first = $list[$this->c->parsedAt] ?? null;
         if ($first === null) {
             return false;
         }
         $stop = ($first->start ?? 0) + self::bracketWindow($e);
         $listCount = count($list);
-        for ($at = $c->parsedAt; $at < $listCount; $at++) {
+        for ($at = $this->c->parsedAt; $at < $listCount; $at++) {
             $node = $list[$at];
-            if ($at > $c->parsedAt && ($node->start === null || $node->start >= $stop)) {
+            if ($at > $this->c->parsedAt && ($node->start === null || $node->start >= $stop)) {
                 break;
             }
             if (self::holdsBracketConstruct($node)) {
@@ -135,23 +135,22 @@ trait CompareRules4
     /**
      * As `readsBracketConstruct` for `es[i]`, with the window behind the text the parse read in its place.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param int $i
      */
-    public static function readsOtherBracketConstruct(Check $c, array $es, int $i): bool
+    public function readsOtherBracketConstruct(array $es, int $i): bool
     {
-        $list = $c->parsed;
-        $first = $list[$c->parsedAt] ?? null;
+        $list = $this->c->parsed;
+        $first = $list[$this->c->parsedAt] ?? null;
         if ($first === null) {
             return false;
         }
         $stop = ($first->end ?? 0) + self::bracketWindow($es[$i]);
         $next = $i + 1;
         $listCount = count($list);
-        for ($at = $c->parsedAt; $at < $listCount; $at++) {
+        for ($at = $this->c->parsedAt; $at < $listCount; $at++) {
             $node = $list[$at];
-            if ($at > $c->parsedAt && ($node->start === null || $node->start >= $stop)) {
+            if ($at > $this->c->parsedAt && ($node->start === null || $node->start >= $stop)) {
                 break;
             }
             // Text of the tree can join the text around it in the parse, so only the other siblings are matched.
@@ -222,13 +221,13 @@ trait CompareRules4
     /**
      * Whether the bare brackets of `e` in `[from, to)` close each other as ordinary brackets.
      */
-    private static function bracketsBalance(Check $c, Node $e, int $from, int $to): bool
+    private function bracketsBalance(Node $e, int $from, int $to): bool
     {
         $value = $e->value ?? '';
         $depth = 0;
         for ($at = $from; $at < $to; $at++) {
             $char = $value[$at] ?? '';
-            if (($char !== '[' && $char !== ']') || self::isEscaped($c, $e, $at)) {
+            if (($char !== '[' && $char !== ']') || $this->isEscaped($e, $at)) {
                 continue;
             }
             $depth += $char === '[' ? 1 : -1;
@@ -243,21 +242,20 @@ trait CompareRules4
     /**
      * The escapes `escapes` of a construct's opener: a case-five repair in a note, else an opener, and a read-on brace.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $escapes
      * @param \MarkupCarve\Carve\Writer\Check\Node $owner
      * @param bool $caret
      */
-    private static function keepOpenerEscapes(Check $c, array $escapes, bool $caret, Node $owner): void
+    private function keepOpenerEscapes(array $escapes, bool $caret, Node $owner): void
     {
         foreach ($escapes as $escape) {
             if ($caret) {
-                Check::add($c->closers, $escape);
+                Check::add($this->c->closers, $escape);
             } else {
-                Check::add($c->constructs, $escape);
+                Check::add($this->c->constructs, $escape);
             }
             if (!$caret && self::readsIntoCloser($owner, $escape)) {
-                Check::add($c->readOn, $escape);
+                Check::add($this->c->readOn, $escape);
             }
         }
     }
@@ -278,42 +276,47 @@ trait CompareRules4
     /**
      * The parse read a construct where the tree has text: escapes its opener and steps over it (C2-W-091).
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param \MarkupCarve\Carve\Writer\Check\Node $owner
      * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
      * @param \MarkupCarve\Carve\Writer\Check\Node $a
      */
-    private static function skipConstruct(Check $c, Node $e, array $es, Node $a, Cursor $at, Node $owner): bool
+    private function skipConstruct(Node $e, array $es, Node $a, Cursor $at, Node $owner): bool
     {
         // C2-W-125: behind a content that ended early, the parse can open a construct on the markup of the tree.
-        if ($c->cut) {
+        if ($this->c->cut) {
             return false;
         }
         $quoted = Smart::comparisonBehindQuote($es[$at->i - 2] ?? null, $es[$at->i - 1] ?? null, $e, $at->vi, $a);
         $end = $a->start === null || $a->end === null
             ? -1
-            : $c->w->spell->spelledEnd($c->w, $e, self::constructStart($e, $es, $at, $a, $owner), $a->end - $a->start, $c->flags);
-        $caret = self::inNoteOnly($c, $a);
-        $before = count($c->escapes);
+            : $this->c->w->spell->spelledEnd(
+                $this->c->w,
+                $e,
+                self::constructStart($e, $es, $at, $a, $owner),
+                $a->end - $a->start,
+                $this->c->flags,
+            );
+        $caret = $this->inNoteOnly($a);
+        $before = count($this->c->escapes);
         // C2-I-089: in the note a caret pair opens nothing and its brackets are ordinary (C2-W-088).
-        if ($caret && $end >= 0 && self::bracketsBalance($c, $e, $at->vi, $end)) {
+        if ($caret && $end >= 0 && $this->bracketsBalance($e, $at->vi, $end)) {
             // nothing to escape
         } elseif ($quoted) {
-            self::escapeAt($c, $e, $at->vi + 1);
+            $this->escapeAt($e, $at->vi + 1);
         } else {
-            self::escapeOpener($c, $es, $at->i, $at->vi, $a);
+            $this->escapeOpener($es, $at->i, $at->vi, $a);
         }
-        self::keepOpenerEscapes($c, array_slice($c->escapes, $before), $caret, $owner);
+        $this->keepOpenerEscapes(array_slice($this->c->escapes, $before), $caret, $owner);
         if ($a->start === null) {
             return false;
         }
         if (!$quoted) {
-            self::recordCappedRun($c, $e, $at->vi, $end, self::openerShift($a));
+            $this->recordCappedRun($e, $at->vi, $end, self::openerShift($a));
         }
         if ($end < 0) {
-            Smart::escapeInnerQuotes($c, $es, $at->i, $at->vi, $a);
+            $this->c->smart()->escapeInnerQuotes($es, $at->i, $at->vi, $a);
 
             return false;
         }
@@ -330,27 +333,26 @@ trait CompareRules4
     /**
      * Whether the parse read `es[i]` differently because of the text beside it, which then takes a backslash.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param \MarkupCarve\Carve\Writer\Check\Node $a
      * @param int $i
      */
-    private static function readsNeighbor(Check $c, Node $e, array $es, int $i, Node $a): bool
+    private function readsNeighbor(Node $e, array $es, int $i, Node $a): bool
     {
         $next = self::textAt($es, $i + 1);
         if (
             $next !== null && $a->field('attrs') !== null && !self::sameValue($e->field('attrs'), $a->field('attrs'))
             && str_starts_with($next->value ?? '', '{')
         ) {
-            return self::escapeAt($c, $next, 0);
+            return $this->escapeAt($next, 0);
         }
         // C2-I-015, C2-I-090: a backtick behind a closing run, a name character behind a mention or a tag.
-        if ($next !== null && self::readsOn($e, $next, $a) && self::differingField($c, $e, $a) !== null) {
-            if (!self::escapeAt($c, $next, 0)) {
+        if ($next !== null && self::readsOn($e, $next, $a) && $this->differingField($e, $a) !== null) {
+            if (!$this->escapeAt($next, 0)) {
                 return false;
             }
-            Check::add($c->lengthening, $c->last());
+            Check::add($this->c->lengthening, $this->c->last());
 
             return true;
         }
@@ -361,7 +363,7 @@ trait CompareRules4
             return false;
         }
 
-        return Smart::escapeSmartSideAfterConstruct($c, $es, $i, $next);
+        return $this->c->smart()->escapeSmartSideAfterConstruct($es, $i, $next);
     }
 
     /**
@@ -395,81 +397,80 @@ trait CompareRules4
         return $node?->kind === NodeType::Text ? $node : null;
     }
 
-    private static function isLostCode(Check $c, ?Node $node): bool
+    private function isLostCode(?Node $node): bool
     {
-        return $node !== null && $node->kind === NodeType::Code && $c->w->isLost($node);
+        return $node !== null && $node->kind === NodeType::Code && $this->c->w->isLost($node);
     }
 
     /**
      * Compares an expected node that is no text with the parse. Returns false where the lists cannot be compared further.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
      * @param \MarkupCarve\Carve\Writer\Check\Node $owner
      * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
      */
-    private static function matchNode(Check $c, Node $e, array $es, array $as, Cursor $at, Node $owner): bool
+    private function matchNode(Node $e, array $es, array $as, Cursor $at, Node $owner): bool
     {
         $a = $as[$at->j] ?? null;
         if ($a === null) {
-            self::endedEarly($c, $es, $at->i, $owner);
+            $this->endedEarly($es, $at->i, $owner);
 
             return false;
         }
         if ($a->type !== $e->type || $at->aj > 0) {
             // C2-W-125: behind a content that ended early the parse reads its neighbors otherwise.
-            if ($c->cut) {
+            if ($this->c->cut) {
                 return false;
             }
-            $c->parsed = $as;
-            $c->parsedAt = $at->j;
-            if (Respell::respell($c, $es, $at->i)) {
-                return self::stepOver($c, $es, $as, $at);
+            $this->c->parsed = $as;
+            $this->c->parsedAt = $at->j;
+            if ($this->c->respell()->respell($es, $at->i)) {
+                return $this->stepOver($es, $as, $at);
             }
 
-            return self::stepOverLost($c, $e, $es, $as, $at);
+            return $this->stepOverLost($e, $es, $as, $at);
         }
-        if (self::isLostCode($c, $es[$at->i + 1] ?? null)) {
+        if ($this->isLostCode($es[$at->i + 1] ?? null)) {
             // C2-W-112: the code spans behind this one were written into it and reported.
             $at->i++;
-            while (self::isLostCode($c, $es[$at->i] ?? null)) {
+            while ($this->isLostCode($es[$at->i] ?? null)) {
                 $at->i++;
             }
             $at->j++;
 
             return true;
         }
-        if (self::readsNeighbor($c, $e, $es, $at->i, $a)) {
+        if ($this->readsNeighbor($e, $es, $at->i, $a)) {
             return false;
         }
-        self::repairCommentCloser($c, $es, $at->i, $e, $a);
-        $outer = $c->cut;
-        $asked = $c->changes();
-        $c->cut = false;
-        $c->around[] = [$es, $at->i, $c->flags];
-        self::compareInline($c, $e, $a);
-        array_pop($c->around);
+        $this->repairCommentCloser($es, $at->i, $e, $a);
+        $outer = $this->c->cut;
+        $asked = $this->c->changes();
+        $this->c->cut = false;
+        $this->c->around[] = [$es, $at->i, $this->c->flags];
+        $this->compareInline($e, $a);
+        array_pop($this->c->around);
         // C2-W-125: a content that read on or ended early was repaired inside; behind it the parse is read again next round.
-        if ($c->changes() > $asked && isset(self::BRACKETED[$e->type]) && self::extentDiffers($c, $e, $a)) {
-            $c->cut = true;
+        if ($this->c->changes() > $asked && isset(self::BRACKETED[$e->type]) && $this->extentDiffers($e, $a)) {
+            $this->c->cut = true;
         }
-        $c->cut = $c->cut || $outer;
+        $this->c->cut = $this->c->cut || $outer;
         $at->i++;
         $at->j++;
 
-        return isset(self::VERBATIM[$e->type]) && self::differingField($c, $e, $a) !== null
-            ? self::stepOverAbsorbed($c, $e, $es, $as, $a, $at)
+        return isset(self::VERBATIM[$e->type]) && $this->differingField($e, $a) !== null
+            ? $this->stepOverAbsorbed($e, $es, $as, $a, $at)
             : true;
     }
 
     /**
      * Whether the parse node `a` spans other bytes than the spelling of `e` it was read from, on one line.
      */
-    private static function extentDiffers(Check $c, Node $e, Node $a): bool
+    private function extentDiffers(Node $e, Node $a): bool
     {
-        $own = self::spelling($c, [$e]);
+        $own = $this->spelling([$e]);
 
         return $a->start !== null && $a->end !== null && !str_contains($own, "\n") && $a->end - $a->start !== strlen($own);
     }
@@ -477,45 +478,43 @@ trait CompareRules4
     /**
      * C2-W-117, C2-W-124: the span `a` read on past the spelling of `e` to a later closing run.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
      * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
      * @param \MarkupCarve\Carve\Writer\Check\Node $a
      */
-    private static function stepOverAbsorbed(Check $c, Node $e, array $es, array $as, Node $a, Cursor $at): bool
+    private function stepOverAbsorbed(Node $e, array $es, array $as, Node $a, Cursor $at): bool
     {
         if ($a->end === null || $a->start === null) {
             return true;
         }
-        $own = self::spelling($c, [$e]);
+        $own = $this->spelling([$e]);
         // Container prefixes on later lines would stand between the offsets.
         if (str_contains($own, "\n")) {
             return true;
         }
         $taken = new Taken($a->start + strlen($own), 0, '');
 
-        return self::loseInto($c, $es, $as, $at, $taken, $a->end);
+        return $this->loseInto($es, $as, $at, $taken, $a->end);
     }
 
     /**
      * C2-W-117, C2-W-124: the verbatim node `e` read back as no node of its kind, and a span of the parse that starts
      * inside its spelling reads on past it.
      *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
      * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
      */
-    private static function stepOverLost(Check $c, Node $e, array $es, array $as, Cursor $at): bool
+    private function stepOverLost(Node $e, array $es, array $as, Cursor $at): bool
     {
         if (!isset(self::VERBATIM[$e->type]) || $at->anchor !== $at->i) {
             return false;
         }
-        $own = self::spelling($c, [$e]);
-        if (str_contains($own, "\n") || !self::spelledAt($c, $at->anchorByte, $own)) {
+        $own = $this->spelling([$e]);
+        if (str_contains($own, "\n") || !$this->spelledAt($at->anchorByte, $own)) {
             return false;
         }
         $offset = $at->anchorByte + strlen($own);
@@ -533,29 +532,28 @@ trait CompareRules4
         $at->j = $j + 1;
         $at->aj = 0;
 
-        return self::loseInto($c, $es, $as, $at, new Taken($offset, 0, ''), $reader->end ?? $offset);
+        return $this->loseInto($es, $as, $at, new Taken($offset, 0, ''), $reader->end ?? $offset);
     }
 
     /**
      * Whether the written group holds `spelled` at the byte `offset`.
      */
-    private static function spelledAt(Check $c, int $offset, string $spelled): bool
+    private function spelledAt(int $offset, string $spelled): bool
     {
-        return $c->source !== null && $offset >= 0 && substr($c->source, $offset, strlen($spelled)) === $spelled;
+        return $this->c->source !== null && $offset >= 0 && substr($this->c->source, $offset, strlen($spelled)) === $spelled;
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $c
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
      * @param int $end
      * @param \MarkupCarve\Carve\Writer\Check\Taken $taken
      * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
      */
-    private static function loseInto(Check $c, array $es, array $as, Cursor $at, Taken $taken, int $end): bool
+    private function loseInto(array $es, array $as, Cursor $at, Taken $taken, int $end): bool
     {
         for (;;) {
-            self::loseBefore($c, $es, $at, $taken, $end);
+            $this->loseBefore($es, $at, $taken, $end);
             if ($taken->offset < $end) {
                 return false;
             }
