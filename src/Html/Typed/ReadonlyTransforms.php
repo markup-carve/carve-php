@@ -174,7 +174,7 @@ final class ReadonlyTransforms
         }
 
         // An expanded view carries the expansion's findings, which only the engine path reports on a changed view.
-        return $views->expands($parsed->tree, $source) ? null : $this->changed($final, $view, $entries, $suppressed, $source, $ownLines);
+        return $this->holdsUses($parsed->tree) ? null : $this->changed($final, $view, $entries, $suppressed, $source, $ownLines);
     }
 
     /**
@@ -412,9 +412,9 @@ final class ReadonlyTransforms
 
     private function holdsUses(Document $doc): bool
     {
-        $snippets = TypedSources::origin($doc)?->snippets;
-        if ($snippets !== null) {
-            return $snippets;
+        // A parse that saw no snippet definition or use holds none.
+        if (TypedSources::origin($doc)?->snippets === false) {
+            return false;
         }
         foreach ((new NodeWalker($doc))->walk() as $node) {
             if ($node instanceof SnippetUse) {
@@ -559,11 +559,13 @@ final class ReadonlyTransforms
 
     /**
      * The kinds the engine expands again on a changed view, which the readonly renderer reads as the parse expanded
-     * them: snippets and includes. TypedViewResolver derives every other result again.
+     * them: snippets and expanded includes. An include the parse left unresolved has nothing to expand again.
+     * TypedViewResolver derives every other result again.
      */
     private function resolvedAgain(object $node): bool
     {
-        return $node instanceof SnippetUse || $node instanceof SnippetDefinition || $node instanceof IncludeNode;
+        return $node instanceof SnippetUse || $node instanceof SnippetDefinition
+            || ($node instanceof IncludeNode && $node->children !== null);
     }
 
     /**
