@@ -410,8 +410,9 @@ trait TreeOperations
         if (!in_array($target, ['html', 'carve', 'markdown', 'plain', 'ansi'], true)) {
             throw new CarveOptionError('target', 'unknown output target ' . $target);
         }
-        // The tree may have changed since its parse, so it is read as a tree without one (C2-A-188).
-        $typed = TypedTree::fromInternal($tree, null);
+        // The tree may have changed since its parse, so it is read as a tree without one (C2-A-188); its source still
+        // gives the positions.
+        $typed = TypedTree::fromInternal($tree, self::sourceOf($tree));
         $resolved = Resolver::resolvedHeadingIds($tree);
         if ($resolved !== null) {
             TypedSources::rememberResolvedHeadingIds($typed, $resolved);
