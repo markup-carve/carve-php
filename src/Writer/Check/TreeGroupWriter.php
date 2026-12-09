@@ -377,7 +377,7 @@ final class TreeGroupWriter implements GroupWriter
     private static function placeEscape(WriterState $w, Node $text, int $at): void
     {
         if (!in_array($at, $w->escapesOf($text), true)) {
-            Round::addEscapes($w, [new Escape($text, $at)]);
+            $w->roundState()->addEscapes([new Escape($text, $at)]);
         }
     }
 

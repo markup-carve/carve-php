@@ -29,11 +29,11 @@ trait PassesRules1
                 $early[] = $escape;
             }
         }
-        Round::addEscapes($this->w, $early);
+        $this->w->roundState()->addEscapes($early);
         // carve-js `pairReach`: plain paragraphs take their pair escapes before the write (EARLY_PAIRS), any other
         // group once its other escapes are settled (LATE_PAIRS).
         if (self::onlyPlain($group)) {
-            Round::addEscapes($this->w, $this->w->pairEscapes($group));
+            $this->w->roundState()->addEscapes($this->w->pairEscapes($group));
         }
         if (!$this->authoredCappedParagraph($document, $group, $first)) {
             $this->repairGroup($document, $group, $first);
@@ -44,7 +44,7 @@ trait PassesRules1
                 return;
             }
             $before = $this->save();
-            Round::addEscapes($this->w, $asked);
+            $this->w->roundState()->addEscapes($asked);
             $this->repairGroup($document, $group, $first);
             if (count($this->w->lossLog) > $before->losses) {
                 $this->restore($before);
@@ -148,21 +148,21 @@ trait PassesRules1
                 $forest[] = $escape;
             }
         }
-        Round::addEscapes($this->w, $forest);
+        $this->w->roundState()->addEscapes($forest);
         $caret = [];
         foreach (self::caretLineEscapes($group) as $text) {
             if (!in_array(0, $this->w->escapes[spl_object_id($text)] ?? [], true)) {
                 $caret[] = new Escape($text, 0);
             }
         }
-        Round::addEscapes($this->w, $caret);
+        $this->w->roundState()->addEscapes($caret);
         $notes = [];
         foreach (Notes::earlyLoneNoteBrackets($this->w, $group) as $escape) {
             if (!in_array($escape->at, $this->w->escapesOf($escape->node), true)) {
                 $notes[] = $escape;
             }
         }
-        Round::addEscapes($this->w, $notes);
+        $this->w->roundState()->addEscapes($notes);
         $this->w->kindRounds = true;
         $saved = $this->save();
         $this->repairOnce($document, $group, $first, $memo);
@@ -402,7 +402,7 @@ trait PassesRules1
             }
             $step->source = $step->written + ($lead ? 0 : 1);
             $bare = $round === 0 && $this->w->kindRounds && !$this->w->closerKinds && !$this->w->wholeTrials ? $this->save() : null;
-            $settled = Round::settle($this->w, $document, $group, $lead, $round === 0, $step);
+            $settled = $this->w->roundState()->settle($document, $group, $lead, $round === 0, $step);
             $settled = $settled && !($bulk !== null && $this->reportedOpenersOnly($group, $lead, $bulk));
             $beforeKinds = $this->w->lastCheck?->beforeKinds;
             $bulk = $bare !== null && $beforeKinds !== null ? new BulkKindCandidate($bare, $beforeKinds) : null;
@@ -443,10 +443,10 @@ trait PassesRules1
                 $added[$id][$escape->at] = $escape;
             }
         }
-        Round::addEscapes($this->w, array_merge(...array_map(array_values(...), array_values($added))));
+        $this->w->roundState()->addEscapes(array_merge(...array_map(array_values(...), array_values($added))));
         $this->resetLines();
         $this->w->writeGroup($group);
-        $parsed = Compare::parseChunk($this->w, Round::source($this->w, $lead));
+        $parsed = Compare::parseChunk($this->w, $this->w->roundState()->source($lead));
         if (self::matchesGroup($parsed->children(), $group)) {
             $this->w->parsed = $parsed;
 
@@ -494,12 +494,13 @@ trait PassesRules1
             $w->passes()->resetLines();
             $w->writeGroup($group);
 
-            return Compare::parseChunk($w, Round::source($w, $first));
+            return Compare::parseChunk($w, $w->roundState()->source($first));
         };
         $parsed = $w->parsed;
         $readsBack = static function (int $keep) use ($w, $group, $placed, $written, &$parsed): bool {
             $trial = $written($keep);
-            Round::addEscapes($w, array_map(static fn (array $run): Escape => new Escape($run[0], $run[1]), array_slice($placed, $keep)));
+            $escapes = array_map(static fn (array $run): Escape => new Escape($run[0], $run[1]), array_slice($placed, $keep));
+            $w->roundState()->addEscapes($escapes);
             if (!self::matchesGroup($trial->children(), $group)) {
                 return false;
             }

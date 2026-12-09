@@ -16,81 +16,12 @@ use MarkupCarve\Carve\Writer\RoundTrace;
 trait RoundRules1
 {
     /**
-     * One round of the test of C2-W-089 on `group`, which stands in `w->lines`. False where the group reads back as its
-     * blocks. C2-W-088 places all escapes reported by the same read-back parse.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param \MarkupCarve\Carve\Writer\Check\Node $document
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param bool $initial
-     * @param \MarkupCarve\Carve\Writer\Check\ChainStep|null $step
-     * @param bool $first
-     */
-    public static function settle(WriterState $w, Node $document, array $group, bool $first, bool $initial, ?ChainStep $step = null): bool
-    {
-        $check = self::compareWithLinkFallback($w, $document, $group, $first, $initial);
-        // The link fallback can rewrite the group during comparison. Trace the candidate `settle` actually decides.
-        $traceSource = RoundTrace::$hook === null ? null : self::source($w, $first);
-        $beforeEscapes = $traceSource === null ? [] : $w->escapes;
-        // C2-W-125 tries to form a missing node separately from the constructs C2-W-088 found in the read-back parse.
-        $check->round()->dropEarlyTrials();
-        PassMemo::logTrials($w, $check->trials);
-        $dropped = $check->round()->dropIdleTrial($w, $group, $first);
-        $dropped = $check->round()->dropIdleLeads($w, $group, $first) || $dropped;
-        $check->round()->deferRepairs();
-        $dropped = $check->round()->dropIdleTrials($w, $group, $first) || $dropped;
-        if ($dropped && $check->changes() === 0) {
-            $check->round()->trace($w, $document, $traceSource, $beforeEscapes);
-
-            return true;
-        }
-        $check->round()->keepCodeTrial();
-        $check->round()->dropLineDuplicates();
-        if ($w->kindRounds) {
-            $beforeKinds = $check->escapes;
-            $check->round()->escapeReportedKinds($w, $group);
-            $added = array_slice($check->escapes, count($beforeKinds));
-            // C2-W-088 (carve-js#6360): a bulk backtick candidate keeps what the round asked for before the kinds; the
-            // closing run of a code span the parse holds is no reported opener.
-            $check->beforeKinds = $check->allTicks($added)
-                ? array_values(array_filter($beforeKinds, static fn (Escape $escape): bool => !Check::has($check->codeClosers, $escape)))
-                : null;
-        }
-        $check->compare()->extendChains();
-        $check->round()->extendForms($w, $group);
-        $check->round()->extendClosers($w, $group);
-        $check->compare()->escapeCappedRun();
-        $check->closerBatch()->extend();
-        $check->round()->dropEscapesAfterConstruct($w, $group, $first);
-        $check->round()->retestTrials($w, $group, $first);
-        PassMemo::logTrials($w, $check->escapes);
-        if ($check->changes() === 0 && $check->losses !== [] && $first && !$w->blankFirst) {
-            // C2-W-005: what only line 1 reads differently is written below one blank line, and the rounds go on there.
-            $w->blankFirst = Compare::compareGroup($w, $document, $group, self::source($w, false), false)->losses === [];
-            if ($w->blankFirst) {
-                $check->round()->trace($w, $document, $traceSource, $beforeEscapes);
-
-                return true;
-            }
-        }
-        $w->lastCheck = $check;
-
-        if ($step !== null) {
-            $step->escape = $check->closerBatch()->openerOnly();
-        }
-        $changed = $check->round()->applyChanges($w);
-        $check->round()->trace($w, $document, $traceSource, $beforeEscapes);
-
-        return $changed;
-    }
-
-    /**
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
      * @param string|null $source
      * @param array<int, list<int>> $before
      */
-    private function trace(WriterState $w, Node $document, ?string $source, array $before): void
+    public function trace(WriterState $w, Node $document, ?string $source, array $before): void
     {
         $hook = RoundTrace::$hook;
         if ($hook === null || $source === null) {
@@ -133,14 +64,6 @@ trait RoundRules1
     }
 
     /**
-     * The written group as the parse reads it: behind a blank line where it is not the first group.
-     */
-    public static function source(WriterState $w, bool $first): string
-    {
-        return ($first ? '' : "\n") . implode("\n", $w->lines) . "\n";
-    }
-
-    /**
      * The escape of a round that asks for nothing but the escape of one construct's opener (write-chain.ts).
      */
     public function openerOnly(): ?Escape
@@ -156,43 +79,7 @@ trait RoundRules1
         return Check::has($this->c->constructs, $escape) ? $escape : null;
     }
 
-    /**
-     * C2-W-088, C2-W-125 case five: the first round writes the brackets of link text bare. Where the round asks
-     * nothing and the bare text reads back, or reports a construct without asking for repair inside a link, the
-     * brackets stay bare. Otherwise the lone brackets in link text take their backslash (`linkFallback`) and the
-     * group is compared again.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param \MarkupCarve\Carve\Writer\Check\Node $document
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param bool $initial
-     * @param bool $first
-     */
-    private static function compareWithLinkFallback(WriterState $w, Node $document, array $group, bool $first, bool $initial): Check
-    {
-        $attempts = $initial && $w->sawLink && !$w->linkFallback ? self::copyAttempts($w->attempts) : null;
-        $check = Compare::compareGroup($w, $document, $group, self::source($w, $first), $first);
-        if ($attempts === null) {
-            return $check;
-        }
-        if ($check->round()->asksNothing() && self::readsBack($w, $group, $first)) {
-            return $check;
-        }
-        if ($check->round()->reportsConstruct($group) && !$check->round()->linkRepairRequested($group)) {
-            // C2-W-125: the case backslash is placed in this round, beside the kind escapes (carve#6656, carve#6681).
-            $w->linkFallback = true;
-
-            return $check;
-        }
-        $w->attempts = $attempts;
-        $w->linkFallback = true;
-        self::resetLines($w);
-        $w->writeGroup($group);
-
-        return Compare::compareGroup($w, $document, $group, self::source($w, $first), $first);
-    }
-
-    private function asksNothing(): bool
+    public function asksNothing(): bool
     {
         return $this->c->constructs === [] && $this->c->escapes === [] && $this->c->forms === [] && $this->c->retracted === []
             && $this->c->losses === [] && !$this->c->misaligned;
@@ -204,7 +91,7 @@ trait RoundRules1
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      */
-    private function reportsConstruct(array $group): bool
+    public function reportsConstruct(array $group): bool
     {
         if ($this->c->constructs === []) {
             return false;
@@ -231,7 +118,7 @@ trait RoundRules1
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      */
-    private function linkRepairRequested(array $group): bool
+    public function linkRepairRequested(array $group): bool
     {
         $asked = [];
         foreach ($this->c->escapes as $escape) {
@@ -266,7 +153,7 @@ trait RoundRules1
      *
      * @return array<int, \MarkupCarve\Carve\Writer\Check\Attempt>
      */
-    private static function copyAttempts(array $attempts): array
+    public static function copyAttempts(array $attempts): array
     {
         $copy = [];
         foreach ($attempts as $id => $attempt) {
@@ -283,7 +170,7 @@ trait RoundRules1
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      */
-    private function dropEscapesAfterConstruct(WriterState $w, array $group, bool $first): void
+    public function dropEscapesAfterConstruct(WriterState $w, array $group, bool $first): void
     {
         $check = $this->c;
         if ($check->constructs === [] || count($check->escapes) <= count($check->constructs) || $check->forms !== []) {
@@ -299,14 +186,14 @@ trait RoundRules1
         if ($kept === []) {
             return;
         }
-        $saved = self::save($w);
+        $saved = $w->roundState()->save();
         $candidates = $w->escapes;
         foreach ($kept as $escape) {
             self::insert($candidates, $escape);
         }
-        $parsed = self::groupTree($w, $group, $first, $candidates)->children();
-        $equal = self::groupEqual($w, $group, $parsed);
-        self::restore($w, $saved);
+        $parsed = $w->groupTree($group, $first, $candidates)->children();
+        $equal = $w->roundState()->groupEqual($group, $parsed);
+        $w->roundState()->restore($saved);
         if ($equal) {
             $check->escapes = $kept;
         }
@@ -317,10 +204,10 @@ trait RoundRules1
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      */
-    private function dropIdleTrial(WriterState $w, array $group, bool $first): bool
+    public function dropIdleTrial(WriterState $w, array $group, bool $first): bool
     {
         $trial = count($this->c->trials) === 1 ? $this->c->trials[0] : null;
-        if ($trial === null || self::isAsked($w, $group, $first, $trial->node, $trial->at)) {
+        if ($trial === null || $w->roundState()->isAsked($group, $first, $trial->node, $trial->at)) {
             return false;
         }
         foreach ($this->c->escapes as $place => $escape) {
@@ -339,7 +226,7 @@ trait RoundRules1
      * C2-W-088, C2-W-125: the escape of a closer that ended a node early, or that the content took from the text behind
      * it, or that lengthens a node, waits for the parse after the escape of the reported construct.
      */
-    private function deferRepairs(): void
+    public function deferRepairs(): void
     {
         $check = $this->c;
         if ($check->constructs === []) {
@@ -371,7 +258,7 @@ trait RoundRules1
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      */
-    private function dropIdleLeads(WriterState $w, array $group, bool $first): bool
+    public function dropIdleLeads(WriterState $w, array $group, bool $first): bool
     {
         $check = $this->c;
         $count = count($check->trials);
@@ -380,7 +267,7 @@ trait RoundRules1
         }
         $dropped = false;
         foreach ($check->trials as $trial) {
-            if (!Check::has($check->leadTrials, $trial) || self::isAsked($w, $group, $first, $trial->node, $trial->at)) {
+            if (!Check::has($check->leadTrials, $trial) || $w->roundState()->isAsked($group, $first, $trial->node, $trial->at)) {
                 continue;
             }
             $place = array_search($trial, $check->escapes, true);
@@ -408,14 +295,14 @@ trait RoundRules1
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      */
-    private function dropIdleTrials(WriterState $w, array $group, bool $first): bool
+    public function dropIdleTrials(WriterState $w, array $group, bool $first): bool
     {
         $check = $this->c;
         $count = count($check->trials);
         if ($count < 2 || $count > self::MAX_RETESTED_TRIALS || !self::readsNoOtherNode($check->w->parsed, $group)) {
             return false;
         }
-        $saved = self::save($w);
+        $saved = $w->roundState()->save();
         $base = [];
         foreach ($w->escapes as $id => $offsets) {
             $base[$id] = array_values(array_filter($offsets, static function (int $at) use ($check, $id): bool {
@@ -437,11 +324,11 @@ trait RoundRules1
             return $all;
         };
         $dropped = false;
-        $all = self::groupTree($w, $group, $first, $withEscapes($check->escapes));
+        $all = $w->groupTree($group, $first, $withEscapes($check->escapes));
         // The later trial goes first, so the earlier one, which the rounds of C2-W-088 reach first, is kept.
         foreach (array_reverse($check->trials) as $trial) {
             $others = array_values(array_filter($check->escapes, static fn (Escape $escape): bool => $escape !== $trial));
-            $without = self::groupTree($w, $group, $first, $withEscapes($others));
+            $without = $w->groupTree($group, $first, $withEscapes($others));
             if (!Compare::treesEqual($all, $without)) {
                 continue;
             }
@@ -451,7 +338,7 @@ trait RoundRules1
             $check->trials = array_values(array_filter($check->trials, static fn (Escape $other): bool => $other !== $trial));
             $dropped = true;
         }
-        self::restore($w, $saved);
+        $w->roundState()->restore($saved);
 
         return $dropped;
     }
@@ -516,7 +403,7 @@ trait RoundRules1
     /**
      * C2-W-125, case eight: the trials of a round that escaped an early note closer read the note it undoes.
      */
-    private function dropEarlyTrials(): void
+    public function dropEarlyTrials(): void
     {
         if (!$this->c->earlyCloser) {
             return;
@@ -538,7 +425,7 @@ trait RoundRules1
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      */
-    private function extendForms(WriterState $w, array $group): void
+    public function extendForms(WriterState $w, array $group): void
     {
         $texts = [];
         foreach ($this->c->forms as $node) {

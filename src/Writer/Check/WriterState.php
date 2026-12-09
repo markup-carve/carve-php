@@ -229,11 +229,39 @@ final class WriterState
     }
 
     /**
-     * A Passes service for this writer state; it holds no state of its own, so it is built per use and no cycle keeps the state alive.
+     * Built per use: a service held here would point back at this state and keep it alive.
+     */
+    public function roundState(): RoundState
+    {
+        return new RoundState($this);
+    }
+
+    /**
+     * Built per use: a service held here would point back at this state and keep it alive.
      */
     public function passes(): Passes
     {
         return new Passes($this);
+    }
+
+    /**
+     * The group written with the escapes `escapes` and parsed (carve-js `groupTree`).
+     *
+     * @phpstan-impure
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     * @param array<int, list<int>> $escapes
+     */
+    public function groupTree(array $group, bool $first, array $escapes): Node
+    {
+        $round = $this->roundState();
+        $round->useEscapes($escapes, $group);
+        $this->lines = [];
+        $this->starts = [];
+        $this->writeGroup($group);
+
+        return Compare::parseChunk($this, $round->source($first));
     }
 
     /**

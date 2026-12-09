@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterTables;
-use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
  * @phpstan-import-type Saved from \MarkupCarve\Carve\Writer\Check\Round
@@ -23,7 +22,7 @@ trait RoundRules2
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      */
-    private function extendClosers(WriterState $w, array $group): void
+    public function extendClosers(WriterState $w, array $group): void
     {
         if ($this->c->earlyClosers === []) {
             return;
@@ -35,7 +34,7 @@ trait RoundRules2
             if ($path === null) {
                 continue;
             }
-            $asked[self::contentKey($w, $owner)] = [$owner, $path, $escape->at];
+            $asked[$w->roundState()->contentKey($owner)] = [$owner, $path, $escape->at];
             $shapes[self::shapeOf($owner)] = true;
         }
         $pending = $group;
@@ -43,8 +42,8 @@ trait RoundRules2
             foreach ($node->slotLists() as $children) {
                 array_push($pending, ...$children);
             }
-            $braced = self::writtenBraced($w, $node) && isset($shapes[self::shapeOf($node)]);
-            $found = $braced ? ($asked[self::contentKey($w, $node)] ?? null) : null;
+            $braced = $w->roundState()->writtenBraced($node) && isset($shapes[self::shapeOf($node)]);
+            $found = $braced ? ($asked[$w->roundState()->contentKey($node)] ?? null) : null;
             $text = $found === null || $found[0] === $node ? null : self::follow($node, $found[1]);
             if ($text !== null && $this->c->compare()->escapeAt($text, $found[2])) {
                 Check::add($this->c->closers, $this->c->last());
@@ -55,32 +54,6 @@ trait RoundRules2
     private static function shapeOf(Node $node): string
     {
         return ($node->type) . ' ' . count($node->children());
-    }
-
-    private static function writtenBraced(WriterState $w, Node $node): bool
-    {
-        return ($node->kind === NodeType::Emphasis || $node->kind === NodeType::Strong)
-            && ($w->isBracedAnyway($node) || ($w->forms[spl_object_id($node)] ?? 0) > 0);
-    }
-
-    /**
-     * The type and fields of `node` and of everything below it, without positions.
-     */
-    private static function contentKey(WriterState $w, Node $node): string
-    {
-        $id = spl_object_id($node);
-        $known = $w->shared->contentKeys[$id] ?? null;
-        if ($known !== null) {
-            return $known;
-        }
-        $fields = $node->fieldMap();
-        unset($fields['pos'], $fields['children']);
-        $children = implode(',', array_map(static fn (Node $child): string => self::contentKey($w, $child), $node->children()));
-        $key = json_encode($fields) . "[{$children}]";
-        $w->shared->held[] = $node;
-        $w->shared->contentKeys[$id] = $key;
-
-        return $key;
     }
 
     /**
@@ -118,7 +91,7 @@ trait RoundRules2
     /**
      * C2-W-092, C2-W-152: a line whose opener this round escapes takes no second backslash on that opener.
      */
-    private function dropLineDuplicates(): void
+    public function dropLineDuplicates(): void
     {
         if ($this->c->lineEscapes === []) {
             return;
@@ -141,105 +114,12 @@ trait RoundRules2
     }
 
     /**
-     * The group written with the escapes `escapes` and parsed (carve-js `groupTree`).
-     *
-     * @phpstan-impure
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param bool $first
-     * @param array<int, list<int>> $escapes
-     */
-    private static function groupTree(WriterState $w, array $group, bool $first, array $escapes): Node
-    {
-        self::useEscapes($w, $escapes, $group);
-        $w->lines = [];
-        $w->starts = [];
-        $w->writeGroup($group);
-
-        return Compare::parseChunk($w, self::source($w, $first));
-    }
-
-    /**
-     * C2-W-125: once every other form lost a node, a trial that gives the tree with every placed escape is taken.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param bool $first
-     * @param array<int, list<int>> $placed
-     * @param int $at
-     * @param \MarkupCarve\Carve\Writer\Check\Node $node
-     */
-    private static function givesTree(WriterState $w, array $group, bool $first, array $placed, Node $node, int $at): bool
-    {
-        $all = $placed;
-        self::insert($all, new Escape($node, $at));
-        $parsed = self::groupTree($w, $group, $first, $all)->children();
-        if (count($parsed) !== count($group)) {
-            return false;
-        }
-        foreach ($parsed as $index => $block) {
-            if (Compare::writerEqual($w, $group[$index], $block)) {
-                continue;
-            }
-            $read = Compare::withLostContentRead($w, $group[$index]);
-            if ($read === null || TreeEquality::fingerprint($read) !== $block->print()) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Whether a trial escape changes the tree with earlier escapes in place, or gives it in a form of `wholeTrials`.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param int $at
-     * @param \MarkupCarve\Carve\Writer\Check\Node $node
-     * @param bool $first
-     */
-    private static function isAsked(WriterState $w, array $group, bool $first, Node $node, int $at): bool
-    {
-        $saved = self::save($w);
-        $order = [];
-        self::textOrder($group, $order);
-        $rank = $order[spl_object_id($node)] ?? -1;
-        $left = [];
-        foreach ($w->escapes as $id => $offsets) {
-            $own = $order[$id] ?? -1;
-            if ($own < $rank) {
-                $left[$id] = $offsets;
-            } elseif ($id === spl_object_id($node)) {
-                $left[$id] = array_values(array_filter($offsets, static fn (int $offset): bool => $offset < $at));
-            }
-        }
-        $escaped = $left;
-        $escaped[spl_object_id($node)] = [...($left[spl_object_id($node)] ?? []), $at];
-        $w->escaped[spl_object_id($node)] = $node;
-        $without = self::groupTree($w, $group, $first, $left);
-        $asked = !Compare::treesEqual(self::groupTree($w, $group, $first, $escaped), $without);
-        if (!$asked) {
-            PassMemo::noteRead($w, PassMemo::READ_WHOLE_TRIALS);
-            $asked = $w->wholeTrials && self::givesTree($w, $group, $first, $saved['escapes'], $node, $at);
-            if (!$w->wholeTrials) {
-                $kept = $saved['escapes'];
-                PassMemo::noteWholeTest($w, static fn (): bool => self::givesTree($w, $group, $first, $kept, $node, $at));
-            }
-        }
-        self::restore($w, $saved);
-
-        return $asked;
-    }
-
-    /**
      * Text nodes in source order, so a trial sees the escapes already placed to its left.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      * @param array<int, int> $order
      */
-    private static function textOrder(array $nodes, array &$order): void
+    public static function textOrder(array $nodes, array &$order): void
     {
         foreach ($nodes as $node) {
             if ($node->kind === NodeType::Text) {
@@ -281,14 +161,14 @@ trait RoundRules2
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      */
-    private function retestTrials(WriterState $w, array $group, bool $first): void
+    public function retestTrials(WriterState $w, array $group, bool $first): void
     {
         $log = $this->retestLog($w);
         if ($log === null) {
             return;
         }
         $w->trialsRetested = true;
-        $saved = self::save($w);
+        $saved = $w->roundState()->save();
         $base = $w->escapes;
         $log = array_values(array_filter(
             $log,
@@ -298,8 +178,8 @@ trait RoundRules2
             return;
         }
         $found = -1;
-        foreach (self::subsetOrder($w, count($log)) as $subset) {
-            if ($w->shared->chars > $w->shared->limit || $w->shared->rewritten > $w->shared->limit) {
+        foreach ($w->roundState()->subsetOrder(count($log)) as $subset) {
+            if ($w->exhausted()) {
                 break;
             }
             $escapes = $base;
@@ -308,17 +188,17 @@ trait RoundRules2
                     self::insert($escapes, $entry);
                 }
             }
-            $parsed = self::groupTree($w, $group, $first, $escapes);
-            if ($w->shared->chars > $w->shared->limit || $w->shared->rewritten > $w->shared->limit) {
+            $parsed = $w->groupTree($group, $first, $escapes);
+            if ($w->exhausted()) {
                 break;
             }
-            if (self::groupEqual($w, $group, $parsed->children())) {
+            if ($w->roundState()->groupEqual($group, $parsed->children())) {
                 $found = $subset;
 
                 break;
             }
         }
-        self::restore($w, $saved);
+        $w->roundState()->restore($saved);
         if ($found < 0) {
             return;
         }
@@ -329,21 +209,7 @@ trait RoundRules2
         }
     }
 
-    /**
-     * @return list<int>
-     */
-    private static function subsetOrder(WriterState $w, int $length): array
-    {
-        if (!isset($w->subsetOrders[$length])) {
-            $order = range(0, (1 << $length) - 1);
-            usort($order, static fn (int $a, int $b): int => (self::bitCount($a) <=> self::bitCount($b)) ?: $a <=> $b);
-            $w->subsetOrders[$length] = $order;
-        }
-
-        return $w->subsetOrders[$length];
-    }
-
-    private static function bitCount(int $value): int
+    public static function bitCount(int $value): int
     {
         $count = 0;
         for ($rest = $value; $rest !== 0; $rest &= $rest - 1) {
@@ -356,7 +222,7 @@ trait RoundRules2
     /**
      * C2-W-088: backtick trials that the test kept stopped a code span of the parse, which reports the backtick kind.
      */
-    private function keepCodeTrial(): void
+    public function keepCodeTrial(): void
     {
         if ($this->c->trials === []) {
             return;
@@ -375,7 +241,7 @@ trait RoundRules2
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      */
-    private function escapeReportedKinds(WriterState $w, array $group): void
+    public function escapeReportedKinds(WriterState $w, array $group): void
     {
         $check = $this->c;
         // The comparison can reach a missing tree node before it reaches a construct in that node's text: where the
@@ -453,24 +319,24 @@ trait RoundRules2
                 $w->escaped = [];
                 $w->attempts = [];
                 foreach ($this->c->forms as $form) {
-                    self::setForm($w, $form);
+                    $w->roundState()->setForm($form);
                 }
 
                 return true;
             }
         }
         foreach ($this->c->retracted as $escape) {
-            self::removeEscape($w, $escape);
+            $w->roundState()->removeEscape($escape);
         }
-        self::addEscapes($w, $this->c->escapes);
+        $w->roundState()->addEscapes($this->c->escapes);
         foreach ($this->c->forms as $node) {
-            self::setForm($w, $node);
+            $w->roundState()->setForm($node);
         }
         if ($this->c->changes() > 0) {
             return true;
         }
         foreach ($this->c->losses as [$node]) {
-            self::refuseLeafLines($w, $node, 0);
+            $w->roundState()->refuseLeafLines($node, 0);
         }
         foreach ($this->c->losses as [$node, $field]) {
             $w->lose($node, $field);
@@ -480,66 +346,9 @@ trait RoundRules2
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $added
-     */
-    public static function addEscapes(WriterState $w, array $added): void
-    {
-        foreach ($added as $escape) {
-            $id = spl_object_id($escape->node);
-            $w->escapes[$id][] = $escape->at;
-            $w->escaped[$id] = $escape->node;
-        }
-        foreach ($added as $escape) {
-            $id = spl_object_id($escape->node);
-            sort($w->escapes[$id]);
-        }
-    }
-
-    private static function removeEscape(WriterState $w, Escape $escape): void
-    {
-        $id = spl_object_id($escape->node);
-        $place = array_search($escape->at, $w->escapes[$id] ?? [], true);
-        if ($place !== false) {
-            array_splice($w->escapes[$id], $place, 1);
-        }
-    }
-
-    /**
-     * A form a comparison asked for: the node keeps it whatever stands before it.
-     */
-    private static function setForm(WriterState $w, Node $node): void
-    {
-        $id = spl_object_id($node);
-        unset($w->glued[$id]);
-        $w->forms[$id] = ($w->forms[$id] ?? 0) + 1;
-        $w->shared->held[] = $node;
-    }
-
-    /**
-     * C2-W-016: a lost inline node holds a leaf whose later line would open a block; that leaf is refused.
-     */
-    private static function refuseLeafLines(WriterState $w, Node $node, int $depth): void
-    {
-        if ($depth > self::MAX_LEAF_DEPTH || $node->kind === NodeType::Paragraph || $node->kind === NodeType::ListItem) {
-            return;
-        }
-        if (in_array($node->type, self::LINE_LEAVES, true)) {
-            if (self::hasOpenerLine($node->value ?? '')) {
-                $w->lose($node, 'value');
-            }
-
-            return;
-        }
-        foreach ($node->children() as $child) {
-            self::refuseLeafLines($w, $child, $depth + 1);
-        }
-    }
-
-    /**
      * Whether a line of `value` after the first starts as a block opener can: with a mark, or a number before `.` or `)`.
      */
-    private static function hasOpenerLine(string $value): bool
+    public static function hasOpenerLine(string $value): bool
     {
         $length = strlen($value);
         for ($at = strpos($value, "\n"); $at !== false; $at = strpos($value, "\n", $at + 1)) {
@@ -557,36 +366,5 @@ trait RoundRules2
         }
 
         return false;
-    }
-
-    /**
-     * C2-W-002: whether the written group reads back as its blocks.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param bool $first
-     */
-    private static function readsBack(WriterState $w, array $group, bool $first): bool
-    {
-        return self::groupEqual($w, $group, Compare::parseChunk($w, self::source($w, $first))->children());
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $parsed
-     */
-    private static function groupEqual(WriterState $w, array $group, array $parsed): bool
-    {
-        if (count($parsed) !== count($group)) {
-            return false;
-        }
-        foreach ($parsed as $at => $node) {
-            if (!Compare::writerEqual($w, $group[$at], $node)) {
-                return false;
-            }
-        }
-
-        return true;
     }
 }
