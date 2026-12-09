@@ -192,16 +192,14 @@ final class ReadonlyRenderView
         if ($max !== null && strlen($source) > $max) {
             throw new CarveInputError($opts->profile, $max);
         }
-        // The claims run on the source as the render's claim pass runs them, with the render's quotes (C2-X-032). The
-        // view comes before the document transforms (C2-X-053), so a registered one does not run.
+        // The claims run on the source as the render's claim pass runs them, with the render's quotes (C2-X-032).
         $parse = new TypedParse(
             $opts,
             claimQuotes: $opts->smartTypography ? $opts->quotes : null,
             claimPositions: true,
             slotCopies: SlotCopies::View,
-            transformsRun: true,
         );
-        if (!$parse->takes($source) && !$parse->takesClaimed($source)) {
+        if (!$parse->takes($source) && !$parse->takesClaimed()) {
             return null;
         }
         try {

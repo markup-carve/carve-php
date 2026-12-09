@@ -35,7 +35,7 @@ final class ReadbackParse
     {
         $parse = $this->typed();
         $replay = null;
-        if ($parse->takes($source) || $parse->takesClaimed($source)) {
+        if ($parse->takes($source) || $parse->takesClaimed()) {
             try {
                 return $parse->parse($source, $positions, scope: $scope)->tree;
             } catch (TypedClaimFallback $fallback) {
@@ -60,7 +60,7 @@ final class ReadbackParse
     {
         $parse = $this->typed();
         $replay = null;
-        if ($parse->takesLayout($source) || $parse->takesClaimed($source)) {
+        if ($parse->takesLayout($source) || $parse->takesClaimed()) {
             try {
                 return $parse->withLayout($source);
             } catch (TypedClaimFallback $fallback) {

@@ -24,6 +24,9 @@ use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Extension\ClaimReplay;
+use MarkupCarve\Carve\Extension\SlotCopies;
+use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Generated\Option\Platform;
 use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
@@ -137,8 +140,8 @@ final class Linter
     }
 
     /**
-     * The typed parse with positions and the source-layout record; options the typed parse does not take (extensions)
-     * go through the engine parse, as `Carve::parseWithLayout()` does.
+     * The typed parse with positions and the source-layout record; a source the typed parse does not take goes through
+     * the engine parse, as in `Carve::parseWithLayout()`.
      *
      * @param string $source
      * @param array<string, mixed> $options
@@ -146,11 +149,25 @@ final class Linter
     private static function parse(string $source, array $options): LayoutResult
     {
         $parseOptions = array_intersect_key($options, ['extensions' => true, 'headingIds' => true]);
-        $parse = new TypedParse(Options::from($parseOptions, ['parse', 'resolve']));
-        if ($parse->takes()) {
-            return $parse->withLayout($source);
+        $parse = new TypedParse(
+            Options::from($parseOptions, ['parse', 'resolve']),
+            claimPositions: true,
+            slotCopies: SlotCopies::Unresolved,
+        );
+        $replay = null;
+        if ($parse->takesLayout($source) || $parse->takesClaimed()) {
+            try {
+                return $parse->withLayout($source);
+            } catch (TypedClaimFallback $fallback) {
+                $replay = $fallback->replay;
+            }
         }
-        $parsed = Engine::parseWithLayout($source, $parseOptions);
+        ClaimReplay::$pending = $replay;
+        try {
+            $parsed = Engine::parseWithLayout($source, $parseOptions);
+        } finally {
+            ClaimReplay::$pending = null;
+        }
         $typed = TypedSources::typed($parsed->tree, $source);
         $plusEvents = new PlusEventStore();
         $plusEvents->remember($typed, $plusEvents->of($parsed->tree));

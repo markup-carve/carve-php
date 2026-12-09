@@ -133,7 +133,7 @@ final class ReadonlyTransforms
     private function parsedAndRendered(string $source, array $all, ClaimLog $claims): ?RenderResult
     {
         $html = new ReadonlyHtml();
-        $parse = $html->sourceParse($this->opts, $source, true, $claims);
+        $parse = $html->sourceParse($this->opts, $source, $claims);
         if ($parse === null) {
             return null;
         }

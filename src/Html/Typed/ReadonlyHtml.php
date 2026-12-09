@@ -89,7 +89,8 @@ final class ReadonlyHtml
         $opts = $this->options($options, $host);
 
         return $this->resolvedAlike($opts, $origin, $input)
-            ? (new TypedHtmlRenderer($opts))->render($input, $origin->includes, $lossless, snippets: $origin->snippets) : null;
+            ? (new TypedHtmlRenderer($opts))->render($input, $origin->includes, $lossless, $origin->ownLines, $origin->snippets)
+            : null;
     }
 
     /**
@@ -155,7 +156,7 @@ final class ReadonlyHtml
                 : $this->unparsed($input, $opts, $diagnostics, $entries, $suppressed, $transformsRun, $origin->source);
         }
         $renderer = new TypedHtmlRenderer($opts, $transformsRun);
-        $out = $renderer->renderLogged($input, $origin->includes, $diagnostics, snippets: $origin->snippets);
+        $out = $renderer->renderLogged($input, $origin->includes, $diagnostics, $origin->ownLines, $origin->snippets);
         if ($out === null && !$origin->includes) {
             [$input, $out] = $this->fromCopies($input, $opts, $origin->source === null, $diagnostics, $transformsRun) ?? [$input, null];
         }
@@ -388,15 +389,13 @@ final class ReadonlyHtml
      *
      * @param \MarkupCarve\Carve\Options $opts
      * @param string $source
-     * @param bool $transformsRun The caller runs the document transforms.
      * @param \MarkupCarve\Carve\Extension\ClaimLog|null $claimLog Receives the claim calls of a parse that completes.
      */
-    public function sourceParse(Options $opts, string $source, bool $transformsRun = false, ?ClaimLog $claimLog = null): ?TypedParse
+    public function sourceParse(Options $opts, string $source, ?ClaimLog $claimLog = null): ?TypedParse
     {
         // A claim of the render writes plain text with the render's quotes, as the engine's claim pass does.
         $parse = new TypedParse(
             $opts,
-            $transformsRun,
             claimQuotes: $opts->smartTypography ? $opts->quotes : null,
             claimPositions: true,
             // C2-X-032: a host renderer sees the view the engine resolves at render, which the typed parse resolved
@@ -407,7 +406,7 @@ final class ReadonlyHtml
         // A social resolver takes the engine path at its node, which would run the claim transforms again.
         $resolves = $opts->resolveMention !== null || $opts->resolveTag !== null;
 
-        return $resolves && $opts->extensions !== [] || !$parse->takes($source) && !$parse->takesClaimed($source) ? null : $parse;
+        return $resolves && $opts->extensions !== [] || !$parse->takes($source) && !$parse->takesClaimed() ? null : $parse;
     }
 
     /**

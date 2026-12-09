@@ -37,4 +37,19 @@ final class OwnLines
     {
         return $block === null ? null : ($this->lines[$block] ?? $block);
     }
+
+    /**
+     * The own start offset of each recorded block, by its start and end offsets.
+     *
+     * @return array<string, int>
+     */
+    public function starts(): array
+    {
+        $starts = [];
+        foreach ($this->lines as $block => $own) {
+            $starts[$block->startOffset . ':' . $block->endOffset] = $own->startOffset;
+        }
+
+        return $starts;
+    }
 }
