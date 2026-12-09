@@ -64,6 +64,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Html\UrlPolicy;
+use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
 use WeakMap;
 
@@ -194,8 +195,11 @@ final class TypedProfile
         $this->degraded = [];
         $this->writes = [];
         // Notes are numbered over the whole tree, degraded blocks included: a profile that admits some parts of them
-        // is the engine's.
-        if ($this->notes === null || ($this->maxLength !== null && ($doc->srcByteLength ?? 0) > $this->maxLength)) {
+        // is the engine's. Only a render with its source refuses a source past the profile's limit; a tree has none.
+        if (
+            $this->notes === null || ($this->maxLength !== null && ($doc->srcByteLength ?? 0) > $this->maxLength
+            && TypedSources::origin($doc) !== null)
+        ) {
             return false;
         }
         $stack = [];
@@ -205,8 +209,8 @@ final class TypedProfile
         while ($stack !== []) {
             [$node, $level, $inDegraded, $parent] = array_pop($stack);
             // C2-N-090: a definition writes nothing at its place; a use writes its copy, judged where it is written. A
-            // degraded block writes a use as text, without the findings of the engine's expansion pass.
-            if ($node instanceof SnippetUse && ($inDegraded || $this->verdict($node, $level, $strict) === null)) {
+            // degraded block writes the text of the copy (TypedSnippets::text()).
+            if ($node instanceof SnippetUse && !$inDegraded && $this->verdict($node, $level, $strict) === null) {
                 return false;
             }
             if ($node instanceof SnippetDefinition || $node instanceof SnippetUse) {

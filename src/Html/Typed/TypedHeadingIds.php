@@ -120,7 +120,11 @@ final class TypedHeadingIds
                 // C2-N-092: a copy carries no authored id, and the render resolves no id in a definition.
                 continue;
             }
-            [$attrs, $children] = $this->childrenOf($node);
+            try {
+                [$attrs, $children] = $this->childrenOf($node);
+            } catch (UnsupportedNode $refused) {
+                [$attrs, $children] = $this->unclaimedChildren($node, $refused);
+            }
             if ($node instanceof Heading) {
                 $this->headings[] = $node;
             } elseif ($node instanceof Xref || $node instanceof Footnote) {
