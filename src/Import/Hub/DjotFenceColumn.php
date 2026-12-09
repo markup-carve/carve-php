@@ -60,29 +60,31 @@ final class DjotFenceColumn
     /**
      * carve-php#6982: an unclosed fence runs to the end of its container and keeps the blank lines inside it, which
      * the library's list and footnote readers trim from the body. Appends the blank source lines after the body's last
-     * line that still carry that line's quote markers.
+     * line that still carry that line's quote markers, with their white space past the fence column.
      *
-     * @param \Djot\Node\Block\CodeBlock|\Djot\Node\Block\RawBlock $block An unclosed block read up to `$last`.
+     * @param \Djot\Node\Block\CodeBlock|\Djot\Node\Block\RawBlock $block An unclosed block read from `$start` to `$last`.
      * @param array<string> $lines
+     * @param int $start
      * @param int $last
      * @param \Closure(int): int $source
      */
-    public function keepOwnedBlankLines(CodeBlock|RawBlock $block, array $lines, int $last, Closure $source): void
+    public function keepOwnedBlankLines(CodeBlock|RawBlock $block, array $lines, int $start, int $last, Closure $source): void
     {
         $at = $source($last);
         $prefix = $this->prefixWidth($lines, $last, $source);
-        if ($last !== count($lines) - 1 || $at < 0 || $prefix === null) {
+        $opener = $this->prefixWidth($lines, $start, $source);
+        if ($last !== count($lines) - 1 || $at < 0 || $prefix === null || $opener === null) {
             return;
         }
+        $column = $opener + strspn($lines[$start], ' ');
         $quotes = substr_count(substr($this->sourceLines[$at], 0, $prefix), '>');
         $blank = '/\A[ \t]*+(?:>[ \t]*+){' . $quotes . '}\z/';
-        $count = 0;
-        while (preg_match($blank, $this->sourceLines[$at + 1 + $count] ?? 'x') === 1) {
-            $count++;
+        $tail = '';
+        while (preg_match($blank, $this->sourceLines[++$at] ?? 'x') === 1) {
+            $spaces = (string)substr($this->sourceLines[$at], $column);
+            $tail .= (strspn($spaces, " \t") === strlen($spaces) ? $spaces : '') . "\n";
         }
-        if ($count > 0) {
-            $block->setContent($block->getContent() . str_repeat("\n", $count));
-        }
+        $block->setContent($block->getContent() . $tail);
     }
 
     /**
