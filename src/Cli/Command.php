@@ -1894,10 +1894,32 @@ HELP;
                 continue;
             }
             $where = $name . ($range !== null ? ':' . $line . ':' . $column : '') . ': ';
-            fwrite($out, $where . $finding->severity->value . ' ' . $finding->code . ' ' . $finding->message . "\n");
+            $suffix = $finding->includedBy === null ? ''
+                : self::includedFrom(self::reportIncludeSites($finding->includedBy, $display, $root, $sources, $positions), $display);
+            fwrite($out, $where . $finding->severity->value . ' ' . $finding->code . ' ' . $finding->message . $suffix . "
+");
         }
 
         return $json ? ['file' => $display, 'diagnostics' => $rows, 'suppressed' => 0] : null;
+    }
+
+    /**
+     * C2-T-019: ` (included from FILE:LINE:COLUMN > ...)`, the include sites from the top-level document inward.
+     *
+     * @param array<array{file?: string, range?: array{startOffset: int, endOffset: int}, line?: int, column?: int}> $sites
+     * @param string $display
+     *
+     * @return string
+     */
+    private static function includedFrom(array $sites, string $display): string
+    {
+        $parts = array_map(
+            static fn (array $site): string => ($site['file'] ?? $display)
+                . (isset($site['line'], $site['column']) ? ':' . $site['line'] . ':' . $site['column'] : ''),
+            $sites,
+        );
+
+        return $parts === [] ? '' : ' (included from ' . implode(' > ', $parts) . ')';
     }
 
     /**
@@ -1927,7 +1949,7 @@ HELP;
      * @param array<string> $sources
      * @param array<array{offset: int, line: int, column: int}> $positions
      *
-     * @return list<array<string, mixed>>
+     * @return array<array{file?: string, range?: array{startOffset: int, endOffset: int}, line?: int, column?: int}>
      */
     private static function reportIncludeSites(array $sites, string $display, ?string $root, array &$sources, array &$positions): array
     {

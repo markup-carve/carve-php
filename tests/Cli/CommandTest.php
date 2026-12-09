@@ -66,7 +66,10 @@ final class CommandTest extends TestCase
         $this->assertSame(1, $status);
         $this->assertStringContainsString($this->dir . '/main.crv:3:1: warning heading-level-skip This heading skips', $out);
         // C2-N-087: a finding of an included file is placed in that file.
-        $this->assertStringContainsString("child.crv:3:1: warning empty-link-destination This link has an empty destination.\n", $out);
+        $this->assertStringContainsString(
+            "child.crv:3:1: warning empty-link-destination This link has an empty destination. (included from {$this->dir}/main.crv:5:1)\n",
+            $out,
+        );
         $this->assertSame([0, '', ''], self::call(['lint', $this->dir . '/clean.crv']));
     }
 
@@ -100,6 +103,37 @@ final class CommandTest extends TestCase
         $this->assertSame('child.crv', $child['file']);
         $this->assertSame([3, 1], [$child['line'], $child['column']]);
         $this->assertSame([['range' => ['startOffset' => 12, 'endOffset' => 27], 'line' => 5, 'column' => 1]], $child['includedBy']);
+    }
+
+    /**
+     * C2-T-019 (CC-3499): a line of an included file ends with its include sites, outermost first.
+     */
+    public function testC2T019LintLineEndsWithIncludeSites(): void
+    {
+        mkdir($this->dir . '/parts');
+        file_put_contents($this->dir . '/top.crv', "Top.\n\n{{ parts/b.crv }}\n");
+        file_put_contents($this->dir . '/parts/b.crv', "See [x][missing].\n\n{{ c.crv }}\n");
+        file_put_contents($this->dir . '/parts/c.crv', "Go [y](#nope).\n");
+        try {
+            [$status, $out] = self::call(['lint', $this->dir . '/top.crv']);
+        } finally {
+            unlink($this->dir . '/parts/c.crv');
+            unlink($this->dir . '/parts/b.crv');
+            rmdir($this->dir . '/parts');
+            unlink($this->dir . '/top.crv');
+        }
+        $this->assertSame(1, $status);
+        $suffixes = array_map(
+            static fn (string $line): string => preg_match('/^(\S+?):\d+:\d+: .* \(included from (.+)\)$/', $line, $m)
+                ? $m[1] . ' < ' . $m[2]
+                : $line,
+            explode("\n", rtrim($out, "\n")),
+        );
+        sort($suffixes);
+        $this->assertSame([
+            'parts/b.crv < ' . $this->dir . '/top.crv:3:1',
+            'parts/c.crv < ' . $this->dir . '/top.crv:3:1 > parts/b.crv:3:1',
+        ], $suffixes);
     }
 
     public function testDiagnosticsAndErrors(): void
