@@ -17,7 +17,7 @@ final class DiffRendererTest extends TestCase
     public static function stagedCases(): array
     {
         $out = [];
-        foreach (['diff-render-6274.json', 'diff-render-7046.json', 'diff-render-7953.json'] as $file) {
+        foreach (['diff-render-6274.json', 'diff-render-7046.json', 'diff-render-7953.json', 'diff-render-7966.json'] as $file) {
             $source = file_get_contents(__DIR__ . '/' . $file);
             self::assertIsString($source);
             foreach (json_decode($source, true, 512, JSON_THROW_ON_ERROR)['cases'] as $case) {
