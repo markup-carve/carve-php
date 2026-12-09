@@ -154,6 +154,8 @@ final class DjotBlockParser extends BlockParser
 
     private DjotSublistLines $sublistLines;
 
+    private DjotListTip $listTip;
+
     public function __construct()
     {
         parent::__construct();
@@ -165,6 +167,7 @@ final class DjotBlockParser extends BlockParser
         $this->listParser = $this->djotLists = new DjotListParser($this->opensBlock);
         $this->attributeLines = new DjotAttributeLines($this->djotLists, $this->opensBlock);
         $this->sublistLines = new DjotSublistLines($this->djotLists, $this->fencedBlockParser, $this->opensBlock);
+        $this->listTip = new DjotListTip($this->djotLists, $this->fencedBlockParser);
         $this->labels = new WeakMap();
         $this->ownClasses = new WeakMap();
         $this->notes = new WeakMap();
@@ -762,7 +765,7 @@ final class DjotBlockParser extends BlockParser
                 continue;
             }
             $indent = IndentationHelper::getLeadingSpaces($lines[$i]);
-            $item = $this->listParser->parseListItemMarker(ltrim($lines[$i], " \t"));
+            $item = $this->nestedMarker(ltrim($lines[$i], " \t"));
             $base = $this->siblingBase($base, $indent, $item, $marker);
             $nextItem = $indent === $base && $item !== null && $this->listParser->itemMatchesList($marker, $item);
             $inner = $nextItem ? $this->nestedMarker($item['content']) : null;
@@ -916,6 +919,8 @@ final class DjotBlockParser extends BlockParser
         $base = IndentationHelper::getLeadingSpaces($lines[$start]);
         $sublist = $this->sublistLines;
         $active = $this->startListItem($lines, $start, $base, $marker, $rewrites);
+        $this->listTip->reset();
+        $read = $start;
         // djot.js columns: a tab counts as one, unlike in the library.
         $first = strspn($lines[$start], " \t");
         $low = $first;
@@ -948,7 +953,7 @@ final class DjotBlockParser extends BlockParser
             if ($item !== null ? !$this->listParser->itemMatchesList($marker, $item) : $blank || ($this->opensBlock)($text)) {
                 return $column > $low && $column <= $first ? $i : null;
             }
-            if ($item === null && $active && $sublist->leavesNoParagraph()) {
+            if ($item === null && (($active && $sublist->leavesNoParagraph()) || !$this->listStaysOpen($lines, $read, $i))) {
                 return $i;
             }
             if ($item !== null) {
@@ -959,6 +964,24 @@ final class DjotBlockParser extends BlockParser
         }
 
         return null;
+    }
+
+    /**
+     * Whether djot.js keeps the list open at line `$to`, reading the lines from `$next` on. Only an unindented line the
+     * library would take as lazy text asks, so most lists are never read.
+     *
+     * @param array<string> $lines
+     * @param int $next
+     * @param int $to
+     */
+    private function listStaysOpen(array $lines, int &$next, int $to): bool
+    {
+        $open = true;
+        while ($next <= $to) {
+            $open = $this->listTip->read($lines[$next++]);
+        }
+
+        return $open;
     }
 
     /**
