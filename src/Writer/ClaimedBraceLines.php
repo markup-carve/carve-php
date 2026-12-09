@@ -71,9 +71,12 @@ final class ClaimedBraceLines
      */
     private function paragraph(array $children, string $path): void
     {
-        $lines = self::lines($children);
         $start = $this->ranges[$path . '/children/0'][0] ?? null;
-        if ($lines === [] || $lines[0][1] || $start === null || !isset($this->attached[$start])) {
+        if ($start === null || !isset($this->attached[$start])) {
+            return;
+        }
+        $lines = self::lines($children);
+        if ($lines === [] || $lines[0][1]) {
             return;
         }
         foreach ($lines as [, $plain]) {
