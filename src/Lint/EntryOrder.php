@@ -21,12 +21,12 @@ final class EntryOrder
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public static function sort(array $entries): array
+    public function sort(array $entries): array
     {
         $entries = array_values($entries);
-        $keys = array_map(self::starts(...), $entries);
+        $keys = array_map($this->starts(...), $entries);
         $order = array_keys($entries);
-        usort($order, static fn (int $a, int $b): int => self::compare($entries[$a], $keys[$a], $entries[$b], $keys[$b])
+        usort($order, fn (int $a, int $b): int => $this->compare($entries[$a], $keys[$a], $entries[$b], $keys[$b])
             ?: $a <=> $b);
 
         return array_map(static fn (int $index): Diagnostic => $entries[$index], $order);
@@ -40,7 +40,7 @@ final class EntryOrder
      *
      * @return array<int>
      */
-    private static function starts(Diagnostic $entry): array
+    private function starts(Diagnostic $entry): array
     {
         $starts = array_map(
             static fn (IncludeSite $site): int => $site->range->startOffset ?? PHP_INT_MAX,
@@ -62,7 +62,7 @@ final class EntryOrder
      *
      * @return int
      */
-    private static function compare(Diagnostic $a, array $aStarts, Diagnostic $b, array $bStarts): int
+    private function compare(Diagnostic $a, array $aStarts, Diagnostic $b, array $bStarts): int
     {
         $shared = min(count($aStarts), count($bStarts));
         for ($i = 0; $i < $shared; $i++) {
