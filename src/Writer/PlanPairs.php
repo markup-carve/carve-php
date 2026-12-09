@@ -11,9 +11,6 @@ use MarkupCarve\Carve\Inline\Chars;
  * Delimiter pairing of one planned leaf.
  *
  * @phpstan-type Token \MarkupCarve\Carve\Writer\PlanToken
- * @phpstan-type Entry array{token: int, cls: int, below: int, slash: int, star: int}
- * @phpstan-type Stack array{tokens: \MarkupCarve\Carve\Writer\PlanTokens, entries: array<int, Entry>, top: array<int, int>, floor: int,
- *   lastSlash: int, lastStar: int, live: int, demoted: bool, fullAt: int, peak: int}
  *
  * @internal
  */
@@ -22,27 +19,27 @@ final class PlanPairs
     /**
      * @var string
      */
-    private const MARKS = '*+,-/=^_~';
+    public const MARKS = '*+,-/=^_~';
 
     /**
      * @var int
      */
-    private const DELIMITER = 0;
+    public const DELIMITER = 0;
 
     /**
      * @var int
      */
-    private const BRACED_OPEN = 1;
+    public const BRACED_OPEN = 1;
 
     /**
      * @var int
      */
-    private const BRACED_CLOSE = 2;
+    public const BRACED_CLOSE = 2;
 
     /**
      * @var int
      */
-    private const ENTER = 3;
+    public const ENTER = 3;
 
     /**
      * @var int
@@ -52,37 +49,37 @@ final class PlanPairs
     /**
      * @var int
      */
-    private const CAN_OPEN = 1;
+    public const CAN_OPEN = 1;
 
     /**
      * @var int
      */
-    private const CAN_CLOSE = 2;
+    public const CAN_CLOSE = 2;
 
     /**
      * @var int
      */
-    private const BETWEEN_WORDS = 4;
+    public const BETWEEN_WORDS = 4;
 
     /**
      * @var int
      */
-    private const BARE_CLASS = 9;
+    public const BARE_CLASS = 9;
 
     /**
      * @var int
      */
-    private const BARRIER = 11;
+    public const BARRIER = 11;
 
     /**
      * @var int
      */
-    private const DEAD = 12;
+    public const DEAD = 12;
 
     /**
      * @var int
      */
-    private const DEPTH_CAP = 200;
+    public const DEPTH_CAP = 200;
 
     /**
      * @var string
@@ -107,9 +104,25 @@ final class PlanPairs
         NodeType::Superscript, NodeType::Subscript, NodeType::Insert, NodeType::Delete,
     ];
 
-    private static function code(PlanLeaf $leaf, int $at): int
+    /**
+     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
+     * @param array<int, int> $escaped
+     */
+    public function __construct(private readonly PlanLeaf $leaf, private array $escaped)
     {
-        return $leaf->codes[$at] ?? -1;
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    public function escaped(): array
+    {
+        return $this->escaped;
+    }
+
+    private function code(int $at): int
+    {
+        return $this->leaf->codes[$at] ?? -1;
     }
 
     private static function markIndex(int $code): int
@@ -122,13 +135,13 @@ final class PlanPairs
         return $index === false ? -1 : $index;
     }
 
-    private static function ownerOf(PlanLeaf $leaf, int $start, int $end): ?string
+    private function ownerOf(int $start, int $end): ?string
     {
-        $kind = $leaf->kinds[$start];
-        $owner = $kind === PlanLeaf::OPEN || $kind === PlanLeaf::CLOSE ? $leaf->owners[$start] : null;
+        $kind = $this->leaf->kinds[$start];
+        $owner = $kind === PlanLeaf::OPEN || $kind === PlanLeaf::CLOSE ? $this->leaf->owners[$start] : null;
         for ($at = $start + 1; $at < $end; $at++) {
-            $other = in_array($leaf->kinds[$at], [PlanLeaf::OPEN, PlanLeaf::CLOSE], true) ? $leaf->owners[$at] : null;
-            if ($other !== $owner || ($owner !== null && $leaf->kinds[$at] !== $kind)) {
+            $other = in_array($this->leaf->kinds[$at], [PlanLeaf::OPEN, PlanLeaf::CLOSE], true) ? $this->leaf->owners[$at] : null;
+            if ($other !== $owner || ($owner !== null && $this->leaf->kinds[$at] !== $kind)) {
                 return self::MIXED;
             }
         }
@@ -136,23 +149,23 @@ final class PlanPairs
         return $owner;
     }
 
-    private static function bracedComment(PlanLeaf $leaf, int $at): bool
+    private function bracedComment(int $at): bool
     {
-        return ($leaf->kinds[$at] ?? null) === PlanLeaf::ATOM && $leaf->commentIs($at, PlanLeaf::BRACED_COMMENT);
+        return ($this->leaf->kinds[$at] ?? null) === PlanLeaf::ATOM && $this->leaf->commentIs($at, PlanLeaf::BRACED_COMMENT);
     }
 
-    private static function codeBefore(PlanLeaf $leaf, int $at): int
+    private function codeBefore(int $at): int
     {
         $pos = $at - 1;
-        while ($pos >= 0 && self::bracedComment($leaf, $pos)) {
+        while ($pos >= 0 && $this->bracedComment($pos)) {
             $pos--;
         }
         if ($pos < 0) {
             return -1;
         }
-        $code = $leaf->codes[$pos];
+        $code = $this->leaf->codes[$pos];
         if ($code >= 0xDC00 && $code < 0xE000 && $pos > 0) {
-            $high = $leaf->codes[$pos - 1];
+            $high = $this->leaf->codes[$pos - 1];
 
             return ($high - 0xD800) * 0x400 + $code - 0xDC00 + 0x10000;
         }
@@ -160,22 +173,22 @@ final class PlanPairs
         return $code;
     }
 
-    private static function codeAfter(PlanLeaf $leaf, int $at): int
+    private function codeAfter(int $at): int
     {
         $pos = $at;
-        $count = count($leaf->codes);
-        while ($pos < $count && self::bracedComment($leaf, $pos)) {
+        $count = count($this->leaf->codes);
+        while ($pos < $count && $this->bracedComment($pos)) {
             $pos++;
         }
         if ($pos >= $count) {
             return -1;
         }
-        $code = $leaf->codes[$pos];
-        if ($code === 92 && self::code($leaf, $pos + 1) === 32 && $leaf->kinds[$pos] === PlanLeaf::ATOM) {
+        $code = $this->leaf->codes[$pos];
+        if ($code === 92 && $this->code($pos + 1) === 32 && $this->leaf->kinds[$pos] === PlanLeaf::ATOM) {
             return 0xA0;
         }
         if ($code >= 0xD800 && $code < 0xDC00 && $pos + 1 < $count) {
-            $low = $leaf->codes[$pos + 1];
+            $low = $this->leaf->codes[$pos + 1];
 
             return ($code - 0xD800) * 0x400 + $low - 0xDC00 + 0x10000;
         }
@@ -183,10 +196,10 @@ final class PlanPairs
         return $code;
     }
 
-    public static function flanking(PlanLeaf $leaf, int $at): int
+    public function flanking(int $at): int
     {
-        $before = self::codeBefore($leaf, $at);
-        $after = self::codeAfter($leaf, $at + 1);
+        $before = $this->codeBefore($at);
+        $after = $this->codeAfter($at + 1);
         $wordBefore = Chars::isWord($before);
         $wordAfter = Chars::isWord($after);
         $flags = $wordBefore && $wordAfter ? self::BETWEEN_WORDS : 0;
@@ -216,22 +229,20 @@ final class PlanPairs
     /**
      * @param \MarkupCarve\Carve\Writer\PlanTokens $tokens
      * @param int $at
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-     * @param array<int, int> $escaped
      */
-    private static function bareMark(PlanTokens $tokens, PlanLeaf $leaf, int $at, array $escaped): int
+    private function bareMark(PlanTokens $tokens, int $at): int
     {
-        $codes = $leaf->codes;
+        $codes = $this->leaf->codes;
         $code = $codes[$at];
         $last = $at;
         $count = count($codes);
         while (
-            $last + 1 < $count && $codes[$last + 1] === $code && ($escaped[$last + 1] ?? 0) === 0
-            && $leaf->kinds[$last + 1] !== PlanLeaf::ATOM
+            $last + 1 < $count && $codes[$last + 1] === $code && ($this->escaped[$last + 1] ?? 0) === 0
+            && $this->leaf->kinds[$last + 1] !== PlanLeaf::ATOM
         ) {
             $last++;
         }
-        $closer = $last + 1 < $count && $codes[$last + 1] === 125 && $leaf->kinds[$last + 1] !== PlanLeaf::ATOM;
+        $closer = $last + 1 < $count && $codes[$last + 1] === 125 && $this->leaf->kinds[$last + 1] !== PlanLeaf::ATOM;
         $mark = self::markIndex($code);
         if ($last > $at) {
             if ($closer) {
@@ -240,10 +251,10 @@ final class PlanPairs
 
             return $closer ? $last + 2 : $last + 1;
         }
-        if (Chars::isGlue(self::codeAfter($leaf, $at + 1))) {
+        if (Chars::isGlue($this->codeAfter($at + 1))) {
             return $at + 1;
         }
-        $flags = self::flanking($leaf, $at);
+        $flags = $this->flanking($at);
         if ($closer) {
             self::addToken($tokens, self::BRACED_CLOSE, $at, $at + 2, $mark, $flags);
         } elseif ($flags !== 0) {
@@ -254,25 +265,22 @@ final class PlanPairs
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-     * @param array<int, int> $escaped
      * @param int $at
      */
-    private static function plain(PlanLeaf $leaf, array $escaped, int $at): bool
+    private function plain(int $at): bool
     {
-        return $at < count($leaf->codes) && ($escaped[$at] ?? 0) === 0
-            && $leaf->kinds[$at] !== PlanLeaf::ATOM && $leaf->kinds[$at] !== PlanLeaf::ESCAPE;
+        return $at < count($this->leaf->codes) && ($this->escaped[$at] ?? 0) === 0
+            && $this->leaf->kinds[$at] !== PlanLeaf::ATOM && $this->leaf->kinds[$at] !== PlanLeaf::ESCAPE;
     }
 
     /**
      * @param \MarkupCarve\Carve\Writer\PlanTokens $tokens
      * @param int $at
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
      */
-    private static function bracketToken(PlanTokens $tokens, PlanLeaf $leaf, int $at): bool
+    private function bracketToken(PlanTokens $tokens, int $at): bool
     {
-        $kind = $leaf->kinds[$at];
-        $code = $leaf->codes[$at];
+        $kind = $this->leaf->kinds[$at];
+        $code = $this->leaf->codes[$at];
         if ($kind === PlanLeaf::OPEN && $code === 91) {
             self::addToken($tokens, self::ENTER, $at, $at + 1, -1, 0);
 
@@ -287,10 +295,10 @@ final class PlanPairs
         return false;
     }
 
-    private static function rawCodePoint(PlanLeaf $leaf, int $at): int
+    private function rawCodePoint(int $at): int
     {
-        $code = self::code($leaf, $at);
-        $low = self::code($leaf, $at + 1);
+        $code = $this->code($at);
+        $low = $this->code($at + 1);
 
         return $code >= 0xD800 && $code < 0xDC00 && $low >= 0xDC00 && $low < 0xE000
             ? ($code - 0xD800) * 0x400 + $low - 0xDC00 + 0x10000 : $code;
@@ -299,29 +307,27 @@ final class PlanPairs
     /**
      * @param \MarkupCarve\Carve\Writer\PlanTokens $tokens
      * @param int $at
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-     * @param array<int, int> $escaped
      */
-    private static function scanAt(PlanTokens $tokens, PlanLeaf $leaf, int $at, array $escaped): int
+    private function scanAt(PlanTokens $tokens, int $at): int
     {
-        $codes = $leaf->codes;
+        $codes = $this->leaf->codes;
         $code = $codes[$at];
-        if (self::bracketToken($tokens, $leaf, $at)) {
+        if ($this->bracketToken($tokens, $at)) {
             return $at + 1;
         }
-        if ($code === 123 && self::plain($leaf, $escaped, $at + 1)) {
+        if ($code === 123 && $this->plain($at + 1)) {
             $mark = self::markIndex($codes[$at + 1] ?? 0);
-            if ($mark >= 0 && !Chars::isGlue(self::rawCodePoint($leaf, $at + 2))) {
+            if ($mark >= 0 && !Chars::isGlue($this->rawCodePoint($at + 2))) {
                 self::addToken($tokens, self::BRACED_OPEN, $at, $at + 2, $mark, 0);
 
                 return $at + 2;
             }
         }
         if ($code === 47 || $code === 42) {
-            return self::bareMark($tokens, $leaf, $at, $escaped);
+            return $this->bareMark($tokens, $at);
         }
         $mark = self::markIndex($code);
-        if ($mark >= 0 && self::plain($leaf, $escaped, $at + 1) && ($codes[$at + 1] ?? -1) === 125) {
+        if ($mark >= 0 && $this->plain($at + 1) && ($codes[$at + 1] ?? -1) === 125) {
             self::addToken($tokens, self::BRACED_CLOSE, $at, $at + 2, $mark, 0);
 
             return $at + 2;
@@ -331,22 +337,19 @@ final class PlanPairs
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-     * @param array<int, int> $escaped
-     *
      * @return \MarkupCarve\Carve\Writer\PlanTokens
      */
-    private static function scan(PlanLeaf $leaf, array $escaped): PlanTokens
+    private function scan(): PlanTokens
     {
         $tokens = new PlanTokens();
-        for ($at = 0, $count = count($leaf->codes); $at < $count;) {
-            $kind = $leaf->kinds[$at];
+        for ($at = 0, $count = count($this->leaf->codes); $at < $count;) {
+            $kind = $this->leaf->kinds[$at];
             if ($kind === PlanLeaf::ESCAPE) {
                 $at += 2;
-            } elseif ($kind === PlanLeaf::ATOM || ($escaped[$at] ?? 0) !== 0 || ($leaf->opaque[$at] ?? false)) {
+            } elseif ($kind === PlanLeaf::ATOM || ($this->escaped[$at] ?? 0) !== 0 || ($this->leaf->opaque[$at] ?? false)) {
                 $at++;
             } else {
-                $at = self::scanAt($tokens, $leaf, $at, $escaped);
+                $at = $this->scanAt($tokens, $at);
             }
         }
 
@@ -354,288 +357,19 @@ final class PlanPairs
     }
 
     /**
-     * @phpstan-param Stack $s
-     *
-     * @param array $s
-     * @param int $below
-     * @param int $cls
-     * @param int $token
-     */
-    private static function push(array &$s, int $token, int $cls, int $below): int
-    {
-        $s['entries'][] = [
-            'token' => $token,
-            'cls' => $cls,
-            'below' => $below,
-            'slash' => $s['lastSlash'],
-            'star' => $s['lastStar'],
-        ];
-        $s['live']++;
-        $s['peak'] = max($s['peak'], $s['live']);
-        if ($s['live'] >= self::DEPTH_CAP && $s['fullAt'] < 0) {
-            $s['fullAt'] = $s['tokens'][$token]->start;
-        }
-
-        return count($s['entries']) - 1;
-    }
-
-    /**
-     * @phpstan-param Stack $s
-     *
-     * @param array $s
-     * @param int $at
-     */
-    private static function unlink(array &$s, int $at): void
-    {
-        $entry = $s['entries'][$at];
-        $s['top'][$entry['cls']] = $entry['below'];
-        $s['live']--;
-    }
-
-    /**
-     * @phpstan-param Stack $s
-     *
-     * @param array $s
-     * @param int $at
-     */
-    private static function removeAbove(array &$s, int $at): void
-    {
-        for ($entry = count($s['entries']) - 1; $entry > $at; $entry--) {
-            if ($s['entries'][$entry]['cls'] !== self::DEAD) {
-                self::unlink($s, $entry);
-            }
-        }
-        $last = count($s['entries']) - 1;
-        while ($last > $at) {
-            array_pop($s['entries']);
-            $last--;
-        }
-    }
-
-    /**
-     * @phpstan-param Stack $s
-     *
-     * @param array $s
-     */
-    private static function pop(array &$s): void
-    {
-        array_pop($s['entries']);
-        $last = count($s['entries']) - 1;
-        while ($last >= 0 && $s['entries'][$last]['cls'] === self::DEAD) {
-            array_pop($s['entries']);
-            $last--;
-        }
-    }
-
-    /**
-     * @phpstan-param Stack $s
-     *
-     * @param array $s
-     * @param int $token
-     * @param int $at
-     */
-    private static function closeEntry(array &$s, int $at, int $token): void
-    {
-        $opener = $s['entries'][$at]['token'];
-        self::removeAbove($s, $at);
-        self::unlink($s, $at);
-        self::pop($s);
-        $open = $s['tokens'][$opener];
-        $open->pair = $token;
-        $s['tokens'][$opener] = $open;
-        $close = $s['tokens'][$token];
-        $close->pair = $opener;
-        $s['tokens'][$token] = $close;
-    }
-
-    /**
-     * @phpstan-param Stack $s
-     *
-     * @param array $s
-     * @param int $lastBetweenWords
-     * @param int $token
-     * @param int $at
-     */
-    private static function closeBare(array &$s, int $at, int $token, int $lastBetweenWords): void
-    {
-        $opener = $s['entries'][$at]['token'];
-        if ($lastBetweenWords < $opener) {
-            self::closeEntry($s, $at, $token);
-
-            return;
-        }
-        self::unlink($s, $at);
-        $dead = $s['entries'][$at];
-        $dead['cls'] = self::DEAD;
-        $s['entries'][$at] = $dead;
-        if ($at === count($s['entries']) - 1) {
-            self::pop($s);
-        }
-    }
-
-    /**
-     * @phpstan-param Stack $s
-     *
-     * @param array $s
-     * @param int $token
-     */
-    private static function bareDelimiter(array &$s, int $token): void
-    {
-        $t = $s['tokens'][$token];
-        $slash = $t->mark === strpos(self::MARKS, '/');
-        $cls = $slash ? self::BARE_CLASS : self::BARE_CLASS + 1;
-        $top = $s['top'][$cls];
-        if (($t->flags & self::BETWEEN_WORDS) !== 0) {
-            if ($slash) {
-                $s['lastSlash'] = $token;
-            } else {
-                $s['lastStar'] = $token;
-            }
-        } elseif (($t->flags & self::CAN_CLOSE) !== 0 && $top > $s['floor']) {
-            self::closeBare($s, $top, $token, $slash ? $s['lastSlash'] : $s['lastStar']);
-        } elseif (($t->flags & self::CAN_OPEN) !== 0 && $s['live'] < self::DEPTH_CAP) {
-            $s['top'][$cls] = self::push($s, $token, $cls, $top);
-        }
-    }
-
-    /**
-     * @phpstan-param Stack $s
-     *
-     * @param array $s
-     * @param int $token
-     */
-    private static function bracedCloser(array &$s, int $token): void
-    {
-        $t = $s['tokens'][$token];
-        $top = $s['top'][$t->mark];
-        if ($top <= $s['floor']) {
-            if ($t->flags === 0) {
-                return;
-            }
-            $t->kind = self::DELIMITER;
-            $t->end--;
-            $s['tokens'][$token] = $t;
-            self::bareDelimiter($s, $token);
-
-            return;
-        }
-        $entry = $s['entries'][$top];
-        $s['lastSlash'] = $entry['slash'];
-        $s['lastStar'] = $entry['star'];
-        if ($s['tokens'][$entry['token']]->end !== $t->start) {
-            self::closeEntry($s, $top, $token);
-
-            return;
-        }
-        self::unlink($s, $top);
-        self::pop($s);
-    }
-
-    /**
-     * @phpstan-param Stack $s
-     *
-     * @param array $s
-     * @param int $token
-     */
-    private static function enter(array &$s, int $token): void
-    {
-        if ($s['live'] >= self::DEPTH_CAP) {
-            $s['demoted'] = true;
-
-            return;
-        }
-        $s['floor'] = self::push($s, $token, self::BARRIER, $s['floor']);
-        $s['lastSlash'] = -1;
-        $s['lastStar'] = -1;
-    }
-
-    /**
-     * @phpstan-param Stack $s
-     *
-     * @param array $s
-     */
-    private static function leave(array &$s): void
-    {
-        $at = $s['floor'];
-        if ($at < 0) {
-            return;
-        }
-        self::removeAbove($s, $at);
-        $entry = $s['entries'][$at];
-        $s['floor'] = $entry['below'];
-        $s['lastSlash'] = $entry['slash'];
-        $s['lastStar'] = $entry['star'];
-        $s['live']--;
-        self::pop($s);
-    }
-
-    /**
-     * @phpstan-param Stack $s
-     *
-     * @param array $s
-     * @param int $token
-     */
-    private static function braceOpener(array &$s, int $token): void
-    {
-        $mark = $s['tokens'][$token]->mark;
-        if ($s['live'] < self::DEPTH_CAP) {
-            $s['top'][$mark] = self::push($s, $token, $mark, $s['top'][$mark]);
-        }
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Writer\PlanTokens $tokens
-     *
-     * @return Stack
-     */
-    private static function pairAll(PlanTokens $tokens): array
-    {
-        /** @var Stack $s */
-        $s = [
-            'tokens' => $tokens,
-            'entries' => [],
-            'top' => array_fill(0, self::BARRIER, -1),
-            'floor' => -1,
-            'lastSlash' => -1,
-            'lastStar' => -1,
-            'live' => 0,
-            'demoted' => false,
-            'fullAt' => -1,
-            'peak' => 0,
-        ];
-        for ($at = 0, $count = count($tokens); $at < $count; $at++) {
-            $kind = $s['tokens'][$at]->kind;
-            if ($kind === self::DELIMITER) {
-                self::bareDelimiter($s, $at);
-            } elseif ($kind === self::BRACED_OPEN) {
-                self::braceOpener($s, $at);
-            } elseif ($kind === self::BRACED_CLOSE) {
-                self::bracedCloser($s, $at);
-            } elseif ($kind === self::ENTER) {
-                self::enter($s, $at);
-            } elseif (!$s['demoted']) {
-                self::leave($s);
-            }
-        }
-
-        return $s;
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
      * @param \MarkupCarve\Carve\Writer\PlanTokens $tokens
      *
      * @return array<string, true>|null
      */
-    private static function formedNodes(PlanLeaf $leaf, PlanTokens $tokens): ?array
+    private function formedNodes(PlanTokens $tokens): ?array
     {
         $formed = [];
         foreach ($tokens as $token) {
             if ($token->kind === self::ENTER || $token->kind === self::LEAVE) {
                 continue;
             }
-            $leaf->cursor = $token->start;
-            $owner = self::ownerOf($leaf, $token->start, $token->end);
+            $this->leaf->cursor = $token->start;
+            $owner = $this->ownerOf($token->start, $token->end);
             if ($owner === self::MIXED) {
                 return null;
             }
@@ -643,7 +377,7 @@ final class PlanPairs
                 continue;
             }
             $pair = $tokens[$token->pair];
-            if ($owner === null || self::ownerOf($leaf, $pair->start, $pair->end) !== $owner) {
+            if ($owner === null || $this->ownerOf($pair->start, $pair->end) !== $owner) {
                 return null;
             }
             $formed[$owner] = true;
@@ -652,10 +386,10 @@ final class PlanPairs
         return $formed;
     }
 
-    private static function closerOf(PlanLeaf $leaf, int $at, string $owner): int
+    private function closerOf(int $at, string $owner): int
     {
-        for ($unit = $at + 1, $count = count($leaf->codes); $unit < $count; $unit++) {
-            if ($leaf->kinds[$unit] === PlanLeaf::CLOSE && $leaf->owners[$unit] === $owner) {
+        for ($unit = $at + 1, $count = count($this->leaf->codes); $unit < $count; $unit++) {
+            if ($this->leaf->kinds[$unit] === PlanLeaf::CLOSE && $this->leaf->owners[$unit] === $owner) {
                 return $unit;
             }
         }
@@ -663,33 +397,32 @@ final class PlanPairs
         return -1;
     }
 
-    private static function respell(PlanLeaf $leaf, int $at, string $owner): void
+    private function respell(int $at, string $owner): void
     {
-        $close = self::closerOf($leaf, $at, $owner);
-        $type = $leaf->ownerType($at);
+        $close = $this->closerOf($at, $owner);
+        $type = $this->leaf->ownerType($at);
         if (!in_array($type, [NodeType::Emphasis, NodeType::Strong], true) || $close < 0) {
-            $leaf->undecide('mark of the tree does not pair');
+            $this->leaf->undecide('mark of the tree does not pair');
 
             return;
         }
-        $before = $at > 0 && $leaf->kinds[$at - 1] === PlanLeaf::TEXT ? self::code($leaf, $at - 1) : -1;
-        $intrinsic = (self::flanking($leaf, $at) & self::CAN_OPEN) === 0
-            || (self::flanking($leaf, $close) & self::CAN_CLOSE) === 0;
+        $before = $at > 0 && $this->leaf->kinds[$at - 1] === PlanLeaf::TEXT ? $this->code($at - 1) : -1;
+        $intrinsic = ($this->flanking($at) & self::CAN_OPEN) === 0
+            || ($this->flanking($close) & self::CAN_CLOSE) === 0;
         if (!$intrinsic || ($before >= 0 && $before < 128 && str_contains(self::JOINING, chr($before)))) {
-            $leaf->undecide('mark of the tree does not pair');
+            $this->leaf->undecide('mark of the tree does not pair');
 
             return;
         }
-        $leaf->respell[] = $owner;
+        $this->leaf->respell[] = $owner;
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
      * @param \MarkupCarve\Carve\Writer\PlanTokens $tokens
      *
      * @return array<int, int>|null
      */
-    private static function textPairOpeners(PlanLeaf $leaf, PlanTokens $tokens): ?array
+    private function textPairOpeners(PlanTokens $tokens): ?array
     {
         $openers = [];
         foreach ($tokens as $token) {
@@ -700,15 +433,15 @@ final class PlanPairs
             if ($pair->start < $token->start) {
                 continue;
             }
-            $owner = self::ownerOf($leaf, $token->start, $token->end);
+            $owner = $this->ownerOf($token->start, $token->end);
             if ($owner !== null) {
-                if ($owner === self::MIXED || self::ownerOf($leaf, $pair->start, $pair->end) !== $owner) {
+                if ($owner === self::MIXED || $this->ownerOf($pair->start, $pair->end) !== $owner) {
                     return null;
                 }
 
                 continue;
             }
-            if (self::ownerOf($leaf, $pair->start, $pair->end) !== null) {
+            if ($this->ownerOf($pair->start, $pair->end) !== null) {
                 return null;
             }
             $openers[] = $token->start;
@@ -718,17 +451,15 @@ final class PlanPairs
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-     * @param array<int, int> $escaped
      * @param int $from
      */
-    private static function escapedBracketFrom(PlanLeaf $leaf, array $escaped, int $from): bool
+    private function escapedBracketFrom(int $from): bool
     {
         if ($from < 0) {
             return false;
         }
-        for ($at = $from, $count = count($leaf->codes); $at < $count; $at++) {
-            if (($escaped[$at] ?? 0) === 1 && $leaf->codes[$at] === 91) {
+        for ($at = $from, $count = count($this->leaf->codes); $at < $count; $at++) {
+            if (($this->escaped[$at] ?? 0) === 1 && $this->leaf->codes[$at] === 91) {
                 return true;
             }
         }
@@ -737,23 +468,20 @@ final class PlanPairs
     }
 
     /**
-     * @phpstan-param Stack $s
-     *
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
      * @param \MarkupCarve\Carve\Writer\PlanTokens $tokens
-     * @param array $s
+     * @param \MarkupCarve\Carve\Writer\PlanPairStack $s
      */
-    private static function beyondCap(PlanLeaf $leaf, PlanTokens $tokens, array $s): bool
+    private function beyondCap(PlanTokens $tokens, PlanPairStack $s): bool
     {
-        $count = count($leaf->codes);
+        $count = count($this->leaf->codes);
         $inside = array_fill(0, $count, 0);
         $open = 0;
         $brackets = 0;
         for ($at = 0; $at < $count; $at++) {
-            if ($leaf->kinds[$at] === PlanLeaf::TEXT && $leaf->codes[$at] === 91) {
+            if ($this->leaf->kinds[$at] === PlanLeaf::TEXT && $this->leaf->codes[$at] === 91) {
                 $open++;
                 $brackets = max($brackets, $open);
-            } elseif ($leaf->kinds[$at] === PlanLeaf::TEXT && $leaf->codes[$at] === 93 && $open > 0) {
+            } elseif ($this->leaf->kinds[$at] === PlanLeaf::TEXT && $this->leaf->codes[$at] === 93 && $open > 0) {
                 $open--;
             }
             if ($open > 0) {
@@ -769,22 +497,22 @@ final class PlanPairs
                 $stuck++;
             }
         }
-        $extra = $brackets + $stuck + self::imageMarks($leaf);
+        $extra = $brackets + $stuck + $this->imageMarks();
 
-        return $extra > 0 && $s['peak'] + $extra >= self::DEPTH_CAP;
+        return $extra > 0 && $s->peak + $extra >= self::DEPTH_CAP;
     }
 
-    private static function imageMarks(PlanLeaf $leaf): int
+    private function imageMarks(): int
     {
         $most = 0;
         $count = 0;
-        for ($at = 0, $length = count($leaf->codes); $at < $length; $at++) {
-            $owner = $leaf->kinds[$at] === PlanLeaf::ATOM && $leaf->ownerIs($at, NodeType::Image)
-                ? $leaf->owners[$at] : null;
-            if ($owner === null || ($at > 0 && $leaf->owners[$at - 1] !== $owner)) {
+        for ($at = 0, $length = count($this->leaf->codes); $at < $length; $at++) {
+            $owner = $this->leaf->kinds[$at] === PlanLeaf::ATOM && $this->leaf->ownerIs($at, NodeType::Image)
+                ? $this->leaf->owners[$at] : null;
+            if ($owner === null || ($at > 0 && $this->leaf->owners[$at - 1] !== $owner)) {
                 $count = 0;
             }
-            $code = $leaf->codes[$at];
+            $code = $this->leaf->codes[$at];
             if (
                 $owner !== null && (($code >= 33 && $code <= 47) || ($code >= 58 && $code <= 64)
                 || ($code >= 91 && $code <= 96) || ($code >= 123 && $code <= 126))
@@ -797,18 +525,12 @@ final class PlanPairs
         return $most;
     }
 
-    /**
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-     * @param array<int, int> $escaped
-     *
-     * @return Stack|null
-     */
-    private static function settledPairs(PlanLeaf $leaf, array &$escaped): ?array
+    private function settledPairs(): ?PlanPairStack
     {
-        $tokens = self::scan($leaf, $escaped);
-        $s = self::pairAll($tokens);
+        $tokens = $this->scan();
+        $s = PlanPairStack::pairAll($tokens);
         for ($round = 0;; $round++) {
-            $openers = self::textPairOpeners($leaf, $s['tokens']);
+            $openers = $this->textPairOpeners($s->tokens);
             if ($openers === null) {
                 return null;
             }
@@ -819,57 +541,53 @@ final class PlanPairs
                 return null;
             }
             foreach ($openers as $opener) {
-                $escaped[$opener] = 1;
+                $this->escaped[$opener] = 1;
             }
-            $tokens = self::scan($leaf, $escaped);
-            $s = self::pairAll($tokens);
+            $tokens = $this->scan();
+            $s = PlanPairStack::pairAll($tokens);
         }
 
         return $s;
     }
 
-    /**
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-     * @param array<int, int> $escaped
-     */
-    public static function checkPairs(PlanLeaf $leaf, array &$escaped): void
+    public function checkPairs(): void
     {
-        $s = self::settledPairs($leaf, $escaped);
+        $s = $this->settledPairs();
         if ($s === null) {
-            $leaf->undecide('text pairs');
+            $this->leaf->undecide('text pairs');
 
             return;
         }
-        $tokens = $s['tokens'];
+        $tokens = $s->tokens;
         if (
-            $s['demoted'] || self::escapedBracketFrom($leaf, $escaped, $s['fullAt'])
-            || self::beyondCap($leaf, $tokens, $s)
+            $s->demoted || $this->escapedBracketFrom($s->fullAt)
+            || $this->beyondCap($tokens, $s)
         ) {
-            $leaf->undecide('depth cap');
+            $this->leaf->undecide('depth cap');
 
             return;
         }
-        $formed = self::formedNodes($leaf, $tokens);
+        $formed = $this->formedNodes($tokens);
         if ($formed === null) {
-            $leaf->undecide('text pairs');
+            $this->leaf->undecide('text pairs');
 
             return;
         }
-        for ($at = 0, $count = count($leaf->codes); $at < $count && $leaf->undecided === null; $at++) {
-            $leaf->cursor = $at;
-            $owner = $leaf->owners[$at];
+        for ($at = 0, $count = count($this->leaf->codes); $at < $count && $this->leaf->undecided === null; $at++) {
+            $this->leaf->cursor = $at;
+            $owner = $this->leaf->owners[$at];
             if (
-                $leaf->kinds[$at] !== PlanLeaf::OPEN || !in_array($leaf->ownerType($at), self::DELIMITED, true)
+                $this->leaf->kinds[$at] !== PlanLeaf::OPEN || !in_array($this->leaf->ownerType($at), self::DELIMITED, true)
                 || isset($formed[$owner])
             ) {
                 continue;
             }
-            if ($leaf->codes[$at] === 123) {
-                $leaf->undecide('mark of the tree does not pair');
+            if ($this->leaf->codes[$at] === 123) {
+                $this->leaf->undecide('mark of the tree does not pair');
 
                 return;
             }
-            self::respell($leaf, $at, $owner);
+            $this->respell($at, $owner);
         }
     }
 }

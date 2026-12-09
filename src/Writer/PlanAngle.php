@@ -13,15 +13,19 @@ use MarkupCarve\Carve\Inline\Chars;
  */
 final class PlanAngle
 {
-    private static function code(PlanLeaf $leaf, int $at): int
+    public function __construct(private readonly PlanLeaf $leaf)
     {
-        return $leaf->codes[$at] ?? -1;
     }
 
-    private static function runEnd(PlanLeaf $leaf, int $at, int $mask): int
+    private function code(int $at): int
+    {
+        return $this->leaf->codes[$at] ?? -1;
+    }
+
+    private function runEnd(int $at, int $mask): int
     {
         $end = $at;
-        while (PlanCharacterClasses::contains(self::code($leaf, $end), $mask)) {
+        while (PlanCharacterClasses::contains($this->code($end), $mask)) {
             $end++;
         }
 
@@ -37,18 +41,18 @@ final class PlanAngle
         return !Chars::hasNonUrlUnicode(mb_chr($code, 'UTF-8'));
     }
 
-    private static function isUrl(PlanLeaf $leaf, int $at): bool
+    private function isUrl(int $at): bool
     {
-        if (!PlanCharacterClasses::contains(self::code($leaf, $at), PlanCharacterClasses::SCHEME_FIRST)) {
+        if (!PlanCharacterClasses::contains($this->code($at), PlanCharacterClasses::SCHEME_FIRST)) {
             return false;
         }
-        $end = self::runEnd($leaf, $at + 1, PlanCharacterClasses::SCHEME_REST);
-        if (self::code($leaf, $end) !== 58) {
+        $end = $this->runEnd($at + 1, PlanCharacterClasses::SCHEME_REST);
+        if ($this->code($end) !== 58) {
             return false;
         }
         $body = ++$end;
         while (true) {
-            $code = self::code($leaf, $end);
+            $code = $this->code($end);
             if ($code < 0) {
                 return false;
             }
@@ -61,53 +65,53 @@ final class PlanAngle
             $end++;
         }
 
-        return $end > $body && self::code($leaf, $end) === 62;
+        return $end > $body && $this->code($end) === 62;
     }
 
-    private static function isEmail(PlanLeaf $leaf, int $at): bool
+    private function isEmail(int $at): bool
     {
-        $sign = self::runEnd($leaf, $at, PlanCharacterClasses::EMAIL_LOCAL);
-        if ($sign === $at || self::code($leaf, $sign) !== 64) {
+        $sign = $this->runEnd($at, PlanCharacterClasses::EMAIL_LOCAL);
+        if ($sign === $at || $this->code($sign) !== 64) {
             return false;
         }
-        $close = self::runEnd($leaf, $sign + 1, PlanCharacterClasses::EMAIL_DOMAIN);
-        if (self::code($leaf, $close) !== 62) {
+        $close = $this->runEnd($sign + 1, PlanCharacterClasses::EMAIL_DOMAIN);
+        if ($this->code($close) !== 62) {
             return false;
         }
         $label = $close;
         while (
             $label > $sign + 1 && PlanCharacterClasses::contains(
-                self::code($leaf, $label - 1),
+                $this->code($label - 1),
                 PlanCharacterClasses::EMAIL_LAST,
             )
         ) {
             $label--;
         }
 
-        return $label < $close && $label > $sign + 2 && self::code($leaf, $label - 1) === 46;
+        return $label < $close && $label > $sign + 2 && $this->code($label - 1) === 46;
     }
 
-    private static function isCrossReference(PlanLeaf $leaf, int $at): bool
+    private function isCrossReference(int $at): bool
     {
-        if (self::code($leaf, $at + 1) !== 47 || self::code($leaf, $at + 2) !== 35 || $at < $leaf->angleFailEnd) {
+        if ($this->code($at + 1) !== 47 || $this->code($at + 2) !== 35 || $at < $this->leaf->angleFailEnd) {
             return false;
         }
         $end = $at + 3;
         for (
-            $code = self::code($leaf, $end); $code >= 0 && $code !== 62 && $code !== 32 && $code !== 10;
-            $code = self::code($leaf, $end)
+            $code = $this->code($end); $code >= 0 && $code !== 62 && $code !== 32 && $code !== 10;
+            $code = $this->code($end)
         ) {
             $end++;
         }
-        if (self::code($leaf, $end) !== 62) {
-            $leaf->angleFailEnd = $end;
+        if ($this->code($end) !== 62) {
+            $this->leaf->angleFailEnd = $end;
         }
 
-        return $end > $at + 3 && self::code($leaf, $end) === 62;
+        return $end > $at + 3 && $this->code($end) === 62;
     }
 
-    public static function opensAngleAtom(PlanLeaf $leaf, int $at): bool
+    public function opensAngleAtom(int $at): bool
     {
-        return self::isCrossReference($leaf, $at) || self::isUrl($leaf, $at + 1) || self::isEmail($leaf, $at + 1);
+        return $this->isCrossReference($at) || $this->isUrl($at + 1) || $this->isEmail($at + 1);
     }
 }
