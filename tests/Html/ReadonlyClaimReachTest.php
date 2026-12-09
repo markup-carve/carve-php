@@ -4,8 +4,16 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Html;
 
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClaimForm;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -87,5 +95,37 @@ final class ReadonlyClaimReachTest extends TestCase
         $this->assertSame(Carve::encodeTree($engine), Carve::encodeTree($tree));
         $slots = json_decode(Carve::encodeTree($tree), true)['children'][0]['slots'] ?? null;
         $this->assertStringNotContainsString('"generatedId"', (string)json_encode($slots));
+    }
+
+    /**
+     * A field the claim transform set itself on a slot node stays, as on the engine parse; a copy of a claimed node
+     * loses what the resolve wrote.
+     */
+    public function testParseKeepsFieldsTheTransformSet(): void
+    {
+        $definition = new ExtensionDefinition(
+            'shop.note',
+            '1',
+            matcher: new Matcher(ClaimForm::Inline, 'note'),
+            transform: static function (Claim $claim): InlineExtension {
+                $node = $claim->typedNode();
+                $children = $node instanceof InlineExtension ? $node->children : [];
+
+                return new InlineExtension(
+                    children: [],
+                    name: 'shop.note',
+                    version: '1',
+                    slots: new NodeSlots(['text' => [...$children, new FootnoteRef('1', 'footnote', number: 99)]]),
+                    fallback: $claim->fallbackInlines(),
+                );
+            },
+        );
+        $source = "See :note[x [^1]].\n\n[^1]: foot\n";
+        $options = new Options(extensions: [$definition]);
+        $tree = Carve::parse($source, $options);
+        $engine = TypedSources::typed(Engine::parseWithDiagnostics($source, $options)->tree, $source);
+
+        $this->assertSame(Carve::encodeTree($engine), Carve::encodeTree($tree));
+        $this->assertStringContainsString('"number":99', Carve::encodeTree($tree));
     }
 }

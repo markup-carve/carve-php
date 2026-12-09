@@ -18,7 +18,9 @@ use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\TableColumn;
 use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
+use WeakMap;
 
 /**
  * C2-X-032: the engine resolves a claimed node's fallback after the claims and never enters its slots, so a slot
@@ -31,9 +33,20 @@ final class UnresolvedSlots
 {
     private ChildListRewriter $rewriter;
 
-    public function __construct()
+    /**
+     * The nodes of the claimed node: a node the transform built itself keeps its fields.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, true>
+     */
+    private WeakMap $copied;
+
+    public function __construct(Node $claimed)
     {
         $this->rewriter = new ChildListRewriter($this->edit(...));
+        $this->copied = new WeakMap();
+        foreach ((new NodeWalker($claimed))->walk() as $node) {
+            $this->copied[$node] = true;
+        }
     }
 
     public function of(BlockExtension|InlineExtension $node): BlockExtension|InlineExtension
@@ -58,7 +71,7 @@ final class UnresolvedSlots
      */
     private function edit(array $items, ChildSlot $slot): array
     {
-        return array_map($this->unresolved(...), $items);
+        return array_map(fn (Node $node): Node => isset($this->copied[$node]) ? $this->unresolved($node) : $node, $items);
     }
 
     private function unresolved(Node $node): Node

@@ -198,7 +198,7 @@ final class TypedClaims
                 throw new TypedClaimFallback();
             }
 
-            return $this->attach($this->valid($transformed, $claim, $definition), $source, $node, $matcher->form->value);
+            return $this->attach($this->valid($transformed, $claim, $definition, $node), $source, $node, $matcher->form->value);
         }
 
         return $node;
@@ -236,7 +236,7 @@ final class TypedClaims
      *
      * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
      */
-    private function valid(Node $node, Claim $claim, ExtensionDefinition $definition): BlockExtension|InlineExtension
+    private function valid(Node $node, Claim $claim, ExtensionDefinition $definition, Node $claimed): BlockExtension|InlineExtension
     {
         $extension = match (true) {
             $claim->form === ClaimForm::Inline && $node instanceof InlineExtension => $node,
@@ -257,7 +257,7 @@ final class TypedClaims
             }
         }
         if (!$refused) {
-            return $this->slotCopies === SlotCopies::Unresolved ? (new UnresolvedSlots())->of($extension) : $extension;
+            return $this->slotCopies === SlotCopies::Unresolved ? (new UnresolvedSlots($claimed))->of($extension) : $extension;
         }
         foreach ($extension->slots->items ?? [] as $slot) {
             foreach ($slot as $item) {
