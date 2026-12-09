@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Options;
@@ -60,15 +61,16 @@ final class UnparsedRenderDiffTest extends TestCase
     }
 
     /**
-     * A use the expansion refuses is a loss, which `strictLosses` refuses (C2-H-130): the engine's.
+     * A use the expansion refuses is a loss, which `strictLosses` refuses (C2-H-130), as `render()` refuses the tree.
      */
-    public function testARefusedUseUnderStrictLossesTakesTheEnginePath(): void
+    public function testARefusedUseUnderStrictLossesThrowsAsRenderDoes(): void
     {
         $options = new Options(strictLosses: true);
         $before = self::decoded("a\n");
         $after = self::decoded('a {{ $missing }}' . "\n");
 
-        self::assertNull((new ReadonlyDiff())->of($before, $after, $options));
+        $this->expectException(CarveRenderError::class);
+        (new ReadonlyDiff())->of($before, $after, $options);
     }
 
     private static function decoded(string $source): Document

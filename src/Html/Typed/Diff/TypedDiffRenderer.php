@@ -23,6 +23,7 @@ use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
@@ -118,6 +119,10 @@ final class TypedDiffRenderer
     {
         if (!$node instanceof BlockContent) {
             throw new UnsupportedNode();
+        }
+        // A note definition writes nothing in place; its note is in the notes section diffNotes() compares.
+        if ($node instanceof Footnote) {
+            return '';
         }
         $doc = $deleted || $oldLive ? $this->old : $this->next;
         $definitions = $deleted || $oldLive ? $this->oldDefinitions : $this->nextDefinitions;
@@ -231,9 +236,18 @@ final class TypedDiffRenderer
         return $out;
     }
 
+    /**
+     * @throws \MarkupCarve\Carve\CarveRenderError C2-H-130: a fragment with a loss under `strictLosses`, as `render()`.
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
     private function documentHtml(TypedHtmlRenderer $renderer, Document $doc): string
     {
-        return $renderer->render($doc, false) ?? throw new UnsupportedNode();
+        $out = $renderer->renderLogged($doc, false) ?? throw new UnsupportedNode();
+        if ($renderer->o->strictLosses && $out->losses !== []) {
+            throw new CarveRenderError();
+        }
+
+        return $out->html;
     }
 
     private function sameInline(DiffStep $step): string
@@ -412,6 +426,10 @@ final class TypedDiffRenderer
 
     private function pairedBlock(Node $old, Node $next, string $before, string $after): string
     {
+        // A table or description list that nests its own kind on either side is replaced as a whole.
+        if ($this->nestsItsKind($old, $next)) {
+            return $this->markup->mark(DiffStepKind::Old, $before, true) . "\n" . $this->markup->mark(DiffStepKind::New, $after, true);
+        }
         $left = $this->children($old);
         if ($next instanceof Paragraph || $next instanceof Heading || $next instanceof CellParagraph) {
             if ($left === null) {
@@ -434,6 +452,34 @@ final class TypedDiffRenderer
                 ? $this->markup->replaced($before, $after) : $this->structures->definitions($old, $next, $after),
             default => $this->markup->replaced($before, $after),
         };
+    }
+
+    private function nestsItsKind(Node $old, Node $next): bool
+    {
+        $kind = match (true) {
+            $next instanceof Table => Table::class,
+            $next instanceof DefinitionList => DefinitionList::class,
+            default => null,
+        };
+
+        return $kind !== null && ($this->holds($old, $kind) || $this->holds($next, $kind));
+    }
+
+    /**
+     * Whether a child list below `$node`, at any depth, holds a node of `$kind`.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param class-string<\MarkupCarve\Carve\Ast\Node> $kind
+     */
+    private function holds(Node $node, string $kind): bool
+    {
+        foreach ($this->children($node) ?? [] as $child) {
+            if ($child instanceof $kind || $this->holds($child, $kind)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function captionDiff(string $html, Node $old, Node $next): string

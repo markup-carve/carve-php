@@ -302,6 +302,18 @@ final readonly class DiffStructures
         return $first === null ? null : $this->diff->children($first);
     }
 
+    /**
+     * The text of a description that opens with a paragraph; one that opens with another block is replaced whole.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>|null
+     */
+    private function descriptionInlines(Node $node): ?array
+    {
+        $first = ($this->diff->children($node) ?? [])[0] ?? null;
+
+        return $first instanceof Paragraph ? $this->diff->children($first) : null;
+    }
+
     private function insertTableGroup(string $html, string $anchor, string $replacement): string
     {
         $at = strpos($html, $anchor);
@@ -335,8 +347,8 @@ final readonly class DiffStructures
         if ($a === null || $b === null) {
             return $after;
         }
-        $left = $a instanceof DefinitionTerm ? $a->children : $this->firstChildInlines($a);
-        $right = $b instanceof DefinitionTerm ? $b->children : $this->firstChildInlines($b);
+        $left = $a instanceof DefinitionTerm ? $a->children : $this->descriptionInlines($a);
+        $right = $b instanceof DefinitionTerm ? $b->children : $this->descriptionInlines($b);
 
         return $left !== null && $right !== null && !str_contains($after, '<p')
             ? $this->markup->withInside($after, $this->diff->inlineSteps($left, $right))

@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\CarveInputError;
+use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownCopyRefs;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownTargets;
@@ -125,7 +126,7 @@ final class ReadonlyRenderView
                 $doc = $origins === null ? $expander->expand($doc) : $expander->expandWithOrigins($doc, $origins);
                 // A use the expansion refuses is a loss, which `strictLosses` refuses at a render (C2-H-130).
                 if ($origins === null && $opts->strictLosses && $expander->refused > 0) {
-                    return null;
+                    throw new CarveRenderError();
                 }
             }
             $writer = new TypedResultWriter((new TypedViewResolver($opts))->resolve($doc));
