@@ -35,6 +35,7 @@ use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Extension\ClaimReplay;
+use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
@@ -255,7 +256,14 @@ final class ReadonlyHtml
         }
         $renderer = new TypedHtmlRenderer($opts);
         // A claim of the render writes plain text with the render's quotes, as the engine's claim pass does.
-        $parse = new TypedParse($opts, claimQuotes: $opts->smartTypography ? $opts->quotes : null, claimPositions: true);
+        $parse = new TypedParse(
+            $opts,
+            claimQuotes: $opts->smartTypography ? $opts->quotes : null,
+            claimPositions: true,
+            // C2-X-032: a host renderer sees the view the engine resolves at render, which the typed parse resolved
+            // before the claims; a claim it would read keeps the engine path.
+            slotCopies: $opts->hostRendered ? SlotCopies::Refused : SlotCopies::Resolved,
+        );
         // A social resolver takes the engine path at its node, which would run the claim transforms again.
         $resolves = $opts->resolveMention !== null || $opts->resolveTag !== null;
         if (!$renderer->supports() || $resolves && $opts->extensions !== [] || !$parse->takes($source) && !$parse->takesClaimed($source)) {
@@ -321,7 +329,8 @@ final class ReadonlyHtml
         bool $positions,
         bool $lossless,
     ): array {
-        $ownLines = $renderer->o->sourceLines ? new OwnLines() : null;
+        // A loss on the fence of a captioned claimed fence names its range below the attribute lines too.
+        $ownLines = $renderer->o->sourceLines || $lossless && $renderer->o->extensions !== [] ? new OwnLines() : null;
         $parsed = $parse->parse($source, $positions, $ownLines);
         $origin = TypedSources::origin($parsed->tree);
 

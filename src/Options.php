@@ -77,6 +77,11 @@ final class Options
     public array $rendered = [];
 
     /**
+     * A registered renderer is host code the caller passed, not the standard renderer of its extension.
+     */
+    public bool $hostRendered = false;
+
+    /**
      * @var array<string, \MarkupCarve\Carve\Extension\NodeRenderer|\MarkupCarve\Carve\Generated\Option\StandardRenderer>
      */
     private array $rendererOptions = [];
@@ -245,6 +250,7 @@ final class Options
     {
         $row = $this->rendererOptions === [] ? null : Standard::row($extension->name);
         $renderer = $this->rendererOptions[$extension->name] ?? ($row === null ? null : $this->rendererOptions[$row] ?? null);
+        $this->hostRendered = $this->hostRendered || $renderer !== null && !$renderer instanceof StandardRenderer;
         if ($renderer instanceof StandardRenderer) {
             if ($extension->quotes !== null && ($renderer->mode !== null || $renderer->locale !== null)) {
                 $bundle = $renderer->locale === null ? SmartQuotes::bundle() : SmartQuotes::bundle($renderer->locale);
@@ -256,7 +262,12 @@ final class Options
                 ? Standard::renderer($extension->name, $this->mode)
                 : Standard::renderer($extension->name, $this->mode, $renderer->mode);
         }
-        $renderer ??= $this->mode === RenderMode::Static ? $extension->buildTimeRenderer : $extension->renderer;
+        if ($renderer === null) {
+            $renderer = $this->mode === RenderMode::Static ? $extension->buildTimeRenderer : $extension->renderer;
+            // The renderer of an extension the host defined is host code as well.
+            $this->hostRendered = $this->hostRendered
+                || $renderer !== null && Standard::definitions($extension->name) === null && Standard::row($extension->name) === null;
+        }
         if ($renderer !== null) {
             $this->rendered[$extension->name . "\0" . $extension->version] = $renderer;
         }
