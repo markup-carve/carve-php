@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Layout\Layout;
+use UnitEnum;
 
 /**
  * C2-W-144: the blank lines below a next-line control comment are left out where the tree reads back the same and no
@@ -44,7 +44,7 @@ final class ControlLines
 
     private NodeRead $read;
 
-    private function __construct()
+    private function __construct(private readonly ReadbackParse $parse)
     {
         $this->read = new NodeRead();
     }
@@ -77,43 +77,41 @@ final class ControlLines
             return $written;
         }
 
-        return (new self())->keep($written, $original, $extensions);
+        return (new self(new ReadbackParse($extensions)))->keep($written, $original);
     }
 
     /**
      * @param string $written
      * @param string|null $original
-     * @param array<mixed> $extensions
      *
      * @return string
      */
-    private function keep(string $written, ?string $original, array $extensions): string
+    private function keep(string $written, ?string $original): string
     {
         $live = [];
-        $tree = $this->parsed($written, $extensions);
+        $tree = $this->parsed($written);
         if ($original === null) {
             $live = array_fill(0, count($this->controls($tree)), true);
         } else {
             $authored = explode("\n", $original);
-            foreach ($this->controls($this->parsed($original, $extensions)) as $comment) {
+            foreach ($this->controls($this->parsed($original)) as $comment) {
                 $live[] = $this->suppressesBelow($comment, $authored);
             }
         }
 
-        return $this->restoreBlanks($this->dropBlanks($written, $tree, $live, $extensions), $tree, $live, $extensions);
+        return $this->restoreBlanks($this->dropBlanks($written, $tree, $live), $tree, $live);
     }
 
     /**
      * Leaves out the blank lines below each control comment of `$live` that suppressed a line of the source.
      *
      * @param string $written
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param array<int, bool> $live
-     * @param array<mixed> $extensions
      *
      * @return string
      */
-    private function dropBlanks(string $written, Node|array $tree, array $live, array $extensions): string
+    private function dropBlanks(string $written, Document $tree, array $live): string
     {
         $lines = explode("\n", $written);
         $below = [];
@@ -131,10 +129,10 @@ final class ControlLines
             return $written;
         }
         $budget = self::BUDGET * strlen($written);
-        $holds = function (string $candidate) use (&$budget, $tree, $live, $extensions): bool {
+        $holds = function (string $candidate) use (&$budget, $tree, $live): bool {
             $budget -= strlen($candidate);
 
-            return $this->sameControls($candidate, $tree, $live, $extensions);
+            return $this->sameControls($candidate, $tree, $live);
         };
         $all = $this->without($lines, $spans);
         if ($holds($all)) {
@@ -157,20 +155,19 @@ final class ControlLines
      * Puts a blank line below each control comment that suppressed nothing in the source and would now.
      *
      * @param string $written
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param array<int, bool> $live
-     * @param array<mixed> $extensions
      *
      * @return string
      */
-    private function restoreBlanks(string $written, Node|array $tree, array $live, array $extensions): string
+    private function restoreBlanks(string $written, Document $tree, array $live): string
     {
         if (!in_array(false, $live, true)) {
             return $written;
         }
         $lines = explode("\n", $written);
         $at = [];
-        foreach ($this->controls($this->parsed($written, $extensions)) as $index => $comment) {
+        foreach ($this->controls($this->parsed($written)) as $index => $comment) {
             $end = $this->read->endLine($comment);
             if (($live[$index] ?? true) === false && is_int($end) && $this->suppressesBelow($comment, $lines)) {
                 $at[$end] = true;
@@ -190,22 +187,21 @@ final class ControlLines
         }
         $candidate = implode("\n", $out);
 
-        return $this->sameControls($candidate, $tree, $live, $extensions) ? $candidate : $written;
+        return $this->sameControls($candidate, $tree, $live) ? $candidate : $written;
     }
 
     /**
      * Whether `$candidate` reads back as `$tree` and gives no control comment a line it did not suppress.
      *
      * @param string $candidate
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param array<int, bool> $live
-     * @param array<mixed> $extensions
      *
      * @return bool
      */
-    private function sameControls(string $candidate, Node|array $tree, array $live, array $extensions): bool
+    private function sameControls(string $candidate, Document $tree, array $live): bool
     {
-        $parsed = $this->parsed($candidate, $extensions);
+        $parsed = $this->parsed($candidate);
         $actual = $this->read->childList($tree);
         $expected = $this->read->childList($parsed);
         if (count($actual) !== count($expected)) {
@@ -283,47 +279,43 @@ final class ControlLines
     }
 
     /**
-     * The decoded tree of `$source`, with positions.
-     *
-     * @param string $source
-     * @param array<mixed> $extensions
-     *
-     * @return array<string, mixed>
+     * The read-back of `$source`, with positions.
      */
-    private function parsed(string $source, array $extensions): array
+    private function parsed(string $source): Document
     {
-        $options = $extensions === [] ? [] : ['extensions' => $extensions];
-
-        return TreeEncoder::decodedWithPositions(Engine::parse($source, $options), $source, kinds: true);
+        return $this->parse->tree($source, true);
     }
 
     /**
-     * The next-line control comments of a tree, in a fixed order of its nodes.
+     * The next-line control comments of a tree, in the order of the decoded tree's sorted keys.
      *
-     * @param mixed $node
-     * @param array<int, array<mixed>> $found
+     * @param object $node
+     * @param list<\MarkupCarve\Carve\Ast\Generated\Comment> $found
      *
-     * @return array<int, array<mixed>>
+     * @return list<\MarkupCarve\Carve\Ast\Generated\Comment>
      */
-    private function controls(mixed $node, array $found = []): array
+    private function controls(object $node, array $found = []): array
     {
-        if (!is_array($node)) {
-            return $found;
-        }
         if (
-            $this->read->is($node, NodeType::Comment) && $this->read->form($node) === 'line'
-            && $this->read->string($node, 'value') !== null
-            && preg_match(self::CONTROL_VALUE, $this->read->value($node)) === 1
+            $node instanceof Comment && $node->form === CommentForm::Line
+            && preg_match(self::CONTROL_VALUE, $node->value) === 1
         ) {
             $found[] = $node;
         }
-        $keys = array_keys($node);
-        if (!array_is_list($node)) {
-            sort($keys, SORT_STRING);
-        }
-        foreach ($keys as $key) {
-            if ($key !== 'pos') {
-                $found = $this->controls($node[$key], $found);
+        $fields = get_object_vars($node);
+        ksort($fields, SORT_STRING);
+        foreach ($fields as $key => $value) {
+            if ($key === 'pos' || $value instanceof UnitEnum) {
+                continue;
+            }
+            if (is_object($value)) {
+                $found = $this->controls($value, $found);
+            } elseif (is_array($value)) {
+                foreach ($value as $item) {
+                    if (is_object($item)) {
+                        $found = $this->controls($item, $found);
+                    }
+                }
             }
         }
 
@@ -333,12 +325,12 @@ final class ControlLines
     /**
      * Whether the line below `$comment` holds content, so that the comment suppresses findings on it.
      *
-     * @param array<mixed> $comment
+     * @param \MarkupCarve\Carve\Ast\Generated\Comment $comment
      * @param array<int, string> $lines
      *
      * @return bool
      */
-    private function suppressesBelow(array $comment, array $lines): bool
+    private function suppressesBelow(Comment $comment, array $lines): bool
     {
         $end = $this->read->endLine($comment);
         if (!is_int($end)) {

@@ -11,8 +11,6 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\IncludeShape;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\TableBuilder;
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Node;
 
 /**
  * @internal
@@ -83,7 +81,7 @@ trait TextFormatRules5
     {
         $c->writerState?->chargeRepair($c->textPath, 'nested-opener', $line . "\n");
         $starts = [];
-        self::blockStarts(Engine::parse($line . "\n"), strlen($line), $starts);
+        self::blockStarts((new ReadbackParse())->tree($line . "\n", true), strlen($line), $starts, new NodeRead());
         $own = [];
         foreach (array_keys($starts) as $at) {
             if ($at <= $mark) {
@@ -108,23 +106,29 @@ trait TextFormatRules5
     /**
      * The offsets on the first line where a block of `$node` other than a paragraph starts.
      *
-     * @param \MarkupCarve\Carve\Node $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param int $length
      * @param array<int, true> $starts
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
      *
      * @return void
      */
-    protected static function blockStarts(Node $node, int $length, array &$starts): void
+    protected static function blockStarts(AstNode $node, int $length, array &$starts, NodeRead $read): void
     {
-        foreach ($node->children ?? [] as $child) {
-            if ($child->start < 0 || $child->start >= $length) {
+        foreach ($read->childList($node) as $child) {
+            if (!$child instanceof AstNode) {
                 continue;
             }
-            if ($child->type !== 'paragraph') {
-                $starts[$child->start] = true;
+            $start = $read->pos($child)?->startOffset;
+            if ($start === null || $start >= $length) {
+                continue;
             }
-            if (!isset(Node::INLINE_PARENTS[$child->type])) {
-                self::blockStarts($child, $length, $starts);
+            $type = $child->type();
+            if ($type !== NodeType::Paragraph) {
+                $starts[$start] = true;
+            }
+            if (!$read->holdsInlines($type)) {
+                self::blockStarts($child, $length, $starts, $read);
             }
         }
     }
