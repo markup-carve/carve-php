@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\ReadonlyDiff;
 use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -100,6 +101,69 @@ final class ReadonlyDiffShapesTest extends TestCase
             (new ReadonlyDiff())->of($before, $after, null),
         );
         self::assertNotNull((new ReadonlyDiff())->of($before, $after, new Options(profile: RenderProfile::Comment)));
+    }
+
+    /**
+     * C2-H-208: the diff's renderers shift each heading once, as carve-js 0.2.0 writes it; the engine path shifted the
+     * fragments a second time.
+     */
+    public function testAHeadingShiftAppliesOnce(): void
+    {
+        $html = Carve::renderDiff(
+            Carve::parse("# Title\n\nOld.\n"),
+            Carve::parse("Intro.\n\n# Title\n\nNew.\n"),
+            new Options(headingShift: 2),
+        );
+
+        self::assertSame(
+            <<<'HTML'
+            <ins class="carve-diff">
+              <p>Intro.</p>
+            </ins>
+            <section id="Title">
+              <h3>Title</h3>
+              <p><del class="carve-diff">Old</del><ins class="carve-diff">New</ins>.</p>
+            </section>
+            HTML,
+            $html,
+        );
+    }
+
+    /**
+     * @return array<string, array{string, string, \MarkupCarve\Carve\Generated\Options}>
+     */
+    public static function optionPairs(): array
+    {
+        return [
+            'roundtrip' => ["A *b* c.\n", "A *d* c.\n\n> q\n", new Options(roundtrip: true)],
+            'an extension' => [
+                "Text.\n",
+                ":::: tabs\n::: tab \"One\"\nBody.\n:::\n::::\n",
+                Opts::render(['extensions' => ['carve.tabs']])[0] ?? new Options(),
+            ],
+        ];
+    }
+
+    /**
+     * Roundtrip carriers and extensions are written by the diff's renderers, as the engine writes them.
+     */
+    #[DataProvider('optionPairs')]
+    public function testOptionsTheRenderersApplyKeepTheReadonlyDiff(string $before, string $after, Options $options): void
+    {
+        $old = Carve::parse($before);
+        $new = Carve::parse($after);
+
+        $html = (new ReadonlyDiff())->of($old, $new, $options);
+
+        self::assertNotNull($html);
+        self::assertSame(
+            Engine::renderDiff(
+                TypedSources::internal($old),
+                TypedSources::internal($new),
+                (new OptionsConverter($options))->toSelectedArray(),
+            ),
+            $html,
+        );
     }
 
     /**

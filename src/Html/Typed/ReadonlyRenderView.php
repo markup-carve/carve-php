@@ -94,7 +94,7 @@ final class ReadonlyRenderView
 
     /**
      * The view `renderDiff` compares (C2-H-219): the tree itself where it is its own view, else resolved again, or null
-     * for the engine path. A heading shift, an extension and roundtrip carriers are the engine path's.
+     * for the engine path. The diff's renderers apply the heading shift, the roundtrip carriers and the extensions.
      *
      * @throws \MarkupCarve\Carve\CarveInputError C2-H-163: the source of a parse past the profile's length bound.
      */
@@ -104,8 +104,7 @@ final class ReadonlyRenderView
             return $input;
         }
         $origin = TypedSources::origin($input);
-        $engine = $opts->headingShift !== 0 || $opts->roundtrip || !$this->takes($opts);
-        if ($engine || $origin !== null && $origin->headingIds === null) {
+        if ($origin !== null && $origin->headingIds === null) {
             return null;
         }
         if ($this->tooLong($origin?->source, $opts)) {
