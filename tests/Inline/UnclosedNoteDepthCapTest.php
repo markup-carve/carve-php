@@ -60,6 +60,19 @@ final class UnclosedNoteDepthCapTest extends TestCase
         $this->assertSame(1, substr_count($html, 'role="doc-noteref"'));
     }
 
+    /**
+     * Inside a note that closes, a caret pair that starts a note read as text is still an ordinary bracket.
+     */
+    public function testCaretPairOfATextNoteInsideAClosingNoteIsABracket(): void
+    {
+        $html = Engine::render(str_repeat('^[', 199) . '*[^[^[*[^]^[^[*[^]^[*^[***]^[^[*[^][^[*[^]x*]');
+        $note = '<p><strong>[^[^[</strong>[^]^[^[*[^]^[*^[***]^[^[*[^][^[*[^]x*<a href="#fnref1"';
+
+        $this->assertStringStartsWith('<p>' . str_repeat('^[', 198) . '<a id="fnref1"', $html);
+        $this->assertStringContainsString($note, $html);
+        $this->assertSame(1, substr_count($html, 'role="doc-noteref"'));
+    }
+
     public function testUnclosedNotesKeepTheNearestPushedLinkBracketAt199Lines(): void
     {
         $source = str_repeat("\\[^[\\`[`[[^]\\[]][]\\[\n", 199);
