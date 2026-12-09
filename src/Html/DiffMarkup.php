@@ -49,11 +49,11 @@ final class DiffMarkup
     }
 
     /**
-     * Tag lines move by `$level` steps; text lines and a code block's `</code>` keep their column (C2-H-009).
+     * The block lines of `$html` moved by `$level` steps; text lines and code content keep their column (C2-H-009).
      */
     public static function indent(string $html, int $level): string
     {
-        return preg_replace('/^(?=[^\S\n]*<)(?!<\/code>)/m', str_repeat('  ', $level), $html) ?? $html;
+        return (new DiffLayout())->indent($html, $level);
     }
 
     public static function inside(string $html): string
