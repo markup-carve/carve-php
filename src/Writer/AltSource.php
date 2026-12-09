@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node as AstNode;
-use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Inline\Content;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\Scanner;
@@ -33,11 +32,16 @@ final class AltSource
      */
     public static function image(string $alt, ?string $tail, ?TextWriteContext $context = null): string
     {
-        $spelled = self::spell($alt);
+        $spelled = AltSpelling::spell($alt);
         if ($tail === null || !self::mayMisread($alt) || self::readsBack($spelled, $alt, $tail, $context)) {
             return $spelled;
         }
-        foreach ([self::spell($alt, bare: true), self::spell($alt, swap: false), self::spell($alt, every: true)] as $form) {
+        $forms = [
+            AltSpelling::spell($alt, bare: true),
+            AltSpelling::spell($alt, swap: false),
+            AltSpelling::spell($alt, every: true),
+        ];
+        foreach ($forms as $form) {
             if ($form !== $spelled && self::readsBack($form, $alt, $tail, $context)) {
                 return $form;
             }
@@ -177,165 +181,6 @@ final class AltSource
             && ($node->f['alt'] ?? null) === $alt;
     }
 
-    public static function spell(string $alt, bool $bare = false, bool $swap = true, bool $every = false): string
-    {
-        $lone = [];
-        $raw = self::rawAtoms($alt, $lone);
-        if ($every) {
-            self::everyBracket($alt, $raw, $lone);
-        } elseif (!$bare) {
-            self::unpartnered($alt, $raw, $lone, $swap);
-        }
-        self::listMarkers($alt, $lone);
-        $out = '';
-        $length = strlen($alt);
-        for ($at = 0; $at < $length; $at++) {
-            $char = $alt[$at];
-            if ($char === '\\' && ($at + 1 === $length || Text::isPunct($alt[$at + 1]))) {
-                $out .= '\\';
-            } elseif (isset($lone[$at])) {
-                $out .= '\\';
-            }
-            $out .= $char;
-        }
-
-        return $out;
-    }
-
-    /**
-     * C2-W-097: a continued alt line must not become a list item in its enclosing block.
-     *
-     * @param string $alt
-     * @param array<int, true> $lone
-     *
-     * @return void
-     */
-    private static function listMarkers(string $alt, array &$lone): void
-    {
-        $start = strpos($alt, "\n");
-        $length = strlen($alt);
-        while ($start !== false && ++$start < $length) {
-            $end = strpos($alt, "\n", $start);
-            $lineEnd = $end === false ? $length : $end;
-            if ($start < $lineEnd && !Markers::quickReject($alt, $start, $lineEnd)) {
-                $marker = Markers::read($alt, $start, $lineEnd);
-                if ($marker !== null) {
-                    $lone[$marker->ordered ? $marker->end - 1 : $start] = true;
-                }
-            }
-            $start = $end;
-        }
-    }
-
-    /**
-     * @param string $alt
-     * @param array<int, true> $lone
-     *
-     * @return array<int, true>
-     */
-    private static function rawAtoms(string $alt, array &$lone): array
-    {
-        $raw = [];
-        $length = strlen($alt);
-        for ($at = 0; $at < $length; $at++) {
-            $end = self::atomEnd($alt, $at);
-            if ($end > 0) {
-                for ($part = $at; $part < $end; $part++) {
-                    $raw[$part] = true;
-                }
-                $at = $end - 1;
-            } elseif ($end < 0) {
-                $lone[$at] = true;
-                while ($alt[$at] === '`' && ($alt[$at + 1] ?? '') === '`') {
-                    $lone[++$at] = true;
-                }
-            }
-        }
-
-        return $raw;
-    }
-
-    /**
-     * The end of the code span, braced comment, autolink or cross-reference that opens at `$at` of `$alt`, -1 if a code
-     * span or comment has no closer, 0 if none opens (C2-I-005).
-     *
-     * @param string $alt
-     * @param int $at
-     *
-     * @return int
-     */
-    private static function atomEnd(string $alt, int $at): int
-    {
-        $char = $alt[$at];
-        $next = $alt[$at + 1] ?? '';
-        if ($char === '<') {
-            return self::angleAtomEnd($alt, $at);
-        }
-        if ($char === '{' && ($next === '#' || $next === '%')) {
-            $close = strpos($alt, $next . '}', $at + 2);
-
-            return $close === false ? -1 : $close + 2;
-        }
-        // A negative offset reads from the end of the string, so the first character has no run before it.
-        if ($char !== '`' || ($at > 0 && $alt[$at - 1] === '`')) {
-            return 0;
-        }
-        $size = strspn($alt, '`', $at);
-        $search = $at + $size;
-        while (($found = strpos($alt, '`', $search)) !== false) {
-            $run = strspn($alt, '`', $found);
-            if ($run === $size) {
-                return $found + $size;
-            }
-            $search = $found + $run;
-        }
-
-        return -1;
-    }
-
-    /**
-     * C2-I-073, C2-I-096: the end of the autolink or cross-reference at `$at` of `$alt`, or 0.
-     *
-     * @param string $alt
-     * @param int $at
-     *
-     * @return int
-     */
-    private static function angleAtomEnd(string $alt, int $at): int
-    {
-        if (($alt[$at + 1] ?? '') === '/' && ($alt[$at + 2] ?? '') === '#') {
-            $close = $at + 3 + strcspn($alt, "> \n", $at + 3);
-
-            return ($alt[$close] ?? '') === '>' && $close > $at + 3 ? $close + 1 : 0;
-        }
-        $close = strpos($alt, '>', $at + 1);
-        if ($close === false) {
-            return 0;
-        }
-        $body = substr($alt, $at + 1, $close - $at - 1);
-
-        return Scanner::isUrl($body) || Scanner::isEmail($body) ? $close + 1 : 0;
-    }
-
-    /**
-     * Every bracket of `$alt` outside raw content, which then pairs with nothing.
-     *
-     * @param string $alt
-     * @param array<int, true> $raw
-     * @param array<int, true> $lone
-     *
-     * @return void
-     */
-    private static function everyBracket(string $alt, array $raw, array &$lone): void
-    {
-        $length = strlen($alt);
-        for ($at = 0; $at < $length; $at++) {
-            if (!isset($raw[$at]) && ($alt[$at] === '[' || $alt[$at] === ']')) {
-                $lone[$at] = true;
-            }
-        }
-    }
-
     /**
      * C2-I-066 to C2-I-069: the end of the link tail whose `(` is at `$at` of `$alt`, or -1; it stands on one line.
      * The writer doubles every backslash before punctuation (C2-W-097), so no backslash of the alt escapes a parenthesis.
@@ -383,49 +228,5 @@ final class AltSource
         $q += strspn($alt, ' ', $q);
 
         return ($alt[$q] ?? '') === ')' ? $q + 1 : -1;
-    }
-
-    /**
-     * The brackets of `$alt` outside raw content that have no partner in it. Unescaped, a `[^` and its partner read as
-     * a footnote label and end the image text early, so a `]` right behind `[^` counts as one, and with `$swap` a lone
-     * `]` after such a pair takes over its `[`. A link tail glued to a closed pair is an atom.
-     *
-     * @param string $alt
-     * @param array<int, true> $raw
-     * @param array<int, true> $lone
-     * @param bool $swap
-     *
-     * @return void
-     */
-    private static function unpartnered(string $alt, array $raw, array &$lone, bool $swap): void
-    {
-        $open = [];
-        $notes = [];
-        $length = strlen($alt);
-        for ($at = 0; $at < $length; $at++) {
-            if (isset($raw[$at])) {
-                continue;
-            }
-            if ($alt[$at] === '[') {
-                $open[] = $at;
-            } elseif ($alt[$at] === ']') {
-                if ($at >= 2 && $alt[$at - 1] === '^' && end($open) === $at - 2) {
-                    $lone[$at] = true;
-                } elseif ($open !== []) {
-                    $opener = array_pop($open);
-                    if (($alt[$opener + 1] ?? '') === '^') {
-                        $notes[] = $at;
-                    } elseif (($alt[$at + 1] ?? '') === '(' && !isset($raw[$at + 1])) {
-                        $end = self::tailEnd($alt, $at + 1);
-                        $at = $end < 0 ? $at : $end - 1;
-                    }
-                } else {
-                    $lone[$swap && $notes !== [] ? array_pop($notes) : $at] = true;
-                }
-            }
-        }
-        foreach ($open as $at) {
-            $lone[$at] = true;
-        }
     }
 }
