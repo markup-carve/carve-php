@@ -127,7 +127,7 @@ final class TypedDiffRenderer
         $doc = $deleted || $oldLive ? $this->old : $this->next;
         $definitions = $deleted || $oldLive ? $this->oldDefinitions : $this->nextDefinitions;
         $html = $this->markup->withoutNotes(
-            $this->documentHtml($deleted ? $this->oldHtml : $this->nextHtml, $doc->withChildren([$node, ...$definitions])),
+            $this->documentHtml($deleted ? $this->oldHtml : $this->nextHtml, $doc->withChildren([$node, ...$definitions]), $doc),
         );
 
         return $deleted ? $this->markup->inert($html) : $html;
@@ -240,9 +240,9 @@ final class TypedDiffRenderer
      * @throws \MarkupCarve\Carve\CarveRenderError C2-H-130: a fragment with a loss under `strictLosses`, as `render()`.
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    private function documentHtml(TypedHtmlRenderer $renderer, Document $doc): string
+    private function documentHtml(TypedHtmlRenderer $renderer, Document $doc, ?Document $targets = null): string
     {
-        $out = $renderer->renderLogged($doc, false) ?? throw new UnsupportedNode();
+        $out = $renderer->renderLogged($doc, false, targets: $targets) ?? throw new UnsupportedNode();
         if ($renderer->o->strictLosses && $out->losses !== []) {
             throw new CarveRenderError();
         }

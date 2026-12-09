@@ -53,6 +53,7 @@ use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Snippet\Expander;
+use WeakMap;
 
 /**
  * The HTML of a readonly tree, read from its nodes with no engine tree in between. It covers the block and inline
@@ -116,6 +117,13 @@ final class TypedHtmlRenderer
 
     private TypedResolution $resolution;
 
+    /**
+     * The cross-reference targets of each tree whose fragments this renderer writes.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Document, \MarkupCarve\Carve\Html\Typed\TypedXrefs>
+     */
+    private WeakMap $targets;
+
     private TypedCodeBlocks $codeBlocks;
 
     private ?TypedPlainText $glyphs = null;
@@ -132,6 +140,7 @@ final class TypedHtmlRenderer
     public function __construct(public readonly Options $o, private readonly bool $transformsRun = false)
     {
         $this->resolution = new TypedResolution();
+        $this->targets = new WeakMap();
         $this->start();
     }
 
@@ -168,6 +177,8 @@ final class TypedHtmlRenderer
      * @param bool $snippets False when the parse saw no snippet definition or use.
      * @param \MarkupCarve\Carve\Html\Typed\TypedResolution|null $resolution The results of a view a document
      *   transform changed, in place of those the parse wrote into the nodes.
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $targets The tree `$doc` is a fragment of: its
+     *   cross-reference targets (C2-H-219).
      */
     public function render(
         Document $doc,
@@ -176,8 +187,9 @@ final class TypedHtmlRenderer
         ?OwnLines $ownLines = null,
         bool $snippets = true,
         ?TypedResolution $resolution = null,
+        ?Document $targets = null,
     ): ?string {
-        $out = $this->renderLogged($doc, $includes, $lossless, $ownLines, $snippets, $resolution);
+        $out = $this->renderLogged($doc, $includes, $lossless, $ownLines, $snippets, $resolution, $targets);
 
         return $out === null || ($this->strict && $out->losses !== []) ? null : $out->html;
     }
@@ -192,6 +204,7 @@ final class TypedHtmlRenderer
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines The own lines of the captioned blocks of a source render.
      * @param bool $snippets False when the parse saw no snippet definition or use.
      * @param \MarkupCarve\Carve\Html\Typed\TypedResolution|null $resolution The results of a changed view.
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $targets The tree `$doc` is a fragment of.
      */
     public function renderLogged(
         Document $doc,
@@ -200,6 +213,7 @@ final class TypedHtmlRenderer
         ?OwnLines $ownLines = null,
         bool $snippets = true,
         ?TypedResolution $resolution = null,
+        ?Document $targets = null,
     ): ?TypedRendered {
         if (!$this->supports()) {
             return null;
@@ -210,6 +224,7 @@ final class TypedHtmlRenderer
             $this->start();
         }
         $this->used = true;
+        $this->inline->targets = $targets === null ? null : $this->targets[$targets] ??= $this->inline->xrefsOf($targets);
         $this->includesExpanded = $includes;
         $this->inline->spans->oneScope = !$includes;
         $this->snippetDefinitions = $snippets;
