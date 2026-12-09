@@ -247,7 +247,8 @@ final class DjotBlockParser extends BlockParser
         // array_key_last, not end(): end() moves the pointer and copies the shared array on every block.
         $code = $children[array_key_last($children)] ?? null;
         if ($code instanceof CodeBlock) {
-            (new DjotFenceColumn($this->sourceLines))->restore($code, $lines, $start, $consumed, $this->sourceIndex(...));
+            $columns = new DjotFenceColumn($this->sourceLines);
+            $columns->restore($code, $lines, $start, $consumed, $this->sourceIndex(...));
             (new DjotBlankCodeLines($this->sourceLines))->restore(
                 $code,
                 $lines,
@@ -256,6 +257,13 @@ final class DjotBlockParser extends BlockParser
                 $this->sourceIndex(...),
                 strspn($lines[$start], ' '),
             );
+            $opener = $this->djotFences->parseCodeFenceOpener($lines[$start]);
+            $last = $start + $consumed - 1;
+            $closed = $opener === null || $consumed > 1
+                && $this->djotFences->isCodeFenceCloser($lines[$last], $opener['char'], $opener['length']);
+            if (!$closed) {
+                $columns->keepOwnedBlankLines($code, $lines, $last, $this->sourceIndex(...));
+            }
         }
 
         return $consumed;
@@ -285,7 +293,11 @@ final class DjotBlockParser extends BlockParser
                     explode("\n", $raw->getContent()),
                 )));
             }
-            (new DjotFenceColumn($this->sourceLines))->restore($raw, $lines, $start, $consumed, $this->sourceIndex(...));
+            $columns = new DjotFenceColumn($this->sourceLines);
+            $columns->restore($raw, $lines, $start, $consumed, $this->sourceIndex(...));
+            if (!$fence['closed']) {
+                $columns->keepOwnedBlankLines($raw, $lines, $start + $consumed - 1, $this->sourceIndex(...));
+            }
         }
 
         return $consumed;

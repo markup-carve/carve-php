@@ -58,6 +58,34 @@ final class DjotFenceColumn
     }
 
     /**
+     * carve-php#6982: an unclosed fence runs to the end of its container and keeps the blank lines inside it, which
+     * the library's list and footnote readers trim from the body. Appends the blank source lines after the body's last
+     * line that still carry that line's quote markers.
+     *
+     * @param \Djot\Node\Block\CodeBlock|\Djot\Node\Block\RawBlock $block An unclosed block read up to `$last`.
+     * @param array<string> $lines
+     * @param int $last
+     * @param \Closure(int): int $source
+     */
+    public function keepOwnedBlankLines(CodeBlock|RawBlock $block, array $lines, int $last, Closure $source): void
+    {
+        $at = $source($last);
+        $prefix = $this->prefixWidth($lines, $last, $source);
+        if ($last !== count($lines) - 1 || $at < 0 || $prefix === null) {
+            return;
+        }
+        $quotes = substr_count(substr($this->sourceLines[$at], 0, $prefix), '>');
+        $blank = '/\A[ \t]*+(?:>[ \t]*+){' . $quotes . '}\z/';
+        $count = 0;
+        while (preg_match($blank, $this->sourceLines[$at + 1 + $count] ?? 'x') === 1) {
+            $count++;
+        }
+        if ($count > 0) {
+            $block->setContent($block->getContent() . str_repeat("\n", $count));
+        }
+    }
+
+    /**
      * How many source columns the body line `$line` lost to its container prefix, null where unknown.
      *
      * @param array<string> $lines
