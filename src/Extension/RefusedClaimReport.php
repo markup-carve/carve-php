@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use Closure;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Node;
@@ -60,36 +61,9 @@ final class RefusedClaimReport
     }
 
     /**
-     * The refused node in the claimed tree; a claim below it rebuilds it, and then the node of its kind at its source
-     * range stands in for it; one the claimed tree does not hold keeps its place before the claims.
-     */
-    private function place(RefusedClaim $claim, Node $claimed, Document $before, int $nth): RefusedClaimPlace
-    {
-        $node = $claim->node;
-        $same = static fn (Node $candidate): bool => $candidate === $node;
-        $path = array_key_first((new TypedNodePaths($this->skips(...)))->occurrences($claimed, $same));
-        if ($path !== null) {
-            return new RefusedClaimPlace($claim, (string)$path, $claimed, $node);
-        }
-        $pos = property_exists($node, 'pos') ? $node->pos : null;
-        if ($pos instanceof Position) {
-            $range = static fn (Node $candidate): bool => $candidate::class === $node::class
-                && property_exists($candidate, 'pos') && $candidate->pos == $pos;
-            $found = (new TypedNodePaths($this->skips(...)))->occurrences($claimed, $range);
-            $paths = array_keys($found);
-            $path = $paths[$nth] ?? $paths[0] ?? null;
-            if ($path !== null) {
-                $standIn = $found[$path];
-
-                return new RefusedClaimPlace($claim, (string)$path, $claimed, $standIn);
-            }
-        }
-
-        return new RefusedClaimPlace($claim, (new TypedNodePaths())->collect($before, [$node])[$node] ?? null, $before, $node);
-    }
-
-    /**
-     * Refused nodes of one file included twice share their kind and range: the n-th of them takes the n-th match.
+     * Each refused node in the claimed tree, found in one walk of each tree. A claim below a refused node rebuilds it,
+     * and then the node of its kind at its source range stands in: the n-th of those in the tree before the claims
+     * takes the n-th in the claimed tree, so each copy of a file included twice keeps its own place.
      *
      * @param list<\MarkupCarve\Carve\Extension\RefusedClaim> $refused
      * @param \MarkupCarve\Carve\Ast\Generated\Document $before
@@ -99,23 +73,101 @@ final class RefusedClaimReport
      */
     private function located(array $refused, Node $claimed, Document $before): array
     {
-        $nodes = array_map(static fn (RefusedClaim $claim): Node => $claim->node, $refused);
-        $earlier = (new TypedNodePaths())->collect($before, $nodes);
-        $order = new TypedNodePaths();
-        usort(
-            $refused,
-            static fn (RefusedClaim $a, RefusedClaim $b): int => $order->compare($earlier[$a->node] ?? '', $earlier[$b->node] ?? ''),
-        );
-        $seen = [];
+        $match = $this->matcher($refused);
+        [$after, $byKey] = $this->claimedPlaces($claimed, $match);
+        $earlier = $this->earlierPlaces($before, $match);
         $located = [];
         foreach ($refused as $claim) {
-            $pos = property_exists($claim->node, 'pos') ? $claim->node->pos : null;
-            $key = $claim->node::class . ($pos instanceof Position ? "\0{$pos->file}\0{$pos->startOffset}\0{$pos->endOffset}" : '');
-            $seen[$key] = ($seen[$key] ?? -1) + 1;
-            $located[] = $this->place($claim, $claimed, $before, $seen[$key]);
+            $node = $claim->node;
+            $path = $after[$node] ?? null;
+            if ($path !== null) {
+                $located[] = new RefusedClaimPlace($claim, $path, $claimed, $node);
+
+                continue;
+            }
+            [$earlierPath, $nth] = $earlier[$node] ?? [null, 0];
+            $standIn = $byKey[$this->key($node) ?? "\0"][$nth] ?? null;
+            $located[] = $standIn === null
+                ? new RefusedClaimPlace($claim, $earlierPath, $before, $node)
+                : new RefusedClaimPlace($claim, $standIn[0], $claimed, $standIn[1]);
         }
 
         return $located;
+    }
+
+    /**
+     * Accepts a refused node, or any node of the kind and source range of one.
+     *
+     * @param list<\MarkupCarve\Carve\Extension\RefusedClaim> $refused
+     *
+     * @return \Closure(\MarkupCarve\Carve\Ast\Node): bool
+     */
+    private function matcher(array $refused): Closure
+    {
+        /** @var \WeakMap<\MarkupCarve\Carve\Ast\Node, true> $own */
+        $own = new WeakMap();
+        $keys = [];
+        foreach ($refused as $claim) {
+            $own[$claim->node] = true;
+            $keys[$this->key($claim->node) ?? "\0"] = true;
+        }
+
+        return fn (Node $node): bool => isset($own[$node]) || isset($keys[$this->key($node) ?? '']);
+    }
+
+    /**
+     * The first path of each matched node in the claimed tree outside fallbacks, and the matches by kind and range in
+     * document order.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $claimed
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node): bool $match
+     *
+     * @return array{0: \WeakMap<\MarkupCarve\Carve\Ast\Node, string>,
+     *   1: array<string, list<array{0: string, 1: \MarkupCarve\Carve\Ast\Node}>>}
+     */
+    private function claimedPlaces(Node $claimed, Closure $match): array
+    {
+        /** @var \WeakMap<\MarkupCarve\Carve\Ast\Node, string> $after */
+        $after = new WeakMap();
+        $byKey = [];
+        foreach ((new TypedNodePaths($this->skips(...)))->occurrences($claimed, $match) as $path => $node) {
+            $after[$node] ??= (string)$path;
+            $byKey[$this->key($node) ?? ''][] = [(string)$path, $node];
+        }
+
+        return [$after, $byKey];
+    }
+
+    /**
+     * Each matched node of the tree before the claims: its path and its ordinal among the nodes of its kind and range.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $before
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node): bool $match
+     *
+     * @return \WeakMap<\MarkupCarve\Carve\Ast\Node, array{0: string, 1: int}>
+     */
+    private function earlierPlaces(Document $before, Closure $match): WeakMap
+    {
+        /** @var \WeakMap<\MarkupCarve\Carve\Ast\Node, array{0: string, 1: int}> $earlier */
+        $earlier = new WeakMap();
+        $counts = [];
+        foreach ((new TypedNodePaths())->occurrences($before, $match) as $path => $node) {
+            $key = $this->key($node) ?? '';
+            $counts[$key] = ($counts[$key] ?? -1) + 1;
+            $earlier[$node] ??= [(string)$path, $counts[$key]];
+        }
+
+        return $earlier;
+    }
+
+    /**
+     * A node's kind and source range, which a node a claim rebuilt keeps.
+     */
+    private function key(Node $node): ?string
+    {
+        $pos = property_exists($node, 'pos') ? $node->pos : null;
+
+        return $pos instanceof Position ? $node::class . "\0{$pos->file}\0{$pos->startOffset}\0{$pos->endOffset}" : null;
     }
 
     /**
