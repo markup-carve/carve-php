@@ -1234,33 +1234,45 @@ final class DjotBlockParser extends BlockParser
 
     /**
      * A note strips up to two columns from each line, so a line indented by one column would end up level with
-     * deeper lines. When the note has such a line, each indented line is handed over with a tab in its first column,
-     * and the library strips one column from all of them.
+     * deeper lines. When the note has such a line, its lines are handed over with a tab in the first column of each
+     * indented line, and the library strips one column from all of them. The view ends where a line after a blank is
+     * not indented, as the note cannot reach past it.
      *
      * @param array<string> $lines
      * @param int $start
+     * @param array<int>|null $lineMap
      *
-     * @return array<string>
+     * @return array{array<string>, array<int>}|null The note's lines and their line map, null where none is shallow.
      */
-    private function noteColumns(array $lines, int $start): array
+    private function noteColumns(array $lines, int $start, ?array $lineMap): ?array
     {
         $count = count($lines);
         $end = $start + 1;
+        $blank = false;
         $shallow = false;
-        while ($end < $count && (strspn($lines[$end], ' ') > 0 || trim($lines[$end]) === '')) {
-            $shallow = $shallow || (strspn($lines[$end], ' ') === 1 && trim($lines[$end]) !== '');
-            $end++;
-        }
-        if (!$shallow) {
-            return $lines;
-        }
-        for ($i = $start + 1; $i < $end; $i++) {
-            if (trim($lines[$i]) !== '') {
-                $lines[$i] = "\t" . substr($lines[$i], 1);
+        for (; $end < $count; $end++) {
+            $indent = strspn($lines[$end], ' ');
+            if (trim($lines[$end]) === '') {
+                $blank = true;
+            } elseif ($indent === 0 && $blank) {
+                break;
+            } else {
+                $blank = false;
+                $shallow = $shallow || $indent === 1;
             }
         }
+        if (!$shallow) {
+            return null;
+        }
+        $view = [];
+        $map = [];
+        for ($i = $start; $i < $end; $i++) {
+            $line = $lines[$i];
+            $view[] = $i > $start && trim($line) !== '' && $line[0] === ' ' ? "\t" . substr($line, 1) : $line;
+            $map[] = $lineMap === null ? $i : ($lineMap[$i] ?? -1);
+        }
 
-        return $lines;
+        return [$view, $map];
     }
 
     /**
@@ -1291,9 +1303,11 @@ final class DjotBlockParser extends BlockParser
         $isNote = str_starts_with($text, '[^') && preg_match('/^\[\^([^\]]+)\]:/', $text, $matches) === 1;
         if ($isNote) {
             $this->noteStack[] = StringUtil::normalizeLabel($matches[1]);
-            $lines = $this->noteColumns($lines, $start);
         }
-        $consumed = parent::tryParseFootnoteDefinition($lines, $start, $parent, $lineMap);
+        $view = $isNote && $parent !== null ? $this->noteColumns($lines, $start, $lineMap) : null;
+        $consumed = $view === null
+            ? parent::tryParseFootnoteDefinition($lines, $start, $parent, $lineMap)
+            : parent::tryParseFootnoteDefinition($view[0], 0, $parent, $view[1]);
         if ($consumed !== null && $parent !== null) {
             $this->placeNote($parent, $before, $lines[$start], $line);
             $this->pendingAttributes = [];
