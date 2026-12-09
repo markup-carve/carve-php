@@ -54,33 +54,30 @@ final readonly class TypedParse
     }
 
     /**
-     * Extensions that can claim a node of the source take the engine parse; without the source only a parse with no
-     * extension is taken. Includes are expanded here only with no extension, whose claims in an included file the
-     * scan of the source does not see, and fall back on a shape `TypedIncludeFallback` refuses.
+     * No extension can claim a node of the source; without the source only a parse with no extension. Claims in an
+     * included file are read by the claim pass, which `takesClaimed()` admits.
      */
     public function takes(?string $source = null): bool
     {
         $extensions = $this->options->extensions;
-        $unclaimed = $extensions === [] || ($source !== null && (new ClaimScan($extensions))->unclaimed($source));
 
-        return $unclaimed && ($extensions === [] || $this->options->includeResolver === null);
+        return $extensions === [] || ($source !== null && (new ClaimScan($extensions))->unclaimed($source));
     }
 
     /**
-     * A source an extension may claim, which the typed claim pass reads (`parse()` throws `TypedClaimFallback` where
-     * it cannot). Includes take the engine parse.
+     * A source an extension may claim, which the typed claim pass reads.
      */
     public function takesClaimed(): bool
     {
-        return $this->options->extensions !== [] && $this->options->includeResolver === null;
+        return $this->options->extensions !== [];
     }
 
     /**
-     * The source layout of expanded includes is the engine's still.
+     * The source layout, of expanded includes too.
      */
     public function takesLayout(?string $source = null): bool
     {
-        return $this->takes($source) && $this->options->includeResolver === null;
+        return $this->takes($source);
     }
 
     /**
@@ -153,7 +150,7 @@ final readonly class TypedParse
             unset($parser);
             // A use reads `{{`, as an include does.
             $snippets = $sink->hasSnippetDefinition || str_contains($source, '{{');
-            $claims = $this->claims($source, $sink);
+            $claims = $this->claims($source, $sink, $expander);
             $claimed = $claims === null ? null : $this->claimed($doc, $claims);
             $entries = array_map(
                 static fn (TypedDiagnostic $entry): Diagnostic => $entry->toPublic(),
@@ -198,20 +195,44 @@ final readonly class TypedParse
 
     /**
      * C2-X-005: the claim pass of the source, or null when no extension can claim a node of it.
-     *
-     * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
      */
-    private function claims(string $source, TypedTreeSink $sink): ?TypedClaims
+    private function claims(string $source, TypedTreeSink $sink, ?TypedExpander $expander): ?TypedClaims
     {
         $extensions = $this->options->extensions;
-        if ($extensions === [] || (new ClaimScan($extensions))->unclaimed($source)) {
+        if ($extensions === [] || $this->unclaimed(new ClaimScan($extensions), $source, $expander)) {
             return null;
         }
-        if ($this->options->includeResolver !== null) {
-            throw new TypedClaimFallback();
+
+        $names = $sink->leaves()->sourceNames;
+        $linkKeys = $sink->ownLinkKeys;
+        if (($expander->sinks ?? []) !== []) {
+            $names = clone $names;
+        }
+        foreach ($expander->sinks ?? [] as $included) {
+            foreach ($included->leaves()->sourceNames as $div => $name) {
+                $names[$div] = $name;
+            }
+            $linkKeys += $included->ownLinkKeys;
         }
 
-        return new TypedClaims($extensions, $sink->leaves()->sourceNames, $sink->ownLinkKeys, $this->claimQuotes, $this->slotCopies);
+        return new TypedClaims($extensions, $names, $linkKeys, $this->claimQuotes, $this->slotCopies, $expander !== null);
+    }
+
+    /**
+     * No extension can claim a node of the source or of a file it includes.
+     */
+    private function unclaimed(ClaimScan $scan, string $source, ?TypedExpander $expander): bool
+    {
+        if (!$scan->unclaimed($source)) {
+            return false;
+        }
+        foreach ($expander->sources ?? [] as $included) {
+            if (!$scan->unclaimed($included)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

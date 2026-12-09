@@ -81,6 +81,13 @@ final class TypedExpander
      */
     public array $sources = [];
 
+    /**
+     * The parse of every included file, for the claim pass, which reads their div names and link keys.
+     *
+     * @var list<\MarkupCarve\Carve\Block\TypedTreeSink>
+     */
+    public array $sinks = [];
+
     public function __construct(private Options $options, private bool $positions, private HeadingIds $headingIds)
     {
         $this->frames = new SplObjectStorage();
@@ -564,6 +571,7 @@ final class TypedExpander
             symbols: $this->options->symbols,
         );
         (new BlockParser($sink))->parse($source, $fileStart);
+        $this->sinks[] = $sink;
 
         return $sink;
     }
