@@ -656,7 +656,7 @@ final class Resolver
                 $this->nodeScope[spl_object_id($node)] = $scope;
                 $this->snippetReferences[] = $node;
             }
-            array_push($pending, ...Walk::kids($node));
+            array_push($pending, ...Walk::allKids($node));
         }
     }
 

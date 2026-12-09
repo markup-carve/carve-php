@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Extension\Spoiler;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -110,5 +111,17 @@ final class SnippetReferenceLink6963Test extends TestCase
         // C2-N-090: a note reference in a definition still takes no number.
         self::assertSame('footnote_ref', $note['type'] ?? null);
         self::assertArrayNotHasKey('number', $note);
+    }
+
+    /**
+     * A reference in an extension's fallback resolves too, whatever the extension renders.
+     */
+    public function testExtensionFallbackReferenceResolves(): void
+    {
+        $source = "{\$s}: :spoiler[[x][r]]\n\n[r]: /r\n\n{{ \$s }}\n";
+        $tree = json_decode(Carve::toJson($source, ['extensions' => [Spoiler::bundle()]]), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($tree);
+
+        self::assertSame('/r', $tree['children'][0]['children'][0]['fallback'][0]['href'] ?? null);
     }
 }
