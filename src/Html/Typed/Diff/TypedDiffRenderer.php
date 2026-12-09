@@ -81,8 +81,8 @@ final class TypedDiffRenderer
         $this->markup = $markup;
         $this->keys = new DiffNodeKeys();
         $keys = $this->keys;
-        $this->nodes = new DiffAlignment($keys->equal(...), $keys->compatible(...));
-        $this->tokens = new DiffAlignment(static fn (string $a, string $b): bool => $a === $b);
+        $this->nodes = new DiffAlignment($keys->identity(...), $keys->compatible(...));
+        $this->tokens = new DiffAlignment(static fn (string $token): string => $token);
         $this->structures = new DiffStructures($this, $markup, $this->nodes);
         $this->oldDefinitions = $this->definitions($old);
         $this->nextDefinitions = $this->definitions($next);
