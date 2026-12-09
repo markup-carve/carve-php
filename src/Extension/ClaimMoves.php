@@ -21,7 +21,9 @@ final class ClaimMoves
     private WeakMap $claims;
 
     /**
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Ast\Node>
+     * Each copy of a node: the claim view's, and the fallback's once lowering rebuilt it.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, list<\MarkupCarve\Carve\Ast\Node>>
      */
     private WeakMap $copies;
 
@@ -43,7 +45,9 @@ final class ClaimMoves
 
     public function copied(Node $original, Node $copy): void
     {
-        $this->copies[$original] = $copy;
+        $copies = $this->copies[$original] ?? [];
+        $copies[] = $copy;
+        $this->copies[$original] = $copies;
     }
 
     public function empty(): bool
@@ -62,7 +66,7 @@ final class ClaimMoves
     }
 
     /**
-     * The node and each later stand-in of it, in the order the pass made them.
+     * The node and every later stand-in of it, each after the one it stands in for.
      *
      * @return list<\MarkupCarve\Carve\Ast\Node>
      */
@@ -70,13 +74,20 @@ final class ClaimMoves
     {
         $chain = [$node];
         $seen = [spl_object_id($node) => true];
-        while (true) {
-            $next = $this->claims[$node] ?? $this->copies[$node] ?? null;
-            if ($next === null || isset($seen[spl_object_id($next)])) {
-                return $chain;
+        for ($at = 0; isset($chain[$at]); $at++) {
+            $current = $chain[$at];
+            $next = $this->copies[$current] ?? [];
+            if (isset($this->claims[$current])) {
+                $next = [$this->claims[$current]];
             }
-            $seen[spl_object_id($next)] = true;
-            $chain[] = $node = $next;
+            foreach ($next as $standIn) {
+                if (!isset($seen[spl_object_id($standIn)])) {
+                    $seen[spl_object_id($standIn)] = true;
+                    $chain[] = $standIn;
+                }
+            }
         }
+
+        return $chain;
     }
 }

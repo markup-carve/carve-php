@@ -282,7 +282,7 @@ final class TypedClaims
         if ($this->engineShaped($extension, $refused)) {
             throw new TypedClaimFallback();
         }
-        $extension = ($this->lowering ??= new FallbackLowering())->of($claimed->resolved($extension, $this->slotCopies));
+        $extension = ($this->lowering ??= new FallbackLowering($this->moves))->of($claimed->resolved($extension, $this->slotCopies));
         if (!$refused) {
             return $extension;
         }

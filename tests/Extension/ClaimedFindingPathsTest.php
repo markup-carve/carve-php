@@ -99,6 +99,11 @@ final class ClaimedFindingPathsTest extends TestCase
             'the content in both' => ['both', "{#a}\nx\n\n::: box\n{#a}\ny\n:::\n", [['duplicate-id', '/children/1/fallback/0']]],
             'the content in an unresolved slot' => ['slots', "{#a}\nx\n\n::: box\n{#a}\ny\n:::\n", []],
             'the first id in an unresolved slot' => ['slots', "::: box\n{#a}\ny\n:::\n\n{#a}\nz\n", []],
+            'a lowered core inline extension in the fallback' => [
+                'fallback',
+                "{#a}\nx\n\n::: box\n:hi[y]{#a}\n:::\n",
+                [['duplicate-id', '/children/1/fallback/0/children/0']],
+            ],
             'a parse finding below the claimed node' => [
                 'both',
                 "::: box\n``` js\nopen\n",

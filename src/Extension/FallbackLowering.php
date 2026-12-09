@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\Span;
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 
@@ -25,6 +27,13 @@ final class FallbackLowering
 {
     private ?ChildListRewriter $rewriter = null;
 
+    /**
+     * @param \MarkupCarve\Carve\Extension\ClaimMoves $moves Receives each node the lowering rebuilt, as a copy.
+     */
+    public function __construct(private readonly ClaimMoves $moves)
+    {
+    }
+
     public function of(BlockExtension|InlineExtension $node): BlockExtension|InlineExtension
     {
         if ($node->fallback !== null) {
@@ -33,6 +42,7 @@ final class FallbackLowering
                 ? $rewriter->list($node->fallback, ChildSlot::Fallback, BlockContent::class)
                 : $rewriter->list($node->fallback, ChildSlot::Fallback, InlineContent::class);
             if ($fallback !== $node->fallback) {
+                $this->record($node->fallback, $fallback);
                 $node = $node->withFallback($fallback);
             }
         }
@@ -50,6 +60,30 @@ final class FallbackLowering
         }
 
         return $items === $slots->items ? $node : $node->withSlots(new NodeSlots($items));
+    }
+
+    /**
+     * A lowered list has the shape of the list it lowered, a span in each lowered node's place, so the walks pair them.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $before
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $after
+     */
+    private function record(array $before, array $after): void
+    {
+        foreach ($before as $i => $old) {
+            $new = $after[$i];
+            if ($old === $new || !$old instanceof Node || !$new instanceof Node) {
+                continue;
+            }
+            $copies = (new NodeWalker($new))->walk();
+            foreach ((new NodeWalker($old))->walk() as $inside) {
+                $copy = $copies->current();
+                $copies->next();
+                if ($copy !== $inside) {
+                    $this->moves->copied($inside, $copy);
+                }
+            }
+        }
     }
 
     /**
