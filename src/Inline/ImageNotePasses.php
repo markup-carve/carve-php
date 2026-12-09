@@ -27,7 +27,7 @@ final class ImageNotePasses
     {
         $first = new Scanner($this->content, $this->ctx, $this->depth, $this->mode);
         $tokens = $first->scan();
-        if ($first->noteUnclosed) {
+        if ($first->noteUnclosed || ($first->capHit && $first->caretInNote)) {
             $scanner = $this->readNotes($first, false);
         } elseif ($first->percentInImage && $first->percentOutsideFormed()) {
             $scanner = $this->readNotes($first, true);

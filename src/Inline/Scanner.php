@@ -310,7 +310,7 @@ final class Scanner
     /**
      * C2-I-089: whether a caret pair was read while a note was open. Without one, an unclosed `^[` reads as it did.
      */
-    private bool $caretInNote = false;
+    public bool $caretInNote = false;
 
     /**
      * Notes retained across planning scans, or null outside a narrowing scan.
@@ -385,6 +385,11 @@ final class Scanner
      * Whether an opener was refused at the depth cap (C2-I-118).
      */
     public bool $capHit = false;
+
+    /**
+     * Whether the delimiter just read is text: a closer whose bare reading can only open, at the cap (C2-I-118).
+     */
+    private bool $capText = false;
 
     /**
      * The inline footnotes open on the bracket stack.
@@ -1490,6 +1495,18 @@ final class Scanner
     private function delim(array $token): int
     {
         $this->delims = true;
+        if ($this->capTracking) {
+            // The pairing pass sees other open entries; the decision uses those open when the scan read it.
+            $capDepth = $this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes;
+            if (!$this->trackCapDelimiter($token[1], $token[2], $token[3], $token[4], $token[5])) {
+                $token[self::CAP_DEPTH] = $capDepth;
+            }
+            if ($this->capText) {
+                $this->capText = false;
+
+                return $token[3];
+            }
+        }
         if ($token[1] === self::OPENER) {
             $this->openBraces[] = [$token[4], $token[2]];
         } elseif ($token[1] === self::CLOSER) {
@@ -1502,13 +1519,6 @@ final class Scanner
 
                     break;
                 }
-            }
-        }
-        if ($this->capTracking) {
-            // The pairing pass sees other open entries; the decision uses those open when the scan read it.
-            $capDepth = $this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes;
-            if (!$this->trackCapDelimiter($token[1], $token[2], $token[3], $token[4], $token[5])) {
-                $token[self::CAP_DEPTH] = $capDepth;
             }
         }
 
@@ -1558,7 +1568,8 @@ final class Scanner
             return true;
         }
         if (($flags & self::CAN_OPEN) !== 0) {
-            $this->openCapDelimiter($mark, $end);
+            // A braced closer read as a bare opener at the cap is text: it can close nothing either.
+            $this->capText = !$this->openCapDelimiter($mark, $end) && !$bare && ($flags & self::CAN_CLOSE) === 0;
 
             return false;
         }
@@ -1569,12 +1580,18 @@ final class Scanner
         return false;
     }
 
-    private function openCapDelimiter(string $kind, int $end): void
+    /**
+     * Returns whether the opener counts; one at the cap does not.
+     */
+    private function openCapDelimiter(string $kind, int $end): bool
     {
-        if ($this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes < Tables::INLINE_DEPTH) {
-            $this->capDelims[] = [$kind, $this->capPoison['*'], $this->capPoison['/'], $end];
-            $this->passOwn?->drop();
+        if ($this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes >= Tables::INLINE_DEPTH) {
+            return false;
         }
+        $this->capDelims[] = [$kind, $this->capPoison['*'], $this->capPoison['/'], $end];
+        $this->passOwn?->drop();
+
+        return true;
     }
 
     private function closeCapDelimiter(string $kind, int $start, bool $bare): bool
