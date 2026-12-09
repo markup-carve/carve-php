@@ -1,0 +1,179 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Inline;
+
+/**
+ * C2-I-089: the candidate passes that settle which inline footnotes close once the caret pairs inside a closing one
+ * read as ordinary brackets, and which notes are text.
+ *
+ * @internal
+ */
+final class NotePasses
+{
+    /**
+     * C2-I-089: a note that closes only while another caret pair opens takes bounded narrowing passes.
+     *
+     * @var int
+     */
+    private const MAX_PASSES = 8;
+
+    /**
+     * Candidate notes by caret offset, with their close, or -1 while one has not closed yet.
+     *
+     * @var array<int, int>
+     */
+    public array $candidates;
+
+    /**
+     * Notes that are text, by caret offset, with the end of the span in which their caret pairs are ordinary.
+     *
+     * @var array<int, int>
+     */
+    public array $textNotes = [];
+
+    /**
+     * Whether the passes stopped changing before the bound.
+     */
+    public bool $settled = false;
+
+    /**
+     * @param \MarkupCarve\Carve\Inline\Content $content
+     * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
+     * @param int $depth
+     * @param int $mode
+     * @param array<int, int> $candidates The notes of the scan with every caret pair open.
+     * @param bool $unclosedText With it a note that stays open is text, and so is a swallowed one whose bracket
+     *   stays open; without it only a note that stops closing is.
+     */
+    public function __construct(
+        private readonly Content $content,
+        private readonly InlineContext $ctx,
+        private readonly int $depth,
+        private readonly int $mode,
+        array $candidates,
+        private bool $unclosedText,
+    ) {
+        $this->candidates = $candidates;
+    }
+
+    public function run(): self
+    {
+        for ($pass = 0; $pass < self::MAX_PASSES; $pass++) {
+            $probe = (new Scanner($this->content, $this->ctx, $this->depth, $this->mode))
+                ->withCandidates($this->candidates, $this->textNotes);
+            $probe->scan();
+            // Past the cap a swallowed note may read otherwise on its own (C2-I-118): leave it to the plan.
+            if ($this->unclosedText && $probe->capHit) {
+                if ($pass > 0) {
+                    break;
+                }
+                $this->unclosedText = false;
+            }
+            if (!$this->narrow($probe->noteStates, $probe->swallowedOpen)) {
+                $this->settled = true;
+
+                break;
+            }
+        }
+
+        return $this;
+    }
+
+    /**
+     * The notes the plan scan opens: none once the passes read past the cap.
+     *
+     * @return array<int, int>
+     */
+    public function closingNotes(): array
+    {
+        return $this->settled && $this->unclosedText ? $this->candidates : [];
+    }
+
+    /**
+     * The text notes that closed in the pass they were read in; an unclosed one is read by the plan scan, which
+     * keeps its depth (C2-I-118).
+     *
+     * @return array<int, int>
+     */
+    public function closedTextNotes(): array
+    {
+        return array_filter(
+            $this->textNotes,
+            static fn (int $end, int $start): bool => $end !== $start + 1,
+            ARRAY_FILTER_USE_BOTH,
+        );
+    }
+
+    /**
+     * Keeps the candidates of the last pass that closed again, and returns whether that changed the set.
+     *
+     * @param array<int, int> $observed
+     * @param array<int> $swallowedOpen
+     *
+     * @return bool
+     */
+    private function narrow(array $observed, array $swallowedOpen): bool
+    {
+        $changed = false;
+        foreach ($this->candidates as $start => $end) {
+            $now = $observed[$start] ?? null;
+            if ($now === null) {
+                continue;
+            }
+            if ($now >= 0) {
+                if ($end < 0) {
+                    $this->candidates[$start] = $now;
+                }
+            } elseif ($end >= 0 || $this->unclosedText) {
+                // One that closed only while a caret pair in it opened is text over that span; one that never
+                // closed, not even with its caret pairs ordinary, is text and holds only its `^[`.
+                $this->toText($start, $end);
+                $changed = true;
+            }
+        }
+        foreach ($observed as $start => $end) {
+            if ($end >= 0 && !isset($this->candidates[$start])) {
+                $this->candidates[$start] = $end;
+                $changed = true;
+            }
+        }
+
+        return ($this->unclosedText && $this->settleSwallowed($swallowedOpen)) || $changed;
+    }
+
+    private function toText(int $start, int $end): int
+    {
+        unset($this->candidates[$start]);
+
+        return $this->textNotes[$start] = $end >= 0 ? $end : $start + 1;
+    }
+
+    /**
+     * A note whose `^[` an enclosing note read as text, and whose `[` stayed open to the end, cannot close either:
+     * behind its `^[` every caret pair read as text, as inside it. This settles a run of them in one pass.
+     *
+     * @param array<int> $swallowedOpen
+     *
+     * @return bool
+     */
+    private function settleSwallowed(array $swallowedOpen): bool
+    {
+        if ($swallowedOpen === []) {
+            return false;
+        }
+        $spans = new TextNoteSpans($this->textNotes);
+        $settled = false;
+        $reach = -1;
+        foreach ($swallowedOpen as $start) {
+            if ($start < $reach || !isset($this->candidates[$start]) || $spans->covers($start)) {
+                continue;
+            }
+            $reach = $this->toText($start, $this->candidates[$start]);
+            $settled = true;
+        }
+
+        return $settled;
+    }
+}
