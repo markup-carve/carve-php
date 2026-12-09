@@ -30,7 +30,6 @@ final class TypedIncludes
         $out = [];
         foreach ($nodes as $node) {
             if ($node instanceof IncludeNode && $node->children !== null && $this->r->flattens($node)) {
-                $this->r->expandedInclude();
                 array_push($out, ...$this->flatten($node->children));
             } else {
                 $out[] = $node;
@@ -50,8 +49,6 @@ final class TypedIncludes
     {
         // Lists of blocks flatten an expanded include; a figure group, a note or a cell meets it as one block.
         if ($node->children !== null) {
-            $this->r->expandedInclude();
-
             return implode("\n", $this->r->blocks($node->children, $depth));
         }
         $html = $this->unexpanded($node, $depth, false);
