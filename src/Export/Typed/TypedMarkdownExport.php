@@ -59,9 +59,9 @@ use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Export\BlockRun;
 use MarkupCarve\Carve\Export\CodeFence;
-use MarkupCarve\Carve\Export\Exporter;
 use MarkupCarve\Carve\Export\ExportResult;
-use MarkupCarve\Carve\Export\Markdown;
+use MarkupCarve\Carve\Export\ExportText;
+use MarkupCarve\Carve\Export\MarkdownSyntax;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
@@ -173,7 +173,7 @@ final class TypedMarkdownExport
             return $head === '' ? '' : rtrim($head) . "\n";
         }
 
-        return Exporter::stripBidi($head . $body . "\n");
+        return ExportText::stripBidi($head . $body . "\n");
     }
 
     private function start(Document $doc, ?TypedStandIns $standIns): void
@@ -217,7 +217,7 @@ final class TypedMarkdownExport
         $paragraphs = [];
         foreach ($degraded as $lines) {
             $paragraphs[] = implode("\\\n", array_map(
-                static fn (string $line): string => Markdown::paragraphText(Markdown::escapeText($line)),
+                static fn (string $line): string => MarkdownSyntax::paragraphText(MarkdownSyntax::escapeText($line)),
                 $lines,
             ));
         }
@@ -321,7 +321,7 @@ final class TypedMarkdownExport
     {
         $table = $node instanceof Div ? $this->listTables->divTable($node) : null;
         if ($table !== null) {
-            $label = $node->groupLabel === null ? '' : Markdown::strongLine(Markdown::escapeText($node->groupLabel));
+            $label = $node->groupLabel === null ? '' : MarkdownSyntax::strongLine(MarkdownSyntax::escapeText($node->groupLabel));
             $this->writeText($run, $label . $this->tables->table($table));
 
             return;
@@ -377,7 +377,7 @@ final class TypedMarkdownExport
         if ($table !== null) {
             $props = $node->props === null ? null : json_decode($node->props->json, true);
             $label = is_array($props) && is_string($props['label'] ?? null)
-                ? Markdown::strongLine(Markdown::escapeText($props['label'])) : '';
+                ? MarkdownSyntax::strongLine(MarkdownSyntax::escapeText($props['label'])) : '';
             $this->writeText($run, $label . $this->tables->table($table));
 
             return;
@@ -390,7 +390,7 @@ final class TypedMarkdownExport
      */
     private function leafExtension(LeafExtension $node): string
     {
-        $text = Markdown::paragraphText($this->inline->inlines($node->children));
+        $text = MarkdownSyntax::paragraphText($this->inline->inlines($node->children));
 
         return $text === '' ? '' : $text . "\n\n";
     }
@@ -440,7 +440,7 @@ final class TypedMarkdownExport
     {
         foreach ($node->children as $child) {
             if ($child instanceof DefinitionTerm) {
-                $this->writeText($run, Markdown::strongLine($this->inline->inlines($child->children)));
+                $this->writeText($run, MarkdownSyntax::strongLine($this->inline->inlines($child->children)));
             } elseif ($child instanceof DefinitionDescription) {
                 $this->writeBlocks($run, $child->children);
             }
@@ -452,7 +452,7 @@ final class TypedMarkdownExport
      */
     private function attributesLoss(Node $node, ?Attributes $attrs): void
     {
-        if ($attrs !== null && Markdown::hasAttributes($this->run->nodes->attrs($attrs))) {
+        if ($attrs !== null && MarkdownSyntax::hasAttributes($this->run->nodes->attrs($attrs))) {
             $this->run->losses->record($node, 'markdown-attributes-dropped', 'Dropped block attributes in Markdown');
         }
     }
@@ -499,7 +499,7 @@ final class TypedMarkdownExport
             $node instanceof LinkReferenceDefinition
                 => $this->leaves->linkDefinition($node, isset($this->leaves->referenced[$node->key])),
             $node instanceof AbbreviationDef
-                => '*[' . Markdown::escapeHtml($node->key) . ']: ' . Markdown::escapeHtml($node->expansion) . "\n\n",
+                => '*[' . MarkdownSyntax::escapeHtml($node->key) . ']: ' . MarkdownSyntax::escapeHtml($node->expansion) . "\n\n",
             $node instanceof LeafExtension => $this->leafExtension($node),
             $node instanceof Footnote, $node instanceof Comment, $node instanceof Frontmatter,
             $node instanceof SnippetDefinition => '',
@@ -523,7 +523,7 @@ final class TypedMarkdownExport
     {
         $this->attributesLoss($node, $node->attrs);
 
-        $written = Markdown::paragraphText($this->inline->inlines($node->children)) . "\n\n";
+        $written = MarkdownSyntax::paragraphText($this->inline->inlines($node->children)) . "\n\n";
 
         return $this->flattened->captioned($node, $written, $node->caption, "\n");
     }
@@ -532,7 +532,7 @@ final class TypedMarkdownExport
     {
         $this->attributesLoss($node, $node->attrs);
         $inline = $this->oneLine($node->children);
-        $text = Markdown::trimSpace((string)preg_replace('/[\r\n]+/', ' ', $inline));
+        $text = MarkdownSyntax::trimSpace((string)preg_replace('/[\r\n]+/', ' ', $inline));
         // A closing run of `#` would be read as the optional closing sequence.
         $text = (string)preg_replace('/(^|[ \t])(#+)$/D', '$1\\\\$2', $text);
 
@@ -555,7 +555,7 @@ final class TypedMarkdownExport
     private function codeBlock(CodeBlock $node): string
     {
         $this->attributesLoss($node, $node->attrs);
-        $content = Markdown::clean($node->value);
+        $content = MarkdownSyntax::clean($node->value);
         $info = $this->fenceInfo($node);
         $delimiter = CodeFence::safe($content, str_contains($info, '`') ? '~' : '`');
         $body = $content === '' || str_ends_with($content, "\n") ? $content : $content . "\n";
@@ -572,7 +572,7 @@ final class TypedMarkdownExport
      */
     private function fenceInfo(CodeBlock $node): string
     {
-        $token = preg_split('/[ \t\n]/', Markdown::clean($node->syntax ?? ''))[0] ?? '';
+        $token = preg_split('/[ \t\n]/', MarkdownSyntax::clean($node->syntax ?? ''))[0] ?? '';
         $title = $this->run->nodes->attrs($node->attrs)?->exact('title');
         if ($title === null && $node->title !== null) {
             $title = (new TypedMarkdownSlugs($this->leaves, $this->run->nodes))->plain($node->title, false);
@@ -580,14 +580,14 @@ final class TypedMarkdownExport
         $info = $token;
         if ($title !== null) {
             if ($token !== '') {
-                $info .= ' "' . Markdown::escapeTitle($title) . '"';
+                $info .= ' "' . MarkdownSyntax::escapeTitle($title) . '"';
             } else {
                 $this->run->losses->record($node, 'fence-title-dropped', 'Dropped a code fence title without a language in Markdown');
             }
         }
         $label = $node->groupLabel ?? '';
 
-        return $label === '' ? $info : $info . ' [' . str_replace(['[', ']'], '', Markdown::clean($label)) . ']';
+        return $label === '' ? $info : $info . ' [' . str_replace(['[', ']'], '', MarkdownSyntax::clean($label)) . ']';
     }
 
     private function quote(BlockQuote $node): string
@@ -595,7 +595,7 @@ final class TypedMarkdownExport
         $this->attributesLoss($node, $node->attrs);
         $this->flattened->quoteDepth++;
         try {
-            $quoted = Markdown::quote($this->blocks($node->children));
+            $quoted = MarkdownSyntax::quote($this->blocks($node->children));
         } finally {
             $this->flattened->quoteDepth--;
         }
@@ -613,10 +613,10 @@ final class TypedMarkdownExport
     {
         $out = '';
         if ($title !== null) {
-            $out = Markdown::strongLine($this->oneLine($this->unwrapStrong($title)));
+            $out = MarkdownSyntax::strongLine($this->oneLine($this->unwrapStrong($title)));
         }
         if ($label !== null && $label !== '') {
-            $out .= Markdown::strongLine(Markdown::escapeText($label));
+            $out .= MarkdownSyntax::strongLine(MarkdownSyntax::escapeText($label));
         }
 
         return $out;
@@ -635,7 +635,7 @@ final class TypedMarkdownExport
         $out = [];
         foreach ($nodes as $node) {
             $children = $node instanceof InlineFootnote ? null : $this->run->nodes->children($node);
-            if ($node instanceof Strong && !Markdown::hasAttributes($this->run->nodes->attrs($node->attrs))) {
+            if ($node instanceof Strong && !MarkdownSyntax::hasAttributes($this->run->nodes->attrs($node->attrs))) {
                 array_push($out, ...$this->unwrapStrong($node->children));
             } elseif ($children !== null) {
                 $out[] = $this->withChildren($node, $this->unwrapStrong($children));
@@ -698,7 +698,7 @@ final class TypedMarkdownExport
             if ($item->task !== null) {
                 $prefix .= $item->task->mark === TaskMark::X ? '[x] ' : '[ ] ';
             }
-            $out .= Markdown::withMarker($prefix, $this->itemContent($item->children, $tight), $pad);
+            $out .= MarkdownSyntax::withMarker($prefix, $this->itemContent($item->children, $tight), $pad);
         }
 
         return $out . "\n";
@@ -742,7 +742,7 @@ final class TypedMarkdownExport
     {
         $closed = $above instanceof CodeBlock || $above instanceof ThematicBreak || $above instanceof Heading;
 
-        return Markdown::separatorCanGo($written, $closed || $above instanceof Paragraph, $closed, $aboveWritten);
+        return MarkdownSyntax::separatorCanGo($written, $closed || $above instanceof Paragraph, $closed, $aboveWritten);
     }
 
     private function carriedLineBlock(LineBlock $node): string
@@ -761,7 +761,7 @@ final class TypedMarkdownExport
             if ($children !== [] && $children[count($children) - 1] instanceof HardBreak) {
                 array_pop($children);
             }
-            $lines[] = Markdown::paragraphText($this->inline->verseLine($children));
+            $lines[] = MarkdownSyntax::paragraphText($this->inline->verseLine($children));
         }
 
         return $lines === [] ? '' : implode("\\\n", $lines) . "\n\n";
@@ -784,7 +784,8 @@ final class TypedMarkdownExport
             } finally {
                 $this->run->linkDepth = $depth;
             }
-            $definitions[spl_object_id($note)] = Markdown::withMarker('[^' . Markdown::escapeHtml($note->key) . ']: ', $body, 4);
+            $marker = '[^' . MarkdownSyntax::escapeHtml($note->key) . ']: ';
+            $definitions[spl_object_id($note)] = MarkdownSyntax::withMarker($marker, $body, 4);
         }
         if ($definitions === [] && $this->run->inlineNotes === []) {
             return '';

@@ -43,8 +43,8 @@ use MarkupCarve\Carve\Ast\NodeSlotOrder;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Diagnostics\Message;
-use MarkupCarve\Carve\Export\Exporter;
-use MarkupCarve\Carve\Export\Text as Sgr;
+use MarkupCarve\Carve\Export\AnsiText;
+use MarkupCarve\Carve\Export\ExportText;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Html\Typed\TypedIncludeText;
 use MarkupCarve\Carve\Options;
@@ -139,9 +139,9 @@ final class TypedTextExport
         $body = (string)preg_replace('/\n{3,}/', "\n\n", $this->blocks($doc->children) . $this->footnoteSection($doc));
         // The plain target keeps the indentation of its first line, which may be code; ANSI trims both ends.
         $ansi = $this->inline->ansi;
-        $text = $ansi ? Sgr::trim($body) : Sgr::trimEnd((string)preg_replace('/^\n+/', '', $body));
+        $text = $ansi ? AnsiText::trim($body) : AnsiText::trimEnd((string)preg_replace('/^\n+/', '', $body));
 
-        return Exporter::stripBidi(str_replace(Sgr::NBSP_HOLD, ' ', $text . "\n"));
+        return ExportText::stripBidi(str_replace(AnsiText::NBSP_HOLD, ' ', $text . "\n"));
     }
 
     /**
@@ -289,7 +289,7 @@ final class TypedTextExport
             $node instanceof CodeBlock => $this->captioned($this->codeBlock($node), $node->caption),
             $node instanceof BlockQuote => $this->captioned($this->quote($node->children), $node->caption, true),
             $node instanceof ThematicBreak => $this->inline->ansi
-                ? $this->inline->style(str_repeat('─', 40), Sgr::DIM) . "\n\n" : "---\n\n",
+                ? $this->inline->style(str_repeat('─', 40), AnsiText::DIM) . "\n\n" : "---\n\n",
             default => $this->rareBlock($node),
         };
     }
@@ -367,20 +367,20 @@ final class TypedTextExport
             return '';
         }
 
-        return $this->inline->style('*[' . $this->inline->clean($node->key) . ']: ' . $this->inline->clean($node->expansion), Sgr::DIM)
+        return $this->inline->style('*[' . $this->inline->clean($node->key) . ']: ' . $this->inline->clean($node->expansion), AnsiText::DIM)
             . "\n\n";
     }
 
     public function captionLine(Caption $caption): string
     {
-        return (string)preg_replace('/[ \t\r]*(?:\n[ \t\r]*)+/', ' ', Sgr::trim($this->blocks($caption->children)));
+        return (string)preg_replace('/[ \t\r]*(?:\n[ \t\r]*)+/', ' ', AnsiText::trim($this->blocks($caption->children)));
     }
 
     public function captionBlock(Caption $caption): string
     {
         $line = $this->captionLine($caption);
 
-        return $this->inline->ansi ? $this->inline->style($line, Sgr::ITALIC . Sgr::DIM) . "\n\n" : $line . "\n\n";
+        return $this->inline->ansi ? $this->inline->style($line, AnsiText::ITALIC . AnsiText::DIM) . "\n\n" : $line . "\n\n";
     }
 
     private function captioned(string $host, ?Caption $caption, bool $quote = false): string
@@ -389,7 +389,7 @@ final class TypedTextExport
             return $host;
         }
 
-        return Sgr::trimEnd($host) . ($quote ? "\n\n" : "\n") . $this->captionBlock($caption);
+        return AnsiText::trimEnd($host) . ($quote ? "\n\n" : "\n") . $this->captionBlock($caption);
     }
 
     /**
@@ -404,11 +404,11 @@ final class TypedTextExport
         if ($title !== null && $title !== []) {
             $text = $this->inline->inlines($this->inline->ansi ? $this->inline->withoutStrong($title) : $title);
             if ($text !== '') {
-                $out .= $this->inline->style($text, Sgr::BOLD) . "\n\n";
+                $out .= $this->inline->style($text, AnsiText::BOLD) . "\n\n";
             }
         }
         if ($label !== null && $label !== '') {
-            $out .= $this->inline->style($this->inline->clean($label), Sgr::BOLD) . "\n\n";
+            $out .= $this->inline->style($this->inline->clean($label), AnsiText::BOLD) . "\n\n";
         }
 
         return $out;
@@ -419,10 +419,10 @@ final class TypedTextExport
         if (!$this->inline->ansi) {
             return $content . "\n\n";
         }
-        $color = Sgr::HEADING_COLORS[min($level, 6) - 1] ?? Sgr::FG_BRIGHT_WHITE;
-        $out = $this->inline->style($content, Sgr::BOLD . $color);
+        $color = AnsiText::HEADING_COLORS[min($level, 6) - 1] ?? AnsiText::FG_BRIGHT_WHITE;
+        $out = $this->inline->style($content, AnsiText::BOLD . $color);
         if ($level <= 2) {
-            $rule = str_repeat($level === 1 ? '═' : '─', Sgr::displayWidth(Sgr::stripAnsi($content)));
+            $rule = str_repeat($level === 1 ? '═' : '─', AnsiText::displayWidth(AnsiText::stripAnsi($content)));
             $out .= "\n" . $this->inline->style($rule, $color);
         }
 
@@ -434,22 +434,22 @@ final class TypedTextExport
         $content = $this->inline->clean($node->value);
         $out = '';
         if ($node->title !== null && $node->title !== []) {
-            $out .= $this->inline->style($this->inline->inlines($node->title), Sgr::BOLD) . "\n\n";
+            $out .= $this->inline->style($this->inline->inlines($node->title), AnsiText::BOLD) . "\n\n";
         }
         if ($node->groupLabel !== null && $node->groupLabel !== '') {
-            $out .= $this->inline->style($this->inline->clean($node->groupLabel), Sgr::BOLD) . "\n\n";
+            $out .= $this->inline->style($this->inline->clean($node->groupLabel), AnsiText::BOLD) . "\n\n";
         }
         if (!$this->inline->ansi) {
             return $out . $content . "\n";
         }
         if ($node->syntax !== null && $node->syntax !== '') {
-            $out .= $this->inline->style('┌── ' . $this->inline->clean($node->syntax) . ' ', Sgr::DIM) . "\n";
+            $out .= $this->inline->style('┌── ' . $this->inline->clean($node->syntax) . ' ', AnsiText::DIM) . "\n";
         }
         $ends = str_ends_with($content, "\n");
         $lines = $content === '' ? [] : explode("\n", $ends ? substr($content, 0, -1) : $content);
         $last = count($lines) - 1;
         foreach ($lines as $index => $line) {
-            $out .= $this->inline->style('  ' . $line, Sgr::FG_BRIGHT_WHITE) . ($index < $last || $ends ? "\n" : '');
+            $out .= $this->inline->style('  ' . $line, AnsiText::FG_BRIGHT_WHITE) . ($index < $last || $ends ? "\n" : '');
         }
 
         return $out . "\n";
@@ -462,11 +462,11 @@ final class TypedTextExport
     {
         $body = $this->blocks($children);
         if (!$this->inline->ansi) {
-            return '"' . Sgr::trim($body) . "\"\n\n";
+            return '"' . AnsiText::trim($body) . "\"\n\n";
         }
 
         // The bar marks every line the quote contains, and none of the blank lines between its blocks.
-        return Sgr::prefixLines($body, $this->inline->style('│', Sgr::FG_CYAN . Sgr::DIM) . ' ');
+        return AnsiText::prefixLines($body, $this->inline->style('│', AnsiText::FG_CYAN . AnsiText::DIM) . ' ');
     }
 
     private function list(ListNode $node): string
@@ -486,7 +486,7 @@ final class TypedTextExport
             $children = array_values(array_filter($item->children, static fn (BlockContent $child): bool => !$child instanceof Comment));
             $first = $children === [] ? '' : $this->blocks([$children[0]]);
             $content = $this->itemRest(array_slice($children, 1), $tight, $first);
-            $out .= $indent . $mark . ' ' . Sgr::trim($content) . "\n";
+            $out .= $indent . $mark . ' ' . AnsiText::trim($content) . "\n";
         }
         $this->listDepth--;
 
@@ -496,7 +496,7 @@ final class TypedTextExport
     private function taskBox(string $task): string
     {
         return $task === 'x' || $task === 'X'
-            ? $this->inline->style('☑', Sgr::FG_GREEN) : $this->inline->style('☐', Sgr::FG_BRIGHT_BLACK);
+            ? $this->inline->style('☑', AnsiText::FG_GREEN) : $this->inline->style('☐', AnsiText::FG_BRIGHT_BLACK);
     }
 
     private function itemMarker(bool $ordered, int $counter, ?string $task): string
@@ -505,7 +505,7 @@ final class TypedTextExport
             if (!$this->inline->ansi) {
                 return $counter . '.';
             }
-            $number = $this->inline->style($counter . '.', Sgr::FG_YELLOW);
+            $number = $this->inline->style($counter . '.', AnsiText::FG_YELLOW);
 
             return $task === null ? $number : $number . ' ' . $this->taskBox($task);
         }
@@ -513,7 +513,7 @@ final class TypedTextExport
             return '-';
         }
 
-        return $task === null ? $this->inline->style('•', Sgr::FG_CYAN) : $this->taskBox($task);
+        return $task === null ? $this->inline->style('•', AnsiText::FG_CYAN) : $this->taskBox($task);
     }
 
     /**
@@ -535,7 +535,7 @@ final class TypedTextExport
             }
             $base = $this->indentBase;
             $this->indentBase = $this->listDepth;
-            $content .= Sgr::prefixLines($this->blocks([$child]), str_repeat('  ', $this->listDepth - $base));
+            $content .= AnsiText::prefixLines($this->blocks([$child]), str_repeat('  ', $this->listDepth - $base));
             $this->indentBase = $base;
         }
 
@@ -564,9 +564,9 @@ final class TypedTextExport
         $out = '';
         foreach ($node->children as $child) {
             if ($child instanceof DefinitionTerm) {
-                $out .= $this->inline->style($this->inline->inlines($child->children), Sgr::BOLD . Sgr::FG_YELLOW) . "\n";
+                $out .= $this->inline->style($this->inline->inlines($child->children), AnsiText::BOLD . AnsiText::FG_YELLOW) . "\n";
             } elseif ($child instanceof DefinitionDescription) {
-                $out .= '  ' . Sgr::trim($this->blocks($child->children)) . "\n";
+                $out .= '  ' . AnsiText::trim($this->blocks($child->children)) . "\n";
             }
         }
 
@@ -593,9 +593,9 @@ final class TypedTextExport
             return $this->block($node);
         }
         $line = $this->captionLine($caption);
-        $host = Sgr::trim($this->block($node->withCaption(null)));
+        $host = AnsiText::trim($this->block($node->withCaption(null)));
 
-        return ($this->inline->ansi ? $this->inline->style($line, Sgr::ITALIC . Sgr::DIM) : $line) . "\n" . $host . "\n\n";
+        return ($this->inline->ansi ? $this->inline->style($line, AnsiText::ITALIC . AnsiText::DIM) : $line) . "\n" . $host . "\n\n";
     }
 
     /**
@@ -610,7 +610,9 @@ final class TypedTextExport
         }
         $value = str_ends_with($node->value, "\n") ? substr($node->value, 0, -1) : $node->value;
 
-        return $this->inline->style('[raw:' . $this->inline->clean($node->format) . '] ' . $this->inline->clean($value), Sgr::DIM) . "\n\n";
+        $text = '[raw:' . $this->inline->clean($node->format) . '] ' . $this->inline->clean($value);
+
+        return $this->inline->style($text, AnsiText::DIM) . "\n\n";
     }
 
     private function linkDefinition(LinkReferenceDefinition $node): string
@@ -618,10 +620,12 @@ final class TypedTextExport
         if (isset($this->referenced[$node->key])) {
             return '';
         }
-        $href = $this->inline->destination(Exporter::stripBidi($this->inline->clean($node->href)), $node);
+        $href = $this->inline->destination(ExportText::stripBidi($this->inline->clean($node->href)), $node);
         $title = $node->tooltip === null ? '' : ' "' . $this->inline->clean($node->tooltip) . '"';
 
-        return $this->inline->style('[' . $this->inline->clean($node->key) . ']:' . ($href === '' ? '' : ' ' . $href) . $title, Sgr::DIM)
+        $text = '[' . $this->inline->clean($node->key) . ']:' . ($href === '' ? '' : ' ' . $href) . $title;
+
+        return $this->inline->style($text, AnsiText::DIM)
             . "\n\n";
     }
 
@@ -642,10 +646,10 @@ final class TypedTextExport
             $keys[$note->key] = true;
             $links = $this->inline->linkDepth;
             $this->inline->linkDepth = 0;
-            $body = Sgr::trim($this->blocks($note->children));
+            $body = AnsiText::trim($this->blocks($note->children));
             $this->inline->linkDepth = $links;
             $key = $this->inline->clean($note->key);
-            $label = $this->inline->ansi ? $this->inline->style('[^' . $key . ']', Sgr::FG_CYAN . Sgr::DIM) : '[^' . $key . ']:';
+            $label = $this->inline->ansi ? $this->inline->style('[^' . $key . ']', AnsiText::FG_CYAN . AnsiText::DIM) : '[^' . $key . ']:';
             $out .= $label . ' ' . $body . "\n";
         }
 

@@ -52,18 +52,6 @@ final class Exporter
     ];
 
     /**
-     * The bound of a recursive walk, above the parser's own nesting limit, for supplied trees.
-     *
-     * @var int
-     */
-    public const MAX_DEPTH = 1000;
-
-    /**
-     * @var int
-     */
-    public const DERIVED_TEXT_BYTES = 1000000;
-
-    /**
      * The plain text of the inline types whose text is one field behind a prefix.
      *
      * @var array<string, array{0: string, 1: string}>
@@ -107,7 +95,7 @@ final class Exporter
      */
     public array $losses = [];
 
-    public int $derivedLeft = self::DERIVED_TEXT_BYTES;
+    public int $derivedLeft = ExportText::DERIVED_TEXT_BYTES;
 
     public bool $derivedReported = false;
 
@@ -353,8 +341,8 @@ final class Exporter
      */
     public function nested(Closure $run): mixed
     {
-        if ($this->depth >= self::MAX_DEPTH) {
-            throw new CarveOptionError('document', 'nested deeper than ' . self::MAX_DEPTH . ' levels');
+        if ($this->depth >= ExportText::MAX_DEPTH) {
+            throw new CarveOptionError('document', 'nested deeper than ' . ExportText::MAX_DEPTH . ' levels');
         }
         $this->depth++;
         try {
@@ -419,7 +407,7 @@ final class Exporter
         if (!$this->derivedReported) {
             $this->derivedReported = true;
             $this->loss($node, 'derived-text-budget', 'Wrote an abbreviation or a cross-reference in its plain form: '
-                . 'the derived text of this render reached its budget of ' . self::DERIVED_TEXT_BYTES . ' bytes');
+                . 'the derived text of this render reached its budget of ' . ExportText::DERIVED_TEXT_BYTES . ' bytes');
         }
 
         return false;
@@ -674,18 +662,6 @@ final class Exporter
                 }
             }
         }
-    }
-
-    /**
-     * Bidirectional controls the exports never write (U+202A to U+202E, U+2066 to U+2069).
-     *
-     * @param string $text
-     *
-     * @return string
-     */
-    public static function stripBidi(string $text): string
-    {
-        return (string)preg_replace('/[\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', $text);
     }
 
     /**

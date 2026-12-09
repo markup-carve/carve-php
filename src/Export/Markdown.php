@@ -27,13 +27,6 @@ use Throwable;
 final class Markdown
 {
     /**
-     * The punctuation bits of `punctuationReaders()`: CommonMark 0.31, cmark-gfm 0.29 and micromark.
-     *
-     * @var int
-     */
-    private const EVERY_READER = 7;
-
-    /**
      * The method that writes each node type.
      *
      * @var array<string, string>
@@ -156,13 +149,6 @@ final class Markdown
     private const TABLE_MAY_FOLLOW = ['paragraph' => true, 'heading' => true, 'code_block' => true, 'thematic_break' => true];
 
     /**
-     * @var array<string>
-     */
-    private const INTERRUPTERS = [
-        '/^>/u', '/^#{1,6}(?:[ \t]|$)/u', '/^(?:`{3,}|~{3,})/u', '/^[-*+][ \t]+\S/u', '/^1[.)][ \t]+\S/u', '/^(?:\*[ \t]*){3,}$/u',
-    ];
-
-    /**
      * @var array<string, array{0: string, 1: array<string>}>
      */
     private const ELEMENTS = [
@@ -180,13 +166,6 @@ final class Markdown
      * @var array<string, string>
      */
     private const MARK_DELIMITERS = ['emphasis' => '*', 'strong' => '**', 'strike' => '~~', 'delete' => '~~'];
-
-    /**
-     * The characters `escapeText()` may escape.
-     *
-     * @var string
-     */
-    public const TEXT_SPECIAL = '_\\`*~[]<&';
 
     /**
      * The field holding the literal text of the inlines the underscore scan reads directly.
@@ -339,99 +318,7 @@ final class Markdown
             return $head === '' ? '' : rtrim($head) . "\n";
         }
 
-        return Exporter::stripBidi($head . $body . "\n");
-    }
-
-    /**
-     * Drops what the target cannot carry: CR, DEL and the C1 range. The other C0 controls are content.
-     *
-     * @param string $text
-     *
-     * @return string
-     */
-    public static function clean(string $text): string
-    {
-        return (string)preg_replace('/[\r\x{7f}-\x{9f}]/u', '', $text);
-    }
-
-    public static function escapeHtml(string $text): string
-    {
-        return str_replace(['&', '<', '>'], ['&amp;', '&lt;', '&gt;'], self::clean($text));
-    }
-
-    public static function escapeRawHtml(string $text): string
-    {
-        return str_replace('\\&', '&', self::escapeText(self::escapeHtml($text)));
-    }
-
-    public static function underscorePairingView(string $text): string
-    {
-        $view = '';
-        $backslashes = 0;
-        for ($at = 0, $length = strlen($text); $at < $length; $at++) {
-            $char = $text[$at];
-            $view .= $char === '_' && $backslashes % 2 === 1 ? '~' : $char;
-            $backslashes = $char === '\\' ? $backslashes + 1 : 0;
-        }
-
-        return $view;
-    }
-
-    public static function escapeAttribute(string $text): string
-    {
-        return str_replace('"', '&quot;', self::escapeHtml($text));
-    }
-
-    /**
-     * Backslash-escapes the characters that would read as Markdown inside a line. An underscore between two letters
-     * or digits cannot open or close emphasis, so it stays as written; a `<` is escaped only where it could open HTML.
-     * An escaped `]` already keeps a bracket from forming a link, so `[` is escaped only inside a link label.
-     *
-     * @param string $text
-     * @param bool $label
-     * @param array<int, true>|null $paired Byte positions of the underscores that could pair; null pairs the text alone.
-     * @param array<int, true>|null $autolinks Byte positions of the text that would open a GFM autolink.
-     * @param int $base The offset of `$text` in the text the positions count in.
-     *
-     * @return string
-     */
-    public static function escapeText(
-        string $text,
-        bool $label = false,
-        ?array $paired = null,
-        ?array $autolinks = null,
-        int $base = 0,
-    ): string {
-        $value = self::clean($text);
-        $paired ??= str_contains($value, '_') ? self::pairedUnderscores($value) : [];
-
-        return (string)preg_replace_callback(
-            $autolinks === null ? '/[_\\\\`*~\]\[<&]/' : '/[_\\\\`*~\]\[<&:.@]/',
-            static function (array $m) use ($value, $label, $paired, $autolinks, $base): string {
-                [$ch, $at] = $m[0];
-                if ($ch === ':' || $ch === '.' || $ch === '@') {
-                    // Both GFM readers link an address whatever escape its `@` takes, so an empty comment splits it.
-                    return isset($autolinks[$base + $at]) ? ($ch === '@' ? '<!---->@' : '\\' . $ch) : $ch;
-                }
-                if ($ch === '_') {
-                    return isset($paired[$base + $at]) ? '\_' : '_';
-                }
-                if ($ch === '[') {
-                    return $label ? '\[' : '[';
-                }
-                if ($ch === '<') {
-                    return preg_match('~^[A-Za-z/!?]~', substr($value, $at + 1, 1)) === 1 ? '\<' : '<';
-                }
-                if ($ch === '&') {
-                    return preg_match('/^&(?:#[0-9]{1,7};|#[xX][0-9a-fA-F]{1,6};|[A-Za-z][A-Za-z0-9]*;)/', substr($value, $at, 40)) === 1
-                    ? '\&' : '&';
-                }
-
-                return '\\' . $ch;
-            },
-            $value,
-            flags: PREG_OFFSET_CAPTURE,
-        );
+        return ExportText::stripBidi($head . $body . "\n");
     }
 
     /**
@@ -447,13 +334,13 @@ final class Markdown
      */
     private function verseText(Node $node, bool $lead): string
     {
-        $value = self::clean(Exporter::str($node->f['value'] ?? ''));
+        $value = MarkdownSyntax::clean(Exporter::str($node->f['value'] ?? ''));
         $label = $this->x->linkDepth > 0;
         $autolinks = $this->autolinksOf($node);
-        $paired = $this->pairsOf($node) ?? (str_contains($value, '_') ? self::pairedUnderscores($value) : []);
+        $paired = $this->pairsOf($node) ?? (str_contains($value, '_') ? MarkdownSyntax::pairedUnderscores($value) : []);
         $leads = $lead && strspn($value, " \t", 0, 1) === 1;
         if (!$leads && !str_contains($value, "\t") && !str_contains($value, '  ')) {
-            return self::escapeText($value, $label, $paired, $autolinks);
+            return MarkdownSyntax::escapeText($value, $label, $paired, $autolinks);
         }
         $out = '';
         $column = 0;
@@ -463,8 +350,8 @@ final class Markdown
         while ($from < $length) {
             $word = strcspn($value, " \t", $from);
             $part = substr($value, $from, $word);
-            $out .= strpbrk($part, self::TEXT_SPECIAL) === false && $autolinks === null
-                ? $part : self::escapeText($part, $label, $paired, $autolinks, $from);
+            $out .= strpbrk($part, MarkdownSyntax::TEXT_SPECIAL) === false && $autolinks === null
+                ? $part : MarkdownSyntax::escapeText($part, $label, $paired, $autolinks, $from);
             $column += $multibyte ? mb_strlen($part, 'UTF-8') : $word;
             $runStart = $from + $word;
             $run = strspn($value, " \t", $runStart);
@@ -495,148 +382,6 @@ final class Markdown
         } finally {
             $this->verse = false;
         }
-    }
-
-    /**
-     * The UTF-8 character that ends before byte `$at`.
-     *
-     * @param string $s
-     * @param int $at
-     *
-     * @return string
-     */
-    public static function charBefore(string $s, int $at): string
-    {
-        if ($at <= 0) {
-            return '';
-        }
-        $start = $at - 1;
-        while ($start > 0 && (ord($s[$start]) & 0xC0) === 0x80) {
-            $start--;
-        }
-
-        return substr($s, $start, $at - $start);
-    }
-
-    /**
-     * The UTF-8 character that starts at byte `$at`.
-     *
-     * @param string $s
-     * @param int $at
-     *
-     * @return string
-     */
-    public static function charAt(string $s, int $at): string
-    {
-        if ($at >= strlen($s)) {
-            return '';
-        }
-        $lead = ord($s[$at]);
-        $len = $lead < 0x80 ? 1 : ($lead >= 0xF0 ? 4 : ($lead >= 0xE0 ? 3 : 2));
-
-        return substr($s, $at, $len);
-    }
-
-    public static function escapeTitle(string $title): string
-    {
-        $value = self::clean($title);
-        if (str_contains($value, '&')) {
-            $value = (string)preg_replace('/&(?=#[0-9]{1,8};|#[xX][0-9a-fA-F]{1,8};|[a-zA-Z][a-zA-Z0-9]{0,31};)/', '&amp;', $value);
-        }
-
-        return (string)preg_replace('/[\\\\"]/', '\\\\$0', $value);
-    }
-
-    /**
-     * A link or image destination: spaces, angle brackets and pipes percent-encoded, parentheses escaped, and every
-     * ampersand that opens a character reference escaped, since a reader decodes those before it reads the scheme.
-     *
-     * @param string $url
-     *
-     * @return string
-     */
-    public static function destinationText(string $url): string
-    {
-        $value = self::clean($url);
-        $pipes = str_contains($value, '|');
-        $out = (string)preg_replace_callback('/[ ()<>\\\\|\n]/', static fn (array $m): string => match ($m[0]) {
-            '\\' => $pipes ? '%5C' : '\\',
-            '|' => '%7C',
-            ' ' => '%20',
-            "\n" => '%0A',
-            '<' => '%3C',
-            '>' => '%3E',
-            default => '\\' . $m[0],
-        }, $value);
-
-        return (string)preg_replace('/&(?=#[0-9]{1,8};|#[xX][0-9a-fA-F]{1,8};|[a-zA-Z][a-zA-Z0-9]{0,31};)/', '&amp;', $out);
-    }
-
-    /**
-     * The HTML attributes of `$attrs`, for an element this target writes as inline HTML.
-     *
-     * @param \MarkupCarve\Carve\Attrs|null $attrs
-     * @param array<string> $base
-     *
-     * @return string
-     */
-    public static function htmlAttributes(?Attrs $attrs, array $base = []): string
-    {
-        $attrs = $attrs instanceof Attrs ? $attrs : null;
-        $out = '';
-        if ($attrs?->id !== null) {
-            $out .= ' id="' . self::escapeAttribute($attrs->id) . '"';
-        }
-        $classes = $base;
-        foreach ($attrs->classes ?? [] as $name) {
-            if (!in_array($name, $base, true)) {
-                $classes[] = $name;
-            }
-        }
-        if ($classes !== []) {
-            $out .= ' class="' . self::escapeAttribute(implode(' ', $classes)) . '"';
-        }
-        foreach ($attrs->pairs ?? [] as [$key, $value]) {
-            if (preg_match('/^[A-Za-z_:][A-Za-z0-9_.:-]*$/', $key) === 1 && preg_match('/^on/i', $key) !== 1) {
-                $out .= ' ' . $key . '="' . self::escapeAttribute($value) . '"';
-            }
-        }
-
-        return $out;
-    }
-
-    public static function hasAttributes(?Attrs $attrs): bool
-    {
-        return $attrs instanceof Attrs && ($attrs->id !== null || $attrs->classes !== [] || $attrs->pairs !== []);
-    }
-
-    /**
-     * A delimiter run followed by whitespace does not open emphasis (CommonMark 6.2), so the spaces at the edges of the
-     * content move outside the delimiters. Content of spaces only has no delimiter form and takes the HTML element.
-     *
-     * @param string $inner
-     * @param string $delimiter
-     * @param string $tag
-     *
-     * @return string
-     */
-    public static function delimited(string $inner, string $delimiter, string $tag): string
-    {
-        preg_match('/^\p{White_Space}*/u', $inner, $lm);
-        $lead = $lm[0] ?? '';
-        $rest = substr($inner, strlen($lead));
-        preg_match('/\p{White_Space}*$/uD', $rest, $tm);
-        $trail = $tm[0] ?? '';
-        $core = substr($rest, 0, strlen($rest) - strlen($trail));
-        if ($core === '') {
-            return $inner === '' ? '' : '<' . $tag . '>' . $inner . '</' . $tag . '>';
-        }
-        // A final hard break after a closing delimiter would end the paragraph and read as a backslash.
-        if (str_ends_with($core, '\\') && str_starts_with($trail, "\n")) {
-            return $lead . '<' . $tag . '>' . $core . '</' . $tag . '>' . $trail;
-        }
-
-        return $lead . $delimiter . $core . $delimiter . $trail;
     }
 
     /**
@@ -677,7 +422,7 @@ final class Markdown
                             default => $written,
                         };
                     }
-                    $out .= $this->flankingSafe($node, $written, self::charBefore($out, strlen($out)), $list, $at + 1);
+                    $out .= $this->flankingSafe($node, $written, MarkdownSyntax::charBefore($out, strlen($out)), $list, $at + 1);
                 }
             } finally {
                 $this->inlineLevel--;
@@ -691,7 +436,7 @@ final class Markdown
                 }
             }
 
-            return $lastBreak < 0 ? $out : self::terminalBreak($out, $lastBreak);
+            return $lastBreak < 0 ? $out : MarkdownSyntax::terminalBreak($out, $lastBreak);
         });
     }
 
@@ -735,11 +480,11 @@ final class Markdown
         $f = $node->f;
 
         return match ($node->type) {
-            'text', 'literal_inline' => self::clean(Exporter::str($f['value'] ?? '')),
-            'mention' => self::clean(Exporter::mentionText($node)),
-            'tag' => self::clean('#' . Exporter::str($f['name'] ?? '')),
-            'citation_group' => self::clean(Exporter::str($f['raw'] ?? '')),
-            'symbol' => ':' . self::clean(Exporter::str($f['name'] ?? '')) . ':',
+            'text', 'literal_inline' => MarkdownSyntax::clean(Exporter::str($f['value'] ?? '')),
+            'mention' => MarkdownSyntax::clean(Exporter::mentionText($node)),
+            'tag' => MarkdownSyntax::clean('#' . Exporter::str($f['name'] ?? '')),
+            'citation_group' => MarkdownSyntax::clean(Exporter::str($f['raw'] ?? '')),
+            'symbol' => ':' . MarkdownSyntax::clean(Exporter::str($f['name'] ?? '')) . ':',
             default => null,
         };
     }
@@ -847,81 +592,6 @@ final class Markdown
     }
 
     /**
-     * Literal underscores need an escape only where a later underscore can close a GFM emphasis run.
-     *
-     * @param string $value
-     *
-     * @return array<int, true>
-     */
-    public static function pairedUnderscores(string $value): array
-    {
-        $open = [];
-        $close = [];
-        if (substr_count($value, '_') < 2) {
-            return [];
-        }
-        for ($at = strpos($value, '_'); $at !== false; $at = strpos($value, '_', $at + 1)) {
-            $before = $at === 0 ? '' : (ord($value[$at - 1]) < 0x80 ? $value[$at - 1] : self::charBefore($value, $at));
-            $next = $value[$at + 1] ?? '';
-            $after = $next === '' || ord($next) < 0x80 ? $next : self::charAt($value, $at + 1);
-            $roles = self::underscoreRoles($before, $after);
-            if (($roles & 1) !== 0) {
-                $open[] = $at;
-            }
-            if (($roles & 2) !== 0) {
-                $close[] = $at;
-            }
-        }
-        $paired = [];
-        if ($open === [] || $close === []) {
-            return $paired;
-        }
-        $lastClose = $close[count($close) - 1];
-        foreach ($open as $at) {
-            if ($at < $lastClose) {
-                $paired[$at] = true;
-            }
-        }
-        foreach ($close as $at) {
-            if ($at > $open[0]) {
-                $paired[$at] = true;
-            }
-        }
-
-        return $paired;
-    }
-
-    /**
-     * The emphasis roles (1 open, 2 close) of an underscore between `$before` and `$after`, joined over every reader.
-     *
-     * @param string $before
-     * @param string $after
-     *
-     * @return int
-     */
-    private static function underscoreRoles(string $before, string $after): int
-    {
-        $beforeEdge = $before === '' || (strlen($before) === 1 ? ctype_space($before) : self::isSpace($before));
-        $afterEdge = $after === '' || (strlen($after) === 1 ? ctype_space($after) : self::isSpace($after));
-        $beforePunctuation = strlen($before) === 1 ? (ctype_punct($before) ? self::EVERY_READER : 0) : self::punctuationReaders($before);
-        $afterPunctuation = strlen($after) === 1 ? (ctype_punct($after) ? self::EVERY_READER : 0) : self::punctuationReaders($after);
-        $roles = 0;
-        // An underscore one reader pairs needs its escape (carve#7180); readers that agree are decided once.
-        $uniform = ($beforePunctuation === 0 || $beforePunctuation === self::EVERY_READER)
-            && ($afterPunctuation === 0 || $afterPunctuation === self::EVERY_READER);
-        $last = $uniform ? 1 : self::EVERY_READER;
-        for ($reader = 1; $reader <= $last; $reader <<= 1) {
-            $punctuationBefore = ($beforePunctuation & $reader) !== 0;
-            $punctuationAfter = ($afterPunctuation & $reader) !== 0;
-            $left = !$afterEdge && (!$punctuationAfter || $beforeEdge || $punctuationBefore);
-            $right = !$beforeEdge && (!$punctuationBefore || $afterEdge || $punctuationAfter);
-            $roles |= ($left && (!$right || $punctuationBefore) ? 1 : 0) | ($right && (!$left || $punctuationAfter) ? 2 : 0);
-        }
-
-        return $roles;
-    }
-
-    /**
      * A view of literal text across flattened nodes, with each underscore mapped back to its node.
      *
      * @param array<\MarkupCarve\Carve\Node> $list
@@ -936,7 +606,7 @@ final class Markdown
         if ($marks === []) {
             return null;
         }
-        $paired = self::pairedUnderscores($view);
+        $paired = MarkdownSyntax::pairedUnderscores($view);
         if ($paired === []) {
             return null;
         }
@@ -972,7 +642,7 @@ final class Markdown
             } elseif ($node->type === 'comment') {
                 continue;
             } elseif ($node->type === 'raw_inline' && ($node->f['format'] ?? null) === 'html') {
-                $view .= self::underscorePairingView(self::escapeRawHtml(Exporter::str($node->f['value'] ?? '')));
+                $view .= MarkdownSyntax::underscorePairingView(MarkdownSyntax::escapeRawHtml(Exporter::str($node->f['value'] ?? '')));
             } elseif ($node->children !== null) {
                 $flattened = self::flattenedInlines($node) !== null;
                 if (!$flattened) {
@@ -1005,26 +675,6 @@ final class Markdown
         }
 
         return $parent;
-    }
-
-    /**
-     * A backslash at the end of the content reads as text, so the last hard break that only whitespace follows in its
-     * inline list is `<br>`; with nothing visible before it, an empty comment keeps a lone `<br>` from opening an HTML block.
-     *
-     * @param string $out
-     * @param int $at
-     *
-     * @return string
-     */
-    public static function terminalBreak(string $out, int $at): string
-    {
-        $rest = substr($out, $at + 2);
-        if (strspn($rest, " \t\r\n") !== strlen($rest)) {
-            return $out;
-        }
-        $before = substr($out, 0, $at);
-
-        return $before . (strspn($before, " \t\r\n") !== strlen($before) ? '<br>' : '<br><!---->') . $rest;
     }
 
     /**
@@ -1097,11 +747,11 @@ final class Markdown
         if ($closing[0] === '*' && substr($out, -strlen($closing) - 1, 1) === '*') {
             return self::flankingFallback($node, substr($core, $n, -$n)) . $trail;
         }
-        $joinedBefore = self::charBefore($out, strlen($out) - strlen($closing));
-        $joinedAfter = self::charAt($core, $n);
+        $joinedBefore = MarkdownSyntax::charBefore($out, strlen($out) - strlen($closing));
+        $joinedAfter = MarkdownSyntax::charAt($core, $n);
         if (
-            $closing !== $delimiter && self::flanks($joinedBefore, $joinedAfter, true)
-            && self::flanks($joinedBefore, $joinedAfter, false)
+            $closing !== $delimiter && MarkdownSyntax::flanks($joinedBefore, $joinedAfter, true)
+            && MarkdownSyntax::flanks($joinedBefore, $joinedAfter, false)
         ) {
             return $written;
         }
@@ -1148,10 +798,10 @@ final class Markdown
             }
 
             return match ($node->type) {
-                'text' => self::charAt(Exporter::str($node->f['value'] ?? ''), 0),
+                'text' => MarkdownSyntax::charAt(Exporter::str($node->f['value'] ?? ''), 0),
                 'soft_break', 'hard_break' => "\n",
                 'code' => '`',
-                'smart_punctuation' => self::charAt($this->x->smartText($node), 0),
+                'smart_punctuation' => MarkdownSyntax::charAt($this->x->smartText($node), 0),
                 'link', 'image', 'autolink' => '[',
                 // Every other inline starts with markup or a letter of its own; a letter stands for both.
                 default => 'a',
@@ -1187,7 +837,7 @@ final class Markdown
      */
     private function element(string $tag, Node $node, array $base = []): string
     {
-        return '<' . $tag . self::htmlAttributes($node->attrs(), $base) . '>' . $this->inlines($node->children ?? [])
+        return '<' . $tag . MarkdownSyntax::htmlAttributes($node->attrs(), $base) . '>' . $this->inlines($node->children ?? [])
             . '</' . $tag . '>';
     }
 
@@ -1228,7 +878,7 @@ final class Markdown
             ? (in_array('*', $this->open, true) && !($delimiter === '**' && $this->combinedStrong))
                 || (in_array('**', $this->open, true) && !($delimiter === '*' && $this->htmlBoundary))
             : in_array($delimiter, $this->open, true));
-        if (self::hasAttributes($node->attrs()) || $clashes) {
+        if (MarkdownSyntax::hasAttributes($node->attrs()) || $clashes) {
             return $node->type === 'delete' ? $this->element($tag, $node, $base) : $this->htmlMark($tag, $node, $base);
         }
         $this->open[] = $delimiter;
@@ -1236,76 +886,11 @@ final class Markdown
         $this->combinedStrong = $delimiter === '*' && count($node->children ?? []) === 1
             && ($node->children[0]->type ?? null) === 'strong';
         try {
-            return self::delimited($this->inlines($node->children ?? []), $delimiter, $tag);
+            return MarkdownSyntax::delimited($this->inlines($node->children ?? []), $delimiter, $tag);
         } finally {
             $this->combinedStrong = $previousCombinedStrong;
             array_pop($this->open);
         }
-    }
-
-    /**
-     * CommonMark 6.2: whether a run between `$before` and `$after` (empty at a line edge) can open or close for every
-     * reader; each reader that counts the inside character as punctuation needs punctuation or an edge outside.
-     *
-     * @param string $before
-     * @param string $after
-     * @param bool $opening
-     *
-     * @return bool
-     */
-    public static function flanks(string $before, string $after, bool $opening): bool
-    {
-        $inside = $opening ? $after : $before;
-        $outside = $opening ? $before : $after;
-        if (self::isEdge($inside)) {
-            return false;
-        }
-        $insidePunctuation = self::punctuationReaders($inside);
-        if ($insidePunctuation === 0 || self::isEdge($outside)) {
-            return true;
-        }
-
-        return ($insidePunctuation & ~self::punctuationReaders($outside)) === 0;
-    }
-
-    /**
-     * carve#7180: a bit per reader that counts the code point `$ch` as punctuation. CommonMark 0.31 (1) counts Unicode P
-     * and S; cmark-gfm 0.29 (2, GitHub) only ASCII punctuation and P; micromark (4, the GFM importer) tests one UTF-16
-     * unit, so an astral character is a letter there.
-     *
-     * @param string $ch
-     *
-     * @return int
-     */
-    private static function punctuationReaders(string $ch): int
-    {
-        $length = strlen($ch);
-        if ($length === 0) {
-            return 0;
-        }
-        if ($length === 1) {
-            return ctype_punct($ch) ? self::EVERY_READER : 0;
-        }
-        if (!self::isPunctuation($ch)) {
-            return 0;
-        }
-
-        return 1 | (preg_match('/^\p{P}$/u', $ch) === 1 ? 2 : 0) | ($length < 4 ? 4 : 0);
-    }
-
-    private static function isEdge(string $ch): bool
-    {
-        return $ch === '' || (strlen($ch) === 1 ? ctype_space($ch) : self::isSpace($ch));
-    }
-
-    private static function isSpace(string $ch): bool
-    {
-        return preg_match('/^\p{White_Space}$/u', $ch) === 1;
-    }
-
-    private static function isPunctuation(string $ch): bool
-    {
-        return preg_match('/^[\p{P}\p{S}]$/u', $ch) === 1;
     }
 
     /**
@@ -1334,111 +919,34 @@ final class Markdown
             }
             $core = substr($written, $n, -$n);
         } else {
-            $core = self::movedSpaceRun($delimiter, $written, $lead, $trail);
+            $core = MarkdownSyntax::movedSpaceRun($delimiter, $written, $lead, $trail);
             if ($core === null) {
                 return $written;
             }
-            $before = $lead === '' ? $before : self::charBefore($lead, strlen($lead));
+            $before = $lead === '' ? $before : MarkdownSyntax::charBefore($lead, strlen($lead));
         }
-        $after = $trail === '' ? $this->firstCharacter($list, $next, $node) : self::charAt($trail, 0);
+        $after = $trail === '' ? $this->firstCharacter($list, $next, $node) : MarkdownSyntax::charAt($trail, 0);
         $nestedStrong = $node->type === 'emphasis' && str_starts_with($core, '**') && str_ends_with($core, '**');
-        $openingInside = self::charAt($core, $nestedStrong ? 2 : 0);
-        $closingInside = self::charBefore($core, strlen($core) - ($nestedStrong ? 2 : 0));
-        if (self::flanks($before, $openingInside, true) && self::flanks($closingInside, $after, false)) {
+        $openingInside = MarkdownSyntax::charAt($core, $nestedStrong ? 2 : 0);
+        $closingInside = MarkdownSyntax::charBefore($core, strlen($core) - ($nestedStrong ? 2 : 0));
+        if (MarkdownSyntax::flanks($before, $openingInside, true) && MarkdownSyntax::flanks($closingInside, $after, false)) {
             return $written;
         }
 
         return $lead . self::flankingFallback($node, $core) . $trail;
     }
 
-    /**
-     * carve#7182: the content of a mark's delimited run whose edge spaces `delimitedNode()` moved outside it.
-     *
-     * @param string $delimiter
-     * @param string $written
-     * @param string $lead
-     * @param string $trail
-     *
-     * @return string|null
-     */
-    public static function movedSpaceRun(string $delimiter, string $written, string &$lead, string &$trail): ?string
-    {
-        if (preg_match('/^(\p{White_Space}*)(.*?)(\p{White_Space}*)$/suD', $written, $m) !== 1) {
-            return null;
-        }
-        [, $lead, $run, $trail] = $m;
-        $n = strlen($delimiter);
-        if (!str_starts_with($run, $delimiter) || !str_ends_with($run, $delimiter) || strlen($run) <= $n * 2) {
-            return null;
-        }
-
-        return substr($run, $n, -$n);
-    }
-
-    /**
-     * A code span whose fence is longer than any backtick run inside; a tab or a line break needs the HTML element.
-     *
-     * @param string $value
-     *
-     * @return string
-     */
-    public static function codeSpan(string $value): string
-    {
-        $content = self::clean($value);
-        if ($content === '') {
-            return '<code></code>';
-        }
-        // Markdown reads the text between two HTML tags, so every ASCII punctuation character is a reference there; an
-        // empty comment around a line break keeps the line from opening a block, and after `@` from forming an autolink.
-        if (strpbrk($content, "\n\t") !== false) {
-            return '<code>' . preg_replace_callback(
-                '/[\n\t\x20-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/',
-                static fn (array $m): string => $m[0] === "\n" ? '<!---->&#10;<!---->'
-                    : '&#' . ord($m[0]) . ';' . ($m[0] === '@' ? '<!---->' : ''),
-                $content,
-            ) . '</code>';
-        }
-        $longest = 0;
-        if (preg_match_all('/`+/', $content, $runs) > 0) {
-            foreach ($runs[0] as $run) {
-                $longest = max($longest, strlen($run));
-            }
-        }
-        $fence = str_repeat('`', $longest + 1);
-        $spaced = str_starts_with($content, ' ') && str_ends_with($content, ' ') && trim($content, ' ') !== '';
-        $pad = str_starts_with($content, '`') || str_ends_with($content, '`') || $spaced;
-
-        return $pad ? $fence . ' ' . $content . ' ' . $fence : $fence . $content . $fence;
-    }
-
     private function linkDestination(string $href, Node $node): string
     {
-        $allowed = $this->x->allowedDestination(Exporter::stripBidi(self::clean($href)), $node);
+        $allowed = $this->x->allowedDestination(ExportText::stripBidi(MarkdownSyntax::clean($href)), $node);
         if (str_starts_with($allowed, '#')) {
-            $slug = $this->slugs[self::safeDecode(substr($allowed, 1))] ?? null;
+            $slug = $this->slugs[MarkdownSyntax::safeDecode(substr($allowed, 1))] ?? null;
             if ($slug !== null) {
                 return '#' . $slug;
             }
         }
 
-        return self::destinationText($allowed);
-    }
-
-    /**
-     * `decodeURIComponent`, or the fragment as written where it does not decode to UTF-8.
-     *
-     * @param string $fragment
-     *
-     * @return string
-     */
-    public static function safeDecode(string $fragment): string
-    {
-        if (preg_match('/%(?![0-9A-Fa-f]{2})/', $fragment) === 1) {
-            return $fragment;
-        }
-        $decoded = rawurldecode($fragment);
-
-        return preg_match('//u', $decoded) === 1 ? $decoded : $fragment;
+        return MarkdownSyntax::destinationText($allowed);
     }
 
     /**
@@ -1463,7 +971,7 @@ final class Markdown
     {
         $key = $node->f['key'] ?? null;
         if (is_string($key) && Exporter::isUnresolved($node)) {
-            return '[' . $this->inlines($node->children ?? []) . '\]' . self::escapeText(Exporter::referenceLabel($node, $key));
+            return '[' . $this->inlines($node->children ?? []) . '\]' . MarkdownSyntax::escapeText(Exporter::referenceLabel($node, $key));
         }
         if ($this->x->linkDepth > 0) {
             return $this->inlines($node->children ?? []);
@@ -1472,7 +980,7 @@ final class Markdown
         $text = $this->x->insideLink(fn (): string => $this->inlines($node->children ?? []));
         $title = self::linkTitle($this->x, $node);
 
-        $titled = $title === null ? '' : ' "' . self::escapeTitle($title) . '"';
+        $titled = $title === null ? '' : ' "' . MarkdownSyntax::escapeTitle($title) . '"';
 
         return '[' . $text . '](' . $destination . $titled . ')';
     }
@@ -1480,28 +988,31 @@ final class Markdown
     private function image(Node $node): string
     {
         $key = $node->f['key'] ?? null;
-        $alt = self::escapeText(Exporter::str($node->f['alt'] ?? ''), true);
+        $alt = MarkdownSyntax::escapeText(Exporter::str($node->f['alt'] ?? ''), true);
         if (is_string($key) && Exporter::isUnresolved($node)) {
-            return '![' . $alt . '\]' . self::escapeText(Exporter::referenceLabel($node, $key));
+            return '![' . $alt . '\]' . MarkdownSyntax::escapeText(Exporter::referenceLabel($node, $key));
         }
-        $src = Exporter::stripBidi(self::clean(Exporter::str($node->f['src'] ?? '')));
-        $src = self::destinationText($this->x->allowedDestination($src, $node));
+        $src = ExportText::stripBidi(MarkdownSyntax::clean(Exporter::str($node->f['src'] ?? '')));
+        $src = MarkdownSyntax::destinationText($this->x->allowedDestination($src, $node));
         $title = self::linkTitle($this->x, $node);
 
-        return $title === null ? '![' . $alt . '](' . $src . ')' : '![' . $alt . '](' . $src . ' "' . self::escapeTitle($title) . '")';
+        return $title === null
+            ? '![' . $alt . '](' . $src . ')'
+            : '![' . $alt . '](' . $src . ' "' . MarkdownSyntax::escapeTitle($title) . '")';
     }
 
     private function autolink(Node $node): string
     {
         $href = Exporter::str($node->f['href'] ?? '');
-        $label = self::clean(isset($node->f['text']) ? Exporter::str($node->f['text']) : $href);
+        $label = MarkdownSyntax::clean(isset($node->f['text']) ? Exporter::str($node->f['text']) : $href);
         if ($this->x->linkDepth > 0) {
-            return self::escapeText($label);
+            return MarkdownSyntax::escapeText($label);
         }
-        $allowed = $this->x->allowedDestination(Exporter::stripBidi(self::clean($href)), $node);
+        $allowed = $this->x->allowedDestination(ExportText::stripBidi(MarkdownSyntax::clean($href)), $node);
         $title = Exporter::attrValue($node->attrs(), 'title');
         if ($title !== null) {
-            return '[' . self::escapeText($label) . '](' . self::destinationText($allowed) . ' "' . self::escapeTitle($title) . '")';
+            return '[' . MarkdownSyntax::escapeText($label) . '](' . MarkdownSyntax::destinationText($allowed)
+                . ' "' . MarkdownSyntax::escapeTitle($title) . '")';
         }
         if ($allowed === $label && preg_match('/^[A-Za-z][A-Za-z0-9+.-]{1,31}:[^<>\s\\\\]+$/u', $label) === 1) {
             return '<' . $label . '>';
@@ -1513,7 +1024,7 @@ final class Markdown
             return '<' . $label . '>';
         }
 
-        return '[' . self::escapeText($label) . '](' . self::destinationText($allowed) . ')';
+        return '[' . MarkdownSyntax::escapeText($label) . '](' . MarkdownSyntax::destinationText($allowed) . ')';
     }
 
     private function inline(Node $node): string
@@ -1522,7 +1033,7 @@ final class Markdown
         if ($profile !== null && !$profile->allowsInline($node)) {
             $this->x->profileLoss($node);
 
-            return self::escapeText(self::profileText($profile->plainInline($node)), $this->x->linkDepth > 0);
+            return MarkdownSyntax::escapeText(self::profileText($profile->plainInline($node)), $this->x->linkDepth > 0);
         }
         $element = self::ELEMENTS[$node->type] ?? null;
         if ($element !== null) {
@@ -1542,7 +1053,7 @@ final class Markdown
 
         $paired = $this->underscorePairs === null ? null : $this->underscorePairs[spl_object_id($node)] ?? null;
 
-        return self::escapeText($value, $this->x->linkDepth > 0, $paired, $this->autolinksOf($node));
+        return MarkdownSyntax::escapeText($value, $this->x->linkDepth > 0, $paired, $this->autolinksOf($node));
     }
 
     private function inlineEmphasis(Node $node): string
@@ -1571,14 +1082,18 @@ final class Markdown
     {
         $f = $node->f;
 
-        return self::codeSpan(Exporter::str($f['value'] ?? ''));
+        return MarkdownSyntax::codeSpan(Exporter::str($f['value'] ?? ''));
     }
 
     private function inlineLiteralInline(Node $node): string
     {
         $f = $node->f;
 
-        return self::escapeText(Exporter::str($f['value'] ?? ''), paired: $this->pairsOf($node), autolinks: $this->autolinksOf($node));
+        return MarkdownSyntax::escapeText(
+            Exporter::str($f['value'] ?? ''),
+            paired: $this->pairsOf($node),
+            autolinks: $this->autolinksOf($node),
+        );
     }
 
     private function inlineInlineFootnote(Node $node): string
@@ -1593,7 +1108,7 @@ final class Markdown
         $key = (string)$this->nextInlineNote++;
         $this->reservedFootnoteKeys[$key] = true;
         $body = $this->x->outsideLinks(fn (): string => $this->inlines($node->children ?? []));
-        $definition = self::withMarker('[^' . $key . ']: ', self::paragraphText($body) . "\n\n", 4);
+        $definition = MarkdownSyntax::withMarker('[^' . $key . ']: ', MarkdownSyntax::paragraphText($body) . "\n\n", 4);
         $this->inlineNotes[$id] = ['key' => $key, 'definition' => $definition];
 
         return '[^' . $key . ']';
@@ -1603,7 +1118,7 @@ final class Markdown
     {
         $name = Exporter::str($node->f['name'] ?? '');
 
-        return self::escapeText(':' . $name . ':', paired: $this->pairsOf($node), autolinks: $this->autolinksOf($node));
+        return MarkdownSyntax::escapeText(':' . $name . ':', paired: $this->pairsOf($node), autolinks: $this->autolinksOf($node));
     }
 
     private function inlineMention(Node $node): string
@@ -1636,10 +1151,10 @@ final class Markdown
         $url = !$this->x->social || $this->x->linkDepth > 0 || ($this->profile !== null && !$this->profile->allowsType('link'))
             ? null : $this->x->socialUrl($mention, $name);
         if ($url === null) {
-            return self::escapeText($label, paired: $this->pairsOf($node), autolinks: $this->autolinksOf($node));
+            return MarkdownSyntax::escapeText($label, paired: $this->pairsOf($node), autolinks: $this->autolinksOf($node));
         }
 
-        return '[' . self::escapeText($label, true) . '](' . $this->linkDestination($url, $node) . ')';
+        return '[' . MarkdownSyntax::escapeText($label, true) . '](' . $this->linkDestination($url, $node) . ')';
     }
 
     private function inlineInlineExtension(Node $node): string
@@ -1651,7 +1166,7 @@ final class Markdown
     {
         $f = $node->f;
 
-        return '<span class="critic-comment">' . self::escapeText(Exporter::str($f['value'] ?? '')) . '</span>';
+        return '<span class="critic-comment">' . MarkdownSyntax::escapeText(Exporter::str($f['value'] ?? '')) . '</span>';
     }
 
     private function inlineCaptionNumber(Node $node): string
@@ -1665,12 +1180,16 @@ final class Markdown
     {
         $f = $node->f;
 
-        return self::escapeText(Exporter::str($f['raw'] ?? ''), paired: $this->pairsOf($node), autolinks: $this->autolinksOf($node));
+        return MarkdownSyntax::escapeText(
+            Exporter::str($f['raw'] ?? ''),
+            paired: $this->pairsOf($node),
+            autolinks: $this->autolinksOf($node),
+        );
     }
 
     private function inlineSmartPunctuation(Node $node): string
     {
-        return self::escapeText($this->x->smartText($node));
+        return MarkdownSyntax::escapeText($this->x->smartText($node));
     }
 
     private function inlineNonBreakingSpace(Node $node): string
@@ -1704,68 +1223,43 @@ final class Markdown
             return $inner;
         }
 
-        return '<abbr title="' . self::escapeAttribute($abbr) . '">' . $inner . '</abbr>';
+        return '<abbr title="' . MarkdownSyntax::escapeAttribute($abbr) . '">' . $inner . '</abbr>';
     }
 
     private function math(Node $node): string
     {
         $f = $node->f;
-        $value = self::escapeHtml(Exporter::str($f['value'] ?? ''));
+        $value = MarkdownSyntax::escapeHtml(Exporter::str($f['value'] ?? ''));
         $display = ($f['display'] ?? false) === true;
         $number = $display && isset($f['number'])
-            ? ' ' . self::escapeText(Exporter::str($f['numberPrefix'] ?? '')) . ' ' . Exporter::str($f['number']) : '';
+            ? ' ' . MarkdownSyntax::escapeText(Exporter::str($f['numberPrefix'] ?? '')) . ' ' . Exporter::str($f['number']) : '';
 
         return ($display ? '$$' . $value . '$$' : '$' . $value . '$') . $number;
-    }
-
-    /**
-     * A link label needs odd backslash parity before a bracket; preserve a key that already supplies it.
-     */
-    public static function escapeLabelBrackets(string $key): string
-    {
-        $out = '';
-        $slashes = 0;
-        for ($i = 0, $length = strlen($key); $i < $length; $i++) {
-            $ch = $key[$i];
-            if ($ch === '\\') {
-                $slashes++;
-                $out .= $ch;
-
-                continue;
-            }
-            if (($ch === '[' || $ch === ']') && $slashes % 2 === 0) {
-                $out .= '\\';
-            }
-            $out .= $ch;
-            $slashes = 0;
-        }
-
-        return $out;
     }
 
     private function xref(Node $node): string
     {
         [$text, $resolved] = $this->x->xrefText($node);
         if (!$resolved) {
-            $key = self::escapeHtml(Exporter::str($node->f['key'] ?? ''));
+            $key = MarkdownSyntax::escapeHtml(Exporter::str($node->f['key'] ?? ''));
             if ($this->x->linkDepth > 0) {
-                $key = self::escapeLabelBrackets($key);
+                $key = MarkdownSyntax::escapeLabelBrackets($key);
             }
 
             return '</#' . $key . '>';
         }
-        $slug = $this->slugs[self::safeDecode(substr(Exporter::str($node->f['href'] ?? ''), 1))] ?? null;
+        $slug = $this->slugs[MarkdownSyntax::safeDecode(substr(Exporter::str($node->f['href'] ?? ''), 1))] ?? null;
         if ($this->x->linkDepth > 0 || $slug === null) {
-            return self::escapeText($text);
+            return MarkdownSyntax::escapeText($text);
         }
 
-        return '[' . self::escapeText($text) . '](#' . $slug . ')';
+        return '[' . MarkdownSyntax::escapeText($text) . '](#' . $slug . ')';
     }
 
     private function footnoteRef(Node $node): string
     {
         $raw = Exporter::str($node->f['key'] ?? '');
-        $key = self::escapeHtml($raw);
+        $key = MarkdownSyntax::escapeHtml($raw);
         if (Exporter::noteNumber($node) === null && !isset($this->footnotes[$raw])) {
             return '\[^' . str_replace('\\', '\\\\', $key) . '\]';
         }
@@ -1775,18 +1269,18 @@ final class Markdown
 
     private function abbreviation(Node $node): string
     {
-        $term = self::escapeHtml(Exporter::str($node->f['key'] ?? ''));
+        $term = MarkdownSyntax::escapeHtml(Exporter::str($node->f['key'] ?? ''));
         $expansion = $node->f['expansion'] ?? null;
         if ($this->abbrDepth > 0 || !is_string($expansion) || !$this->x->drawDerived($node, $expansion)) {
             return $term;
         }
 
-        return '<abbr title="' . self::escapeAttribute($expansion) . '">' . $term . '</abbr>';
+        return '<abbr title="' . MarkdownSyntax::escapeAttribute($expansion) . '">' . $term . '</abbr>';
     }
 
     private function ruby(Node $node): string
     {
-        $out = '<ruby' . self::htmlAttributes($node->attrs()) . '>';
+        $out = '<ruby' . MarkdownSyntax::htmlAttributes($node->attrs()) . '>';
         foreach (PlainText::nodes($node->f['pairs'] ?? []) as $pair) {
             $out .= $this->inlines(PlainText::nodes($pair->f['base'] ?? [])) . '<rp>(</rp><rt>'
                 . $this->inlines(PlainText::nodes($pair->f['annotation'] ?? [])) . '</rt><rp>)</rp>';
@@ -1804,123 +1298,7 @@ final class Markdown
         }
         $this->x->loss($node, 'raw-html-escaped', 'Escaped raw HTML in Markdown');
 
-        return self::escapeRawHtml(Exporter::str($node->f['value'] ?? ''));
-    }
-
-    /**
-     * Keeps a paragraph line from reading as a block of its own: a list marker, a quote, a heading, a thematic break, a
-     * setext underline, or code by its indentation. Spaces and tabs at the edges of a line are layout and go.
-     *
-     * @param string $line
-     * @param bool $first
-     *
-     * @return string
-     */
-    public static function protectLine(string $line, bool $first): string
-    {
-        $text = rtrim(ltrim($line, " \t"), " \t");
-        // A hard break keeps its backslash as the last character of the line, with no space before it.
-        $backslashes = strlen($text) - strlen(rtrim($text, '\\'));
-        if ($backslashes % 2 === 1) {
-            $text = rtrim(substr($text, 0, -1), " \t") . '\\';
-        }
-        if ($text === '') {
-            return $text;
-        }
-        $text = (string)preg_replace(
-            [
-                '/^\|/u',
-                $first ? '/^([-+])(?=[ \t]|$)/u' : '/^([-+])(?=[ \t]+\S)/u',
-                '/^(\d{1,9})([.)])(?=[ \t]|$)/u',
-                '/^>/u',
-                '/^(#{1,6})(?=[ \t]|$)/u',
-                '/^(\[\^(?:[^\]\\\\]|\\\\.)+\]):/u',
-            ],
-            ['\\\\|', '\\\\$1', '$1\\\\$2', '\\\\>', '\\\\$1', '$1\\\\:'],
-            $text,
-            1,
-        );
-        if (preg_match('/^([-_*])(?:[ \t]*\1){2,}[ \t]*$/uD', $text) === 1) {
-            $text = '\\' . $text;
-        } elseif (!$first && preg_match('/^(?:=+|-+)[ \t]*$/uD', $text) === 1) {
-            $text = '\\' . $text;
-        }
-
-        return $text;
-    }
-
-    private static function isDelimiterRow(string $line, string $above): bool
-    {
-        if (preg_match('/^[ \t|:-]+$/uD', $line) !== 1) {
-            return false;
-        }
-        $cellsText = trim($line);
-        if (str_starts_with($cellsText, '|')) {
-            $cellsText = substr($cellsText, 1);
-        }
-        if (str_ends_with($cellsText, '|')) {
-            $cellsText = substr($cellsText, 0, -1);
-        }
-        $cells = explode('|', $cellsText);
-        if (count($cells) > 1 && !str_contains($above, '|')) {
-            return false;
-        }
-        foreach ($cells as $cell) {
-            if (preg_match('/^:?-+:?$/uD', trim($cell)) !== 1) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Protects each line of a paragraph from opening a Markdown block or table.
-     *
-     * @return list<string>
-     */
-    public static function protectLines(string $text): array
-    {
-        $lines = explode("\n", $text);
-        $out = [];
-        foreach ($lines as $at => $line) {
-            $written = self::protectLine($line, $at === 0);
-            if (str_starts_with($written, '|') && isset($lines[$at + 1]) && self::isDelimiterRow($lines[$at + 1], $line)) {
-                $written = '\\' . $written;
-            }
-            if ($at > 0 && !str_starts_with($written, '\\') && self::isDelimiterRow($line, $lines[$at - 1])) {
-                $pipe = strpos($written, '|');
-                $written = $pipe === false ? '\\' . $written : substr_replace($written, '\\|', $pipe, 1);
-            }
-            $out[] = $written;
-        }
-
-        return $out;
-    }
-
-    public static function rawParagraphs(string $text): string
-    {
-        $parts = preg_split('/(\n(?:[ \t]*\n)+)/u', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
-        if ($parts === false) {
-            return $text;
-        }
-
-        return implode('', array_map(static fn (string $part): string => implode("\n", self::protectLines($part)), $parts));
-    }
-
-    public static function paragraphText(string $text): string
-    {
-        $content = str_ends_with($text, "\n") ? rtrim($text, "\n") : $text;
-        $lines = self::protectLines($content);
-        $last = count($lines) - 1;
-        $out = [];
-        foreach ($lines as $at => $line) {
-            if ($line !== '' || $at === 0 || $at === $last) {
-                $out[] = $line;
-            }
-        }
-
-        return implode("\n", $out);
+        return MarkdownSyntax::escapeRawHtml(Exporter::str($node->f['value'] ?? ''));
     }
 
     /**
@@ -2034,7 +1412,7 @@ final class Markdown
 
     private function attributesLoss(Node $node): void
     {
-        if (isset(self::ATTRIBUTE_BLOCKS[$node->type]) && self::hasAttributes($node->attrs())) {
+        if (isset(self::ATTRIBUTE_BLOCKS[$node->type]) && MarkdownSyntax::hasAttributes($node->attrs())) {
             $this->x->loss($node, 'markdown-attributes-dropped', 'Dropped block attributes in Markdown');
         }
     }
@@ -2129,7 +1507,7 @@ final class Markdown
         if ($caption !== null) {
             $this->x->loss($node, 'markdown-caption-flattened', 'Flattened a caption in Markdown');
         }
-        $captionLine = $caption === null ? '' : self::strongLine($this->captionText($caption));
+        $captionLine = $caption === null ? '' : MarkdownSyntax::strongLine($this->captionText($caption));
 
         return $markers[0] . $body . $markers[1] . $captionLine;
     }
@@ -2246,7 +1624,7 @@ final class Markdown
     {
         $caption = ($node->f['caption'] ?? null) instanceof Node ? $node->f['caption'] : null;
 
-        return $this->captioned($node, self::paragraphText($this->inlines($node->children ?? [])) . "\n\n", $caption, "\n");
+        return $this->captioned($node, MarkdownSyntax::paragraphText($this->inlines($node->children ?? [])) . "\n\n", $caption, "\n");
     }
 
     /**
@@ -2254,7 +1632,7 @@ final class Markdown
      */
     private function leafExtension(Node $node): string
     {
-        $text = self::paragraphText($this->inlines($node->children ?? []));
+        $text = MarkdownSyntax::paragraphText($this->inlines($node->children ?? []));
 
         return $text === '' ? '' : $text . "\n\n";
     }
@@ -2272,7 +1650,7 @@ final class Markdown
 
         $this->quoteDepth++;
         try {
-            $quoted = self::quote($this->blocks($node->children ?? []));
+            $quoted = MarkdownSyntax::quote($this->blocks($node->children ?? []));
         } finally {
             $this->quoteDepth--;
         }
@@ -2312,7 +1690,7 @@ final class Markdown
             return;
         }
         $caption = ($node->f['caption'] ?? null) instanceof Node ? $node->f['caption'] : null;
-        $text = self::paragraphText(self::escapeText($this->x->unexpandedInclude($node))) . "\n\n";
+        $text = MarkdownSyntax::paragraphText(MarkdownSyntax::escapeText($this->x->unexpandedInclude($node))) . "\n\n";
         $this->writeText($run, $this->captioned($node, $text, $caption, "\n"));
     }
 
@@ -2340,7 +1718,9 @@ final class Markdown
             return;
         }
         $props = $node->f['props'] ?? null;
-        $label = is_array($props) && is_string($props['label'] ?? null) ? self::strongLine(self::escapeText($props['label'])) : '';
+        $label = is_array($props) && is_string($props['label'] ?? null)
+            ? MarkdownSyntax::strongLine(MarkdownSyntax::escapeText($props['label']))
+            : '';
         $this->writeText($run, $label . $this->blockTable($table));
     }
 
@@ -2348,8 +1728,8 @@ final class Markdown
     {
         $f = $node->f;
 
-        return '*[' . self::escapeHtml(Exporter::str($f['key'] ?? '')) . ']: '
-            . self::escapeHtml(Exporter::str($f['expansion'] ?? '')) . "\n\n";
+        return '*[' . MarkdownSyntax::escapeHtml(Exporter::str($f['key'] ?? '')) . ']: '
+            . MarkdownSyntax::escapeHtml(Exporter::str($f['expansion'] ?? '')) . "\n\n";
     }
 
     private function flatDiv(Node $node, BlockRun $run): void
@@ -2357,7 +1737,7 @@ final class Markdown
         $table = ListTableMarkdown::divAsTable($node);
         if ($table !== null) {
             $group = $node->f['groupLabel'] ?? null;
-            $label = is_string($group) ? self::strongLine(self::escapeText($group)) : '';
+            $label = is_string($group) ? MarkdownSyntax::strongLine(MarkdownSyntax::escapeText($group)) : '';
             $this->writeText($run, $label . $this->blockTable($table));
 
             return;
@@ -2377,7 +1757,7 @@ final class Markdown
             if ($children !== [] && $children[count($children) - 1]->type === 'hard_break') {
                 array_pop($children);
             }
-            $lines[] = self::paragraphText($this->verseLine($children));
+            $lines[] = MarkdownSyntax::paragraphText($this->verseLine($children));
         }
 
         return $lines === [] ? '' : implode("\\\n", $lines) . "\n\n";
@@ -2387,7 +1767,7 @@ final class Markdown
     {
         foreach ($node->children ?? [] as $child) {
             if ($child->type === 'definition_term') {
-                $this->writeText($run, self::strongLine($this->inlines($child->children ?? [])));
+                $this->writeText($run, MarkdownSyntax::strongLine($this->inlines($child->children ?? [])));
             } elseif ($child->type === 'definition_description') {
                 $this->writeBlocks($run, $child->children ?? []);
             }
@@ -2402,7 +1782,7 @@ final class Markdown
         }
         if ($caption !== null) {
             $this->x->loss($node, 'markdown-caption-flattened', 'Flattened a caption in Markdown');
-            $out .= self::strongLine($this->captionText($caption));
+            $out .= MarkdownSyntax::strongLine($this->captionText($caption));
         }
 
         return $out;
@@ -2417,7 +1797,7 @@ final class Markdown
         }
         $this->x->loss($node, 'raw-html-escaped', 'Escaped raw HTML in Markdown');
 
-        $text = self::rawParagraphs(self::escapeRawHtml(Exporter::str($node->f['value'] ?? '')));
+        $text = MarkdownSyntax::rawParagraphs(MarkdownSyntax::escapeRawHtml(Exporter::str($node->f['value'] ?? '')));
         if ($this->quoteDepth > 0) {
             $text = str_ends_with($text, "\n") ? substr($text, 0, -1) : $text;
         } else {
@@ -2433,49 +1813,23 @@ final class Markdown
         if (isset($this->referenced[$key])) {
             return '';
         }
-        $allowed = $this->x->allowedDestination(Exporter::stripBidi(self::clean(Exporter::str($node->f['href'] ?? ''))), $node);
-        $href = $allowed === '' ? '<>' : self::destinationText($allowed);
+        $allowed = $this->x->allowedDestination(ExportText::stripBidi(MarkdownSyntax::clean(Exporter::str($node->f['href'] ?? ''))), $node);
+        $href = $allowed === '' ? '<>' : MarkdownSyntax::destinationText($allowed);
         $tooltip = $node->f['tooltip'] ?? null;
-        $title = is_string($tooltip) ? ' "' . self::escapeTitle($tooltip) . '"' : '';
+        $title = is_string($tooltip) ? ' "' . MarkdownSyntax::escapeTitle($tooltip) . '"' : '';
 
         return '[' . preg_replace('/[\[\]\\\\]/', '\\\\$0', $key) . ']: ' . $href . $title . "\n\n";
-    }
-
-    /**
-     * `$text` on a line of its own in bold, or nothing where it is empty.
-     *
-     * @param string $text
-     *
-     * @return string
-     */
-    public static function strongLine(string $text): string
-    {
-        $run = self::trimSpace(self::delimited(str_replace("\n", ' ', $text), '**', 'strong'));
-
-        return $run === '' ? '' : $run . "\n\n";
-    }
-
-    /**
-     * Spaces, tabs and line ends at both ends; a non-ASCII space is content and stays, as in 0.1 (CARVE-P11-055).
-     *
-     * @param string $text
-     *
-     * @return string
-     */
-    public static function trimSpace(string $text): string
-    {
-        return trim($text, " \t\n\r");
     }
 
     private function titleLines(Node $node): string
     {
         $title = $node->f['title'] ?? null;
         $out = is_array($title)
-            ? self::strongLine($this->oneLine(fn (): string => $this->inlines(self::unwrapStrong(PlainText::nodes($title)))))
+            ? MarkdownSyntax::strongLine($this->oneLine(fn (): string => $this->inlines(self::unwrapStrong(PlainText::nodes($title)))))
             : '';
         $label = $node->f['groupLabel'] ?? null;
         if (is_string($label) && $label !== '') {
-            $out .= self::strongLine(self::escapeText($label));
+            $out .= MarkdownSyntax::strongLine(MarkdownSyntax::escapeText($label));
         }
 
         return $out;
@@ -2483,10 +1837,12 @@ final class Markdown
 
     private function captionText(Node $caption): string
     {
-        return self::trimSpace($this->oneLine(function () use ($caption): string {
+        return MarkdownSyntax::trimSpace($this->oneLine(function () use ($caption): string {
             $parts = [];
             foreach ($caption->children ?? [] as $child) {
-                $parts[] = $child->type === 'paragraph' ? $this->inlines($child->children ?? []) : self::trimSpace($this->blocks([$child]));
+                $parts[] = $child->type === 'paragraph'
+                    ? $this->inlines($child->children ?? [])
+                    : MarkdownSyntax::trimSpace($this->blocks([$child]));
             }
 
             return implode(' ', $parts);
@@ -2511,12 +1867,8 @@ final class Markdown
         $this->x->loss($host, 'markdown-caption-flattened', 'Flattened a caption in Markdown');
 
         // CARVE-P11-025: the flattened caption starts a line, so it is protected like a paragraph line.
-        return self::trimEndSpace($written) . $separator . self::protectLine($this->captionText($caption), true) . "\n\n";
-    }
-
-    public static function trimEndSpace(string $text): string
-    {
-        return rtrim($text, " \t\n\r");
+        return MarkdownSyntax::trimEndSpace($written) . $separator
+            . MarkdownSyntax::protectLine($this->captionText($caption), true) . "\n\n";
     }
 
     /**
@@ -2534,7 +1886,7 @@ final class Markdown
             return $this->block($node);
         }
         $this->x->loss($node, 'markdown-caption-flattened', 'Flattened a caption in Markdown');
-        $text = self::trimSpace(self::delimited($this->captionText($caption), '*', 'em'));
+        $text = MarkdownSyntax::trimSpace(MarkdownSyntax::delimited($this->captionText($caption), '*', 'em'));
         unset($node->f['caption']);
         try {
             $host = $this->block($node);
@@ -2548,7 +1900,7 @@ final class Markdown
     private function heading(Node $node): string
     {
         $inline = $this->oneLine(fn (): string => $this->inlines($node->children ?? []));
-        $text = self::trimSpace((string)preg_replace('/[\r\n]+/', ' ', $inline));
+        $text = MarkdownSyntax::trimSpace((string)preg_replace('/[\r\n]+/', ' ', $inline));
         // A closing run of `#` would be read as the optional closing sequence.
         $text = (string)preg_replace('/(^|[ \t])(#+)$/D', '$1\\\\$2', $text);
         $level = $node->f['level'] ?? 1;
@@ -2565,7 +1917,7 @@ final class Markdown
      */
     private function fenceInfo(Node $node): string
     {
-        $token = preg_split('/[ \t\n]/', self::clean(Exporter::str($node->f['syntax'] ?? '')))[0] ?? '';
+        $token = preg_split('/[ \t\n]/', MarkdownSyntax::clean(Exporter::str($node->f['syntax'] ?? '')))[0] ?? '';
         // An attribute line's title wins over the one in the fence header, as in HTML.
         $title = Exporter::attrValue($node->attrs(), 'title');
         if ($title === null && is_array($node->f['title'] ?? null)) {
@@ -2573,18 +1925,18 @@ final class Markdown
         }
         $info = $token;
         if ($title !== null && $token !== '') {
-            $info .= ' "' . self::escapeTitle($title) . '"';
+            $info .= ' "' . MarkdownSyntax::escapeTitle($title) . '"';
         } elseif ($title !== null) {
             $this->x->loss($node, 'fence-title-dropped', 'Dropped a code fence title without a language in Markdown');
         }
         $label = Exporter::str($node->f['groupLabel'] ?? '');
 
-        return $label === '' ? $info : $info . ' [' . str_replace(['[', ']'], '', self::clean($label)) . ']';
+        return $label === '' ? $info : $info . ' [' . str_replace(['[', ']'], '', MarkdownSyntax::clean($label)) . ']';
     }
 
     private function codeBlock(Node $node): string
     {
-        $content = self::clean(Exporter::str($node->f['value'] ?? ''));
+        $content = MarkdownSyntax::clean(Exporter::str($node->f['value'] ?? ''));
         $info = $this->fenceInfo($node);
         $delimiter = CodeFence::safe($content, str_contains($info, '`') ? '~' : '`');
         $body = $content === '' || str_ends_with($content, "\n") ? $content : $content . "\n";
@@ -2592,34 +1944,6 @@ final class Markdown
         $separator = $delimiter[0] === '~' && str_starts_with($info, '~') ? ' ' : '';
 
         return $delimiter . $separator . $info . "\n" . $body . $delimiter . "\n\n";
-    }
-
-    public static function quote(string $inner): string
-    {
-        $lines = explode("\n", rtrim($inner, "\n"));
-
-        return implode("\n", array_map(static fn (string $line): string => $line === '' ? '>' : '> ' . $line, $lines)) . "\n\n";
-    }
-
-    /**
-     * Puts `$marker` before the first line and indents the others by `$pad`; an empty line takes no indentation.
-     *
-     * @param string $marker
-     * @param string $content
-     * @param int $pad
-     *
-     * @return string
-     */
-    public static function withMarker(string $marker, string $content, int $pad): string
-    {
-        $lines = explode("\n", rtrim($content, "\n"));
-        $indent = str_repeat(' ', $pad);
-        $out = [];
-        foreach ($lines as $at => $line) {
-            $out[] = $at === 0 ? self::trimEndSpace($marker . $line) : ($line === '' ? '' : $indent . $line);
-        }
-
-        return implode("\n", $out) . "\n";
     }
 
     private function list(Node $node, string $mark): string
@@ -2641,7 +1965,7 @@ final class Markdown
             $pad = strlen($prefix);
             $prefix .= self::taskBox($item);
             $children = $item->children ?? [];
-            $out .= self::withMarker(
+            $out .= MarkdownSyntax::withMarker(
                 $prefix,
                 $this->itemContent($children, $tight),
                 $pad,
@@ -2659,51 +1983,6 @@ final class Markdown
         }
 
         return ($task['mark'] ?? null) === 'x' || ($task['mark'] ?? null) === 'X' ? '[x] ' : '[ ] ';
-    }
-
-    public static function lastLine(string $text): string
-    {
-        $last = '';
-        foreach (explode("\n", $text) as $line) {
-            if (trim($line) !== '') {
-                $last = $line;
-            }
-        }
-
-        return $last;
-    }
-
-    /**
-     * Whether a tight item may write `$written` right under the block above, with no blank line that makes it loose.
-     *
-     * @param string $written
-     * @param bool $tableMayFollow The block above is a paragraph, a heading, a code block or a thematic break.
-     * @param bool $closedAbove The block above is a code block, a thematic break or a heading, which nothing continues.
-     * @param string $aboveWritten
-     *
-     * @return bool
-     */
-    public static function separatorCanGo(string $written, bool $tableMayFollow, bool $closedAbove, string $aboveWritten): bool
-    {
-        $lines = explode("\n", $written, 3);
-        $first = $lines[0];
-        $second = $lines[1] ?? '';
-        if (str_starts_with($first, '|')) {
-            return preg_match('/^\|(?:[ \t]*:?-+:?[ \t]*\|)+$/D', $second) === 1 && $tableMayFollow;
-        }
-        if ($closedAbove) {
-            return true;
-        }
-        if (str_starts_with($first, '>') && str_starts_with(self::lastLine($aboveWritten), '>')) {
-            return false;
-        }
-        foreach (self::INTERRUPTERS as $opener) {
-            if (preg_match($opener, $first) === 1) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**
@@ -2732,7 +2011,7 @@ final class Markdown
             }
             if (
                 ($tight || $above === 'list') && str_ends_with($out, "\n\n")
-                && self::separatorCanGo(
+                && MarkdownSyntax::separatorCanGo(
                     $written,
                     isset(self::TABLE_MAY_FOLLOW[$above]),
                     $above === 'code_block' || $above === 'thematic_break' || $above === 'heading',
@@ -2760,7 +2039,7 @@ final class Markdown
             return implode(' ', $parts);
         });
 
-        return self::escapePipes(self::trimSpace(str_replace(["\r", "\n"], ' ', $text)));
+        return self::escapePipes(MarkdownSyntax::trimSpace(str_replace(["\r", "\n"], ' ', $text)));
     }
 
     private function cellBlockText(Node $child): string
@@ -2768,10 +2047,12 @@ final class Markdown
         if ($child->type === 'code_block') {
             $content = (string)preg_replace('/\r\n|\r|\n/', ' ', Exporter::str($child->f['value'] ?? ''));
 
-            return self::trimSpace(preg_match('/[\\\\`*~\[\]_<&]/', $content) === 1 ? self::escapeText($content) : self::clean($content));
+            $special = preg_match('/[\\\\`*~\[\]_<&]/', $content) === 1;
+
+            return MarkdownSyntax::trimSpace($special ? MarkdownSyntax::escapeText($content) : MarkdownSyntax::clean($content));
         }
 
-        return (string)preg_replace('/\n+/', ' ', self::trimSpace($this->blocks([$child])));
+        return (string)preg_replace('/\n+/', ' ', MarkdownSyntax::trimSpace($this->blocks([$child])));
     }
 
     /**
@@ -2925,7 +2206,7 @@ final class Markdown
     {
         $out = [];
         foreach ($nodes as $node) {
-            if ($node->type === 'strong' && !self::hasAttributes($node->attrs())) {
+            if ($node->type === 'strong' && !MarkdownSyntax::hasAttributes($node->attrs())) {
                 array_push($out, ...self::unwrapStrong($node->children ?? []));
             } elseif ($node->type === 'inline_footnote') {
                 $out[] = $node;
@@ -2949,8 +2230,8 @@ final class Markdown
         $definitions = [];
         foreach (Exporter::footnoteDefinitions($this->x->document) as $child) {
             $body = $this->x->outsideLinks(fn (): string => $this->blocks($child->children ?? []));
-            $definitions[spl_object_id($child)] = self::withMarker(
-                '[^' . self::escapeHtml(Exporter::str($child->f['key'] ?? '')) . ']: ',
+            $definitions[spl_object_id($child)] = MarkdownSyntax::withMarker(
+                '[^' . MarkdownSyntax::escapeHtml(Exporter::str($child->f['key'] ?? '')) . ']: ',
                 $body,
                 4,
             );
@@ -3040,7 +2321,7 @@ final class Markdown
 
     private static function degradedRow(string $row): string
     {
-        return self::paragraphText(self::escapeText(html_entity_decode($row, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+        return MarkdownSyntax::paragraphText(MarkdownSyntax::escapeText(html_entity_decode($row, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
     }
 
     /**

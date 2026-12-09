@@ -12,7 +12,7 @@ use MarkupCarve\Carve\Ast\Generated\TableCell;
 use MarkupCarve\Carve\Ast\Generated\TableFoot;
 use MarkupCarve\Carve\Ast\Generated\TableHead;
 use MarkupCarve\Carve\Ast\Generated\TableRow;
-use MarkupCarve\Carve\Export\Text as Sgr;
+use MarkupCarve\Carve\Export\AnsiText;
 
 /**
  * Tables as plain text rows or an ANSI box (Text::table()), with a loss for each spanned cell.
@@ -60,7 +60,7 @@ final class TypedTextTables
 
         return $this->inline->ansi
             ? $out . $this->export->captionBlock($node->caption)
-            : Sgr::trimEnd($out) . "\n" . $this->export->captionLine($node->caption) . "\n\n";
+            : AnsiText::trimEnd($out) . "\n" . $this->export->captionLine($node->caption) . "\n\n";
     }
 
     /**
@@ -102,7 +102,7 @@ final class TypedTextTables
             };
         }
 
-        return (string)preg_replace('/[ \t\r]*(?:\n[ \t\r]*)+/', ' ', Sgr::trim($out));
+        return (string)preg_replace('/[ \t\r]*(?:\n[ \t\r]*)+/', ' ', AnsiText::trim($out));
     }
 
     /**
@@ -117,19 +117,19 @@ final class TypedTextTables
         $widths = array_fill(0, $columns, 0);
         foreach ($rows as $row) {
             foreach ($row as $at => [$text]) {
-                $widths[$at] = max($widths[$at], Sgr::displayWidth(Sgr::stripAnsi($text)));
+                $widths[$at] = max($widths[$at], AnsiText::displayWidth(AnsiText::stripAnsi($text)));
             }
         }
         $out = $this->border('┌', '┬', '┐', $widths);
-        $bar = $this->inline->style('│', Sgr::DIM);
+        $bar = $this->inline->style('│', AnsiText::DIM);
         $headed = false;
         foreach ($rows as $row) {
             $header = $row !== [] && !in_array(false, array_column($row, 1), true);
             $parts = [];
             foreach ($widths as $at => $width) {
                 $text = $row[$at][0] ?? '';
-                $padded = $text . str_repeat(' ', max(0, $width - Sgr::displayWidth(Sgr::stripAnsi($text))));
-                $parts[] = ' ' . ($header ? $this->inline->style($padded, Sgr::BOLD) : $padded) . ' ';
+                $padded = $text . str_repeat(' ', max(0, $width - AnsiText::displayWidth(AnsiText::stripAnsi($text))));
+                $parts[] = ' ' . ($header ? $this->inline->style($padded, AnsiText::BOLD) : $padded) . ' ';
             }
             $out .= $bar . implode($bar, $parts) . $bar . "\n";
             if ($header && !$headed) {
@@ -151,6 +151,6 @@ final class TypedTextTables
     {
         $line = $left . implode($cross, array_map(static fn (int $width): string => str_repeat('─', $width + 2), $widths)) . $right;
 
-        return $this->inline->style($line, Sgr::DIM) . "\n";
+        return $this->inline->style($line, AnsiText::DIM) . "\n";
     }
 }

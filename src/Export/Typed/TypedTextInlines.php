@@ -46,8 +46,8 @@ use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Export\Exporter;
-use MarkupCarve\Carve\Export\Text as Sgr;
+use MarkupCarve\Carve\Export\AnsiText;
+use MarkupCarve\Carve\Export\ExportText;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\InlineRenderer;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
@@ -87,7 +87,7 @@ final class TypedTextInlines implements TypedXrefText
      */
     private int $abbrDepth = 0;
 
-    private int $derivedLeft = Exporter::DERIVED_TEXT_BYTES;
+    private int $derivedLeft = ExportText::DERIVED_TEXT_BYTES;
 
     private bool $derivedReported = false;
 
@@ -130,7 +130,7 @@ final class TypedTextInlines implements TypedXrefText
 
     public function style(string $text, string $codes): string
     {
-        return $this->ansi ? $codes . $text . Sgr::RESET : $text;
+        return $this->ansi ? $codes . $text . AnsiText::RESET : $text;
     }
 
     /**
@@ -154,7 +154,7 @@ final class TypedTextInlines implements TypedXrefText
      */
     public function htmlText(string $text): string
     {
-        return Sgr::decodeHtml(Escape::text($text));
+        return AnsiText::decodeHtml(Escape::text($text));
     }
 
     /**
@@ -164,8 +164,8 @@ final class TypedTextInlines implements TypedXrefText
      */
     public function enter(): void
     {
-        if ($this->depth >= Exporter::MAX_DEPTH) {
-            throw new CarveOptionError('document', 'nested deeper than ' . Exporter::MAX_DEPTH . ' levels');
+        if ($this->depth >= ExportText::MAX_DEPTH) {
+            throw new CarveOptionError('document', 'nested deeper than ' . ExportText::MAX_DEPTH . ' levels');
         }
         $this->depth++;
     }
@@ -230,9 +230,9 @@ final class TypedTextInlines implements TypedXrefText
             $node instanceof Text => $this->clean($node->value),
             $node instanceof SoftBreak => ' ',
             $node instanceof HardBreak => "\n",
-            $node instanceof Emphasis => $this->style($this->inlines($node->children), Sgr::ITALIC),
+            $node instanceof Emphasis => $this->style($this->inlines($node->children), AnsiText::ITALIC),
             $node instanceof Strong => $this->strong($node),
-            $node instanceof Code => $this->style($this->clean($node->value), Sgr::FG_BRIGHT_YELLOW),
+            $node instanceof Code => $this->style($this->clean($node->value), AnsiText::FG_BRIGHT_YELLOW),
             $node instanceof Link => $this->link($node),
             $node instanceof SmartPunctuation => $this->smart($node),
             $node instanceof FootnoteRef, $node instanceof InlineFootnote => $this->noteRef($node),
@@ -244,16 +244,17 @@ final class TypedTextInlines implements TypedXrefText
     private function decorated(InlineContent $node): string
     {
         return match (true) {
-            $node instanceof Underline => $this->style($this->inlines($node->children), Sgr::UNDERLINE),
-            $node instanceof Strike => $this->style($this->inlines($node->children), Sgr::STRIKE),
-            $node instanceof Highlight => $this->style($this->inlines($node->children), Sgr::REVERSE . Sgr::FG_YELLOW),
-            $node instanceof Insert => $this->style($this->inlines($node->children), Sgr::FG_GREEN . Sgr::UNDERLINE),
+            $node instanceof Underline => $this->style($this->inlines($node->children), AnsiText::UNDERLINE),
+            $node instanceof Strike => $this->style($this->inlines($node->children), AnsiText::STRIKE),
+            $node instanceof Highlight => $this->style($this->inlines($node->children), AnsiText::REVERSE . AnsiText::FG_YELLOW),
+            $node instanceof Insert => $this->style($this->inlines($node->children), AnsiText::FG_GREEN . AnsiText::UNDERLINE),
             $node instanceof Delete => $this->ansi
-                ? $this->style($this->inlines($node->children), Sgr::STRIKE . Sgr::FG_RED) : '~' . $this->inlines($node->children) . '~',
+                ? $this->style($this->inlines($node->children), AnsiText::STRIKE . AnsiText::FG_RED)
+                : '~' . $this->inlines($node->children) . '~',
             $node instanceof Subscript => $this->ansi
-                ? Sgr::mapOutsideSgr($this->inlines($node->children), Sgr::SUBSCRIPT) : $this->inlines($node->children),
+                ? AnsiText::mapOutsideSgr($this->inlines($node->children), AnsiText::SUBSCRIPT) : $this->inlines($node->children),
             $node instanceof Superscript => $this->ansi
-                ? Sgr::mapOutsideSgr($this->inlines($node->children), Sgr::SUPERSCRIPT) : $this->inlines($node->children),
+                ? AnsiText::mapOutsideSgr($this->inlines($node->children), AnsiText::SUPERSCRIPT) : $this->inlines($node->children),
             $node instanceof SmallCaps => $this->inlines($node->children),
             $node instanceof Span => $this->span($node),
             default => $this->leaf($node),
@@ -272,7 +273,7 @@ final class TypedTextInlines implements TypedXrefText
             $node instanceof Mention => $this->clean($node->label ?? '@' . $node->target),
             $node instanceof Tag => '#' . $this->clean($node->name),
             $node instanceof CaptionNumber => $node->n === null ? '#' : (string)$node->n,
-            $node instanceof NonBreakingSpace => Sgr::NBSP_HOLD,
+            $node instanceof NonBreakingSpace => AnsiText::NBSP_HOLD,
             default => $this->rare($node),
         };
     }
@@ -298,10 +299,10 @@ final class TypedTextInlines implements TypedXrefText
     {
         $only = count($node->children) === 1 ? $node->children[0] : null;
         if ($this->ansi && $only instanceof Emphasis) {
-            return $this->style($this->inlines($only->children), Sgr::BOLD . Sgr::ITALIC);
+            return $this->style($this->inlines($only->children), AnsiText::BOLD . AnsiText::ITALIC);
         }
 
-        return $this->style($this->inlines($node->children), Sgr::BOLD);
+        return $this->style($this->inlines($node->children), AnsiText::BOLD);
     }
 
     /**
@@ -338,10 +339,10 @@ final class TypedTextInlines implements TypedXrefText
         if (!$this->ansi) {
             return $label;
         }
-        $authored = Exporter::stripBidi($this->clean($node->href ?? ''));
-        $out = $this->style($label, Sgr::UNDERLINE . Sgr::FG_BLUE);
-        if ($authored !== '' && !str_starts_with($authored, '#') && $authored !== Sgr::stripAnsi($label)) {
-            $out .= $this->style(' (' . $this->destination($authored, $node) . ')', Sgr::DIM);
+        $authored = ExportText::stripBidi($this->clean($node->href ?? ''));
+        $out = $this->style($label, AnsiText::UNDERLINE . AnsiText::FG_BLUE);
+        if ($authored !== '' && !str_starts_with($authored, '#') && $authored !== AnsiText::stripAnsi($label)) {
+            $out .= $this->style(' (' . $this->destination($authored, $node) . ')', AnsiText::DIM);
         }
 
         return $out;
@@ -385,7 +386,7 @@ final class TypedTextInlines implements TypedXrefText
             return $alt;
         }
 
-        return $this->style('[img:', Sgr::FG_MAGENTA) . ($alt === '' ? '' : ' ' . $alt) . $this->style(']', Sgr::FG_MAGENTA);
+        return $this->style('[img:', AnsiText::FG_MAGENTA) . ($alt === '' ? '' : ' ' . $alt) . $this->style(']', AnsiText::FG_MAGENTA);
     }
 
     private function noteRef(FootnoteRef|InlineFootnote $node): string
@@ -412,7 +413,7 @@ final class TypedTextInlines implements TypedXrefText
             return '[^' . $key . ']' . $this->clean(InlineRenderer::attributeText($this->nodes->attrs($attrs), $node->lang));
         }
 
-        return $this->style('[' . $key . ']', Sgr::FG_CYAN . Sgr::BOLD);
+        return $this->style('[' . $key . ']', AnsiText::FG_CYAN . AnsiText::BOLD);
     }
 
     private function math(Math $node): string
@@ -420,14 +421,14 @@ final class TypedTextInlines implements TypedXrefText
         $number = $node->display && $node->number !== null
             ? ' ' . $this->clean($node->numberPrefix ?? '') . ' ' . $node->number : '';
 
-        return $this->style($this->clean($node->value), Sgr::FG_BRIGHT_MAGENTA) . $number;
+        return $this->style($this->clean($node->value), AnsiText::FG_BRIGHT_MAGENTA) . $number;
     }
 
     private function autolink(Autolink $node): string
     {
         $text = $this->clean($node->text ?? $node->href);
 
-        return $this->linkDepth > 0 ? $text : $this->style($text, Sgr::UNDERLINE . Sgr::FG_BLUE);
+        return $this->linkDepth > 0 ? $text : $this->style($text, AnsiText::UNDERLINE . AnsiText::FG_BLUE);
     }
 
     public function xrefText(string $key): ?string
@@ -452,7 +453,7 @@ final class TypedTextInlines implements TypedXrefText
         }
         $text = $this->clean($this->derive($node, $text) ? $text : $node->key);
 
-        return $this->linkDepth === 0 ? $this->style($text, Sgr::UNDERLINE . Sgr::FG_BLUE) : $text;
+        return $this->linkDepth === 0 ? $this->style($text, AnsiText::UNDERLINE . AnsiText::FG_BLUE) : $text;
     }
 
     private function abbreviation(Abbreviation $node): string
@@ -465,7 +466,7 @@ final class TypedTextInlines implements TypedXrefText
         }
         $this->expanded[$node->key . "\0" . $expansion] = true;
 
-        return $term . $this->style(' (' . $this->clean($expansion) . ')', Sgr::DIM);
+        return $term . $this->style(' (' . $this->clean($expansion) . ')', AnsiText::DIM);
     }
 
     private function ruby(Ruby $node): string
@@ -522,7 +523,7 @@ final class TypedTextInlines implements TypedXrefText
             return $inner;
         }
 
-        return $inner . $this->style(' (' . $this->clean($abbr) . ')', Sgr::DIM);
+        return $inner . $this->style(' (' . $this->clean($abbr) . ')', AnsiText::DIM);
     }
 
     /**
@@ -540,7 +541,7 @@ final class TypedTextInlines implements TypedXrefText
         if (!$this->derivedReported) {
             $this->derivedReported = true;
             $this->losses->record($node, 'derived-text-budget', 'Wrote an abbreviation or a cross-reference in its plain form: '
-                . 'the derived text of this render reached its budget of ' . Exporter::DERIVED_TEXT_BYTES . ' bytes');
+                . 'the derived text of this render reached its budget of ' . ExportText::DERIVED_TEXT_BYTES . ' bytes');
         }
 
         return false;

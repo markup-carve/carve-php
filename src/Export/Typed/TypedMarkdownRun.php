@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Export\Exporter;
+use MarkupCarve\Carve\Export\ExportText;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 
 /**
@@ -47,7 +47,7 @@ final class TypedMarkdownRun
 
     private int $nextInlineNote = 1;
 
-    private int $derivedLeft = Exporter::DERIVED_TEXT_BYTES;
+    private int $derivedLeft = ExportText::DERIVED_TEXT_BYTES;
 
     private bool $derivedReported = false;
 
@@ -62,7 +62,7 @@ final class TypedMarkdownRun
      */
     public function enter(): void
     {
-        if ($this->depth >= Exporter::MAX_DEPTH) {
+        if ($this->depth >= ExportText::MAX_DEPTH) {
             throw new UnsupportedNode();
         }
         $this->depth++;
@@ -83,7 +83,7 @@ final class TypedMarkdownRun
         if (!$this->derivedReported) {
             $this->derivedReported = true;
             $this->losses->record($node, 'derived-text-budget', 'Wrote an abbreviation or a cross-reference in its plain form: '
-                . 'the derived text of this render reached its budget of ' . Exporter::DERIVED_TEXT_BYTES . ' bytes');
+                . 'the derived text of this render reached its budget of ' . ExportText::DERIVED_TEXT_BYTES . ' bytes');
         }
 
         return false;

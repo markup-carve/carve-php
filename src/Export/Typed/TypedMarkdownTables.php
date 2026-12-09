@@ -13,7 +13,7 @@ use MarkupCarve\Carve\Ast\Generated\TableCell;
 use MarkupCarve\Carve\Ast\Generated\TableFoot;
 use MarkupCarve\Carve\Ast\Generated\TableHead;
 use MarkupCarve\Carve\Ast\Generated\TableRow;
-use MarkupCarve\Carve\Export\Markdown;
+use MarkupCarve\Carve\Export\MarkdownSyntax;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 
 /**
@@ -189,7 +189,7 @@ final class TypedMarkdownTables
             $this->inline->singleLine--;
         }
 
-        return str_replace('|', '\\|', Markdown::trimSpace(str_replace(["\r", "\n"], ' ', implode(' ', $parts))));
+        return str_replace('|', '\\|', MarkdownSyntax::trimSpace(str_replace(["\r", "\n"], ' ', implode(' ', $parts))));
     }
 
     private function cellBlockText(BlockContent $child): string
@@ -199,9 +199,9 @@ final class TypedMarkdownTables
 
             $special = preg_match('/[\\\\`*~\[\]_<&]/', $content) === 1;
 
-            return Markdown::trimSpace($special ? Markdown::escapeText($content) : Markdown::clean($content));
+            return MarkdownSyntax::trimSpace($special ? MarkdownSyntax::escapeText($content) : MarkdownSyntax::clean($content));
         }
 
-        return (string)preg_replace('/\n+/', ' ', Markdown::trimSpace($this->blocks->blocks([$child])));
+        return (string)preg_replace('/\n+/', ' ', MarkdownSyntax::trimSpace($this->blocks->blocks([$child])));
     }
 }
