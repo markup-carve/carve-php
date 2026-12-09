@@ -362,13 +362,17 @@ final class InlineRunner
             $open = (new Scanner($content, $ctx, $depth, $mode))->withCaretsOpen();
             $open->scan();
             $passes = (new NotePasses($content, $ctx, $depth, $mode, $open->noteStates, true))->run();
-            $closing = $passes->candidates;
             if (!$passes->settled) {
                 // Past the cap the passes may not settle a long run of unclosed notes: read by the closes alone.
                 $passes = (new NotePasses($content, $ctx, $depth, $mode, $open->noteStates, false))->run();
-                $closing = [];
             }
-            $plan = [$notes->caretCloses, $open->caretCloses, $notes->caretRefCloses, $passes->closedTextNotes(), $closing];
+            $plan = [
+                $notes->caretCloses,
+                $open->caretCloses,
+                $notes->caretRefCloses,
+                $passes->closedTextNotes(),
+                $passes->closingNotes(),
+            ];
             $scanner = (new Scanner($content, $ctx, $depth, $mode))->withNotePlan(...$plan);
             $tokens = $scanner->scan();
         }
