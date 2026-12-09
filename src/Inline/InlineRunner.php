@@ -354,6 +354,7 @@ final class InlineRunner
             // C2-I-089: behind the first `^[` left open the scan read every caret pair as ordinary, so it holds the
             // note-reading close of each `^[` there; one scan with every caret pair open adds where each would close.
             $notes = $scanner;
+            $first = $scanner;
             if ($scanner->capHit) {
                 // Behind an unclosed `^[` the cap counted frames the final scan does not open.
                 $notes = (new Scanner($content, $ctx, $depth, $mode))->withUncapped();
@@ -374,7 +375,14 @@ final class InlineRunner
                 $passes->closingNotes(),
             ];
             $scanner = (new Scanner($content, $ctx, $depth, $mode))->withNotePlan(...$plan);
+            if ($notes !== $first) {
+                $scanner->withDepths();
+            }
             $tokens = $scanner->scan();
+            if ($notes !== $first && $scanner->takeCappedCloses($plan[0], $first)) {
+                $scanner = (new Scanner($content, $ctx, $depth, $mode))->withNotePlan(...$plan);
+                $tokens = $scanner->scan();
+            }
         }
         if (!$scanner->percentInImage || !$scanner->percentOutsideFormed()) {
             return [$scanner, $tokens];
