@@ -85,6 +85,25 @@ final class RefusedClaimTypedParseTest extends TestCase
         self::assertSame('/children/0/slots/body/0', $result->diagnostics[0]->path ?? null);
     }
 
+    public function testARefusedNodeAClaimBelowItRebuiltKeepsItsPlace(): void
+    {
+        $good = new ExtensionDefinition(
+            'test.good',
+            '1',
+            matcher: new Matcher(ClaimForm::Div, 'good'),
+            transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
+                [],
+                'test.good',
+                [new Paragraph([new Text('g')])],
+                '1',
+            ),
+        );
+        $options = new Options(extensions: [...self::options()->extensions, $good, Name::Details]);
+        $result = Carve::parseWithDiagnostics("::: details\n:::: box\n::: good\nx\n:::\n::::\n:::\n", $options);
+
+        self::assertSame('/children/0/slots/body/0', $result->diagnostics[0]->path ?? null);
+    }
+
     public function testARefusalInAnIncludedFileNamesTheFileAndTheIncludeSite(): void
     {
         $includes = new Includes(resolver: static fn (IncludeRequest $request): IncludeResponse => new IncludeResponse(

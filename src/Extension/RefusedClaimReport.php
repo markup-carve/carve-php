@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use Closure;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Node;
@@ -29,50 +30,65 @@ final class RefusedClaimReport
     /**
      * @param list<\MarkupCarve\Carve\Extension\RefusedClaim> $refused
      * @param \MarkupCarve\Carve\Ast\Node $claimed The tree the claim pass returned.
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $before The tree before the claims, for a node a later claim
-     *   rebuilt.
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $before The tree before the claims, for a node the claimed tree
+     *   does not hold.
      *
      * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
     public function entries(array $refused, Node $claimed, Document $before): array
     {
-        $nodes = array_map(static fn (RefusedClaim $claim): Node => $claim->node, $refused);
-        $skips = static fn (Node $node, string $slot): bool => $slot === 'fallback';
-        $paths = (new TypedNodePaths($skips))->collect($claimed, $nodes);
-        $earlier = (new TypedNodePaths())->collect($before, $nodes);
         $code = DiagnosticCode::ExtensionFallbackRendered;
         [$severity, $channel] = Tables::DIAGNOSTICS[$code->value];
         $out = [];
         foreach ($refused as $claim) {
-            $pos = property_exists($claim->node, 'pos') ? $claim->node->pos : null;
+            $node = $claim->node;
+            $pos = property_exists($node, 'pos') ? $node->pos : null;
+            // A claim below the refused node rebuilds it: the node of its kind at its source range stands in for it.
+            $match = static fn (Node $candidate): bool => $candidate === $node
+                || $pos instanceof Position && $candidate::class === $node::class
+                && property_exists($candidate, 'pos') && $candidate->pos == $pos;
+            $root = $claimed;
+            $path = array_key_first((new TypedNodePaths($this->skips(...)))->occurrences($claimed, $match));
+            if ($path === null) {
+                $root = $before;
+                $path = (new TypedNodePaths())->collect($before, [$node])[$node] ?? null;
+            }
             $file = $pos instanceof Position ? $pos->file : null;
             $out[] = (new TypedDiagnostic(
                 $code,
                 Severity::from($severity),
                 Channel::from($channel),
                 'Invalid transform of ' . $claim->name . '; the core source node was retained',
-                $paths[$claim->node] ?? $earlier[$claim->node] ?? null,
+                $path === null ? null : (string)$path,
                 $pos instanceof Position ? new ByteRange($pos->startOffset, $pos->endOffset) : null,
                 $file,
-                includedBy: $file === null ? null : $this->includeSites(isset($paths[$claim->node]) ? $claimed : $before, $claim->node),
+                includedBy: $file === null ? null : $this->includeSites($root, $match),
             ))->toPublic();
         }
 
         return $out;
     }
 
+    private function skips(Node $node, string $slot): bool
+    {
+        return $slot === 'fallback';
+    }
+
     /**
      * C2-T-020: the include sites from the top-level document inward.
      *
+     * @param \MarkupCarve\Carve\Ast\Node $root
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node): bool $match
+     *
      * @return list<\MarkupCarve\Carve\Diagnostics\IncludeSite>|null
      */
-    private function includeSites(Node $root, Node $target): ?array
+    private function includeSites(Node $root, Closure $match): ?array
     {
         $walker = new NodeWalker($root);
         $stack = [[$root, []]];
         while ($stack !== []) {
             [$node, $sites] = array_pop($stack);
-            if ($node === $target) {
+            if ($match($node)) {
                 return $sites === [] ? null : $sites;
             }
             if ($node instanceof IncludeNode && $node->pos !== null) {
