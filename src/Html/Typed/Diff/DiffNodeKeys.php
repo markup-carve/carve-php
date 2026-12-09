@@ -98,9 +98,13 @@ final class DiffNodeKeys
         $out = 'N' . $type . '{';
         $text = !$deep && $node instanceof Text;
         $fields = (array)$node;
-        $keyed = ($fields['key'] ?? null) !== null;
+        $results = Tables::AST_RESULTS[$type] ?? null;
+        $keyed = $results !== null && ($fields['key'] ?? null) !== null;
         foreach ($fields as $name => $value) {
-            if ($value === null || $this->skipped((string)$name, $deep, $text) || $this->result($type, (string)$name, $keyed)) {
+            if ($value === null || $this->skipped((string)$name, $deep, $text)) {
+                continue;
+            }
+            if ($results !== null && $this->result($results[$name] ?? null, $keyed)) {
                 continue;
             }
             if ($value === [] && isset(TreeEncoder::OMIT_EMPTY[$name])) {
@@ -121,9 +125,9 @@ final class DiffNodeKeys
      * C2-A-161, C2-A-162: a result field, such as a reference use's destination, makes no change. Span-derived cell
      * spans are compared: equal span marks give equal spans.
      */
-    private function result(string $type, string $name, bool $keyed): bool
+    private function result(?string $when, bool $keyed): bool
     {
-        return match (Tables::AST_RESULTS[$type][$name] ?? null) {
+        return match ($when) {
             null, 'derived from authored span mark' => false,
             'reference use' => $keyed,
             default => true,

@@ -252,13 +252,29 @@ final class TypedDiffRenderer
 
     private function sameInline(DiffStep $step): string
     {
+        $before = $this->inlineFragment($step->old, true);
         $after = $this->inlineFragment($step->next);
-        if ($this->markup->inert($this->inlineFragment($step->old, false, true)) === $this->markup->inert($after)) {
+        $same = $this->markup->inert($after);
+        if ($this->markup->inert($before) === $same || ($this->oldOnlyOptions() && $this->liveSame($step->old, $same))) {
             return $after;
         }
 
-        return $this->markup->mark(DiffStepKind::Old, $this->inlineFragment($step->old, true))
-            . $this->markup->mark(DiffStepKind::New, $after);
+        return $this->markup->mark(DiffStepKind::Old, $before) . $this->markup->mark(DiffStepKind::New, $after);
+    }
+
+    /**
+     * The old-only options (C2-H-222) change what an equal node writes.
+     */
+    private function oldOnlyOptions(): bool
+    {
+        $o = $this->nextHtml->o;
+
+        return $o->rawHtml || $o->roundtrip || $o->sourceLines || $o->typedCodeBlockRenderer !== null;
+    }
+
+    private function liveSame(Node|string|null $old, string $same): bool
+    {
+        return $this->markup->inert($this->inlineFragment($old, false, true)) === $same;
     }
 
     private function inlineFragment(Node|string|null $item, bool $deleted = false, bool $oldLive = false): string
