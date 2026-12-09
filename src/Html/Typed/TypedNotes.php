@@ -133,6 +133,7 @@ final class TypedNotes
             }
         }
         $this->scan($doc->children, true);
+        $this->keepReached($doc);
         ksort($this->notes);
         if ($snippets) {
             $this->refuseUnwrittenUses($doc);
@@ -362,6 +363,55 @@ final class TypedNotes
         $note = $mark instanceof InlineFootnote ? $mark : $this->definitionOf($mark->key);
         if ($note !== null) {
             $this->notes[$number] ??= $note;
+        }
+    }
+
+    /**
+     * Keeps the notes a mark of the body reaches, directly or through a reached note. A tree the resolve numbered as a
+     * whole numbers no other, but a part of it rendered alone with every definition (a diff fragment) may hold a
+     * definition no mark of the part reaches.
+     */
+    private function keepReached(Document $doc): void
+    {
+        $pending = [];
+        foreach ($doc->children as $child) {
+            if (!$child instanceof Footnote) {
+                $this->marksIn([$child], $pending);
+            }
+        }
+        $reached = [];
+        while ($pending !== []) {
+            $number = array_pop($pending);
+            if (isset($reached[$number]) || !isset($this->notes[$number])) {
+                continue;
+            }
+            $reached[$number] = true;
+            $this->marksIn($this->notes[$number]->children, $pending);
+        }
+        $this->notes = array_intersect_key($this->notes, $reached);
+    }
+
+    /**
+     * The note numbers of the marks in `$nodes`; an inline footnote's own marks are reached through its number.
+     *
+     * @param array<object> $nodes
+     * @param array<int> $numbers
+     */
+    private function marksIn(array $nodes, array &$numbers): void
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof FootnoteRef || $node instanceof InlineFootnote) {
+                $number = $this->resolution->noteNumber($node);
+                if ($number !== null) {
+                    $numbers[] = $number;
+                }
+                if ($node instanceof InlineFootnote) {
+                    continue;
+                }
+            } elseif ($node instanceof Table) {
+                $this->marksIn($node->columns, $numbers);
+            }
+            $this->marksIn($this->kidsOf($node)[1], $numbers);
         }
     }
 
