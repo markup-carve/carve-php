@@ -153,11 +153,12 @@ final readonly class TypedParse
             unset($parser);
             // A use reads `{{`, as an include does.
             $snippets = $sink->hasSnippetDefinition || str_contains($source, '{{');
+            $claims = $this->claims($source, $sink);
+            $claimed = $claims === null ? null : $this->claimed($doc, $claims);
             $entries = array_map(
                 static fn (TypedDiagnostic $entry): Diagnostic => $entry->toPublic(),
-                $sink->findings->finish($doc),
+                $sink->findings->finish($doc, $claimed === null || $claimed === $doc ? null : $claims->moves, $this->options->rendered),
             );
-            $claimed = $this->claimed($source, $doc, $sink, $entries !== []);
             $doc = $claimed ?? $doc;
             if ($claimScope !== null && $this->slotCopies === SlotCopies::Unresolved) {
                 // A parse gives its tree as the engine parse does: the positions were for the claim transforms only.
@@ -196,13 +197,11 @@ final readonly class TypedParse
     }
 
     /**
-     * C2-X-005: the tree after the claim pass, or null when no extension can claim a node of the source. A finding
-     * holds a path of the tree before the claims, which the engine pass writes after them; a pass that claimed nothing
-     * leaves the paths as they are.
+     * C2-X-005: the claim pass of the source, or null when no extension can claim a node of it.
      *
      * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
      */
-    private function claimed(string $source, Document $doc, TypedTreeSink $sink, bool $findings): ?Document
+    private function claims(string $source, TypedTreeSink $sink): ?TypedClaims
     {
         $extensions = $this->options->extensions;
         if ($extensions === [] || (new ClaimScan($extensions))->unclaimed($source)) {
@@ -212,11 +211,15 @@ final readonly class TypedParse
             throw new TypedClaimFallback();
         }
 
-        $claims = new TypedClaims($extensions, $sink->leaves()->sourceNames, $sink->ownLinkKeys, $this->claimQuotes, $this->slotCopies);
+        return new TypedClaims($extensions, $sink->leaves()->sourceNames, $sink->ownLinkKeys, $this->claimQuotes, $this->slotCopies);
+    }
+
+    /**
+     * The tree after the claim pass. A parse finding names the node where the pass put it (`ClaimMoves`).
+     */
+    private function claimed(Document $doc, TypedClaims $claims): Document
+    {
         $claimed = $claims->apply($doc);
-        if ($findings && $claimed !== $doc) {
-            throw new TypedClaimFallback($claims->replay());
-        }
         if ($claims->claimedInHeading()) {
             $claimed = $this->resolvedAgain($claimed, $claims);
         }

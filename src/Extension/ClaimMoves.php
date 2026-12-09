@@ -1,0 +1,93 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Extension;
+
+use MarkupCarve\Carve\Ast\Node;
+use WeakMap;
+
+/**
+ * Where the claim pass put the nodes of the parsed tree: each claimed node's extension node, and the copy a claim's
+ * view holds of a node below it. The engine claims in place, so a parse finding names the node where it ended up.
+ *
+ * @internal
+ */
+final class ClaimMoves
+{
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Ast\Node>
+     */
+    private WeakMap $claims;
+
+    /**
+     * Each copy of a node: the claim view's, and the fallback's once lowering rebuilt it.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, list<\MarkupCarve\Carve\Ast\Node>>
+     */
+    private WeakMap $copies;
+
+    /**
+     * The tree the pass returned, before any later resolve rewrites it.
+     */
+    public ?Node $tree = null;
+
+    public function __construct()
+    {
+        $this->claims = new WeakMap();
+        $this->copies = new WeakMap();
+    }
+
+    public function claimed(Node $node, Node $extension): void
+    {
+        $this->claims[$node] = $extension;
+    }
+
+    public function copied(Node $original, Node $copy): void
+    {
+        $copies = $this->copies[$original] ?? [];
+        $copies[] = $copy;
+        $this->copies[$original] = $copies;
+    }
+
+    public function empty(): bool
+    {
+        return count($this->claims) === 0;
+    }
+
+    /**
+     * The claimed nodes with their extension nodes.
+     *
+     * @return \WeakMap<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Ast\Node>
+     */
+    public function claims(): WeakMap
+    {
+        return $this->claims;
+    }
+
+    /**
+     * The node and every later stand-in of it, each after the one it stands in for.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    public function chain(Node $node): array
+    {
+        $chain = [$node];
+        $seen = [spl_object_id($node) => true];
+        for ($at = 0; isset($chain[$at]); $at++) {
+            $current = $chain[$at];
+            $next = $this->copies[$current] ?? [];
+            if (isset($this->claims[$current])) {
+                $next = [$this->claims[$current]];
+            }
+            foreach ($next as $standIn) {
+                if (!isset($seen[spl_object_id($standIn)])) {
+                    $seen[spl_object_id($standIn)] = true;
+                    $chain[] = $standIn;
+                }
+            }
+        }
+
+        return $chain;
+    }
+}

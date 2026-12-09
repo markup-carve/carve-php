@@ -86,6 +86,10 @@ final class TypedClaims
 
     private bool $claimedInHeading = false;
 
+    public readonly ClaimMoves $moves;
+
+    private ?FallbackLowering $lowering = null;
+
     /**
      * @param array<\MarkupCarve\Carve\Extension\ExtensionDefinition> $definitions
      * @param \WeakMap<\MarkupCarve\Carve\Ast\Generated\Div, string> $sourceNames
@@ -103,6 +107,7 @@ final class TypedClaims
         private readonly SlotCopies $slotCopies = SlotCopies::Refused,
     ) {
         $this->headed = new WeakMap();
+        $this->moves = new ClaimMoves();
         $types = ['div' => Div::class, 'fence' => CodeBlock::class, 'inline' => InlineExtension::class, 'leaf' => LeafExtension::class];
         foreach ($definitions as $definition) {
             $type = $types[$definition->matcher?->form->value ?? ''] ?? null;
@@ -150,6 +155,7 @@ final class TypedClaims
         if (!$this->claimed) {
             return $doc;
         }
+        $this->moves->tree = $out;
         $used = $this->used($out);
         if ($used === []) {
             return $out;
@@ -217,8 +223,11 @@ final class TypedClaims
             if ($node instanceof InlineExtension && isset($this->headed[$node])) {
                 $this->claimedInHeading = true;
             }
+            $extension = $this->attach($this->valid($transformed, $claim, $definition, $unresolved), $source, $node, $claim);
+            $unresolved->moveCopies($this->moves);
+            $this->moves->claimed($node, $extension);
 
-            return $this->attach($this->valid($transformed, $claim, $definition, $unresolved), $source, $node, $claim);
+            return $extension;
         }
 
         return $node;
@@ -273,7 +282,7 @@ final class TypedClaims
         if ($this->engineShaped($extension, $refused)) {
             throw new TypedClaimFallback();
         }
-        $extension = $claimed->resolved($extension, $this->slotCopies);
+        $extension = ($this->lowering ??= new FallbackLowering($this->moves))->of($claimed->resolved($extension, $this->slotCopies));
         if (!$refused) {
             return $extension;
         }
@@ -291,26 +300,16 @@ final class TypedClaims
     }
 
     /**
-     * C2-X-022: the engine pass lowers a core inline extension in a fallback to its span; one in a slot stays, and the
-     * pass claims it there. A caption is read only where slot copies are not refused.
+     * A caption is read only where slot copies are not refused.
      */
     private function engineShaped(BlockExtension|InlineExtension $extension, bool $refused): bool
     {
-        if ($refused) {
-            foreach ((new NodeWalker($extension))->walk() as $inside) {
-                if ($inside instanceof Caption) {
-                    return true;
-                }
-            }
+        if (!$refused) {
+            return false;
         }
-        foreach ($extension->fallback ?? [] as $item) {
-            if (!$item instanceof Node) {
-                continue;
-            }
-            foreach ((new NodeWalker($item))->walk() as $inside) {
-                if ($inside instanceof InlineExtension && !str_contains($inside->name, '.')) {
-                    return true;
-                }
+        foreach ((new NodeWalker($extension))->walk() as $inside) {
+            if ($inside instanceof Caption) {
+                return true;
             }
         }
 

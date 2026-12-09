@@ -81,6 +81,16 @@ final class UnresolvedClaim
     }
 
     /**
+     * Records the copy the view holds of each node it does not hold as it is.
+     */
+    public function moveCopies(ClaimMoves $moves): void
+    {
+        foreach ($this->originals as $copy => $original) {
+            $moves->copied($original, $copy);
+        }
+    }
+
+    /**
      * The resolved node of a node in the view.
      */
     public function original(Node $node): Node

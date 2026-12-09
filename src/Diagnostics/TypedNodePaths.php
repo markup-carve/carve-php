@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Diagnostics;
 
+use Closure;
 use MarkupCarve\Carve\Ast\BlockNode;
 use MarkupCarve\Carve\Ast\InlineNode;
 use MarkupCarve\Carve\Ast\Node;
@@ -75,6 +76,14 @@ final class TypedNodePaths
      * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, string>
      */
     private WeakMap $known;
+
+    /**
+     * @param (\Closure(\MarkupCarve\Carve\Ast\Node, string): bool)|null $skips Whether the walk leaves out a slot of a
+     *   node, by the slot's first path segment.
+     */
+    public function __construct(private readonly ?Closure $skips = null)
+    {
+    }
 
     /**
      * The paths of `$targets` like `collect()`, remembering those found under the same root: each node has one path,
@@ -275,6 +284,9 @@ final class TypedNodePaths
     {
         $kind = $node->type()->value;
         foreach (self::$slotParts[$kind] ??= $this->split(NodeSlotOrder::BY_KIND[$kind]) as [$first, $segment, $below]) {
+            if ($this->skips !== null && ($this->skips)($node, $first)) {
+                continue;
+            }
             if ($first === '*') {
                 foreach ($below as $rest) {
                     $this->at($node, [$first, ...$rest], 0, $path, $next);
@@ -380,6 +392,33 @@ final class TypedNodePaths
                 $this->pushNodes($member, $path . '/' . $this->escape($key), $stack);
             }
         }
+    }
+
+    /**
+     * Every place below `$root` where a node `$match` accepts sits, a node kept twice at both, by path in document order.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $root
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node): bool $match
+     *
+     * @return array<string, \MarkupCarve\Carve\Ast\Node>
+     */
+    public function occurrences(Node $root, Closure $match): array
+    {
+        $out = [];
+        $level = [[$root, '']];
+        while ($level !== []) {
+            $next = [];
+            foreach ($level as [$node, $path]) {
+                if ($match($node)) {
+                    $out[$path] = $node;
+                }
+                $this->expand($node, $path, $next);
+            }
+            $level = $next;
+        }
+        uksort($out, $this->compare(...));
+
+        return $out;
     }
 
     /**
