@@ -201,7 +201,7 @@ trait DjotBlockLists
                 continue;
             }
             $indent = strspn($lines[$i], " \t");
-            $item = $this->listParser->parseListItemMarker(ltrim($lines[$i], " \t"));
+            $item = $this->nestedMarker(ltrim($lines[$i], " \t"));
             $base = $this->siblingBase($base, $indent, $item, $marker);
             $nextItem = $indent === $base && $item !== null && $this->listParser->itemMatchesList($marker, $item);
             $inner = $nextItem ? $this->nestedMarker($item['content']) : null;
@@ -355,6 +355,8 @@ trait DjotBlockLists
         $base = strspn($lines[$start], " \t");
         $sublist = $this->sublistLines;
         $active = $this->startListItem($lines, $start, $base, $marker, $rewrites);
+        $this->listTip->reset();
+        $read = $start;
         // djot.js columns: a tab counts as one, unlike in the library.
         $first = strspn($lines[$start], " \t");
         $low = $first;
@@ -387,7 +389,7 @@ trait DjotBlockLists
             if ($item !== null ? !$this->listParser->itemMatchesList($marker, $item) : $blank || ($this->opensBlock)($text)) {
                 return $column > $low && $column <= $first ? $i : null;
             }
-            if ($item === null && $active && $sublist->leavesNoParagraph()) {
+            if ($item === null && (($active && $sublist->leavesNoParagraph()) || !$this->listStaysOpen($lines, $read, $i))) {
                 return $i;
             }
             if ($item !== null) {
@@ -398,6 +400,24 @@ trait DjotBlockLists
         }
 
         return null;
+    }
+
+    /**
+     * Whether djot.js keeps the list open at line `$to`, reading the lines from `$next` on. Only an unindented line the
+     * library would take as lazy text asks, so most lists are never read.
+     *
+     * @param array<string> $lines
+     * @param int $next
+     * @param int $to
+     */
+    private function listStaysOpen(array $lines, int &$next, int $to): bool
+    {
+        $open = true;
+        while ($next <= $to) {
+            $open = $this->listTip->read($lines[$next++]);
+        }
+
+        return $open;
     }
 
     /**
