@@ -15,6 +15,9 @@ use PHPUnit\Framework\TestCase;
  */
 final class DiffBlockLayoutTest extends TestCase
 {
+    /**
+     * @var string
+     */
     private const F = '```';
 
     /**
@@ -82,8 +85,8 @@ final class DiffBlockLayoutTest extends TestCase
     public function testASoftBreakBeforeInlineMarkupStaysAtColumnZero(): void
     {
         self::assertSame(
-            "<blockquote><p>a\n<del class=\"carve-diff\"><code>b</code></del><ins class=\"carve-diff\"><code>c</code></ins></p></blockquote>\n"
-            . '<blockquote><p>q</p></blockquote>',
+            "<blockquote><p>a\n<del class=\"carve-diff\"><code>b</code></del>"
+            . "<ins class=\"carve-diff\"><code>c</code></ins></p></blockquote>\n<blockquote><p>q</p></blockquote>",
             Carve::renderDiff(Carve::parse("> a\n> `b`\n\n> q\n"), Carve::parse("> a\n> `c`\n\n> q\n")),
         );
     }

@@ -87,17 +87,31 @@ final class ReadonlyDiffShapesTest extends TestCase
     }
 
     /**
-     * A description that opens with a block other than a paragraph is replaced inside its element, as a description
-     * of several blocks is. Under the comment profile the engine path threw on it; its text there is
-     * markup-carve/carve#7955.
+     * A description that opens with a block other than a paragraph is compared block by block, as carve-js writes it
+     * (DR-019, markup-carve/carve#7954). Under the comment profile the engine path threw on it (markup-carve/carve#7955).
      */
-    public function testADescriptionOpeningWithAQuoteIsReplacedWhole(): void
+    public function testADescriptionOpeningWithAQuoteIsComparedBlockByBlock(): void
     {
         $before = Carve::parse(":: t\n: > quote\n");
         $after = Carve::parse(":: t\n: d\n\n  second paragraph\n");
 
         self::assertSame(
-            Engine::renderDiff(TypedSources::internal($before), TypedSources::internal($after), []),
+            <<<'HTML'
+            <dl>
+              <dt>t</dt>
+              <dd>
+                <del class="carve-diff">
+                  <blockquote><p>quote</p></blockquote>
+                </del>
+                <ins class="carve-diff">
+                  <p>d</p>
+                </ins>
+                <ins class="carve-diff">
+                  <p>second paragraph</p>
+                </ins>
+              </dd>
+            </dl>
+            HTML,
             (new ReadonlyDiff())->of($before, $after, null),
         );
         self::assertNotNull((new ReadonlyDiff())->of($before, $after, new Options(profile: RenderProfile::Comment)));

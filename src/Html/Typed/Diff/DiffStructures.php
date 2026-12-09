@@ -205,8 +205,8 @@ final readonly class DiffStructures
         if ($control !== null) {
             if ($first !== '' || !str_starts_with($rest, '<p')) {
                 $first = $control . ' ' . $first;
-            } else {
-                $rest = (string)preg_replace_callback('/^<p\b[^>]*>/', static fn (array $m): string => $m[0] . $control . ' ', $rest, 1);
+            } elseif (preg_match('/^<p\b[^>]*>/', $rest, $tag)) {
+                $rest = $tag[0] . $control . ' ' . substr($rest, strlen($tag[0]));
             }
         }
 
