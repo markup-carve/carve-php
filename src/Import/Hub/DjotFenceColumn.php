@@ -38,6 +38,7 @@ final class DjotFenceColumn
         if ($opener === null) {
             return;
         }
+        $fence = $opener + strspn($lines[$start], ' ');
         $content = explode("\n", $code->getContent());
         $changed = false;
         foreach ($content as $at => $text) {
@@ -45,16 +46,42 @@ final class DjotFenceColumn
             if ($line >= $start + $consumed) {
                 break;
             }
-            $prefix = $this->prefixWidth($lines, $line, $source);
-            $extra = $prefix === null ? 0 : min($opener - $prefix, strspn($text, ' '));
-            if ($extra > 0) {
-                $content[$at] = substr($text, $extra);
+            $kept = $this->keptText($lines, $line, $source, $fence, $text);
+            if ($kept !== null && $kept !== $text) {
+                $content[$at] = $kept;
                 $changed = true;
             }
         }
         if ($changed) {
             $code->setContent(implode("\n", $content));
         }
+    }
+
+    /**
+     * The code line djot.js reads from body line `$line`: its source from the fence column on, or from its first
+     * non-space when that comes first. Null where the source does not tell.
+     *
+     * @param array<string> $lines
+     * @param int $line
+     * @param \Closure(int): int $source
+     * @param int $fence The source column of the opening fence.
+     * @param string $text The line as the library read it.
+     */
+    private function keptText(array $lines, int $line, Closure $source, int $fence, string $text): ?string
+    {
+        $prefix = $this->prefixWidth($lines, $line, $source);
+        $raw = $this->sourceLines[$source($line)] ?? null;
+        if ($prefix === null || $raw === null) {
+            return null;
+        }
+        $first = $prefix + strspn($raw, " \t", $prefix);
+        $from = min($fence, $first);
+        if ($from < $prefix && strspn($raw, " \t", $from) < $prefix - $from) {
+            return null;
+        }
+        $kept = substr($raw, $from);
+
+        return ltrim($kept, " \t") === ltrim($text, " \t") ? $kept : null;
     }
 
     /**

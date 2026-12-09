@@ -49,6 +49,16 @@ final class DjotListTip
 
     private int $at = 0;
 
+    /**
+     * Whether the line read last is lazy text of an open paragraph.
+     */
+    private bool $lazy = false;
+
+    /**
+     * Whether a code block has ended with its container rather than at a closing fence.
+     */
+    private bool $endedFence = false;
+
     public function __construct(private DjotListParser $lists, private FencedBlockParser $fences)
     {
     }
@@ -56,6 +66,7 @@ final class DjotListTip
     public function reset(): void
     {
         $this->open = [];
+        $this->endedFence = false;
     }
 
     /**
@@ -65,10 +76,12 @@ final class DjotListTip
      */
     public function read(string $line): bool
     {
+        $this->lazy = false;
         $line = rtrim($line, "\r\n");
         $blank = trim($line, " \t") === '';
         $this->at = 0;
         if ($this->continueOpen($line, $blank)) {
+            // A closing fence ends its code block.
             $this->open = array_slice($this->open, 0, $this->matched + 1);
 
             return $this->listOpen();
@@ -81,8 +94,9 @@ final class DjotListTip
         $tip = end($this->open);
         $lazy = !$blank && !$started && $this->matched < count($this->open) - 1
             && $tip !== false && $tip->kind === DjotOpenBlock::PARAGRAPH;
+        $this->lazy = $lazy;
         if (!$lazy) {
-            $this->open = array_slice($this->open, 0, $this->matched + 1);
+            $this->closeUnmatched();
         }
         $tip = end($this->open);
         $kind = $tip === false ? DjotOpenBlock::ITEM : $tip->kind;
@@ -92,6 +106,26 @@ final class DjotListTip
         }
 
         return $this->listOpen();
+    }
+
+    /**
+     * Whether the line read last is lazy text after a code block ended with its container. The library still reads
+     * that fence as open and leaves such a line out of the list.
+     */
+    public function lazyAfterEndedFence(): bool
+    {
+        return $this->lazy && $this->endedFence;
+    }
+
+    private function closeUnmatched(): void
+    {
+        $closed = array_slice($this->open, $this->matched + 1);
+        foreach ($closed as $block) {
+            if ($block->kind === DjotOpenBlock::CODE) {
+                $this->endedFence = true;
+            }
+        }
+        $this->open = array_slice($this->open, 0, $this->matched + 1);
     }
 
     private function listOpen(): bool
@@ -186,7 +220,7 @@ final class DjotListTip
                 return $started;
             }
             $started = true;
-            $this->open = array_slice($this->open, 0, $this->matched + 1);
+            $this->closeUnmatched();
             if ($block->kind === DjotOpenBlock::BREAK) {
                 $this->at = strlen($line);
 
@@ -249,7 +283,7 @@ final class DjotListTip
             return new DjotOpenBlock(DjotOpenBlock::BREAK);
         }
         if ($marker !== null) {
-            $this->open = array_slice($this->open, 0, $this->matched + 1);
+            $this->closeUnmatched();
             $this->open[] = new DjotOpenBlock(DjotOpenBlock::LIST, $this->at, $marker);
             $this->matched++;
 
