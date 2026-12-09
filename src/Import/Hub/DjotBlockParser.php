@@ -164,7 +164,7 @@ final class DjotBlockParser extends BlockParser
         $this->opensBlock = Closure::bind(fn (string $line): bool => $this->opensBlock($line), $this, BlockParser::class);
         $this->listParser = $this->djotLists = new DjotListParser($this->opensBlock);
         $this->attributeLines = new DjotAttributeLines($this->djotLists, $this->opensBlock);
-        $this->sublistLines = new DjotSublistLines($this->djotLists, $this->fencedBlockParser);
+        $this->sublistLines = new DjotSublistLines($this->djotLists, $this->fencedBlockParser, $this->opensBlock);
         $this->labels = new WeakMap();
         $this->ownClasses = new WeakMap();
         $this->notes = new WeakMap();
@@ -258,6 +258,7 @@ final class DjotBlockParser extends BlockParser
                 strspn($lines[$start], ' '),
             );
             $columns->restoreTabs($code, $lines, $start, $consumed, $this->sourceIndex(...));
+            $columns->dropInsertedLines($code, $lines, $start, $consumed, $this->sourceIndex(...));
             $opener = $this->djotFences->parseCodeFenceOpener($lines[$start]);
             $last = $start + $consumed - 1;
             $closed = $opener === null || $consumed > 1
@@ -297,6 +298,7 @@ final class DjotBlockParser extends BlockParser
             $columns = new DjotFenceColumn($this->sourceLines);
             $columns->restore($raw, $lines, $start, $consumed, $this->sourceIndex(...));
             $columns->restoreTabs($raw, $lines, $start, $consumed, $this->sourceIndex(...));
+            $columns->dropInsertedLines($raw, $lines, $start, $consumed, $this->sourceIndex(...));
             if (!$fence['closed']) {
                 $columns->keepOwnedBlankLines($raw, $lines, $start, $start + $consumed - 1, $this->sourceIndex(...));
             }
@@ -953,6 +955,9 @@ final class DjotBlockParser extends BlockParser
             $column = strlen($lines[$i]) - strlen($text);
             if ($item !== null ? !$this->listParser->itemMatchesList($marker, $item) : $blank || ($this->opensBlock)($text)) {
                 return $column > $low && $column <= $first ? $i : null;
+            }
+            if ($item === null && $active && $sublist->leavesNoParagraph()) {
+                return $i;
             }
             if ($item !== null) {
                 $low = $column < $low ? $column : $low;
