@@ -142,6 +142,58 @@ final class DiffRendererTest extends TestCase
         self::assertStringContainsString('<ins class="carve-diff">New</ins> <a href="#Café">Café</a>', $html);
     }
 
+    /**
+     * C2-H-219, C2-H-096: a cross-reference in a changed block names a target outside that block by its text, the
+     * old tree's target for a deleted block.
+     */
+    public function testCrossReferenceInChangedBlockWritesTargetText(): void
+    {
+        $html = Carve::renderDiff(Carve::parse("> q\n"), Carve::parse("{#e1}\n$$`E=mc^2`\n^ Equation #: Mass\n\nSee </#e1>.\n"));
+        self::assertSame(<<<'HTML'
+            <del class="carve-diff">
+              <blockquote><p>q</p></blockquote>
+            </del>
+            <ins class="carve-diff">
+              <figure id="e1">
+                <p><span class="math display" role="math">\[E=mc^2\]</span></p>
+                <figcaption>Equation 1: Mass</figcaption>
+              </figure>
+            </ins>
+            <ins class="carve-diff">
+              <p>See <a href="#e1">Equation 1</a>.</p>
+            </ins>
+            HTML, $html);
+
+        $tables = "{#t0}\n| a |\n^ Table #: First\n\n{#t1}\n| b |\n^ Table #: Second\n";
+        $html = Carve::renderDiff(Carve::parse($tables . "\nSee </#t1>.\n"), Carve::parse($tables));
+        self::assertStringContainsString("<del class=\"carve-diff\">\n  <p>See <a href=\"#t1\">Table 2</a>.</p>\n</del>", $html);
+
+        $heading = "# Title Here\n\n";
+        $html = Carve::renderDiff(Carve::parse($heading . "See </#Title-Here>.\n"), Carve::parse($heading . "Look at </#Title-Here>.\n"));
+        self::assertStringContainsString('<ins class="carve-diff">Look at</ins> <a href="#Title-Here">Title Here</a>.', $html);
+    }
+
+    /**
+     * C2-H-219: a code block keeps its content when the diff indents it into a section or a quote.
+     */
+    public function testIndentedCodeBlockKeepsItsContent(): void
+    {
+        $code = "```\nx\n  y\n```\n";
+        $html = Carve::renderDiff(Carve::parse("# H\n\nold\n\n" . $code), Carve::parse("# H\n\nnew\n\n" . $code));
+        self::assertSame(<<<'HTML'
+            <section id="H">
+              <h1>H</h1>
+              <p><del class="carve-diff">old</del><ins class="carve-diff">new</ins></p>
+              <pre><code>x
+              y
+            </code></pre>
+            </section>
+            HTML, $html);
+
+        $html = Carve::renderDiff(Carve::parse("> ```\n> x\n> ```\n> a\n"), Carve::parse("> ```\n> x\n> ```\n> b\n"));
+        self::assertStringContainsString("<blockquote>\n  <pre><code>x\n</code></pre>\n", $html);
+    }
+
     public function testDeletedFootnoteEscapesHostHtml(): void
     {
         $options = ['codeBlockRenderer' => static fn (): string => '<img src=x onerror=alert(1)>'];

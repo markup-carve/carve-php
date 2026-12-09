@@ -51,6 +51,11 @@ final class TypedXrefs
     private TypedResolution $resolution;
 
     /**
+     * The tree, until the first lookup scans it.
+     */
+    private ?Document $unscanned;
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
      * @param \MarkupCarve\Carve\Options $o
      * @param \MarkupCarve\Carve\Html\Typed\TypedPlainText $written
@@ -68,7 +73,7 @@ final class TypedXrefs
         $this->extensionView = $extensionView;
         $this->resolution = $resolution ?? new TypedResolution();
         $this->labels = new TypedPlainText(false, $o->smartTypography ? $o->quotes : null, $o->symbols, $this->resolution);
-        $this->scan($doc->children);
+        $this->unscanned = $doc;
     }
 
     /**
@@ -96,6 +101,11 @@ final class TypedXrefs
 
     private function text(string $id, string $display): ?string
     {
+        if ($this->unscanned !== null) {
+            $doc = $this->unscanned;
+            $this->unscanned = null;
+            $this->scan($doc->children);
+        }
         $text = $this->text[$id] ?? null;
         if ($text instanceof Heading) {
             $text = $this->text[$id] = $this->written->of($text->children);

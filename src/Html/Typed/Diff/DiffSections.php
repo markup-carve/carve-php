@@ -24,6 +24,10 @@ final class DiffSections
      */
     private array $lines = [];
 
+    public function __construct(private readonly DiffMarkup $markup)
+    {
+    }
+
     /**
      * Close the sections at `$level` or deeper, then open one with the start tag `$line`.
      */
@@ -39,8 +43,7 @@ final class DiffSections
 
     public function add(string $html): void
     {
-        $pad = $this->pad();
-        $this->lines[] = $pad . str_replace("\n", "\n" . $pad, $html);
+        $this->lines[] = $this->markup->indent($html, count($this->levels));
     }
 
     public function close(): string

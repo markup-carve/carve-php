@@ -97,6 +97,11 @@ final class TypedInlineRenderer
      */
     public ?Document $document = null;
 
+    /**
+     * The targets of the tree the written document is a fragment of.
+     */
+    public ?TypedXrefs $targets = null;
+
     public ?TypedNotes $notes = null;
 
     /**
@@ -846,10 +851,14 @@ final class TypedInlineRenderer
         if ($this->resolution->xrefHref($node) === null) {
             return '</#' . $node->key . '>';
         }
-        $doc = $this->document ?? throw new UnsupportedNode();
-        $this->xrefs ??= new TypedXrefs($doc, $this->o, $this->plain, $this->resolution, $this->extensionRenderer?->view);
+        $this->xrefs ??= $this->targets ?? $this->xrefsOf($this->document ?? throw new UnsupportedNode());
 
         return $this->xrefs->plain($node->key, $this->o->xrefDisplay ? $node->display->value ?? '' : '') ?? $node->key;
+    }
+
+    public function xrefsOf(Document $doc): TypedXrefs
+    {
+        return new TypedXrefs($doc, $this->o, $this->plain, $this->resolution, $this->extensionRenderer?->view);
     }
 
     /**
@@ -864,8 +873,7 @@ final class TypedInlineRenderer
         if ($href === null) {
             return Escape::text('</#' . $node->key . '>');
         }
-        $doc = $this->document ?? throw new UnsupportedNode();
-        $this->xrefs ??= new TypedXrefs($doc, $this->o, $this->plain, $this->resolution, $this->extensionRenderer?->view);
+        $this->xrefs ??= $this->targets ?? $this->xrefsOf($this->document ?? throw new UnsupportedNode());
         $text = $this->xrefs->html($node->key, $this->o->xrefDisplay ? $node->display->value ?? '' : '') ?? Escape::text($node->key);
         if (!$this->spans->fits(strlen($text))) {
             $text = Escape::text($node->key);
