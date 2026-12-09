@@ -76,12 +76,12 @@ final class DjotFenceColumn
         }
         $first = $prefix + strspn($raw, " \t", $prefix);
         $from = min($fence, $first);
-        if ($from < $prefix && strspn($raw, " \t", $from) < $prefix - $from) {
+        // djot.js gives back every column past the fence, quote markers included (carve-php#7111).
+        if ($from < $prefix && strspn($raw, " \t>", $from) < $prefix - $from) {
             return null;
         }
-        $kept = substr($raw, $from);
 
-        return ltrim($kept, " \t") === ltrim($text, " \t") ? $kept : null;
+        return ltrim(substr($raw, $prefix), " \t") === ltrim($text, " \t") ? substr($raw, $from) : null;
     }
 
     /**

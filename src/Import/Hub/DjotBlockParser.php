@@ -762,7 +762,7 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
-     * djot.js does not count a blank before an item opening a nested list as spacing between outer items.
+     * djot.js does not count a blank before an item opening a nested list, or one inside a fence, as spacing between outer items.
      *
      * @param \Djot\Node\Node $parent
      * @param array<string> $lines
@@ -782,6 +782,7 @@ final class DjotBlockParser extends BlockParser
         }
         $base = IndentationHelper::getLeadingSpaces($lines[$start]);
         $blank = false;
+        $spaced = false;
         $nestedStart = false;
         $inner = $this->nestedMarker($marker['content']);
         $nestedContent = $inner === null ? null : $base + strlen(ltrim($lines[$start])) - strlen($inner['content']);
@@ -806,6 +807,7 @@ final class DjotBlockParser extends BlockParser
                 return $consumed;
             }
             $afterBlank = $blank;
+            $spaced = $spaced || $blank;
             $nestedStart = $nestedStart || ($blank && ($nestedContent !== null || $nextNested || $item !== null));
             $blank = false;
             if ($nextItem) {
@@ -817,7 +819,8 @@ final class DjotBlockParser extends BlockParser
             }
             [$fence, $paragraph, $owner] = $this->fenceAfter($lines[$i], $item, $indent > $base && $paragraph, $base);
         }
-        if ($nestedStart) {
+        // A blank line inside a fence is code, so it spaces no items (carve-php#7111).
+        if ($nestedStart || !$spaced) {
             $list->setTight(true);
         }
 
