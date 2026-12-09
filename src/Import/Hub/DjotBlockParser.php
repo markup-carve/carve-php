@@ -1273,7 +1273,9 @@ final class DjotBlockParser extends BlockParser
     {
         $rawBoundary = $this->markerLineRawBoundary($lines, $start, $lineMap);
         if ($rawBoundary !== null) {
-            return $this->parseRawDefinitionBeforeBoundary($parent, $lines, $start, $lineMap, $rawBoundary);
+            $consumed = $this->parseRawDefinitionBeforeBoundary($parent, $lines, $start, $lineMap, $rawBoundary);
+
+            return $consumed === null ? null : $consumed + $this->continueDefinitionList($parent, $lines, $rawBoundary, $lineMap);
         }
         $region = $this->attributeLines->region($lines, $start, count($lines), null);
         if ($region !== null) {
@@ -1527,6 +1529,46 @@ final class DjotBlockParser extends BlockParser
         $this->oneTermPerItem($parent, $consumed);
 
         return $boundary - $start;
+    }
+
+    /**
+     * carve-php#6989: definition markers from the boundary line on continue the list, as djot.js reads it. Iterative,
+     * so a run of marker-line raw definitions does not nest parser calls.
+     *
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $at
+     * @param array<int>|null $lineMap
+     */
+    private function continueDefinitionList(Node $parent, array $lines, int $at, ?array $lineMap): int
+    {
+        $children = $parent->getChildren();
+        $list = $children[array_key_last($children)] ?? null;
+        if (!$list instanceof DefinitionList) {
+            return 0;
+        }
+        $from = $at;
+        while (preg_match('/^:(?:[ \t]|$)/', $lines[$at] ?? '') === 1) {
+            $boundary = $this->markerLineRawBoundary($lines, $at, $lineMap);
+            $consumed = $boundary === null
+                ? $this->tryParseDjotDefinitionList($parent, $lines, $at, $lineMap)
+                : $this->parseRawDefinitionBeforeBoundary($parent, $lines, $at, $lineMap, $boundary);
+            if (!$consumed) {
+                break;
+            }
+            $at += $consumed;
+            $children = $parent->getChildren();
+            $next = $children[array_key_last($children)] ?? null;
+            if (!$next instanceof DefinitionList || $next === $list) {
+                break;
+            }
+            foreach ($next->getChildren() as $item) {
+                $list->appendChild($item);
+            }
+            $parent->removeChild($next);
+        }
+
+        return $at - $from;
     }
 
     /**
