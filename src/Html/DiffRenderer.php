@@ -12,7 +12,10 @@ use MarkupCarve\Carve\Snippet\Expander;
 use UnexpectedValueException;
 
 /**
- * @phpstan-type DiffNode array{type:string,children?:list<DiffNode>,caption?:DiffNode,value?:string,kind?:string,level?:int,span?:mixed,task?:array<string, string>}
+ * @phpstan-type DiffNode array{
+ *     type:string,children?:list<DiffNode>,caption?:DiffNode,value?:string,kind?:string,level?:int,span?:mixed,
+ *     task?:array<string, string>,
+ * }
  * @phpstan-type Step array{kind:'same'|'pair',old:DiffNode,next:DiffNode}|array{kind:'old',old:DiffNode}|array{kind:'new',next:DiffNode}
  *
  * @internal
@@ -505,14 +508,46 @@ final class DiffRenderer
             } elseif ($kind === 'pair' && isset($step['old'], $step['next'])) {
                 $out .= $this->pairedInline($step['old'], $step['next']);
             } elseif (isset($step['old'], $step['next'])) {
-                $after = $this->inlineFragment($step['next']);
-                $live = $this->inlineFragment($step['old'], false, true);
-                $out .= DiffMarkup::inert($live) === DiffMarkup::inert($after) ? $after
-                    : DiffMarkup::mark('old', $this->inlineFragment($step['old'], true)) . DiffMarkup::mark('new', $after);
+                $out .= $this->sameInline($step['old'], $step['next']);
             }
         }
 
         return $out;
+    }
+
+    /**
+     * Equal inline nodes stay unmarked unless their renders differ; the live old render counts (C2-H-221).
+     *
+     * @phpstan-param DiffNode $old
+     * @phpstan-param DiffNode $next
+     *
+     * @param array<mixed> $old
+     * @param array<mixed> $next
+     */
+    private function sameInline(array $old, array $next): string
+    {
+        $before = $this->inlineFragment($old, true);
+        $after = $this->inlineFragment($next);
+        $same = DiffMarkup::inert($after);
+        if (DiffMarkup::inert($before) === $same) {
+            return $after;
+        }
+        if ($this->oldOnlyOptions() && DiffMarkup::inert($this->inlineFragment($old, false, true)) === $same) {
+            return $after;
+        }
+
+        return DiffMarkup::mark('old', $before) . DiffMarkup::mark('new', $after);
+    }
+
+    /**
+     * The old-only options (C2-H-222) change what an equal node writes.
+     */
+    private function oldOnlyOptions(): bool
+    {
+        $o = $this->options;
+
+        return ($o['rawHtml'] ?? false) || ($o['roundtrip'] ?? false) || ($o['sourceLines'] ?? false)
+            || isset($o['codeBlockRenderer']) || ($o['renderers'] ?? []) !== [];
     }
 
     /**
