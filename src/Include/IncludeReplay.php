@@ -21,42 +21,59 @@ final class IncludeReplay
     public static ?self $pending = null;
 
     /**
-     * @var array<int, array{array<mixed>, array<mixed>}>
+     * The answers in call order, each with its request serialized.
+     *
+     * @var array<int, array{string, array<string, string>}>
      */
     private array $answers = [];
 
     /**
-     * The resolver that records each answer of `$resolver`; a resolver that throws is recorded as unreadable, which
-     * is what both expanders make of it.
-     *
-     * @param \Closure $resolver
+     * @param \Closure $resolver The expanders' resolver (`ArrayResolver::resolve()`).
      */
-    public function recording(Closure $resolver): Closure
+    public function __construct(private readonly Closure $resolver)
     {
-        return function (array $request) use ($resolver): mixed {
-            try {
-                $answer = $resolver($request);
-            } catch (Throwable $thrown) {
-                $this->answers[] = [$request, ['error' => IncludeFailure::Unreadable->value]];
-
-                throw $thrown;
-            }
-            if (is_array($answer)) {
-                $this->answers[] = [$request, $answer];
-            }
-
-            return $answer;
-        };
     }
 
     /**
-     * The recorded answer to `$request`, or null for a call to make.
+     * Asks the resolver and records its answer. A resolver that throws, or answers with no string map, reads as
+     * unreadable in both expanders, so that is what is recorded.
      *
-     * @param array<mixed> $request
+     * @param array<string, string|int|array<string, string|int|bool|array<string>>> $request
      *
-     * @return array<mixed>|null
+     * @throws \Throwable What the resolver threw.
+     *
+     * @return array<string, string>
      */
-    public function answer(array $request): ?array
+    public function resolve(array $request): array
+    {
+        $unreadable = ['error' => IncludeFailure::Unreadable->value];
+        try {
+            $answer = ($this->resolver)($request);
+        } catch (Throwable $thrown) {
+            $this->answers[] = [serialize($request), $unreadable];
+
+            throw $thrown;
+        }
+        $recorded = is_array($answer) ? [] : $unreadable;
+        foreach (is_array($answer) ? $answer : [] as $key => $value) {
+            if (!is_string($key) || !is_string($value)) {
+                $recorded = $unreadable;
+
+                break;
+            }
+            $recorded[$key] = $value;
+        }
+        $this->answers[] = [serialize($request), $recorded];
+
+        return $recorded;
+    }
+
+    /**
+     * The recorded answer to a request, given serialized, or null for a call to make.
+     *
+     * @return array<string, string>|null
+     */
+    public function answer(string $request): ?array
     {
         foreach ($this->answers as $at => [$recorded, $answer]) {
             if ($recorded === $request) {

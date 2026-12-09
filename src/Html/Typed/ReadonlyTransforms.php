@@ -112,8 +112,8 @@ final class ReadonlyTransforms
         }
         $includes = null;
         if ($this->opts->includeResolver !== null) {
-            $includes = new IncludeReplay();
-            $this->opts->includeResolver = $includes->recording($this->opts->includeResolver);
+            $includes = new IncludeReplay($this->opts->includeResolver);
+            $this->opts->includeResolver = $includes->resolve(...);
         }
         $claims = new ClaimLog();
         $result = $this->parsedAndRendered($source, $all, $claims);
