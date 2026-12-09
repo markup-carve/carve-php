@@ -71,7 +71,7 @@ final class DjotFenceColumn
     {
         $prefix = $this->prefixWidth($lines, $line, $source);
         $raw = $this->sourceLines[$source($line)] ?? null;
-        if ($prefix === null || $raw === null || ltrim($text, ' ') === '') {
+        if ($prefix === null || $raw === null) {
             return null;
         }
         $first = $prefix + strspn($raw, " \t", $prefix);

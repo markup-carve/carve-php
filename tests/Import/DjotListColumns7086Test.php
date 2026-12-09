@@ -78,6 +78,18 @@ final class DjotListColumns7086Test extends TestCase
                 "1) - a\n    - ~~~\n\n  - z\n",
                 "1) - a\n     \\- ~~~\n\n   - z\n",
             ],
+            'fence-looking lines past a moved item continue its paragraph' => [
+                "1. > q\n - b\n  ```\n  x\n  ```\n",
+                ". > q\n\n  - b\n    `\n    x\n    `\n",
+            ],
+            'whitespace-only code line keeps its columns past the fence' => [
+                "- [ ] ```\n       a\n       \n       b\n  ```\n",
+                "- [ ] ```\n       a\n       \n       b\n      ```\n",
+            ],
+            'whitespace-only code line under a moved fence' => [
+                "- [ ] a\n      \n    10. x\n 10. ~~~\n       \n",
+                "- [ ] a\n\n  {start=10}\n  . x\n  . ```\n      \n    ```\n",
+            ],
         ];
     }
 
