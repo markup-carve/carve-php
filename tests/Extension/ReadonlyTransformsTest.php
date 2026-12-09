@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use Closure;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\Heading;
@@ -20,6 +21,7 @@ use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Standard;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\Includes;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
@@ -196,6 +198,51 @@ final class ReadonlyTransformsTest extends TestCase
         self::assertSame(1, $typed);
         self::assertSame($calls, $typed);
         self::assertSame($expected->html, $result->html);
+    }
+
+    /**
+     * @return array<string, array{\Closure(): \MarkupCarve\Carve\Ast\Generated\Document, \MarkupCarve\Carve\Generated\Options|null}>
+     */
+    public static function resolvedAgainTrees(): array
+    {
+        $source = "# Intro\n\nSee [](#intro) and :a:[^n].\n\n[^n]: Note.\n";
+
+        return [
+            'a decoded tree' => [static fn (): Document => Carve::decodeTree(Carve::encodeTree(Carve::parse($source))), null],
+            'a parse with other heading ids' => [
+                static fn (): Document => Carve::parse($source),
+                new Options(headingIds: HeadingIds::Lower),
+            ],
+            'a parse with symbols' => [static fn (): Document => Carve::parse($source), new Options(symbols: ['a' => 'A'])],
+        ];
+    }
+
+    /**
+     * C2-X-053: a tree the render resolves again hands the transforms the view `renderView()` serves, and an unchanged
+     * view renders as `renderWithDiagnostics()` renders the tree.
+     *
+     * @param \Closure(): \MarkupCarve\Carve\Ast\Generated\Document $tree
+     * @param \MarkupCarve\Carve\Generated\Options|null $options
+     */
+    #[DataProvider('resolvedAgainTrees')]
+    public function testATreeResolvedAgainHandsOverItsRenderView(Closure $tree, ?Options $options): void
+    {
+        $seen = [];
+        $read = new DocumentTransform('read', static function (Document $view) use (&$seen): Document {
+            $seen[] = Carve::encodeTree($view);
+
+            return $view;
+        });
+
+        $result = (new ReadonlyTransforms())->of($tree(), [$read], $options, null);
+        $readonlySeen = $seen;
+        $seen = [];
+        $expected = Engine::renderWithDocumentTransforms(TypedSources::input($tree()), [$read], $options ?? []);
+
+        self::assertNotNull($result);
+        self::assertSame($seen, $readonlySeen);
+        self::assertSame($expected->html, $result->html);
+        self::assertSame(self::encoded($expected->diagnostics), self::encoded($result->diagnostics));
     }
 
     /**
