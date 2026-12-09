@@ -92,7 +92,6 @@ final class ImportFixtureKnownFails
             'test-djot-2531040ecd' => true,
             'test-djot-255e8e0b4e' => true,
             'test-djot-283999bb5c' => true,
-            'test-djot-29ef9a9706' => true,
             'test-djot-2c42d250c5' => true,
             'test-djot-2cced43688' => true,
             'test-djot-2e0d5c8204' => true,
