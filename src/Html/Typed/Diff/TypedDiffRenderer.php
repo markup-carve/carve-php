@@ -58,6 +58,11 @@ final class TypedDiffRenderer
     private ?bool $definitionsDiffer = null;
 
     /**
+     * @var array<int, \MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer> The renderers without heading sections, old first.
+     */
+    private array $inner = [];
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document $old
      * @param \MarkupCarve\Carve\Ast\Generated\Document $next
      * @param \MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer $oldHtml The renderer with the old-only options.
@@ -105,10 +110,11 @@ final class TypedDiffRenderer
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param bool $deleted Old-only: the old tree's definitions and the old-only options.
      * @param bool $oldLive The old tree's definitions with the after options.
+     * @param bool $inner A block inside an item or description: a heading there has no section wrapper.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    public function fragment(Node $node, bool $deleted = false, bool $oldLive = false): string
+    public function fragment(Node $node, bool $deleted = false, bool $oldLive = false, bool $inner = false): string
     {
         if (!$node instanceof BlockContent) {
             throw new UnsupportedNode();
@@ -120,10 +126,25 @@ final class TypedDiffRenderer
         $doc = $deleted || $oldLive ? $this->old : $this->next;
         $definitions = ($deleted || $oldLive ? $this->oldDefinitions : $this->nextDefinitions)->for($node);
         $html = $this->markup->withoutNotes(
-            $this->documentHtml($deleted ? $this->oldHtml : $this->nextHtml, $doc->withChildren([$node, ...$definitions]), $doc),
+            $this->documentHtml($this->renderer($deleted, $inner), $doc->withChildren([$node, ...$definitions]), $doc),
         );
 
         return $deleted ? $this->markup->inert($html) : $html;
+    }
+
+    private function renderer(bool $deleted, bool $inner): TypedHtmlRenderer
+    {
+        $renderer = $deleted ? $this->oldHtml : $this->nextHtml;
+        if (!$inner || !$renderer->o->sections) {
+            return $renderer;
+        }
+        if (!isset($this->inner[(int)$deleted])) {
+            $options = clone $renderer->o;
+            $options->sections = false;
+            $this->inner[(int)$deleted] = new TypedHtmlRenderer($options);
+        }
+
+        return $this->inner[(int)$deleted];
     }
 
     /**
