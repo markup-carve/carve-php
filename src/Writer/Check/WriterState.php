@@ -231,6 +231,22 @@ final class WriterState
     /**
      * Built per use: a service held here would point back at this state and keep it alive.
      */
+    public function passMemoState(): PassMemoState
+    {
+        return new PassMemoState($this);
+    }
+
+    /**
+     * Built per use: a service held here would point back at this state and keep it alive.
+     */
+    public function treeGroupState(): TreeGroupState
+    {
+        return new TreeGroupState($this);
+    }
+
+    /**
+     * Built per use: a service held here would point back at this state and keep it alive.
+     */
     public function roundState(): RoundState
     {
         return new RoundState($this);

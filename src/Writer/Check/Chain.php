@@ -360,7 +360,7 @@ final class Chain
         $pass->skipped[1] += $charged;
         foreach ($placed as $escape) {
             foreach ($pattern as $holds) {
-                PassMemo::logTrials($w, $holds ? [$escape] : []);
+                $w->passMemoState()->logTrials($holds ? [$escape] : []);
             }
         }
     }

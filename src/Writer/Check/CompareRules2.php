@@ -137,7 +137,7 @@ trait CompareRules2
                 return $cached;
             }
         }
-        $charge = PassMemo::noteCharge($w, $source, $cacheable);
+        $charge = $w->passMemoState()->noteCharge($source, $cacheable);
         if (!$known) {
             $w->shared->parses++;
             $w->shared->chars += strlen($source);
@@ -153,7 +153,7 @@ trait CompareRules2
         } elseif ($plain && strlen($source) <= 65536) {
             $cache->rememberRecent($source, $parsed);
         }
-        PassMemo::keepCharged($w, $charge, $cacheable);
+        $w->passMemoState()->keepCharged($charge, $cacheable);
 
         return $parsed;
     }

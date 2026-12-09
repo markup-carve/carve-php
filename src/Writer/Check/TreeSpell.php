@@ -192,7 +192,7 @@ final class TreeSpell implements Spell
         if ($nodes === []) {
             return '';
         }
-        TreeGroupWriter::loseWritten($w, $nodes);
+        $w->treeGroupState()->loseWritten($nodes);
         $paths = self::textPaths($w->shared, $nodes);
         $escapes = [];
         foreach ($paths as $id => $locations) {
@@ -233,7 +233,7 @@ final class TreeSpell implements Spell
         }
         // carve-js `gluedPart` braces a pair glued to its neighbors in every write, a probe's and a spelling's too.
         if ($glued !== []) {
-            TreeGroupWriter::glue($w, $nodes, $glued, self::LIST);
+            $w->treeGroupState()->glue($nodes, $glued, self::LIST);
         }
 
         return $out;
@@ -265,14 +265,14 @@ final class TreeSpell implements Spell
                 break;
             }
             $list[] = $child;
-            TreeGroupWriter::markReadonlyForms($w, $node, self::LIST . '/' . $at, $open, $forms);
+            $w->treeGroupState()->markReadonlyForms($node, self::LIST . '/' . $at, $open, $forms);
         }
         if (!$readonly) {
             $list = [];
             $forms = [];
             foreach ($nodes as $node) {
                 $array = $node->toArray();
-                TreeGroupWriter::markForms($w, $node, $array, $open, true);
+                $w->treeGroupState()->markForms($node, $array, $open, true);
                 $list[] = $array;
             }
         }
