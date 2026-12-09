@@ -1,5 +1,5 @@
 {
-  "description": "renderDiff cases from the sweep of carve-php#7046, outputs as carve-js 0.2.0 writes them (C2-H-219 to C2-H-221).",
+  "description": "renderDiff cases from the sweep of carve-php#7046, outputs as carve-js main writes them (C2-H-219 to C2-H-221).",
   "cases": [
     {
       "id": "PHP-7071",
@@ -18,7 +18,7 @@
       "after": "- a\n  - b\n",
       "options": {},
       "expected": {
-        "html": "<ul>\n  <li>a\n    <ins class=\"carve-diff\">\n      <ul>\n        <li>b</li>\n      </ul>\n    </ins></li>\n  <li><del class=\"carve-diff\">b</del></li>\n</ul>"
+        "html": "<ul>\n  <li>a\n    <ins class=\"carve-diff\">\n      <ul>\n        <li>b</li>\n      </ul>\n    </ins>\n  </li>\n  <li><del class=\"carve-diff\">b</del></li>\n</ul>"
       }
     },
     {
