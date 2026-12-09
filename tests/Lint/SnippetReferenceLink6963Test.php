@@ -1,0 +1,105 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Lint;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * carve-php#6963: reference links and images inside a snippet definition resolve where it is defined and are linted.
+ */
+final class SnippetReferenceLink6963Test extends TestCase
+{
+    /**
+     * @return array<string, array{string, array<string, string>, array<array{string, string, int}>}>
+     */
+    public static function cases(): array
+    {
+        return [
+            'unresolved link' => [
+                "{\$s}: [x][r]\n\n{{ \$s }}\n",
+                [], [['unresolved-reference-link', '', 6]],
+            ],
+            'definition used by the snippet' => [
+                "{\$s}: [x][r]\n\n[r]: https://r.org\n\n{{ \$s }}\n",
+                [], [],
+            ],
+            'unused snippet still uses its definition' => [
+                "{\$s}: [x][r]\n\n[r]: https://r.org\n",
+                [], [['unused-snippet', '', 1]],
+            ],
+            'unresolved image' => [
+                "{\$s}: ![a][r]\n\n{{ \$s }}\n",
+                [], [['unresolved-reference-link', '', 6]],
+            ],
+            'heading target' => [
+                "{\$s}: [x][Title]\n\n# Title\n\n{{ \$s }}\n",
+                [], [],
+            ],
+            'case-only label' => [
+                "{\$s}: [x][R]\n\n[r]: /r\n\n{{ \$s }}\n",
+                [], [['unresolved-reference-link', '', 6], ['unused-link-reference-definition', '', 14]],
+            ],
+            'nested in emphasis' => [
+                "{\$s}: *[x][r]*\n\n[r]: /r\n\n{{ \$s }}\n",
+                [], [],
+            ],
+            'child definition is not visible to the parent snippet' => [
+                "{\$s}: [x][r]\n\n{{ \$s }}\n\n{{ child.crv }}\n",
+                ['child.crv' => "[r]: /c\n"],
+                [['unresolved-reference-link', '', 6], ['unused-link-reference-definition', 'child.crv', 0]],
+            ],
+            'snippet in a child uses the parent definition' => [
+                "[r]: /p\n\n{{ child.crv }}\n",
+                ['child.crv' => "{\$s}: [x][r]\n\n{{ \$s }}\n"], [],
+            ],
+        ];
+    }
+
+    /**
+     * @param string $source
+     * @param array<string, string> $files
+     * @param array<array{string, string, int}> $expected
+     */
+    #[DataProvider('cases')]
+    public function testSnippetReferenceLint(string $source, array $files, array $expected): void
+    {
+        $options = $files === [] ? [] : [
+            'includes' => static fn (array $request): ?array => isset($files[$request['path']])
+                ? ['text' => $files[$request['path']], 'id' => $request['path']] : null,
+        ];
+        $actual = array_map(
+            static fn (Diagnostic $d): array => [$d->code, $d->file ?? '', $d->startOffset],
+            Carve::lint($source, $options),
+        );
+        usort($actual, static fn (array $a, array $b): int => [$a[1], $a[2]] <=> [$b[1], $b[2]]);
+
+        self::assertSame($expected, $actual);
+    }
+
+    public function testDefinitionReferencesResolveInTheAst(): void
+    {
+        $source = "{\$s}: [x][r] ![a][r] [^n]\n\n[r]: https://r.org\n\n[^n]: Note\n\n{{ \$s }}\n";
+        $tree = json_decode(Carve::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($tree);
+        $definition = $tree['children'][0] ?? null;
+        self::assertIsArray($definition);
+        self::assertSame('snippet_definition', $definition['type'] ?? null);
+        $body = $definition['children'] ?? null;
+        self::assertIsArray($body);
+        [$link, , $image, , $note] = $body;
+        self::assertIsArray($link);
+        self::assertIsArray($image);
+        self::assertIsArray($note);
+
+        self::assertSame('https://r.org', $link['href'] ?? null);
+        self::assertSame('https://r.org', $image['src'] ?? null);
+        // C2-N-090: a note reference in a definition still takes no number.
+        self::assertSame('footnote_ref', $note['type'] ?? null);
+        self::assertArrayNotHasKey('number', $note);
+    }
+}
