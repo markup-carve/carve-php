@@ -206,6 +206,12 @@ final class DiffRenderer
         foreach ([$a, $b] as $side => $items) {
             foreach ($items as $item) {
                 $value = self::normalized($item);
+                if (is_array($value)) {
+                    // `===` holds for -0.0 and 0.0, serialize() tells them apart.
+                    array_walk_recursive($value, static function (mixed &$leaf): void {
+                        $leaf = $leaf === 0.0 ? 0.0 : $leaf;
+                    });
+                }
                 $key = is_string($value) ? 's' . $value : 'v' . serialize($value);
                 $ids[$side][] = $table[$key] ??= count($table);
             }
