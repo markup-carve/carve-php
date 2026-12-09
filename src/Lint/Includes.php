@@ -74,16 +74,14 @@ final class Includes
     public static function lint(string $source, mixed $includes, array $options, array $own = []): array
     {
         $visit = new self($options);
-        $config = $visit->recording($includes);
-        $parseOptions = ['includes' => $config] + array_intersect_key($options, ['extensions' => true, 'headingIds' => true]);
-        $parsed = self::parse($source, Options::from($parseOptions, ['parse', 'resolve']), $parseOptions);
+        $parsed = $visit->parse($source, $includes);
         $snippets = new SnippetTree($parsed->tree);
         $losing = self::losingSnippets($snippets, $parsed->diagnostics);
         $used = $snippets->usedNames();
         if ($used !== []) {
             $visit->references->useFootnotes(SnippetFootnotes::used($parsed->tree));
         }
-        $tree = self::encodedTree($parsed->tree);
+        $tree = self::encoded(json_decode($visit->json($parsed->tree), true, 4096, JSON_THROW_ON_ERROR));
         $visit->walkReferences($tree, '', '', '', [self::scope(self::kids($tree), '')]);
         $visit->walk($tree, '');
         // C2-N-086: an entry of the expanded parse counts only inside the part of its file that was linted.
@@ -103,14 +101,28 @@ final class Includes
     }
 
     /**
-     * The typed parse with includes; a source it cannot read yet takes the engine parse, as `Carve::parseWithDiagnostics()`.
+     * The typed parse with includes, its resolver recording each text it returns; a source the typed parse cannot read
+     * yet takes the engine parse, as in `Carve::parseWithDiagnostics()`.
      *
-     * @param string $source
-     * @param \MarkupCarve\Carve\Options $opts
-     * @param array<string, mixed> $parseOptions The same options for the engine parse.
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
-    private static function parse(string $source, Options $opts, array $parseOptions): ParseResult
+    private function parse(string $source, mixed $includes): ParseResult
     {
+        $config = $includes instanceof Closure ? ['resolver' => $includes] : $includes;
+        if (!is_array($config) || !($config['resolver'] ?? null) instanceof Closure) {
+            throw new CarveOptionError('includes', 'not a resolver or an object with a resolver');
+        }
+        $resolver = $config['resolver'];
+        $config['resolver'] = function (array $request) use ($resolver): mixed {
+            $answer = $resolver($request);
+            if (is_array($answer) && is_string($answer['text'] ?? null) && is_string($answer['id'] ?? null)) {
+                $this->texts[$answer['id']] = $answer['text'];
+            }
+
+            return $answer;
+        };
+        $engineOptions = ['includes' => $config] + array_intersect_key($this->options, ['extensions' => true, 'headingIds' => true]);
+        $opts = Options::from($engineOptions, ['parse', 'resolve']);
         $parse = new TypedParse($opts);
         $replay = null;
         if ($parse->takes($source) || $parse->takesClaimed($source)) {
@@ -124,7 +136,7 @@ final class Includes
         }
         ClaimReplay::$pending = $replay;
         try {
-            $parsed = Engine::parseWithDiagnostics($source, $parseOptions);
+            $parsed = Engine::parseWithDiagnostics($source, $engineOptions);
         } finally {
             ClaimReplay::$pending = null;
         }
@@ -143,18 +155,11 @@ final class Includes
     }
 
     /**
-     * The JSON form of a readonly tree, which the include walks read.
-     *
-     * @return array<string, mixed>
+     * The JSON of a readonly tree, which the include walks read decoded.
      */
-    private static function encodedTree(Document $tree): array
+    private function json(Document $tree): string
     {
-        return self::encoded(json_decode(
-            TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($tree)),
-            true,
-            4096,
-            JSON_THROW_ON_ERROR,
-        ));
+        return TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($tree));
     }
 
     /**
@@ -278,34 +283,6 @@ final class Includes
             throw new CarveOptionError('includes', 'not a resolver or an object with a resolver');
         }
         Options::from(['includes' => $config], ['parse', 'resolve']);
-    }
-
-    /**
-     * The `includes` option with a resolver that records each text it returns.
-     *
-     * @param mixed $includes
-     *
-     * @throws \MarkupCarve\Carve\CarveOptionError
-     *
-     * @return array<string, mixed>
-     */
-    private function recording(mixed $includes): array
-    {
-        $config = $includes instanceof Closure ? ['resolver' => $includes] : $includes;
-        if (!is_array($config) || !($config['resolver'] ?? null) instanceof Closure) {
-            throw new CarveOptionError('includes', 'not a resolver or an object with a resolver');
-        }
-        $resolver = $config['resolver'];
-        $config['resolver'] = function (array $request) use ($resolver): mixed {
-            $answer = $resolver($request);
-            if (is_array($answer) && is_string($answer['text'] ?? null) && is_string($answer['id'] ?? null)) {
-                $this->texts[$answer['id']] = $answer['text'];
-            }
-
-            return $answer;
-        };
-
-        return $config;
     }
 
     /**
@@ -436,7 +413,7 @@ final class Includes
     private function part(array $node, array $options, string $text): array
     {
         if (isset($node['section'])) {
-            return [$text, 0, self::sectionLines($node), self::sectionPaths($node, $text)];
+            return [$text, 0, self::sectionLines($node), $this->sectionPaths($node, $text)];
         }
         if (!isset($options['lines']) && !isset($options['region'])) {
             return [$text, 0, null, null];
@@ -483,9 +460,14 @@ final class Includes
      *
      * @return array<string, string> The path under the include of each selected block, by its path in the file.
      */
-    private static function sectionPaths(array $node, string $text): array
+    private function sectionPaths(array $node, string $text): array
     {
-        $tree = self::encodedTree((new TypedParse(Options::from([], ['parse', 'resolve'])))->parse($text, true)->tree);
+        $tree = self::encoded(json_decode(
+            $this->json((new TypedParse(Options::from([], ['parse', 'resolve'])))->parse($text, true)->tree),
+            true,
+            4096,
+            JSON_THROW_ON_ERROR,
+        ));
         $places = [];
         self::places($tree, '', $places);
         $paths = [];

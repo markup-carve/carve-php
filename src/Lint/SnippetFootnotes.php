@@ -119,7 +119,7 @@ final class SnippetFootnotes
     /**
      * The marks below `$nodes`, which stand in the expanded includes `$scope` (outermost first).
      *
-     * @param array<mixed> $nodes
+     * @param array<object> $nodes
      * @param list<\MarkupCarve\Carve\Ast\Generated\IncludeNode> $scope
      */
     private function walk(array $nodes, array $scope): void
@@ -148,7 +148,9 @@ final class SnippetFootnotes
             if ($node instanceof IncludeNode && $node->children !== null) {
                 $inner = $node->file === null ? $at : [...$at, $node];
                 foreach (array_reverse($node->children) as $child) {
-                    $pending[] = [$child, $inner];
+                    if ($child instanceof Node) {
+                        $pending[] = [$child, $inner];
+                    }
                 }
 
                 continue;
