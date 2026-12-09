@@ -145,7 +145,14 @@ final class SourceLocations
         $at = $node->contentStart;
         while ($at < $node->sourceCloseStart) {
             if (isset($children[$next]) && $at >= $children[$next]->sourceStart) {
-                $at = max($at, $children[$next++]->sourceEnd);
+                $child = $children[$next++];
+                // An HTML parser without HTML5 tree construction may nest an element the head or colgroup cannot hold.
+                if ($child->isElement() && !in_array($child->name, self::KEEPS_POPPABLE[$node->name] ?? [], true)) {
+                    $at = $child->sourceStart;
+
+                    break;
+                }
+                $at = max($at, $child->sourceEnd);
 
                 continue;
             }
