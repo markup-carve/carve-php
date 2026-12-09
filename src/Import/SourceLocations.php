@@ -22,7 +22,7 @@ final class SourceLocations
      *
      * @var string
      */
-    private const MARKUP_TOKEN = '<!--.*?-->|<!doctype[^>]*>|<\/?[A-Za-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
+    public const MARKUP_TOKEN = '<!--.*?-->|<!doctype[^>]*>|<\/?[A-Za-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
 
     public static function assign(string $html, HtmlNode $root): SourceAnchorMatches
     {
@@ -73,7 +73,7 @@ final class SourceLocations
         $positions = [];
         $anchors = new SourceAnchorMatches();
         self::assignNodes($root->children, $positions, $tokens, $anchors);
-        self::bound($root->children, strlen($html));
+        self::bound($root->children, strlen($html), new TextPopEnds($html));
         $textIndex = null;
         self::assignTextRanges($root->children, 0, strlen($html), $html, $textIndex);
         $anchors->matchClones();
@@ -434,8 +434,9 @@ final class SourceLocations
      *
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      * @param int $limit
+     * @param \MarkupCarve\Carve\Import\TextPopEnds $popEnds
      */
-    private static function bound(array $nodes, int $limit): int
+    private static function bound(array $nodes, int $limit, TextPopEnds $popEnds): int
     {
         $next = $limit;
         $first = PHP_INT_MAX;
@@ -448,8 +449,9 @@ final class SourceLocations
             }
             $childLimit = $node->contentStart >= 0 && $node->sourceCloseStart >= $node->contentStart
                 ? min($limit, $node->sourceCloseStart) : $limit;
-            $childFirst = self::bound($node->children, $childLimit);
-            $contentFirst = self::bound($node->content ?? [], $childLimit);
+            $childFirst = self::bound($node->children, $childLimit, $popEnds);
+            $contentFirst = self::bound($node->content ?? [], $childLimit, $popEnds);
+            $popEnds->end($node);
             $sourceFirst = $node->sourceStart >= 0 ? $node->sourceStart : PHP_INT_MAX;
             $first = min($first, $sourceFirst, $childFirst, $contentFirst);
             $next = min($next, $sourceFirst, $childFirst, $contentFirst);
