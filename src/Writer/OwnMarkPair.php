@@ -19,13 +19,6 @@ final class OwnMarkPair
     private const MARKS = ['emphasis' => '/', 'strong' => '*'];
 
     /**
-     * Characters whose escape belongs to the pair or its braced form, not to another kind.
-     *
-     * @var string
-     */
-    private const PAIR_CHARACTERS = '{}/*';
-
-    /**
      * Whether the local write escaped a character of another kind in a text inside an emphasis or strong whose own
      * texts hold its mark. Only the ancestors of the escaped texts are read.
      *
@@ -36,14 +29,16 @@ final class OwnMarkPair
     {
         foreach ($escapes as $path => $offsets) {
             $ancestors = [];
+            $own = '{}';
             $node = $tree;
             foreach (explode('/', ltrim($path, '/')) as $step) {
                 if (is_array($node) && is_string($node['type'] ?? null) && isset(self::MARKS[$node['type']])) {
                     $ancestors[] = $node;
+                    $own .= self::MARKS[$node['type']];
                 }
                 $node = is_array($node) ? $node[ctype_digit($step) ? (int)$step : $step] ?? null : null;
             }
-            if ($ancestors !== [] && self::otherKind($node, $offsets) && self::holdsOwnMark($ancestors)) {
+            if ($ancestors !== [] && self::otherKind($node, $offsets, $own) && self::holdsOwnMark($ancestors)) {
                 return true;
             }
         }
@@ -52,14 +47,17 @@ final class OwnMarkPair
     }
 
     /**
+     * Whether an escape in `$text` is of another kind than the braces and marks `$own` of the pairs around it.
+     *
      * @param mixed $text
      * @param array<int, true> $offsets
+     * @param string $own
      */
-    private static function otherKind(mixed $text, array $offsets): bool
+    private static function otherKind(mixed $text, array $offsets, string $own): bool
     {
         $value = is_array($text) && is_string($text['value'] ?? null) ? $text['value'] : '';
         foreach (array_keys($offsets) as $at) {
-            if (isset($value[$at]) && !str_contains(self::PAIR_CHARACTERS, $value[$at])) {
+            if (isset($value[$at]) && !str_contains($own, $value[$at])) {
                 return true;
             }
         }
