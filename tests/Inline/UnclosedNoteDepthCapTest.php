@@ -73,6 +73,18 @@ final class UnclosedNoteDepthCapTest extends TestCase
         $this->assertSame(1, substr_count($html, 'role="doc-noteref"'));
     }
 
+    /**
+     * carve-php#7014: past the cap the note passes read on, so the last `^[` of each unit still forms its note.
+     */
+    public function testLaterNoteAfterUnclosedOpenersFormsPastTheCap(): void
+    {
+        $html = Engine::render(str_repeat('^[^[[^[[]]^[] a ', 67));
+
+        $this->assertSame(67, substr_count($html, 'role="doc-noteref"'));
+        $this->assertStringStartsWith('<p>^[^[[^[[]]<a id="fnref1" href="#fn1" role="doc-noteref"><sup>1</sup></a> a ^[^[[^[[]]<a id="fnref2"', $html);
+        $this->assertStringContainsString('<li id="fn67">' . "\n" . '      <p><a href="#fnref67"', $html);
+    }
+
     public function testUnclosedNotesKeepTheNearestPushedLinkBracketAt199Lines(): void
     {
         $source = str_repeat("\\[^[\\`[`[[^]\\[]][]\\[\n", 199);
