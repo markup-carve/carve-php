@@ -158,14 +158,14 @@ final readonly class LcsAnchors
      */
     private function readPackedAnchors(string $directions, int $oldLength, int $width): array
     {
+        // Little-endian words keep cell `j` of a row in byte `j >> 2`.
         $rowBytes = intdiv($width + self::WORD_CELLS - 1, self::WORD_CELLS) * 4;
         $result = [];
         $i = 0;
         $j = 0;
         while ($i < $oldLength && $j < $width) {
-            $at = ($oldLength - 1 - $i) * $rowBytes + ($j >> 4) * 4;
-            $word = unpack('V', $directions, $at)[1] ?? 0;
-            $direction = ($word >> (($j & 15) << 1)) & 3;
+            $byte = ord($directions[($oldLength - 1 - $i) * $rowBytes + ($j >> 2)]);
+            $direction = ($byte >> (($j & 3) << 1)) & 3;
             if ($direction === 2) {
                 $result[] = [$i++, $j++];
             } elseif ($direction === 1) {

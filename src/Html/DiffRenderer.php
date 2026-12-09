@@ -208,7 +208,7 @@ final class DiffRenderer
                 $value = self::normalized($item);
                 if (is_array($value)) {
                     // `===` holds for -0.0 and 0.0, serialize() tells them apart.
-                    array_walk_recursive($value, static function (mixed &$leaf): void {
+                    array_walk_recursive($value, static function (string|int|float|bool|null &$leaf): void {
                         $leaf = $leaf === 0.0 ? 0.0 : $leaf;
                     });
                 }
