@@ -23,6 +23,18 @@ final class UnclosedNoteDepthCapTest extends TestCase
         $this->assertSame('[a ^[b *c*</p>', $lines[149]);
     }
 
+    /**
+     * carve#7922: a note that turns out unclosed hands back no depth room; star 101 is text at the cap.
+     */
+    public function testUnclosedNotesKeepBoundingTheirStarsPastTheCap(): void
+    {
+        $html = Engine::render(str_repeat('^[*', 101) . 'x*');
+
+        $this->assertSame('<p>' . str_repeat('^[<strong>^[</strong>', 50) . '^[*x*</p>', trim($html));
+        $this->assertSame(50, substr_count(Engine::render(str_repeat('^[*', 100) . 'x*'), '<strong>'));
+        $this->assertSame(51, substr_count(Engine::render(str_repeat('^[*', 103) . 'x*'), '<strong>'));
+    }
+
     public function testUnclosedNotesKeepTheNearestPushedLinkBracketAt199Lines(): void
     {
         $source = str_repeat("\\[^[\\`[`[[^]\\[]][]\\[\n", 199);
