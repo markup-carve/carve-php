@@ -162,7 +162,7 @@ final class TypedContentCollector
             if (($node->kind === NodeType::Link || $node->kind === NodeType::Image) && is_string($node->f['key'] ?? null)) {
                 $refs[] = $node;
             }
-            array_push($pending, ...$node->children ?? []);
+            array_push($pending, ...Walk::allKids($node));
         }
         $item->paired = $nodes;
         if ($refs !== []) {

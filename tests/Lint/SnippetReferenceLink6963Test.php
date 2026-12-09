@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Lint;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Extension\Spoiler;
 use MarkupCarve\Carve\Generated\Option\Includes;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Include\IncludeFailure;
@@ -151,5 +152,20 @@ final class SnippetReferenceLink6963Test extends TestCase
 
         self::assertSame(Carve::encodeTree(TypedSources::typed($engine->tree, $source)), Carve::encodeTree($typed));
         self::assertStringContainsString('"href":"', Carve::encodeTree($typed));
+    }
+
+    /**
+     * A reference in an extension's fallback resolves too, whatever the extension renders, on both parses.
+     */
+    public function testExtensionFallbackReferenceResolves(): void
+    {
+        $source = "{\$s}: :spoiler[[x][r]]\n\n[r]: /r\n\n{{ \$s }}\n";
+        $options = Opts::of(['extensions' => [Spoiler::bundle()]]);
+        foreach ([Engine::toJson($source, $options), Carve::encodeTree(Carve::parse($source, $options))] as $json) {
+            $tree = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+            self::assertIsArray($tree);
+
+            self::assertSame('/r', $tree['children'][0]['children'][0]['fallback'][0]['href'] ?? null);
+        }
     }
 }

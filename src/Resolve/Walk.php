@@ -75,6 +75,26 @@ final class Walk
     }
 
     /**
+     * Every node a node holds, whatever an extension renders: children, title, fallback and every slot. A snippet
+     * definition's references resolve in all of them, as carve-js `forEachSlot` reads them without declarations.
+     *
+     * @param \MarkupCarve\Carve\Node $node
+     *
+     * @return array<\MarkupCarve\Carve\Node>
+     */
+    public static function allKids(Node $node): array
+    {
+        $out = $node->children ?? [];
+        foreach ($node->f as $key => $value) {
+            if (!isset(self::OPAQUE[$key]) && ($value instanceof Node || is_array($value))) {
+                self::collect($value, $out);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * The `children` a walk enters: none of a snippet definition, which renders nothing (C2-N-090).
      *
      * @param \MarkupCarve\Carve\Node $node
