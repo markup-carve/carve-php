@@ -133,6 +133,16 @@ final class ReadonlyTransformsTest extends TestCase
         self::assertSame($expected->suppressedDiagnostics, $result->suppressedDiagnostics);
     }
 
+    public function testWithoutATransformAParseEntryKeepsItsPath(): void
+    {
+        $result = (new ReadonlyTransforms())->of("::: |#\n", [], null, null);
+        $expected = Engine::renderWithDocumentTransforms("::: |#\n", []);
+
+        self::assertNotNull($result);
+        self::assertSame('/children/0', $result->diagnostics[0]->path);
+        self::assertSame(self::encoded($expected->diagnostics), self::encoded($result->diagnostics));
+    }
+
     /**
      * @return array<string, array{string, \MarkupCarve\Carve\Generated\Options|null}>
      */

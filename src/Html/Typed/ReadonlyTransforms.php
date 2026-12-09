@@ -125,7 +125,8 @@ final class ReadonlyTransforms
             return null;
         }
         [$final, $failures] = $run;
-        $entries = [...$this->parseEntries($parsed->diagnostics), ...$failures];
+        // Without a transform the engine finishes the findings against the parse itself (C2-X-055).
+        $entries = [...$all === [] ? $parsed->diagnostics : $this->parseEntries($parsed->diagnostics), ...$failures];
         [$entries, $suppressed] = $this->entries($entries, $parsed->suppressedDiagnostics);
         if ($final === null) {
             return $html->ofParsed($parsed, $source, $this->opts, $ownLines, $entries, $suppressed, true);
