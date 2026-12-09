@@ -160,8 +160,7 @@ final class ReadonlyTransforms
     private function fromParsed(ReadonlyHtml $html, ParseResult $parsed, string $source, array $all, ?OwnLines $ownLines): ?RenderResult
     {
         $view = (new ReadonlyRenderView())->ofParsed($parsed->tree, $this->opts, $source);
-        // C2-H-215: under `roundtrip` the engine's view wraps an inline snippet copy in its carrier span.
-        $run = $view === null || $view !== $parsed->tree && $this->opts->roundtrip ? null : $this->applied($view, $all);
+        $run = $view === null ? null : $this->applied($view, $all);
         if ($run === null) {
             return null;
         }

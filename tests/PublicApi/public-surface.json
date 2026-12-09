@@ -6396,8 +6396,7 @@
             "static bundle(MarkupCarve\\Carve\\Extension\\CitationMode $mode = MarkupCarve\\Carve\\Extension\\CitationMode::Numbered, ?array $bibliography = NULL): MarkupCarve\\Carve\\Extension\\Bundle",
             "static citeDefinition(): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
             "static claim(MarkupCarve\\Carve\\Extension\\Claim $claim): ?MarkupCarve\\Carve\\Ast\\Generated\\InlineExtension",
-            "static standardDefinitions(MarkupCarve\\Carve\\Extension\\CitationMode $mode): array",
-            "static transform(MarkupCarve\\Carve\\Node $view, string $mode, ?array $bibliography): MarkupCarve\\Carve\\Node"
+            "static standardDefinitions(MarkupCarve\\Carve\\Extension\\CitationMode $mode): array"
         ],
         "properties": []
     },
