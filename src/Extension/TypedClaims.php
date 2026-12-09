@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use Closure;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
@@ -99,6 +100,18 @@ final class TypedClaims
     private ?FallbackLowering $lowering = null;
 
     /**
+     * The core nodes of refused claims, as found and as kept, which the rewriter does not enter again.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, true>
+     */
+    private WeakMap $kept;
+
+    /**
+     * @var (\Closure(\MarkupCarve\Carve\Ast\Node): bool)|null
+     */
+    private ?Closure $enter = null;
+
+    /**
      * @param array<\MarkupCarve\Carve\Extension\ExtensionDefinition> $definitions
      * @param \WeakMap<\MarkupCarve\Carve\Ast\Generated\Div, string> $sourceNames
      * @param array<string, true> $linkKeys The link keys of the source, for the spelling of a claimed body.
@@ -118,6 +131,7 @@ final class TypedClaims
     ) {
         $this->headed = new WeakMap();
         $this->moves = new ClaimMoves();
+        $this->kept = new WeakMap();
         $types = ['div' => Div::class, 'fence' => CodeBlock::class, 'inline' => InlineExtension::class, 'leaf' => LeafExtension::class];
         foreach ($definitions as $definition) {
             $type = $types[$definition->matcher?->form->value ?? ''] ?? null;
@@ -165,11 +179,8 @@ final class TypedClaims
             return $doc;
         }
         $copied = $this->includes ? $this->copiedCaptions($doc) : null;
-        $rewriter = new ChildListRewriter(
-            $this->editList(...),
-            [ChildSlot::Fallback, ChildSlot::Columns],
-            enter: $copied === null ? null : static fn (Node $node): bool => !isset($copied[$node]),
-        );
+        $this->enter = fn (Node $node): bool => !isset($this->kept[$node]) && ($copied === null || !isset($copied[$node]));
+        $rewriter = new ChildListRewriter($this->editList(...), [ChildSlot::Fallback, ChildSlot::Columns], enter: $this->enter);
         try {
             $out = $rewriter->document($doc);
         } catch (TypedClaimFallback) {
@@ -265,10 +276,7 @@ final class TypedClaims
                 $this->claimedInHeading = true;
             }
             if (!$this->conforms($transformed, $claim, $definition)) {
-                // C2-X-050: the engine keeps the claimed core node of a transform it refuses, and reports it.
-                $this->refused[] = new RefusedClaim($node, $definition->name);
-
-                break;
+                return $this->refuse($node, $definition->name);
             }
             $extension = $this->attach($this->valid($transformed, $claim, $definition, $unresolved), $source, $node, $claim);
             $unresolved->moveCopies($this->moves);
@@ -278,6 +286,21 @@ final class TypedClaims
         }
 
         return $node;
+    }
+
+    /**
+     * C2-X-050: the engine keeps the claimed core node of a transform it refuses, claims below it, and reports it. The
+     * claims below run here, so the node the report names is the one the tree keeps.
+     */
+    private function refuse(Node $node, string $name): Node
+    {
+        $this->kept[$node] = true;
+        $kept = (new ChildListRewriter($this->editList(...), [ChildSlot::Fallback, ChildSlot::Columns], enter: $this->enter))
+            ->rewrite($node);
+        $this->kept[$kept] = true;
+        $this->refused[] = new RefusedClaim($kept, $name);
+
+        return $kept;
     }
 
     /**
