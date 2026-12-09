@@ -68,6 +68,24 @@ final class ReadonlyRenderReachTest extends TestCase
     }
 
     /**
+     * C2-H-019: a paragraph among the document's own blocks that a profile empties writes nothing; its degraded link
+     * is still reported (CC-329).
+     */
+    public function testAnEmptiedDocumentParagraphWritesNothingFromReadonlyNodes(): void
+    {
+        $source = "a\n\n[](/u)\n\n= H\n";
+        $options = new Options(profile: RenderProfile::Minimal);
+
+        $result = (new ReadonlyHtml())->ofSource($source, $options, true);
+        $this->assertNotNull($result);
+        $this->assertSame("<p>a</p>\n<p># H</p>", $result->html);
+        $this->assertSame(
+            [['profile-construct-degraded', '/children/1/children/0'], ['profile-construct-degraded', '/children/2']],
+            array_map(static fn ($d): array => [$d->code, (string)$d->path], $result->diagnostics),
+        );
+    }
+
+    /**
      * C2-H-019, C2-H-165: a paragraph of only comments writes nothing, and with losses reported each comment the
      * profile does not allow is reported where the paragraph stood, before the losses of later blocks.
      */
