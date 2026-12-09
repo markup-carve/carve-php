@@ -158,6 +158,22 @@ final class TypedHtmlRendererTest extends TestCase
     }
 
     /**
+     * C2-H-201 charges only the derived text a render writes, and an abbreviation inside an `abbr` span writes none:
+     * a use whose expansion the parse's own budget dropped still takes its definition's (carve-php#6946).
+     */
+    public function testAnAbbreviationTheParseBudgetDroppedTakesItsDefinitionFromReadonlyNodes(): void
+    {
+        $source = '*[A]: ' . str_repeat('x', 1000) . "\n\n" . str_repeat('[A]{abbr=foo} ', 1001) . "A\n";
+        $doc = Carve::parse($source);
+        $expected = Engine::render($source, []);
+
+        self::assertStringEndsWith('<abbr title="' . str_repeat('x', 1000) . '">A</abbr></p>', $expected);
+        self::assertSame($expected, (new ReadonlyHtml())->ofSource($source, null, false)?->html);
+        self::assertSame($expected, (new TypedHtmlRenderer(self::engineOptions(null)))->render($doc, false, true));
+        self::assertSame($expected, Carve::render($doc, new Options(strictLosses: true)));
+    }
+
+    /**
      * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Options|null}>
      */
     public static function documents(): array
