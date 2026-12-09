@@ -55,14 +55,14 @@ final class FragmentDefinitions
     public function __construct(Document $doc)
     {
         foreach ($doc->children as $child) {
-            $name = self::definitionName($child);
+            $name = $this->definitionName($child);
             if ($name === null || !$child instanceof Node) {
                 continue;
             }
             $at = count($this->definitions);
             $this->definitions[] = $child;
             $this->byName[$name][] = $at;
-            $this->inner[$at] = self::names($child);
+            $this->inner[$at] = $this->names($child);
         }
     }
 
@@ -89,7 +89,7 @@ final class FragmentDefinitions
         }
         $picked = [];
         $seen = [];
-        $queue = array_keys(self::names($node));
+        $queue = array_keys($this->names($node));
         while ($queue !== []) {
             $name = (string)array_pop($queue);
             if (isset($seen[$name])) {
@@ -110,7 +110,7 @@ final class FragmentDefinitions
         return $out;
     }
 
-    private static function definitionName(BlockContent $node): ?string
+    private function definitionName(BlockContent $node): ?string
     {
         return match (true) {
             $node instanceof LinkReferenceDefinition, $node instanceof Footnote, $node instanceof AbbreviationDef,
@@ -125,7 +125,7 @@ final class FragmentDefinitions
      *
      * @return array<string, true>
      */
-    private static function names(Node $tree): array
+    private function names(Node $tree): array
     {
         $names = [];
         foreach ((new NodeWalker($tree))->walk() as $node) {
@@ -134,7 +134,7 @@ final class FragmentDefinitions
                 $node instanceof FootnoteRef, $node instanceof Abbreviation, $node instanceof Citation,
                 $node instanceof Xref => $node->key,
                 $node instanceof SnippetUse => $node->name,
-                $node instanceof BlockContent => self::definitionName($node),
+                $node instanceof BlockContent => $this->definitionName($node),
                 default => null,
             };
             if ($name !== null) {
