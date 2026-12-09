@@ -16,13 +16,6 @@ use MarkupCarve\Carve\Node;
 final class InlineRunner
 {
     /**
-     * The scans that narrow the formed images (C2-I-074), as in carve-js.
-     *
-     * @var int
-     */
-    private const MAX_IMAGE_PASSES = 8;
-
-    /**
      * @param \MarkupCarve\Carve\Node $doc
      * @param string $s
      * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
@@ -285,7 +278,7 @@ final class InlineRunner
         if ($ctx->abbreviations === [] && strcspn($t, Scanner::SPECIALS) === $len && !Finisher::replaces($t)) {
             return [Node::text($t, $content->src(0), $content->src($len))];
         }
-        [$scanner, $tokens] = self::scan($content, $ctx, $depth, $mode);
+        [$scanner, $tokens] = (new ImageNotePasses($content, $ctx, $depth, $mode))->scan();
         // Handed over whole: `Delimiters::run()` frees each token as it reads it only while no list here holds it.
         $items = Delimiters::run($scanner, array_splice($tokens, 0), $depth);
 
@@ -338,70 +331,6 @@ final class InlineRunner
         $node->children = [Node::text($inner, $start + 1, $end - 1)];
 
         return $node;
-    }
-
-    /**
-     * C2-I-074: a `%%` stays alt source only inside an image that forms. Each further scan keeps the images that formed
-     * again, until the set holds.
-     *
-     * @param \MarkupCarve\Carve\Inline\Content $content
-     * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
-     * @param int $depth
-     * @param int $mode
-     *
-     * @return array{\MarkupCarve\Carve\Inline\Scanner, array<int, array<mixed>>}
-     */
-    private static function scan(Content $content, InlineContext $ctx, int $depth, int $mode): array
-    {
-        $scanner = new Scanner($content, $ctx, $depth, $mode);
-        $tokens = $scanner->scan();
-        $plan = null;
-        $passes = null;
-        if ($scanner->noteUnclosed) {
-            // C2-I-089: behind the first `^[` left open the scan read every caret pair as ordinary, so it holds the
-            // note-reading close of each `^[` there; one scan with every caret pair open adds where each would close.
-            $open = (new Scanner($content, $ctx, $depth, $mode))->withCaretsOpen();
-            $open->scan();
-            $passes = (new NotePasses($content, $ctx, $depth, $mode, $open->noteStates))->run();
-            if ($passes->settled) {
-                $capped = $scanner->capHit;
-                $plan = [
-                    // Past the cap the passes settled which notes close; the capped closes would add others.
-                    $capped ? [] : $scanner->caretCloses,
-                    $open->caretCloses,
-                    $scanner->caretRefCloses,
-                    $capped ? $passes->textNotes : $passes->closedTextNotes(),
-                    $passes->candidates,
-                ];
-                $scanner = (new Scanner($content, $ctx, $depth, $mode))->withNotePlan(...$plan);
-                $tokens = $scanner->scan();
-            } else {
-                // The passes did not settle within their bound: the last one's reading stands.
-                $scanner = (new Scanner($content, $ctx, $depth, $mode))
-                    ->withCandidates($passes->lastCandidates, $passes->lastTextNotes);
-                $tokens = $scanner->scan();
-            }
-        }
-        if (!$scanner->percentInImage || !$scanner->percentOutsideFormed()) {
-            return [$scanner, $tokens];
-        }
-        $formed = null;
-        for ($pass = 0; $pass < self::MAX_IMAGE_PASSES; $pass++) {
-            $next = $formed === null ? $scanner->formed : array_intersect_key($formed, $scanner->formed);
-            if ($formed !== null && count($next) === count($formed)) {
-                break;
-            }
-            $formed = $next;
-            $scanner = new Scanner($content, $ctx, $depth, $mode, $formed);
-            if ($plan !== null) {
-                $scanner->withNotePlan(...$plan);
-            } elseif ($passes !== null) {
-                $scanner->withCandidates($passes->lastCandidates, $passes->lastTextNotes);
-            }
-            $tokens = $scanner->scan();
-        }
-
-        return [$scanner, $tokens];
     }
 
     /**
