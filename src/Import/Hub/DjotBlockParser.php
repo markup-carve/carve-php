@@ -242,9 +242,13 @@ final class DjotBlockParser extends BlockParser
     protected function tryParseCodeBlock(Node $parent, array $lines, int $start): ?int
     {
         $consumed = parent::tryParseCodeBlock($parent, $lines, $start);
+        if ($consumed === null) {
+            return null;
+        }
         $children = $parent->getChildren();
-        $code = end($children);
-        if ($consumed !== null && $code instanceof CodeBlock) {
+        // array_key_last, not end(): end() moves the pointer and copies the shared array on every block.
+        $code = $children[array_key_last($children)] ?? null;
+        if ($code instanceof CodeBlock) {
             (new DjotFenceColumn($this->sourceLines))->restore($code, $lines, $start, $consumed, $this->sourceIndex(...));
         }
 
