@@ -63,6 +63,9 @@ final class ReadonlyChangedViewTest extends TestCase
             ],
             'decoded tree' => ["Text with *strong*.\n\n- item\n", new Options(), 'decoded'],
             'decoded tree with other heading ids' => [$headings, Opts::render(['headingIds' => 'lower'])[0], 'decoded'],
+            'unresolved include' => ["{{ part.crv }}\n\nText.\n", new Options(), 'source'],
+            'unresolved include, parsed' => ["{{ part.crv @lines:\"1-2\" }}\n\nText.\n", new Options(), 'parsed'],
+            'unresolved include, decoded' => ["{{ part.crv }}\n\nText.\n", new Options(), 'decoded'],
             'parse with a captioned block under sourceLines' => [
                 "{.line-numbers data-line-start=42}\n```php\n\$a = 1;\n```\n^ The app.\n",
                 new Options(sourceLines: true),
