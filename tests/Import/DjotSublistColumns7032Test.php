@@ -42,6 +42,14 @@ final class DjotSublistColumns7032Test extends TestCase
                 "* a) a\n  1. n\n    n\n 2. m\n  + n\n",
                 "- a) a\n\n  . n\n    n\n  . m\n\n  - n\n",
             ],
+            'ambiguous roman sublist joined by an alphabetic item' => [
+                "- i. a\n\n a. b\n\n  c\n",
+                "- {start=9}\n  a. a\n\n  b. b\n\n  c\n",
+            ],
+            'alphabetic sublist joined by an ambiguous item' => [
+                "- a. a\n\n i. b\n\n  c\n",
+                "- a. a\n\n  b. b\n\n  c\n",
+            ],
             'unclosed fence ends with its item' => [
                 "10. + a\n  1. n\n\n     ```\n     n\n 1. n\n",
                 "{start=10}\n. - a\n\n  . n\n\n    ```\n    n\n    ```\n\n  . n\n",
