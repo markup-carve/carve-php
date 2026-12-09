@@ -58,6 +58,37 @@ final class DjotFenceColumn
     }
 
     /**
+     * A body line reaches the library with its leading tabs as spaces; the block's content gets the source tabs back.
+     *
+     * @param \Djot\Node\Block\CodeBlock|\Djot\Node\Block\RawBlock $block The block read from `$lines[$start]` on.
+     * @param array<string> $lines
+     * @param int $start
+     * @param int $consumed
+     * @param \Closure(int): int $source
+     */
+    public function restoreTabs(CodeBlock|RawBlock $block, array $lines, int $start, int $consumed, Closure $source): void
+    {
+        $content = explode("\n", $block->getContent());
+        $changed = false;
+        foreach ($content as $at => $text) {
+            $line = $start + 1 + $at;
+            $raw = $this->sourceLines[$source($line)] ?? '';
+            $length = strlen($text);
+            if ($line >= $start + $consumed || $length === 0 || $length > strlen($raw) || !str_contains($raw, "\t")) {
+                continue;
+            }
+            $original = substr($raw, -$length);
+            if ($original !== $text && strtr($original, "\t", ' ') === strtr($text, "\t", ' ')) {
+                $content[$at] = $original;
+                $changed = true;
+            }
+        }
+        if ($changed) {
+            $block->setContent(implode("\n", $content));
+        }
+    }
+
+    /**
      * carve-php#6982: an unclosed fence runs to the end of its container and keeps the blank lines inside it, which
      * the library's list and footnote readers trim from the body. Appends the blank source lines after the body's last
      * line that still carry that line's quote markers, with their white space past the fence column.
@@ -98,7 +129,7 @@ final class DjotFenceColumn
     {
         $body = $lines[$line] ?? null;
         $raw = $this->sourceLines[$source($line)] ?? null;
-        if ($body === null || $raw === null || !str_ends_with($raw, $body)) {
+        if ($body === null || $raw === null || !str_ends_with(strtr($raw, "\t", ' '), strtr($body, "\t", ' '))) {
             return null;
         }
 

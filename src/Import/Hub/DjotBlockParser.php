@@ -244,6 +244,7 @@ final class DjotBlockParser extends BlockParser
         if ($code instanceof CodeBlock) {
             $columns = new DjotFenceColumn($this->sourceLines);
             $columns->restore($code, $lines, $start, $consumed, $this->sourceIndex(...));
+            $columns->restoreTabs($code, $lines, $start, $consumed, $this->sourceIndex(...));
             $opener = $this->djotFences->parseCodeFenceOpener($lines[$start]);
             $last = $start + $consumed - 1;
             $closed = $opener === null || $consumed > 1
@@ -282,6 +283,7 @@ final class DjotBlockParser extends BlockParser
             }
             $columns = new DjotFenceColumn($this->sourceLines);
             $columns->restore($raw, $lines, $start, $consumed, $this->sourceIndex(...));
+            $columns->restoreTabs($raw, $lines, $start, $consumed, $this->sourceIndex(...));
             if (!$fence['closed']) {
                 $columns->keepOwnedBlankLines($raw, $lines, $start, $start + $consumed - 1, $this->sourceIndex(...));
             }
@@ -1144,11 +1146,62 @@ final class DjotBlockParser extends BlockParser
         $this->lineMaps[] = $lineMap;
         $this->groupFrames[] = [];
         try {
-            parent::parseBlocks($parent, DjotAttributeLines::untag($lines), $indent, $lineMap);
+            parent::parseBlocks($parent, $this->tabColumns(DjotAttributeLines::untag($lines)), $indent, $lineMap);
         } finally {
             array_pop($this->lineMaps);
             $this->dropGroups(array_pop($this->groupFrames));
         }
+    }
+
+    /**
+     * djot.js counts a tab as one column of indentation, the library as two: leading tabs reach it as spaces.
+     * Code and raw blocks read their tabs back from the source.
+     *
+     * @param array<string> $lines
+     *
+     * @return array<string>
+     */
+    private function tabColumns(array $lines): array
+    {
+        foreach ($lines as $at => $line) {
+            $lead = strspn($line, " \t");
+            if ($lead > 0 && strcspn($line, "\t") < $lead) {
+                $lines[$at] = str_repeat(' ', $lead) . substr($line, $lead);
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * A note strips up to two columns from each line, so a line indented by one column would end up level with
+     * deeper lines. When the note has such a line, each indented line is handed over with a tab in its first column,
+     * and the library strips one column from all of them.
+     *
+     * @param array<string> $lines
+     * @param int $start
+     *
+     * @return array<string>
+     */
+    private function noteColumns(array $lines, int $start): array
+    {
+        $count = count($lines);
+        $end = $start + 1;
+        $shallow = false;
+        while ($end < $count && (strspn($lines[$end], ' ') > 0 || trim($lines[$end]) === '')) {
+            $shallow = $shallow || (strspn($lines[$end], ' ') === 1 && trim($lines[$end]) !== '');
+            $end++;
+        }
+        if (!$shallow) {
+            return $lines;
+        }
+        for ($i = $start + 1; $i < $end; $i++) {
+            if (trim($lines[$i]) !== '') {
+                $lines[$i] = "\t" . substr($lines[$i], 1);
+            }
+        }
+
+        return $lines;
     }
 
     /**
@@ -1179,6 +1232,7 @@ final class DjotBlockParser extends BlockParser
         $isNote = str_starts_with($text, '[^') && preg_match('/^\[\^([^\]]+)\]:/', $text, $matches) === 1;
         if ($isNote) {
             $this->noteStack[] = StringUtil::normalizeLabel($matches[1]);
+            $lines = $this->noteColumns($lines, $start);
         }
         $consumed = parent::tryParseFootnoteDefinition($lines, $start, $parent, $lineMap);
         if ($consumed !== null && $parent !== null) {
