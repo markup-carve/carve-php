@@ -7,15 +7,18 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
+use MarkupCarve\Carve\Extension\SlotCopies;
+use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\LayoutResult;
 use MarkupCarve\Carve\Options;
 
 /**
- * The parse of a source the writer reads back: the typed parse `Carve::parse()` runs. With extensions registered, a
- * source an extension may claim keeps the engine parse, whose transforms see the claimed node before resolution.
+ * The parse of a source the writer reads back: the typed parse `Carve::parse()` runs, claims included. A claim the
+ * typed pass cannot read falls back on the engine parse, which replays the transform calls already made.
  *
  * @internal
  */
@@ -31,11 +34,21 @@ final class ReadbackParse
     public function tree(string $source, bool $positions = false, ?ReadbackScope $scope = null): Document
     {
         $parse = $this->typed();
-        if ($parse->takes($source)) {
-            return $parse->parse($source, $positions, scope: $scope)->tree;
+        $replay = null;
+        if ($parse->takes($source) || $parse->takesClaimed($source)) {
+            try {
+                return $parse->parse($source, $positions, scope: $scope)->tree;
+            } catch (TypedClaimFallback $fallback) {
+                $replay = $fallback->replay;
+            }
         }
         $options = ['extensions' => $this->extensions];
-        $parsed = $scope === null ? Engine::parse($source, $options, $positions) : Engine::parseInScope($source, $options, $scope);
+        ClaimReplay::$pending = $replay;
+        try {
+            $parsed = $scope === null ? Engine::parse($source, $options, $positions) : Engine::parseInScope($source, $options, $scope);
+        } finally {
+            ClaimReplay::$pending = null;
+        }
 
         return TypedTree::fromInternal($parsed, $positions || $scope !== null ? $source : null);
     }
@@ -46,10 +59,20 @@ final class ReadbackParse
     public function withLayout(string $source): LayoutResult
     {
         $parse = $this->typed();
-        if ($parse->takesLayout($source)) {
-            return $parse->withLayout($source);
+        $replay = null;
+        if ($parse->takesLayout($source) || $parse->takesClaimed($source)) {
+            try {
+                return $parse->withLayout($source);
+            } catch (TypedClaimFallback $fallback) {
+                $replay = $fallback->replay;
+            }
         }
-        $parsed = Engine::parseWithLayout($source, ['extensions' => $this->extensions]);
+        ClaimReplay::$pending = $replay;
+        try {
+            $parsed = Engine::parseWithLayout($source, ['extensions' => $this->extensions]);
+        } finally {
+            ClaimReplay::$pending = null;
+        }
 
         return new LayoutResult(
             TypedTree::fromInternal($parsed->tree, $source),
@@ -71,6 +94,11 @@ final class ReadbackParse
             }
         }
 
-        return new TypedParse(Options::from($extensions === [] ? [] : ['extensions' => $extensions], ['parse', 'resolve']));
+        // The engine parse gives a claim transform positioned nodes and leaves slot copies unresolved (C2-A-138, C2-X-032).
+        return new TypedParse(
+            Options::from($extensions === [] ? [] : ['extensions' => $extensions], ['parse', 'resolve']),
+            claimPositions: true,
+            slotCopies: SlotCopies::Unresolved,
+        );
     }
 }

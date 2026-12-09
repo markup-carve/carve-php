@@ -193,7 +193,9 @@ final class TypedClaims
                 continue;
             }
             $source = $this->source($node, $matcher->form->value, $matcher->name);
-            $site = new TypedClaimSite($node, $this);
+            $unresolved = new UnresolvedClaim($node);
+            $unresolved->nameCopies($this->sourceNames);
+            $site = new TypedClaimSite($unresolved, $this);
             $claim = new Claim($matcher->form, $matcher->name, ClaimSource::fromRecord($source), $site, $this->quotes);
             $transformed = $transform->transform($claim);
             $this->calls[] = new ClaimRecord($transform, $claim, $transformed);
@@ -206,7 +208,7 @@ final class TypedClaims
                 throw new TypedClaimFallback();
             }
 
-            return $this->attach($this->valid($transformed, $claim, $definition, $node), $source, $node, $matcher->form->value);
+            return $this->attach($this->valid($transformed, $claim, $definition, $unresolved), $source, $node, $claim);
         }
 
         return $node;
@@ -238,14 +240,17 @@ final class TypedClaims
 
     /**
      * C2-X-015, C2-X-018, C2-X-022: one extension node of the claimed role with the declared name and version, which
-     * holds no core inline extension. The typed parse resolved the claimed body before the claims, as the engine
-     * resolves the fallback after them (C2-X-032), but the engine leaves the copies in the slots unresolved: a slot
-     * copy a resolve numbers or keys follows `$slotCopies`.
+     * holds no core inline extension. The engine resolves the fallback after the claims (C2-X-032) but leaves the
+     * copies in the slots unresolved: a slot copy a resolve numbers or keys follows `$slotCopies`.
      *
      * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
      */
-    private function valid(Node $node, Claim $claim, ExtensionDefinition $definition, Node $claimed): BlockExtension|InlineExtension
-    {
+    private function valid(
+        Node $node,
+        Claim $claim,
+        ExtensionDefinition $definition,
+        UnresolvedClaim $claimed,
+    ): BlockExtension|InlineExtension {
         $extension = match (true) {
             $claim->form === ClaimForm::Inline && $node instanceof InlineExtension => $node,
             $claim->form !== ClaimForm::Inline && $node instanceof BlockExtension => $node,
@@ -264,8 +269,9 @@ final class TypedClaims
                 throw new TypedClaimFallback();
             }
         }
+        $extension = $claimed->resolved($extension, $this->slotCopies);
         if (!$refused) {
-            return $this->slotCopies === SlotCopies::Resolved ? $extension : (new UnresolvedSlots($claimed))->of($extension);
+            return $extension;
         }
         foreach ($extension->slots->items ?? [] as $slot) {
             foreach ($slot as $item) {
@@ -297,15 +303,12 @@ final class TypedClaims
     /**
      * @param \MarkupCarve\Carve\Ast\Generated\BlockExtension|\MarkupCarve\Carve\Ast\Generated\InlineExtension $node
      * @param array<string, string> $source
-     * @param string $form
      * @param \MarkupCarve\Carve\Ast\Node $claimed
+     * @param \MarkupCarve\Carve\Extension\Claim $claim
      */
-    private function attach(BlockExtension|InlineExtension $node, array $source, Node $claimed, string $form): Node
+    private function attach(BlockExtension|InlineExtension $node, array $source, Node $claimed, Claim $claim): Node
     {
-        $attrs = $form === 'div' && $claimed instanceof Div
-            ? (new Claim(ClaimForm::from($form), '', ClaimSource::fromRecord($source), new TypedClaimSite($claimed, $this)))
-                ->divAttrs($claimed->attrs)
-            : $this->attrsOf($claimed);
+        $attrs = $claim->form === ClaimForm::Div && $claimed instanceof Div ? $claim->divAttrs($claimed->attrs) : $this->attrsOf($claimed);
         $node = $attrs === null ? $node : $node->withAttrs($attrs);
 
         return $node instanceof InlineExtension

@@ -132,6 +132,7 @@ final readonly class TypedParse
         try {
             $includes = $this->options->includeResolver !== null;
             $expander = $includes ? new TypedExpander($this->options, $positions, $this->options->headingIds) : null;
+            $claimScope = !$positions && $this->claimPositions ? $this->claimScope($source) : null;
             $sink = new TypedTreeSink(
                 $source,
                 $positions,
@@ -142,7 +143,7 @@ final readonly class TypedParse
                 $expander,
                 scope: $scope,
                 symbols: $this->options->symbols,
-                claimScope: !$positions && $this->claimPositions ? $this->claimScope($source) : null,
+                claimScope: $claimScope,
             );
             $parser = new BlockParser($sink);
             $parser->parse($source);
@@ -158,6 +159,10 @@ final readonly class TypedParse
             );
             $claimed = $this->claimed($source, $doc, $sink, $entries !== []);
             $doc = $claimed ?? $doc;
+            if ($claimScope !== null && $this->slotCopies === SlotCopies::Unresolved) {
+                // A parse gives its tree as the engine parse does: the positions were for the claim transforms only.
+                $doc = (new Unplaced())->of($doc);
+            }
         } finally {
             if ($gc) {
                 gc_enable();
