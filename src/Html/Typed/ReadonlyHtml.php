@@ -87,6 +87,7 @@ final class ReadonlyHtml
             return null;
         }
         $opts = $this->options($options, $host);
+        $this->refuseTooLong($origin->source, $opts);
 
         return $this->resolvedAlike($opts, $origin, $input)
             ? (new TypedHtmlRenderer($opts))->render($input, $origin->includes, $lossless, snippets: $origin->snippets) : null;
@@ -149,6 +150,7 @@ final class ReadonlyHtml
         if ($origin === null) {
             return $this->unparsed($input, $opts, $diagnostics, $entries, $suppressed, $transformsRun);
         }
+        $this->refuseTooLong($origin->source, $opts);
         if (!$this->resolvedAlike($opts, $origin, $input)) {
             // A parse the options resolve otherwise is resolved again, as a tree without a parse is (C2-A-188).
             return $origin->headingIds === null ? null
@@ -251,6 +253,19 @@ final class ReadonlyHtml
         return $out === null ? null : $this->withLosses($input, $out, $opts, $source, $diagnostics, $entries, $suppressed);
     }
 
+    /**
+     * C2-H-163: a parse whose source is past the profile's length bound is refused on every render path.
+     *
+     * @throws \MarkupCarve\Carve\CarveInputError
+     */
+    private function refuseTooLong(?string $source, Options $opts): void
+    {
+        $max = Profile::maxLength($opts->profile);
+        if ($max !== null && $source !== null && strlen($source) > $max) {
+            throw new CarveInputError($opts->profile, $max);
+        }
+    }
+
     private function resolvesPerFile(Document $doc): bool
     {
         try {
@@ -328,10 +343,7 @@ final class ReadonlyHtml
     ): ?RenderResult {
         $this->assess = $assess;
         $opts = $this->options($options, $host);
-        $max = Profile::maxLength($opts->profile);
-        if ($max !== null && strlen($source) > $max) {
-            throw new CarveInputError($opts->profile, $max);
-        }
+        $this->refuseTooLong($source, $opts);
         $renderer = new TypedHtmlRenderer($opts);
         $claims = new ClaimLog();
         $parse = $this->sourceParse($opts, $source, claimLog: $claims);
