@@ -97,6 +97,14 @@ final class TypedNotes
      */
     private array $definitions = [];
 
+    /**
+     * The definitions of the expanded includes around the node being scanned, innermost last: a mark resolves in its
+     * own file first (C2-N-053, C2-N-055).
+     *
+     * @var list<array<string, \MarkupCarve\Carve\Ast\Generated\Footnote>>
+     */
+    private array $scopes = [];
+
     private TypedResolution $resolution;
 
     /**
@@ -304,8 +312,45 @@ final class TypedNotes
             } elseif ($node instanceof Table) {
                 $this->scan($node->columns);
             }
+            if ($node instanceof IncludeNode && $node->children !== null) {
+                $this->scanInclude($node->children);
+
+                continue;
+            }
             $this->scan($children);
         }
+    }
+
+    /**
+     * The blocks of an expanded include, whose own definitions stand among them as among the document's blocks.
+     *
+     * @param array<object> $blocks
+     */
+    private function scanInclude(array $blocks): void
+    {
+        $scope = [];
+        foreach ($blocks as $block) {
+            if ($block instanceof Footnote) {
+                $scope[$block->key] ??= $block;
+            }
+        }
+        $this->scopes[] = $scope;
+        try {
+            $this->scan($blocks, true);
+        } finally {
+            array_pop($this->scopes);
+        }
+    }
+
+    private function definitionOf(string $key): ?Footnote
+    {
+        for ($at = count($this->scopes) - 1; $at >= 0; $at--) {
+            if (isset($this->scopes[$at][$key])) {
+                return $this->scopes[$at][$key];
+            }
+        }
+
+        return $this->definitions[$key] ?? null;
     }
 
     private function noteOf(FootnoteRef|InlineFootnote $mark): void
@@ -314,7 +359,7 @@ final class TypedNotes
         if ($number === null) {
             return;
         }
-        $note = $mark instanceof InlineFootnote ? $mark : $this->definitions[$mark->key] ?? null;
+        $note = $mark instanceof InlineFootnote ? $mark : $this->definitionOf($mark->key);
         if ($note !== null) {
             $this->notes[$number] ??= $note;
         }
