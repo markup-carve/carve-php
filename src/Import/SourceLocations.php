@@ -30,7 +30,8 @@ final class SourceLocations
      *
      * @var string
      */
-    private const INSIDE_POPPABLE = '[ \t\n\f\r]+|&(?:#0*(?:9|1[02]|32);?|#[xX]0*(?:9|[aAcC]|20);?|Tab;|NewLine;)|'
+    private const INSIDE_POPPABLE = '[ \t\n\f\r]+'
+        . '|&(?:#0*(?:9|1[02]|32)(?![0-9]);?|#[xX]0*(?:9|[aAcC]|20)(?![0-9a-fA-F]);?|(?-i:Tab;|NewLine;))|'
         . self::MARKUP_TOKEN . '|<[!?][^>]*>|<\/>';
 
     /**
