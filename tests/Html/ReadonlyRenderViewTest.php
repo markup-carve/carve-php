@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Html\Typed\ReadonlyRenderView;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -80,6 +81,21 @@ final class ReadonlyRenderViewTest extends TestCase
 
         self::assertSame(self::engineView($source, $options, null), (new ReadonlyRenderView())->of($doc, $options, null));
         self::assertSame(self::engineView($source, $options, null), Carve::renderView($doc, $options)->json());
+    }
+
+    /**
+     * C2-X-053: the view comes before the document transforms, so an extension that registers one still parses on the
+     * typed claim pass.
+     */
+    public function testTheViewOfAnExtensionWithATransformTakesTheReadonlyPath(): void
+    {
+        $source = "*[doe]: exp\n\nSee :cite[doe].\n\n::: references\n:: doe\n: Doe.\n:::\n";
+        [$options, $host] = Opts::render(['extensions' => ['carve.cite'], 'renderers' => ['carve.cite' => 'standard']]);
+
+        $json = (new ReadonlyRenderView())->ofSource($source, $options, $host);
+
+        self::assertNotNull($json);
+        self::assertSame(TreeEncoder::renderViewJson(Engine::renderView($source, $options ?? [], $host), $source), $json);
     }
 
     private static function engineView(string $source, ?Options $options, ?PhpRender $host): string
