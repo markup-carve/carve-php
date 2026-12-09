@@ -495,6 +495,10 @@ final class TypedHtmlRenderer
     public function paragraph(Paragraph $node, int $depth, bool $bare): ?string
     {
         if (!$this->visible($node)) {
+            if ($this->log->tracking) {
+                $this->inline->profile?->reportSilentComments($node, $this->log);
+            }
+
             return null;
         }
         $image = $node->role === ParagraphRole::Image ? $this->figures->blockImage($node) : null;
@@ -537,6 +541,8 @@ final class TypedHtmlRenderer
                 $out[] = $node;
             } elseif ($this->log->tracking && $profile?->degrades($node) === true) {
                 $this->holdSilent($profile, $node);
+            } elseif ($this->log->tracking && $profile !== null && $node instanceof Paragraph) {
+                $this->holdSilent($profile, $node, true);
             }
         }
 
@@ -546,7 +552,7 @@ final class TypedHtmlRenderer
     /**
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    private function holdSilent(TypedProfile $profile, BlockContent $node): void
+    private function holdSilent(TypedProfile $profile, BlockContent $node, bool $comments = false): void
     {
         $pos = property_exists($node, 'pos') ? $node->pos : null;
         if (!$pos instanceof Position) {
@@ -554,7 +560,11 @@ final class TypedHtmlRenderer
         }
         $count = $this->log->count();
         $this->log->holding = true;
-        $profile->reportSilent($node, $this->log);
+        if ($comments && $node instanceof Paragraph) {
+            $profile->reportSilentComments($node, $this->log);
+        } else {
+            $profile->reportSilent($node, $this->log);
+        }
         $this->log->holding = false;
         $this->log->holdTyped($count, $pos);
     }

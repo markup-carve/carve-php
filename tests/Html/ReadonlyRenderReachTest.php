@@ -66,4 +66,26 @@ final class ReadonlyRenderReachTest extends TestCase
         $this->assertSame('<p>' . rtrim(str_repeat('word ', 2100)) . "</p>\n<p># H</p>", $html);
         $this->assertSame($html, Carve::render($tree, $options));
     }
+
+    /**
+     * C2-H-019, C2-H-165: a paragraph of only comments writes nothing, and with losses reported each comment the
+     * profile does not allow is reported where the paragraph stood, before the losses of later blocks.
+     */
+    public function testCommentOnlyParagraphsReportTheirCommentsFromReadonlyNodes(): void
+    {
+        $source = "p1\n\n{%%}\n{%%}\n\np2 {%%}\n";
+        $options = new Options(profile: RenderProfile::Comment);
+
+        $result = (new ReadonlyHtml())->ofSource($source, $options, true);
+        $this->assertNotNull($result);
+        $this->assertSame("<p>p1</p>\n<p>p2 </p>", $result->html);
+        $this->assertSame(
+            [
+                ['profile-construct-degraded', '/children/1/children/0'],
+                ['profile-construct-degraded', '/children/1/children/2'],
+                ['profile-construct-degraded', '/children/2/children/1'],
+            ],
+            array_map(static fn ($d): array => [$d->code, (string)$d->path], $result->diagnostics),
+        );
+    }
 }
