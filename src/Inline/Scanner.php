@@ -1387,14 +1387,16 @@ final class Scanner
      * Whether a `%%` the first scan read as alt source stands in no image that formed, so a scan that knows the formed
      * images reads it otherwise.
      *
+     * @param array<int, true> $formed The images that formed.
+     *
      * @return bool
      */
-    public function percentOutsideFormed(): bool
+    public function percentOutsideFormed(array $formed): bool
     {
         foreach ($this->percentImages as $starts) {
             $inside = false;
             foreach ($starts as $start) {
-                if (isset($this->formed[$start])) {
+                if (isset($formed[$start])) {
                     $inside = true;
 
                     break;

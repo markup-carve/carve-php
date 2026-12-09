@@ -39,6 +39,13 @@ final class NotePasses
     public bool $settled = false;
 
     /**
+     * The images that formed in every pass (C2-I-074).
+     *
+     * @var array<int, true>
+     */
+    public array $formedImages = [];
+
+    /**
      * The candidates the last pass read with.
      *
      * @var array<int, int>
@@ -58,6 +65,7 @@ final class NotePasses
      * @param int $depth
      * @param int $mode
      * @param array<int, int> $candidates The notes of the scan with every caret pair open.
+     * @param array<int, true>|null $readImages The images a `%%` reads as alt source in (C2-I-074), null for all.
      */
     public function __construct(
         private readonly Content $content,
@@ -65,6 +73,7 @@ final class NotePasses
         private readonly int $depth,
         private readonly int $mode,
         array $candidates,
+        private readonly ?array $readImages = null,
     ) {
         $this->candidates = $candidates;
     }
@@ -74,9 +83,10 @@ final class NotePasses
         for ($pass = 0; $pass < self::MAX_PASSES; $pass++) {
             $this->lastCandidates = $this->candidates;
             $this->lastTextNotes = $this->textNotes;
-            $probe = (new Scanner($this->content, $this->ctx, $this->depth, $this->mode))
+            $probe = (new Scanner($this->content, $this->ctx, $this->depth, $this->mode, $this->readImages))
                 ->withCandidates($this->candidates, $this->textNotes);
             $probe->scan();
+            $this->formedImages = $pass === 0 ? $probe->formed : array_intersect_key($this->formedImages, $probe->formed);
             if (!$this->narrow($probe->noteStates, $probe->swallowedOpen)) {
                 $this->settled = true;
 

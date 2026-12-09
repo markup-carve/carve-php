@@ -342,7 +342,8 @@ final class InlineRunner
 
     /**
      * C2-I-074: a `%%` stays alt source only inside an image that forms. Each further scan keeps the images that formed
-     * again, until the set holds.
+     * again, until the set holds; the notes are read again with each set (C2-I-089), as a `%%` that turns into a
+     * comment changes which notes close.
      *
      * @param \MarkupCarve\Carve\Inline\Content $content
      * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
@@ -353,55 +354,73 @@ final class InlineRunner
      */
     private static function scan(Content $content, InlineContext $ctx, int $depth, int $mode): array
     {
-        $scanner = new Scanner($content, $ctx, $depth, $mode);
-        $tokens = $scanner->scan();
-        $plan = null;
-        $passes = null;
-        if ($scanner->noteUnclosed) {
-            // C2-I-089: behind the first `^[` left open the scan read every caret pair as ordinary, so it holds the
-            // note-reading close of each `^[` there; one scan with every caret pair open adds where each would close.
-            $open = (new Scanner($content, $ctx, $depth, $mode))->withCaretsOpen();
-            $open->scan();
-            $passes = (new NotePasses($content, $ctx, $depth, $mode, $open->noteStates))->run();
-            if ($passes->settled) {
-                $capped = $scanner->capHit;
-                $plan = [
-                    // Past the cap the passes settled which notes close; the capped closes would add others.
-                    $capped ? [] : $scanner->caretCloses,
-                    $open->caretCloses,
-                    $scanner->caretRefCloses,
-                    $capped ? $passes->textNotes : $passes->closedTextNotes(),
-                    $passes->candidates,
-                ];
-                $scanner = (new Scanner($content, $ctx, $depth, $mode))->withNotePlan(...$plan);
-                $tokens = $scanner->scan();
-            } else {
-                // The passes did not settle within their bound: the last one's reading stands.
-                $scanner = (new Scanner($content, $ctx, $depth, $mode))
-                    ->withCandidates($passes->lastCandidates, $passes->lastTextNotes);
-                $tokens = $scanner->scan();
-            }
-        }
-        if (!$scanner->percentInImage || !$scanner->percentOutsideFormed()) {
+        [$scanner, $tokens, $seen] = self::scanNotes($content, $ctx, $depth, $mode, null);
+        if (!$scanner->percentInImage || !$scanner->percentOutsideFormed($seen)) {
             return [$scanner, $tokens];
         }
         $formed = null;
         for ($pass = 0; $pass < self::MAX_IMAGE_PASSES; $pass++) {
-            $next = $formed === null ? $scanner->formed : array_intersect_key($formed, $scanner->formed);
+            $next = $formed === null ? $seen : array_intersect_key($formed, $seen);
             if ($formed !== null && count($next) === count($formed)) {
                 break;
             }
             $formed = $next;
-            $scanner = new Scanner($content, $ctx, $depth, $mode, $formed);
-            if ($plan !== null) {
-                $scanner->withNotePlan(...$plan);
-            } elseif ($passes !== null) {
-                $scanner->withCandidates($passes->lastCandidates, $passes->lastTextNotes);
-            }
-            $tokens = $scanner->scan();
+            [$scanner, $tokens, $seen] = self::scanNotes($content, $ctx, $depth, $mode, $formed);
         }
 
         return [$scanner, $tokens];
+    }
+
+    /**
+     * C2-I-089: the scan with the notes settled, reading `%%` by the images `$formed` holds (null: as alt source),
+     * and the images that formed in every scan the notes took, as carve-js narrows images in each note pass.
+     *
+     * @param \MarkupCarve\Carve\Inline\Content $content
+     * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
+     * @param int $depth
+     * @param int $mode
+     * @param array<int, true>|null $formed
+     *
+     * @return array{\MarkupCarve\Carve\Inline\Scanner, array<int, array<mixed>>, array<int, true>}
+     */
+    private static function scanNotes(
+        Content $content,
+        InlineContext $ctx,
+        int $depth,
+        int $mode,
+        ?array $formed,
+    ): array {
+        $scanner = new Scanner($content, $ctx, $depth, $mode, $formed);
+        $tokens = $scanner->scan();
+        if (!$scanner->noteUnclosed) {
+            return [$scanner, $tokens, $scanner->formed];
+        }
+        // Behind the first `^[` left open the scan read every caret pair as ordinary, so it holds the note-reading
+        // close of each `^[` there; one scan with every caret pair open adds where each would close.
+        $open = (new Scanner($content, $ctx, $depth, $mode, $formed))->withCaretsOpen();
+        $open->scan();
+        $passes = (new NotePasses($content, $ctx, $depth, $mode, $open->noteStates, $formed))->run();
+        $seen = array_intersect_key($open->formed, $passes->formedImages);
+        if (!$passes->settled) {
+            // The passes did not settle within their bound: the last one's reading stands.
+            $scanner = (new Scanner($content, $ctx, $depth, $mode, $formed))
+                ->withCandidates($passes->lastCandidates, $passes->lastTextNotes);
+            $tokens = $scanner->scan();
+
+            return [$scanner, $tokens, array_intersect_key($seen, $scanner->formed)];
+        }
+        $capped = $scanner->capHit;
+        $scanner = (new Scanner($content, $ctx, $depth, $mode, $formed))->withNotePlan(
+            // Past the cap the passes settled which notes close; the capped closes would add others.
+            $capped ? [] : $scanner->caretCloses,
+            $open->caretCloses,
+            $scanner->caretRefCloses,
+            $capped ? $passes->textNotes : $passes->closedTextNotes(),
+            $passes->candidates,
+        );
+        $tokens = $scanner->scan();
+
+        return [$scanner, $tokens, array_intersect_key($seen, $scanner->formed)];
     }
 
     /**
