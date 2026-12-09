@@ -46,6 +46,28 @@ final class TypedTaskItems
         $state = Tables::TASK_STATE_ATTRIBUTE[$mark] ?? null;
         $structural = $state !== null ? [['data-task-state', $state]] : [];
         $style = $ordered ? [] : ['decl' => 'list-style: none', 'first' => false];
+        $text = $this->label($item);
+        $box = '<input type="checkbox"' . ((Tables::TASK_CHECKED[$mark] ?? false) ? ' checked' : '') . ' disabled'
+            . ' aria-label="' . Escape::attr($text) . '"' . ($this->r->o->xhtml ? ' /> ' : '> ');
+
+        return '<li' . $this->aw->build(
+            $structural,
+            null,
+            $this->inline->attrsOf($item->attrs),
+            $item->lang,
+            ['task'],
+            style: $style,
+            sourceLine: $this->r->line($item->pos),
+            dir: $item->dir?->value,
+        ) . '>' . $box;
+    }
+
+    /**
+     * The item's accessible name: its text, else the text of its blocks, else the default label; one a diff gives the
+     * item wins.
+     */
+    private function label(ListItem $item): string
+    {
         $label = [];
         $otherContent = false;
         foreach ($item->children as $child) {
@@ -71,19 +93,10 @@ final class TypedTaskItems
                 $text = $names->label();
             }
         }
-        $box = '<input type="checkbox"' . ((Tables::TASK_CHECKED[$mark] ?? false) ? ' checked' : '') . ' disabled'
-            . ' aria-label="' . Escape::attr($text) . '"' . ($this->r->o->xhtml ? ' /> ' : '> ');
+        $text = $this->r->taskLabels->given($item) ?? $text;
+        $this->r->taskLabels->record($item, $text);
 
-        return '<li' . $this->aw->build(
-            $structural,
-            null,
-            $this->inline->attrsOf($item->attrs),
-            $item->lang,
-            ['task'],
-            style: $style,
-            sourceLine: $this->r->line($item->pos),
-            dir: $item->dir?->value,
-        ) . '>' . $box;
+        return $text;
     }
 
     /**

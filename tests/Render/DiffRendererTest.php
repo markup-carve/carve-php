@@ -47,7 +47,7 @@ final class DiffRendererTest extends TestCase
     public function testSiblingStructures(): void
     {
         $pairs = [
-            ["- a\n  - old\n", "- a\n  - new\n", '<li>old</li>', '<li>new</li>'],
+            ["- a\n  - old\n", "- a\n  - new\n", '<li><del class="carve-diff">old</del>', '<ins class="carve-diff">new</ins></li>'],
             ["|= H |\n| a |\n", "|= H |\n", '<td><del class="carve-diff">a</del></td>', '<tbody>'],
             [
                 ":: Term\n: Definition old\n", ":: Term\n: Definition new\n",

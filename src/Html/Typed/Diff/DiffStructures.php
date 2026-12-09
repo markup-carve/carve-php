@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed\Diff;
 
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Generated\DefinitionList;
 use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
@@ -60,7 +61,7 @@ final readonly class DiffStructures
         $b = $next->children;
         if (
             count($a) === 1 && count($b) === 1 && $a[0] instanceof Paragraph && $b[0] instanceof Paragraph
-            && !str_contains($html, "\n")
+            && preg_match('/^<blockquote\b[^>]*><p\b/', $html) === 1
         ) {
             return $this->markup->replaceText($html, $this->diff->inlineSteps($a[0]->children, $b[0]->children));
         }
@@ -92,7 +93,8 @@ final readonly class DiffStructures
         $head = strrpos(substr($html, 0, $first), "\n");
         $head = $head === false ? $first : $head + 1;
 
-        return substr($html, 0, $head) . '  ' . implode("\n  ", $out) . substr($html, $end + 5);
+        return substr($html, 0, $head) . implode("\n", array_map(fn (string $item): string => $this->markup->indent($item, 1), $out))
+            . substr($html, $end + 5);
     }
 
     public function table(Table $old, Table $next, string $html): string
@@ -111,7 +113,12 @@ final readonly class DiffStructures
                 fn (string $row): string => $this->markup->indent($row, 2),
                 $rows,
             )) . "\n  </" . $tag . '>';
-            $html = $b !== null ? (preg_replace('~<' . $tag . '\\b[^>]*>.*?</' . $tag . '>~s', $replacement, $html, 1) ?? $html)
+            $html = $b !== null ? (preg_replace_callback(
+                '~<' . $tag . '\\b[^>]*>.*?</' . $tag . '>~s',
+                static fn (): string => $replacement,
+                $html,
+                1,
+            ) ?? $html)
                 : $this->insertTableGroup($html, self::GROUP_ANCHORS[$class], $replacement);
         }
 
@@ -125,7 +132,10 @@ final readonly class DiffStructures
             $items[] = $this->definitionStep($step, $old, $next);
         }
 
-        return $this->markup->withInside($html, "\n  " . implode("\n  ", $items) . "\n");
+        return $this->markup->withInside(
+            $html,
+            "\n" . implode("\n", array_map(fn (string $item): string => $this->markup->indent($item, 1), $items)) . "\n",
+        );
     }
 
     private function itemHtml(ListNode $list, Node $item, bool $deleted): string
@@ -134,7 +144,8 @@ final readonly class DiffStructures
         $start = strpos($html, '<li');
         $end = strrpos($html, '</li>');
 
-        return $start === false || $end === false ? '' : substr($html, $start, $end + 5 - $start);
+        // The item is kept relative to its own `<li>` column; list() places it.
+        return $start === false || $end === false ? '' : $this->markup->indent(substr($html, $start, $end + 5 - $start), -1);
     }
 
     /**
@@ -154,16 +165,52 @@ final readonly class DiffStructures
         $right = $this->diff->children($this->diff->node($step->next)) ?? [];
         $a = $left[0] ?? null;
         $b = $right[0] ?? null;
-        if (count($left) <= 1 && count($right) <= 1 && $a instanceof Paragraph && $b instanceof Paragraph) {
+        if (count($left) > 1 || count($right) > 1) {
+            return $this->nestedBlocks($left, $right, $after);
+        }
+        if ($a instanceof Paragraph && $b instanceof Paragraph) {
             return $this->markup->replaceText($after, $this->diff->inlineSteps($a->children, $b->children));
         }
 
-        return $this->markup->withInside($after, str_replace(
-            "\n",
-            "\n  ",
+        return $this->markup->withInside(
+            $after,
             $this->markup->mark(DiffStepKind::Old, $this->markup->inside($before))
                 . $this->markup->mark(DiffStepKind::New, $this->markup->inside($after)),
-        ));
+        );
+    }
+
+    /**
+     * The blocks of an item or description as render lays them out: tight first text on the opening line, the other
+     * blocks one step in, the closing tag on its own line.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent> $a
+     * @param list<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent> $b
+     * @param string $html
+     */
+    private function nestedBlocks(array $a, array $b, string $html): string
+    {
+        if (!preg_match('/^<(li|dd)\b[^>]*>/', $html, $open)) {
+            return $html;
+        }
+        $control = preg_match('/^<input\b[^>]*>/', substr($html, strlen($open[0])), $input) ? $input[0] : null;
+        $lead = substr($html, strlen($open[0]) + strlen($control ?? ''));
+        $lead = str_starts_with($lead, ' ') ? substr($lead, 1) : $lead;
+        $tight = ($b[0] ?? null) instanceof Paragraph && !str_starts_with($lead, "\n") && !preg_match('/^<p[\s>]/', $lead);
+        $rest = $this->diff->blockSteps($a, $b);
+        $first = '';
+        if ($tight && preg_match('~^<p\b[^>]*>(.*?)</p>(?:\n|$)~s', $rest, $paragraph)) {
+            $first = $paragraph[1];
+            $rest = substr($rest, strlen($paragraph[0]));
+        }
+        if ($control !== null) {
+            if ($first !== '' || !str_starts_with($rest, '<p')) {
+                $first = $control . ' ' . $first;
+            } elseif (preg_match('/^<p\b[^>]*>/', $rest, $tag)) {
+                $rest = $tag[0] . $control . ' ' . substr($rest, strlen($tag[0]));
+            }
+        }
+
+        return $open[0] . $first . ($rest === '' ? '' : "\n" . $this->markup->indent($rest, 1) . "\n") . '</' . $open[1] . '>';
     }
 
     /**
@@ -308,7 +355,8 @@ final readonly class DiffStructures
      */
     private function descriptionInlines(Node $node): ?array
     {
-        $first = ($this->diff->children($node) ?? [])[0] ?? null;
+        $children = $this->diff->children($node) ?? [];
+        $first = count($children) === 1 ? $children[0] : null;
 
         return $first instanceof Paragraph ? $this->diff->children($first) : null;
     }
@@ -349,10 +397,15 @@ final readonly class DiffStructures
         $left = $a instanceof DefinitionTerm ? $a->children : $this->descriptionInlines($a);
         $right = $b instanceof DefinitionTerm ? $b->children : $this->descriptionInlines($b);
 
-        return $left !== null && $right !== null && !str_contains($after, '<p')
-            ? $this->markup->withInside($after, $this->diff->inlineSteps($left, $right))
-            : $this->markup->withInside($after, $this->markup->mark(DiffStepKind::Old, $this->markup->inside($before))
-                . $this->markup->mark(DiffStepKind::New, $this->markup->inside($after)));
+        if ($left !== null && $right !== null && !preg_match('/<p[\s>]/', $after)) {
+            return $this->markup->withInside($after, $this->diff->inlineSteps($left, $right));
+        }
+        if ($a instanceof DefinitionDescription && $b instanceof DefinitionDescription) {
+            return $this->nestedBlocks($a->children, $b->children, $after);
+        }
+
+        return $this->markup->withInside($after, $this->markup->mark(DiffStepKind::Old, $this->markup->inside($before))
+            . $this->markup->mark(DiffStepKind::New, $this->markup->inside($after)));
     }
 
     private function definitionElement(DefinitionList $list, Node $child, bool $deleted): string
@@ -360,6 +413,6 @@ final readonly class DiffStructures
         $html = $this->diff->fragment($list->withChildren([$child]), $deleted);
         $tag = $child instanceof DefinitionTerm ? 'dt' : 'dd';
 
-        return preg_match('~<' . $tag . '\\b[^>]*>.*?</' . $tag . '>~s', $html, $match) ? $match[0] : '';
+        return preg_match('~<' . $tag . '\\b[^>]*>.*?</' . $tag . '>~s', $html, $match) ? $this->markup->indent($match[0], -1) : '';
     }
 }

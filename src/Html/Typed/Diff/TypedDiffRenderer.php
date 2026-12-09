@@ -373,7 +373,7 @@ final class TypedDiffRenderer
         }
         $sections->open(substr($html, 0, $line), $next->level);
         $heading = substr($html, $line + 1, $last - $line - 1);
-        $heading = preg_replace('/^  /m', '', $heading) ?? $heading;
+        $heading = $this->markup->indent($heading, -1);
         if ($step->kind === DiffStepKind::New) {
             $heading = $this->markup->mark(DiffStepKind::New, $heading, true);
         }

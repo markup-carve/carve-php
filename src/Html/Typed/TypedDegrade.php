@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Ast\Generated\Directive;
 use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\Emphasis;
 use MarkupCarve\Carve\Ast\Generated\FigureGroup;
+use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Highlight;
 use MarkupCarve\Carve\Ast\Generated\Image;
@@ -47,6 +48,7 @@ use MarkupCarve\Carve\Ast\Generated\TableCell;
 use MarkupCarve\Carve\Ast\Generated\TableFoot;
 use MarkupCarve\Carve\Ast\Generated\TableHead;
 use MarkupCarve\Carve\Ast\Generated\TableRow;
+use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\Generated\Xref;
@@ -247,39 +249,85 @@ final class TypedDegrade
     }
 
     /**
-     * Profile::degradedTexts(): the escaped contents of the paragraphs of a block, then of its caption.
+     * C2-H-165: the paragraph nodes a degraded block becomes, as the renderer writes them; null for a block that writes
+     * nothing at its place, which stays in the tree.
      *
-     * @return array<string>
+     * @return array<\MarkupCarve\Carve\Ast\Generated\Paragraph>|null
      */
-    private function texts(object $node): array
+    public function nodes(BlockContent $node): ?array
     {
-        $out = match (true) {
-            $node instanceof Table => [implode($this->lineBreak, array_map(Escape::text(...), $this->rows($node)))],
-            $node instanceof DefinitionList => $this->definitionTexts($node),
-            $node instanceof ListItem, $node instanceof DefinitionDescription, $node instanceof FigureGroup,
-            $node instanceof Caption, $node instanceof TableCell => $this->blockList($node->children),
-            default => [Escape::text($this->plainOf($node))],
-        };
-        $caption = $node instanceof DefinitionList ? null : $this->captionOf($node);
-        if ($caption === null) {
-            return $out;
+        if ($this->profile->reportedSilently($node) || !$this->r->visible($node)) {
+            return null;
         }
-        foreach ($caption->children as $block) {
-            $out[] = Escape::text($this->plain->of($this->inlinesOf($block)));
+        $out = [];
+        foreach ($this->lineParts($node) as $lines) {
+            $children = [];
+            foreach ($lines as $line) {
+                if ($children !== []) {
+                    $children[] = new HardBreak();
+                }
+                $children[] = new Text($line);
+            }
+            if ($this->escaped($lines) !== '') {
+                $out[] = new Paragraph($children);
+            }
         }
 
         return $out;
     }
 
     /**
+     * Profile::degradedTexts(): the escaped contents of the paragraphs of a block, then of its caption.
+     *
      * @return array<string>
      */
-    private function definitionTexts(DefinitionList $node): array
+    private function texts(object $node): array
+    {
+        return array_map($this->escaped(...), $this->lineParts($node));
+    }
+
+    /**
+     * @param array<string> $lines
+     */
+    private function escaped(array $lines): string
+    {
+        return implode($this->lineBreak, array_map(Escape::text(...), $lines));
+    }
+
+    /**
+     * The paragraphs of a degraded block as their lines of plain text: a table's rows are the lines of one paragraph.
+     *
+     * @return array<array<string>>
+     */
+    private function lineParts(object $node): array
+    {
+        $out = match (true) {
+            $node instanceof Table => [$this->rows($node)],
+            $node instanceof DefinitionList => $this->definitionParts($node),
+            $node instanceof ListItem, $node instanceof DefinitionDescription, $node instanceof FigureGroup,
+            $node instanceof Caption, $node instanceof TableCell => $this->blockList($node->children),
+            default => [[$this->plainOf($node)]],
+        };
+        $caption = $node instanceof DefinitionList ? null : $this->captionOf($node);
+        if ($caption === null) {
+            return $out;
+        }
+        foreach ($caption->children as $block) {
+            $out[] = [$this->plain->of($this->inlinesOf($block))];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return array<array<string>>
+     */
+    private function definitionParts(DefinitionList $node): array
     {
         $out = [];
         foreach ($node->children as $child) {
             if ($child instanceof DefinitionTerm) {
-                $out[] = Escape::text($this->inlineText($child->children));
+                $out[] = [$this->inlineText($child->children)];
             } elseif ($child instanceof DefinitionDescription) {
                 array_push($out, ...$this->blockList($child->children));
             }
@@ -291,14 +339,14 @@ final class TypedDegrade
     /**
      * @param array<object> $blocks
      *
-     * @return array<string>
+     * @return array<array<string>>
      */
     private function blockList(array $blocks): array
     {
         $out = [];
         foreach ($blocks as $block) {
             if (!$block instanceof BlockContent || $this->r->visible($block)) {
-                array_push($out, ...$this->texts($block));
+                array_push($out, ...$this->lineParts($block));
             }
         }
 
