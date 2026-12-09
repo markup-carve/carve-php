@@ -28,6 +28,7 @@ use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\Xref;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\Block\TypedParse;
@@ -43,6 +44,7 @@ use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\CoreLayout;
 use MarkupCarve\Carve\Html\Profile;
+use MarkupCarve\Carve\Html\RenderLoss;
 use MarkupCarve\Carve\Include\TypedIncludeFallback;
 use MarkupCarve\Carve\Json\ParseOrigin;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -123,8 +125,8 @@ final class ReadonlyHtml
 
     /**
      * The expanded view of a document whose definitions hold note marks and its render, resolved again as the engine
-     * resolves the view it expands (TypedCopyView), or null. The engine reports losses on a copy and refused uses where
-     * its expansion pass leaves them, so a render that reports losses takes the view only when it has none.
+     * resolves the view it expands (TypedCopyView), or null. A loss on a copied node names the definition's node it
+     * stands for, as the engine places it.
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
      * @param \MarkupCarve\Carve\Options $opts
@@ -140,8 +142,9 @@ final class ReadonlyHtml
             return null;
         }
         $reports = $lossless || $opts->strictLosses;
-        $view = (new TypedCopyView())->view($doc, $opts, $reports);
-        if ($view === null) {
+        $copies = new TypedCopyView();
+        $view = $copies->view($doc, $opts, $reports);
+        if ($view === null || $copies->standIns === null) {
             return null;
         }
         try {
@@ -150,8 +153,17 @@ final class ReadonlyHtml
             return null;
         }
         $out = (new TypedHtmlRenderer($opts))->renderLogged($view, false, $reports, snippets: false, resolution: $resolution);
+        if ($out === null) {
+            return null;
+        }
+        $standIns = $copies->standIns;
+        $losses = array_map(static function (RenderLoss $loss) use ($standIns): RenderLoss {
+            $authored = $loss->at === null ? null : $standIns->of($loss->at);
 
-        return $out === null || $reports && $out->losses !== [] ? null : [$view, $out];
+            return $authored instanceof TypedNode ? $loss->locatedAt($authored) : $loss;
+        }, $out->losses);
+
+        return [$view, new TypedRendered($out->html, $losses, $doc)];
     }
 
     /**
@@ -226,7 +238,7 @@ final class ReadonlyHtml
             return $refused ? throw new CarveRenderError() : new RenderResult($out->html, []);
         }
         if ($counted !== []) {
-            [$entries, $capped] = Cap::apply([...$entries, ...$losses->diagnostics($doc, $counted, $source)], $opts, true);
+            [$entries, $capped] = Cap::apply([...$entries, ...$losses->diagnostics($doc, $counted, $source, $out->authored)], $opts, true);
             $suppressed += $capped;
         }
 

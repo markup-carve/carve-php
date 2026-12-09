@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
@@ -90,9 +91,9 @@ final class ReadonlyRenderReachTest extends TestCase
     }
 
     /**
-     * A parsed and a decoded tree take the expanded view too, and so does a render that reports losses when the view
-     * has none; one with a loss or a refused use takes the engine path, which reports them where its expansion pass
-     * leaves them.
+     * A parsed and a decoded tree take the expanded view too, and so does a render that reports losses: a loss on a
+     * copy names the definition's node, as the engine reports it. A refused use takes the engine path, which reports it
+     * where its expansion pass leaves it.
      */
     public function testNoteMarksInCopiesRenderTreesFromReadonlyNodes(): void
     {
@@ -107,8 +108,27 @@ final class ReadonlyRenderReachTest extends TestCase
         $this->assertSame($html, $result?->html);
         $this->assertSame([], $result->diagnostics);
         $this->assertSame($html, (new ReadonlyHtml())->ofSource($source, null, true)?->html);
-        $this->assertNull((new ReadonlyHtml())->result($tree, new Options(profile: RenderProfile::Comment)));
+        $comment = new Options(profile: RenderProfile::Comment);
+        $this->assertEquals(Engine::renderWithDiagnostics($source, $comment), (new ReadonlyHtml())->result($tree, $comment));
         $this->assertNull((new ReadonlyHtml())->ofSource($source . "\n{{ \$u }}\n", null, true));
+    }
+
+    /**
+     * C2-H-132: under a profile that degrades note marks, the loss on each copy names the definition's mark, and a mark
+     * the expansion kept is located in the authored tree.
+     */
+    public function testLossesOnCopiesNameTheAuthoredNodes(): void
+    {
+        $source = "{\$s}: x[^n] y\n\n{{ \$s }} [^m] {{ \$s }}.\n\n[^n]: Note\n";
+        $options = new Options(profile: RenderProfile::Comment);
+        $result = (new ReadonlyHtml())->ofSource($source, $options, true);
+
+        $this->assertNotNull($result);
+        $this->assertEquals(Engine::renderWithDiagnostics($source, $options), $result);
+        $this->assertSame(
+            ['/children/0/children/1', '/children/1/children/2', '/children/0/children/1'],
+            array_map(static fn ($entry): string => $entry->path, array_slice($result->diagnostics, 0, 3)),
+        );
     }
 
     #[DataProvider('sources')]

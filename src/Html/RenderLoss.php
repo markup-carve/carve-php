@@ -35,4 +35,14 @@ final class RenderLoss
         public readonly ?TypedNode $at = null,
     ) {
     }
+
+    /**
+     * The same loss on `$at`.
+     */
+    public function locatedAt(TypedNode $at): self
+    {
+        return $at === $this->at
+            ? $this
+            : new self($this->code, $this->severity, $this->message, $this->file, $this->node, $this->slots, $this->field, $at);
+    }
 }

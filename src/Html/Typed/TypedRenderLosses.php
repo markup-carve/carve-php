@@ -52,10 +52,12 @@ final class TypedRenderLosses
      * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
      * @param list<\MarkupCarve\Carve\Html\RenderLoss> $losses
      * @param string|null $source The source the node offsets point into; null for a tree without one.
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $authored The tree before expansion, when `$doc`
+     *   is an expanded view.
      *
      * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public function diagnostics(Document $doc, array $losses, ?string $source): array
+    public function diagnostics(Document $doc, array $losses, ?string $source, ?Document $authored = null): array
     {
         $targets = [];
         foreach ($losses as $loss) {
@@ -63,7 +65,15 @@ final class TypedRenderLosses
                 $targets[] = $loss->at;
             }
         }
-        $paths = (new TypedNodePaths())->collect($doc, $targets);
+        // A node the expansion kept is located in the authored tree, as the engine locates it; only the nodes it
+        // rebuilt are located in the view.
+        $paths = (new TypedNodePaths())->collect($authored ?? $doc, $targets);
+        if ($authored !== null) {
+            $missing = array_values(array_filter($targets, static fn (Node $node): bool => !isset($paths[$node])));
+            foreach ((new TypedNodePaths())->collect($doc, $missing) as $node => $path) {
+                $paths[$node] = $path;
+            }
+        }
         $out = [];
         foreach ($losses as $loss) {
             $node = $loss->at;

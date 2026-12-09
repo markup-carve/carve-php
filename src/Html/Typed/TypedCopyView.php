@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownCopyRefs;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownTargets;
+use MarkupCarve\Carve\Export\Typed\TypedStandIns;
 use MarkupCarve\Carve\Options;
 
 /**
@@ -29,6 +30,11 @@ use MarkupCarve\Carve\Options;
 final class TypedCopyView
 {
     /**
+     * The authored node each node of the last view stands for, as the engine places a finding on a copy.
+     */
+    public ?TypedStandIns $standIns = null;
+
+    /**
      * The expanded view of `$doc` when a definition holds a note mark, or null for any other document or a view the
      * readonly expansion does not give as the engine does. `$reportsLosses` refuses a view where a use was refused.
      */
@@ -37,6 +43,7 @@ final class TypedCopyView
         if (!$this->holdsNoteMarks($doc)) {
             return null;
         }
+        $this->standIns = null;
         $refs = new TypedMarkdownCopyRefs($doc, $opts);
         $expander = new TypedMarkdownSnippets($doc, $refs);
         $refs->targets = new TypedMarkdownTargets($expander, $doc);
@@ -58,6 +65,8 @@ final class TypedCopyView
                 return null;
             }
         }
+
+        $this->standIns = $expander->standIns();
 
         return $view;
     }
