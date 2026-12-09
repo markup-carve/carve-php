@@ -22,7 +22,7 @@ final class DiffRendererTest extends TestCase
     public static function stagedCases(): array
     {
         $out = [];
-        foreach (['diff-render-6274.json', 'diff-render-7046.json'] as $file) {
+        foreach (['diff-render-6274.json', 'diff-render-7046.json', 'diff-render-7953.json'] as $file) {
             $source = file_get_contents(__DIR__ . '/' . $file);
             self::assertIsString($source);
             foreach (json_decode($source, true, 512, JSON_THROW_ON_ERROR)['cases'] as $case) {
@@ -171,7 +171,10 @@ final class DiffRendererTest extends TestCase
 
         $heading = "# Title Here\n\n";
         $html = Carve::renderDiff(Carve::parse($heading . "See </#Title-Here>.\n"), Carve::parse($heading . "Look at </#Title-Here>.\n"));
-        self::assertStringContainsString('<ins class="carve-diff">Look at</ins> <a href="#Title-Here">Title Here</a>.', $html);
+        self::assertStringContainsString(
+            '<ins class="carve-diff">Look</ins> <ins class="carve-diff">at </ins><a href="#Title-Here">Title Here</a>.',
+            $html,
+        );
     }
 
     /**

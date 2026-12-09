@@ -34,41 +34,24 @@ final readonly class DiffAlignment
     public function align(array $a, array $b): array
     {
         [$x, $y] = $this->ids($a, $b);
-        $oldCount = count($a);
-        $newCount = count($b);
-        $head = 0;
-        while ($head < $oldCount && $head < $newCount && $x[$head] === $y[$head]) {
-            $head++;
-        }
-        $tail = 0;
-        while (
-            $tail < $oldCount - $head && $tail < $newCount - $head
-            && $x[$oldCount - $tail - 1] === $y[$newCount - $tail - 1]
-        ) {
-            $tail++;
-        }
+        $lcs = new LcsAnchors();
+        [$head, $tail] = $lcs->runs($x, $y);
+        $anchors = $lcs->of($x, $y, $head, $tail);
+        $pair = $anchors !== null;
+        // C2-H-220: past the budget the items between the runs are deleted, then inserted, never paired.
+        $anchors ??= $lcs->runAnchors($x, $y, $head, $tail);
         $out = [];
-        for ($i = 0; $i < $head; $i++) {
-            $out[] = new DiffStep(DiffStepKind::Same, $a[$i], $b[$i]);
-        }
-        $left = array_slice($a, $head, $oldCount - $head - $tail);
-        $right = array_slice($b, $head, $newCount - $head - $tail);
         $oi = 0;
         $ni = 0;
-        $anchors = (new LcsAnchors())->of(
-            array_slice($x, $head, $oldCount - $head - $tail),
-            array_slice($y, $head, $newCount - $head - $tail),
-        );
         foreach ($anchors as [$o, $n]) {
-            array_push($out, ...$this->gap(array_slice($left, $oi, $o - $oi), array_slice($right, $ni, $n - $ni)));
-            $out[] = new DiffStep(DiffStepKind::Same, $left[$o], $right[$n]);
+            if ($o > $oi || $n > $ni) {
+                array_push($out, ...$this->gap(array_slice($a, $oi, $o - $oi), array_slice($b, $ni, $n - $ni), $pair));
+            }
+            $out[] = new DiffStep(DiffStepKind::Same, $a[$o], $b[$n]);
             $oi = $o + 1;
             $ni = $n + 1;
         }
-        array_push($out, ...$this->gap(array_slice($left, $oi), array_slice($right, $ni)));
-        for ($i = $tail; $i > 0; $i--) {
-            $out[] = new DiffStep(DiffStepKind::Same, $a[$oldCount - $i], $b[$newCount - $i]);
-        }
+        array_push($out, ...$this->gap(array_slice($a, $oi), array_slice($b, $ni), $pair));
 
         return $out;
     }
@@ -101,16 +84,17 @@ final readonly class DiffAlignment
      *
      * @param list<T> $a
      * @param list<T> $b
+     * @param bool $pair False past the pair budget: every old item is deleted, then every new one inserted.
      *
      * @return list<\MarkupCarve\Carve\Html\Typed\Diff\DiffStep>
      */
-    private function gap(array $a, array $b): array
+    private function gap(array $a, array $b, bool $pair): array
     {
         $out = [];
         $search = 0;
         $n = count($b);
         foreach ($a as $old) {
-            $match = $this->compatibleAt($old, $b, $search);
+            $match = $pair ? $this->compatibleAt($old, $b, $search) : null;
             if ($match === null) {
                 $out[] = new DiffStep(DiffStepKind::Old, $old);
 
