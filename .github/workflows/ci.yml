@@ -129,7 +129,7 @@ jobs:
       - name: Run PHPStan max with a decreasing baseline
         run: vendor/bin/phpstan analyze -c tests/PublicApi/phpstan-max.neon --memory-limit=1G --no-progress
       - name: Analyze the API checks at PHPStan max
-        run: vendor/bin/phpstan analyze -c phpstan.neon --level=max --memory-limit=1G --no-progress scripts/check-type-ratchet.php scripts/api-reference.php tests/PublicApi/TypeRatchet.php tests/PublicApi/TypeRatchetTest.php tests/PublicApi/PublicSignatureSnapshot.php tests/PublicApi/PublicSignatureSnapshotTest.php
+        run: vendor/bin/phpstan analyze -c phpstan.neon --level=max --memory-limit=1G --no-progress scripts/check-type-ratchet.php scripts/api-reference.php tests/PublicApi/TypeRatchet.php tests/PublicApi/KindCompareCounter.php tests/PublicApi/TypeRatchetTest.php tests/PublicApi/PublicSignatureSnapshot.php tests/PublicApi/PublicSignatureSnapshotTest.php
       - name: Check coding standards
         run: composer cs-check
       - name: Complexity cap without suppressions

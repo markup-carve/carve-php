@@ -20,6 +20,7 @@ use PhpParser\Node\Stmt\ClassConst;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Property;
+use PhpParser\Node\Stmt\Static_ as StaticVariables;
 use PhpParser\Node\UnionType;
 use PhpParser\NodeFinder;
 use PhpParser\NodeTraverser;
@@ -35,9 +36,19 @@ use SplFileInfo;
 final class TypeRatchet
 {
     /**
-     * @var list<string>
+     * @var array<string, list<string>>
      */
-    private const METRICS = ['mixed', 'undocumented_array', 'static_methods'];
+    private const METRICS = [
+        'source' => [
+            'mixed', 'undocumented_array', 'static_methods', 'static_properties', 'kind_compares', 'files_over_800_lines',
+        ],
+        'public' => ['mixed', 'undocumented_array', 'static_methods', 'static_properties'],
+    ];
+
+    /**
+     * @var int
+     */
+    private const MAX_FILE_LINES = 800;
 
     /**
      * @var array<string, array<string, int>>
@@ -65,8 +76,8 @@ final class TypeRatchet
 
     public function __construct()
     {
-        foreach (['source', 'public'] as $scope) {
-            $this->counts[$scope] = array_fill_keys(self::METRICS, 0);
+        foreach (self::METRICS as $scope => $metrics) {
+            $this->counts[$scope] = array_fill_keys($metrics, 0);
         }
     }
 
@@ -84,6 +95,7 @@ final class TypeRatchet
         }
         $parser = (new ParserFactory())->createForNewestSupportedVersion();
         $finder = new NodeFinder();
+        $kinds = new KindCompareCounter();
         $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory));
         foreach ($files as $file) {
             if (!$file instanceof SplFileInfo || !$file->isFile() || $file->getExtension() !== 'php') {
@@ -91,12 +103,20 @@ final class TypeRatchet
             }
             $source = (string)file_get_contents($file->getPathname());
             $this->countMixedTokens($source);
+            $lines = substr_count($source, "\n") + ($source !== '' && !str_ends_with($source, "\n") ? 1 : 0);
+            if ($lines > self::MAX_FILE_LINES) {
+                $this->counts['source']['files_over_800_lines']++;
+            }
             $nodes = $parser->parse($source);
             if ($nodes === null) {
                 throw new RuntimeException('Could not parse ' . $file->getPathname());
             }
             $nodes = (new NodeTraverser(new NameResolver()))->traverse($nodes);
             $this->countDeclarations($finder, $nodes);
+            $this->counts['source']['kind_compares'] += $kinds->count($finder, $nodes);
+            foreach ($finder->findInstanceOf($nodes, StaticVariables::class) as $static) {
+                $this->counts['source']['static_properties'] += count($static->vars);
+            }
         }
 
         return $this->counts;
@@ -190,6 +210,12 @@ final class TypeRatchet
 
     private function countProperty(Property $property, bool $public): void
     {
+        if ($property->isStatic()) {
+            $this->counts['source']['static_properties'] += count($property->props);
+            if ($public) {
+                $this->counts['public']['static_properties'] += count($property->props);
+            }
+        }
         $doc = $property->getDocComment()?->getText();
         $undocumented = $this->hasArray($property->type) && !$this->documented($doc, 'var');
         if ($undocumented) {
@@ -432,23 +458,28 @@ final class TypeRatchet
     }
 
     /**
+     * A partial read accepts a baseline that predates a metric, as the base branch's baseline does once.
+     *
      * @throws \RuntimeException
      *
      * @return array<string, array<string, int>>
      */
-    public function decodeCounts(string $json): array
+    public function decodeCounts(string $json, bool $partial = false): array
     {
         $decoded = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
         if (!is_array($decoded)) {
             throw new RuntimeException('Invalid type ratchet baseline');
         }
         $counts = [];
-        foreach (['source', 'public'] as $scope) {
+        foreach (self::METRICS as $scope => $metrics) {
             if (!isset($decoded[$scope]) || !is_array($decoded[$scope])) {
                 throw new RuntimeException("Missing $scope type ratchet counts");
             }
-            foreach (self::METRICS as $metric) {
+            foreach ($metrics as $metric) {
                 $count = $decoded[$scope][$metric] ?? null;
+                if ($partial && $count === null) {
+                    continue;
+                }
                 if (!is_int($count) || $count < 0) {
                     throw new RuntimeException("Invalid $scope.$metric type ratchet count");
                 }

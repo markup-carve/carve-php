@@ -7244,7 +7244,9 @@
         ],
         "parent": null,
         "interfaces": [],
-        "traits": [],
+        "traits": [
+            "MarkupCarve\\Carve\\Extension\\SvgSanitizerScan"
+        ],
         "backing": null,
         "constants": [],
         "methods": [
@@ -9490,7 +9492,9 @@
         ],
         "parent": null,
         "interfaces": [],
-        "traits": [],
+        "traits": [
+            "MarkupCarve\\Carve\\ProseMirror\\ProseMirrorRendererNodes"
+        ],
         "backing": null,
         "constants": [],
         "methods": [
@@ -9509,7 +9513,10 @@
         ],
         "parent": null,
         "interfaces": [],
-        "traits": [],
+        "traits": [
+            "MarkupCarve\\Carve\\ProseMirror\\ProseMirrorToCarveBlocks",
+            "MarkupCarve\\Carve\\ProseMirror\\ProseMirrorToCarveTablesAndMarks"
+        ],
         "backing": null,
         "constants": [],
         "methods": [
