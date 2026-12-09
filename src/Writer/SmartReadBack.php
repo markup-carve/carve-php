@@ -4,15 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Block\BlockParser;
-use MarkupCarve\Carve\Block\TreeSink;
+use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Inline\Chars;
-use MarkupCarve\Carve\Inline\InlineContext;
-use MarkupCarve\Carve\Inline\InlineRunner;
-use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\NulReplacer;
+use MarkupCarve\Carve\Options;
 
 /**
  * C2-W-078: a smart punctuation node with a run character beside it is written as its source only where the leaf reads
@@ -20,6 +18,8 @@ use MarkupCarve\Carve\NulReplacer;
  * compares them (`compareList` in write-check.ts), so each difference is reported at the same path.
  *
  * @internal
+ *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  */
 final class SmartReadBack
 {
@@ -77,45 +77,35 @@ final class SmartReadBack
     private function check(array $children, string $source, string $path, string $type, State $w): void
     {
         $w->chargeRepair($path, 'smart-run', $source);
-        $parsed = $this->leaf($this->parse($source, $this->context($children, new InlineContext())), $type);
-        if ($parsed === null) {
+        $linkKeys = [];
+        $abbreviations = [];
+        $this->definitionsOf($children, $linkKeys, $abbreviations);
+        $scope = new ReadbackScope($linkKeys, $abbreviations, true);
+        $document = (new TypedParse(Options::from([], ['parse', 'resolve'])))->parse($source, false, scope: $scope)->tree;
+        $read = $this->leaf($document, $type);
+        if ($read === null) {
             return;
         }
         $list = $type === 'title' ? $path . '/title' : $path . '/children';
-        $this->compareList(array_values($children), $parsed->children ?? [], $list, $path, $parsed->type, $w);
+        $owner = match ($type) {
+            'caption' => 'paragraph',
+            'cell' => 'cell_paragraph',
+            default => $type,
+        };
+        $this->compareList(array_values($children), $read, $list, $path, $owner, $w);
     }
 
     /**
-     * The block and inline stages of `Engine::parse`: the later stages do not touch smart punctuation.
-     *
-     * @param string $source
-     * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
-     *
-     * @return \MarkupCarve\Carve\Node
-     */
-    private function parse(string $source, InlineContext $ctx): Node
-    {
-        $sink = new TreeSink($source);
-        (new BlockParser($sink))->parse($source, true);
-        $doc = $sink->root;
-        assert($doc !== null);
-        InlineRunner::run($doc, $source, $ctx);
-        if (str_contains($source, "\0") || !mb_check_encoding($source, 'UTF-8')) {
-            NulReplacer::apply($doc);
-        }
-
-        return $doc;
-    }
-
-    /**
-     * The definitions elsewhere in the document that the nodes of the leaf use, so they read back as those nodes.
+     * The definitions elsewhere in the document that the nodes of the leaf use, so they read back as those nodes. The
+     * scanner reads link keys and abbreviations only.
      *
      * @param array<mixed> $nodes
-     * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
+     * @param array<string, true> $linkKeys
+     * @param array<string, string> $abbreviations
      *
-     * @return \MarkupCarve\Carve\Inline\InlineContext
+     * @return void
      */
-    private function context(array $nodes, InlineContext $ctx): InlineContext
+    private function definitionsOf(array $nodes, array &$linkKeys, array &$abbreviations): void
     {
         foreach ($nodes as $node) {
             if (!$node instanceof AstNode && !is_array($node)) {
@@ -126,94 +116,107 @@ final class SmartReadBack
                 $folded = Chars::fold($key);
                 $type = $this->read->kind($node);
                 if ($type === NodeType::Abbreviation) {
-                    $ctx->abbreviations[$folded] ??= $this->read->str($node, 'expansion');
-                } elseif ($type === NodeType::FootnoteRef) {
-                    $ctx->footnoteKeys[$folded] = true;
+                    $abbreviations[$folded] ??= $this->read->str($node, 'expansion');
                 } elseif ($type === NodeType::Link || $type === NodeType::Image) {
-                    $ctx->linkKeys[$folded] = true;
+                    $linkKeys[$folded] = true;
                 }
             }
-            $this->context($this->read->childList($node), $ctx);
+            $this->definitionsOf($this->read->childList($node), $linkKeys, $abbreviations);
+        }
+    }
+
+    /**
+     * The children of the leaf of the read-back document, where it is the only one in the host the writer read it in.
+     *
+     * @return array<\MarkupCarve\Carve\Ast\Node>|null
+     */
+    private function leaf(Document $document, string $host): ?array
+    {
+        $block = $this->only($document, NodeType::Document);
+        [$leaf, $type] = match ($host) {
+            'definition_term' => [$this->path($block, [NodeType::DefinitionList]), NodeType::DefinitionTerm],
+            'caption' => [$this->only($this->captionOf($block), NodeType::Caption), NodeType::Paragraph],
+            'line' => [$this->path($block, [NodeType::LineBlock]), NodeType::Line],
+            'cell' => [
+                $this->path($block, [NodeType::Table, NodeType::TableBody, NodeType::TableRow, NodeType::TableCell]),
+                NodeType::CellParagraph,
+            ],
+            'title' => [null, null],
+            default => [$block, NodeType::tryFrom($host)],
+        };
+        if ($host === 'title') {
+            return $block === null ? null : $this->nodesOnly($this->read->nodes($block, 'title'));
+        }
+        if (!$leaf instanceof AstNode || $type === null || $this->read->kind($leaf) !== $type) {
+            return null;
         }
 
-        return $ctx;
-    }
-
-    /**
-     * The leaf of the read-back document, where it is the only one in the host the writer read it in.
-     *
-     * @param \MarkupCarve\Carve\Node $document
-     * @param string $host
-     *
-     * @return \MarkupCarve\Carve\Node|null
-     */
-    private function leaf(Node $document, string $host): ?Node
-    {
-        $block = $this->only($document, 'document');
-        $caption = $block?->f['caption'] ?? null;
-        $title = $block?->f['title'] ?? null;
-        $title = is_array($title) ? new Node('title', array_values(array_filter($title, $this->isNode(...)))) : null;
-        [$leaf, $type] = match ($host) {
-            'definition_term' => [$this->path($block, ['definition_list']), $host],
-            'caption' => [$caption instanceof Node ? $this->only($caption, 'caption') : null, 'paragraph'],
-            'line' => [$this->path($block, ['line_block']), $host],
-            'cell' => [$this->path($block, ['table', 'table_body', 'table_row', 'table_cell']), 'cell_paragraph'],
-            'title' => [$title, $host],
-            default => [$block, $host],
-        };
-
-        return $leaf !== null && $leaf->type === $type ? $leaf : null;
-    }
-
-    /**
-     * @phpstan-assert-if-true \MarkupCarve\Carve\Node $node
-     *
-     * @param mixed $node
-     *
-     * @return bool
-     */
-    private function isNode(mixed $node): bool
-    {
-        return $node instanceof Node;
+        return $this->nodesOnly($this->read->childList($leaf));
     }
 
     /**
      * The node below `node` through only children of the types `types`.
      *
-     * @param \MarkupCarve\Carve\Node|null $node
-     * @param array<string> $types
-     *
-     * @return \MarkupCarve\Carve\Node|null
+     * @param \MarkupCarve\Carve\Ast\Node|null $node
+     * @param array<\MarkupCarve\Carve\Ast\NodeType> $types
      */
-    private function path(?Node $node, array $types): ?Node
+    private function path(?AstNode $node, array $types): ?AstNode
     {
         foreach ($types as $type) {
-            $node = $node === null ? null : $this->only($node, $type);
+            $node = $this->only($node, $type);
         }
 
         return $node;
     }
 
+    private function captionOf(?AstNode $block): ?AstNode
+    {
+        $caption = $block === null ? null : $this->read->node($block, 'caption');
+
+        return $caption instanceof AstNode ? $caption : null;
+    }
+
+    /**
+     * @param array<int, array<DecodedValue>|\MarkupCarve\Carve\Ast\Node>|null $list
+     *
+     * @return array<\MarkupCarve\Carve\Ast\Node>|null
+     */
+    private function nodesOnly(?array $list): ?array
+    {
+        if ($list === null) {
+            return null;
+        }
+        $nodes = [];
+        foreach ($list as $node) {
+            if ($node instanceof AstNode) {
+                $nodes[] = $node;
+            }
+        }
+
+        return $nodes;
+    }
+
     /**
      * The only child of `node`, where it has the type `type`.
      *
-     * @param \MarkupCarve\Carve\Node $node
-     * @param string $type
-     *
-     * @return \MarkupCarve\Carve\Node|null
+     * @param \MarkupCarve\Carve\Ast\Node|null $node
+     * @param \MarkupCarve\Carve\Ast\NodeType $type
      */
-    private function only(Node $node, string $type): ?Node
+    private function only(?AstNode $node, NodeType $type): ?AstNode
     {
-        $children = $node->children ?? [];
+        if (!$node instanceof AstNode || $this->read->kind($node) !== $type) {
+            return null;
+        }
+        $children = $this->read->childList($node);
 
-        return $node->type === $type && count($children) === 1 ? $children[0] : null;
+        return count($children) === 1 && $children[0] instanceof AstNode ? $children[0] : null;
     }
 
     /**
      * Returns false where the lists cannot be compared further.
      *
      * @param array<mixed> $expected
-     * @param array<\MarkupCarve\Carve\Node> $read
+     * @param array<\MarkupCarve\Carve\Ast\Node> $read
      * @param string $path The path of the list `expected`.
      * @param string $ownerPath
      * @param string $ownerType
@@ -238,7 +241,7 @@ final class SmartReadBack
                     if ($this->cutByOtherNode($e, $read, $j, $offset)) {
                         return false;
                     }
-                    if ($a === null || $a->type === 'text' || $a->type === 'smart_punctuation') {
+                    if ($a === null || $a->type() === NodeType::Text || $a->type() === NodeType::SmartPunctuation) {
                         $w->lose($path . '/' . $i, 'text', 'value');
                     }
 
@@ -267,19 +270,19 @@ final class SmartReadBack
      *
      * @param array<mixed> $e
      * @param \MarkupCarve\Carve\Ast\NodeType|null $type
-     * @param \MarkupCarve\Carve\Node|null $a
+     * @param \MarkupCarve\Carve\Ast\Node|null $a
      * @param string $at The path of `e`.
      * @param \MarkupCarve\Carve\Writer\State $w
      *
      * @return bool
      */
-    private function compareNode(AstNode|array $e, ?NodeType $type, ?Node $a, string $at, State $w): bool
+    private function compareNode(AstNode|array $e, ?NodeType $type, ?AstNode $a, string $at, State $w): bool
     {
         // C2-A-068: a bare line break reads as a hard break only inside its hard-break container.
-        if ($a !== null && $type === NodeType::HardBreak && $a->type === 'soft_break') {
+        if ($a !== null && $type === NodeType::HardBreak && $a->type() === NodeType::SoftBreak) {
             return true;
         }
-        if ($a === null || $type === null || $a->type !== $type->value) {
+        if ($a === null || $type === null || $a->type() !== $type) {
             // The leaf is read without the definitions of its document, so only a run can be judged here.
             if ($type === NodeType::SmartPunctuation) {
                 $w->lose($at, $type->value, null);
@@ -287,24 +290,25 @@ final class SmartReadBack
 
             return false;
         }
-        $field = $type === NodeType::SmartPunctuation ? $this->differingField($e, $a->f) : null;
+        $field = $type === NodeType::SmartPunctuation ? $this->differingField($e, $a) : null;
         if ($field !== null) {
             $w->lose($at, $type->value, $field);
         }
         // The children of an inline extension come from its registry, which the read-back does not apply.
         $children = $this->read->children($e);
-        if ($children === null || $a->children === null || $type === NodeType::InlineExtension) {
+        $readChildren = $this->nodesOnly($this->read->children($a));
+        if ($children === null || $readChildren === null || $type === NodeType::InlineExtension) {
             return true;
         }
 
-        return $this->compareList(array_values($children), $a->children, $at . '/children', $at, $type->value, $w);
+        return $this->compareList(array_values($children), $readChildren, $at . '/children', $at, $type->value, $w);
     }
 
     /**
      * Text reads back as the next characters of the read text, which may hold several text nodes of the tree.
      *
      * @param array<mixed> $e
-     * @param array<\MarkupCarve\Carve\Node> $read
+     * @param array<\MarkupCarve\Carve\Ast\Node> $read
      * @param int $j The read node, moved past the text when it is used up.
      * @param int $offset The bytes of that node already matched.
      *
@@ -317,7 +321,7 @@ final class SmartReadBack
             return true;
         }
         $a = $read[$j] ?? null;
-        $readValue = $a !== null && $a->type === 'text' && is_string($a->f['value'] ?? null) ? $a->f['value'] : null;
+        $readValue = $a instanceof Text ? $a->value : null;
         $length = strlen($value);
         if ($readValue === null || strlen($readValue) - $offset < $length || substr_compare($readValue, $value, $offset, $length) !== 0) {
             return false;
@@ -336,7 +340,7 @@ final class SmartReadBack
      * smart punctuation follows it.
      *
      * @param array<mixed> $e
-     * @param array<\MarkupCarve\Carve\Node> $read
+     * @param array<\MarkupCarve\Carve\Ast\Node> $read
      * @param int $j
      * @param int $offset
      *
@@ -347,8 +351,8 @@ final class SmartReadBack
         $a = $read[$j] ?? null;
         $after = $read[$j + 1] ?? null;
         $value = $this->read->value($e);
-        $readValue = $a !== null && $a->type === 'text' && is_string($a->f['value'] ?? null) ? $a->f['value'] : null;
-        if ($readValue === null || $after === null || $after->type === 'text' || $after->type === 'smart_punctuation') {
+        $readValue = $a instanceof Text ? $a->value : null;
+        if ($readValue === null || $after === null || $after->type() === NodeType::Text || $after->type() === NodeType::SmartPunctuation) {
             return false;
         }
         $rest = substr($readValue, $offset);
@@ -360,15 +364,17 @@ final class SmartReadBack
      * The first field, in the order of the node, in which the two differ. Positions are no content (C2-A-188).
      *
      * @param array<mixed> $e
-     * @param array<string, mixed> $a
+     * @param \MarkupCarve\Carve\Ast\Node $read
      *
      * @return string|null
      */
-    private function differingField(AstNode|array $e, array $a): ?string
+    private function differingField(AstNode|array $e, AstNode $read): ?string
     {
+        $input = new ReadonlyInput(kinds: true, positions: false, nodeIds: false);
         if ($e instanceof AstNode) {
-            $e = (new ReadonlyInput(kinds: true, positions: false, nodeIds: false))->fields($e);
+            $e = $input->fields($e);
         }
+        $a = $input->fields($read);
         foreach ($e as $name => $value) {
             if ($name !== 'type' && $name !== 'pos' && (!array_key_exists($name, $a) || $a[$name] !== $value)) {
                 return (string)$name;
@@ -376,7 +382,7 @@ final class SmartReadBack
         }
         foreach (array_keys($a) as $name) {
             if ($name !== 'pos' && !array_key_exists($name, $e)) {
-                return $name;
+                return (string)$name;
             }
         }
 

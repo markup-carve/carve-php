@@ -85,7 +85,7 @@ final class FirstLine
         }
         $lead = $head ?? '';
         $containers = $lead === '' ? [] : Blocks::containers($lead . 'x', $context);
-        if (Blocks::firstBlockIsParagraph(Blocks::blocksOf($lead . $line . "\n"), $containers)) {
+        if (Blocks::blocksOf($lead . $line . "\n")->firstIsParagraph($containers)) {
             return $text;
         }
         // C2-B-236: a node that goes on past the first line leaves no children to test it with, and a backslash on the

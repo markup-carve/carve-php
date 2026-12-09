@@ -9,12 +9,11 @@ use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Block\BlockParser;
+use MarkupCarve\Carve\Block\BlockOutline;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
-use MarkupCarve\Carve\Block\TreeSink;
+use MarkupCarve\Carve\Block\OutlineSink;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Node;
 
 /**
  * @internal
@@ -381,7 +380,7 @@ trait BlocksRules3
         bool &$isParagraph = false,
     ): bool {
         if ($allowUnresolvedReference) {
-            $isParagraph = self::firstBlockIsParagraph(self::blocksOf($line . "\n"), $containers);
+            $isParagraph = self::blocksOf($line . "\n")->firstIsParagraph($containers);
 
             return $isParagraph;
         }
@@ -417,35 +416,12 @@ trait BlocksRules3
     }
 
     /**
-     * The block tree of a source without its inline pass: no later stage changes a block's kind, and the inline nodes
-     * of a long paragraph cost far more than its blocks (carve-php#5664).
+     * The block outline of a source without its inline pass: no later stage changes a block's kind, and the inline
+     * nodes of a long paragraph cost far more than its blocks (carve-php#5664).
      */
-    public static function blocksOf(string $source): Node
+    public static function blocksOf(string $source): BlockOutline
     {
-        $sink = new TreeSink($source);
-        (new BlockParser($sink))->parse($source);
-        assert($sink->root !== null);
-
-        return $sink->root;
-    }
-
-    /**
-     * Whether the first block of a parsed line is a paragraph inside the given containers, outermost first.
-     *
-     * @param \MarkupCarve\Carve\Node $root
-     * @param array<string> $containers
-     */
-    public static function firstBlockIsParagraph(Node $root, array $containers): bool
-    {
-        $node = $root->children[0] ?? null;
-        foreach ($containers as $type) {
-            if ($node === null || $node->type !== $type) {
-                return false;
-            }
-            $node = $node->children[0] ?? null;
-        }
-
-        return $node !== null && $node->type === 'paragraph';
+        return OutlineSink::read($source)[0];
     }
 
     /**

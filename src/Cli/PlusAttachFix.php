@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
-use MarkupCarve\Carve\Block\BlockParser;
+use MarkupCarve\Carve\Block\OutlineSink;
 use MarkupCarve\Carve\Block\PlusEvent;
-use MarkupCarve\Carve\Block\TreeSink;
 
 /**
  * The `plus-attach` fix (C2-W-162): the range from the plus line, or its marker line, through the last region line,
@@ -31,10 +30,8 @@ final class PlusAttachFix
      */
     public function edits(string $source): array
     {
-        $parser = new BlockParser(new TreeSink($source));
-        $parser->parse($source);
         $edits = [];
-        foreach ($parser->plusEvents as $event) {
+        foreach (OutlineSink::read($source)[1] as $event) {
             if ($event->refused === null && $event->lines !== []) {
                 $edits[$event->ls] = $this->edit($source, $event);
             }
