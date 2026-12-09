@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\CarveInputError;
@@ -188,8 +189,10 @@ final class ReadonlyTransforms
     private function ofTree(Document $doc, array $all, ?TypedOptions $options, ?PhpRender $host): ?RenderResult
     {
         $view = $this->unchanged($doc);
-        // A tree the render resolves again, or a parse whose view expands snippet uses, gets the render view.
-        if ($view === null) {
+        // A tree the render resolves again gets the render view; the engine's view places no snippet copy at its use,
+        // and resolves the slot copies of a decoded tree's extension nodes, which the readonly view leaves as they are.
+        $decodedExtensions = TypedSources::origin($doc) === null && $this->opts->extensions !== [];
+        if ($view === null && !$decodedExtensions && !$this->holdsUses($doc)) {
             $json = (new ReadonlyRenderView())->of($doc, $options, $host);
             $view = $json === null ? null : (new RenderView($json))->tree();
         }
@@ -388,6 +391,21 @@ final class ReadonlyTransforms
         }
 
         return $doc;
+    }
+
+    private function holdsUses(Document $doc): bool
+    {
+        $snippets = TypedSources::origin($doc)?->snippets;
+        if ($snippets !== null) {
+            return $snippets;
+        }
+        foreach ((new NodeWalker($doc))->walk() as $node) {
+            if ($node instanceof SnippetUse) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
