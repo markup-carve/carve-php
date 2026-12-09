@@ -20,11 +20,11 @@ final readonly class LcsAnchors
     private const DENSE_CELLS = 500_000;
 
     /**
-     * Two direction bits per cell, so one 64-bit word holds this many cells of a row.
+     * Two direction bits per cell, so one 32-bit word holds this many cells of a row, on any PHP integer width.
      *
      * @var int
      */
-    private const WORD_CELLS = 32;
+    private const WORD_CELLS = 16;
 
     /**
      * @param list<int> $a Item ids; equal items share an id.
@@ -110,7 +110,7 @@ final readonly class LcsAnchors
      * @param list<int> $a
      * @param list<int> $b
      *
-     * @return string One row of 64-bit little-endian words per old item, the last old item first.
+     * @return string One row of 32-bit little-endian words per old item, the last old item first.
      */
     private function packedDirections(array $a, array $b): string
     {
@@ -122,7 +122,7 @@ final readonly class LcsAnchors
         for ($i = count($a) - 1; $i >= 0; $i--) {
             $item = $a[$i];
             $word = 0;
-            $shift = (($width - 1) & 31) << 1;
+            $shift = (($width - 1) & 15) << 1;
             $canMatch = false;
             $value = 0;
             for ($j = $width - 1; $j >= 0; $j--) {
@@ -139,14 +139,14 @@ final readonly class LcsAnchors
                 }
                 $current[$j] = $value;
                 if ($shift === 0) {
-                    $row[$j >> 5] = $word;
+                    $row[$j >> 4] = $word;
                     $word = 0;
-                    $shift = 62;
+                    $shift = 30;
                 } else {
                     $shift -= 2;
                 }
             }
-            $directions .= pack('P*', ...$row);
+            $directions .= pack('V*', ...$row);
             [$following, $current] = [$current, $following];
         }
 
@@ -158,14 +158,14 @@ final readonly class LcsAnchors
      */
     private function readPackedAnchors(string $directions, int $oldLength, int $width): array
     {
-        $rowBytes = intdiv($width + self::WORD_CELLS - 1, self::WORD_CELLS) * 8;
+        $rowBytes = intdiv($width + self::WORD_CELLS - 1, self::WORD_CELLS) * 4;
         $result = [];
         $i = 0;
         $j = 0;
         while ($i < $oldLength && $j < $width) {
-            $at = ($oldLength - 1 - $i) * $rowBytes + ($j >> 5) * 8;
-            $word = unpack('P', $directions, $at)[1] ?? 0;
-            $direction = ($word >> (($j & 31) << 1)) & 3;
+            $at = ($oldLength - 1 - $i) * $rowBytes + ($j >> 4) * 4;
+            $word = unpack('V', $directions, $at)[1] ?? 0;
+            $direction = ($word >> (($j & 15) << 1)) & 3;
             if ($direction === 2) {
                 $result[] = [$i++, $j++];
             } elseif ($direction === 1) {
