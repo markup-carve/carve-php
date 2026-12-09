@@ -246,11 +246,7 @@ final class TypedNotes
     private function titles(array $nodes): void
     {
         foreach ($nodes as $node) {
-            try {
-                [$attrs, $children] = $this->childrenOf($node);
-            } catch (UnsupportedNode $refused) {
-                [$attrs, $children] = $this->snippetNode($node, $refused);
-            }
+            [$attrs, $children] = $this->kidsOf($node);
             if ($node instanceof Admonition && $node->title !== null && !$this->namedByAuthor($attrs)) {
                 $base = 'adm-' . ++$this->admonitions;
                 $id = $base;
@@ -275,11 +271,7 @@ final class TypedNotes
     private function scan(array $nodes, bool $top = false): void
     {
         foreach ($nodes as $node) {
-            try {
-                [$attrs, $children] = $this->childrenOf($node);
-            } catch (UnsupportedNode $refused) {
-                [$attrs, $children] = $this->snippetNode($node, $refused);
-            }
+            [$attrs, $children] = $this->kidsOf($node);
             $id = match (true) {
                 $node instanceof Heading
                     => $attrs->id ?? ($this->headingIds === null ? $node->generatedId : $this->headingIds->generated($node)),
@@ -327,11 +319,7 @@ final class TypedNotes
                     continue;
                 }
             }
-            try {
-                $this->assign($this->childrenOf($node)[1]);
-            } catch (UnsupportedNode $refused) {
-                $this->snippetNode($node, $refused);
-            }
+            $this->assign($this->kidsOf($node)[1]);
         }
     }
 
@@ -388,7 +376,7 @@ final class TypedNotes
             if ($node instanceof SnippetUse) {
                 return true;
             }
-            if (!$node instanceof SnippetDefinition && $this->holdsUse($this->childrenOf($node)[1])) {
+            if (!$node instanceof SnippetDefinition && $this->holdsUse($this->kidsOf($node)[1])) {
                 return true;
             }
         }
@@ -397,15 +385,22 @@ final class TypedNotes
     }
 
     /**
-     * A node TypedChildren::childrenOf() refuses: a snippet use or definition has no attributes or children here.
-     * C2-N-092: a copy carries no authored id, and TypedSnippets refuses a definition whose content numbers notes.
+     * The attributes and children of a node as the engine's walk reads them. A snippet use or definition has none here
+     * (C2-N-092: a copy carries no authored id, and TypedSnippets refuses a definition whose content numbers notes); an
+     * extension node no extension claims gives its Walk::kids().
      *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode Any other node.
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode Any other kind childrenOf() refuses.
      *
-     * @return array{0: null, 1: array{}}
+     * @return array{0: \MarkupCarve\Carve\Ast\Value\Attributes|null, 1: array<object>}
      */
-    private function snippetNode(object $node, UnsupportedNode $refused): array
+    private function kidsOf(object $node): array
     {
-        return $node instanceof SnippetUse || $node instanceof SnippetDefinition ? [null, []] : throw $refused;
+        try {
+            return $this->childrenOf($node);
+        } catch (UnsupportedNode $refused) {
+            return $node instanceof SnippetUse || $node instanceof SnippetDefinition
+                ? [null, []]
+                : $this->unclaimedChildren($node, $refused);
+        }
     }
 }

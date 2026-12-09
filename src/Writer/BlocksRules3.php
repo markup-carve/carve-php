@@ -614,7 +614,7 @@ trait BlocksRules3
         $read = $this->w->read;
         $texts = [];
         foreach ($inlines as $at => $inline) {
-            $type = is_array($inline) ? $read->kind($inline) : null;
+            $type = $inline instanceof AstNode || is_array($inline) ? $read->kind($inline) : null;
             if ($type === NodeType::CaptionNumber) {
                 break;
             }
