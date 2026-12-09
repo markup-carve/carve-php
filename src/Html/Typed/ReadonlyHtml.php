@@ -150,7 +150,9 @@ final class ReadonlyHtml
             return $this->unparsed($input, $opts, $diagnostics, $entries, $suppressed, $transformsRun);
         }
         if (!$this->resolvedAlike($opts, $origin, $input)) {
-            return null;
+            // A parse the options resolve otherwise is resolved again, as a tree without a parse is (C2-A-188).
+            return $origin->headingIds === null ? null
+                : $this->unparsed($input, $opts, $diagnostics, $entries, $suppressed, $transformsRun, $origin->source);
         }
         $renderer = new TypedHtmlRenderer($opts, $transformsRun);
         $out = $renderer->renderLogged($input, $origin->includes, $diagnostics, snippets: $origin->snippets);
@@ -218,6 +220,7 @@ final class ReadonlyHtml
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      * @param int $suppressed
      * @param bool $transformsRun
+     * @param string|null $source The source of a parse resolved again, for the ranges of its losses.
      */
     private function unparsed(
         Document $input,
@@ -226,6 +229,7 @@ final class ReadonlyHtml
         array $entries,
         int $suppressed,
         bool $transformsRun,
+        ?string $source = null,
     ): ?RenderResult {
         $renderer = new TypedHtmlRenderer($opts, $transformsRun);
         if (!$renderer->supports()) {
@@ -244,7 +248,7 @@ final class ReadonlyHtml
             [$input, $out] = $this->fromCopies($input, $opts, true, $diagnostics, $transformsRun) ?? [$input, null];
         }
 
-        return $out === null ? null : $this->withLosses($input, $out, $opts, null, $diagnostics, $entries, $suppressed);
+        return $out === null ? null : $this->withLosses($input, $out, $opts, $source, $diagnostics, $entries, $suppressed);
     }
 
     private function resolvesPerFile(Document $doc): bool
