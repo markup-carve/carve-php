@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use Closure;
 use Djot\Node\Block\ListBlock;
 use Djot\Parser\Block\FencedBlockParser;
 
@@ -52,9 +53,20 @@ final class DjotSublistLines
     private int $joinShift = 0;
 
     /**
-     * Whether a code fence or thematic break at or left of the sublist column has closed the sublist.
+     * Whether a block start at or left of the open item's column has closed the sublist.
      */
     private bool $closed = false;
+
+    /**
+     * The column a line must pass to stay in the open list: the sublist column, or the original indent of a moved item
+     * that opened a list of its own.
+     */
+    private int $edge = 0;
+
+    /**
+     * Whether the open item of the sublist has a paragraph a lazy line continues.
+     */
+    private bool $lazy = false;
 
     /**
      * @var array{fence: string, char: string, length: int, info: string, indent: string}|null The fence open since.
@@ -66,7 +78,12 @@ final class DjotSublistLines
      */
     private bool $noParagraph = false;
 
-    public function __construct(private DjotListParser $lists, private FencedBlockParser $fences)
+    /**
+     * @param \MarkupCarve\Carve\Import\Hub\DjotListParser $lists
+     * @param \Djot\Parser\Block\FencedBlockParser $fences
+     * @param \Closure(string): bool $opensBlock Whether a line is a block start rather than lazy paragraph text.
+     */
+    public function __construct(private DjotListParser $lists, private FencedBlockParser $fences, private Closure $opensBlock)
     {
     }
 
@@ -101,6 +118,8 @@ final class DjotSublistLines
             return false;
         }
         $this->sublist = $inner;
+        $this->lazy = $inner['content'] !== '';
+        $this->edge = $indent + ($item['type'] === ListBlock::TYPE_ORDERED ? strlen(ltrim($line, " \t")) - strlen($content) : 2);
         $this->column = $indent + ($item['type'] === ListBlock::TYPE_ORDERED ? strlen(ltrim($line, " \t")) - strlen($content) : 2);
 
         return true;
@@ -152,12 +171,17 @@ final class DjotSublistLines
         }
         $break = preg_match('/\A(?:[-*][ \t]*){3,}\z/', rtrim($text, " \t")) === 1;
         $fence = $this->fences->parseCodeFenceOpener($text);
-        if (!$this->closed && ($indent > $this->column || ($fence === null && !$break))) {
+        if (!$this->closed) {
+            $marker = $this->lists->parseListItemMarker($text);
+            $this->closed = $indent <= $this->edge && $marker === null
+                && (!$this->lazy || $break || ($this->opensBlock)($text));
+            $this->lazy = $marker === null || $marker['content'] !== '';
+        } elseif (!$this->noParagraph) {
+            // After the sublist, a fence or break opens a block only where no paragraph is open.
             return;
         }
-        $this->closed = true;
-        $this->closingFence = $fence;
-        $this->noParagraph = $break;
+        $this->closingFence = $this->closed ? $fence : null;
+        $this->noParagraph = $this->closed && $break;
     }
 
     /**
@@ -169,6 +193,8 @@ final class DjotSublistLines
      */
     public function collectBlank(array $lines, int $at, array &$rewrites): void
     {
+        $this->noParagraph = $this->noParagraph || ($this->closed && $this->closingFence === null);
+        $this->lazy = false;
         if ($this->fence !== null) {
             $rewrites[$at] = str_repeat(' ', $this->shift) . $lines[$at];
         }
@@ -189,7 +215,9 @@ final class DjotSublistLines
                 $this->fence = null;
             }
 
-            return str_repeat(' ', $this->shift) . $line;
+            // A line left of the fence's own column loses all its indentation as code, so it goes to the new column.
+            return $indent + $this->shift < (int)$this->column ? str_repeat(' ', (int)$this->column) . $text
+                : str_repeat(' ', $this->shift) . $line;
         }
         if ($this->movedFrom !== null && $indent >= $this->movedFrom) {
             return str_repeat(' ', $this->shift) . $line;
@@ -202,6 +230,7 @@ final class DjotSublistLines
             if ($indent === $this->column && $marker !== null) {
                 $this->sublist = $marker;
                 $this->joinedFrom = null;
+                $this->edge = $indent;
             }
 
             return null;
@@ -212,6 +241,7 @@ final class DjotSublistLines
         $this->movedFrom = $opens ? $indent : null;
         if ($marker !== null) {
             $this->joinedFrom = $opens ? null : $indent;
+            $this->edge = $opens ? $indent : (int)$this->column;
             $this->joinShift = $this->shift;
         }
 
