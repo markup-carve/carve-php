@@ -47,6 +47,60 @@ final class LcsAnchorsTest extends TestCase
     }
 
     /**
+     * @return array<string, array{list<int>, list<int>}>
+     */
+    public static function sharedRuns(): array
+    {
+        return [
+            'old list is the trailing run' => [[0], [2, 1, 0, 1, 0]],
+            'new list is the trailing run' => [[2, 1, 0, 1, 0], [0]],
+            'trailing run repeats inside the middle' => [[3, 0, 1, 0, 1], [0, 1, 2, 0, 1]],
+            'leading and trailing runs' => [[5, 0, 1, 2, 0, 1], [5, 1, 0, 3, 0, 1]],
+            'identical lists' => [[0, 1, 0], [0, 1, 0]],
+        ];
+    }
+
+    /**
+     * @param list<int> $a
+     * @param list<int> $b
+     */
+    #[DataProvider('sharedRuns')]
+    public function testCommonRunsKeepTheEarliestIndexWalk(array $a, array $b): void
+    {
+        self::assertSame($this->reference($a, $b), (new LcsAnchors())->of($a, $b));
+    }
+
+    public function testRandomListsWithCommonRuns(): void
+    {
+        mt_srand(7953);
+        $lcs = new LcsAnchors();
+        for ($round = 0; $round < 2000; $round++) {
+            $a = [];
+            for ($i = mt_rand(0, 14); $i > 0; $i--) {
+                $a[] = mt_rand(0, 3);
+            }
+            $b = $a;
+            for ($edit = mt_rand(0, 3); $edit > 0; $edit--) {
+                array_splice($b, mt_rand(0, count($b)), mt_rand(0, 1), [mt_rand(0, 3)]);
+            }
+            $b = array_values($b);
+            self::assertSame($this->reference($a, $b), $lcs->of($a, $b));
+        }
+    }
+
+    public function testPairBudget(): void
+    {
+        $lcs = new LcsAnchors();
+        $a = [-1, ...range(0, 1999), -1];
+        $atBudget = [-1, ...range(2000, 3999), -1];
+        $pastBudget = [-1, ...range(2000, 4000), -1];
+
+        self::assertSame([1, 1], $lcs->runs($a, $pastBudget));
+        self::assertSame([[0, 0], [2001, 2001]], $lcs->of($a, $atBudget));
+        self::assertNull($lcs->of($a, $pastBudget));
+    }
+
+    /**
      * The walk as C2-H-220 states it: from each cell, the first old index, then the first new index, whose pair
      * keeps the best length.
      *
