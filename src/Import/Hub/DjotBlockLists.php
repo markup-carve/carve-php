@@ -190,13 +190,14 @@ trait DjotBlockLists
         $nestedStart = false;
         $inner = $this->nestedMarker($marker['content']);
         $nestedContent = $inner === null ? null : $base + strlen(ltrim($lines[$start])) - strlen($inner['content']);
-        $fence = $this->fencedBlockParser->parseCodeFenceOpener(ltrim($marker['content'], " \t"));
+        [$fence, $paragraph, $owner] = $this->fenceAfter($marker['content'], null, false, $base);
         for ($i = $start + 1; $i < $start + $consumed; $i++) {
-            if ($this->skipFencedListLine($lines[$i], $fence)) {
+            if ($this->skipFencedListLine($lines[$i], $fence, $owner)) {
                 continue;
             }
             if (IndentationHelper::isBlankLine($lines[$i])) {
                 $blank = true;
+                $paragraph = false;
 
                 continue;
             }
@@ -219,14 +220,36 @@ trait DjotBlockLists
             } elseif ($nestedContent !== null && $indent < $nestedContent) {
                 $nestedContent = null;
             }
-            $fenceLine = $item === null ? ltrim($lines[$i], " \t") : ltrim($item['content'], " \t");
-            $fence = $this->fencedBlockParser->parseCodeFenceOpener($fenceLine);
+            [$fence, $paragraph, $owner] = $this->fenceAfter($lines[$i], $item, $indent > $base && $paragraph, $base);
         }
         if ($nestedStart) {
             $list->setTight(true);
         }
 
         return $consumed;
+    }
+
+    /**
+     * The code fence a list line opens, whether it leaves a paragraph open, and the column of the item holding it. A
+     * line that continues the item's paragraph is text, whatever it looks like.
+     *
+     * @param string $line
+     * @param array{content: string}|null $item The list marker the line opens.
+     * @param bool $continues
+     * @param int $base
+     *
+     * @return array{0: array{fence: string, char: string, length: int, info: string, indent: string}|null, 1: bool, 2: int}
+     */
+    private function fenceAfter(string $line, ?array $item, bool $continues, int $base): array
+    {
+        if ($continues) {
+            return [null, true, $base];
+        }
+        $text = ltrim($item === null ? $line : $item['content'], " \t");
+        $fence = $this->fencedBlockParser->parseCodeFenceOpener($text);
+        $owner = $item === null ? $base : strspn($line, " \t");
+
+        return [$fence, $fence === null && $text !== '' && !($this->opensBlock)($text), $owner];
     }
 
     /**
@@ -259,14 +282,21 @@ trait DjotBlockLists
     }
 
     /**
-     * A list-looking line inside a code fence is literal content, including a line after a blank.
+     * A list-looking line inside a code fence is literal content, including a line after a blank. A line at or left of
+     * the column of the item holding the fence ends that item, and the fence with it.
      *
      * @param string $line
      * @param array{char: string, length: int, fence: string, info: string, indent: string}|null $fence
+     * @param int $owner
      */
-    private function skipFencedListLine(string $line, ?array &$fence): bool
+    private function skipFencedListLine(string $line, ?array &$fence, int $owner): bool
     {
         if ($fence === null) {
+            return false;
+        }
+        if (!IndentationHelper::isBlankLine($line) && strspn($line, " \t") <= $owner) {
+            $fence = null;
+
             return false;
         }
         if ($this->fencedBlockParser->isCodeFenceCloser(ltrim($line, " \t"), $fence['char'], $fence['length'])) {
@@ -391,6 +421,9 @@ trait DjotBlockLists
             }
             if ($item === null && (($active && $sublist->leavesNoParagraph()) || !$this->listStaysOpen($lines, $read, $i))) {
                 return $i;
+            }
+            if ($item === null && $this->listTip->lazyAfterEndedFence()) {
+                $rewrites[$i] = str_repeat(' ', $base + 1) . $text;
             }
             if ($item !== null) {
                 $low = $column < $low ? $column : $low;
