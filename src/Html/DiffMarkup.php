@@ -39,7 +39,9 @@ final class DiffMarkup
      */
     public static function replaced(string $before, string $after): string
     {
-        return implode("\n", array_filter([self::mark('old', $before, true), self::mark('new', $after, true)], static fn (string $html): bool => $html !== ''));
+        $marks = [self::mark('old', $before, true), self::mark('new', $after, true)];
+
+        return implode("\n", array_filter($marks, static fn (string $html): bool => $html !== ''));
     }
 
     public static function mark(string $kind, string $html, bool $block = false): string
