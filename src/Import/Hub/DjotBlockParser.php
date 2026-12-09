@@ -154,6 +154,8 @@ final class DjotBlockParser extends BlockParser
 
     private DjotSublistLines $sublistLines;
 
+    private DjotListTip $listTip;
+
     public function __construct()
     {
         parent::__construct();
@@ -165,6 +167,7 @@ final class DjotBlockParser extends BlockParser
         $this->listParser = $this->djotLists = new DjotListParser($this->opensBlock);
         $this->attributeLines = new DjotAttributeLines($this->djotLists, $this->opensBlock);
         $this->sublistLines = new DjotSublistLines($this->djotLists, $this->fencedBlockParser, $this->opensBlock);
+        $this->listTip = new DjotListTip($this->djotLists, $this->fencedBlockParser);
         $this->labels = new WeakMap();
         $this->ownClasses = new WeakMap();
         $this->notes = new WeakMap();
@@ -916,12 +919,16 @@ final class DjotBlockParser extends BlockParser
         $base = IndentationHelper::getLeadingSpaces($lines[$start]);
         $sublist = $this->sublistLines;
         $active = $this->startListItem($lines, $start, $base, $marker, $rewrites);
+        $tip = $this->listTip;
+        $tip->reset();
+        $tip->read($lines[$start]);
         // djot.js columns: a tab counts as one, unlike in the library.
         $first = strspn($lines[$start], " \t");
         $low = $first;
         $blank = false;
         $count = count($lines);
         for ($i = $start + 1; $i < $count; $i++) {
+            $open = $tip->read($lines[$i]);
             if (IndentationHelper::isBlankLine($lines[$i])) {
                 $blank = true;
                 if ($active) {
@@ -948,7 +955,7 @@ final class DjotBlockParser extends BlockParser
             if ($item !== null ? !$this->listParser->itemMatchesList($marker, $item) : $blank || ($this->opensBlock)($text)) {
                 return $column > $low && $column <= $first ? $i : null;
             }
-            if ($item === null && $active && $sublist->leavesNoParagraph()) {
+            if ($item === null && (!$open || ($active && $sublist->leavesNoParagraph()))) {
                 return $i;
             }
             if ($item !== null) {

@@ -53,6 +53,30 @@ final class DjotSublistLines
     private int $joinShift = 0;
 
     /**
+     * Whether the last line read at the sublist's level leaves a paragraph or heading open, which djot.js extends with a
+     * lazy line that opens no block.
+     */
+    private bool $paragraph = false;
+
+    /**
+     * Whether that paragraph is the moved or joined item's own, which every non-blank line past the item's column
+     * extends.
+     */
+    private bool $itemParagraph = false;
+
+    /**
+     * Whether the list opened at the sublist column still continues: a line at or left of that column that is not one
+     * of its items closes it, and a moved item of the same kind then opens a list of its own.
+     */
+    private bool $sublistOpen = false;
+
+    /**
+     * The indent of the list a moved item that joined the list at the sublist column belongs to; a line must pass it or
+     * carry a marker of that list before it reaches the item.
+     */
+    private int $joinedList = 0;
+
+    /**
      * Whether a block start at or left of the open item's column has closed the sublist.
      */
     private bool $closed = false;
@@ -102,6 +126,8 @@ final class DjotSublistLines
         $this->fence = null;
         $this->movedFrom = null;
         $this->joinedFrom = null;
+        $this->paragraph = false;
+        $this->itemParagraph = false;
         $this->closed = false;
         $this->closingFence = null;
         $this->noParagraph = false;
@@ -118,6 +144,8 @@ final class DjotSublistLines
             return false;
         }
         $this->sublist = $inner;
+        $this->sublistOpen = true;
+        $this->paragraph = $this->opensParagraph($content);
         $this->lazy = $inner['content'] !== '';
         $this->edge = $indent + ($item['type'] === ListBlock::TYPE_ORDERED ? strlen(ltrim($line, " \t")) - strlen($content) : 2);
         $this->column = $indent + ($item['type'] === ListBlock::TYPE_ORDERED ? strlen(ltrim($line, " \t")) - strlen($content) : 2);
@@ -195,6 +223,8 @@ final class DjotSublistLines
     {
         $this->noParagraph = $this->noParagraph || ($this->closed && $this->closingFence === null);
         $this->lazy = false;
+        $this->paragraph = false;
+        $this->itemParagraph = false;
         if ($this->fence !== null) {
             $rewrites[$at] = str_repeat(' ', $this->shift) . $lines[$at];
         }
@@ -202,14 +232,20 @@ final class DjotSublistLines
 
     private function moved(string $line, int $indent): ?string
     {
+        $text = ltrim($line, " \t");
+        $continued = $this->continued($line, $text, $indent);
+        if ($continued !== false) {
+            return $continued;
+        }
         if ($this->column === null || $indent <= $this->indent) {
             $this->fence = null;
             $this->movedFrom = null;
             $this->joinedFrom = null;
+            $this->paragraph = false;
+            $this->itemParagraph = false;
 
             return null;
         }
-        $text = ltrim($line, " \t");
         if ($this->fence !== null) {
             if ($this->fences->isCodeFenceCloser($text, $this->fence['char'], $this->fence['length'])) {
                 $this->fence = null;
@@ -219,14 +255,20 @@ final class DjotSublistLines
             return $indent + $this->shift < (int)$this->column ? str_repeat(' ', (int)$this->column) . $text
                 : str_repeat(' ', $this->shift) . $line;
         }
+        $marker = $this->lists->parseListItemMarker($text);
+        $lazy = $this->paragraph && $marker === null && !($this->opensBlock)($text);
+        $this->paragraph = $lazy || $this->opensParagraph($text);
+        $this->itemParagraph = $lazy && $this->itemParagraph;
         if ($this->movedFrom !== null && $indent >= $this->movedFrom) {
             return str_repeat(' ', $this->shift) . $line;
         }
-        $marker = $this->lists->parseListItemMarker($text);
         if ($this->inJoinedItem($indent, $marker)) {
             return str_repeat(' ', $this->joinShift) . $line;
         }
         if ($indent >= $this->column) {
+            if ($indent === $this->column) {
+                $this->sublistOpen = $marker !== null || $lazy;
+            }
             if ($indent === $this->column && $marker !== null) {
                 $this->sublist = $marker;
                 $this->joinedFrom = null;
@@ -235,17 +277,86 @@ final class DjotSublistLines
 
             return null;
         }
+
+        return $this->moveIn($text, $indent, $marker, $lazy);
+    }
+
+    /**
+     * Moves a line between the item's column and the sublist column to the sublist column.
+     *
+     * @param string $text
+     * @param int $indent
+     * @param array{type: string, marker: string, style?: string, alpha_style?: string}|null $marker
+     * @param bool $lazy Whether the line is lazy text of the open paragraph.
+     */
+    private function moveIn(string $text, int $indent, ?array $marker, bool $lazy): string
+    {
+        $column = (int)$this->column;
         $this->fence = $this->fences->parseCodeFenceOpener($text);
-        $this->shift = $this->column - $indent;
+        $this->shift = $column - $indent;
         $opens = $marker !== null && $this->opensList($marker);
         $this->movedFrom = $opens ? $indent : null;
+        $this->joinedList = $this->sublistOpen ? $column : $indent;
+        $this->sublistOpen = $this->sublistOpen && ($lazy || ($marker !== null && !$opens));
         if ($marker !== null) {
             $this->joinedFrom = $opens ? null : $indent;
-            $this->edge = $opens ? $indent : (int)$this->column;
+            $this->edge = $opens ? $indent : $column;
             $this->joinShift = $this->shift;
+            $this->itemParagraph = $this->paragraph;
         }
 
-        return str_repeat(' ', $this->column) . $text;
+        return str_repeat(' ', $column) . $text;
+    }
+
+    /**
+     * The rewrite of a line that extends the open paragraph of a moved or joined item, or false when it does not. A line
+     * past the item's original column shifts with it; a lazy line stays where it is and keeps the item open.
+     *
+     * @param string $line
+     * @param string $text
+     * @param int $indent
+     */
+    private function continued(string $line, string $text, int $indent): string|false|null
+    {
+        $from = $this->joinedFrom ?? $this->movedFrom;
+        if ($from === null || $this->column === null || $this->fence !== null) {
+            return false;
+        }
+        $marker = $this->lists->parseListItemMarker($text);
+        $list = $this->joinedFrom !== null ? $this->joinedList : $from;
+        if ($indent > $from && ($indent > $list || ($marker !== null && !$this->opensList($marker)))) {
+            if (!$this->itemParagraph) {
+                $this->paragraph = $this->opensParagraph($text);
+            }
+
+            return str_repeat(' ', $this->joinedFrom !== null ? $this->joinShift : $this->shift) . $line;
+        }
+
+        return $this->itemParagraph && !($this->opensBlock)($text) ? null : false;
+    }
+
+    /**
+     * Whether a line leaves a paragraph or heading open as the last block of its item, below any list markers and
+     * quote prefixes it opens.
+     *
+     * @param string $text
+     */
+    private function opensParagraph(string $text): bool
+    {
+        while (true) {
+            $marker = $this->lists->parseListItemMarker($text);
+            if ($marker !== null) {
+                $text = ltrim($marker['content'], " \t");
+            } elseif (preg_match('/\A>(?:[ \t]|\z)/', $text) === 1) {
+                $text = ltrim(substr($text, 1), " \t");
+            } else {
+                break;
+            }
+        }
+
+        return $text !== '' && $this->fences->parseCodeFenceOpener($text) === null
+            && $this->fences->parseDivFenceOpener($text) === null
+            && preg_match('/\A(?:(?:[-*][ \t]*){3,}|\|.*\|[ \t]*)\z/', rtrim($text)) !== 1;
     }
 
     /**
