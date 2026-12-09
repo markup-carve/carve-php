@@ -17,7 +17,7 @@ use MarkupCarve\Carve\Ast\Generated\Symbol;
 use MarkupCarve\Carve\Ast\Generated\Tag;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\InlineContent;
-use MarkupCarve\Carve\Export\Markdown;
+use MarkupCarve\Carve\Export\MarkdownSyntax;
 
 /**
  * The literal underscores of a readonly inline list that could pair across its nodes (Markdown::inlineUnderscorePairs()).
@@ -84,7 +84,7 @@ final class TypedMarkdownUnderscores
         if ($this->marks === []) {
             return null;
         }
-        $paired = Markdown::pairedUnderscores($this->view);
+        $paired = MarkdownSyntax::pairedUnderscores($this->view);
         if ($paired === []) {
             return null;
         }
@@ -114,7 +114,7 @@ final class TypedMarkdownUnderscores
             } elseif ($node instanceof SoftBreak || $node instanceof HardBreak) {
                 $this->view .= "\n";
             } elseif ($node instanceof RawInline && $node->format === 'html') {
-                $this->view .= Markdown::underscorePairingView(Markdown::escapeRawHtml($node->value));
+                $this->view .= MarkdownSyntax::underscorePairingView(MarkdownSyntax::escapeRawHtml($node->value));
             } elseif (!$node instanceof Comment) {
                 $this->addContainer($node);
             }

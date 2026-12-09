@@ -30,7 +30,7 @@ use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Export\Markdown;
+use MarkupCarve\Carve\Export\MarkdownSyntax;
 
 /**
  * What the Markdown export reads of a readonly inline whatever its context: its literal text, its children, the
@@ -52,11 +52,11 @@ final class TypedMarkdownNodes
     public function literal(InlineContent $node): ?string
     {
         return match (true) {
-            $node instanceof Text, $node instanceof LiteralInline => Markdown::clean($node->value),
-            $node instanceof Mention => Markdown::clean($node->label ?? '@' . $node->target),
-            $node instanceof Tag => Markdown::clean('#' . $node->name),
-            $node instanceof CitationGroup => Markdown::clean($node->raw),
-            $node instanceof Symbol => ':' . Markdown::clean($node->name) . ':',
+            $node instanceof Text, $node instanceof LiteralInline => MarkdownSyntax::clean($node->value),
+            $node instanceof Mention => MarkdownSyntax::clean($node->label ?? '@' . $node->target),
+            $node instanceof Tag => MarkdownSyntax::clean('#' . $node->name),
+            $node instanceof CitationGroup => MarkdownSyntax::clean($node->raw),
+            $node instanceof Symbol => ':' . MarkdownSyntax::clean($node->name) . ':',
             default => null,
         };
     }

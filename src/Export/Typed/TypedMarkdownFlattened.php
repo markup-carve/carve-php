@@ -15,7 +15,7 @@ use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\RawBlock;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Diagnostics\Message;
-use MarkupCarve\Carve\Export\Markdown;
+use MarkupCarve\Carve\Export\MarkdownSyntax;
 use MarkupCarve\Carve\Html\Typed\TypedIncludeText;
 
 /**
@@ -50,7 +50,8 @@ final class TypedMarkdownFlattened
         $this->run->losses->record($host, 'markdown-caption-flattened', 'Flattened a caption in Markdown');
 
         // CARVE-P11-025: the flattened caption starts a line, so it is protected like a paragraph line.
-        return Markdown::trimEndSpace($written) . $separator . Markdown::protectLine($this->captionText($caption), true) . "\n\n";
+        return MarkdownSyntax::trimEndSpace($written) . $separator
+            . MarkdownSyntax::protectLine($this->captionText($caption), true) . "\n\n";
     }
 
     /**
@@ -63,13 +64,13 @@ final class TypedMarkdownFlattened
             $parts = [];
             foreach ($caption->children as $child) {
                 $parts[] = $child instanceof Paragraph
-                    ? $this->inline->inlines($child->children) : Markdown::trimSpace($this->blocks->blocks([$child]));
+                    ? $this->inline->inlines($child->children) : MarkdownSyntax::trimSpace($this->blocks->blocks([$child]));
             }
         } finally {
             $this->inline->singleLine--;
         }
 
-        return Markdown::trimSpace(implode(' ', $parts));
+        return MarkdownSyntax::trimSpace(implode(' ', $parts));
     }
 
     /**
@@ -139,7 +140,7 @@ final class TypedMarkdownFlattened
         $out = '';
         if ($node->caption !== null) {
             $this->run->losses->record($node, 'markdown-caption-flattened', 'Flattened a caption in Markdown');
-            $out .= Markdown::strongLine($this->captionText($node->caption));
+            $out .= MarkdownSyntax::strongLine($this->captionText($node->caption));
         }
 
         return $out;
@@ -155,7 +156,7 @@ final class TypedMarkdownFlattened
             return $this->blocks->block($node);
         }
         $this->run->losses->record($node, 'markdown-caption-flattened', 'Flattened a caption in Markdown');
-        $text = Markdown::trimSpace(Markdown::delimited($this->captionText($caption), '*', 'em'));
+        $text = MarkdownSyntax::trimSpace(MarkdownSyntax::delimited($this->captionText($caption), '*', 'em'));
         $host = $node->withCaption(null);
         $this->run->losses->copied($host, $node);
 
@@ -177,7 +178,7 @@ final class TypedMarkdownFlattened
             return '';
         }
         $this->run->losses->record($node, 'raw-html-escaped', 'Escaped raw HTML in Markdown');
-        $text = Markdown::rawParagraphs(Markdown::escapeRawHtml($node->value));
+        $text = MarkdownSyntax::rawParagraphs(MarkdownSyntax::escapeRawHtml($node->value));
         if ($this->quoteDepth > 0) {
             $text = str_ends_with($text, "\n") ? substr($text, 0, -1) : $text;
         } else {
@@ -198,7 +199,7 @@ final class TypedMarkdownFlattened
             'include-unresolved',
             Message::fill('include-unresolved', ['path' => $text->shownPath($node)]),
         );
-        $written = Markdown::paragraphText(Markdown::escapeText($text->text($node))) . "\n\n";
+        $written = MarkdownSyntax::paragraphText(MarkdownSyntax::escapeText($text->text($node))) . "\n\n";
 
         return $this->captioned($node, $written, $node->caption, "\n");
     }

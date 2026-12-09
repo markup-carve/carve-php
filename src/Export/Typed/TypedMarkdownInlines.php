@@ -42,7 +42,7 @@ use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
-use MarkupCarve\Carve\Export\Markdown;
+use MarkupCarve\Carve\Export\MarkdownSyntax;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 
 /**
@@ -140,7 +140,7 @@ final class TypedMarkdownInlines
             }
         }
 
-        return $lastBreak < 0 ? $out : Markdown::terminalBreak($out, $lastBreak);
+        return $lastBreak < 0 ? $out : MarkdownSyntax::terminalBreak($out, $lastBreak);
     }
 
     /**
@@ -171,7 +171,7 @@ final class TypedMarkdownInlines
                     default => $written,
                 };
             }
-            $out .= $this->flankingSafe($node, $written, Markdown::charBefore($out, strlen($out)), $list, $at + 1);
+            $out .= $this->flankingSafe($node, $written, MarkdownSyntax::charBefore($out, strlen($out)), $list, $at + 1);
         }
 
         return [$out, $lastBreak];
@@ -196,13 +196,13 @@ final class TypedMarkdownInlines
      */
     private function verseText(Text $node, bool $lead): string
     {
-        $value = Markdown::clean($node->value);
+        $value = MarkdownSyntax::clean($node->value);
         $label = $this->run->linkDepth > 0;
         $autolinks = $this->autolinksOf($node);
-        $paired = $this->pairsOf($node) ?? (str_contains($value, '_') ? Markdown::pairedUnderscores($value) : []);
+        $paired = $this->pairsOf($node) ?? (str_contains($value, '_') ? MarkdownSyntax::pairedUnderscores($value) : []);
         $leads = $lead && strspn($value, " \t", 0, 1) === 1;
         if (!$leads && !str_contains($value, "\t") && !str_contains($value, '  ')) {
-            return Markdown::escapeText($value, $label, $paired, $autolinks);
+            return MarkdownSyntax::escapeText($value, $label, $paired, $autolinks);
         }
         $out = '';
         $column = 0;
@@ -212,8 +212,8 @@ final class TypedMarkdownInlines
         while ($from < $length) {
             $word = strcspn($value, " \t", $from);
             $part = substr($value, $from, $word);
-            $out .= strpbrk($part, Markdown::TEXT_SPECIAL) === false && $autolinks === null
-                ? $part : Markdown::escapeText($part, $label, $paired, $autolinks, $from);
+            $out .= strpbrk($part, MarkdownSyntax::TEXT_SPECIAL) === false && $autolinks === null
+                ? $part : MarkdownSyntax::escapeText($part, $label, $paired, $autolinks, $from);
             $column += $multibyte ? mb_strlen($part, 'UTF-8') : $word;
             $runStart = $from + $word;
             $run = strspn($value, " \t", $runStart);
@@ -342,11 +342,11 @@ final class TypedMarkdownInlines
         if ($closing[0] === '*' && substr($out, -strlen($closing) - 1, 1) === '*') {
             return $this->nodes->htmlFallback($node, substr($core, $n, -$n)) . $trail;
         }
-        $joinedBefore = Markdown::charBefore($out, strlen($out) - strlen($closing));
-        $joinedAfter = Markdown::charAt($core, $n);
+        $joinedBefore = MarkdownSyntax::charBefore($out, strlen($out) - strlen($closing));
+        $joinedAfter = MarkdownSyntax::charAt($core, $n);
         if (
-            $closing !== $delimiter && Markdown::flanks($joinedBefore, $joinedAfter, true)
-            && Markdown::flanks($joinedBefore, $joinedAfter, false)
+            $closing !== $delimiter && MarkdownSyntax::flanks($joinedBefore, $joinedAfter, true)
+            && MarkdownSyntax::flanks($joinedBefore, $joinedAfter, false)
         ) {
             return $written;
         }
@@ -374,10 +374,10 @@ final class TypedMarkdownInlines
             }
 
             return match (true) {
-                $node instanceof Text => Markdown::charAt($node->value, 0),
+                $node instanceof Text => MarkdownSyntax::charAt($node->value, 0),
                 $node instanceof SoftBreak, $node instanceof HardBreak => "\n",
                 $node instanceof Code => '`',
-                $node instanceof SmartPunctuation => Markdown::charAt($this->leaves->smartText($node), 0),
+                $node instanceof SmartPunctuation => MarkdownSyntax::charAt($this->leaves->smartText($node), 0),
                 $node instanceof Link, $node instanceof Image, $node instanceof Autolink => '[',
                 default => 'a',
             };
@@ -409,17 +409,17 @@ final class TypedMarkdownInlines
             }
             $core = substr($written, $n, -$n);
         } else {
-            $core = Markdown::movedSpaceRun($delimiter, $written, $lead, $trail);
+            $core = MarkdownSyntax::movedSpaceRun($delimiter, $written, $lead, $trail);
             if ($core === null) {
                 return $written;
             }
-            $before = $lead === '' ? $before : Markdown::charBefore($lead, strlen($lead));
+            $before = $lead === '' ? $before : MarkdownSyntax::charBefore($lead, strlen($lead));
         }
-        $after = $trail === '' ? $this->firstCharacter($list, $next, $node) : Markdown::charAt($trail, 0);
+        $after = $trail === '' ? $this->firstCharacter($list, $next, $node) : MarkdownSyntax::charAt($trail, 0);
         $nestedStrong = $node instanceof Emphasis && str_starts_with($core, '**') && str_ends_with($core, '**');
-        $openingInside = Markdown::charAt($core, $nestedStrong ? 2 : 0);
-        $closingInside = Markdown::charBefore($core, strlen($core) - ($nestedStrong ? 2 : 0));
-        if (Markdown::flanks($before, $openingInside, true) && Markdown::flanks($closingInside, $after, false)) {
+        $openingInside = MarkdownSyntax::charAt($core, $nestedStrong ? 2 : 0);
+        $closingInside = MarkdownSyntax::charBefore($core, strlen($core) - ($nestedStrong ? 2 : 0));
+        if (MarkdownSyntax::flanks($before, $openingInside, true) && MarkdownSyntax::flanks($closingInside, $after, false)) {
             return $written;
         }
 
@@ -431,19 +431,19 @@ final class TypedMarkdownInlines
         if ($this->profile !== null && $node instanceof Node && !$this->profile->allowsInline($node)) {
             $this->profile->degraded($node);
 
-            return Markdown::escapeText($this->profile->inlineText($node), $this->run->linkDepth > 0);
+            return MarkdownSyntax::escapeText($this->profile->inlineText($node), $this->run->linkDepth > 0);
         }
 
         return match (true) {
             $node instanceof Text
-                => Markdown::escapeText($node->value, $this->run->linkDepth > 0, $this->pairsOf($node), $this->autolinksOf($node)),
+                => MarkdownSyntax::escapeText($node->value, $this->run->linkDepth > 0, $this->pairsOf($node), $this->autolinksOf($node)),
             $node instanceof Emphasis => $this->delimitedNode($node, $node->children, $node->attrs, '*', 'em'),
             $node instanceof Strong => $this->delimitedNode($node, $node->children, $node->attrs, '**', 'strong'),
             $node instanceof SoftBreak => $this->singleLine > 0 ? ' ' : "\n",
             $node instanceof HardBreak => $this->singleLine > 0 ? '<br>' : "\\\n",
-            $node instanceof Code => Markdown::codeSpan($node->value),
+            $node instanceof Code => MarkdownSyntax::codeSpan($node->value),
             $node instanceof Link => $this->link($node),
-            $node instanceof SmartPunctuation => Markdown::escapeText($this->leaves->smartText($node)),
+            $node instanceof SmartPunctuation => MarkdownSyntax::escapeText($this->leaves->smartText($node)),
             $node instanceof Comment => '',
             default => $this->marked($node),
         };
@@ -480,7 +480,7 @@ final class TypedMarkdownInlines
             $node instanceof CitationGroup => $this->escapedLiteral($node, $node->raw),
             $node instanceof NonBreakingSpace => "\u{00A0}",
             $node instanceof CaptionNumber => $node->n === null ? '#' : (string)$node->n,
-            $node instanceof CriticComment => '<span class="critic-comment">' . Markdown::escapeText($node->value) . '</span>',
+            $node instanceof CriticComment => '<span class="critic-comment">' . MarkdownSyntax::escapeText($node->value) . '</span>',
             $node instanceof Math => $this->leaves->math($node),
             default => $this->leaf($node),
         };
@@ -519,7 +519,7 @@ final class TypedMarkdownInlines
         }
         $this->run->losses->record($node, 'raw-html-escaped', 'Escaped raw HTML in Markdown');
 
-        return Markdown::escapeRawHtml($node->value);
+        return MarkdownSyntax::escapeRawHtml($node->value);
     }
 
     /**
@@ -532,12 +532,12 @@ final class TypedMarkdownInlines
             return $this->escapedLiteral($node, $label);
         }
 
-        return '[' . Markdown::escapeText($label, true) . '](' . $this->leaves->linkDestination($url, $node) . ')';
+        return '[' . MarkdownSyntax::escapeText($label, true) . '](' . $this->leaves->linkDestination($url, $node) . ')';
     }
 
     private function escapedLiteral(InlineContent $node, string $text): string
     {
-        return Markdown::escapeText($text, paired: $this->pairsOf($node), autolinks: $this->autolinksOf($node));
+        return MarkdownSyntax::escapeText($text, paired: $this->pairsOf($node), autolinks: $this->autolinksOf($node));
     }
 
     /**
@@ -548,7 +548,7 @@ final class TypedMarkdownInlines
      */
     private function element(string $tag, array $children, ?Attributes $attrs, array $base = []): string
     {
-        return '<' . $tag . Markdown::htmlAttributes($this->nodes->attrs($attrs), $base) . '>' . $this->inlines($children)
+        return '<' . $tag . MarkdownSyntax::htmlAttributes($this->nodes->attrs($attrs), $base) . '>' . $this->inlines($children)
             . '</' . $tag . '>';
     }
 
@@ -570,7 +570,7 @@ final class TypedMarkdownInlines
         string $tag,
         array $base = [],
     ): string {
-        if (Markdown::hasAttributes($this->nodes->attrs($attrs)) || $this->clashes($delimiter)) {
+        if (MarkdownSyntax::hasAttributes($this->nodes->attrs($attrs)) || $this->clashes($delimiter)) {
             return $node instanceof Delete
                 ? $this->element($tag, $children, $attrs, $base) : $this->htmlMark($tag, $children, $attrs, $base);
         }
@@ -578,7 +578,7 @@ final class TypedMarkdownInlines
         $previousCombinedStrong = $this->combinedStrong;
         $this->combinedStrong = $delimiter === '*' && count($children) === 1 && $children[0] instanceof Strong;
         try {
-            return Markdown::delimited($this->inlines($children), $delimiter, $tag);
+            return MarkdownSyntax::delimited($this->inlines($children), $delimiter, $tag);
         } finally {
             $this->combinedStrong = $previousCombinedStrong;
             array_pop($this->open);
@@ -620,7 +620,7 @@ final class TypedMarkdownInlines
         if ($node->key !== null && $node->href === null) {
             $label = $this->leaves->referenceLabel($node->refForm, $node->key, $node->attrs, $node->lang);
 
-            return '[' . $this->inlines($node->children) . '\]' . Markdown::escapeText($label);
+            return '[' . $this->inlines($node->children) . '\]' . MarkdownSyntax::escapeText($label);
         }
         if ($this->run->linkDepth > 0) {
             return $this->inlines($node->children);
@@ -634,7 +634,7 @@ final class TypedMarkdownInlines
         }
         $title = $this->leaves->linkTitle($node->tooltip, $node->attrs, $node->key);
 
-        return '[' . $text . '](' . $destination . ($title === null ? '' : ' "' . Markdown::escapeTitle($title) . '"') . ')';
+        return '[' . $text . '](' . $destination . ($title === null ? '' : ' "' . MarkdownSyntax::escapeTitle($title) . '"') . ')';
     }
 
     private function span(Span $node): string
@@ -653,7 +653,7 @@ final class TypedMarkdownInlines
             return $inner;
         }
 
-        return '<abbr title="' . Markdown::escapeAttribute($abbr) . '">' . $inner . '</abbr>';
+        return '<abbr title="' . MarkdownSyntax::escapeAttribute($abbr) . '">' . $inner . '</abbr>';
     }
 
     private function inlineFootnote(InlineFootnote $node): string
@@ -671,7 +671,7 @@ final class TypedMarkdownInlines
         } finally {
             $this->run->linkDepth = $depth;
         }
-        $definition = Markdown::withMarker('[^' . $key . ']: ', Markdown::paragraphText($body) . "\n\n", 4);
+        $definition = MarkdownSyntax::withMarker('[^' . $key . ']: ', MarkdownSyntax::paragraphText($body) . "\n\n", 4);
         $this->run->inlineNotes[$id] = ['key' => $key, 'definition' => $definition];
 
         return '[^' . $key . ']';

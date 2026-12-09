@@ -16,8 +16,8 @@ use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
-use MarkupCarve\Carve\Export\Exporter;
-use MarkupCarve\Carve\Export\Markdown;
+use MarkupCarve\Carve\Export\ExportText;
+use MarkupCarve\Carve\Export\MarkdownSyntax;
 use MarkupCarve\Carve\Html\InlineRenderer;
 use MarkupCarve\Carve\Html\Social;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
@@ -140,15 +140,15 @@ final class TypedMarkdownLeaves implements TypedXrefText
 
     public function linkDestination(string $href, Node $node): string
     {
-        $allowed = $this->allowed(Exporter::stripBidi(Markdown::clean($href)), $node);
+        $allowed = $this->allowed(ExportText::stripBidi(MarkdownSyntax::clean($href)), $node);
         if (str_starts_with($allowed, '#')) {
-            $slug = $this->slugs[Markdown::safeDecode(substr($allowed, 1))] ?? null;
+            $slug = $this->slugs[MarkdownSyntax::safeDecode(substr($allowed, 1))] ?? null;
             if ($slug !== null) {
                 return '#' . $slug;
             }
         }
 
-        return Markdown::destinationText($allowed);
+        return MarkdownSyntax::destinationText($allowed);
     }
 
     /**
@@ -178,27 +178,29 @@ final class TypedMarkdownLeaves implements TypedXrefText
 
     public function image(Image $node): string
     {
-        $alt = Markdown::escapeText($node->alt ?? '', true);
+        $alt = MarkdownSyntax::escapeText($node->alt ?? '', true);
         if ($node->key !== null && $node->src === null) {
-            return '![' . $alt . '\]' . Markdown::escapeText($this->referenceLabel($node->refForm, $node->key, $node->attrs, $node->lang));
+            $label = $this->referenceLabel($node->refForm, $node->key, $node->attrs, $node->lang);
+
+            return '![' . $alt . '\]' . MarkdownSyntax::escapeText($label);
         }
-        $src = Markdown::destinationText($this->allowed(Exporter::stripBidi(Markdown::clean($node->src ?? '')), $node));
+        $src = MarkdownSyntax::destinationText($this->allowed(ExportText::stripBidi(MarkdownSyntax::clean($node->src ?? '')), $node));
         $title = $this->linkTitle($node->tooltip, $node->attrs, $node->key);
 
-        return '![' . $alt . '](' . $src . ($title === null ? '' : ' "' . Markdown::escapeTitle($title) . '"') . ')';
+        return '![' . $alt . '](' . $src . ($title === null ? '' : ' "' . MarkdownSyntax::escapeTitle($title) . '"') . ')';
     }
 
     public function autolink(Autolink $node): string
     {
-        $label = Markdown::clean($node->text ?? $node->href);
+        $label = MarkdownSyntax::clean($node->text ?? $node->href);
         if ($this->run->linkDepth > 0) {
-            return Markdown::escapeText($label);
+            return MarkdownSyntax::escapeText($label);
         }
-        $allowed = $this->allowed(Exporter::stripBidi(Markdown::clean($node->href)), $node);
+        $allowed = $this->allowed(ExportText::stripBidi(MarkdownSyntax::clean($node->href)), $node);
         $title = $this->run->nodes->attrs($node->attrs)?->exact('title');
         if ($title !== null) {
-            return '[' . Markdown::escapeText($label) . '](' . Markdown::destinationText($allowed)
-                . ' "' . Markdown::escapeTitle($title) . '")';
+            return '[' . MarkdownSyntax::escapeText($label) . '](' . MarkdownSyntax::destinationText($allowed)
+                . ' "' . MarkdownSyntax::escapeTitle($title) . '")';
         }
         if ($allowed === $label && preg_match('/^[A-Za-z][A-Za-z0-9+.-]{1,31}:[^<>\s\\\\]+$/u', $label) === 1) {
             return '<' . $label . '>';
@@ -210,14 +212,14 @@ final class TypedMarkdownLeaves implements TypedXrefText
             return '<' . $label . '>';
         }
 
-        return '[' . Markdown::escapeText($label) . '](' . Markdown::destinationText($allowed) . ')';
+        return '[' . MarkdownSyntax::escapeText($label) . '](' . MarkdownSyntax::destinationText($allowed) . ')';
     }
 
     public function math(Math $node): string
     {
-        $value = Markdown::escapeHtml($node->value);
+        $value = MarkdownSyntax::escapeHtml($node->value);
         $number = $node->display && $node->number !== null
-            ? ' ' . Markdown::escapeText($node->numberPrefix ?? '') . ' ' . $node->number : '';
+            ? ' ' . MarkdownSyntax::escapeText($node->numberPrefix ?? '') . ' ' . $node->number : '';
 
         return ($node->display ? '$$' . $value . '$$' : '$' . $value . '$') . $number;
     }
@@ -229,17 +231,17 @@ final class TypedMarkdownLeaves implements TypedXrefText
     {
         $text = $node->href === null ? null : $this->xrefText($node->key);
         if ($text === null) {
-            $key = Markdown::escapeHtml($node->key);
+            $key = MarkdownSyntax::escapeHtml($node->key);
 
-            return '</#' . ($this->run->linkDepth > 0 ? Markdown::escapeLabelBrackets($key) : $key) . '>';
+            return '</#' . ($this->run->linkDepth > 0 ? MarkdownSyntax::escapeLabelBrackets($key) : $key) . '>';
         }
         $text = $this->run->derive($node, $text) ? $text : $node->key;
-        $slug = $this->slugs[Markdown::safeDecode(substr($node->href ?? '', 1))] ?? null;
+        $slug = $this->slugs[MarkdownSyntax::safeDecode(substr($node->href ?? '', 1))] ?? null;
         if ($this->run->linkDepth > 0 || $slug === null) {
-            return Markdown::escapeText($text);
+            return MarkdownSyntax::escapeText($text);
         }
 
-        return '[' . Markdown::escapeText($text) . '](#' . $slug . ')';
+        return '[' . MarkdownSyntax::escapeText($text) . '](#' . $slug . ')';
     }
 
     /**
@@ -257,7 +259,7 @@ final class TypedMarkdownLeaves implements TypedXrefText
 
     public function footnoteRef(FootnoteRef $node): string
     {
-        $key = Markdown::escapeHtml($node->key);
+        $key = MarkdownSyntax::escapeHtml($node->key);
         if ($node->number === null && !isset($this->footnotes[$node->key])) {
             return '\[^' . str_replace('\\', '\\\\', $key) . '\]';
         }
@@ -267,14 +269,14 @@ final class TypedMarkdownLeaves implements TypedXrefText
 
     public function abbreviation(Abbreviation $node, bool $insideAbbr): string
     {
-        $term = Markdown::escapeHtml($node->key);
+        $term = MarkdownSyntax::escapeHtml($node->key);
         // The parse leaves an expansion out past its own budget; the export resolves it again from the definition.
         $expansion = $node->expansion ?? $this->abbreviationDefs[$node->key]->expansion ?? null;
         if ($expansion === null || $insideAbbr || !$this->run->derive($node, $expansion)) {
             return $term;
         }
 
-        return '<abbr title="' . Markdown::escapeAttribute($expansion) . '">' . $term . '</abbr>';
+        return '<abbr title="' . MarkdownSyntax::escapeAttribute($expansion) . '">' . $term . '</abbr>';
     }
 
     public function linkDefinition(LinkReferenceDefinition $node, bool $referenced): string
@@ -282,9 +284,9 @@ final class TypedMarkdownLeaves implements TypedXrefText
         if ($referenced) {
             return '';
         }
-        $allowed = $this->allowed(Exporter::stripBidi(Markdown::clean($node->href)), $node);
-        $href = $allowed === '' ? '<>' : Markdown::destinationText($allowed);
-        $title = $node->tooltip === null ? '' : ' "' . Markdown::escapeTitle($node->tooltip) . '"';
+        $allowed = $this->allowed(ExportText::stripBidi(MarkdownSyntax::clean($node->href)), $node);
+        $href = $allowed === '' ? '<>' : MarkdownSyntax::destinationText($allowed);
+        $title = $node->tooltip === null ? '' : ' "' . MarkdownSyntax::escapeTitle($node->tooltip) . '"';
 
         return '[' . preg_replace('/[\[\]\\\\]/', '\\\\$0', $node->key) . ']: ' . $href . $title . "\n\n";
     }

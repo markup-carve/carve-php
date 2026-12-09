@@ -6,9 +6,9 @@ namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\CarveInputError;
+use MarkupCarve\Carve\Export\AnsiText;
 use MarkupCarve\Carve\Export\ExportOptionNames;
 use MarkupCarve\Carve\Export\ExportResult;
-use MarkupCarve\Carve\Export\Text as Sgr;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Profile;
@@ -55,7 +55,9 @@ final class TypedExports
         }
         $result = $run->losses()->finish($run->document(), $output, $o, $tree);
 
-        return $colors ? $result : new ExportResult(Sgr::stripAnsi($result->output), $result->diagnostics, $result->suppressedDiagnostics);
+        return $colors
+            ? $result
+            : new ExportResult(AnsiText::stripAnsi($result->output), $result->diagnostics, $result->suppressedDiagnostics);
     }
 
     /**
