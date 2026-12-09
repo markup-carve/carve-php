@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Preservation;
 
 use Generator;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeSlotOrder;
+use UnitEnum;
 
 /**
  * Every table of a tree with its JSON pointer, in source order: the slots of `node-slots.json`, a title first
  * (C2-A-024, C2-A-025).
- *
- * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
  * @internal
  */
@@ -33,30 +34,28 @@ final class TableWalk
     ];
 
     /**
-     * Per node type, the first step of each slot path and its rank.
+     * Per node kind, the first step of each slot path other than `title` and `children`, in slot order.
      *
-     * @var array<string, array<string, int>>|null
+     * @var array<string, array{0: bool, 1: array<string>}>
      */
-    private static ?array $slotRanks = null;
+    private static array $slots = [];
 
     /**
      * The slot nodes of the node being opened, in source order.
      *
-     * @var array<array{0: \MarkupCarve\Carve\Node, 1: string}>
+     * @var array<array{0: \MarkupCarve\Carve\Ast\Node, 1: string}>
      */
     private array $found = [];
 
     /**
-     * @param \MarkupCarve\Carve\Node $root
-     *
-     * @return \Generator<int, array{0: \MarkupCarve\Carve\Node, 1: string}>
+     * @return \Generator<int, array{0: \MarkupCarve\Carve\Ast\Generated\Table, 1: string}>
      */
     public function tables(Node $root): Generator
     {
         $stack = [[$root, '']];
         while ($stack !== []) {
             [$node, $path] = array_pop($stack);
-            if ($node->type === 'table') {
+            if ($node instanceof Table) {
                 yield [$node, $path];
             }
             $this->found = [];
@@ -67,58 +66,69 @@ final class TableWalk
         }
     }
 
-    /**
-     * @param \MarkupCarve\Carve\Node $node
-     * @param string $path
-     */
     private function slots(Node $node, string $path): void
     {
-        $ranks = $this->ranks($node->type);
-        $title = $node->f['title'] ?? null;
-        if (isset($ranks['title']) && ($title instanceof Node || is_array($title))) {
+        [$titled, $others] = self::$slots[$node->type()->value] ??= $this->kindSlots($node->type()->value);
+        $title = $titled && property_exists($node, 'title') ? $node->title : null;
+        if (is_array($title) || is_object($title)) {
             $this->collect($title, $path . '/title', '');
         }
-        foreach ($node->children ?? [] as $at => $child) {
-            $this->found[] = [$child, $path . '/children/' . $at];
-        }
-        $keys = [];
-        $values = [];
-        foreach ($node->f as $key => $value) {
-            if ($key !== 'title' && $key !== 'children' && isset($ranks[$key]) && (is_array($value) || $value instanceof Node)) {
-                $keys[$key] = $ranks[$key];
-                $values[$key] = $value;
+        $children = property_exists($node, 'children') ? $node->{'children'} : null;
+        foreach (is_array($children) ? $children : [] as $at => $child) {
+            if ($child instanceof Node) {
+                $this->found[] = [$child, $path . '/children/' . $at];
             }
         }
-        asort($keys);
-        foreach (array_keys($keys) as $key) {
-            $this->collect($values[$key], $path . '/' . $this->escape((string)$key), (string)$key);
+        foreach ($others as $key) {
+            $value = $node->{$key};
+            if (is_array($value) || (is_object($value) && !$value instanceof UnitEnum)) {
+                $this->collect($value, $path . '/' . $key, $key);
+            }
         }
     }
 
     /**
-     * @param \MarkupCarve\Carve\Node|array<array-key, DecodedValue> $value
+     * @param object|array<array-key, mixed> $value
      * @param string $path
      * @param string $key The name of the slot or map that holds `$value`.
      */
-    private function collect(Node|array $value, string $path, string $key): void
+    private function collect(object|array $value, string $path, string $key): void
     {
         if ($value instanceof Node) {
             $this->found[] = [$value, $path];
 
             return;
         }
-        foreach ($this->ordered($value, $key) as $name) {
-            $item = $value[$name];
-            if ($item instanceof Node || is_array($item)) {
+        $members = $this->members($value);
+        foreach ($this->ordered($members, $key) as $name) {
+            $item = $members[$name];
+            if (is_array($item) || (is_object($item) && !$item instanceof UnitEnum)) {
                 $this->collect($item, $path . '/' . $this->escape((string)$name), (string)$name);
             }
         }
     }
 
     /**
+     * The JSON members of a slot value: a list or map as it is, a value object by its fields or its `items` map.
+     *
+     * @param object|array<array-key, mixed> $value
+     *
+     * @return array<array-key, mixed>
+     */
+    private function members(object|array $value): array
+    {
+        if (is_array($value)) {
+            return $value;
+        }
+        $fields = get_object_vars($value);
+
+        return isset($fields['items']) && is_array($fields['items']) && count($fields) === 1 ? $fields['items'] : $fields;
+    }
+
+    /**
      * Metadata slots in their table order; metadata field maps by code point, as carve-js visits them.
      *
-     * @param array<array-key, DecodedValue> $value
+     * @param array<array-key, mixed> $value
      * @param string $key
      *
      * @return array<int|string>
@@ -137,29 +147,20 @@ final class TableWalk
     }
 
     /**
-     * @param string $type
+     * Whether the kind has a `title` slot, and the first steps of its other slots but `children`, in slot order.
      *
-     * @return array<string, int>
+     * @return array{0: bool, 1: array<string>}
      */
-    private function ranks(string $type): array
+    private function kindSlots(string $kind): array
     {
-        if (self::$slotRanks === null) {
-            $file = dirname(__DIR__, 2) . '/spec/data/node-slots.json';
-            $data = json_decode((string)file_get_contents($file), true, 512, JSON_THROW_ON_ERROR);
-            $nodes = is_array($data) && is_array($data['nodes'] ?? null) ? $data['nodes'] : [];
-            self::$slotRanks = [];
-            foreach ($nodes as $name => $paths) {
-                $ranks = [];
-                foreach (is_array($paths) ? $paths : [] as $slot) {
-                    if (is_string($slot)) {
-                        $ranks[explode('.', $slot)[0]] ??= count($ranks);
-                    }
-                }
-                self::$slotRanks[(string)$name] = $ranks;
-            }
+        $firsts = [];
+        foreach (NodeSlotOrder::BY_KIND[$kind] ?? [] as $slot) {
+            $firsts[explode('.', $slot)[0]] = true;
         }
+        $titled = isset($firsts['title']);
+        unset($firsts['title'], $firsts['children']);
 
-        return self::$slotRanks[$type] ?? [];
+        return [$titled, array_keys($firsts)];
     }
 
     private function escape(string $key): string

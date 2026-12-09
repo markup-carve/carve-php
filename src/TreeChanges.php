@@ -66,7 +66,7 @@ final class TreeChanges
     ): TablePreservation {
         $settings = ($run ?? new TablePreservationOptions())->toArray() + (new OptionsConverter($options))->toSelectedArray();
 
-        return new TablePreservation($target, $settings);
+        return new TablePreservation($target, $settings, $options, $run);
     }
 
     /**

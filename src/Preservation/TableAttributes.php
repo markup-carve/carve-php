@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Preservation;
 
-use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Ast\Attributed;
+use MarkupCarve\Carve\Ast\Enum\Dir;
+use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\TableCell;
+use MarkupCarve\Carve\Ast\Generated\TableColumn;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Html\AttrValuePolicy;
-use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options;
 
 /**
@@ -35,6 +39,8 @@ final class TableAttributes
 
     private readonly TableReason $reason;
 
+    private readonly AttrValuePolicy $policy;
+
     public function __construct(
         private readonly TableFindings $findings,
         private readonly TableTarget $target,
@@ -43,10 +49,11 @@ final class TableAttributes
         private readonly Options $settings,
     ) {
         $this->reason = $target === TableTarget::Markdown ? TableReason::Conditional : TableReason::Omitted;
+        $this->policy = new AttrValuePolicy();
     }
 
     /**
-     * @param \MarkupCarve\Carve\Node $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param bool $rowHead The cell is in a row-header column of its body.
      * @param bool $omitted The target writes none of the node's attributes.
@@ -54,88 +61,84 @@ final class TableAttributes
      */
     public function check(Node $node, string $path, bool $rowHead = false, bool $omitted = false, bool $inHead = false): void
     {
-        $all = $this->target !== TableTarget::Html || $this->tableDropped || $node->type === 'table_column' || $omitted;
-        $this->language($node, $path, $all);
-        $attrs = $node->f['attrs'] ?? null;
-        if (!$attrs instanceof Attrs) {
+        $all = $this->target !== TableTarget::Html || $this->tableDropped || $node instanceof TableColumn || $omitted;
+        $lang = property_exists($node, 'lang') && is_string($node->lang) ? $node->lang : null;
+        $dir = property_exists($node, 'dir') && $node->dir instanceof Dir ? $node->dir : null;
+        $this->language($lang, $dir, $path, $all);
+        $attrs = $node instanceof Attributed ? $node->attributes() : null;
+        if ($attrs === null) {
             return;
         }
         if ($all && $attrs->id !== null) {
             $this->findings->add($path . '/attrs/id', TableField::Attributes, $this->reason);
         }
-        foreach ($attrs->classes as $at => $value) {
-            if ($all || $value === '' || (new AttrValuePolicy())->blanksValue('class', $value)) {
+        foreach ($attrs->classes ?? [] as $at => $value) {
+            if ($all || $value === '' || $this->policy->blanksValue('class', $value)) {
                 $this->findings->add($path . '/attrs/classes/' . $at, TableField::Attributes, $this->reason);
             }
         }
-        foreach ($attrs->pairs as $at => [$name, $value]) {
+        foreach ($attrs->keyValues ?? [] as $at => [$name, $value]) {
             if (
-                $all || $this->htmlOmits($node, $name, $value, $rowHead, $inHead)
-                || (new AttrValuePolicy())->blanksValue(strtolower($name), $value, $this->settings)
+                $all || $this->htmlOmits($node, $lang, $dir, $name, $value, $rowHead, $inHead)
+                || $this->policy->blanksValue(strtolower($name), $value, $this->settings)
             ) {
                 $this->findings->add($path . '/attrs/keyValues/' . $at, TableField::Attributes, $this->reason);
             }
         }
     }
 
-    private function language(Node $node, string $path, bool $omitted): void
+    private function language(?string $lang, ?Dir $dir, string $path, bool $omitted): void
     {
-        $lang = $node->f['lang'] ?? null;
-        if (is_string($lang) && ($omitted || $this->written('lang', $lang) !== $lang)) {
+        if ($lang !== null && ($omitted || $this->written('lang', $lang) !== $lang)) {
             $this->findings->add($path . '/lang', TableField::Attributes, $this->reason);
         }
-        if ($omitted && is_string($node->f['dir'] ?? null)) {
+        if ($omitted && $dir !== null) {
             $this->findings->add($path . '/dir', TableField::Attributes, $this->reason);
         }
     }
 
-    private function htmlOmits(Node $node, string $name, string $value, bool $rowHead, bool $inHead): bool
+    private function htmlOmits(Node $node, ?string $lang, ?Dir $dir, string $name, string $value, bool $rowHead, bool $inHead): bool
     {
         $key = strtolower($name);
-        $lang = $node->f['lang'] ?? null;
-        if ($key === 'lang' && is_string($lang)) {
+        if ($key === 'lang' && $lang !== null) {
             return $this->written('lang', $value) !== $this->written('lang', $lang);
         }
-        $dir = $node->f['dir'] ?? null;
-        if ($key === 'dir' && is_string($dir)) {
-            return $value !== $dir;
+        if ($key === 'dir' && $dir !== null) {
+            return $value !== $dir->value;
         }
 
-        return $node->type === 'table_column'
-            || ($node->type === 'table' && isset(self::TABLE_KEYS[$key]))
-            || $this->cellStructural($node, $key, $value, $rowHead, $inHead)
-            || ($key === 'data-source-line' && $this->sourceLines && $this->positioned($node) && $node->type !== 'table_cell')
+        return $node instanceof TableColumn
+            || ($node instanceof Table && isset(self::TABLE_KEYS[$key]))
+            || ($node instanceof TableCell && $this->cellStructural($node, $key, $value, $rowHead, $inHead))
+            || ($key === 'data-source-line' && $this->sourceLines && $this->positioned($node) && !$node instanceof TableCell)
             || ($key === 'style' && $this->settings->stripAuthoredStyle)
-            || (new AttrValuePolicy())->omitsName($key);
+            || $this->policy->omitsName($key);
     }
 
     /**
      * A cell key the writer replaces by the structure it writes.
      */
-    private function cellStructural(Node $node, string $key, string $value, bool $rowHead, bool $inHead): bool
+    private function cellStructural(TableCell $cell, string $key, string $value, bool $rowHead, bool $inHead): bool
     {
-        if ($node->type !== 'table_cell') {
-            return false;
-        }
         if ($key === 'colspan' || $key === 'rowspan') {
-            $count = $node->f[$key] ?? null;
+            $count = $key === 'colspan' ? $cell->colspan : $cell->rowspan;
 
-            return !is_int($count) || $count <= 1 || $value !== (string)$count;
+            return $count === null || $count <= 1 || $value !== (string)$count;
         }
         if ($key === 'scope') {
-            $scope = $node->f['scope'] ?? null;
-            $written = ($node->f['header'] ?? false) === true || $rowHead ? ($scope ?? ($inHead ? 'col' : 'row')) : $scope;
+            $scope = $cell->scope?->value;
+            $written = $cell->header || $rowHead ? ($scope ?? ($inHead ? 'col' : 'row')) : $scope;
 
-            return is_string($written) && $value !== $written;
+            return $written !== null && $value !== $written;
         }
-        $ids = $node->f['headerIds'] ?? null;
+        $ids = $cell->headerIds;
 
-        return $key === 'headers' && is_array($ids) && $value !== implode(' ', array_filter($ids, 'is_string'));
+        return $key === 'headers' && $ids !== null && $value !== implode(' ', $ids);
     }
 
     private function positioned(Node $node): bool
     {
-        return $node->start >= 0 || $node->treePos !== '';
+        return property_exists($node, 'pos') && $node->pos !== null;
     }
 
     /**
@@ -143,6 +146,6 @@ final class TableAttributes
      */
     private function written(string $key, string $value): string
     {
-        return (new AttrValuePolicy())->blanksValue($key, $value) ? '' : $value;
+        return $this->policy->blanksValue($key, $value) ? '' : $value;
     }
 }

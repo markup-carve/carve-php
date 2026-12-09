@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Preservation;
 
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Ast\Enum\TableCellSpan;
+use MarkupCarve\Carve\Ast\Generated\CellParagraph;
+use MarkupCarve\Carve\Ast\Generated\TableCell;
+use MarkupCarve\Carve\Ast\Generated\TableRow;
 
 /**
  * The row and cell fields of the matrix: header roles, spans, cell alignment, cell blocks and header associations.
@@ -28,7 +31,7 @@ final class TableCells
     }
 
     /**
-     * @param \MarkupCarve\Carve\Node $row
+     * @param \MarkupCarve\Carve\Ast\Generated\TableRow $row
      * @param string $path
      * @param bool $firstHeader The row is the one header row the Markdown table keeps.
      * @param int $rowHeads The row-header columns of the body.
@@ -38,11 +41,18 @@ final class TableCells
      *
      * @return array<int, int> The column of each cell.
      */
-    public function row(Node $row, string $path, bool $firstHeader, int $rowHeads, bool $inHead, array $aligns, ColumnCover $covered): array
-    {
+    public function row(
+        TableRow $row,
+        string $path,
+        bool $firstHeader,
+        int $rowHeads,
+        bool $inHead,
+        array $aligns,
+        ColumnCover $covered,
+    ): array {
         $this->attributes->check($row, $path);
         $columns = $this->markerSpans($row, $path, $covered);
-        foreach ($row->children ?? [] as $at => $cell) {
+        foreach ($this->cells($row) as $at => $cell) {
             $column = $columns[$at] ?? $at;
             $align = $aligns[$this->markdown ? $at : $column] ?? null;
             $this->cell($cell, $path . '/children/' . $at, $firstHeader, $column < $rowHeads, $inHead, $align);
@@ -55,18 +65,14 @@ final class TableCells
      * Span marks that extend no span are flattened; the columns follow the spans of the rows above unless the row
      * has marks.
      *
-     * @param \MarkupCarve\Carve\Node $row
-     * @param string $path
-     * @param \MarkupCarve\Carve\Preservation\ColumnCover $covered
-     *
      * @return array<int, int>
      */
-    private function markerSpans(Node $row, string $path, ColumnCover $covered): array
+    private function markerSpans(TableRow $row, string $path, ColumnCover $covered): array
     {
-        $cells = array_values($row->children ?? []);
+        $cells = $this->cells($row);
         $marked = false;
         foreach ($cells as $cell) {
-            $marked = $marked || isset($cell->f['span']);
+            $marked = $marked || $cell->span !== null;
         }
         $column = 0;
         $horizontalEnd = 0;
@@ -74,33 +80,32 @@ final class TableCells
         foreach ($cells as $at => $cell) {
             $column = $marked ? $column : $covered->nextFree($column);
             $columns[$at] = $column;
-            $span = $cell->f['span'] ?? null;
-            if ($span === 'rowspan') {
+            if ($cell->span === TableCellSpan::Rowspan) {
                 if ($covered->covers($column)) {
                     $covered->release($column);
                 } else {
                     $this->findings->add($path . '/children/' . $at, TableField::CellSpan, TableReason::Flattened);
                 }
-            } elseif ($span === 'colspan') {
+            } elseif ($cell->span === TableCellSpan::Colspan) {
                 if ($column >= $horizontalEnd) {
                     $this->findings->add($path . '/children/' . $at, TableField::CellSpan, TableReason::Flattened);
                 }
             } else {
-                $horizontalEnd = $column + $this->count($cell, 'colspan');
-                $covered->cover($column, $this->count($cell, 'colspan'), $this->count($cell, 'rowspan') - 1);
+                $horizontalEnd = $column + $this->count($cell->colspan);
+                $covered->cover($column, $this->count($cell->colspan), $this->count($cell->rowspan) - 1);
             }
-            $column += $marked ? 1 : $this->count($cell, 'colspan');
+            $column += $marked ? 1 : $this->count($cell->colspan);
         }
 
         return $columns;
     }
 
-    private function cell(Node $cell, string $path, bool $firstHeader, bool $rowHead, bool $inHead, ?string $columnAlign): void
+    private function cell(TableCell $cell, string $path, bool $firstHeader, bool $rowHead, bool $inHead, ?string $columnAlign): void
     {
-        $marker = isset($cell->f['span']);
+        $marker = $cell->span !== null;
         $this->attributes->check($cell, $path, $rowHead, $marker, $inHead);
-        foreach ($cell->children ?? [] as $at => $child) {
-            $this->attributes->check($child, $path . '/children/' . $at, false, $marker || $child->type === 'cell_paragraph');
+        foreach ($cell->children as $at => $child) {
+            $this->attributes->check($child, $path . '/children/' . $at, false, $marker || $child instanceof CellParagraph);
         }
         if ($this->html) {
             if ($marker) {
@@ -116,32 +121,33 @@ final class TableCells
     /**
      * The HTML writer writes nothing of a span mark.
      */
-    private function htmlMarker(Node $cell, string $path): void
+    private function htmlMarker(TableCell $cell, string $path): void
     {
-        if ($this->count($cell, 'colspan') > 1 || $this->count($cell, 'rowspan') > 1) {
+        if ($this->count($cell->colspan) > 1 || $this->count($cell->rowspan) > 1) {
             $this->findings->add($path, TableField::CellSpan, TableReason::Omitted);
         }
-        if (($cell->f['header'] ?? false) === true) {
+        if ($cell->header) {
             $this->findings->add($path, TableField::HeaderRole, TableReason::Omitted);
         }
-        foreach (['align', 'valign'] as $key) {
-            if (isset($cell->f[$key])) {
-                $this->findings->add($path, TableField::CellAlignment, TableReason::Omitted);
-            }
+        if ($cell->align !== null) {
+            $this->findings->add($path, TableField::CellAlignment, TableReason::Omitted);
         }
-        if (($cell->children ?? []) !== []) {
+        if ($cell->valign !== null) {
+            $this->findings->add($path, TableField::CellAlignment, TableReason::Omitted);
+        }
+        if ($cell->children !== []) {
             $this->findings->add($path, TableField::CellBlocks, TableReason::Omitted);
         }
         $this->associations($cell, $path);
     }
 
-    private function structure(Node $cell, string $path, bool $firstHeader, bool $rowHead, ?string $columnAlign): void
+    private function structure(TableCell $cell, string $path, bool $firstHeader, bool $rowHead, ?string $columnAlign): void
     {
         $lossy = $this->markdown ? TableReason::Conditional : TableReason::Flattened;
-        if ((($cell->f['header'] ?? false) === true || $rowHead) && (!$this->markdown || !$firstHeader)) {
+        if (($cell->header || $rowHead) && (!$this->markdown || !$firstHeader)) {
             $this->findings->add($path, TableField::HeaderRole, $lossy);
         }
-        if ($this->count($cell, 'colspan') > 1 || $this->count($cell, 'rowspan') > 1) {
+        if ($this->count($cell->colspan) > 1 || $this->count($cell->rowspan) > 1) {
             $this->findings->add($path, TableField::CellSpan, TableReason::Flattened);
         }
         $this->alignment($cell, $path, $columnAlign);
@@ -150,24 +156,23 @@ final class TableCells
         }
     }
 
-    private function alignment(Node $cell, string $path, ?string $columnAlign): void
+    private function alignment(TableCell $cell, string $path, ?string $columnAlign): void
     {
-        $align = $cell->f['align'] ?? null;
+        $align = $cell->align?->value;
         if ($align !== null && ($this->markdown ? $align !== $columnAlign : $align !== 'left')) {
             $this->findings->add($path, TableField::CellAlignment, $this->markdown ? TableReason::Conditional : TableReason::Omitted);
         }
-        if (isset($cell->f['valign'])) {
+        if ($cell->valign !== null) {
             $this->findings->add($path, TableField::CellAlignment, TableReason::Omitted);
         }
     }
 
-    private function associations(Node $cell, string $path): void
+    private function associations(TableCell $cell, string $path): void
     {
-        if (isset($cell->f['scope'])) {
+        if ($cell->scope !== null) {
             $this->findings->add($path, TableField::HeaderAssociation, TableReason::Omitted);
         }
-        $ids = $cell->f['headerIds'] ?? null;
-        if (is_array($ids) && $ids !== []) {
+        if ($cell->headerIds !== null && $cell->headerIds !== []) {
             $this->findings->add($path, TableField::HeaderAssociation, TableReason::Omitted);
         }
     }
@@ -175,23 +180,29 @@ final class TableCells
     /**
      * The cell holds more than one text paragraph, or a span mark holds content.
      */
-    private function blocks(Node $cell): bool
+    private function blocks(TableCell $cell): bool
     {
-        $children = $cell->children ?? [];
+        $children = $cell->children;
         if ($children === []) {
             return false;
         }
-        if (isset($cell->f['span']) || count($children) > 1) {
+        if ($cell->span !== null || count($children) > 1) {
             return true;
         }
 
-        return $children[0]->type !== 'cell_paragraph';
+        return !$children[0] instanceof CellParagraph;
     }
 
-    private function count(Node $cell, string $key): int
+    /**
+     * @return array<int, \MarkupCarve\Carve\Ast\Generated\TableCell>
+     */
+    private function cells(TableRow $row): array
     {
-        $value = $cell->f[$key] ?? null;
+        return array_filter($row->children, static fn (object $cell): bool => $cell instanceof TableCell);
+    }
 
-        return is_int($value) ? $value : 1;
+    private function count(?int $value): int
+    {
+        return $value ?? 1;
     }
 }

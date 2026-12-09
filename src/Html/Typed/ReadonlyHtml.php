@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use Closure;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
@@ -63,6 +64,11 @@ use WeakMap;
 final class ReadonlyHtml
 {
     private ?ClaimReplay $claimReplay = null;
+
+    /**
+     * @var (\Closure(\MarkupCarve\Carve\Ast\Generated\Document): void)|null
+     */
+    private ?Closure $assess = null;
 
     /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document $input
@@ -255,14 +261,22 @@ final class ReadonlyHtml
      * @param \MarkupCarve\Carve\Generated\Options|null $options
      * @param bool $lossless The caller reports losses.
      * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
+     * @param (\Closure(\MarkupCarve\Carve\Ast\Generated\Document): void)|null $assess Reads the parsed tree before it
+     *   renders (C2-T-075).
      *
      * @throws \MarkupCarve\Carve\CarveInputError
      * @throws \MarkupCarve\Carve\CarveRenderError
      *
      * @return \MarkupCarve\Carve\RenderResult|null Null for the engine path.
      */
-    public function ofSource(string $source, ?TypedOptions $options, bool $lossless, ?PhpRender $host = null): ?RenderResult
-    {
+    public function ofSource(
+        string $source,
+        ?TypedOptions $options,
+        bool $lossless,
+        ?PhpRender $host = null,
+        ?Closure $assess = null,
+    ): ?RenderResult {
+        $this->assess = $assess;
         $opts = $this->options($options, $host);
         $max = Profile::maxLength($opts->profile);
         if ($max !== null && strlen($source) > $max) {
@@ -373,6 +387,10 @@ final class ReadonlyHtml
         // A loss on the fence of a captioned claimed fence names its range below the attribute lines too.
         $ownLines = $renderer->o->sourceLines || $lossless && $renderer->o->extensions !== [] ? new OwnLines() : null;
         $parsed = $parse->parse($source, $positions, $ownLines);
+        if ($this->assess !== null) {
+            ($this->assess)($parsed->tree);
+            $this->assess = null;
+        }
         $origin = TypedSources::origin($parsed->tree);
 
         return [

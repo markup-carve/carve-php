@@ -39,11 +39,11 @@ use MarkupCarve\Carve\Json\EngineIncludeScope;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedNodeMap;
+use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\ViewCheck;
 use MarkupCarve\Carve\Layout\LayoutBuilder;
 use MarkupCarve\Carve\Preservation\TablePreservation;
 use MarkupCarve\Carve\Preservation\TablePreservationOutput;
-use MarkupCarve\Carve\Preservation\TableTarget;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Walk;
@@ -230,23 +230,20 @@ trait ParseOperations
     }
 
     /**
-     * C2-T-075: assesses the tree of the source, or the supplied tree, then renders the same input with the target
-     * renderer; an HTML source is parsed once, for both.
+     * C2-T-075 for an HTML source the readonly render does not take: assesses the parsed tree, then renders it; the
+     * source is parsed once, for both.
      *
      * @throws \LogicException
      */
-    public static function renderWithTablePreservation(Node|string $sourceOrTree, TablePreservation $run): TablePreservationOutput
+    public static function renderWithTablePreservation(string $source, TablePreservation $run): TablePreservationOutput
     {
-        if (!is_string($sourceOrTree) || $run->target !== TableTarget::Html) {
-            return $run->render($sourceOrTree);
-        }
         $report = null;
         $rendered = self::renderDetailed(
-            $sourceOrTree,
+            $source,
             [],
             $run->renderOptions,
-            assess: static function (Node $doc) use ($run, &$report): void {
-                $report = $run->assess($doc);
+            assess: static function (Node $doc) use ($run, $source, &$report): void {
+                $report = $run->assess(TypedSources::typed($doc, $source));
             },
         );
         $report ??= throw new LogicException('source not assessed');
