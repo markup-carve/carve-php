@@ -29,6 +29,7 @@ use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderLog;
+use MarkupCarve\Carve\Include\IncludeReplay;
 use MarkupCarve\Carve\Include\TypedIncludeFallback;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeReader;
@@ -68,6 +69,8 @@ final class ReadonlyTransforms
 
     private ?ClaimReplay $claimReplay = null;
 
+    private ?IncludeReplay $includeReplay = null;
+
     /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document|string $input
      * @param array<object> $transforms
@@ -98,6 +101,8 @@ final class ReadonlyTransforms
      *
      * @param string $source
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $all
+     *
+     * @throws \MarkupCarve\Carve\CarveInputError
      */
     private function ofSource(string $source, array $all): ?RenderResult
     {
@@ -105,8 +110,28 @@ final class ReadonlyTransforms
         if ($max !== null && strlen($source) > $max) {
             throw new CarveInputError($this->opts->profile, $max);
         }
-        $html = new ReadonlyHtml();
+        $includes = null;
+        if ($this->opts->includeResolver !== null) {
+            $includes = new IncludeReplay();
+            $this->opts->includeResolver = $includes->recording($this->opts->includeResolver);
+        }
         $claims = new ClaimLog();
+        $result = $this->parsedAndRendered($source, $all, $claims);
+        // The engine path parses again: the claims and includes this parse made are replayed, not asked twice.
+        $this->claimReplay = $result === null ? $this->claimReplay ?? $claims->replay : null;
+        $this->includeReplay = $result === null ? $includes : null;
+
+        return $result;
+    }
+
+    /**
+     * @param string $source
+     * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $all
+     * @param \MarkupCarve\Carve\Extension\ClaimLog $claims
+     */
+    private function parsedAndRendered(string $source, array $all, ClaimLog $claims): ?RenderResult
+    {
+        $html = new ReadonlyHtml();
         $parse = $html->sourceParse($this->opts, $source, true, $claims);
         if ($parse === null) {
             return null;
@@ -121,11 +146,8 @@ final class ReadonlyTransforms
         } catch (TypedIncludeFallback) {
             return null;
         }
-        $result = $this->fromParsed($html, $parsed, $source, $all, $ownLines);
-        // The engine path parses again: the claims this parse made are replayed, not called twice.
-        $this->claimReplay = $result === null ? $claims->replay : null;
 
-        return $result;
+        return $this->fromParsed($html, $parsed, $source, $all, $ownLines);
     }
 
     /**
@@ -301,6 +323,14 @@ final class ReadonlyTransforms
     public function claimReplay(): ?ClaimReplay
     {
         return $this->claimReplay;
+    }
+
+    /**
+     * The include answers of the last source render that took the engine path after its typed parse asked them.
+     */
+    public function includeReplay(): ?IncludeReplay
+    {
+        return $this->includeReplay;
     }
 
     /**

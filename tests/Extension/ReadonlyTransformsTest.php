@@ -167,6 +167,35 @@ final class ReadonlyTransformsTest extends TestCase
         self::assertSame($expected->html, $result->html);
     }
 
+    /**
+     * A changed view with an expanded include takes the engine path after the typed parse asked the resolver: the
+     * engine gets the answer it gave.
+     */
+    public function testAnIncludeResolverIsAskedOnceWhenAChangedViewTakesTheEnginePath(): void
+    {
+        $calls = 0;
+        $options = new Options(includes: new Includes(
+            resolver: static function (IncludeRequest $request) use (&$calls): IncludeResponse {
+                $calls++;
+
+                return new IncludeResponse("Included.\n", $request->path);
+            },
+        ));
+        $append = new DocumentTransform('append', static fn (Document $view): Document => $view->withChildren([
+            ...$view->children,
+            new Paragraph([new Text('After.')]),
+        ]));
+
+        $result = Carve::renderWithDocumentTransforms("A\n\n{{ x.crv }}\n", [$append], $options);
+        $typed = $calls;
+        $calls = 0;
+        $expected = Engine::renderWithDocumentTransforms("A\n\n{{ x.crv }}\n", [$append], $options);
+
+        self::assertSame(1, $typed);
+        self::assertSame($calls, $typed);
+        self::assertSame($expected->html, $result->html);
+    }
+
     public function testWithoutATransformAParseEntryKeepsItsPath(): void
     {
         $result = (new ReadonlyTransforms())->of("::: |#\n", [], null, null);

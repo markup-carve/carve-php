@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
+use MarkupCarve\Carve\Include\IncludeReplay;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\RenderResult;
 
@@ -68,12 +69,14 @@ final class RegisteredTransforms
         $replayed = $readonly->replayed();
 
         ClaimReplay::$pending = $readonly->claimReplay();
+        IncludeReplay::$pending = $readonly->includeReplay();
         try {
             $engineInput = TypedSources::input($input);
 
             return Engine::renderWithDocumentTransforms($engineInput, $replayed ?? [], $options ?? [], $host, $replayed === null);
         } finally {
             ClaimReplay::$pending = null;
+            IncludeReplay::$pending = null;
         }
     }
 }

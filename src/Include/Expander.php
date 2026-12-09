@@ -165,7 +165,7 @@ final class Expander
     {
         try {
             $resolver = $this->options->includeResolver;
-            $answer = $resolver === null ? ['error' => 'unreadable'] : $resolver($request);
+            $answer = $resolver === null ? ['error' => 'unreadable'] : (IncludeReplay::$pending?->answer($request) ?? $resolver($request));
         } catch (Throwable) {
             return ['error' => 'include-unreadable'];
         }
