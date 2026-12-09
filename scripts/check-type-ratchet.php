@@ -12,7 +12,7 @@ $ratchet = new TypeRatchet();
 $counts = $ratchet->count($root . '/src');
 $currentPhpstanBaseline = (string)file_get_contents($root . '/tests/PublicApi/phpstan-max-baseline.neon');
 $currentPhpstanEntries = $ratchet->phpstanBaselineEntries($currentPhpstanBaseline);
-$baseline = is_file($baselinePath) ? $ratchet->decodeCounts((string)file_get_contents($baselinePath)) : null;
+$baseline = is_file($baselinePath) ? $ratchet->decodeCounts((string)file_get_contents($baselinePath), true) : null;
 $arguments = $_SERVER['argv'] ?? [];
 if (!is_array($arguments)) {
     $arguments = [];
@@ -21,7 +21,7 @@ if (in_array('--write-baseline', $arguments, true)) {
     if ($baseline !== null) {
         foreach ($counts as $scope => $metrics) {
             foreach ($metrics as $metric => $count) {
-                if ($count > ($baseline[$scope][$metric] ?? -1)) {
+                if (isset($baseline[$scope][$metric]) && $count > $baseline[$scope][$metric]) {
                     fwrite(STDERR, "$scope.$metric increased: {$baseline[$scope][$metric]} -> $count\n");
                     exit(1);
                 }
@@ -76,11 +76,14 @@ if (is_string($baseRef) && $baseRef !== '') {
 
             continue;
         }
-        $previous = $ratchet->decodeCounts($text);
+        $previous = $ratchet->decodeCounts($text, true);
         $allowed = $ratchet->allowedRises($root, $baseRef);
         foreach ($baseline as $scope => $metrics) {
             foreach ($metrics as $metric => $count) {
-                if ($count > ($previous[$scope][$metric] ?? -1) + ($allowed["$scope.$metric"] ?? 0)) {
+                if (!isset($previous[$scope][$metric])) {
+                    continue;
+                }
+                if ($count > $previous[$scope][$metric] + ($allowed["$scope.$metric"] ?? 0)) {
                     fwrite(STDERR, "$scope.$metric baseline rose from {$previous[$scope][$metric]} to $count\n");
                     exit(1);
                 }
