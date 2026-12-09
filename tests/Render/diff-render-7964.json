@@ -1,0 +1,306 @@
+{
+  "description": "renderDiff cases DR-020 and DR-021 of carve spec/0.2/conformance/diff-render.json at dd20630 (carve#7964, C2-H-220), and sibling shapes checked against carve-js main.",
+  "cases": [
+    {
+      "id": "DR-020",
+      "summary": "a changed snippet definition renders nothing and writes no line",
+      "clauses": [
+        "C2-H-220"
+      ],
+      "before": "{$a}: x\n\n{{ $a }}\n",
+      "after": "{$a}: y\n\n{{ $a }}\n",
+      "options": {},
+      "expected": {
+        "html": "<p><del class=\"carve-diff\">x</del><ins class=\"carve-diff\">y</ins></p>"
+      }
+    },
+    {
+      "id": "DR-021",
+      "summary": "two changed snippet definitions before a heading write no lines",
+      "clauses": [
+        "C2-H-220"
+      ],
+      "before": "{$a}: x\n{$b}: p\n\n# {{ $a }} {{ $b }}\n",
+      "after": "{$a}: y\n{$b}: q\n\n# {{ $a }} {{ $b }}\n",
+      "options": {},
+      "expected": {
+        "html": "<section id=\"y-q\">\n  <h1><del class=\"carve-diff\">x</del><ins class=\"carve-diff\">y</ins> <del class=\"carve-diff\">p</del><ins class=\"carve-diff\">q</ins></h1>\n</section>"
+      }
+    },
+    {
+      "id": "7964-01",
+      "summary": "a changed definition before \"Text.\" writes no line (sections true)",
+      "clauses": [
+        "C2-H-220"
+      ],
+      "before": "{$a}: x\n\nText.\n",
+      "after": "{$a}: y\n\nText.\n",
+      "options": {
+        "sections": true
+      },
+      "expected": {
+        "html": "<p>Text.</p>"
+      }
+    },
+    {
+      "id": "7964-02",
+      "summary": "a changed definition before \"Text.\" writes no line (sections false)",
+      "clauses": [
+        "C2-H-220"
+      ],
+      "before": "{$a}: x\n\nText.\n",
+      "after": "{$a}: y\n\nText.\n",
+      "options": {
+        "sections": false
+      },
+      "expected": {
+        "html": "<p>Text.</p>"
+      }
+    },
+    {
+      "id": "7964-03",
+      "summary": "a changed definition before \"# Head\" writes no line (sections true)",
+      "clauses": [
+        "C2-H-220"
+      ],
+      "before": "{$a}: x\n\n# Head\n",
+      "after": "{$a}: y\n\n# Head\n",
+      "options": {
+        "sections": true
+      },
+      "expected": {
+        "html": "<section id=\"Head\">\n  <h1>Head</h1>\n</section>"
+      }
+    },
+    {
+      "id": "7964-04",
+      "summary": "a changed definition before \"# Head\" writes no line (sections false)",
+      "clauses": [
+        "C2-H-220"
+      ],
+      "before": "{$a}: x\n\n# Head\n",
+      "after": "{$a}: y\n\n# Head\n",
+      "options": {
+        "sections": false
+      },
+      "expected": {
+        "html": "<h1 id=\"Head\">Head</h1>"
+      }
+    },
+    {
+      "id": "7964-05",
+      "summary": "a changed definition before \"- item\" writes no line (sections true)",
+      "clauses": [
+        "C2-H-220"
+      ],
+      "before": "{$a}: x\n\n- item\n",
+      "after": "{$a}: y\n\n- item\n",
+      "options": {
+        "sections": true
+      },
+      "expected": {
+        "html": "<ul>\n  <li>item</li>\n</ul>"
+      }
+    },
+    {
+      "id": "7964-06",
+      "summary": "a changed definition before \"- item\" writes no line (sections false)",
+      "clauses": [
+        "C2-H-220"
+      ],
+      "before": "{$a}: x\n\n- item\n",
+      "after": "{$a}: y\n\n- item\n",
+      "options": {
+        "sections": false
+      },
+      "expected": {
+        "html": "<ul>\n  <li>item</li>\n</ul>"
+      }
+    },
+    {
+      "id": "7964-07",
+      "summary": "a changed definition before \"1. one\" writes no line (sections true)",
+      "clauses": [
+        "C2-H-220"
+      ],
+      "before": "{$a}: x\n\n1. one\n",
+      "after": "{$a}: y\n\n1. one\n",
+      "options": {
+        "sections": true
+      },
+      "expected": {
+        "html": "<ol>\n  <li>one</li>\n</ol>"
+      }
+    },
+    {
+      "id": "7964-08",
+      "summary": "a changed definition before \"1. one\" writes no line (sections false)",
+      "clauses": [
+        "C2-H-220"
+      ],
+      "before": "{$a}: x\n\n1. one\n",
+      "after": "{$a}: y\n\n1. one\n",
+      "options": {
+        "sections": false
+      },
+      "expected": {
+        "html": "<ol>\n  <li>one</li>\n</ol>"
+      }
+    },
+    {
+      "id": "7964-09",
+      "summary": "a changed definition before \"> quote\" writes no line (sections true)",
+      "clauses": [
+        "C2-H-220"
+      ],
+      "before": "{$a}: x\n\n> quote\n",
+      "after": "{$a}: y\n\n> quote\n",
+      "options": {
+        "sections": true
+      },
+      "expected": {
+        "html": "<blockquote><p>quote</p></blockquote>"
+      }
+    },
+    {
+      "id": "7964-10",
+      "summary": "a changed definition before \"> quote\" writes no line (sections false)",
+      "clauses": [
+        "C2-H-220"
+      ],
+      "before": "{$a}: x\n\n> quote\n",
+      "after": "{$a}: y\n\n> quote\n",
+      "options": {
+        "sections": false
+      },
+      "expected": {
+        "html": "<blockquote><p>quote</p></blockquote>"
+      }
+    },
+    {
+      "id": "7964-11",
+      "summary": "a changed definition before \"|= H |\\n| c |\" writes no line (sections true)",
+      "clauses": [
+        "C2-H-220"
+      ],
+      "before": "{$a}: x\n\n|= H |\n| c |\n",
+      "after": "{$a}: y\n\n|= H |\n| c |\n",
+      "options": {
+        "sections": true
+      },
+      "expected": {
+        "html": "<table>\n  <thead>\n    <tr><th scope=\"col\">H</th></tr>\n  </thead>\n  <tbody>\n    <tr><td>c</td></tr>\n  </tbody>\n</table>"
+      }
+    },
+    {
+      "id": "7964-12",
+      "summary": "a changed definition before \"|= H |\\n| c |\" writes no line (sections false)",
+      "clauses": [
+        "C2-H-220"
+      ],
+      "before": "{$a}: x\n\n|= H |\n| c |\n",
+      "after": "{$a}: y\n\n|= H |\n| c |\n",
+      "options": {
+        "sections": false
+      },
+      "expected": {
+        "html": "<table>\n  <thead>\n    <tr><th scope=\"col\">H</th></tr>\n  </thead>\n  <tbody>\n    <tr><td>c</td></tr>\n  </tbody>\n</table>"
+      }
+    },
+    {
+      "id": "7964-13",
+      "summary": "a changed definition before \":: t\\n: d\" writes no line (sections true)",
+      "clauses": [
+        "C2-H-220"
+      ],
+      "before": "{$a}: x\n\n:: t\n: d\n",
+      "after": "{$a}: y\n\n:: t\n: d\n",
+      "options": {
+        "sections": true
+      },
+      "expected": {
+        "html": "<dl>\n  <dt>t</dt>\n  <dd>d</dd>\n</dl>"
+      }
+    },
+    {
+      "id": "7964-14",
+      "summary": "a changed definition before \":: t\\n: d\" writes no line (sections false)",
+      "clauses": [
+        "C2-H-220"
+      ],
+      "before": "{$a}: x\n\n:: t\n: d\n",
+      "after": "{$a}: y\n\n:: t\n: d\n",
+      "options": {
+        "sections": false
+      },
+      "expected": {
+        "html": "<dl>\n  <dt>t</dt>\n  <dd>d</dd>\n</dl>"
+      }
+    },
+    {
+      "id": "7964-15",
+      "summary": "a changed definition after the block writes no line",
+      "clauses": [
+        "C2-H-220"
+      ],
+      "before": "Text.\n\n{$a}: x\n",
+      "after": "Text.\n\n{$a}: y\n",
+      "options": {},
+      "expected": {
+        "html": "<p>Text.</p>"
+      }
+    },
+    {
+      "id": "7964-16",
+      "summary": "an added definition writes no line",
+      "clauses": [
+        "C2-H-220"
+      ],
+      "before": "Text.\n",
+      "after": "{$a}: y\n\nText.\n",
+      "options": {},
+      "expected": {
+        "html": "<p>Text.</p>"
+      }
+    },
+    {
+      "id": "7964-17",
+      "summary": "a removed definition writes no line",
+      "clauses": [
+        "C2-H-220"
+      ],
+      "before": "{$a}: x\n\nText.\n",
+      "after": "Text.\n",
+      "options": {},
+      "expected": {
+        "html": "<p>Text.</p>"
+      }
+    },
+    {
+      "id": "7964-18",
+      "summary": "a changed definition between two paragraphs writes no line",
+      "clauses": [
+        "C2-H-220"
+      ],
+      "before": "A.\n\n{$a}: x\n\nB.\n",
+      "after": "A.\n\n{$a}: y\n\nB.\n",
+      "options": {},
+      "expected": {
+        "html": "<p>A.</p>\n<p>B.</p>"
+      }
+    },
+    {
+      "id": "7964-19",
+      "summary": "several changed definitions write no lines around a used snippet",
+      "clauses": [
+        "C2-H-220"
+      ],
+      "before": "{$a}: x\n{$b}: p\n\nMid.\n\n{{ $a }} {{ $b }}\n",
+      "after": "{$a}: y\n{$b}: q\n\nMid.\n\n{{ $a }} {{ $b }}\n",
+      "options": {},
+      "expected": {
+        "html": "<p>Mid.</p>\n<p><del class=\"carve-diff\">x</del><ins class=\"carve-diff\">y</ins> <del class=\"carve-diff\">p</del><ins class=\"carve-diff\">q</ins></p>"
+      }
+    }
+  ]
+}

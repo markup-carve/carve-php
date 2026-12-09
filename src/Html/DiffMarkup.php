@@ -34,6 +34,16 @@ final readonly class DiffMarkup
         ) ?? $html;
     }
 
+    /**
+     * A replaced block: an empty side (a block that renders nothing) writes no line.
+     */
+    public function replaced(string $before, string $after): string
+    {
+        $marks = [$this->mark('old', $before, true), $this->mark('new', $after, true)];
+
+        return implode("\n", array_filter($marks, static fn (string $html): bool => $html !== ''));
+    }
+
     public function mark(string $kind, string $html, bool $block = false): string
     {
         if ($html === '') {

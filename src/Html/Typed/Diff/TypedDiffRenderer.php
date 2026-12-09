@@ -405,10 +405,7 @@ final class TypedDiffRenderer
         }
         $deleted = $this->markup->notes($this->documentHtml($this->oldHtml, $this->old));
 
-        return implode("\n", array_filter([
-            $this->markup->mark(DiffStepKind::Old, $this->markup->inert($deleted), true),
-            $this->markup->mark(DiffStepKind::New, $after, true),
-        ]));
+        return $this->markup->replaced($this->markup->inert($deleted), $after);
     }
 
     private function blockStep(DiffStep $step): string
@@ -442,7 +439,7 @@ final class TypedDiffRenderer
     {
         // A table or description list that nests its own kind on either side is replaced as a whole.
         if ($this->nestsItsKind($old, $next)) {
-            return $this->markup->mark(DiffStepKind::Old, $before, true) . "\n" . $this->markup->mark(DiffStepKind::New, $after, true);
+            return $this->markup->replaced($before, $after);
         }
         $left = $this->children($old);
         if ($next instanceof Paragraph || $next instanceof Heading || $next instanceof CellParagraph) {
