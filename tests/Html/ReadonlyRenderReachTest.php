@@ -113,6 +113,20 @@ final class ReadonlyRenderReachTest extends TestCase
     }
 
     /**
+     * C2-H-069: under a profile that keeps line blocks, a comment in a line writes nothing and takes its line break.
+     */
+    public function testACommentInAVerseLineUnderAProfileRendersFromReadonlyNodes(): void
+    {
+        $source = "- ::: |\n  a\n%% c\nb";
+        $options = new Options(profile: RenderProfile::Article);
+        $result = (new ReadonlyHtml())->ofSource($source, $options, true);
+        $html = "<ul>\n  <li>\n    <div class=\"line-block\">\n      <p>a<br>\nb</p>\n    </div>\n  </li>\n</ul>";
+
+        $this->assertSame($html, $result?->html);
+        $this->assertSame(['unclosed-container-fence'], array_map(static fn ($entry): string => $entry->code, $result->diagnostics));
+    }
+
+    /**
      * A tree has no source, so no profile length limit applies to it, as on the engine path; the heading degrades
      * (C2-H-165).
      */

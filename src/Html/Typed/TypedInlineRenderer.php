@@ -259,14 +259,13 @@ final class TypedInlineRenderer
         }
         $out = '';
         // C2-H-069: a comment writes nothing, and one line break beside a line of comments only is not written.
-        $list = count($nodes) > 1 && $this->profile === null ? $this->dropCommentLineBreaks($nodes, $nested) : $nodes;
+        $list = count($nodes) > 1 ? $this->dropCommentLineBreaks($nodes, $nested, $this->profile) : $nodes;
         foreach ($list as $node) {
             $written = strlen($out);
             $out .= match (true) {
                 $node instanceof Text => $verseText->write($node->value, $this->verseLead),
                 $node instanceof SoftBreak => $this->softBreak,
-                $node instanceof Comment && $this->profile === null => '',
-                $node instanceof Comment => throw new UnsupportedNode(),
+                $node instanceof Comment => $this->profile?->comment($this, $node) ?? '',
                 default => $this->inlineNode($node),
             };
             // A node that writes nothing leaves the lead of the line in place.
