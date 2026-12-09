@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Node;
@@ -47,6 +48,7 @@ final class TypedSources
      * @param bool $snippets False only when the parse saw no snippet definition or use.
      * @param array<string, string> $includeSources The text of each expanded include file, by id.
      * @param array<string>|null $rendered See ParseOrigin.
+     * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines See ParseOrigin.
      */
     public static function remember(
         Document $doc,
@@ -56,9 +58,10 @@ final class TypedSources
         bool $snippets = true,
         array $includeSources = [],
         ?array $rendered = null,
+        ?OwnLines $ownLines = null,
     ): void {
         self::$sources ??= new WeakMap();
-        self::$sources[$doc] = new ParseOrigin($source, $headingIds, $includes, $snippets, $includeSources, $rendered);
+        self::$sources[$doc] = new ParseOrigin($source, $headingIds, $includes, $snippets, $includeSources, $rendered, $ownLines);
     }
 
     public static function rememberResolvedHeadingIds(Document $doc, HeadingIds $headingIds): void
@@ -91,6 +94,9 @@ final class TypedSources
         }
         $node = TypedTree::toInternal($doc);
         $origin = self::origin($doc);
+        if ($origin?->ownLines !== null) {
+            (new EngineOwnStarts($origin->ownLines))->apply($node);
+        }
         // The engine reads each expanded include as a definition scope of its own only with the files' texts.
         $node->includeSources = $origin->includeSources ?? [];
         $source = $origin?->source;

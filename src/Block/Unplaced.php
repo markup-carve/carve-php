@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Block;
 
 use MarkupCarve\Carve\Ast\ChildListRewriter;
+use MarkupCarve\Carve\Ast\Generated\Caption;
 use MarkupCarve\Carve\Ast\Node;
 
 /**
@@ -41,10 +42,27 @@ final class Unplaced
 
     private function placeless(Node $node): Node
     {
+        $node = $this->uncaptioned($node);
         if (!method_exists($node, 'withPos') || !property_exists($node, 'pos') || $node->pos === null) {
             return $node;
         }
         $copy = $node->withPos(null);
+
+        return $copy instanceof Node ? $copy : $node;
+    }
+
+    /**
+     * The rewriter edits child lists only, so a caption, a single child, keeps its position until here.
+     */
+    private function uncaptioned(Node $node): Node
+    {
+        if (
+            !method_exists($node, 'withCaption') || !property_exists($node, 'caption') || !$node->caption instanceof Caption
+            || $node->caption->pos === null
+        ) {
+            return $node;
+        }
+        $copy = $node->withCaption($node->caption->withPos(null));
 
         return $copy instanceof Node ? $copy : $node;
     }

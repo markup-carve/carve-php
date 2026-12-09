@@ -25,6 +25,7 @@ use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownCopyRefs;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownTargets;
+use MarkupCarve\Carve\Extension\ClaimScan;
 use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Extension\View\ViewRewrite;
@@ -192,16 +193,15 @@ final class ReadonlyRenderView
         if ($max !== null && strlen($source) > $max) {
             throw new CarveInputError($opts->profile, $max);
         }
-        // The claims run on the source as the render's claim pass runs them, with the render's quotes (C2-X-032). The
-        // view comes before the document transforms (C2-X-053), so a registered one does not run.
+        // The claims run on the source as the render's claim pass runs them, with the render's quotes (C2-X-032).
         $parse = new TypedParse(
             $opts,
             claimQuotes: $opts->smartTypography ? $opts->quotes : null,
             claimPositions: true,
             slotCopies: SlotCopies::View,
-            transformsRun: true,
         );
-        if (!$parse->takes($source) && !$parse->takesClaimed($source)) {
+        // The view resolves heading keys with the render's quote glyphs, which the typed parse does not read.
+        if (!$parse->takes($source) && !$parse->takesClaimed() || (new ClaimScan($opts->extensions))->setsQuotes()) {
             return null;
         }
         try {

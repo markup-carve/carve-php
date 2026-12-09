@@ -125,7 +125,7 @@ final class Includes
         $opts = Options::from($engineOptions, ['parse', 'resolve']);
         $parse = new TypedParse($opts);
         $replay = null;
-        if ($parse->takes($source) || $parse->takesClaimed($source)) {
+        if ($parse->takes($source) || $parse->takesClaimed()) {
             try {
                 return $parse->parse($source, true);
             } catch (TypedClaimFallback $fallback) {

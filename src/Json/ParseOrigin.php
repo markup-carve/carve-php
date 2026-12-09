@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Json;
 
+use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 
 /**
@@ -23,6 +24,8 @@ final readonly class ParseOrigin
      * @param array<string, string> $includeSources The text of each expanded include file, by id.
      * @param array<string>|null $rendered The extensions with a renderer that an engine parse with extensions resolved
      *   the tree with, by name and version; a render resolves it alike only with the same set (C2-X-032).
+     * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines The own lines of the captioned blocks of a parse with
+     *   positions (C2-H-062).
      */
     public function __construct(
         public ?string $source,
@@ -31,6 +34,7 @@ final readonly class ParseOrigin
         public bool $snippets = true,
         public array $includeSources = [],
         public ?array $rendered = null,
+        public ?OwnLines $ownLines = null,
     ) {
     }
 }

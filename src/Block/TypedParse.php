@@ -13,6 +13,9 @@ use MarkupCarve\Carve\Extension\ClaimScan;
 use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Extension\TypedClaims;
+use MarkupCarve\Carve\Html\Typed\TypedResultWriter;
+use MarkupCarve\Carve\Html\Typed\TypedViewResolver;
+use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Include\TypedExpander;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Layout\LayoutDecoder;
@@ -32,7 +35,6 @@ final readonly class TypedParse
 {
     /**
      * @param \MarkupCarve\Carve\Options $options
-     * @param bool $transformsRun The caller runs the registered document transforms on the parse itself.
      * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $claimQuotes The quote glyphs of the render
      *   a claim runs in (`Claim::$quotes`).
      * @param bool $claimPositions A parse without positions still gives them to the nodes a claim transform is handed,
@@ -44,7 +46,6 @@ final readonly class TypedParse
      */
     public function __construct(
         private Options $options,
-        private bool $transformsRun = false,
         private ?array $claimQuotes = null,
         private bool $claimPositions = false,
         private SlotCopies $slotCopies = SlotCopies::Refused,
@@ -60,21 +61,18 @@ final readonly class TypedParse
     public function takes(?string $source = null): bool
     {
         $extensions = $this->options->extensions;
-        $unclaimed = $extensions === [] || ($source !== null && (new ClaimScan($extensions, $this->transformsRun))->unclaimed($source));
+        $unclaimed = $extensions === [] || ($source !== null && (new ClaimScan($extensions))->unclaimed($source));
 
         return $unclaimed && ($extensions === [] || $this->options->includeResolver === null);
     }
 
     /**
      * A source an extension may claim, which the typed claim pass reads (`parse()` throws `TypedClaimFallback` where
-     * it cannot). Includes and the inline options of an extension take the engine parse.
+     * it cannot). Includes take the engine parse.
      */
-    public function takesClaimed(string $source): bool
+    public function takesClaimed(): bool
     {
-        $extensions = $this->options->extensions;
-
-        return $extensions !== [] && $this->options->includeResolver === null
-            && (new ClaimScan($extensions, $this->transformsRun))->inert();
+        return $this->options->extensions !== [] && $this->options->includeResolver === null;
     }
 
     /**
@@ -127,6 +125,8 @@ final readonly class TypedParse
         ?OwnLines $ownLines = null,
         ?ReadbackScope $scope = null,
     ): ParseResult {
+        // C2-H-062: a render of the tree writes the own line of a captioned block, which only the parse sees.
+        $ownLines ??= $positions ? new OwnLines() : null;
         $gc = gc_enabled();
         gc_disable();
         try {
@@ -177,6 +177,7 @@ final readonly class TypedParse
             $snippets,
             $expander->sources ?? [],
             $claimed === null ? null : [],
+            $positions ? $ownLines : null,
         );
 
         return new ParseResult($doc, $entries, $suppressed);
@@ -185,7 +186,7 @@ final readonly class TypedParse
     private function claimScope(string $source): ?ClaimScope
     {
         $extensions = $this->options->extensions;
-        if ($extensions === [] || (new ClaimScan($extensions, $this->transformsRun))->unclaimed($source)) {
+        if ($extensions === [] || (new ClaimScan($extensions))->unclaimed($source)) {
             return null;
         }
 
@@ -196,26 +197,49 @@ final readonly class TypedParse
 
     /**
      * C2-X-005: the tree after the claim pass, or null when no extension can claim a node of the source. A finding
-     * holds a path of the tree before the claims, which the engine pass writes after them.
+     * holds a path of the tree before the claims, which the engine pass writes after them; a pass that claimed nothing
+     * leaves the paths as they are.
      *
      * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
      */
     private function claimed(string $source, Document $doc, TypedTreeSink $sink, bool $findings): ?Document
     {
         $extensions = $this->options->extensions;
-        if ($extensions === [] || (new ClaimScan($extensions, $this->transformsRun))->unclaimed($source)) {
+        if ($extensions === [] || (new ClaimScan($extensions))->unclaimed($source)) {
             return null;
         }
-        if ($findings || $this->options->includeResolver !== null) {
+        if ($this->options->includeResolver !== null) {
             throw new TypedClaimFallback();
         }
 
         $claims = new TypedClaims($extensions, $sink->leaves()->sourceNames, $sink->ownLinkKeys, $this->claimQuotes, $this->slotCopies);
         $claimed = $claims->apply($doc);
+        if ($findings && $claimed !== $doc) {
+            throw new TypedClaimFallback($claims->replay());
+        }
+        if ($claims->claimedInHeading()) {
+            $claimed = $this->resolvedAgain($claimed, $claims);
+        }
         if ($this->claimLog !== null) {
             $this->claimLog->replay = $claims->replay();
         }
 
         return $claimed;
+    }
+
+    /**
+     * The engine resolves after the claims (C2-X-032): heading ids and keys read the claimed nodes.
+     *
+     * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
+     */
+    private function resolvedAgain(Document $claimed, TypedClaims $claims): Document
+    {
+        try {
+            $resolution = (new TypedViewResolver($this->options, expandUses: false))->resolve($claimed);
+        } catch (UnsupportedNode) {
+            throw new TypedClaimFallback($claims->replay());
+        }
+
+        return (new TypedResultWriter($resolution))->document($claimed);
     }
 }

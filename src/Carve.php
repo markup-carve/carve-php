@@ -119,13 +119,27 @@ final class Carve
      */
     public static function parseWithLayout(string $source, ?TypedOptions $options = null, bool $positions = true): LayoutResult
     {
-        $parse = new TypedParse($options === null
-            ? self::$defaultParseOptions ??= (new OptionsConverter(TypedOptions::defaults()))->toInternalFor(['parse', 'resolve'])
-            : (new OptionsConverter($options))->toInternalFor(['parse', 'resolve']));
-        if ($positions && $parse->takesLayout($source)) {
-            return $parse->withLayout($source);
+        $parse = new TypedParse(
+            $options === null
+                ? self::$defaultParseOptions ??= (new OptionsConverter(TypedOptions::defaults()))->toInternalFor(['parse', 'resolve'])
+                : (new OptionsConverter($options))->toInternalFor(['parse', 'resolve']),
+            claimPositions: true,
+            slotCopies: SlotCopies::Unresolved,
+        );
+        $replay = null;
+        if ($positions && ($parse->takesLayout($source) || $parse->takesClaimed())) {
+            try {
+                return $parse->withLayout($source);
+            } catch (TypedClaimFallback $fallback) {
+                $replay = $fallback->replay;
+            }
         }
-        $parsed = Engine::parseWithLayout($source, $options ?? []);
+        ClaimReplay::$pending = $replay;
+        try {
+            $parsed = Engine::parseWithLayout($source, $options ?? []);
+        } finally {
+            ClaimReplay::$pending = null;
+        }
 
         return new LayoutResult(
             TypedSources::typed($parsed->tree, $positions ? $source : null),
@@ -727,7 +741,7 @@ final class Carve
             : (new OptionsConverter($options))->toInternalFor(['parse', 'resolve']);
         $parse = new TypedParse($opts, claimPositions: true, slotCopies: SlotCopies::Unresolved);
         $replay = null;
-        if ($parse->takes($source) || $parse->takesClaimed($source)) {
+        if ($parse->takes($source) || $parse->takesClaimed()) {
             try {
                 return $parse->parse($source, $positions);
             } catch (TypedClaimFallback $fallback) {
