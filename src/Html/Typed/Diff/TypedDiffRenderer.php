@@ -6,10 +6,8 @@ namespace MarkupCarve\Carve\Html\Typed\Diff;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\BlockContent;
-use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\CellParagraph;
-use MarkupCarve\Carve\Ast\Generated\CitationDefinition;
 use MarkupCarve\Carve\Ast\Generated\DefinitionList;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
@@ -17,7 +15,6 @@ use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\Text;
@@ -54,15 +51,11 @@ final class TypedDiffRenderer
 
     private DiffStructures $structures;
 
-    /**
-     * @var list<\MarkupCarve\Carve\Ast\BlockContent>
-     */
-    private array $oldDefinitions;
+    private FragmentDefinitions $oldDefinitions;
 
-    /**
-     * @var list<\MarkupCarve\Carve\Ast\BlockContent>
-     */
-    private array $nextDefinitions;
+    private FragmentDefinitions $nextDefinitions;
+
+    private ?bool $definitionsDiffer = null;
 
     /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document $old
@@ -84,8 +77,8 @@ final class TypedDiffRenderer
         $this->nodes = new DiffAlignment($keys->identity(...), $keys->compatible(...));
         $this->tokens = new DiffAlignment(static fn (string $token): string => $token);
         $this->structures = new DiffStructures($this, $markup, $this->nodes);
-        $this->oldDefinitions = $this->definitions($old);
-        $this->nextDefinitions = $this->definitions($next);
+        $this->oldDefinitions = new FragmentDefinitions($old);
+        $this->nextDefinitions = new FragmentDefinitions($next);
     }
 
     public function render(): ?string
@@ -125,7 +118,7 @@ final class TypedDiffRenderer
             return '';
         }
         $doc = $deleted || $oldLive ? $this->old : $this->next;
-        $definitions = $deleted || $oldLive ? $this->oldDefinitions : $this->nextDefinitions;
+        $definitions = ($deleted || $oldLive ? $this->oldDefinitions : $this->nextDefinitions)->for($node);
         $html = $this->markup->withoutNotes(
             $this->documentHtml($deleted ? $this->oldHtml : $this->nextHtml, $doc->withChildren([$node, ...$definitions]), $doc),
         );
@@ -216,24 +209,6 @@ final class TypedDiffRenderer
     public function node(Node|string|null $item): Node
     {
         return $item instanceof Node ? $item : throw new UnsupportedNode();
-    }
-
-    /**
-     * @return list<\MarkupCarve\Carve\Ast\BlockContent>
-     */
-    private function definitions(Document $doc): array
-    {
-        $out = [];
-        foreach ($doc->children as $child) {
-            if (
-                $child instanceof LinkReferenceDefinition || $child instanceof Footnote || $child instanceof AbbreviationDef
-                || $child instanceof CitationDefinition || $child instanceof SnippetDefinition
-            ) {
-                $out[] = $child;
-            }
-        }
-
-        return $out;
     }
 
     /**
@@ -527,8 +502,13 @@ final class TypedDiffRenderer
 
     private function definitionsDiffer(): bool
     {
-        $a = $this->linkDefinitions($this->oldDefinitions);
-        $b = $this->linkDefinitions($this->nextDefinitions);
+        return $this->definitionsDiffer ??= $this->linkDefinitionsDiffer();
+    }
+
+    private function linkDefinitionsDiffer(): bool
+    {
+        $a = $this->linkDefinitions($this->oldDefinitions->all());
+        $b = $this->linkDefinitions($this->nextDefinitions->all());
         if (count($a) !== count($b)) {
             return true;
         }
