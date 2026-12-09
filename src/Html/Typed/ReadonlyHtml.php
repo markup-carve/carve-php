@@ -112,8 +112,37 @@ final class ReadonlyHtml
             return null;
         }
         $out = (new TypedHtmlRenderer($opts))->renderLogged($input, $origin->includes, $diagnostics, snippets: $origin->snippets);
+        if ($out === null && !$origin->includes && !$diagnostics) {
+            [$input, $out] = $this->fromCopies($input, $opts) ?? [$input, null];
+        }
 
         return $out === null ? null : $this->withLosses($input, $out, $opts, $origin->source, $diagnostics, [], 0);
+    }
+
+    /**
+     * The expanded view of a document whose definitions hold note marks and its render, resolved again as the engine
+     * resolves the view it expands (TypedCopyView), or null. Losses on a copy and refused uses are reported where the
+     * engine's expansion pass leaves them, so a render that reports losses takes the engine path.
+     *
+     * @return array{0: \MarkupCarve\Carve\Ast\Generated\Document, 1: \MarkupCarve\Carve\Html\Typed\TypedRendered}|null
+     */
+    private function fromCopies(Document $doc, Options $opts): ?array
+    {
+        if ($opts->strictLosses) {
+            return null;
+        }
+        $view = (new TypedCopyView())->view($doc, $opts);
+        if ($view === null) {
+            return null;
+        }
+        try {
+            $resolution = (new TypedViewResolver($opts))->resolve($view);
+        } catch (UnsupportedNode) {
+            return null;
+        }
+        $out = (new TypedHtmlRenderer($opts))->renderLogged($view, false, snippets: false, resolution: $resolution);
+
+        return $out === null ? null : [$view, $out];
     }
 
     /**
@@ -136,6 +165,9 @@ final class ReadonlyHtml
             return null;
         }
         $out = $renderer->renderLogged($input, true, $diagnostics, resolution: $resolution);
+        if ($out === null && !$diagnostics) {
+            [$input, $out] = $this->fromCopies($input, $opts) ?? [$input, null];
+        }
 
         return $out === null ? null : $this->withLosses($input, $out, $opts, null, $diagnostics, [], 0);
     }
@@ -244,12 +276,16 @@ final class ReadonlyHtml
         } catch (TypedIncludeFallback) {
             return null;
         }
+        $doc = $parsed->tree;
+        if ($out === null && !$lossless) {
+            [$doc, $out] = $this->fromCopies($doc, $opts) ?? [$doc, null];
+        }
         if ($out === null) {
             return null;
         }
 
         return $this->withLosses(
-            $parsed->tree,
+            $doc,
             $out,
             $opts,
             $source,

@@ -1,0 +1,79 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Html\Typed;
+
+use MarkupCarve\Carve\Ast\Generated\Abbreviation;
+use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
+use MarkupCarve\Carve\Ast\Generated\CitationGroup;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\Math;
+use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Generated\Xref;
+use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Export\Typed\TypedMarkdownCopyRefs;
+use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
+use MarkupCarve\Carve\Export\Typed\TypedMarkdownTargets;
+use MarkupCarve\Carve\Options;
+
+/**
+ * C2-N-092: the engine expands snippets before it resolves, so each copy of a definition that holds a note mark is a
+ * mark of its own, numbered where the copy stands (C2-H-087, C2-H-202). The readonly renderer writes such a document
+ * from its expanded view, resolved again as the engine resolves it, while the copies stay well inside the budgets.
+ *
+ * @internal
+ */
+final class TypedCopyView
+{
+    /**
+     * The expanded view of `$doc` when a definition holds a note mark, or null for any other document or a view the
+     * readonly expansion does not give as the engine does.
+     */
+    public function view(Document $doc, Options $opts): ?Document
+    {
+        if (!$this->holdsNoteMarks($doc)) {
+            return null;
+        }
+        $refs = new TypedMarkdownCopyRefs($doc, $opts);
+        $expander = new TypedMarkdownSnippets($doc, $refs);
+        $refs->targets = new TypedMarkdownTargets($expander, $doc);
+        $view = $expander->expand($doc);
+        if ($expander->headingCopies || !$expander->withinHalfBudgets()) {
+            return null;
+        }
+        foreach ($expander->definitions() as $definition) {
+            foreach ((new NodeWalker($definition))->walk() as $node) {
+                if ($node instanceof CitationGroup || $node instanceof Math || $node instanceof CaptionNumber) {
+                    return null;
+                }
+            }
+        }
+        // The engine charges the copies to the render's derived-text budget first (C2-H-201), which this render does not.
+        foreach ((new NodeWalker($view))->walk() as $node) {
+            if ($node instanceof Abbreviation || $node instanceof Xref) {
+                return null;
+            }
+        }
+
+        return $view;
+    }
+
+    private function holdsNoteMarks(Document $doc): bool
+    {
+        foreach ($doc->children as $child) {
+            if (!$child instanceof SnippetDefinition) {
+                continue;
+            }
+            foreach ((new NodeWalker($child))->walk() as $node) {
+                if ($node instanceof FootnoteRef || $node instanceof InlineFootnote) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+}

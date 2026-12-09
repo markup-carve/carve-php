@@ -65,7 +65,44 @@ final class ReadonlyRenderReachTest extends TestCase
                 new Options(profile: RenderProfile::Minimal),
                 '<p>&gt; {.k} X</p>',
             ],
+            // C2-N-092, C2-H-202: each copy of a note mark is a mark of its own, numbered where the copy stands.
+            'note mark in a snippet copy' => [
+                "{\$s}: x[^n]\n\n[^m] {{ \$s }} and {{ \$s }}.\n\n[^n]: N\n\n[^m]: M\n",
+                null,
+                implode("\n", [
+                    '<p><a id="fnref1" href="#fn1" role="doc-noteref"><sup>1</sup></a> x<a id="fnref2" href="#fn2"'
+                        . ' role="doc-noteref"><sup>2</sup></a> and x<a id="fnref2-2" href="#fn2" role="doc-noteref"><sup>2</sup></a>.</p>',
+                    '<section role="doc-endnotes" aria-label="Footnotes">',
+                    '  <hr>',
+                    '  <ol>',
+                    '    <li id="fn1">',
+                    "      <p>M<a href=\"#fnref1\" role=\"doc-backlink\" aria-label=\"Back to reference\">\u{21a9}</a></p>",
+                    '    </li>',
+                    '    <li id="fn2">',
+                    "      <p>N<a href=\"#fnref2\" role=\"doc-backlink\" aria-label=\"Back to reference 1\">\u{21a9}<sup>1</sup></a>"
+                        . " <a href=\"#fnref2-2\" role=\"doc-backlink\" aria-label=\"Back to reference 2\">\u{21a9}<sup>2</sup></a></p>",
+                    '    </li>',
+                    '  </ol>',
+                    '</section>',
+                ]),
+            ],
         ];
+    }
+
+    /**
+     * A parsed and a decoded tree take the expanded view too; a render that reports losses takes the engine path,
+     * which reports losses on a copy where its expansion pass leaves them.
+     */
+    public function testNoteMarksInCopiesRenderTreesFromReadonlyNodes(): void
+    {
+        $source = "{\$s}: [^n]\n\n{{ \$s }} and {{ \$s }}.\n\n[^n]: Note\n";
+        $html = Carve::render($source);
+        $tree = Carve::parse($source);
+
+        $this->assertStringContainsString('<a id="fnref1-2" href="#fn1" role="doc-noteref">', $html);
+        $this->assertSame($html, (new ReadonlyHtml())->html($tree, null));
+        $this->assertSame($html, (new ReadonlyHtml())->html(Carve::decodeTree(Carve::encodeTree($tree)), null));
+        $this->assertNull((new ReadonlyHtml())->result($tree, null));
     }
 
     #[DataProvider('sources')]
