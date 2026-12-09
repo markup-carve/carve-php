@@ -143,6 +143,22 @@ final class BbcodeTags
     }
 
     /**
+     * A cell holding a block tag keeps its blocks (C2-A-091); the writer reports what a pipe table cannot spell.
+     *
+     * @param array<int, string|\MarkupCarve\Carve\Import\Bbcode\BbcodeTag> $items
+     */
+    public function cellHasBlocks(array $items): bool
+    {
+        foreach ($items as $item) {
+            if (!is_string($item) && $this->isBlock($item)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * A leading `=` would make the fence a raw block (`[code= =html]`), so it is cut, as in 0.1.
      */
     public function codeLanguage(BbcodeTag $tag): ?string
