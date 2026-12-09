@@ -104,6 +104,17 @@ final class RefusedClaimTypedParseTest extends TestCase
         self::assertSame('/children/0/slots/body/0', $result->diagnostics[0]->path ?? null);
     }
 
+    public function testRefusalsComeInDocumentOrder(): void
+    {
+        $source = ":::: box\n::: box\nkid\n:::\n::::\n\n::: box\nsib\n:::\n";
+        $paths = array_map(
+            static fn (Diagnostic $entry): ?string => $entry->path,
+            Carve::parseWithDiagnostics($source, self::options())->diagnostics,
+        );
+
+        self::assertSame(['/children/0', '/children/0/children/0', '/children/1'], $paths);
+    }
+
     public function testARefusalInAnIncludedFileNamesTheFileAndTheIncludeSite(): void
     {
         $includes = new Includes(resolver: static fn (IncludeRequest $request): IncludeResponse => new IncludeResponse(

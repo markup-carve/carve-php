@@ -37,36 +37,54 @@ final class RefusedClaimReport
      */
     public function entries(array $refused, Node $claimed, Document $before): array
     {
+        $located = array_map(fn (RefusedClaim $claim): RefusedClaimPlace => $this->place($claim, $claimed, $before), $refused);
+        // The engine pass reports depth first, in document order.
+        $order = new TypedNodePaths();
+        usort($located, static fn (RefusedClaimPlace $a, RefusedClaimPlace $b): int => $order->compare($a->path ?? '', $b->path ?? ''));
         $code = DiagnosticCode::ExtensionFallbackRendered;
         [$severity, $channel] = Tables::DIAGNOSTICS[$code->value];
         $out = [];
-        foreach ($refused as $claim) {
-            $node = $claim->node;
-            $pos = property_exists($node, 'pos') ? $node->pos : null;
-            // A claim below the refused node rebuilds it: the node of its kind at its source range stands in for it.
-            $match = static fn (Node $candidate): bool => $candidate === $node
-                || $pos instanceof Position && $candidate::class === $node::class
-                && property_exists($candidate, 'pos') && $candidate->pos == $pos;
-            $root = $claimed;
-            $path = array_key_first((new TypedNodePaths($this->skips(...)))->occurrences($claimed, $match));
-            if ($path === null) {
-                $root = $before;
-                $path = (new TypedNodePaths())->collect($before, [$node])[$node] ?? null;
-            }
+        foreach ($located as $place) {
+            $pos = property_exists($place->claim->node, 'pos') ? $place->claim->node->pos : null;
             $file = $pos instanceof Position ? $pos->file : null;
             $out[] = (new TypedDiagnostic(
                 $code,
                 Severity::from($severity),
                 Channel::from($channel),
-                'Invalid transform of ' . $claim->name . '; the core source node was retained',
-                $path === null ? null : (string)$path,
+                'Invalid transform of ' . $place->claim->name . '; the core source node was retained',
+                $place->path,
                 $pos instanceof Position ? new ByteRange($pos->startOffset, $pos->endOffset) : null,
                 $file,
-                includedBy: $file === null ? null : $this->includeSites($root, $match),
+                includedBy: $file === null ? null : $this->includeSites($place->root, $place->match),
             ))->toPublic();
         }
 
         return $out;
+    }
+
+    /**
+     * The refused node in the claimed tree; a claim below it rebuilds it, and then the node of its kind at its source
+     * range stands in for it; one the claimed tree does not hold keeps its place before the claims.
+     */
+    private function place(RefusedClaim $claim, Node $claimed, Document $before): RefusedClaimPlace
+    {
+        $node = $claim->node;
+        $same = static fn (Node $candidate): bool => $candidate === $node;
+        $path = array_key_first((new TypedNodePaths($this->skips(...)))->occurrences($claimed, $same));
+        if ($path !== null) {
+            return new RefusedClaimPlace($claim, (string)$path, $claimed, $same);
+        }
+        $pos = property_exists($node, 'pos') ? $node->pos : null;
+        if ($pos instanceof Position) {
+            $range = static fn (Node $candidate): bool => $candidate::class === $node::class
+                && property_exists($candidate, 'pos') && $candidate->pos == $pos;
+            $path = array_key_first((new TypedNodePaths($this->skips(...)))->occurrences($claimed, $range));
+            if ($path !== null) {
+                return new RefusedClaimPlace($claim, (string)$path, $claimed, $range);
+            }
+        }
+
+        return new RefusedClaimPlace($claim, (new TypedNodePaths())->collect($before, [$node])[$node] ?? null, $before, $same);
     }
 
     private function skips(Node $node, string $slot): bool
