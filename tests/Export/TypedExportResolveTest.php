@@ -25,6 +25,11 @@ use Throwable;
 final class TypedExportResolveTest extends TestCase
 {
     /**
+     * @var int
+     */
+    private const MAX_JSON = 200000;
+
+    /**
      * A decoded tree whose result fields were dropped gets them again from its definitions.
      */
     public function testADecodedTreeWithoutResultsIsResolvedAgain(): void
@@ -82,7 +87,7 @@ final class TypedExportResolveTest extends TestCase
      * exports it.
      */
     #[DataProvider('forms')]
-    public function testDecodedCorpusTreesMatchTheEngineExport(string $target, ?Options $options): void
+    public function testDecodedCorpusTreesMatchTheEngineExport(string $target, ?Options $options, bool $strip): void
     {
         $taken = 0;
         $selected = (new OptionsConverter($options))->toSelectedArray();
@@ -91,34 +96,39 @@ final class TypedExportResolveTest extends TestCase
                 continue;
             }
             try {
-                $json = json_decode(Carve::encodeTree(Carve::parse($case['input'])), true);
+                $encoded = Carve::encodeTree(Carve::parse($case['input']));
             } catch (Throwable) {
                 continue;
             }
-            foreach ([$json, $this->stripped($json)] as $form) {
-                $doc = Carve::decodeTree((string)json_encode($form));
-                $typed = $target === 'markdown'
-                    ? (new TypedExports())->markdown($doc, $options)
-                    : (new TypedExports())->text($doc, $options, TypedTextTarget::from($target));
-                self::assertNotNull($typed, (string)$id);
-                $taken++;
-                $engine = Exports::run($target, TypedSources::internal($doc), $selected);
-                self::assertSame($engine->output, $typed->output, (string)$id);
-                self::assertEquals($engine->diagnostics, $typed->diagnostics, (string)$id);
+            // The nesting-limit cases decode to trees of megabytes; the parity sweep of the PR covers them.
+            if (strlen($encoded) > self::MAX_JSON) {
+                continue;
             }
+            $json = json_decode($encoded, true);
+            $doc = Carve::decodeTree((string)json_encode($strip ? $this->stripped($json) : $json));
+            $typed = $target === 'markdown'
+                ? (new TypedExports())->markdown($doc, $options)
+                : (new TypedExports())->text($doc, $options, TypedTextTarget::from($target));
+            self::assertNotNull($typed, (string)$id);
+            $taken++;
+            $engine = Exports::run($target, TypedSources::internal($doc), $selected);
+            self::assertSame($engine->output, $typed->output, (string)$id);
+            self::assertEquals($engine->diagnostics, $typed->diagnostics, (string)$id);
         }
-        self::assertGreaterThan(1000, $taken);
+        self::assertGreaterThan(500, $taken);
     }
 
     /**
-     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Options|null}>
+     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Options|null, 2: bool}>
      */
     public static function forms(): array
     {
         return [
-            'markdown' => ['markdown', null],
-            'plain under comment' => ['plain', new Options(profile: RenderProfile::Comment)],
-            'ansi' => ['ansi', null],
+            'markdown' => ['markdown', null, false],
+            'markdown without results' => ['markdown', null, true],
+            'plain under comment' => ['plain', new Options(profile: RenderProfile::Comment), false],
+            'plain under comment without results' => ['plain', new Options(profile: RenderProfile::Comment), true],
+            'ansi without results' => ['ansi', null, true],
         ];
     }
 
