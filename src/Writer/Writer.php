@@ -2023,7 +2023,7 @@ final class Writer
         }
         // C2-W-124: a local write the heuristics call safe is still read back where the tree is a parse's; one that
         // reads as another tree goes to the rounds.
-        $unchecked = !$undecided && !$risk;
+        $unchecked = !$undecided && !$risk && !OwnMarkPair::atRisk($tree, $localEscapes);
         // A form equal to the source the tree was parsed from reads back as that tree, and a tree without ASCII
         // punctuation in its strings takes no escape decision that could misread.
         // Without the source, a braced opener in the text of its span goes to the rounds as a parse's tree does, and any
@@ -3026,7 +3026,7 @@ final class Writer
             $localDecided,
             $bareFails,
         );
-        $needsKindRound = false;
+        $needsKindRound = OwnMarkPair::atRisk($tree, $localEscapes);
         $conservativeLater = false;
         if ($read !== null && $bareSource !== null && $readPrint !== $treePrint) {
             // The kind check above marked this same bare form of the same tree.
@@ -3036,7 +3036,7 @@ final class Writer
             $markedBare = [$bareSource, $bare];
             $bareCompared = ReadbackRound::compare($bare, $read, $tree, $treePrint, false);
             $reported = $bareCompared['openers'];
-            $needsKindRound = RepairPlanner::expandedKindEscapes($tree, $reported, $localEscapes) !== $localEscapes;
+            $needsKindRound = $needsKindRound || RepairPlanner::expandedKindEscapes($tree, $reported, $localEscapes) !== $localEscapes;
             // C2-W-088, C2-W-125: a span the parse reads on a node's own opener with another extent is that node, which
             // reports nothing; the rounds repair it, not the local heuristics.
             $needsKindRound = $needsKindRound || ($reported === [] && $bareCompared['moved'] !== []);
