@@ -234,7 +234,12 @@ final class TypedSnippets
                 // childrenOf() gives the title first; the expansion walks the children list first.
                 $this->walkUses([...$node->children, ...$node->title], $refused);
             } elseif (!$node instanceof SnippetDefinition) {
-                $this->walkUses($this->childrenOf($node)[1], $refused);
+                try {
+                    $kids = $this->childrenOf($node)[1];
+                } catch (UnsupportedNode $unread) {
+                    $kids = $this->extensionNodes($node, $unread);
+                }
+                $this->walkUses($kids, $refused);
             }
         }
     }
@@ -459,6 +464,11 @@ final class TypedSnippets
         $this->registered();
         $def = $this->registry[$use->name] ?? null;
         if ($def === null || isset($this->stack[spl_object_id($def)]) || count($this->stack) + 1 > Expander::DEPTH) {
+            // C2-N-093: a refused use the up-front walk did not report is the engine path's.
+            if ($this->strict && !$this->reportedRefused) {
+                throw new UnsupportedNode();
+            }
+
             return Syntax::spelling($use->name);
         }
         [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost($def);

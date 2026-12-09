@@ -82,7 +82,13 @@ final class TypedHeadingIds
      */
     public function derive(Document $doc, HeadingIds $mode, TypedSnippets $snippets, TypedPlainText $plain): void
     {
-        if ($mode === HeadingIds::Off || !$snippets->retitles()) {
+        if (!$snippets->retitles()) {
+            return;
+        }
+        if ($mode === HeadingIds::Off) {
+            // No id is derived; the uses still write their copies in the heading.
+            $snippets->admitHeadings();
+
             return;
         }
         $this->scan($doc->children);
