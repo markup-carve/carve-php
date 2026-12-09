@@ -32,7 +32,8 @@ final class DjotSublistLines
     private int $shift = 0;
 
     /**
-     * @var array{type: string, marker: string, style?: string}|null The marker of the list open at the sublist column.
+     * @var array{type: string, marker: string, style?: string, alpha_style?: string}|null The marker of the list open
+     *     at the sublist column.
      */
     private ?array $sublist = null;
 
@@ -152,8 +153,14 @@ final class DjotSublistLines
             return false;
         }
 
-        return $marker['type'] !== $this->sublist['type']
-            || $marker['marker'] !== $this->sublist['marker']
-            || ($marker['style'] ?? null) !== ($this->sublist['style'] ?? null);
+        if ($marker['type'] !== $this->sublist['type'] || $marker['marker'] !== $this->sublist['marker']) {
+            return true;
+        }
+        // An ambiguous `i.` joins an alphabetic list as well as a roman one.
+        $style = $marker['style'] ?? null;
+        $alpha = $marker['alpha_style'] ?? $style;
+
+        return $style !== ($this->sublist['style'] ?? null)
+            && $alpha !== ($this->sublist['alpha_style'] ?? $this->sublist['style'] ?? null);
     }
 }
