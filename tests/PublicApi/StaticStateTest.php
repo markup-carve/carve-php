@@ -52,8 +52,7 @@ final class StaticStateTest extends TestCase
      * @var array<string>
      */
     private const PENDING = [
-        // Bounded memos keyed by object keys of the input, read by the writer's fingerprints.
-        'TreeEncoder::$keyJson',
+        // A bounded memo keyed by the object keys of the input, read by the writer's fingerprints.
         'TreeEquality::$layouts',
         // Weak side tables of a result or node; D4 moves the parse origin onto the document.
         'HtmlImporter::$losses',
