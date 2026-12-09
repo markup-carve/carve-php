@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
+use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Span;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Html\AttrWriter;
@@ -40,6 +41,16 @@ final class TypedSpans
      * Every loss sends the render to the engine path (TypedHtmlRenderer::strict()).
      */
     public bool $strict = false;
+
+    /**
+     * The document's definitions are the only scope its abbreviations resolve in: no include was expanded into it.
+     */
+    public bool $oneScope = false;
+
+    /**
+     * @var array<string, string>|null The expansion of each top-level definition, first one per key.
+     */
+    private ?array $definitions = null;
 
     public function __construct(private Options $o, private AttrWriter $aw, private TypedInlineRenderer $inline)
     {
@@ -133,6 +144,10 @@ final class TypedSpans
         $term = Escape::text($node->key);
         $resolution = $this->inline->resolution;
         $expansion = $resolution->expansion($node);
+        if ($expansion === null && !$resolution->changed() && $this->oneScope) {
+            // The parse's expansion budget is not the render's (C2-H-201): the engine resolves the use again.
+            $expansion = $this->definedExpansion($node->key);
+        }
         if ($expansion === null && $this->strict && !$resolution->changed()) {
             // The parse ran out of derived text before this one; the engine path resolves again and reports it.
             throw new UnsupportedNode();
@@ -150,11 +165,26 @@ final class TypedSpans
         return '<abbr' . $built . '>' . $term . '</abbr>';
     }
 
+    private function definedExpansion(string $key): ?string
+    {
+        if ($this->definitions === null) {
+            $this->definitions = [];
+            foreach ($this->inline->document->children ?? [] as $block) {
+                if ($block instanceof AbbreviationDef) {
+                    $this->definitions[$block->key] ??= $block->expansion;
+                }
+            }
+        }
+
+        return $this->definitions[$key] ?? null;
+    }
+
     /**
      * C2-H-201: the derived-text budget of one render.
      */
     public function startBudget(int $budget): void
     {
+        $this->definitions = null;
         $this->derivedBudget = $budget;
         $this->derivedRemaining = $budget;
         $this->budgetReported = false;

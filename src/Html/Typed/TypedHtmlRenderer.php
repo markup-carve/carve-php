@@ -210,6 +210,7 @@ final class TypedHtmlRenderer
         }
         $this->used = true;
         $this->includesExpanded = $includes;
+        $this->inline->spans->oneScope = !$includes;
         $this->snippetDefinitions = $snippets;
         $this->inline->snippetNodes = $snippets;
         $this->lines = $this->o->sourceLines;
