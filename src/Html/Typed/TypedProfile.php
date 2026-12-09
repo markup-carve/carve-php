@@ -226,6 +226,10 @@ final class TypedProfile
                 if ($verdict === false && $node instanceof Comment && !$this->places($parent) && $this->writesInlines($parent)) {
                     continue;
                 }
+                // A paragraph of only comments writes nothing; the renderer reports its comments where it stood.
+                if ($verdict === false && $node instanceof Comment && $parent instanceof Paragraph) {
+                    continue;
+                }
                 // Only the blocks of the document, a quote and a list item are degraded here; the other containers lay
                 // a degraded block out beside its siblings on the engine path.
                 if ($verdict === null || ($verdict === false && !$this->places($parent))) {
@@ -376,6 +380,23 @@ final class TypedProfile
         }
         $this->silenced[$node] = true;
         $this->reportBlock($node, $log);
+    }
+
+    /**
+     * Reports the comments of a paragraph that writes nothing once, however often its container is walked.
+     */
+    public function reportSilentComments(Paragraph $node, RenderLog $log): void
+    {
+        $this->silenced ??= new WeakMap();
+        if (isset($this->silenced[$node])) {
+            return;
+        }
+        $this->silenced[$node] = true;
+        foreach ($node->children as $kid) {
+            if ($kid instanceof Comment && !$this->allowsInline($kid)) {
+                $this->report($kid, 0, $log);
+            }
+        }
     }
 
     private function silentlyReported(object $node): bool
