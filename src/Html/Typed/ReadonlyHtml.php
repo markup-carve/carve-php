@@ -113,8 +113,8 @@ final class ReadonlyHtml
             return null;
         }
         $out = (new TypedHtmlRenderer($opts))->renderLogged($input, $origin->includes, $diagnostics, snippets: $origin->snippets);
-        if ($out === null && !$origin->includes && !$diagnostics) {
-            [$input, $out] = $this->fromCopies($input, $opts, $origin->source === null) ?? [$input, null];
+        if ($out === null && !$origin->includes) {
+            [$input, $out] = $this->fromCopies($input, $opts, $origin->source === null, $diagnostics) ?? [$input, null];
         }
 
         return $out === null ? null : $this->withLosses($input, $out, $opts, $origin->source, $diagnostics, [], 0);
@@ -122,23 +122,24 @@ final class ReadonlyHtml
 
     /**
      * The expanded view of a document whose definitions hold note marks and its render, resolved again as the engine
-     * resolves the view it expands (TypedCopyView), or null. Losses on a copy and refused uses are reported where the
-     * engine's expansion pass leaves them, so a render that reports losses takes the engine path.
+     * resolves the view it expands (TypedCopyView), or null. The engine reports losses on a copy and refused uses where
+     * its expansion pass leaves them, so a render that reports losses takes the view only when it has none.
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
      * @param \MarkupCarve\Carve\Options $opts
      * @param bool $treeCap The engine reads the document as a tree, whose budget the length of its JSON caps; below the
      *   floor of the budget that cap changes nothing.
+     * @param bool $lossless The caller reports losses.
      *
      * @return array{0: \MarkupCarve\Carve\Ast\Generated\Document, 1: \MarkupCarve\Carve\Html\Typed\TypedRendered}|null
      */
-    private function fromCopies(Document $doc, Options $opts, bool $treeCap): ?array
+    private function fromCopies(Document $doc, Options $opts, bool $treeCap, bool $lossless = false): ?array
     {
-        $floor = Expander::budgetFor(max(0, $doc->srcByteLength ?? 0)) === Expander::budgetFor(0);
-        if ($opts->strictLosses || $treeCap && !$floor) {
+        if ($treeCap && Expander::budgetFor(max(0, $doc->srcByteLength ?? 0)) !== Expander::budgetFor(0)) {
             return null;
         }
-        $view = (new TypedCopyView())->view($doc, $opts);
+        $reports = $lossless || $opts->strictLosses;
+        $view = (new TypedCopyView())->view($doc, $opts, $reports);
         if ($view === null) {
             return null;
         }
@@ -147,9 +148,9 @@ final class ReadonlyHtml
         } catch (UnsupportedNode) {
             return null;
         }
-        $out = (new TypedHtmlRenderer($opts))->renderLogged($view, false, snippets: false, resolution: $resolution);
+        $out = (new TypedHtmlRenderer($opts))->renderLogged($view, false, $reports, snippets: false, resolution: $resolution);
 
-        return $out === null ? null : [$view, $out];
+        return $out === null || $reports && $out->losses !== [] ? null : [$view, $out];
     }
 
     /**
@@ -172,8 +173,8 @@ final class ReadonlyHtml
             return null;
         }
         $out = $renderer->renderLogged($input, true, $diagnostics, resolution: $resolution);
-        if ($out === null && !$diagnostics) {
-            [$input, $out] = $this->fromCopies($input, $opts, true) ?? [$input, null];
+        if ($out === null) {
+            [$input, $out] = $this->fromCopies($input, $opts, true, $diagnostics) ?? [$input, null];
         }
 
         return $out === null ? null : $this->withLosses($input, $out, $opts, null, $diagnostics, [], 0);
@@ -284,8 +285,8 @@ final class ReadonlyHtml
             return null;
         }
         $doc = $parsed->tree;
-        if ($out === null && !$lossless) {
-            [$doc, $out] = $this->fromCopies($doc, $opts, false) ?? [$doc, null];
+        if ($out === null) {
+            [$doc, $out] = $this->fromCopies($doc, $opts, false, $lossless) ?? [$doc, null];
         }
         if ($out === null) {
             return null;

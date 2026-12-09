@@ -90,8 +90,9 @@ final class ReadonlyRenderReachTest extends TestCase
     }
 
     /**
-     * A parsed and a decoded tree take the expanded view too; a render that reports losses takes the engine path,
-     * which reports losses on a copy where its expansion pass leaves them.
+     * A parsed and a decoded tree take the expanded view too, and so does a render that reports losses when the view
+     * has none; one with a loss or a refused use takes the engine path, which reports them where its expansion pass
+     * leaves them.
      */
     public function testNoteMarksInCopiesRenderTreesFromReadonlyNodes(): void
     {
@@ -102,7 +103,12 @@ final class ReadonlyRenderReachTest extends TestCase
         $this->assertStringContainsString('<a id="fnref1-2" href="#fn1" role="doc-noteref">', $html);
         $this->assertSame($html, (new ReadonlyHtml())->html($tree, null));
         $this->assertSame($html, (new ReadonlyHtml())->html(Carve::decodeTree(Carve::encodeTree($tree)), null));
-        $this->assertNull((new ReadonlyHtml())->result($tree, null));
+        $result = (new ReadonlyHtml())->result($tree, null);
+        $this->assertSame($html, $result?->html);
+        $this->assertSame([], $result->diagnostics);
+        $this->assertSame($html, (new ReadonlyHtml())->ofSource($source, null, true)?->html);
+        $this->assertNull((new ReadonlyHtml())->result($tree, new Options(profile: RenderProfile::Comment)));
+        $this->assertNull((new ReadonlyHtml())->ofSource($source . "\n{{ \$u }}\n", null, true));
     }
 
     #[DataProvider('sources')]
