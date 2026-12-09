@@ -219,8 +219,9 @@ final class TypedContentCollector
         $open = $item->children;
         $item->children = [];
         $item->children = $this->visitAll($open, $out);
-        // C2-N-074: the caption of an expanded include is not walked.
-        if ($item->caption !== null && $item->expansion === null) {
+        // C2-N-074: the caption of an expanded include is not walked; that of a code or table include is, as the copy
+        // its child carries (C2-N-072).
+        if ($item->caption !== null && ($item->expansion === null || $item->expansion->copiesCaption)) {
             $this->add($out, $item, $item->caption->spans, $hard | Scanner::CAPTION, true);
         }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Include;
 
+use LogicException;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
@@ -202,7 +203,8 @@ final class TypedExpander
             return;
         }
         if ($node->options?->code !== null) {
-            $expansion->children = [$this->code($builder, $node, $selected, $offset + $file->bom, $file)];
+            $expansion->children = [$this->code($node, $selected, $offset + $file->bom, $file)];
+            $expansion->copiesCaption = true;
         } elseif ($node->section !== null) {
             if (!$this->section($expansion, $node->section, $file, $inner, $site)) {
                 $this->failure(DiagnosticCode::IncludeSection, $builder, $node, $site);
@@ -566,16 +568,8 @@ final class TypedExpander
         return $sink;
     }
 
-    private function code(
-        TypedFrameBuilder $builder,
-        IncludeNode $include,
-        string $selected,
-        int $start,
-        TypedIncludedFile $file,
-    ): CodeBlock {
-        if ($builder->caption !== null) {
-            throw new TypedIncludeFallback('code include with a caption');
-        }
+    private function code(IncludeNode $include, string $selected, int $start, TypedIncludedFile $file): CodeBlock
+    {
         $end = $selected !== '' && str_ends_with($selected, "\n") ? strlen($selected) - 1 : strlen($selected);
         if ($end > 0 && $selected[$end - 1] === "\r" && str_ends_with($selected, "\r\n")) {
             $end--;
@@ -592,10 +586,9 @@ final class TypedExpander
     }
 
     /**
-     * C2-N-031 to C2-N-034: a delimited include expands to the table of its file. A caption, which the engine copies
-     * onto the table, takes the engine parse.
+     * C2-N-031 to C2-N-034: a delimited include expands to the table of its file.
      *
-     * @throws \MarkupCarve\Carve\Include\TypedIncludeFallback
+     * @throws \LogicException
      */
     private function table(
         TypedFrameBuilder $builder,
@@ -607,10 +600,9 @@ final class TypedExpander
         TypedIncludeSite $inner,
         TypedExpansion $expansion,
     ): void {
-        if ($builder->caption !== null || $node->options === null) {
-            throw new TypedIncludeFallback('delimited table include with a caption');
-        }
-        $include = new TypedTableInclude($file, $node->options, $builder->frame()->attrs, $this->positions);
+        // Table mode reads `@code:csv` or `@code:tsv`, so the options are there.
+        $options = $node->options ?? throw new LogicException('A delimited include has options');
+        $include = new TypedTableInclude($file, $options, $builder->frame()->attrs, $this->positions);
         $table = $include->build($first, $last);
         if ($table instanceof DiagnosticCode) {
             $this->failure($table, $builder, $node, $site);
@@ -624,6 +616,7 @@ final class TypedExpander
             $this->findings->includeNote($frame, $code, Message::fill($code->value), $inner->origin);
         }
         $expansion->children = [$table];
+        $expansion->copiesCaption = true;
         $builder->expansion = $expansion;
     }
 

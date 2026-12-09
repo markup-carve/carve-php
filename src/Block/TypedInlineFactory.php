@@ -193,6 +193,20 @@ final class TypedInlineFactory
         };
     }
 
+    /**
+     * The caption of `$caption` from its resolved content, without positions (C2-N-072).
+     */
+    public function captionCopy(Frame $caption, bool $hardBreaks): Caption
+    {
+        $mode = Scanner::CAPTION | ($hardBreaks ? Scanner::HARD_BREAKS : 0);
+        $key = implode(',', $caption->spans) . ':' . $mode;
+        $nodes = $this->paired[$key] ?? $this->parse($caption->spans, $mode);
+        unset($this->paired[$key]);
+        $paragraph = new Paragraph(children: $this->freezer->drainCopy($nodes));
+
+        return (new CaptionCopy())->of(new Caption(children: [$paragraph]));
+    }
+
     private function recordOwnStart(Frame $frame, ?Position $position): void
     {
         if ($this->ownLines === null || $this->positions === null || $position === null || $frame->own <= $frame->start) {

@@ -19,6 +19,11 @@ final class TypedExpansion
      */
     public array $children = [];
 
+    /**
+     * A code or delimited table include: its child takes a copy of the directive's caption (C2-N-072).
+     */
+    public bool $copiesCaption = false;
+
     public function __construct(
         public readonly string $file,
         public readonly TypedDefinitions $scope,

@@ -130,6 +130,24 @@ final class TypedInlineFreezer
     }
 
     /**
+     * Drains a content into a copy that stands in no source: no authored id or layout fact is recorded for it.
+     *
+     * @param array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    public function drainCopy(array &$nodes): array
+    {
+        [$findings, $layout] = [$this->findings, $this->layout];
+        [$this->findings, $this->layout] = [null, null];
+        try {
+            return $this->drain($nodes);
+        } finally {
+            [$this->findings, $this->layout] = [$findings, $layout];
+        }
+    }
+
+    /**
      * A text a content holds as its only run, without a scanner node (`TypedInlineFactory::plainText()`).
      */
     public function plainText(string $value, int $start, int $end): Text
