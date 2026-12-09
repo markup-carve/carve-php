@@ -217,8 +217,6 @@ final class Linter
         $snippetNotes = self::snippetNotes($document, $source);
         $tree = (new TreeEncoder())->encodeForLint($document, $source);
         unset($document);
-        [$authoredNotes, $unresolvedSnippetNotes] = self::authoredSnippetNotes($tree, $source);
-        $snippetNotes += $authoredNotes;
         $c = new Context($source, $options, self::catalog());
 
         $c->layoutEntries = $entries;
@@ -242,7 +240,6 @@ final class Linter
                 $c->report($id, $start, $end, $path, $values);
             }
         }
-        self::reportSnippetNotes($c, $unresolvedSnippetNotes);
         NodeRulesB::finish($c);
         PlusRules::run($c, $plus);
         unset($plus);
@@ -271,32 +268,6 @@ final class Linter
     {
         return str_contains($source, '{$') && str_contains($source, '{{') && str_contains($source, '[^')
             ? SnippetFootnotes::used($document) : [];
-    }
-
-    /**
-     * @param array<string, mixed> $tree
-     * @param string $source
-     *
-     * @return array{0: array<string, true>, 1: list<array{0: int, 1: int, 2: string, 3: string}>}
-     */
-    private static function authoredSnippetNotes(array $tree, string $source): array
-    {
-        return str_contains($source, '{$') && str_contains($source, '[^')
-            ? SnippetFootnotes::authored($tree) : [[], []];
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Lint\Context $context
-     * @param list<array{0: int, 1: int, 2: string, 3: string}> $unresolved
-     */
-    private static function reportSnippetNotes(Context $context, array $unresolved): void
-    {
-        if (!$context->activeRule('unresolved-footnote')) {
-            return;
-        }
-        foreach ($unresolved as [$start, $end, $path, $key]) {
-            $context->report('unresolved-footnote', $start, $end, $path, ['id' => $key]);
-        }
     }
 
     /**

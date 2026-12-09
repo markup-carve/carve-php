@@ -91,6 +91,7 @@ final class DataModel
         'frontmatter' => true,
         'comment' => true,
         'include' => true,
+        'snippet_definition' => true,
     ];
 
     /**
@@ -104,6 +105,7 @@ final class DataModel
         'line' => true,
         'cell_paragraph' => true,
         'leaf_extension' => true,
+        'snippet_definition' => true,
     ];
 
     /**
