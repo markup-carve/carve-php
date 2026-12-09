@@ -37,9 +37,23 @@ final class RefusedClaimReport
      */
     public function entries(array $refused, Node $claimed, Document $before): array
     {
-        $located = array_map(fn (RefusedClaim $claim): RefusedClaimPlace => $this->place($claim, $claimed, $before), $refused);
-        // The engine pass reports depth first, in document order.
+        // Refused nodes of one file included twice share their kind and range: the n-th of them takes the n-th match.
+        $nodes = array_map(static fn (RefusedClaim $claim): Node => $claim->node, $refused);
+        $earlier = (new TypedNodePaths())->collect($before, $nodes);
         $order = new TypedNodePaths();
+        usort(
+            $refused,
+            static fn (RefusedClaim $a, RefusedClaim $b): int => $order->compare($earlier[$a->node] ?? '', $earlier[$b->node] ?? ''),
+        );
+        $seen = [];
+        $located = [];
+        foreach ($refused as $claim) {
+            $pos = property_exists($claim->node, 'pos') ? $claim->node->pos : null;
+            $key = $claim->node::class . ($pos instanceof Position ? "\0{$pos->file}\0{$pos->startOffset}\0{$pos->endOffset}" : '');
+            $seen[$key] = ($seen[$key] ?? -1) + 1;
+            $located[] = $this->place($claim, $claimed, $before, $seen[$key]);
+        }
+        // The engine pass reports depth first, in document order.
         usort($located, static fn (RefusedClaimPlace $a, RefusedClaimPlace $b): int => $order->compare($a->path ?? '', $b->path ?? ''));
         $code = DiagnosticCode::ExtensionFallbackRendered;
         [$severity, $channel] = Tables::DIAGNOSTICS[$code->value];
@@ -66,7 +80,7 @@ final class RefusedClaimReport
      * The refused node in the claimed tree; a claim below it rebuilds it, and then the node of its kind at its source
      * range stands in for it; one the claimed tree does not hold keeps its place before the claims.
      */
-    private function place(RefusedClaim $claim, Node $claimed, Document $before): RefusedClaimPlace
+    private function place(RefusedClaim $claim, Node $claimed, Document $before, int $nth): RefusedClaimPlace
     {
         $node = $claim->node;
         $same = static fn (Node $candidate): bool => $candidate === $node;
@@ -78,9 +92,13 @@ final class RefusedClaimReport
         if ($pos instanceof Position) {
             $range = static fn (Node $candidate): bool => $candidate::class === $node::class
                 && property_exists($candidate, 'pos') && $candidate->pos == $pos;
-            $path = array_key_first((new TypedNodePaths($this->skips(...)))->occurrences($claimed, $range));
+            $found = (new TypedNodePaths($this->skips(...)))->occurrences($claimed, $range);
+            $paths = array_keys($found);
+            $path = $paths[$nth] ?? $paths[0] ?? null;
             if ($path !== null) {
-                return new RefusedClaimPlace($claim, (string)$path, $claimed, $range);
+                $standIn = $found[$path];
+
+                return new RefusedClaimPlace($claim, (string)$path, $claimed, static fn (Node $candidate): bool => $candidate === $standIn);
             }
         }
 

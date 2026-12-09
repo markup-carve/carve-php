@@ -104,6 +104,33 @@ final class RefusedClaimTypedParseTest extends TestCase
         self::assertSame('/children/0/slots/body/0', $result->diagnostics[0]->path ?? null);
     }
 
+    public function testARebuiltRefusalInAFileIncludedTwiceNamesEachInclude(): void
+    {
+        $good = new ExtensionDefinition(
+            'test.good',
+            '1',
+            matcher: new Matcher(ClaimForm::Div, 'good'),
+            transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
+                [],
+                'test.good',
+                [new Paragraph([new Text('g')])],
+                '1',
+            ),
+        );
+        $includes = new Includes(resolver: static fn (IncludeRequest $request): IncludeResponse => new IncludeResponse(
+            ":::: box\n::: good\nx\n:::\n::::\n",
+            $request->path,
+        ));
+        $options = new Options(extensions: [...self::options()->extensions, $good], includes: $includes);
+        $entries = Carve::parseWithDiagnostics("{{ a.crv }}\n\n{{ a.crv }}\n", $options)->diagnostics;
+
+        self::assertSame(['/children/0/children/0', '/children/1/children/0'], array_map(
+            static fn (Diagnostic $entry): ?string => $entry->path,
+            $entries,
+        ));
+        self::assertSame(13, $entries[1]->includedBy[0]->range->startOffset ?? null);
+    }
+
     public function testRefusalsComeInDocumentOrder(): void
     {
         $source = ":::: box\n::: box\nkid\n:::\n::::\n\n::: box\nsib\n:::\n";
