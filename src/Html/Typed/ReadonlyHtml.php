@@ -327,7 +327,8 @@ final class ReadonlyHtml
         bool $positions,
         bool $lossless,
     ): array {
-        $ownLines = $renderer->o->sourceLines ? new OwnLines() : null;
+        // A loss on the fence of a captioned claimed fence names its range below the attribute lines too.
+        $ownLines = $renderer->o->sourceLines || $lossless && $renderer->o->extensions !== [] ? new OwnLines() : null;
         $parsed = $parse->parse($source, $positions, $ownLines);
         $origin = TypedSources::origin($parsed->tree);
 

@@ -140,13 +140,13 @@ final class TypedFigures
 
     /**
      * C2-H-064: the panels of a figure group, each a figure, and the group's caption.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     public function figureGroup(FigureGroup $node, int $depth): string
     {
         $children = [];
+        $extensions = $this->inline->extensionRenderer;
         foreach ($node->children as $child) {
+            $fence = $child instanceof BlockExtension ? $extensions?->view->captionedFence($child) : null;
             $html = match (true) {
                 ($child instanceof Paragraph || $child instanceof CodeBlock || $child instanceof BlockQuote) && $child->caption !== null
                     => $this->captioned($child, $depth + 1, true),
@@ -157,9 +157,8 @@ final class TypedFigures
                     [$this->r->table($child, $depth + 2)],
                     $depth + 1,
                 ),
-                // A captioned claimed fence panel writes the panel figure the engine path places.
-                $child instanceof BlockExtension && $this->inline->extensionRenderer?->view->captionedFence($child) !== null
-                    => throw new UnsupportedNode(),
+                $fence !== null && $extensions !== null && $child instanceof BlockExtension
+                    => $extensions->panel($child, $fence, $depth + 1, $node),
                 default => $this->r->block($child, $depth + 1),
             };
             if ($html !== null) {

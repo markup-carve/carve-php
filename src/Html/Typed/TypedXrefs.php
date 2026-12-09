@@ -171,7 +171,7 @@ final class TypedXrefs
             }
             $index++;
             $own = $child instanceof Table || $child instanceof Paragraph || $child instanceof CodeBlock || $child instanceof BlockQuote
-                ? $child->attrs?->id : null;
+                || $child instanceof BlockExtension ? $child->attrs?->id : null;
             if ($own !== null) {
                 $this->target($own, $text . $this->letter($index), $child instanceof Table ? $child->caption : $panel);
             }
