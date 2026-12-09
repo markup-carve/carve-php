@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Import\Hub;
+
+/**
+ * One open container of `DjotListTip`.
+ *
+ * @internal
+ */
+final class DjotOpenBlock
+{
+    /**
+     * @var string
+     */
+    public const LIST = 'list';
+
+    /**
+     * @var string
+     */
+    public const ITEM = 'item';
+
+    /**
+     * @var string
+     */
+    public const QUOTE = 'quote';
+
+    /**
+     * @var string
+     */
+    public const CODE = 'code';
+
+    /**
+     * @var string
+     */
+    public const DIV = 'div';
+
+    /**
+     * @var string
+     */
+    public const TABLE = 'table';
+
+    /**
+     * @var string
+     */
+    public const PARAGRAPH = 'paragraph';
+
+    /**
+     * A thematic break, which holds nothing and stays open for no later line.
+     *
+     * @var string
+     */
+    public const BREAK = 'break';
+
+    /**
+     * @param string $kind One of the constants.
+     * @param int $indent The column djot.js measures continuation against, a tab counting as one.
+     * @param array{type: string, marker: string, style?: string, alpha_style?: string}|null $marker The marker a list
+     *     continues with.
+     * @param array{char: string, length: int}|null $fence The fence a code block or div closes with.
+     */
+    public function __construct(
+        public readonly string $kind,
+        public readonly int $indent = 0,
+        public readonly ?array $marker = null,
+        public readonly ?array $fence = null,
+    ) {
+    }
+}

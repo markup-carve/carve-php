@@ -147,6 +147,8 @@ final class DjotBlockParser extends BlockParser
 
     private DjotSublistLines $sublistLines;
 
+    private DjotListTip $listTip;
+
     public function __construct()
     {
         parent::__construct();
@@ -158,6 +160,7 @@ final class DjotBlockParser extends BlockParser
         $this->listParser = $this->djotLists = new DjotListParser($this->opensBlock);
         $this->attributeLines = new DjotAttributeLines($this->djotLists, $this->opensBlock);
         $this->sublistLines = new DjotSublistLines($this->djotLists, $this->fencedBlockParser, $this->opensBlock);
+        $this->listTip = new DjotListTip($this->djotLists, $this->fencedBlockParser);
         $this->labels = new WeakMap();
         $this->ownClasses = new WeakMap();
         $this->notes = new WeakMap();
