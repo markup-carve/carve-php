@@ -520,12 +520,35 @@ final class TypedHtmlRenderer
             // C2-H-019: a paragraph a profile has emptied writes nothing, which the engine decides beside its siblings.
             return $node === $this->documentParagraph ? null : throw new UnsupportedNode();
         }
-        if ($node->attrs === null && $node->lang === null && $node->dir === null && ($bare || !$this->lines)) {
+        $carriers = $this->copyCarriers($node);
+        if ($node->attrs === null && $node->lang === null && $node->dir === null && $carriers === '' && ($bare || !$this->lines)) {
             return $bare ? $this->pad($depth) . $content : $this->pad($depth) . '<p>' . $content . '</p>';
         }
-        $attrs = $this->attrs($node->attrs, $node->lang, $node->dir, style: ['align' => true], line: $this->line($node->pos));
 
-        return $this->pad($depth) . '<p' . $attrs . '>' . $content . '</p>';
+        return $this->pad($depth) . '<p' . $this->paragraphAttrs($node, $carriers) . '>' . $content . '</p>';
+    }
+
+    /**
+     * C2-H-215: the roundtrip carriers of a copy paragraph, or ''.
+     */
+    private function copyCarriers(Paragraph $node): string
+    {
+        return $this->o->roundtrip && $this->inline->snippetNodes ? $this->inline->snippets?->paragraphCarriers($node) ?? '' : '';
+    }
+
+    /**
+     * C2-H-016, C2-H-215: the attributes of a paragraph; the source line stands after the snippet carriers too.
+     */
+    public function paragraphAttrs(Paragraph $node, string $carriers = ''): string
+    {
+        $line = $this->line($node->pos);
+        $attrs = $this->attrs($node->attrs, $node->lang, $node->dir, style: ['align' => true], line: $line);
+        $tail = $line === null ? '' : ' data-source-line="' . $line . '"';
+        if ($carriers === '' || $tail === '' || !str_ends_with($attrs, $tail)) {
+            return $attrs . $carriers;
+        }
+
+        return substr($attrs, 0, -strlen($tail)) . $carriers . $tail;
     }
 
     public function bareReadsBack(Paragraph|IncludeNode $node, ?BlockContent $next = null): bool

@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\RenderLog;
 
@@ -37,9 +38,13 @@ final class TypedDocumentWriter
     {
         [$definitions, $placing] = $this->facts($doc);
         $templates = $this->abbreviationTemplates($doc);
+        $snippets = $this->snippetTemplates($doc);
         $out = [];
         $open = [];
         foreach ($this->r->expanded($doc->children) as $child) {
+            if ($snippets?->take($child, count($open), $out, $templates) === true) {
+                continue;
+            }
             if ($templates?->take($child, count($open), $out) === true) {
                 continue;
             }
@@ -65,6 +70,7 @@ final class TypedDocumentWriter
             }
         }
         $templates?->flush(count($open), $out);
+        $snippets?->flush(count($open), $out);
         while ($open !== []) {
             array_pop($open);
             $out[] = $this->r->pad(count($open)) . '</section>';
@@ -139,6 +145,25 @@ final class TypedDocumentWriter
         }
 
         return $own === [] ? null : new TypedAbbreviationTemplates($own, $this->r, $this->inline, $this->log);
+    }
+
+    /**
+     * C2-H-216: under `roundtrip` the templates of the snippet definitions among the document's blocks, its expanded
+     * includes' too.
+     */
+    private function snippetTemplates(Document $doc): ?TypedSnippetTemplates
+    {
+        if (!$this->r->o->roundtrip) {
+            return null;
+        }
+        $own = [];
+        foreach ($doc->children as $child) {
+            if ($child instanceof SnippetDefinition) {
+                $own[spl_object_id($child)] = true;
+            }
+        }
+
+        return new TypedSnippetTemplates($own, $this->r, $this->log);
     }
 
     /**

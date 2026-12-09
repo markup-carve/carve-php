@@ -88,6 +88,11 @@ final class TypedInlineRenderer
     private string $moved = '';
 
     /**
+     * Under `roundtrip`, the number of the copy the link being written stands in (C2-H-215).
+     */
+    private ?int $linkCopy = null;
+
+    /**
      * The document being written, for the notes its first mark asks for.
      */
     public ?Document $document = null;
@@ -618,6 +623,11 @@ final class TypedInlineRenderer
         if ($this->o->roundtrip && $node instanceof FootnoteRef) {
             $structural[] = ['data-carve-footnote-label', $node->key];
         }
+        // C2-H-215: a mark that moves out of the copy of a use behind a link outside it names that use.
+        $copy = $this->o->roundtrip && $this->linkDepth > 0 ? $this->snippets?->currentCopy() : null;
+        if ($copy !== null && $copy !== $this->linkCopy) {
+            $structural[] = ['data-carve-snippet-mark', (string)$copy];
+        }
         $mark = '<a' . $this->aw->build($structural, '', $this->attrsOf($node->attrs), element: 'a') . '><sup>' . $number . '</sup></a>';
         if ($this->linkDepth > 0) {
             $this->moved .= $mark;
@@ -698,8 +708,10 @@ final class TypedInlineRenderer
         $attributes = $this->linkAttributes($node, $href, $node->key === null ? null : $this->linkDefs[$node->key] ?? null);
         // An exception ends the render, and the next render starts from fresh state, so no finally restores these.
         $this->linkDepth++;
+        $this->linkCopy = $this->o->roundtrip ? $this->snippets?->currentCopy() : null;
         $inner = $this->inlines($node->children, true);
         $this->linkDepth--;
+        $this->linkCopy = null;
         if ($this->moved === '') {
             return '<a' . $attributes . '>' . $inner . '</a>';
         }
