@@ -192,8 +192,10 @@ final class DiffRenderer
     /**
      * Both lists as small integers, equal where `equal()` holds.
      *
-     * @param list<mixed> $a
-     * @param list<mixed> $b
+     * @template T
+     *
+     * @param list<T> $a
+     * @param list<T> $b
      *
      * @return array{list<int>, list<int>}
      */
