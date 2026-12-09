@@ -682,9 +682,7 @@ final class TypedSnippets
     }
 
     /**
-     * The string fields of a node a copy may hold; any other kind takes the engine path.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * The string fields of a node a copy may hold.
      */
     private function strings(InlineContent $node): int
     {
