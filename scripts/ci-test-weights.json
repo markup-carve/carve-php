@@ -28,6 +28,7 @@
   "tests/Import/DjotNestedNoteImage7256Test.php": 12.291,
   "tests/Import/GfmAbbreviationExpansionPortTest.php": 1.817,
   "tests/Import/GfmAssessmentsTest.php": 4.759,
+  "tests/Import/GfmCommentRuns7047Test.php": 0,
   "tests/Import/GfmCommentsPort7096Test.php": 9.562,
   "tests/Import/GfmControlUrl7212Test.php": 5.158,
   "tests/Import/GfmImportBatch6PortTest.php": 45.85,
