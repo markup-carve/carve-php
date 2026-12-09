@@ -689,10 +689,10 @@ final class TypedSnippets
     private function strings(InlineContent $node): int
     {
         if ($node instanceof Link) {
-            // A reference in a definition resolves in each copy (C2-N-092): the engine path's.
-            return $node->key === null ? strlen($node->href ?? '') + strlen($node->tooltip ?? '')
-                + strlen($node->targetKind->value ?? '') + strlen($node->namespace ?? '') + strlen($node->refForm->value ?? '')
-                : throw new UnsupportedNode();
+            // C2-N-092: a copy of a reference use drops its target, which resolves again in the copy.
+            $target = $node->key === null ? strlen($node->href ?? '') + strlen($node->tooltip ?? '') : strlen($node->key);
+
+            return $target + strlen($node->targetKind->value ?? '') + strlen($node->namespace ?? '') + strlen($node->refForm->value ?? '');
         }
 
         return match (true) {
