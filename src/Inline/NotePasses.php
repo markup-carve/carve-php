@@ -101,7 +101,7 @@ final class NotePasses
             $probe->scan();
             $images = $this->narrowImages($probe);
             $notes = $this->narrow($probe->noteStates, $images ? [] : $probe->swallowedOpen);
-            if (!$notes && !$images) {
+            if ((!$notes && !$images) || ($pass + 1 < self::MAX_PASSES && $this->nextPassIdle())) {
                 $this->settled = true;
 
                 break;
@@ -109,6 +109,15 @@ final class NotePasses
         }
 
         return $this;
+    }
+
+    /**
+     * Whether the next pass would change nothing: with no candidate left it swallows no note, and with no `]` and no
+     * image to narrow no note or image can change.
+     */
+    private function nextPassIdle(): bool
+    {
+        return $this->candidates === [] && !$this->percentInImage && !str_contains($this->content->t, ']');
     }
 
     /**
