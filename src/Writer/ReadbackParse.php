@@ -7,9 +7,6 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Extension\ClaimReplay;
-use MarkupCarve\Carve\Extension\SlotCopies;
-use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\LayoutResult;
@@ -17,7 +14,7 @@ use MarkupCarve\Carve\Options;
 
 /**
  * The parse of a source the writer reads back: the typed parse `Carve::parse()` runs. With extensions registered, a
- * claim the typed claim pass does not read takes the engine parse, as it does for `Carve::parse()`.
+ * source an extension may claim keeps the engine parse, whose transforms see the claimed node before resolution.
  *
  * @internal
  */
@@ -33,21 +30,11 @@ final class ReadbackParse
     public function tree(string $source, bool $positions = false, ?ReadbackScope $scope = null): Document
     {
         $parse = $this->typed();
-        $replay = null;
-        if ($this->extensions === [] || $parse->takes($source) || $parse->takesClaimed($source)) {
-            try {
-                return $parse->parse($source, $positions, scope: $scope)->tree;
-            } catch (TypedClaimFallback $fallback) {
-                $replay = $fallback->replay;
-            }
+        if ($parse->takes($source)) {
+            return $parse->parse($source, $positions, scope: $scope)->tree;
         }
         $options = ['extensions' => $this->extensions];
-        ClaimReplay::$pending = $replay;
-        try {
-            $parsed = $scope === null ? Engine::parse($source, $options, $positions) : Engine::parseInScope($source, $options, $scope);
-        } finally {
-            ClaimReplay::$pending = null;
-        }
+        $parsed = $scope === null ? Engine::parse($source, $options, $positions) : Engine::parseInScope($source, $options, $scope);
 
         return TypedTree::fromInternal($parsed, $positions || $scope !== null ? $source : null);
     }
@@ -73,15 +60,6 @@ final class ReadbackParse
 
     private function typed(): TypedParse
     {
-        if ($this->extensions === []) {
-            return new TypedParse(Options::from([], ['parse', 'resolve']));
-        }
-
-        // A claim transform reads positions even where the read-back drops them, as on the engine parse.
-        return new TypedParse(
-            Options::from(['extensions' => $this->extensions], ['parse', 'resolve']),
-            claimPositions: true,
-            slotCopies: SlotCopies::Refused,
-        );
+        return new TypedParse(Options::from($this->extensions === [] ? [] : ['extensions' => $this->extensions], ['parse', 'resolve']));
     }
 }
