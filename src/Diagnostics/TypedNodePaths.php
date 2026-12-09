@@ -77,6 +77,13 @@ final class TypedNodePaths
     private WeakMap $known;
 
     /**
+     * @param bool $skipFallbacks Leaves out extension fallbacks, which hold copies on the engine tree.
+     */
+    public function __construct(private readonly bool $skipFallbacks = false)
+    {
+    }
+
+    /**
      * The paths of `$targets` like `collect()`, remembering those found under the same root: each node has one path,
      * so a later call walks only for targets it has not seen.
      *
@@ -275,6 +282,9 @@ final class TypedNodePaths
     {
         $kind = $node->type()->value;
         foreach (self::$slotParts[$kind] ??= $this->split(NodeSlotOrder::BY_KIND[$kind]) as [$first, $segment, $below]) {
+            if ($this->skipFallbacks && $first === 'fallback') {
+                continue;
+            }
             if ($first === '*') {
                 foreach ($below as $rest) {
                     $this->at($node, [$first, ...$rest], 0, $path, $next);

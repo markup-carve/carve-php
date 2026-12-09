@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Extension;
+
+use MarkupCarve\Carve\Block\TypedParse;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Extension\SlotCopies;
+use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Generated\OptionsConverter;
+use MarkupCarve\Carve\Test\Support\Opts;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * carve-php#6658 (C1b final): a parse whose findings sit next to, on or inside a claimed node takes the typed parse,
+ * and each finding names the node where the claim pass put it.
+ */
+final class ClaimedFindingPathsTest extends TestCase
+{
+    /**
+     * @return array<string, array{0: string, 1: string, 2: list<array{0: string, 1: string|null, 2: int, 3: int}>}>
+     */
+    public static function findings(): array
+    {
+        return [
+            'a duplicate id on a claimed captioned fence' => [
+                "{#a}\nPara\n\n{#a}\n``` math\ny\n```\n^ cap\n",
+                'carve.mathBlock',
+                [['duplicate-id', '/children/1', 12, 14]],
+            ],
+            'a duplicate id inside a claimed div' => [
+                "::: details\n{#a}\nPara\n\n{#a}\nPara\n:::\n",
+                'carve.details',
+                [['duplicate-id', '/children/0/slots/body/1', 24, 26]],
+            ],
+            'a duplicate id in a tab of a claimed group' => [
+                "{#a}\nPara\n\n::: tabs\n::: tab \"One\"\n{#a}\nfirst\n:::\n:::\n",
+                'carve.tabs',
+                [['duplicate-id', '/children/1/slots/tabs/0/slots/body/0', 35, 37]],
+            ],
+            'an unclosed claimed div' => [
+                "::: spoiler\n{#a}\nsecret\n\n{#a}\nx\n",
+                'carve.spoiler',
+                [['unclosed-container-fence', null, 0, 31], ['duplicate-id', '/children/0/slots/body/1', 26, 28]],
+            ],
+            'a claimed div in a claimed div' => [
+                "{#a}\nx\n\n::: details\n::: details \"T\"\n{#a}\nin\n:::\n:::\n",
+                'carve.details',
+                [['duplicate-id', '/children/1/slots/body/0/slots/body/0', 37, 39]],
+            ],
+        ];
+    }
+
+    /**
+     * @param string $source
+     * @param string $name
+     * @param list<array{0: string, 1: string|null, 2: int, 3: int}> $expected
+     */
+    #[DataProvider('findings')]
+    public function testTheTypedParseNamesTheClaimedNode(string $source, string $name, array $expected): void
+    {
+        $options = new Options(extensions: Opts::standard($name));
+        $parse = new TypedParse(
+            (new OptionsConverter($options))->toInternalFor(['parse', 'resolve']),
+            claimPositions: true,
+            slotCopies: SlotCopies::Unresolved,
+        );
+
+        self::assertSame($expected, self::entries($parse->parse($source, true)->diagnostics));
+        self::assertSame($expected, self::entries(Carve::parseWithDiagnostics($source, $options)->diagnostics));
+        self::assertSame($expected, self::entries(Carve::parseWithDiagnostics($source, $options, false)->diagnostics));
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     *
+     * @return list<array{0: string, 1: string|null, 2: int|null, 3: int|null}>
+     */
+    private static function entries(array $diagnostics): array
+    {
+        return array_values(array_map(
+            static fn (Diagnostic $d): array => [$d->code, $d->path, $d->range?->startOffset, $d->range?->endOffset],
+            $diagnostics,
+        ));
+    }
+}

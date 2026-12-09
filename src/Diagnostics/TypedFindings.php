@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\Frame;
+use MarkupCarve\Carve\Extension\ClaimMoves;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Utf8;
 use WeakMap;
@@ -500,7 +501,7 @@ final class TypedFindings
      *
      * @return list<\MarkupCarve\Carve\Diagnostics\TypedDiagnostic>
      */
-    public function finish(Document $root): array
+    public function finish(Document $root, ?ClaimMoves $moves = null): array
     {
         if ($this->notes === []) {
             return [];
@@ -512,6 +513,7 @@ final class TypedFindings
             }
         }
         $paths = $this->nodePaths()->resolve($root, $targets);
+        $moved = $moves === null ? null : new ClaimedPaths($root, $moves, $paths);
         $out = [];
         foreach ($this->notes as $note) {
             $node = $note->frame->handle;
@@ -529,7 +531,7 @@ final class TypedFindings
                 Severity::from($severity),
                 Channel::from($channel),
                 $note->message ?? ParseMessages::ofFrame($note->code->value, $origin->source, $note->frame, $node->type(), $note->from),
-                $paths[$node],
+                $moved === null ? $paths[$node] : $moved->of($node, $note->code),
                 $note->range ?? $this->range($note, $origin),
                 $origin->file,
                 includedBy: $origin->file === null ? null : $origin->includedBy,
