@@ -374,38 +374,28 @@ final class InlineRunner
         $scanner = new Scanner($content, $ctx, $depth, $mode);
         $tokens = $scanner->scan();
         $plan = null;
+        $passes = null;
         if ($scanner->noteUnclosed) {
             // C2-I-089: behind the first `^[` left open the scan read every caret pair as ordinary, so it holds the
             // note-reading close of each `^[` there; one scan with every caret pair open adds where each would close.
-            $notes = $scanner;
-            $first = $scanner;
-            if ($scanner->capHit) {
-                // Behind an unclosed `^[` the cap counted frames the final scan does not open.
-                $notes = (new Scanner($content, $ctx, $depth, $mode))->withUncapped();
-                $notes->scan();
-            }
             $open = (new Scanner($content, $ctx, $depth, $mode))->withCaretsOpen();
             $open->scan();
-            $passes = (new NotePasses($content, $ctx, $depth, $mode, $open->noteStates, true))->run();
-            if (!$passes->settled) {
-                // Past the cap the passes may not settle a long run of unclosed notes: read by the closes alone.
-                $passes = (new NotePasses($content, $ctx, $depth, $mode, $open->noteStates, false))->run();
-            }
-            $plan = [
-                $notes->caretCloses,
-                $open->caretCloses,
-                $notes->caretRefCloses,
-                $passes->closedTextNotes(),
-                $passes->closingNotes(),
-            ];
-            $scanner = (new Scanner($content, $ctx, $depth, $mode))->withNotePlan(...$plan);
-            if ($notes !== $first) {
-                $scanner->withDepths();
-            }
-            $tokens = $scanner->scan();
-            if ($notes !== $first && $scanner->takeCappedCloses($plan[0], $first)) {
+            $passes = (new NotePasses($content, $ctx, $depth, $mode, $open->noteStates))->run();
+            if ($passes->settled) {
+                $capped = $scanner->capHit;
+                $plan = [
+                    // Past the cap the passes settled which notes close; the capped closes would add others.
+                    $capped ? [] : $scanner->caretCloses,
+                    $open->caretCloses,
+                    $scanner->caretRefCloses,
+                    $capped ? $passes->textNotes : $passes->closedTextNotes(),
+                    $passes->candidates,
+                ];
                 $scanner = (new Scanner($content, $ctx, $depth, $mode))->withNotePlan(...$plan);
                 $tokens = $scanner->scan();
+            } else {
+                // The passes did not settle within their bound: the last one's reading stands.
+                [$scanner, $tokens] = $passes->last();
             }
         }
         if (!$scanner->percentInImage || !$scanner->percentOutsideFormed()) {
@@ -421,6 +411,8 @@ final class InlineRunner
             $scanner = new Scanner($content, $ctx, $depth, $mode, $formed);
             if ($plan !== null) {
                 $scanner->withNotePlan(...$plan);
+            } elseif ($passes !== null) {
+                $scanner->withCandidates($passes->lastCandidates, $passes->lastTextNotes);
             }
             $tokens = $scanner->scan();
         }

@@ -49,6 +49,17 @@ final class UnclosedNoteDepthCapTest extends TestCase
         $this->assertSame(1, substr_count($html, 'role="doc-noteref"'));
     }
 
+    public function testNoteClosingPastTheCapFormsBehindEmptyCaretLabels(): void
+    {
+        $html = Engine::render(str_repeat('^[^[*[^]', 100) . 'x*]]');
+        $paragraph = '<p>^[^[' . str_repeat('<strong>[^]^[^[</strong>[^]^[^[', 48) . '*[^]^[';
+        $note = '<li id="fn1">' . "\n" . '      <p><strong>[^]^[^[</strong>[^]^[^[*[^]x*]<a href="#fnref1"';
+
+        $this->assertStringStartsWith($paragraph . '<a id="fnref1" href="#fn1" role="doc-noteref">', $html);
+        $this->assertStringContainsString($note, $html);
+        $this->assertSame(1, substr_count($html, 'role="doc-noteref"'));
+    }
+
     public function testUnclosedNotesKeepTheNearestPushedLinkBracketAt199Lines(): void
     {
         $source = str_repeat("\\[^[\\`[`[[^]\\[]][]\\[\n", 199);
