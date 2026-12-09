@@ -4,18 +4,23 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
 use MarkupCarve\Carve\Ast\Generated\CitationGroup;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\Image;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
+use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\Math;
+use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
+use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Block\TypedParse;
@@ -24,6 +29,8 @@ use MarkupCarve\Carve\Export\Typed\TypedMarkdownCopyRefs;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownTargets;
 use MarkupCarve\Carve\Extension\View\ViewRewrite;
+use MarkupCarve\Carve\Extension\SlotCopies;
+use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
@@ -34,6 +41,7 @@ use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
+use WeakMap;
 
 /**
  * C2-T-054: the render view of a `parse()` result or of Carve source, read from readonly nodes. The view is the
@@ -57,13 +65,13 @@ final class ReadonlyRenderView
         if ($origin === null) {
             return $this->unparsed($input, $opts);
         }
-        if ($origin->headingIds === null || $origin->rendered !== null || !$this->takes($opts)) {
+        if ($origin->headingIds === null) {
             return null;
         }
         if ($this->tooLong($origin->source, $opts)) {
             throw new CarveInputError($opts->profile, (int)Profile::maxLength($opts->profile));
         }
-        if ($opts->headingIds === $origin->headingIds && $opts->symbols === []) {
+        if ($opts->headingIds === $origin->headingIds && $opts->symbols === [] && $origin->rendered === null && $this->takes($opts)) {
             // A tree is resolved again: its view has the stages of the resolution alone.
             $json = $this->json($input->withStages(Resolver::DOCUMENT_STAGES), $opts, $origin->source, $origin->snippets);
             if ($json !== null) {
@@ -82,9 +90,6 @@ final class ReadonlyRenderView
      */
     private function unparsed(Document $doc, Options $opts): ?string
     {
-        if (!$this->takes($opts)) {
-            return null;
-        }
         $origins = new TypedViewOrigins();
         try {
             if ($this->scan($doc)) {
@@ -103,6 +108,73 @@ final class ReadonlyRenderView
         }
 
         return $this->encoded($resolved->withStages(Resolver::DOCUMENT_STAGES), $opts, $origins);
+    }
+
+    /**
+     * Whether the claim pass left one node both where the render's walk reaches it and where it does not (C2-X-032):
+     * the engine holds the two as copies its resolve tells apart, the typed parse as one.
+     */
+    private function splitShared(Document $doc, Options $opts): bool
+    {
+        $walker = new NodeWalker($doc);
+        $view = new TypedExtensionView($opts->rendered);
+        /** @var \WeakMap<\MarkupCarve\Carve\Ast\Node, bool> $walked */
+        $walked = new WeakMap();
+        $pending = [[$doc, true]];
+        while ($pending !== []) {
+            [$node, $in] = array_pop($pending);
+            if (isset($walked[$node])) {
+                if ($walked[$node] !== $in && $this->holdsResults($node)) {
+                    return true;
+                }
+
+                continue;
+            }
+            $walked[$node] = $in;
+            $reached = $in ? $this->reached($node, $view) : null;
+            foreach ($walker->children($node) as $kid) {
+                if ($kid instanceof Node) {
+                    $pending[] = [$kid, $in && ($reached === null || isset($reached[$kid]))];
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether the resolve writes a result into a node of `$node` (TypedResultWriter).
+     */
+    private function holdsResults(Node $node): bool
+    {
+        foreach ((new NodeWalker($node))->walk() as $kid) {
+            if (
+                $kid instanceof Heading || $this->numbered($kid) || $kid instanceof Xref || $kid instanceof Abbreviation
+                || ($kid instanceof Link || $kid instanceof Image) && $kid->key !== null
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The kids the render's walk visits of an extension node with a fallback, or null for every kid.
+     *
+     * @return \WeakMap<object, true>|null
+     */
+    private function reached(Node $node, TypedExtensionView $view): ?WeakMap
+    {
+        if (!($node instanceof BlockExtension || $node instanceof InlineExtension) || $node->fallback === null) {
+            return $node instanceof SnippetDefinition ? new WeakMap() : null;
+        }
+        $reached = new WeakMap();
+        foreach ($view->kids($node) as $kid) {
+            $reached[$kid] = true;
+        }
+
+        return $reached;
     }
 
     /**
@@ -137,18 +209,31 @@ final class ReadonlyRenderView
         if ($max !== null && strlen($source) > $max) {
             throw new CarveInputError($opts->profile, $max);
         }
-        $parse = new TypedParse($opts);
-        if (!$this->takes($opts) || !$parse->takes($source)) {
+        // The claims run on the source as the render's claim pass runs them, with the render's quotes (C2-X-032).
+        $parse = new TypedParse(
+            $opts,
+            claimQuotes: $opts->smartTypography ? $opts->quotes : null,
+            claimPositions: true,
+            slotCopies: SlotCopies::Resolved,
+        );
+        if (!$parse->takes($source) && !$parse->takesClaimed($source)) {
             return null;
         }
         try {
             $tree = $parse->parse($source, true)->tree;
-        } catch (TypedIncludeFallback) {
+        } catch (TypedIncludeFallback|TypedClaimFallback) {
             return null;
         }
 
-        return $this->json($tree, $opts, $source, TypedSources::origin($tree)->snippets ?? true)
-            ?? $this->unparsed($tree, $opts);
+        if ($this->takes($opts)) {
+            return $this->json($tree, $opts, $source, TypedSources::origin($tree)->snippets ?? true) ?? $this->unparsed($tree, $opts);
+        }
+
+        if ($this->splitShared($tree, $opts)) {
+            return null;
+        }
+
+        return $this->json($tree, $opts, $source, TypedSources::origin($tree)->snippets ?? true) ?? $this->unparsed($tree, $opts);
     }
 
     /**
@@ -188,6 +273,11 @@ final class ReadonlyRenderView
         }, false);
 
         return $extension ? null : $view;
+    }
+
+    private function isExtension(object $node): bool
+    {
+        return $node instanceof BlockExtension || $node instanceof LeafExtension || $node instanceof InlineExtension;
     }
 
     /**
@@ -242,8 +332,8 @@ final class ReadonlyRenderView
     private function encoded(Document $doc, Options $opts, ?TypedViewOrigins $origins): ?string
     {
         $overlay = new TypedViewOverlay($origins);
-        if ($opts->headingShift !== 0 && !$this->shifted($doc, $opts->headingShift, $overlay)) {
-            return null;
+        if ($opts->headingShift !== 0) {
+            $this->shift($doc, $opts, $overlay);
         }
         $input = new ReadonlyInput(jsonObjects: true, overlay: $overlay->isEmpty() ? null : $overlay);
 
@@ -290,27 +380,32 @@ final class ReadonlyRenderView
     }
 
     /**
-     * C2-H-208: every heading of the view one shift up, or false where a heading shift meets an extension's slots,
-     * which the engine path shifts.
+     * C2-H-208: every heading of the view one shift up, as `HeadingShift::apply()` walks it: an extension node with a
+     * fallback through the one view a render visits (C2-X-032), and nothing of a snippet definition (C2-N-090).
      */
-    private function shifted(Document $doc, int $shift, TypedViewOverlay $overlay): bool
+    private function shift(Document $doc, Options $opts, TypedViewOverlay $overlay): void
     {
-        foreach ((new NodeWalker($doc))->walk() as $node) {
+        $walker = new NodeWalker($doc);
+        $extensions = new TypedExtensionView($opts->rendered);
+        $pending = [$doc];
+        while ($pending !== []) {
+            $node = array_pop($pending);
             if ($node instanceof Heading) {
-                $shifted = $node->withLevel($node->level + $shift);
+                $shifted = $node->withLevel($node->level + $opts->headingShift);
                 $overlay->origins?->carry($node, $shifted);
                 $overlay->replace($node, [$shifted]);
-            } elseif ($this->isExtension($node)) {
-                return false;
+            }
+            $kids = match (true) {
+                $node instanceof SnippetDefinition => [],
+                ($node instanceof BlockExtension || $node instanceof InlineExtension) && $node->fallback !== null => $extensions->kids($node),
+                default => $walker->children($node),
+            };
+            foreach ($kids as $kid) {
+                if ($kid instanceof Node) {
+                    $pending[] = $kid;
+                }
             }
         }
-
-        return true;
-    }
-
-    private function isExtension(object $node): bool
-    {
-        return $node instanceof BlockExtension || $node instanceof LeafExtension || $node instanceof InlineExtension;
     }
 
     private function options(?TypedOptions $options, ?PhpRender $host): Options

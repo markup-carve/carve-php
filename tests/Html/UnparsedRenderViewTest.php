@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\Includes;
+use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyRenderView;
 use MarkupCarve\Carve\Include\IncludeRequest;
@@ -16,6 +17,7 @@ use MarkupCarve\Carve\Include\IncludeResponse;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -103,6 +105,60 @@ final class UnparsedRenderViewTest extends TestCase
     }
 
     /**
+     * @return array<string, array{0: string, 1: array<string, mixed>, 2: bool}>
+     */
+    public static function extensionDocuments(): array
+    {
+        $tabs = ":::: tabs\n::: tab \"One\"\nIn *a* tab.\n:::\n::::\n\n# After[^n]\n\n## Below\n\n[^n]: N.\n";
+        $figure = "{#f .w}\n```mermaid\nA --> B\n```\n^ Figure #: A *diagram*\n\n# See </#f>\n";
+        $mermaid = ['extensions' => ['carve.fencedRender.mermaid'], 'renderers' => ['carve.fencedRender.mermaid' => 'standard']];
+
+        return [
+            'tabs' => [$tabs, ['extensions' => ['carve.tabs']], true],
+            'tabs under a shift' => [$tabs, ['extensions' => ['carve.tabs'], 'headingShift' => 2], true],
+            'rendered tabs under a shift' => [$tabs, ['extensions' => ['carve.tabs'], 'renderers' => ['carve.tabs' => 'standard'], 'headingShift' => 1], true],
+            // The decoded fence holds its caption apart from the extension node, which numbers it (C2-X-032): the engine's.
+            'a rendered captioned fence' => [$figure, $mermaid, false],
+        ];
+    }
+
+    /**
+     * C2-X-032, C2-H-208: the claims run on the source as the render runs them, and a heading shift walks an extension
+     * node through the one view a render visits.
+     *
+     * @param string $source
+     * @param array<string, mixed> $map
+     * @param bool $decoded
+     */
+    #[DataProvider('extensionDocuments')]
+    public function testExtensionsKeepTheReadonlyView(string $source, array $map, bool $decoded): void
+    {
+        [$options, $host] = Opts::render($map);
+        $engine = TreeEncoder::renderViewJson(Engine::renderView($source, $options ?? [], $host), $source);
+
+        self::assertSame($engine, (new ReadonlyRenderView())->ofSource($source, $options, $host));
+        $doc = Carve::decodeTree(Carve::encodeTree(Carve::parse($source, Opts::of(Corpus::parseOptions($map)))));
+        $json = (new ReadonlyRenderView())->of($doc, $options, $host);
+        self::assertSame($decoded ? self::engineView($doc, $options, $host) : null, $json);
+    }
+
+    /**
+     * A claimed tab holds its heading both in the fallback the render walks and in a slot it does not: the engine's
+     * view holds two copies and resolves one, the typed claim pass one node, so the view is the engine's.
+     */
+    public function testANodeTheClaimsShareAcrossTheWalkTakesTheEnginePath(): void
+    {
+        $source = ":::: tabs\n::: tab \"One\"\n# In a tab\n:::\n::::\n";
+        [$options, $host] = Opts::render(['extensions' => ['carve.tabs']]);
+
+        self::assertNull((new ReadonlyRenderView())->ofSource($source, $options, $host));
+        self::assertSame(
+            TreeEncoder::renderViewJson(Engine::renderView($source, $options ?? [], $host), $source),
+            Carve::renderView($source, $options, $host)->json(),
+        );
+    }
+
+    /**
      * C2-N-093: a use that is not expanded is written as its spelling at the use's range, in a decoded tree as in
      * source, as carve-js writes it.
      */
@@ -145,10 +201,10 @@ final class UnparsedRenderViewTest extends TestCase
         self::assertSame(self::engineView($doc, null), Carve::renderView($doc)->json());
     }
 
-    private static function engineView(Document $doc, ?Options $options): string
+    private static function engineView(Document $doc, ?Options $options, ?PhpRender $host = null): string
     {
         return TreeEncoder::renderViewJson(
-            Engine::renderView(TypedSources::input($doc), $options ?? []),
+            Engine::renderView(TypedSources::input($doc), $options ?? [], $host),
             TypedSources::origin($doc)?->source,
         );
     }
