@@ -323,6 +323,20 @@ final class Scanner
     private int $candidateNotesOpen = 0;
 
     /**
+     * C2-I-089: the candidate notes whose `^[` an open candidate note read as text in this scan, in source order.
+     *
+     * @var array<int>
+     */
+    private array $swallowed = [];
+
+    /**
+     * The notes of `$swallowed` whose `[` was still open at the end of the scan.
+     *
+     * @var array<int>
+     */
+    public array $swallowedOpen = [];
+
+    /**
      * Every note this scan opened, by caret offset, with -1 for one still open at the end.
      *
      * @var array<int, int>
@@ -401,6 +415,13 @@ final class Scanner
     private array $plannedRefCloses = [];
 
     /**
+     * C2-I-089: the notes the candidate passes settled, by caret offset, with their close (-1 while unsettled).
+     *
+     * @var array<int, int>
+     */
+    private array $closingNotes = [];
+
+    /**
      * C2-I-089: up to this offset the caret pairs are ordinary brackets (the tie-break).
      */
     private int $ordinaryUntil = -1;
@@ -462,12 +483,19 @@ final class Scanner
      * @param array<int, int> $openCloses
      * @param array<int, int> $refCloses
      * @param array<int, int> $textNotes
+     * @param array<int, int> $closingNotes
      *
      * @return $this
      */
-    public function withNotePlan(array $noteCloses, array $openCloses, array $refCloses, array $textNotes = [])
-    {
+    public function withNotePlan(
+        array $noteCloses,
+        array $openCloses,
+        array $refCloses,
+        array $textNotes = [],
+        array $closingNotes = [],
+    ) {
         $this->notePlan = [$noteCloses, $openCloses];
+        $this->closingNotes = $closingNotes;
         $this->plannedRefCloses = $refCloses;
         $this->setTextNotes($textNotes);
 
@@ -539,6 +567,7 @@ final class Scanner
         }
         $this->flush($n);
         $this->noteUnclosed = $this->notePlan === null && !$this->caretsOpen && $this->notesOpen > 0 && $this->caretInNote;
+        $this->collectSwallowedOpen();
         $this->frames = [];
         $this->notesOpen = 0;
         $tokens = $this->tok;
@@ -565,8 +594,7 @@ final class Scanner
             '}' => $this->closingBrace($i),
             '[' => $this->openBracket($i),
             ']' => $this->closeBracket($i),
-            '^' => isset($this->textNotes[$i]) ? $i + 2
-                : ($i + 1 < $this->n && $t[$i + 1] === '[' && !$this->caretPairOrdinary($i) ? $this->noteOpener($i) : -1),
+            '^' => $this->caret($i),
             '*', '/' => $this->bare($i),
             "\n" => $this->lineBreak($i, $i, $this->hardBreaks ? NodeType::HardBreak : NodeType::SoftBreak),
             default => $this->sigilChar($i),
@@ -1699,6 +1727,47 @@ final class Scanner
     }
 
     /**
+     * C2-I-089: `^`, which with `[` behind it may open a note.
+     *
+     * @param int $i
+     *
+     * @return int
+     */
+    private function caret(int $i): int
+    {
+        if (isset($this->textNotes[$i])) {
+            return $i + 2;
+        }
+        if ($i + 1 >= $this->n || $this->t[$i + 1] !== '[') {
+            return -1;
+        }
+        if (!$this->caretPairOrdinary($i)) {
+            return $this->noteOpener($i);
+        }
+        if ($this->candidateNotesOpen > 0 && isset($this->candidateNotes[$i])) {
+            $this->swallowed[] = $i;
+        }
+
+        return -1;
+    }
+
+    private function collectSwallowedOpen(): void
+    {
+        if ($this->swallowed === []) {
+            return;
+        }
+        $open = [];
+        foreach ($this->frames as $frame) {
+            $open[$frame[2]] = true;
+        }
+        foreach ($this->swallowed as $start) {
+            if (isset($open[$start + 1])) {
+                $this->swallowedOpen[] = $start;
+            }
+        }
+    }
+
+    /**
      * C2-I-118: a failed opener is text as a whole; scanning resumes behind it.
      *
      * @param int $kind
@@ -1760,7 +1829,7 @@ final class Scanner
         if ($this->candidateNotes !== null) {
             return $this->pushFrameOrText(self::F_FOOTNOTE, $i, $i + 2, '');
         }
-        if ($this->notePlan === null || isset($this->notePlan[0][$i + 1])) {
+        if ($this->notePlan === null || isset($this->notePlan[0][$i + 1]) || ($this->closingNotes[$i] ?? -1) >= 0) {
             return $this->pushFrameOrText(self::F_FOOTNOTE, $i, $i + 2, '');
         }
         $close = $this->notePlan[1][$i + 1] ?? -1;
