@@ -12,7 +12,7 @@ use MarkupCarve\Carve\Snippet\Expander;
 use UnexpectedValueException;
 
 /**
- * @phpstan-type DiffNode array{type:string,children?:list<DiffNode>,caption?:DiffNode,value?:string,kind?:string,level?:int,span?:mixed}
+ * @phpstan-type DiffNode array{type:string,children?:list<DiffNode>,caption?:DiffNode,value?:string,kind?:string,level?:int,span?:mixed,task?:array<string, string>}
  * @phpstan-type Step array{kind:'same'|'pair',old:DiffNode,next:DiffNode}|array{kind:'old',old:DiffNode}|array{kind:'new',next:DiffNode}
  *
  * @internal
@@ -400,8 +400,9 @@ final class DiffRenderer
      *
      * @param array<mixed> $node
      * @param bool $deleted
+     * @param bool $oldLive
      */
-    private function inlineFragment(array $node, bool $deleted = false): string
+    private function inlineFragment(array $node, bool $deleted = false, bool $oldLive = false): string
     {
         if ($node['type'] === 'soft_break') {
             return "\n";
@@ -410,7 +411,7 @@ final class DiffRenderer
             return Escape::text($node['value'] ?? '');
         }
 
-        return DiffMarkup::inside($this->fragment(['type' => 'paragraph', 'children' => [$node]], $deleted));
+        return DiffMarkup::inside($this->fragment(['type' => 'paragraph', 'children' => [$node]], $deleted, $oldLive));
     }
 
     /**
@@ -504,10 +505,10 @@ final class DiffRenderer
             } elseif ($kind === 'pair' && isset($step['old'], $step['next'])) {
                 $out .= $this->pairedInline($step['old'], $step['next']);
             } elseif (isset($step['old'], $step['next'])) {
-                $before = $this->inlineFragment($step['old'], true);
                 $after = $this->inlineFragment($step['next']);
-                $out .= DiffMarkup::inert($before) === DiffMarkup::inert($after) ? $after
-                    : DiffMarkup::mark('old', $before) . DiffMarkup::mark('new', $after);
+                $live = $this->inlineFragment($step['old'], false, true);
+                $out .= DiffMarkup::inert($live) === DiffMarkup::inert($after) ? $after
+                    : DiffMarkup::mark('old', $this->inlineFragment($step['old'], true)) . DiffMarkup::mark('new', $after);
             }
         }
 
@@ -864,13 +865,14 @@ final class DiffRenderer
         }
         $left = $step['old']['children'] ?? [];
         $right = $step['next']['children'] ?? [];
+        $task = isset($step['next']['task']);
         if (count($left) > 1 || count($right) > 1) {
-            return $this->nestedItem($left, $right, $after);
+            return $this->nestedItem($left, $right, $after, $task);
         }
         $a = $left[0] ?? null;
         $b = $right[0] ?? null;
         if ($a !== null && $b !== null && $a['type'] === 'paragraph' && $b['type'] === 'paragraph') {
-            return DiffMarkup::replaceItemText($after, $this->inlineSteps($a['children'] ?? [], $b['children'] ?? []));
+            return DiffMarkup::replaceItemText($after, $this->inlineSteps($a['children'] ?? [], $b['children'] ?? []), $task);
         }
 
         return DiffMarkup::pairInside($before, $after);
@@ -885,14 +887,15 @@ final class DiffRenderer
      * @param array<mixed> $a
      * @param array<mixed> $b
      * @param string $after
+     * @param bool $task
      */
-    private function nestedItem(array $a, array $b, string $after): string
+    private function nestedItem(array $a, array $b, string $after, bool $task): string
     {
         $content = $this->blockSteps($a, $b);
         if (!str_contains($after, '<p')) {
             $content = preg_replace('~^<p\b[^>]*>(.*?)</p>~s', '$1', $content) ?? $content;
         }
-        if (preg_match('/<input\b[^>]*>/', $after, $control)) {
+        if ($task && preg_match('/<input\b[^>]*>/', $after, $control)) {
             $at = str_starts_with($content, '<p') ? (int)strpos($content, '>') + 1 : 0;
             $content = substr($content, 0, $at) . $control[0] . ' ' . substr($content, $at);
         }
