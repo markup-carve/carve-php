@@ -14,7 +14,7 @@ use UnexpectedValueException;
 /**
  * @phpstan-type DiffNode array{
  *     type:string,children?:list<DiffNode>,caption?:DiffNode,value?:string,kind?:string,level?:int,span?:mixed,
- *     task?:array<string, string>,
+ *     task?:array<string, string>,key?:string,name?:string,
  * }
  * @phpstan-type Step array{kind:'same'|'pair',old:DiffNode,next:DiffNode}|array{kind:'old',old:DiffNode}|array{kind:'new',next:DiffNode}
  *
@@ -47,6 +47,12 @@ final class DiffRenderer
         'aria-controls', 'aria-owns', 'headers',
     ];
 
+    private DiffDefinitions $oldDefinitions;
+
+    private DiffDefinitions $nextDefinitions;
+
+    private ?bool $definitionsDiffer = null;
+
     /**
      * Hold both render views and the options for this diff call.
      *
@@ -59,6 +65,8 @@ final class DiffRenderer
      */
     private function __construct(private array $old, private array $next, private array $options)
     {
+        $this->oldDefinitions = new DiffDefinitions($old);
+        $this->nextDefinitions = new DiffDefinitions($next);
     }
 
     /**
@@ -337,11 +345,8 @@ final class DiffRenderer
     private function fragment(array $node, bool $deleted = false, bool $oldLive = false): string
     {
         $doc = $deleted || $oldLive ? $this->old : $this->next;
-        $definitions = array_values(array_filter($doc['children'] ?? [], static fn (array $child): bool => in_array($child['type'], [
-            'link_reference_definition', 'footnote', 'abbreviation_def',
-            'citation_definition', 'snippet_definition',
-        ], true)));
-        $doc['children'] = [$node, ...$definitions];
+        $definitions = $deleted || $oldLive ? $this->oldDefinitions : $this->nextDefinitions;
+        $doc['children'] = [$node, ...$definitions->for($node)];
         $options = $deleted ? $this->oldOptions() : $this->options;
         $html = DiffMarkup::withoutNotes(Carve::render($doc, $options));
 
@@ -691,12 +696,12 @@ final class DiffRenderer
 
     private function definitionsDiffer(): bool
     {
-        $select = static fn (array $doc): array => array_values(array_filter(
-            $doc['children'] ?? [],
+        $select = static fn (DiffDefinitions $definitions): array => array_values(array_filter(
+            $definitions->all(),
             static fn (array $node): bool => $node['type'] === 'link_reference_definition',
         ));
 
-        return !self::equal($select($this->old), $select($this->next));
+        return $this->definitionsDiffer ??= !self::equal($select($this->oldDefinitions), $select($this->nextDefinitions));
     }
 
     /**
