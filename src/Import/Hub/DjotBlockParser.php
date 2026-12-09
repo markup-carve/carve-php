@@ -1235,8 +1235,8 @@ final class DjotBlockParser extends BlockParser
     /**
      * A note strips up to two columns from each line, so a line indented by one column would end up level with
      * deeper lines. When the note has such a line, its lines are handed over with a tab in the first column of each
-     * indented line, and the library strips one column from all of them. The view ends where a line after a blank is
-     * not indented, as the note cannot reach past it.
+     * indented line, and the library strips one column from all of them. The view ends at an unindented line the note
+     * cannot take: one after a blank, or one that opens a block.
      *
      * @param array<string> $lines
      * @param int $start
@@ -1254,7 +1254,7 @@ final class DjotBlockParser extends BlockParser
             $indent = strspn($lines[$end], ' ');
             if (trim($lines[$end]) === '') {
                 $blank = true;
-            } elseif ($indent === 0 && $blank) {
+            } elseif ($indent === 0 && ($blank || ($this->opensBlock)($lines[$end]))) {
                 break;
             } else {
                 $blank = false;
