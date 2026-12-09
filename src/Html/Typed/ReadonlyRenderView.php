@@ -103,7 +103,8 @@ final class ReadonlyRenderView
         if ($opts->headingShift === 0 && !$snippets) {
             return $tree;
         }
-        if (!$this->takes($opts)) {
+        // C2-H-215: under `roundtrip` the engine's view wraps an inline snippet copy in its carrier span.
+        if (!$this->takes($opts) || $snippets && $opts->roundtrip) {
             return null;
         }
         $view = $snippets ? $this->expanded($tree, $opts, new TypedViewOrigins()) : $tree;
