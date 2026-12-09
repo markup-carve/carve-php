@@ -98,6 +98,8 @@ final class TypedMarkdownSnippets
 
     private int $left;
 
+    private int $budget;
+
     private int $total = 0;
 
     private TypedMarkdownCopy $copier;
@@ -120,7 +122,8 @@ final class TypedMarkdownSnippets
         $limits = Expander::$testLimits ?? [];
         $this->depth = $limits['snippetDepth'] ?? Expander::DEPTH;
         $this->limit = $limits['snippetNodes'] ?? Expander::NODES;
-        $this->left = Expander::budgetFor($doc->srcByteLength ?? 0);
+        $this->budget = Expander::budgetFor($doc->srcByteLength ?? 0);
+        $this->left = $this->budget;
         $this->copier = new TypedMarkdownCopy($refs);
         $this->register($doc->children, []);
     }
@@ -128,6 +131,15 @@ final class TypedMarkdownSnippets
     public function expand(Document $doc): Document
     {
         return $doc->withChildren($this->blocks($doc->children));
+    }
+
+    /**
+     * Whether the copies took at most half of the node limit and of the derived-text budget, well inside the point
+     * where the engine's own count refuses a use.
+     */
+    public function withinHalfBudgets(): bool
+    {
+        return $this->total * 2 <= $this->limit && $this->left * 2 >= $this->budget;
     }
 
     /**
