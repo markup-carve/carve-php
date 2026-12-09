@@ -211,6 +211,21 @@ final class TypedIncludeExpansionTest extends TestCase
         );
     }
 
+    /**
+     * C2-N-053, C2-H-087: each expanded file is a definition scope of its own, so a mark takes the note its own file
+     * defines, and the render takes the readonly nodes.
+     */
+    public function testANoteInAnIncludedFileRendersFromTheTypedParse(): void
+    {
+        $source = "a[^n]\n\n{{ n.crv }}\n\n[^n]: main\n";
+        $options = self::options(['n.crv' => "x[^n]\n\n[^n]: inner\n"]);
+        $html = (new ReadonlyHtml())->ofSource($source, $options, false)?->html;
+
+        self::assertNotNull($html);
+        self::assertStringContainsString('<p>main<a href="#fnref1"', $html);
+        self::assertStringContainsString('<p>inner<a href="#fnref2"', $html);
+    }
+
     private static function include(Document $doc, int $at): IncludeNode
     {
         $node = $doc->children[$at];
