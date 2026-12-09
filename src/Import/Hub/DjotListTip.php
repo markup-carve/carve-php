@@ -93,7 +93,7 @@ final class DjotListTip
         $started = !$blank && ($last === null || in_array($last->kind, self::HOLDERS, true)) && $this->openStarts($line);
         $tip = end($this->open);
         $lazy = !$blank && !$started && $this->matched < count($this->open) - 1
-            && $tip !== false && $tip->kind === DjotOpenBlock::PARAGRAPH;
+            && $tip !== false && ($tip->kind === DjotOpenBlock::PARAGRAPH || $tip->kind === DjotOpenBlock::HEADING);
         $this->lazy = $lazy;
         if (!$lazy) {
             $this->closeUnmatched();
@@ -188,6 +188,8 @@ final class DjotListTip
             DjotOpenBlock::QUOTE => preg_match(self::QUOTE, $rest) === 1,
             DjotOpenBlock::TABLE => preg_match(self::ROW, $rest) === 1,
             DjotOpenBlock::PARAGRAPH => !$blank,
+            DjotOpenBlock::HEADING => preg_match('/\A(#+)(?:[ \t]|\z)/', $rest, $bangs) === 1
+                && strlen($bangs[1]) === $block->indent,
             default => true,
         };
     }
@@ -276,8 +278,8 @@ final class DjotListTip
         if (preg_match(self::QUOTE, $rest) === 1) {
             return new DjotOpenBlock(DjotOpenBlock::QUOTE);
         }
-        if (preg_match('/\A#+(?:[ \t]|\z)/', $rest) === 1) {
-            return new DjotOpenBlock(DjotOpenBlock::PARAGRAPH);
+        if (preg_match('/\A(#+)(?:[ \t]|\z)/', $rest, $bangs) === 1) {
+            return new DjotOpenBlock(DjotOpenBlock::HEADING, strlen($bangs[1]));
         }
         if (preg_match(self::BREAK, rtrim($rest)) === 1) {
             return new DjotOpenBlock(DjotOpenBlock::BREAK);
