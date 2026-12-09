@@ -22,6 +22,10 @@ final class MarkdownDialectAttributeLineParser extends AbstractBlockContinuePars
 {
     private MarkdownDialectAttributeLine $block;
 
+    public function __construct(private readonly MarkdownDialect $dialect)
+    {
+    }
+
     public function tryStart(Cursor $cursor, MarkdownParserStateInterface $parserState): ?BlockStart
     {
         if (
@@ -33,12 +37,12 @@ final class MarkdownDialectAttributeLineParser extends AbstractBlockContinuePars
         $payload = trim($cursor->getRemainder(), " \t\r\n");
         if (
             !str_starts_with($payload, '{') || !str_ends_with($payload, '}')
-            || MarkdownDialect::attributes($payload) === null || trim(substr($payload, 1, -1)) === ''
+            || $this->dialect->attributes($payload) === null || trim(substr($payload, 1, -1)) === ''
         ) {
             return BlockStart::none();
         }
         $cursor->advanceToEnd();
-        $parser = new self();
+        $parser = new self($this->dialect);
         $parser->block = new MarkdownDialectAttributeLine($payload);
 
         return BlockStart::of($parser)->at($cursor);

@@ -37,6 +37,7 @@ final class MarkdownDialectInlineParser implements InlineParserInterface
         private readonly bool $highlight,
         private readonly FootnoteRefParser $footnotes,
         private readonly ?GfmReferences $references,
+        private readonly MarkdownDialect $dialect,
     ) {
     }
 
@@ -103,7 +104,7 @@ final class MarkdownDialectInlineParser implements InlineParserInterface
             return false;
         }
         $payload = substr($line, $end + 1, $listEnd - $end);
-        if (MarkdownDialect::attributes($payload) === null) {
+        if ($this->dialect->attributes($payload) === null) {
             return false;
         }
         $body = substr($line, $at + 1, $end - $at - 1);
@@ -131,7 +132,7 @@ final class MarkdownDialectInlineParser implements InlineParserInterface
         }
         $payload = substr($line, $at, $end - $at + 1);
         if (
-            MarkdownDialect::attributes($payload) === null
+            $this->dialect->attributes($payload) === null
             || (trim(substr($payload, 1, -1)) === '' && (!$last instanceof MarkdownDialectInline || !$last->span))
         ) {
             return false;
@@ -240,7 +241,7 @@ final class MarkdownDialectInlineParser implements InlineParserInterface
             $this->inlineCache = [];
         }
         $this->references?->author($context);
-        $sink = new Sink($body);
+        $sink = new Sink($body, $this->dialect);
         $html = MarkdownHtml::html(
             $body,
             $this->gfm,

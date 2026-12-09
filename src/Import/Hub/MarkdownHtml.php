@@ -190,6 +190,7 @@ final class MarkdownHtml
             $inlineFootnotes,
             $footnotes,
             $gfmReferences,
+            $sink->dialect,
         );
         $environment->addInlineParser(new InlineLinkParser($gfm, $assessments, $gfmReferences), self::PRIORITY);
         if ($gfmReferences !== null) {
@@ -310,19 +311,29 @@ final class MarkdownHtml
         bool $inlineFootnotes,
         FootnoteRefParser $footnotes,
         ?GfmReferences $references,
+        MarkdownDialect $dialect,
     ): void {
         if ($fencedDivs) {
             $environment->addBlockStartParser(new MarkdownDialectFenceParser(), self::PRIORITY);
             $environment->addRenderer(MarkdownDialectFence::class, new MarkdownDialectRenderer());
         }
         if ($attributes) {
-            $environment->addBlockStartParser(new MarkdownDialectAttributeLineParser(), self::PRIORITY);
+            $environment->addBlockStartParser(new MarkdownDialectAttributeLineParser($dialect), self::PRIORITY);
             $environment->addRenderer(MarkdownDialectAttributeLine::class, new MarkdownDialectRenderer());
         }
         if ($attributes || $inlineFootnotes) {
             $environment->addEventListener(DocumentParsedEvent::class, [ImageAltText::class, 'onDialectParsed'], 26);
             $environment->addInlineParser(
-                new MarkdownDialectInlineParser($gfm, $attributes, $inlineFootnotes, $math, $highlight, $footnotes, $references),
+                new MarkdownDialectInlineParser(
+                    $gfm,
+                    $attributes,
+                    $inlineFootnotes,
+                    $math,
+                    $highlight,
+                    $footnotes,
+                    $references,
+                    $dialect,
+                ),
                 self::PRIORITY,
             );
             $environment->addRenderer(MarkdownDialectInline::class, new MarkdownDialectRenderer());

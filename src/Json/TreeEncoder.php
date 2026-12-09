@@ -108,16 +108,6 @@ final class TreeEncoder
     private bool $packedPos = false;
 
     /**
-     * @var int Entries `$keyJson` holds before it is emptied; object keys a document writes itself can be many.
-     */
-    private const KEY_JSON_LIMIT = 4096;
-
-    /**
-     * @var array<string|int, string> The JSON of each object key written so far.
-     */
-    private static array $keyJson = [];
-
-    /**
      * @var array<int, array<bool>>
      */
     private array $omittedAbbreviationExpansions = [];
@@ -140,21 +130,15 @@ final class TreeEncoder
      */
     public static function json(Node $root, ?string $source): string
     {
-        $encoder = new self();
-        $out = '';
-        self::canonicalJson($encoder->encode($root, $source), $out);
-
-        return $out;
+        return (new CanonicalJson())->of((new self())->encode($root, $source));
     }
 
     public static function renderViewJson(Node $root, ?string $source): string
     {
         $encoder = new self();
         $encoder->renderView = true;
-        $out = '';
-        self::canonicalJson($encoder->encode($root, $source), $out);
 
-        return $out;
+        return (new CanonicalJson())->of($encoder->encode($root, $source));
     }
 
     /**
@@ -219,8 +203,7 @@ final class TreeEncoder
     {
         $encoder = new self();
         $encoder->omitPackedPos = true;
-        $out = '';
-        self::canonicalJson($encoder->encode($root, null), $out);
+        $out = (new CanonicalJson())->of($encoder->encode($root, null));
 
         return [$out, strlen($out) + $encoder->omittedPosBytes];
     }
@@ -321,61 +304,18 @@ final class TreeEncoder
 
     /**
      * C2-A-217: a decoded tree value as JCS bytes.
-     *
-     * @param mixed $value
-     *
-     * @return string
      */
     public static function canonical(mixed $value): string
     {
-        $out = '';
-        self::canonicalJson($value, $out);
-
-        return $out;
+        return (new CanonicalJson())->of($value);
     }
 
     /**
-     * C2-A-217: JCS orders object keys by UTF-16 code units and keeps array order. Written in one pass,
-     * so no sorted copy of the tree is held beside it.
+     * Appends the JCS bytes of a value to `$out`.
      */
     private static function canonicalJson(mixed $value, string &$out): void
     {
-        if ($value instanceof stdClass) {
-            $value = get_object_vars($value);
-        } elseif (!is_array($value)) {
-            $out .= self::jsonScalar($value);
-
-            return;
-        } elseif (array_is_list($value)) {
-            $out .= '[';
-            $first = true;
-            foreach ($value as $item) {
-                if (!$first) {
-                    $out .= ',';
-                }
-                $first = false;
-                self::canonicalJson($item, $out);
-            }
-            $out .= ']';
-
-            return;
-        }
-        self::sortKeys($value);
-        $out .= '{';
-        $first = true;
-        foreach ($value as $key => $item) {
-            if (!$first) {
-                $out .= ',';
-            }
-            $first = false;
-            $out .= self::$keyJson[$key] ??= self::jsonScalar((string)$key);
-            $out .= ':';
-            self::canonicalJson($item, $out);
-        }
-        $out .= '}';
-        if (count(self::$keyJson) > self::KEY_JSON_LIMIT) {
-            self::$keyJson = [];
-        }
+        $out .= (new CanonicalJson())->of($value);
     }
 
     /**
@@ -402,57 +342,6 @@ final class TreeEncoder
             $sorted[$key] = $value[$key];
         }
         $value = $sorted;
-    }
-
-    /**
-     * The JSON string and number spellings of RFC 8785.
-     */
-    private static function jsonScalar(mixed $value): string
-    {
-        if (is_float($value)) {
-            return self::jsonNumber($value);
-        }
-
-        $json = json_encode(
-            $value,
-            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_LINE_TERMINATORS | JSON_INVALID_UTF8_SUBSTITUTE,
-        );
-
-        return $json === false ? 'null' : $json;
-    }
-
-    private static function jsonNumber(float $value): string
-    {
-        if ($value === 0.0) {
-            return '0';
-        }
-        $text = (string)json_encode($value);
-        if (!str_contains($text, 'e')) {
-            return $text;
-        }
-        [$mantissa, $power] = explode('e', $text, 2);
-        $exponent = (int)$power;
-        if ($value < 0) {
-            $sign = '-';
-            $mantissa = substr($mantissa, 1);
-        } else {
-            $sign = '';
-        }
-        $mantissa = rtrim(rtrim($mantissa, '0'), '.');
-        if (abs($value) < 1e-6 || abs($value) >= 1e21) {
-            return $sign . $mantissa . 'e' . ($exponent >= 0 ? '+' : '') . $exponent;
-        }
-        $point = strpos($mantissa, '.');
-        $before = $point === false ? strlen($mantissa) : $point;
-        $digits = str_replace('.', '', $mantissa);
-        $place = $before + $exponent;
-        if ($place <= 0) {
-            return $sign . '0.' . str_repeat('0', -$place) . $digits;
-        }
-
-        return $sign . ($place >= strlen($digits)
-            ? $digits . str_repeat('0', $place - strlen($digits))
-            : substr($digits, 0, $place) . '.' . substr($digits, $place));
     }
 
     /**

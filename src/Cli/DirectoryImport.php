@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
-use DOMDocument;
-use DOMElement;
-use DOMXPath;
 use FilesystemIterator;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -47,7 +44,7 @@ final class DirectoryImport
             throw new RuntimeException('output must be outside the source directory');
         }
         $entries = self::entries($root);
-        if (!in_array('markdown', array_column($entries, 'kind'), true)) {
+        if (array_filter($entries, static fn (DirectoryEntry $e): bool => $e->kind === DirectoryEntryKind::Markdown) === []) {
             throw new RuntimeException('source contains no Markdown files');
         }
         $parent = dirname($final);
@@ -126,7 +123,7 @@ final class DirectoryImport
     }
 
     /**
-     * @return array<array{path: string, kind: string, identity: array<int>|null}>
+     * @return list<\MarkupCarve\Carve\Cli\DirectoryEntry>
      */
     private static function entries(string $root): array
     {
@@ -137,12 +134,15 @@ final class DirectoryImport
                 continue;
             }
             $path = str_replace(DIRECTORY_SEPARATOR, '/', substr($entry->getPathname(), strlen($root) + 1));
-            $kind = $entry->isLink() || !$entry->isFile()
-                ? 'skipped' : (preg_match('/\.(md|markdown)$/i', $entry->getFilename()) ? 'markdown' : 'asset');
-            $stat = $kind === 'skipped' ? false : lstat($entry->getPathname());
-            $out[] = ['path' => $path, 'kind' => $kind, 'identity' => $stat === false ? null : [$stat['dev'], $stat['ino']]];
+            $kind = match (true) {
+                $entry->isLink() || !$entry->isFile() => DirectoryEntryKind::Skipped,
+                preg_match('/\.(md|markdown)$/i', $entry->getFilename()) === 1 => DirectoryEntryKind::Markdown,
+                default => DirectoryEntryKind::Asset,
+            };
+            $stat = $kind === DirectoryEntryKind::Skipped ? false : lstat($entry->getPathname());
+            $out[] = new DirectoryEntry($path, $kind, $stat === false ? null : [$stat['dev'], $stat['ino']]);
         }
-        usort($out, static fn (array $a, array $b): int => strcmp($a['path'], $b['path']));
+        usort($out, static fn (DirectoryEntry $a, DirectoryEntry $b): int => strcmp($a->path, $b->path));
 
         return $out;
     }
@@ -150,7 +150,7 @@ final class DirectoryImport
     /**
      * @param string $root
      * @param string $stage
-     * @param array<array{path: string, kind: string, identity: array<int>|null}> $entries
+     * @param list<\MarkupCarve\Carve\Cli\DirectoryEntry> $entries
      *
      * @throws \RuntimeException
      *
@@ -161,13 +161,13 @@ final class DirectoryImport
         $files = $assets = $skipped = [];
         $used = ['migration-report.json' => true];
         foreach ($entries as $entry) {
-            $path = $entry['path'];
-            if ($entry['kind'] === 'skipped') {
+            $path = $entry->path;
+            if ($entry->kind === DirectoryEntryKind::Skipped) {
                 $skipped[] = $path;
 
                 continue;
             }
-            $dest = $entry['kind'] === 'markdown' ? preg_replace('/\.(md|markdown)$/i', '.crv', $path) : $path;
+            $dest = $entry->kind === DirectoryEntryKind::Markdown ? preg_replace('/\.(md|markdown)$/i', '.crv', $path) : $path;
             if ($dest === null) {
                 throw new RuntimeException("invalid output path: $path");
             }
@@ -183,11 +183,11 @@ final class DirectoryImport
             if (!is_dir(dirname($target)) && !mkdir(dirname($target), 0777, true)) {
                 throw new RuntimeException("cannot create directory for $dest");
             }
-            [$handle, $mode] = self::openEntry($root . '/' . $path, $path, $entry['identity']);
+            [$handle, $mode] = self::openEntry($root . '/' . $path, $path, $entry->identity);
             $ok = false;
             $input = false;
             try {
-                if ($entry['kind'] === 'asset') {
+                if ($entry->kind === DirectoryEntryKind::Asset) {
                     $ok = file_put_contents($target, $handle);
                 } else {
                     $input = stream_get_contents($handle);
@@ -195,7 +195,7 @@ final class DirectoryImport
             } finally {
                 fclose($handle);
             }
-            if ($entry['kind'] === 'asset') {
+            if ($entry->kind === DirectoryEntryKind::Asset) {
                 if ($ok === false || !chmod($target, $mode)) {
                     throw new RuntimeException("cannot copy $path");
                 }
@@ -306,18 +306,17 @@ final class DirectoryImport
             if (!is_array($tree)) {
                 throw new RuntimeException('cannot read converted tree');
             }
-            $changed = false;
-            $links = [];
-            self::rewriteNode($tree, $file['source'], $outputs, $ids, $aliases, $links, $changed);
-            $file['links'] = $links;
-            foreach ($links as $link) {
+            $check = new DirectoryLinks($file['source'], $outputs, $ids, $aliases);
+            $check->rewrite($tree);
+            $file['links'] = $check->links;
+            foreach ($check->links as $link) {
                 if ($link['status'] === 'unresolved') {
                     $review[] = $file['source'];
 
                     break;
                 }
             }
-            if ($changed) {
+            if ($check->changed) {
                 $mode = fileperms($path) & 0777;
                 $json = json_encode($tree, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
                 $written = Carve::write(Carve::decodeTree($json));
@@ -339,295 +338,6 @@ final class DirectoryImport
     private static function fragmentTargets(string $html): array
     {
         return HeadingTargets::fromHtml($html);
-    }
-
-    /**
-     * @param array<mixed> $node
-     * @param string $source
-     * @param array<string, true> $outputs
-     * @param array<string, array<string, true>> $ids
-     * @param array<string, array<string, string|null>> $aliases
-     * @param array<array<string, string>> $links
-     * @param bool $changed
-     */
-    private static function rewriteNode(
-        array &$node,
-        string $source,
-        array $outputs,
-        array $ids,
-        array $aliases,
-        array &$links,
-        bool &$changed,
-    ): void {
-        self::checkRawNode($node, $source, $outputs, $ids, $aliases, $links);
-        $key = match ($node['type'] ?? null) {
-            'link', 'link_reference_definition' => 'href', 'image' => 'src', default => null
-        };
-        if ($key !== null && isset($node[$key]) && is_string($node[$key])) {
-            // A reference use follows its definition's destination, which the definition reports.
-            $unreported = [];
-            $use = $node['type'] !== 'link_reference_definition' && is_string($node['key'] ?? null);
-            $replacement = $use
-                ? self::checkDestination($node[$key], $source, $outputs, $ids, $aliases, $unreported)
-                : self::checkDestination($node[$key], $source, $outputs, $ids, $aliases, $links);
-            if ($replacement !== null && $replacement !== $node[$key]) {
-                $node[$key] = $replacement;
-                $changed = true;
-            }
-        }
-        foreach ($node as &$value) {
-            if (!is_array($value)) {
-                continue;
-            }
-            if (array_is_list($value)) {
-                foreach ($value as &$child) {
-                    if (is_array($child)) {
-                        self::rewriteNode($child, $source, $outputs, $ids, $aliases, $links, $changed);
-                    }
-                }
-                unset($child);
-            } else {
-                self::rewriteNode($value, $source, $outputs, $ids, $aliases, $links, $changed);
-            }
-        }
-        unset($value);
-    }
-
-    /**
-     * @param array<mixed> $node
-     * @param string $source
-     * @param array<string, true> $outputs
-     * @param array<string, array<string, true>> $ids
-     * @param array<string, array<string, string|null>> $aliases
-     * @param array<array<string, string>> $links
-     */
-    private static function checkRawNode(array $node, string $source, array $outputs, array $ids, array $aliases, array &$links): void
-    {
-        if (
-            !in_array($node['type'] ?? null, ['raw_inline', 'raw_block'], true)
-            || ($node['format'] ?? null) !== 'html' || !is_string($node['value'] ?? null)
-        ) {
-            return;
-        }
-        foreach (self::rawUrls($node['value']) as $url) {
-            $href = $url['target'];
-            if ($url['manual']) {
-                $links[] = ['target' => $href, 'status' => 'unresolved', 'reason' => 'raw HTML srcset needs manual review'];
-
-                continue;
-            }
-            $replacement = self::checkDestination($href, $source, $outputs, $ids, $aliases, $links);
-            if ($replacement !== null && $replacement !== $href) {
-                $links[array_key_last($links)] = [
-                    'target' => $href,
-                    'status' => 'unresolved',
-                    'reason' => 'raw HTML link needs manual rewrite',
-                ];
-            }
-        }
-    }
-
-    /**
-     * @param string $href
-     * @param string $source
-     * @param array<string, true> $outputs
-     * @param array<string, array<string, true>> $ids
-     * @param array<string, array<string, string|null>> $aliases
-     * @param array<array<string, string>> $links
-     */
-    private static function checkDestination(
-        string $href,
-        string $source,
-        array $outputs,
-        array $ids,
-        array $aliases,
-        array &$links,
-    ): ?string {
-        if (preg_match('~^[a-z][a-z0-9+.-]*:|^//~i', $href) === 1) {
-            return null;
-        }
-        if (str_starts_with($href, '/')) {
-            $links[] = ['target' => $href, 'status' => 'unresolved', 'reason' => 'site-root path needs route mapping'];
-
-            return null;
-        }
-        $parts = parse_url($href);
-        if ($parts === false) {
-            $links[] = ['target' => $href, 'status' => 'unresolved', 'reason' => 'invalid URL'];
-
-            return null;
-        }
-        $rawPath = $parts['path'] ?? '';
-        $relative = $rawPath === '' ? $source : (dirname($source) === '.' ? $rawPath : dirname($source) . '/' . $rawPath);
-        $normalized = self::normalizePath(rawurldecode($relative));
-        $mapped = $normalized === null ? null : preg_replace('/\.(md|markdown)$/i', '.crv', $normalized);
-        if ($mapped === null || !isset($outputs[$mapped])) {
-            $links[] = ['target' => $href, 'status' => 'unresolved', 'reason' => 'target missing from output'];
-
-            return null;
-        }
-        $fragment = rawurldecode($parts['fragment'] ?? '');
-        $resolved = self::resolveFragment($fragment, $mapped, $ids, $aliases);
-        if ($resolved === null) {
-            $links[] = ['target' => $href, 'status' => 'unresolved', 'reason' => 'fragment missing from target'];
-
-            return null;
-        }
-        $newPath = preg_replace('/\.(md|markdown)$/i', '.crv', $rawPath);
-        if ($newPath === null) {
-            $links[] = ['target' => $href, 'status' => 'unresolved', 'reason' => 'invalid URL'];
-
-            return null;
-        }
-        if ($mapped !== $normalized && $newPath === $rawPath) {
-            $links[] = ['target' => $href, 'status' => 'unresolved', 'reason' => 'encoded extension needs manual rewrite'];
-
-            return null;
-        }
-        $newHref = self::rewrittenHref($newPath, $parts, $fragment, $resolved);
-        $links[] = ['target' => $href, 'status' => $newHref === $href ? 'valid' : 'rewritten'];
-
-        return $newHref;
-    }
-
-    /**
-     * @param string $path
-     * @param array<string, mixed> $parts
-     * @param string $fragment
-     * @param string $resolved
-     */
-    private static function rewrittenHref(string $path, array $parts, string $fragment, string $resolved): string
-    {
-        $rawQuery = $parts['query'] ?? null;
-        $rawFragment = $parts['fragment'] ?? null;
-        $query = is_string($rawQuery) ? '?' . $rawQuery : '';
-        $hash = is_string($rawFragment) ? '#' . ($resolved === $fragment ? $rawFragment : rawurlencode($resolved)) : '';
-
-        return $path . $query . $hash;
-    }
-
-    /**
-     * @param string $fragment
-     * @param string $mapped
-     * @param array<string, array<string, true>> $ids
-     * @param array<string, array<string, string|null>> $aliases
-     */
-    private static function resolveFragment(string $fragment, string $mapped, array $ids, array $aliases): ?string
-    {
-        if ($fragment === '' || isset($ids[$mapped][$fragment])) {
-            return $fragment;
-        }
-        $key = function_exists('mb_strtolower') ? mb_strtolower($fragment, 'UTF-8') : strtolower($fragment);
-
-        return $aliases[$mapped][$key] ?? null;
-    }
-
-    /**
-     * @return list<array{target: string, manual: bool}>
-     */
-    private static function rawUrls(string $html): array
-    {
-        $document = new DOMDocument();
-        $before = libxml_use_internal_errors(true);
-        try {
-            $document->loadHTML('<?xml encoding="UTF-8"><body>' . $html, LIBXML_NONET);
-        } finally {
-            libxml_clear_errors();
-            libxml_use_internal_errors($before);
-        }
-        $out = [];
-        $query = '//*[@href or @src or @poster or @action or @formaction or @data or @srcset or @imagesrcset]';
-        $query .= '[not(ancestor::template)]';
-        $nodes = (new DOMXPath($document))->query($query);
-        foreach ($nodes ?: [] as $element) {
-            if (!$element instanceof DOMElement) {
-                continue;
-            }
-            foreach (['href', 'src', 'poster', 'data', 'action', 'formaction', 'srcset', 'imagesrcset'] as $name) {
-                if (!self::rawAttributeApplies($element, $name)) {
-                    continue;
-                }
-                $value = $element->getAttribute($name);
-                if ($name === 'srcset' || $name === 'imagesrcset') {
-                    if (stripos($value, 'data:') !== false) {
-                        $out[] = ['target' => $value, 'manual' => true];
-                    } else {
-                        foreach (self::srcsetUrls($value) as $url) {
-                            $out[] = ['target' => $url, 'manual' => false];
-                        }
-                    }
-                } else {
-                    $out[] = ['target' => self::normalizeUrl($value), 'manual' => false];
-                }
-            }
-        }
-
-        return $out;
-    }
-
-    private static function rawAttributeApplies(DOMElement $element, string $name): bool
-    {
-        if (!$element->hasAttribute($name)) {
-            return false;
-        }
-
-        return match ($name) {
-            'data' => $element->localName === 'object',
-            'action' => $element->localName === 'form',
-            'formaction' => in_array($element->localName, ['button', 'input'], true),
-            default => true,
-        };
-    }
-
-    private static function normalizeUrl(string $value): string
-    {
-        return str_replace(["\t", "\n", "\r"], '', trim($value, "\x00..\x20"));
-    }
-
-    /**
-     * @return list<string>
-     */
-    private static function srcsetUrls(string $value): array
-    {
-        $out = [];
-        $at = 0;
-        $length = strlen($value);
-        while ($at < $length) {
-            while ($at < $length && (ctype_space($value[$at]) || $value[$at] === ',')) {
-                $at++;
-            }
-            $start = $at;
-            while ($at < $length && !ctype_space($value[$at])) {
-                $at++;
-            }
-            $url = rtrim(substr($value, $start, $at - $start), ',');
-            if ($url !== '') {
-                $out[] = self::normalizeUrl($url);
-            }
-            while ($at < $length && $value[$at] !== ',') {
-                $at++;
-            }
-            $at++;
-        }
-
-        return $out;
-    }
-
-    private static function normalizePath(string $path): ?string
-    {
-        $parts = [];
-        foreach (explode('/', $path) as $part) {
-            if ($part === '..') {
-                if ($parts === []) {
-                    return null;
-                }
-                array_pop($parts);
-            } elseif ($part !== '' && $part !== '.') {
-                $parts[] = $part;
-            }
-        }
-
-        return implode('/', $parts);
     }
 
     private static function clean(string $path): void

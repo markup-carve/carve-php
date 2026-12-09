@@ -252,7 +252,7 @@ final class HubImporter
         $carrierState = GfmAdmonitionCarriers::prepare($root, $sink->raw, $format, $input) + ['lists' => $lists];
         self::markTightLists($root);
         if ($fencedDivs || $attributes) {
-            MarkdownDialect::prepare($root, $sink->markdownBody, $fencedDivs, $attributes);
+            $sink->dialect->prepare($root, $sink->markdownBody, $fencedDivs, $attributes);
         }
         if ($format === ImportFormat::Gfm) {
             self::looseTaskBoxes($root);
