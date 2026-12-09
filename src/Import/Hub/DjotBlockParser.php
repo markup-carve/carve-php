@@ -250,6 +250,7 @@ final class DjotBlockParser extends BlockParser
         $children = $parent->getChildren();
         $code = end($children);
         if ($consumed !== null && $code instanceof CodeBlock) {
+            (new DjotFenceColumn($this->sourceLines))->restore($code, $lines, $start, $consumed, $this->sourceIndex(...));
             (new DjotBlankCodeLines($this->sourceLines))->restore(
                 $code,
                 $lines,
