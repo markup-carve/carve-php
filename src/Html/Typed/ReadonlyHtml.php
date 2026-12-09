@@ -260,7 +260,9 @@ final class ReadonlyHtml
             $opts,
             claimQuotes: $opts->smartTypography ? $opts->quotes : null,
             claimPositions: true,
-            slotCopies: SlotCopies::Resolved,
+            // C2-X-032: a host renderer sees the view the engine resolves at render, which the typed parse resolved
+            // before the claims; a claim it would read keeps the engine path.
+            slotCopies: $opts->hostRendered ? SlotCopies::Refused : SlotCopies::Resolved,
         );
         // A social resolver takes the engine path at its node, which would run the claim transforms again.
         $resolves = $opts->resolveMention !== null || $opts->resolveTag !== null;
