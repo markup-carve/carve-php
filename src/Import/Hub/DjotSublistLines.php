@@ -71,10 +71,16 @@ final class DjotSublistLines
     private bool $sublistOpen = false;
 
     /**
-     * The indent of the list a moved item that joined the list at the sublist column belongs to; a line must pass it or
-     * carry a marker of that list before it reaches the item.
+     * The indent of the list the moved or joined item belongs to; a line must pass it or carry a marker of that list
+     * before it reaches the item.
      */
-    private int $joinedList = 0;
+    private int $itemList = 0;
+
+    /**
+     * @var array{type: string, marker: string, style?: string, alpha_style?: string}|null The marker of that list while
+     *     it is open.
+     */
+    private ?array $listMarker = null;
 
     /**
      * Whether a block start at or left of the open item's column has closed the sublist.
@@ -126,6 +132,7 @@ final class DjotSublistLines
         $this->fence = null;
         $this->movedFrom = null;
         $this->joinedFrom = null;
+        $this->listMarker = null;
         $this->paragraph = false;
         $this->itemParagraph = false;
         $this->closed = false;
@@ -259,21 +266,8 @@ final class DjotSublistLines
         $lazy = $this->paragraph && $marker === null && !($this->opensBlock)($text);
         $this->paragraph = $lazy || $this->opensParagraph($text);
         $this->itemParagraph = $lazy && $this->itemParagraph;
-        if ($this->movedFrom !== null && $indent >= $this->movedFrom) {
-            return str_repeat(' ', $this->shift) . $line;
-        }
-        if ($this->inJoinedItem($indent, $marker)) {
-            return str_repeat(' ', $this->joinShift) . $line;
-        }
         if ($indent >= $this->column) {
-            if ($indent === $this->column) {
-                $this->sublistOpen = $marker !== null || $lazy;
-            }
-            if ($indent === $this->column && $marker !== null) {
-                $this->sublist = $marker;
-                $this->joinedFrom = null;
-                $this->edge = $indent;
-            }
+            $this->atColumn($indent, $marker, $lazy);
 
             return null;
         }
@@ -292,20 +286,74 @@ final class DjotSublistLines
     private function moveIn(string $text, int $indent, ?array $marker, bool $lazy): string
     {
         $column = (int)$this->column;
+        if ($lazy) {
+            return str_repeat(' ', $column) . $text;
+        }
         $this->fence = $this->fences->parseCodeFenceOpener($text);
         $this->shift = $column - $indent;
-        $opens = $marker !== null && $this->opensList($marker);
-        $this->movedFrom = $opens ? $indent : null;
-        $this->joinedList = $this->sublistOpen ? $column : $indent;
-        $this->sublistOpen = $this->sublistOpen && ($lazy || ($marker !== null && !$opens));
-        if ($marker !== null) {
-            $this->joinedFrom = $opens ? null : $indent;
-            $this->edge = $opens ? $indent : $column;
-            $this->joinShift = $this->shift;
-            $this->itemParagraph = $this->paragraph;
+        if ($marker === null) {
+            $this->movedFrom = null;
+            $this->joinedFrom = null;
+            $this->listMarker = null;
+            $this->sublistOpen = false;
+
+            return str_repeat(' ', $column) . $text;
         }
+        $opens = $this->opensList($marker);
+        if (!$this->inItemList($text)) {
+            $joins = $this->sublistOpen && !$opens;
+            $this->itemList = $joins ? $column : $indent;
+            $this->listMarker = $joins ? $this->sublist : $marker;
+        }
+        $this->sublistOpen = $this->sublistOpen && !$opens;
+        $this->movedFrom = $opens ? $indent : null;
+        $this->joinedFrom = $opens ? null : $indent;
+        $this->edge = $opens ? $indent : $column;
+        $this->joinShift = $this->shift;
+        $this->itemParagraph = $this->paragraph;
 
         return str_repeat(' ', $column) . $text;
+    }
+
+    /**
+     * A line at or past the sublist column stays where it is. One at the column closes the list there unless it is one
+     * of its items or lazy text, and an item there ends any moved item.
+     *
+     * @param int $indent
+     * @param array{type: string, marker: string, style?: string, alpha_style?: string}|null $marker
+     * @param bool $lazy
+     */
+    private function atColumn(int $indent, ?array $marker, bool $lazy): void
+    {
+        if ($indent !== $this->column) {
+            return;
+        }
+        $this->sublistOpen = $marker !== null || $lazy;
+        if ($marker === null) {
+            $this->listMarker = $lazy ? $this->listMarker : null;
+
+            return;
+        }
+        $this->sublist = $marker;
+        $this->joinedFrom = null;
+        $this->movedFrom = null;
+        $this->listMarker = null;
+        $this->edge = $indent;
+    }
+
+    /**
+     * Whether a line is an item of the open list the moved or joined item belongs to.
+     *
+     * @param string $text
+     */
+    private function inItemList(string $text): bool
+    {
+        if ($this->listMarker === null) {
+            return false;
+        }
+        $marker = $this->lists->parseListItemMarker($text);
+
+        return $marker !== null && $this->lists->itemMatchesList($this->listMarker, $marker);
     }
 
     /**
@@ -322,9 +370,7 @@ final class DjotSublistLines
         if ($from === null || $this->column === null || $this->fence !== null) {
             return false;
         }
-        $marker = $this->lists->parseListItemMarker($text);
-        $list = $this->joinedFrom !== null ? $this->joinedList : $from;
-        if ($indent > $from && ($indent > $list || ($marker !== null && !$this->opensList($marker)))) {
+        if ($indent > $from && ($indent > $this->itemList || $this->inItemList($text))) {
             if (!$this->itemParagraph) {
                 $this->paragraph = $this->opensParagraph($text);
             }
@@ -357,18 +403,6 @@ final class DjotSublistLines
         return $text !== '' && $this->fences->parseCodeFenceOpener($text) === null
             && $this->fences->parseDivFenceOpener($text) === null
             && preg_match('/\A(?:(?:[-*][ \t]*){3,}|\|.*\|[ \t]*)\z/', rtrim($text)) !== 1;
-    }
-
-    /**
-     * Whether an item marker of the sublist's list at `$indent` stays in the moved item that joined that list.
-     *
-     * @param int $indent
-     * @param array{type: string, marker: string, style?: string, alpha_style?: string}|null $marker
-     */
-    private function inJoinedItem(int $indent, ?array $marker): bool
-    {
-        return $this->joinedFrom !== null && $marker !== null && $indent > $this->joinedFrom && $indent <= (int)$this->column
-            && !$this->opensList($marker);
     }
 
     /**

@@ -8,7 +8,8 @@ use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-// carve-php#7078: lines below a moved or joined item and after a fence in a list, as djot.js 0.3.2 reads them.
+// carve-php#7078: lines below a moved or joined item and after a fence in a list, as djot.js 0.3.2 reads them; the
+// regression rows match carve-php 0.2.0.
 final class DjotMarkerSublist7078Test extends TestCase
 {
     /**
@@ -52,6 +53,42 @@ final class DjotMarkerSublist7078Test extends TestCase
             'fence after a nested list without a marker-line sublist' => [
                 "- a\n\n  - d\n  ~~~\n  x\nx\n",
                 "- a\n  - d\n\n  ```\n  x\n  ```\n\nx\n",
+            ],
+            '0.2.0 regression 1' => [
+                "10. + a\n   - - a\n  - - z\n   1. # h\n",
+                "{start=10}\n. - a\n\n\n\n  - - a\n  - - z\n\n  . = h\n",
+            ],
+            '0.2.0 regression 2' => [
+                "10. + a\n    1) a\n   2. t\n       1) ~~~\n 2. d\n      10. x\n  # h\n",
+                "{start=10}\n. - a\n\n  1) a\n\n  {start=2}\n  . t\n    1\\) ~~~\n  . d\n    10. x\n\n  = h\n",
+            ],
+            '0.2.0 regression 3' => [
+                "10. + a\n   - m\n - - n\n  10. n\n      : a\n",
+                "{start=10}\n. - a\n\n\n\n  - m\n  - - n\n\n  {start=10}\n  . n\n    : a\n",
+            ],
+            '0.2.0 regression 4' => [
+                "10. + a\n10. n\n    1) t\n\n * - - -\n  - z\n    1. 1. > q\n       1. ::: w\n",
+                "{start=10}\n. - a\n\n. n\n  1\\) t\n\n  ***\n\n  - z\n    1\\. 1\\. \\> q\n    1\\. \\::: w\n",
+            ],
+            '0.2.0 regression 5' => [
+                "10. + a\n      1) n\n\n   + ```\n       a) - - -\n - z\n   - m\n",
+                "{start=10}\n. - a\n    1\\) n\n\n  - ```\n      a) - - -\n    ```\n\n\n\n  - z\n    \\- m\n",
+            ],
+            '0.2.0 regression 6' => [
+                "1. 1. a\n  : \n      1) - - -\n     - d\n t\n    : \n z\n",
+                ". 1. a\n\n  :: %%\n  : 1) ***\n\n    - d\n      t\n\n    :: %%\n    : %%\n\n  z\n",
+            ],
+            '0.2.0 regression 7' => [
+                "10. + a\n   1. 1. m\n 1. 1. # h\n  - - ***\n",
+                "{start=10}\n. - a\n\n  . 1. m\n  . 1. = h\n\n  ***\n",
+            ],
+            '0.2.0 regression 8' => [
+                "+ a) a\n\n a) ::: w\n    * x\n    - - n\n       2. ::: w\n 1) x\n",
+                "- a) a\n\n  b) ::: w\n     - x\n\n\n\n     - - n\n         2. ::: w\n     :::\n  1) x\n",
+            ],
+            '0.2.0 regression 9' => [
+                "10. + a\n\n   - x\n       t\n  + n\n  \t1. # h\n  - - - -\n 1) ~~~\n",
+                "{start=10}\n. - a\n\n\n\n  - x\n    t\n\n\n\n  - n\n    1\\. \\# h\n\n  ***\n\n  1) ```\n     ```\n",
             ],
         ];
     }

@@ -765,7 +765,7 @@ final class DjotBlockParser extends BlockParser
                 continue;
             }
             $indent = IndentationHelper::getLeadingSpaces($lines[$i]);
-            $item = $this->listParser->parseListItemMarker(ltrim($lines[$i], " \t"));
+            $item = $this->nestedMarker(ltrim($lines[$i], " \t"));
             $base = $this->siblingBase($base, $indent, $item, $marker);
             $nextItem = $indent === $base && $item !== null && $this->listParser->itemMatchesList($marker, $item);
             $inner = $nextItem ? $this->nestedMarker($item['content']) : null;
