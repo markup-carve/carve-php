@@ -48,6 +48,7 @@ final class TypedSnippetRenderTest extends TestCase
                 null,
             ],
             'a definition alone writes nothing' => [$def('v', 'unused') . "Text.\n", null],
+            'a block use in a list item is laid out as its copy' => [$def('v', 'x') . '- ' . $use('v') . "\n", null],
             'a task item names its box with the copy' => [
                 $def('v', '*X* "q"') . '- [ ] task ' . $use('v') . "\n" . '- [x] ' . $use('v') . ' and ' . $use('zz') . "\n",
                 null,
@@ -72,8 +73,8 @@ final class TypedSnippetRenderTest extends TestCase
     }
 
     /**
-     * A use in a caption feeds its number and label, a reference in a definition resolves in each copy, `roundtrip`
-     * writes carriers, and a block use in a list item is laid out with its siblings: each the engine's.
+     * A use in a caption feeds its number and label, a reference in a definition resolves in each copy, and `roundtrip`
+     * writes carriers: each the engine's.
      *
      * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Options|null}>
      */
@@ -83,7 +84,6 @@ final class TypedSnippetRenderTest extends TestCase
             'a use in a caption' => ['{$v}: 2.4' . "\n\n| a |\n" . '^ Upgrade {{ $v }}' . "\n", null],
             'a reference in a definition' => ['{$v}: [ref][r]' . "\n\n" . '[r]: /ref' . "\n\n" . 'x {{ $v }}' . "\n", null],
             'roundtrip' => ['{$v}: x' . "\n\n" . 'a {{ $v }}' . "\n", new Options(roundtrip: true)],
-            'a block use in a list item' => ['{$v}: x' . "\n\n" . '- {{ $v }}' . "\n", null],
         ];
     }
 
