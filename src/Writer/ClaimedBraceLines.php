@@ -130,7 +130,8 @@ final class ClaimedBraceLines
 
                 continue;
             }
-            if (!self::attributeLine($children[$start] ?? null, $line)) {
+            $first = $children[$start] ?? null;
+            if (!is_array($first) || !self::attributeLine($first, $line)) {
                 return $lines;
             }
             $lines[] = [$start, $i === $start + 1];
@@ -138,14 +139,20 @@ final class ClaimedBraceLines
             $line = '';
         }
 
-        return $start < count($children) && !self::attributeLine($children[$start], $line) ? $lines : [];
+        $last = $children[$start] ?? null;
+
+        return is_array($last) && !self::attributeLine($last, $line) ? $lines : [];
     }
 
-    private static function attributeLine(mixed $first, string $line): bool
+    /**
+     * @param array<mixed> $first
+     * @param string $line
+     */
+    private static function attributeLine(array $first, string $line): bool
     {
         $text = rtrim($line, " \t");
 
-        return is_array($first) && ($first['type'] ?? '') === 'text' && str_starts_with($text, '{')
+        return ($first['type'] ?? '') === 'text' && str_starts_with($text, '{')
             && LineShapes::attributeLine($text, 0, strlen($text), new Attrs());
     }
 
