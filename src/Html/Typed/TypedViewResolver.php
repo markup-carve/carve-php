@@ -368,9 +368,8 @@ final class TypedViewResolver
         try {
             return $this->viewChildrenOf($node, $claimed);
         } catch (UnsupportedNode $refused) {
-            if (!$claimed && ($node instanceof LeafExtension || $node instanceof InlineExtension && $node->fallback === null)) {
-                // Walk::kids(): a leaf's label, a core inline extension's content and slots.
-                return $this->extensionChildren($node);
+            if (!$claimed && ($node instanceof LeafExtension || $node instanceof InlineExtension)) {
+                return $this->unclaimedChildren($node, $refused);
             }
             if ($this->walker === null) {
                 throw $refused;

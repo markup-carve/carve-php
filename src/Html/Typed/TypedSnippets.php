@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Generated\Code;
 use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Generated\DefinitionList;
 use MarkupCarve\Carve\Ast\Generated\Delete;
+use MarkupCarve\Carve\Ast\Generated\Directive;
 use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Emphasis;
@@ -21,6 +22,7 @@ use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Highlight;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Insert;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
@@ -104,6 +106,13 @@ final class TypedSnippets
     private int $nodes = 0;
 
     /**
+     * The nodes and the cost of the copies reportRefused() walked, bounded like the copies.
+     */
+    private int $walkNodes = 0;
+
+    private int $walkCost = 0;
+
+    /**
      * The nodes and the cost the plain text of uses has read so far, bounded like the copies (C2-N-094).
      */
     private int $textNodes = 0;
@@ -132,9 +141,9 @@ final class TypedSnippets
     public bool $expanded = false;
 
     /**
-     * The unresolved uses were reported up front, so admitted() writes them as their spelling.
+     * The refused uses were reported up front, so admitted() writes them as their spelling.
      */
-    private bool $reportedUnresolved = false;
+    private bool $reportedRefused = false;
 
     public function __construct(
         private readonly Document $doc,
@@ -178,20 +187,20 @@ final class TypedSnippets
     }
 
     /**
-     * C2-N-093: when losses are reported and no use expands, each unresolved use is reported before the render's own
-     * losses, in document order, as the engine's expansion stage reports it. A use that expands keeps the engine path,
-     * whose expansion order and copies decide the order of its findings. A tree this walk cannot read is left to the
-     * render, which meets its uses as before.
+     * C2-N-093: when losses are reported, each use the expansion refuses (unresolved, a cycle, past the depth limit) is
+     * reported before the render's own losses, in the order the engine's expansion stage meets them: document order,
+     * a copy's uses where the copy stands. A tree this walk cannot read, or copies that could reach a budget, are left
+     * to the render, which takes the engine path at a refused use.
      */
-    public function reportUnresolved(RenderLog $log): void
+    public function reportRefused(RenderLog $log): void
     {
         if (!$this->strict || !$log->tracking) {
             return;
         }
-        $uses = [];
+        $refused = [];
         try {
             $this->registered();
-            $this->uses($this->doc->children, $uses);
+            $this->walkUses($this->doc->children, $refused);
         } catch (UnsupportedNode) {
             $this->registered = false;
             $this->proseRead = false;
@@ -203,31 +212,71 @@ final class TypedSnippets
 
             return;
         }
-        foreach ($uses as $use) {
-            if (isset($this->registry[$use->name])) {
-                return;
-            }
+        foreach ($refused as [$code, $use]) {
+            $log->loss($code, 'warning', ['name' => $use->name, 'limit' => Expander::DEPTH], $use->pos?->file, at: $use);
         }
-        foreach ($uses as $use) {
-            $log->loss('snippet-unresolved', 'warning', ['name' => $use->name, 'limit' => Expander::DEPTH], $use->pos?->file, at: $use);
-        }
-        $this->reportedUnresolved = true;
+        $this->reportedRefused = true;
     }
 
     /**
-     * The snippet uses outside the definitions, in document order.
+     * Expander::walkNode(): each node's children, then its other lists; a definition is skipped and a use's copy walked
+     * where it stands.
      *
      * @param array<object> $nodes
-     * @param list<\MarkupCarve\Carve\Ast\Generated\SnippetUse> $uses
+     * @param list<array{0: string, 1: \MarkupCarve\Carve\Ast\Generated\SnippetUse}> $refused
      */
-    private function uses(array $nodes, array &$uses): void
+    private function walkUses(array $nodes, array &$refused): void
     {
         foreach ($nodes as $node) {
             if ($node instanceof SnippetUse) {
-                $uses[] = $node;
+                $this->walkUse($node, $refused);
+            } elseif (($node instanceof Div || $node instanceof Admonition || $node instanceof Directive) && $node->title !== null) {
+                // childrenOf() gives the title first; the expansion walks the children list first.
+                $this->walkUses([...$node->children, ...$node->title], $refused);
             } elseif (!$node instanceof SnippetDefinition) {
-                $this->uses($this->childrenOf($node)[1], $uses);
+                $this->walkUses($this->childrenOf($node)[1], $refused);
             }
+        }
+    }
+
+    /**
+     * Expander::expandUse(): a refused use is recorded with its code; an admitted one walks its definition's content.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\SnippetUse $use
+     * @param list<array{0: string, 1: \MarkupCarve\Carve\Ast\Generated\SnippetUse}> $refused
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function walkUse(SnippetUse $use, array &$refused): void
+    {
+        $def = $this->registry[$use->name] ?? null;
+        if ($def === null) {
+            $refused[] = ['snippet-unresolved', $use];
+
+            return;
+        }
+        $code = match (true) {
+            isset($this->stack[spl_object_id($def)]) => 'snippet-cycle',
+            count($this->stack) + 1 > Expander::DEPTH => 'snippet-depth',
+            default => null,
+        };
+        if ($code !== null) {
+            $refused[] = [$code, $use];
+
+            return;
+        }
+        [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost($def);
+        // At least what admitted() charges: a wrapper per use, its kind and its attributes.
+        $this->walkNodes += $count + 1;
+        $this->walkCost += Expander::NODE_COST * ($count + 1) + $bytes + strlen('paragraph') + $this->attrsBytes($this->attributes($def));
+        if ($this->walkNodes > Expander::NODES || $this->walkCost > $this->inline->spans->derivedRemaining) {
+            throw new UnsupportedNode();
+        }
+        $this->enter($def);
+        try {
+            $this->walkUses($def->children, $refused);
+        } finally {
+            unset($this->stack[spl_object_id($def)]);
         }
     }
 
@@ -277,16 +326,40 @@ final class TypedSnippets
             match (true) {
                 $block instanceof Paragraph => $block->caption === null ? $this->proseInlines($block->children) : null,
                 $block instanceof ListNode, $block instanceof ListItem, $block instanceof DefinitionDescription,
-                $block instanceof Div, $block instanceof Admonition => $this->prose($block->children),
+                $block instanceof Div, $block instanceof Admonition, $block instanceof Footnote => $this->prose($block->children),
                 $block instanceof BlockQuote => $block->caption === null ? $this->prose($block->children) : null,
                 $block instanceof DefinitionList => $this->prose(array_filter(
                     $block->children,
                     static fn (object $child): bool => $child instanceof DefinitionDescription,
                 )),
-                $block instanceof Heading => $this->holds($block->children, true) ? $this->retitle($block) : null,
-                $block instanceof Footnote => $this->prose($block->children),
+                $block instanceof Heading => $this->heading($block),
                 default => null,
             };
+        }
+    }
+
+    /**
+     * A heading's uses wait for its id to be derived again; the body of an inline note in it is prose of the notes.
+     */
+    private function heading(Heading $heading): void
+    {
+        if ($this->holds($heading->children, true)) {
+            $this->retitle($heading);
+        }
+        $this->noteBodies($heading->children);
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     */
+    private function noteBodies(array $nodes): void
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof InlineFootnote) {
+                $this->proseInlines($node->children);
+            } else {
+                $this->noteBodies($this->inline->plain->children($node));
+            }
         }
     }
 
@@ -324,6 +397,8 @@ final class TypedSnippets
         foreach ($nodes as $node) {
             if ($node instanceof SnippetUse) {
                 $this->proseUses[spl_object_id($node)] = true;
+            } elseif ($node instanceof InlineFootnote) {
+                $this->proseInlines($node->children);
             } else {
                 $this->proseInlines($this->inline->plain->children($node));
             }
@@ -472,7 +547,7 @@ final class TypedSnippets
         $def = $this->registry[$use->name] ?? null;
         if ($def === null || isset($this->stack[spl_object_id($def)]) || count($this->stack) + 1 > Expander::DEPTH) {
             // C2-N-093: unresolved, a cycle or past the depth limit, each reported.
-            if ($this->strict && !($def === null && $this->reportedUnresolved)) {
+            if ($this->strict && !$this->reportedRefused) {
                 throw new UnsupportedNode();
             }
 
