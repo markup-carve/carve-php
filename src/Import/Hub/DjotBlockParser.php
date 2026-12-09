@@ -1532,7 +1532,8 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
-     * carve-php#6989: a definition marker on the boundary line continues the list, as djot.js reads it.
+     * carve-php#6989: definition markers from the boundary line on continue the list, as djot.js reads it. Iterative,
+     * so a run of marker-line raw definitions does not nest parser calls.
      *
      * @param \Djot\Node\Node $parent
      * @param array<string> $lines
@@ -1543,21 +1544,31 @@ final class DjotBlockParser extends BlockParser
     {
         $children = $parent->getChildren();
         $list = $children[array_key_last($children)] ?? null;
-        if (!$list instanceof DefinitionList || preg_match('/^:(?:[ \t]|$)/', $lines[$at] ?? '') !== 1) {
+        if (!$list instanceof DefinitionList) {
             return 0;
         }
-        $consumed = $this->tryParseDjotDefinitionList($parent, $lines, $at, $lineMap);
-        $children = $parent->getChildren();
-        $next = $children[array_key_last($children)] ?? null;
-        if ($consumed === null || !$next instanceof DefinitionList || $next === $list) {
-            return $consumed ?? 0;
+        $from = $at;
+        while (preg_match('/^:(?:[ \t]|$)/', $lines[$at] ?? '') === 1) {
+            $boundary = $this->markerLineRawBoundary($lines, $at, $lineMap);
+            $consumed = $boundary === null
+                ? $this->tryParseDjotDefinitionList($parent, $lines, $at, $lineMap)
+                : $this->parseRawDefinitionBeforeBoundary($parent, $lines, $at, $lineMap, $boundary);
+            if (!$consumed) {
+                break;
+            }
+            $at += $consumed;
+            $children = $parent->getChildren();
+            $next = $children[array_key_last($children)] ?? null;
+            if (!$next instanceof DefinitionList || $next === $list) {
+                break;
+            }
+            foreach ($next->getChildren() as $item) {
+                $list->appendChild($item);
+            }
+            $parent->removeChild($next);
         }
-        foreach ($next->getChildren() as $item) {
-            $list->appendChild($item);
-        }
-        $parent->removeChild($next);
 
-        return $consumed;
+        return $at - $from;
     }
 
     /**
