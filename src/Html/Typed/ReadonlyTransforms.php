@@ -25,11 +25,10 @@ use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Extension\View\ScopedViewTransform;
 use MarkupCarve\Carve\Extension\View\ViewTypography;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
+use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\Profile;
-use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Include\IncludeReplay;
 use MarkupCarve\Carve\Include\TypedIncludeFallback;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -160,7 +159,8 @@ final class ReadonlyTransforms
      */
     private function fromParsed(ReadonlyHtml $html, ParseResult $parsed, string $source, array $all, ?OwnLines $ownLines): ?RenderResult
     {
-        $view = (new ReadonlyRenderView())->ofParsed($parsed->tree, $this->opts, $source);
+        $views = new ReadonlyRenderView();
+        $view = $views->ofParsed($parsed->tree, $this->opts, $source);
         $run = $view === null ? null : $this->applied($view, $all);
         if ($run === null) {
             return null;
@@ -174,7 +174,7 @@ final class ReadonlyTransforms
         }
 
         // An expanded view carries the expansion's findings, which only the engine path reports on a changed view.
-        return $view === $parsed->tree ? $this->changed($final, $entries, $suppressed, $source, $ownLines) : null;
+        return $views->expands($parsed->tree, $source) ? null : $this->changed($final, $view, $entries, $suppressed, $source, $ownLines);
     }
 
     /**
@@ -206,7 +206,7 @@ final class ReadonlyTransforms
             return (new ReadonlyHtml())->transformedTree($doc, $this->opts, $entries, $suppressed);
         }
 
-        return $view === $doc ? $this->changed($final, $entries, $suppressed, TypedSources::origin($doc)?->source, null) : null;
+        return $this->changed($final, $view, $entries, $suppressed, TypedSources::origin($doc)?->source, null);
     }
 
     /**
@@ -232,17 +232,22 @@ final class ReadonlyTransforms
      * A changed view resolved again on readonly nodes (TypedViewResolver), as the engine resolves the transformed view.
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $final
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $view The view the transforms were handed, which a heading
+     *   shift already raised (C2-H-208).
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      * @param int $suppressed
      * @param string|null $source
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines
      */
-    private function changed(Document $final, array $entries, int $suppressed, ?string $source, ?OwnLines $ownLines): ?RenderResult
-    {
-        if (
-            $this->opts->headingShift !== 0 || $this->opts->includeResolver !== null || $this->omitsHeadings()
-            || $this->holdsRefusedKinds($final->children)
-        ) {
+    private function changed(
+        Document $final,
+        Document $view,
+        array $entries,
+        int $suppressed,
+        ?string $source,
+        ?OwnLines $ownLines,
+    ): ?RenderResult {
+        if ($this->opts->includeResolver !== null || $this->holdsRefusedKinds($final->children)) {
             return null;
         }
         try {
@@ -250,9 +255,10 @@ final class ReadonlyTransforms
         } catch (UnsupportedNode) {
             return null;
         }
-        $out = (new TypedHtmlRenderer($this->opts, true))->renderLogged($final, false, true, $ownLines, false, $resolution);
+        $shifted = $this->opts->headingShift === 0 ? null : $view;
+        $out = (new TypedHtmlRenderer($this->opts, true, $shifted))->renderLogged($final, false, true, $ownLines, false, $resolution);
 
-        return $out === null ? null : $this->result($final, $out, $entries, $suppressed, $source);
+        return $out === null ? null : $this->result($final, $out, $entries, $suppressed, $source, $shifted);
     }
 
     /**
@@ -304,16 +310,29 @@ final class ReadonlyTransforms
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      * @param int $suppressed
      * @param string|null $source
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $shifted The view before the transforms, where the
+     *   heading shift's loss is located.
      *
      * @return \MarkupCarve\Carve\RenderResult
      */
-    private function result(Document $doc, TypedRendered $out, array $entries, int $suppressed, ?string $source): RenderResult
-    {
+    private function result(
+        Document $doc,
+        TypedRendered $out,
+        array $entries,
+        int $suppressed,
+        ?string $source,
+        ?Document $shifted = null,
+    ): RenderResult {
         $losses = new TypedRenderLosses($this->opts);
         $counted = $losses->counted($out->losses);
-        if ($counted !== []) {
-            $entries = [...$entries, ...$losses->diagnostics($doc, $counted, $source)];
+        $located = $losses->diagnostics($doc, $counted, $source);
+        foreach ($counted as $i => $loss) {
+            // The engine names the heading the shift raised in the view before the transforms.
+            if ($shifted !== null && $loss->code === HeadingShift::CODE) {
+                $located[$i] = $losses->diagnostics($shifted, [$loss], $source)[0];
+            }
         }
+        array_push($entries, ...$located);
         [$entries, $capped] = Cap::apply($entries, $this->opts, true);
 
         return new RenderResult($this->opts->strictLosses && $counted !== [] ? '' : $out->html, $entries, $suppressed + $capped);
@@ -333,16 +352,6 @@ final class ReadonlyTransforms
     public function includeReplay(): ?IncludeReplay
     {
         return $this->includeReplay;
-    }
-
-    /**
-     * C2-H-177: a heading use a transform froze keeps its authored spelling under a profile without headings, which the
-     * engine renderer writes.
-     */
-    private function omitsHeadings(): bool
-    {
-        return $this->opts->profile !== RenderProfile::Full
-            && !(new Profile($this->opts->profile, new RenderLog()))->allowsBlockType('heading');
     }
 
     /**

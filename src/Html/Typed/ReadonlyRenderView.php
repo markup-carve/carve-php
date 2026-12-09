@@ -225,7 +225,7 @@ final class ReadonlyRenderView
      */
     public function ofParsed(Document $tree, Options $opts, string $source): ?Document
     {
-        $snippets = (TypedSources::origin($tree)->snippets ?? true) && str_contains($source, '{{');
+        $snippets = $this->expands($tree, $source);
         if ($opts->headingShift === 0 && !$snippets) {
             return $tree;
         }
@@ -238,6 +238,14 @@ final class ReadonlyRenderView
             : $tree;
 
         return $view === null || $opts->headingShift === 0 ? $view : $this->shiftedView($view, $opts->headingShift);
+    }
+
+    /**
+     * Whether the view of a source parse expands snippet uses: a use is spelled with `{{`.
+     */
+    public function expands(Document $tree, string $source): bool
+    {
+        return (TypedSources::origin($tree)->snippets ?? true) && str_contains($source, '{{');
     }
 
     /**

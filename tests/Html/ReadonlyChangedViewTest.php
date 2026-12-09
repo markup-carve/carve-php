@@ -44,7 +44,7 @@ final class ReadonlyChangedViewTest extends TestCase
     }
 
     /**
-     * @return array<string, array{string, \MarkupCarve\Carve\Generated\Options, string}>
+     * @return array<string, array{string, \MarkupCarve\Carve\Generated\Options|null, string}>
      */
     public static function changedViews(): array
     {
@@ -57,7 +57,7 @@ final class ReadonlyChangedViewTest extends TestCase
             'heading shift, decoded' => [$headings, new Options(headingShift: 1), 'decoded'],
             'comment profile' => [$headings, new Options(profile: RenderProfile::Comment), 'source'],
             'comment profile with heading numbers' => [
-                $headings,
+                "# Top\n\n###### Deep\n",
                 Opts::render(['profile' => 'comment', 'extensions' => [Navigation::headingNumbers()]])[0],
                 'source',
             ],
@@ -67,7 +67,7 @@ final class ReadonlyChangedViewTest extends TestCase
     }
 
     #[DataProvider('changedViews')]
-    public function testAChangedViewRendersAsTheEngineRendersIt(string $source, Options $options, string $form): void
+    public function testAChangedViewRendersAsTheEngineRendersIt(string $source, ?Options $options, string $form): void
     {
         $input = match ($form) {
             'source' => $source,
@@ -76,7 +76,7 @@ final class ReadonlyChangedViewTest extends TestCase
         };
         $readonly = (new ReadonlyTransforms())->of($input, [self::append()], $options, null);
         self::assertNotNull($readonly);
-        $engine = Engine::renderWithDocumentTransforms(TypedSources::input($input), [self::append()], $options);
+        $engine = Engine::renderWithDocumentTransforms(TypedSources::input($input), [self::append()], $options ?? []);
         self::assertSame(self::encoded($engine), self::encoded($readonly));
         self::assertStringContainsString('<p>After.</p>', $readonly->html);
     }

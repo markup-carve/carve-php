@@ -138,9 +138,15 @@ final class TypedHtmlRenderer
     /**
      * @param \MarkupCarve\Carve\Options $o
      * @param bool $transformsRun The caller ran the registered document transforms on the view it renders.
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $shifted The view the heading shift raised before the
+     *   transforms changed it (C2-H-208): the rendered view is written at its own levels, and the shift's loss names the
+     *   first heading of this view above level 6.
      */
-    public function __construct(public readonly Options $o, private readonly bool $transformsRun = false)
-    {
+    public function __construct(
+        public readonly Options $o,
+        private readonly bool $transformsRun = false,
+        private readonly ?Document $shifted = null,
+    ) {
         $this->resolution = new TypedResolution();
         $this->targets = new WeakMap();
         $this->taskLabels = new TypedTaskLabels();
@@ -264,8 +270,9 @@ final class TypedHtmlRenderer
         if ($shift <= 0 || !$this->log->tracking) {
             return;
         }
-        foreach ((new NodeWalker($doc))->filter(Heading::class) as $heading) {
-            if ($heading instanceof Heading && $heading->level + $shift > 6) {
+        $raised = $this->shifted === null ? $shift : 0;
+        foreach ((new NodeWalker($this->shifted ?? $doc))->filter(Heading::class) as $heading) {
+            if ($heading instanceof Heading && $heading->level + $raised > 6) {
                 $this->log->loss(HeadingShift::CODE, 'warning', ['shift' => $shift], $heading->pos?->file, at: $heading);
                 $this->log->lastMessage('The heading shift of ' . $shift . ' raises a heading above level 6.');
 
@@ -913,7 +920,7 @@ final class TypedHtmlRenderer
      */
     public function level(Heading $node): int
     {
-        return max(1, $node->level + $this->o->headingShift);
+        return max(1, $node->level + ($this->shifted === null ? $this->o->headingShift : 0));
     }
 
     /**
