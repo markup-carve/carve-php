@@ -6,46 +6,25 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
-use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
-use MarkupCarve\Carve\Ast\Generated\Autolink;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
-use MarkupCarve\Carve\Ast\Generated\Code;
 use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Generated\DefinitionList;
-use MarkupCarve\Carve\Ast\Generated\Delete;
 use MarkupCarve\Carve\Ast\Generated\Directive;
 use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Emphasis;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
-use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\Highlight;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
-use MarkupCarve\Carve\Ast\Generated\Insert;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
-use MarkupCarve\Carve\Ast\Generated\Math;
-use MarkupCarve\Carve\Ast\Generated\Mention;
-use MarkupCarve\Carve\Ast\Generated\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\SmallCaps;
-use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
-use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Span;
-use MarkupCarve\Carve\Ast\Generated\Strike;
-use MarkupCarve\Carve\Ast\Generated\Strong;
-use MarkupCarve\Carve\Ast\Generated\Subscript;
-use MarkupCarve\Carve\Ast\Generated\Superscript;
-use MarkupCarve\Carve\Ast\Generated\Symbol;
-use MarkupCarve\Carve\Ast\Generated\Tag;
 use MarkupCarve\Carve\Ast\Generated\Text;
-use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Html\Escape;
@@ -136,6 +115,27 @@ final class TypedSnippets
 
     private bool $registered = false;
 
+    /**
+     * The names whose first definition stands in an expanded include.
+     *
+     * @var array<string, true>
+     */
+    private array $included = [];
+
+    /**
+     * Under `roundtrip`, the carriers of the admitted uses; null where the walk that numbers them could not finish.
+     */
+    private ?TypedSnippetCarriers $carriers = null;
+
+    private ?TypedSnippetCost $cost = null;
+
+    /**
+     * The use each copy paragraph stands for, by the paragraph's object id.
+     *
+     * @var array<int, \MarkupCarve\Carve\Ast\Generated\SnippetUse>
+     */
+    private array $useOf = [];
+
     private bool $proseRead = false;
 
     /**
@@ -184,6 +184,18 @@ final class TypedSnippets
         $this->registered = true;
         $this->register($this->doc->children);
         $this->readProse();
+        if ($this->r->o->roundtrip) {
+            $carriers = new TypedSnippetCarriers($this->included);
+            $this->carriers = $carriers;
+            try {
+                $refused = [];
+                $this->walkUses($this->doc->children, $refused);
+            } catch (UnsupportedNode) {
+                $this->carriers = null;
+            }
+            $this->walkNodes = 0;
+            $this->walkCost = 0;
+        }
     }
 
     /**
@@ -288,18 +300,21 @@ final class TypedSnippets
 
             return;
         }
-        [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost($def);
+        [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost()->of($def);
         // At least what admitted() charges: a wrapper per use, its kind and its attributes.
         $this->walkNodes += $count + 1;
-        $this->walkCost += Expander::NODE_COST * ($count + 1) + $bytes + strlen('paragraph') + $this->attrsBytes($this->attributes($def));
+        $wrapper = strlen('paragraph') + $this->cost()->attrsBytes($this->attributes($def));
+        $this->walkCost += Expander::NODE_COST * ($count + 1) + $bytes + $wrapper;
         if ($this->walkNodes > Expander::NODES || $this->walkCost > $this->inline->spans->derivedRemaining) {
             throw new UnsupportedNode();
         }
         $this->enter($def);
+        $this->carriers?->admit($use);
         try {
             $this->walkUses($def->children, $refused);
         } finally {
             unset($this->stack[spl_object_id($def)]);
+            $this->carriers?->leave();
         }
     }
 
@@ -316,19 +331,23 @@ final class TypedSnippets
 
     /**
      * @param array<object> $nodes
+     * @param bool $included The nodes stand in an expanded include.
      */
-    private function register(array $nodes): void
+    private function register(array $nodes, bool $included = false): void
     {
         foreach ($nodes as $node) {
             if ($node instanceof SnippetDefinition) {
+                if (!isset($this->registry[$node->name]) && $included) {
+                    $this->included[$node->name] = true;
+                }
                 $this->registry[$node->name] ??= $node;
             } elseif ($node instanceof IncludeNode && $node->children !== null) {
-                $this->register($node->children);
+                $this->register($node->children, true);
             } elseif (!$node instanceof InlineContent && !$node instanceof Paragraph) {
                 try {
-                    $this->register($this->childrenOf($node)[1]);
+                    $this->register($this->childrenOf($node)[1], $included);
                 } catch (UnsupportedNode $refused) {
-                    $this->register($this->extensionNodes($node, $refused));
+                    $this->register($this->extensionNodes($node, $refused), $included);
                 }
             }
         }
@@ -429,17 +448,11 @@ final class TypedSnippets
     }
 
     /**
-     * C2-N-090: a definition writes nothing at its place; under `roundtrip` a run of them is a template the engine
-     * writes (C2-H-216).
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * C2-N-090: a definition writes nothing at its place; under `roundtrip` a run of them among the document's blocks is
+     * a template (TypedSnippetTemplates, C2-H-216).
      */
     public function definition(): null
     {
-        if ($this->r->o->roundtrip) {
-            throw new UnsupportedNode();
-        }
-
         return null;
     }
 
@@ -475,9 +488,13 @@ final class TypedSnippets
      * not expanded. Writing the use charges the budgets; the text read here is bounded by them on its own, so a label
      * that would outgrow them takes the engine path, where the expansion pass refuses the uses.
      *
+     * @param \MarkupCarve\Carve\Ast\Generated\SnippetUse $use
+     * @param (\Closure(array<\MarkupCarve\Carve\Ast\InlineContent>): string)|null $of The text of the copy's nodes; their
+     *   plain text by default.
+     *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    public function text(SnippetUse $use): string
+    public function text(SnippetUse $use, ?Closure $of = null): string
     {
         $this->registered();
         $def = $this->registry[$use->name] ?? null;
@@ -489,7 +506,7 @@ final class TypedSnippets
 
             return Syntax::spelling($use->name);
         }
-        [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost($def);
+        [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost()->of($def);
         $this->textNodes += $count;
         $this->textCost += Expander::NODE_COST * $count + $bytes;
         if ($this->textNodes > Expander::NODES || $this->textCost > $this->inline->spans->derivedRemaining) {
@@ -497,7 +514,7 @@ final class TypedSnippets
         }
         $this->enter($def);
         try {
-            return $this->inline->plain->of($def->children);
+            return $of === null ? $this->inline->plain->of($def->children) : $of($def->children);
         } finally {
             unset($this->stack[spl_object_id($def)]);
         }
@@ -518,21 +535,75 @@ final class TypedSnippets
         if ($def === null) {
             return Escape::text(Syntax::spelling($use->name));
         }
+        $carriers = $this->r->o->roundtrip ? $this->carriers ?? throw new UnsupportedNode() : null;
+        $n = $carriers?->enter($use);
         $this->enter($def);
         $this->inline->copies++;
         try {
-            if ($def->attrs === null) {
-                return $this->inline->inlines($def->children, true);
+            $single = $this->single($def);
+            if ($carriers === null || $n === null) {
+                return $def->attrs === null ? $this->inline->inlines($def->children, true) : $this->wrapped($use, $def);
             }
-            $span = new Span($def->children, attrs: $this->attributes($def), pos: $use->pos);
-            // The engine's copy stands at the use, so a loss on its wrapper names the use.
-            $this->inline->log->standIn($span, $use);
+            $html = $single === null ? $this->wrapped($use, $def) : $this->inline->inlines([$single], true);
+            // A holder the profile degrades is written as its text, without the carriers.
+            if ($this->inline->profile?->allowsInline($single ?? new Span([])) === false) {
+                return $html;
+            }
 
-            return $this->inline->inlines([$span], true);
+            return $carriers->onElement($html, $carriers->attributes($use, $n, true), $single instanceof Link);
         } finally {
             $this->inline->copies--;
             unset($this->stack[spl_object_id($def)]);
+            $carriers?->leave();
         }
+    }
+
+    /**
+     * The copy in a span with the definition's attributes; the engine's copy stands at the use, so a loss on its
+     * wrapper names the use.
+     */
+    private function wrapped(SnippetUse $use, SnippetDefinition $def): string
+    {
+        $span = new Span($def->children, attrs: $this->attributes($def), pos: $use->pos);
+        $this->inline->log->standIn($span, $use);
+
+        return $this->inline->inlines([$span], true);
+    }
+
+    /**
+     * C2-H-215: under `roundtrip` the one node of a copy that renders as one element carries the carriers itself.
+     */
+    private function single(SnippetDefinition $def): ?InlineContent
+    {
+        if (!$this->r->o->roundtrip || $def->attrs !== null || count($def->children) !== 1) {
+            return null;
+        }
+        $only = $def->children[0];
+
+        return $this->carriers?->rendersAsOne($only) === true ? $only : null;
+    }
+
+    /**
+     * The carrier attributes of a copy paragraph under `roundtrip`, or ''.
+     */
+    public function paragraphCarriers(Paragraph $paragraph): string
+    {
+        $use = $this->useOf[spl_object_id($paragraph)] ?? null;
+        if ($use === null || $this->carriers === null) {
+            return '';
+        }
+        $n = $this->carriers->enter($use);
+        $this->carriers->leave();
+
+        return $this->carriers->attributes($use, $n, false);
+    }
+
+    /**
+     * The number of the innermost copy being written under `roundtrip`, or null.
+     */
+    public function currentCopy(): ?int
+    {
+        return $this->carriers?->current();
     }
 
     /**
@@ -559,6 +630,7 @@ final class TypedSnippets
         $paragraph = new Paragraph($def->children, attrs: $this->attributes($def), pos: $use->pos);
         $this->inline->log->standIn($paragraph, $use);
         $this->copyOf[spl_object_id($paragraph)] = $def;
+        $this->useOf[spl_object_id($paragraph)] = $use;
 
         return $this->paragraphs[spl_object_id($use)] = $paragraph;
     }
@@ -595,6 +667,8 @@ final class TypedSnippets
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Paragraph $paragraph
      * @param \Closure(): string $read
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     public function inCopy(Paragraph $paragraph, Closure $read): ?string
     {
@@ -602,6 +676,9 @@ final class TypedSnippets
         if ($def === null) {
             return null;
         }
+        $use = $this->useOf[spl_object_id($paragraph)] ?? null;
+        $carriers = $this->r->o->roundtrip && $use !== null ? $this->carriers ?? throw new UnsupportedNode() : null;
+        $carriers?->enter($use ?? throw new UnsupportedNode());
         $this->enter($def);
         $this->inline->copies++;
         try {
@@ -609,6 +686,7 @@ final class TypedSnippets
         } finally {
             $this->inline->copies--;
             unset($this->stack[spl_object_id($def)]);
+            $carriers?->leave();
         }
     }
 
@@ -628,12 +706,12 @@ final class TypedSnippets
 
             return null;
         }
-        [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost($def);
+        [$count, $bytes] = $this->costs[spl_object_id($def)] ??= $this->cost()->of($def);
         // C2-H-214: a block use, or a definition with attributes, wraps its copy; each use pays for its own wrapper.
         $inline = $use->mode !== SnippetMode::Block;
-        if (!$inline || $def->attrs !== null) {
+        if (!$inline || $def->attrs !== null || ($this->r->o->roundtrip && $this->single($def) === null)) {
             $count++;
-            $bytes += strlen($inline ? 'span' : 'paragraph') + $this->attrsBytes($this->attributes($def));
+            $bytes += strlen($inline ? 'span' : 'paragraph') + $this->cost()->attrsBytes($this->attributes($def));
         }
         $this->nodes += $count;
         if ($this->nodes > Expander::NODES) {
@@ -650,6 +728,11 @@ final class TypedSnippets
         $this->stack[spl_object_id($def)] = true;
     }
 
+    private function cost(): TypedSnippetCost
+    {
+        return $this->cost ??= new TypedSnippetCost($this->inline->plain, $this->retitles(...));
+    }
+
     private function attributes(SnippetDefinition $def): ?Attributes
     {
         $attrs = $def->attrs;
@@ -658,108 +741,5 @@ final class TypedSnippets
         }
 
         return new Attributes(null, $attrs->classes, $attrs->keyValues);
-    }
-
-    /**
-     * C2-N-094: the node count and the bytes of the copy of a definition's content, at least what the engine counts:
-     * each node, its kind and its strings.
-     *
-     * @return array{0: int, 1: int}
-     */
-    private function cost(SnippetDefinition $def): array
-    {
-        $count = 0;
-        $bytes = 0;
-        $pending = $def->children;
-        while ($pending !== []) {
-            $node = array_pop($pending);
-            $count++;
-            $bytes += strlen($node->type()->value) + $this->strings($node) + $this->common($node);
-            array_push($pending, ...$this->inline->plain->children($node));
-        }
-
-        return [$count, $bytes];
-    }
-
-    /**
-     * The string fields of a node a copy may hold.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
-     */
-    private function strings(InlineContent $node): int
-    {
-        if ($node instanceof Link) {
-            // C2-N-092: a copy of a reference use drops its target and resolves again, against the expanded headings
-            // too, which differ from the parse's where a heading holds a use: the engine path's.
-            if ($node->key !== null && $this->retitles()) {
-                throw new UnsupportedNode();
-            }
-            $target = $node->key === null ? strlen($node->href ?? '') + strlen($node->tooltip ?? '') : strlen($node->key);
-
-            return $target + strlen($node->targetKind->value ?? '') + strlen($node->namespace ?? '') + strlen($node->refForm->value ?? '');
-        }
-
-        return match (true) {
-            $node instanceof Text, $node instanceof Code => strlen($node->value),
-            $node instanceof Math => strlen($node->value) + strlen($node->numberPrefix ?? ''),
-            $node instanceof SmartPunctuation => strlen($node->kind->value) + strlen($node->source) + strlen($node->glyph),
-            default => $this->namedStrings($node),
-        };
-    }
-
-    /**
-     * The string fields of the kinds that name or point somewhere; the kinds without strings count none.
-     */
-    private function namedStrings(InlineContent $node): int
-    {
-        return match (true) {
-            $node instanceof Autolink => strlen($node->href) + strlen($node->text ?? ''),
-            $node instanceof Abbreviation => strlen($node->key) + strlen($node->namespace) + strlen($node->expansion ?? ''),
-            $node instanceof Mention => strlen($node->target) + strlen($node->kind) + strlen($node->label ?? ''),
-            $node instanceof Tag, $node instanceof Symbol => strlen($node->name),
-            $node instanceof SnippetUse => strlen($node->name) + strlen($node->mode->value),
-            default => 0,
-        };
-    }
-
-    /**
-     * The attributes, the language and the direction of a node a copy may hold; annotation data takes the engine path.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
-     */
-    private function common(InlineContent $node): int
-    {
-        if ($node instanceof SnippetUse) {
-            return $node->data === null ? 0 : throw new UnsupportedNode();
-        }
-        if (
-            !$node instanceof Text && !$node instanceof Code && !$node instanceof Math && !$node instanceof SmartPunctuation
-            && !$node instanceof Link && !$node instanceof Autolink && !$node instanceof Abbreviation
-            && !$node instanceof Mention && !$node instanceof Tag && !$node instanceof Symbol && !$node instanceof SoftBreak
-            && !$node instanceof HardBreak && !$node instanceof NonBreakingSpace && !$node instanceof Emphasis
-            && !$node instanceof Strong && !$node instanceof Delete && !$node instanceof Insert && !$node instanceof Highlight
-            && !$node instanceof Strike && !$node instanceof Subscript && !$node instanceof Superscript
-            && !$node instanceof Underline && !$node instanceof Span && !$node instanceof SmallCaps
-        ) {
-            throw new UnsupportedNode();
-        }
-        if ($node->data !== null || $node->metadata !== null) {
-            throw new UnsupportedNode();
-        }
-
-        return $this->attrsBytes($node->attrs) + strlen($node->lang ?? '') + strlen($node->dir->value ?? '');
-    }
-
-    private function attrsBytes(?Attributes $attrs): int
-    {
-        $bytes = strlen($attrs->id ?? '');
-        foreach ($attrs->classes ?? [] as $class) {
-            $bytes += strlen($class);
-        }
-        foreach ($attrs->keyValues ?? [] as [$key, $value]) {
-            $bytes += strlen($key) + strlen($value);
-        }
-
-        return $bytes;
     }
 }

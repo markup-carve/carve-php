@@ -32,6 +32,12 @@ final class TypedSnippetRenderTest extends TestCase
 
         return [
             'an inline use' => [$def('v', '*2.4* "final"') . 'Release ' . $use('v') . ".\n", null],
+            // C2-H-215, C2-H-216: carriers on the copies and a template for the run of definitions.
+            'roundtrip' => [$def('v', 'x') . 'a ' . $use('v') . "\n", new Options(roundtrip: true)],
+            'roundtrip on one element, a block use and a nested use' => [
+                $def('v', '*x* {{ $w }}') . $def('w', '[l](/u)') . 'a ' . $use('w') . "\n\n" . $use('v') . "\n",
+                new Options(roundtrip: true),
+            ],
             'a definition with attributes is a span' => ["{.ver data-k=v}\n" . $def('v', 'x') . 'A ' . $use('v') . ".\n", null],
             'a copy drops authored ids' => [
                 $def('v', '[s]{#sid .c} and [l](u){#lid}') . $use('v') . ' and ' . $use('v') . "\n",
@@ -75,7 +81,7 @@ final class TypedSnippetRenderTest extends TestCase
     }
 
     /**
-     * A use in a caption feeds its number and label, and `roundtrip` writes carriers: each the engine's.
+     * A use in a caption feeds its number and label: the engine's.
      *
      * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Options|null}>
      */
@@ -83,7 +89,6 @@ final class TypedSnippetRenderTest extends TestCase
     {
         return [
             'a use in a caption' => ['{$v}: 2.4' . "\n\n| a |\n" . '^ Upgrade {{ $v }}' . "\n", null],
-            'roundtrip' => ['{$v}: x' . "\n\n" . 'a {{ $v }}' . "\n", new Options(roundtrip: true)],
         ];
     }
 

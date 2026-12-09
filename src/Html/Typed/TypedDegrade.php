@@ -452,6 +452,9 @@ final class TypedDegrade
                 $node instanceof Highlight, $node instanceof Strike, $node instanceof Subscript,
                 $node instanceof Superscript, $node instanceof Underline, $node instanceof SmallCaps,
                 $node instanceof Span, $node instanceof Link => $this->inlineText($node->children),
+                // The copy degrades as its nodes do, as the engine's expanded tree does.
+                $node instanceof SnippetUse && $this->inline->snippets !== null
+                    => $this->inline->snippets->text($node, $this->inlineText(...)),
                 default => $this->plain->of([$node]),
             };
         }

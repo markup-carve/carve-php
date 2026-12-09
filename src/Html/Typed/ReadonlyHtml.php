@@ -139,7 +139,8 @@ final class ReadonlyHtml
      */
     private function fromCopies(Document $doc, Options $opts, bool $treeCap, bool $lossless = false): ?array
     {
-        if ($treeCap && Expander::budgetFor(max(0, $doc->srcByteLength ?? 0)) !== Expander::budgetFor(0)) {
+        // The expanded view writes no roundtrip snippet carriers (C2-H-215).
+        if ($opts->roundtrip || $treeCap && Expander::budgetFor(max(0, $doc->srcByteLength ?? 0)) !== Expander::budgetFor(0)) {
             return null;
         }
         $reports = $lossless || $opts->strictLosses;
