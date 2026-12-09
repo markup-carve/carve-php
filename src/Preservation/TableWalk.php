@@ -69,26 +69,25 @@ final class TableWalk
     private function slots(Node $node, string $path): void
     {
         [$titled, $others] = self::$slots[$node->type()->value] ??= $this->kindSlots($node->type()->value);
-        $title = $titled && property_exists($node, 'title') ? $node->title : null;
-        if (is_array($title) || is_object($title)) {
-            $this->collect($title, $path . '/title', '');
+        $fields = $this->members($node);
+        if ($titled && isset($fields['title'])) {
+            $this->collect($fields['title'], $path . '/title', '');
         }
-        $children = property_exists($node, 'children') ? $node->{'children'} : null;
+        $children = $fields['children'] ?? [];
         foreach (is_array($children) ? $children : [] as $at => $child) {
             if ($child instanceof Node) {
                 $this->found[] = [$child, $path . '/children/' . $at];
             }
         }
         foreach ($others as $key) {
-            $value = $node->{$key};
-            if (is_array($value) || (is_object($value) && !$value instanceof UnitEnum)) {
-                $this->collect($value, $path . '/' . $key, $key);
+            if (isset($fields[$key])) {
+                $this->collect($fields[$key], $path . '/' . $key, $key);
             }
         }
     }
 
     /**
-     * @param object|array<array-key, mixed> $value
+     * @param object|array<array-key, object> $value
      * @param string $path
      * @param string $key The name of the slot or map that holds `$value`.
      */
@@ -99,36 +98,48 @@ final class TableWalk
 
             return;
         }
-        $members = $this->members($value);
+        $members = is_array($value) ? $value : $this->members($value);
         foreach ($this->ordered($members, $key) as $name) {
-            $item = $members[$name];
-            if (is_array($item) || (is_object($item) && !$item instanceof UnitEnum)) {
-                $this->collect($item, $path . '/' . $this->escape((string)$name), (string)$name);
-            }
+            $this->collect($members[$name], $path . '/' . $this->escape((string)$name), (string)$name);
         }
     }
 
     /**
-     * The JSON members of a slot value: a list or map as it is, a value object by its fields or its `items` map.
+     * The members of a node or value object that can hold nodes: its object fields and lists or maps of objects, or
+     * the entries of its `items` map. A slot of the readonly tree nests no list directly in a list, and its scalars and
+     * enums hold no node.
      *
-     * @param object|array<array-key, mixed> $value
-     *
-     * @return array<array-key, mixed>
+     * @return array<array-key, object|array<array-key, object>>
      */
-    private function members(object|array $value): array
+    private function members(object $value): array
     {
-        if (is_array($value)) {
-            return $value;
-        }
         $fields = get_object_vars($value);
+        $items = $fields['items'] ?? null;
+        if (count($fields) === 1 && is_array($items)) {
+            $fields = $items;
+        }
+        $members = [];
+        foreach ($fields as $name => $field) {
+            if (is_object($field) && !$field instanceof UnitEnum) {
+                $members[$name] = $field;
+            } elseif (is_array($field)) {
+                $objects = [];
+                foreach ($field as $at => $entry) {
+                    if (is_object($entry) && !$entry instanceof UnitEnum) {
+                        $objects[$at] = $entry;
+                    }
+                }
+                $members[$name] = $objects;
+            }
+        }
 
-        return isset($fields['items']) && is_array($fields['items']) && count($fields) === 1 ? $fields['items'] : $fields;
+        return $members;
     }
 
     /**
      * Metadata slots in their table order; metadata field maps by code point, as carve-js visits them.
      *
-     * @param array<array-key, mixed> $value
+     * @param array<array-key, object|array<array-key, object>> $value
      * @param string $key
      *
      * @return array<int|string>
