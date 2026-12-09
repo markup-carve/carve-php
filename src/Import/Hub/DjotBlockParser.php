@@ -148,6 +148,8 @@ final class DjotBlockParser extends BlockParser
 
     private DjotInlineParser $djotInline;
 
+    private DjotFencedBlockParser $djotFences;
+
     /**
      * @var \Closure(string): bool
      */
@@ -159,7 +161,7 @@ final class DjotBlockParser extends BlockParser
     {
         parent::__construct();
         $this->inlineParser = $this->djotInline = new DjotInlineParser($this);
-        $this->fencedBlockParser = new DjotFencedBlockParser();
+        $this->fencedBlockParser = $this->djotFences = new DjotFencedBlockParser();
         $this->tableParser = new DjotTableParser();
         // The library's own test for a line that ends a list instead of continuing its paragraph.
         $this->opensBlock = Closure::bind(fn (string $line): bool => $this->opensBlock($line), $this, BlockParser::class);
@@ -264,7 +266,7 @@ final class DjotBlockParser extends BlockParser
      */
     protected function tryParseRawBlock(Node $parent, array $lines, int $start): ?int
     {
-        $consumed = parent::tryParseRawBlock($parent, $lines, $start);
+        $consumed = $this->parseRawFence($parent, $lines, $start);
         if ($consumed !== null) {
             $children = $parent->getChildren();
             $raw = end($children);
@@ -283,6 +285,27 @@ final class DjotBlockParser extends BlockParser
         }
 
         return $consumed;
+    }
+
+    /**
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     */
+    private function parseRawFence(Node $parent, array $lines, int $start): ?int
+    {
+        $fence = $this->djotFences->readRawFence($lines, $start);
+        if ($fence === null) {
+            return null;
+        }
+        if (!$fence['closed']) {
+            $this->addWarning('Unclosed raw block', $start, 1, true);
+        }
+        $raw = new RawBlock($fence['content'], $fence['format']);
+        $this->applyPendingAttributes($raw);
+        $parent->appendChild($raw);
+
+        return $fence['consumed'];
     }
 
     public function rawOnFirstLine(RawBlock $raw): bool
@@ -1429,13 +1452,13 @@ final class DjotBlockParser extends BlockParser
         ?array $lineMap,
         int $boundary,
     ): ?int {
-        $opener = $this->fencedBlockParser->parseRawBlockOpener(ltrim(substr($lines[$start], 1)));
+        $opener = $this->djotFences->parseRawBlockOpener(ltrim(substr($lines[$start], 1)));
         if ($opener === null) {
             return null;
         }
         $view = array_slice($lines, $start, $boundary - $start);
         $view[0] = preg_replace('/^:\t+/', ': ', $view[0]) ?? $view[0];
-        $view[] = str_repeat('`', $opener['length']);
+        $view[] = str_repeat($opener['char'], $opener['length']);
         $map = array_slice($lineMap ?? array_keys($lines), $start, $boundary - $start);
         $map[] = -1;
         $consumed = parent::tryParseDjotDefinitionList($parent, $view, 0, $map);
@@ -1458,10 +1481,10 @@ final class DjotBlockParser extends BlockParser
     private function markerLineRawBoundary(array $lines, int $start, ?array $lineMap): ?int
     {
         $line = $lines[$start];
-        if (preg_match('/^:[ \t]+`{3,}[ \t]*=\S+[ \t]*$/', $line) !== 1) {
+        if (preg_match('/^:[ \t]+(?:`{3,}|~{3,})[ \t]*=\S+[ \t]*$/', $line) !== 1) {
             return null;
         }
-        $opener = $this->fencedBlockParser->parseRawBlockOpener(ltrim(substr($line, 1)));
+        $opener = $this->djotFences->parseRawBlockOpener(ltrim(substr($line, 1)));
         if ($opener === null) {
             return null;
         }
@@ -1480,7 +1503,7 @@ final class DjotBlockParser extends BlockParser
             ) {
                 return $i;
             }
-            if ($this->fencedBlockParser->isCodeFenceCloser($lines[$i], '`', $opener['length'])) {
+            if ($this->fencedBlockParser->isCodeFenceCloser($lines[$i], $opener['char'], $opener['length'])) {
                 return null;
             }
         }
