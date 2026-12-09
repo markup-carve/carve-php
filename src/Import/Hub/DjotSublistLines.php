@@ -83,6 +83,24 @@ final class DjotSublistLines
     private ?array $listMarker = null;
 
     /**
+     * Whether the item opens no sublist on its marker line.
+     */
+    private bool $plain = false;
+
+    /**
+     * Whether the plain item's own paragraph is open.
+     */
+    private bool $own = false;
+
+    private bool $afterBlank = false;
+
+    /**
+     * @var array{indent: int, marker: array{type: string, marker: string, style?: string, alpha_style?: string}}|null
+     *     The list a plain item holds at or past its content column.
+     */
+    private ?array $deeper = null;
+
+    /**
      * Whether a block start at or left of the open item's column has closed the sublist.
      */
     private bool $closed = false;
@@ -128,6 +146,10 @@ final class DjotSublistLines
     public function item(string $line, int $indent, array $item, bool $break): bool
     {
         $this->column = null;
+        $this->plain = false;
+        $this->deeper = null;
+        $this->own = false;
+        $this->afterBlank = false;
         $this->indent = $indent;
         $this->fence = null;
         $this->movedFrom = null;
@@ -144,11 +166,11 @@ final class DjotSublistLines
         $content = $item['content'];
         // The shapes a list marker can take, before the full marker rules run.
         if (preg_match('/\A(?:[-*+]|\(?[0-9a-zA-Z]+[.)])(?:[ \t]|\z)/', $content) !== 1) {
-            return false;
+            return $this->plainItem($line, $indent, $item);
         }
         $inner = $this->lists->parseListItemMarker($content);
         if ($inner === null || $inner['type'] === ListBlock::TYPE_DEFINITION) {
-            return false;
+            return $this->plainItem($line, $indent, $item);
         }
         $this->sublist = $inner;
         $this->sublistOpen = true;
@@ -156,6 +178,28 @@ final class DjotSublistLines
         $this->lazy = $inner['content'] !== '';
         $this->edge = $indent + ($item['type'] === ListBlock::TYPE_ORDERED ? strlen(ltrim($line, " \t")) - strlen($content) : 2);
         $this->column = $indent + ($item['type'] === ListBlock::TYPE_ORDERED ? strlen(ltrim($line, " \t")) - strlen($content) : 2);
+
+        return true;
+    }
+
+    /**
+     * A plain item (no sublist on its marker line) moves the lines between its column and its content column the same
+     * way, to its content column.
+     *
+     * @param string $line
+     * @param int $indent
+     * @param array{type: string, content: string} $item
+     */
+    private function plainItem(string $line, int $indent, array $item): bool
+    {
+        $this->sublist = null;
+        $this->plain = true;
+        $this->own = $this->plainText($item['content'], $this->lists->parseListItemMarker($item['content']));
+        $this->sublistOpen = false;
+        $this->paragraph = $this->opensParagraph($item['content']);
+        $this->lazy = $item['content'] !== '';
+        $this->column = $indent + ($item['type'] === ListBlock::TYPE_ORDERED ? strlen(ltrim($line, " \t")) - strlen($item['content']) : 2);
+        $this->edge = $indent;
 
         return true;
     }
@@ -232,6 +276,8 @@ final class DjotSublistLines
         $this->lazy = false;
         $this->paragraph = false;
         $this->itemParagraph = false;
+        $this->own = false;
+        $this->afterBlank = true;
         if ($this->fence !== null) {
             $rewrites[$at] = str_repeat(' ', $this->shift) . $lines[$at];
         }
@@ -263,10 +309,14 @@ final class DjotSublistLines
                 : str_repeat(' ', $this->shift) . $line;
         }
         $marker = $this->lists->parseListItemMarker($text);
+        if ($this->ownParagraph($text, $marker)) {
+            return null;
+        }
         $lazy = $this->paragraph && $marker === null && !($this->opensBlock)($text);
         $this->paragraph = $lazy || $this->opensParagraph($text);
         $this->itemParagraph = $lazy && $this->itemParagraph;
         if ($indent >= $this->column) {
+            $this->trackDeeper($indent, $marker, $lazy);
             $this->atColumn($indent, $marker, $lazy);
 
             return null;
@@ -296,6 +346,7 @@ final class DjotSublistLines
             $this->joinedFrom = null;
             $this->listMarker = null;
             $this->sublistOpen = false;
+            $this->deeper = null;
 
             return str_repeat(' ', $column) . $text;
         }
@@ -305,6 +356,11 @@ final class DjotSublistLines
             $this->itemList = $joins ? $column : $indent;
             $this->listMarker = $joins ? $this->sublist : $marker;
         }
+        if ($this->deeper !== null && $this->lists->itemMatchesList($this->deeper['marker'], $marker)) {
+            $this->itemList = $this->deeper['indent'];
+            $this->listMarker = $this->deeper['marker'];
+        }
+        $this->deeper = null;
         $this->sublistOpen = $this->sublistOpen && !$opens;
         $this->movedFrom = $opens ? $indent : null;
         $this->joinedFrom = $opens ? null : $indent;
@@ -339,6 +395,62 @@ final class DjotSublistLines
         $this->movedFrom = null;
         $this->listMarker = null;
         $this->edge = $indent;
+    }
+
+    /**
+     * Whether a line is text of the plain item's own paragraph, which takes any line inside the item, list markers
+     * included. A plain line after a blank opens that paragraph when no deeper list is open.
+     *
+     * @param string $text
+     * @param array{type: string, marker: string, style?: string, alpha_style?: string}|null $marker
+     */
+    private function ownParagraph(string $text, ?array $marker): bool
+    {
+        if (!$this->plain) {
+            return false;
+        }
+        $afterBlank = $this->afterBlank;
+        $this->afterBlank = false;
+        if ($this->own) {
+            return true;
+        }
+        $this->own = $afterBlank && $this->deeper === null && $this->plainText($text, $marker);
+
+        return false;
+    }
+
+    /**
+     * @param string $text
+     * @param array{type: string, marker: string, style?: string, alpha_style?: string}|null $marker
+     */
+    private function plainText(string $text, ?array $marker): bool
+    {
+        return $text !== '' && $marker === null && !str_starts_with($text, '>') && !($this->opensBlock)($text);
+    }
+
+    /**
+     * Follows the list a plain item holds past its content column: a moved item of that list joins it, so later lines
+     * must pass that list's column to stay in the moved item.
+     *
+     * @param int $indent
+     * @param array{type: string, marker: string, style?: string, alpha_style?: string}|null $marker
+     * @param bool $lazy
+     */
+    private function trackDeeper(int $indent, ?array $marker, bool $lazy): void
+    {
+        if (!$this->plain) {
+            return;
+        }
+        if ($marker !== null) {
+            if ($this->deeper === null || ($indent <= $this->deeper['indent'] && !$this->lists->itemMatchesList($this->deeper['marker'], $marker))) {
+                $this->deeper = ['indent' => $indent, 'marker' => $marker];
+            }
+
+            return;
+        }
+        if (!$lazy && $this->deeper !== null && $indent <= $this->deeper['indent']) {
+            $this->deeper = null;
+        }
     }
 
     /**
