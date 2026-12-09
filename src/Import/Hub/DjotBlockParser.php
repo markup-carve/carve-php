@@ -919,16 +919,14 @@ final class DjotBlockParser extends BlockParser
         $base = IndentationHelper::getLeadingSpaces($lines[$start]);
         $sublist = $this->sublistLines;
         $active = $this->startListItem($lines, $start, $base, $marker, $rewrites);
-        $tip = $this->listTip;
-        $tip->reset();
-        $tip->read($lines[$start]);
+        $this->listTip->reset();
+        $read = $start;
         // djot.js columns: a tab counts as one, unlike in the library.
         $first = strspn($lines[$start], " \t");
         $low = $first;
         $blank = false;
         $count = count($lines);
         for ($i = $start + 1; $i < $count; $i++) {
-            $open = $tip->read($lines[$i]);
             if (IndentationHelper::isBlankLine($lines[$i])) {
                 $blank = true;
                 if ($active) {
@@ -955,7 +953,7 @@ final class DjotBlockParser extends BlockParser
             if ($item !== null ? !$this->listParser->itemMatchesList($marker, $item) : $blank || ($this->opensBlock)($text)) {
                 return $column > $low && $column <= $first ? $i : null;
             }
-            if ($item === null && (!$open || ($active && $sublist->leavesNoParagraph()))) {
+            if ($item === null && (($active && $sublist->leavesNoParagraph()) || !$this->listStaysOpen($lines, $read, $i))) {
                 return $i;
             }
             if ($item !== null) {
@@ -966,6 +964,24 @@ final class DjotBlockParser extends BlockParser
         }
 
         return null;
+    }
+
+    /**
+     * Whether djot.js keeps the list open at line `$to`, reading the lines from `$next` on. Only an unindented line the
+     * library would take as lazy text asks, so most lists are never read.
+     *
+     * @param array<string> $lines
+     * @param int $next
+     * @param int $to
+     */
+    private function listStaysOpen(array $lines, int &$next, int $to): bool
+    {
+        $open = true;
+        while ($next <= $to) {
+            $open = $this->listTip->read($lines[$next++]);
+        }
+
+        return $open;
     }
 
     /**
