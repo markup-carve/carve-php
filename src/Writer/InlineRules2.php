@@ -333,7 +333,7 @@ trait InlineRules2
             }
             $type = Kinds::of($nodes[$first]);
             $typeName = $type->value ?? '';
-            $child = $children[$c] ?? null;
+            $child = ($children[$c] ?? null) instanceof AstNode ? $children[$c] : null;
             $field = $child === null ? (isset(self::VERBATIM[$typeName]) ? null : false) : self::taken(
                 $type,
                 $child,
