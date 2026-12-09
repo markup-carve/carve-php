@@ -10,6 +10,7 @@ use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\Diff\DiffMarkup;
+use MarkupCarve\Carve\Html\Typed\Diff\DiffProfileBlocks;
 use MarkupCarve\Carve\Html\Typed\Diff\TypedDiffRenderer;
 use MarkupCarve\Carve\Options;
 
@@ -40,6 +41,13 @@ final class ReadonlyDiff
         }
         $markup = new DiffMarkup();
         $old = new TypedHtmlRenderer($this->oldOptions($opts, $markup));
+        try {
+            // C2-H-219: the blocks are compared in the form the profile writes them (C2-H-165).
+            $before = (new DiffProfileBlocks($old))->of($before, false);
+            $after = (new DiffProfileBlocks($next))->of($after, true);
+        } catch (UnsupportedNode) {
+            return null;
+        }
 
         return (new TypedDiffRenderer($before, $after, $old, $next, $markup))->render();
     }

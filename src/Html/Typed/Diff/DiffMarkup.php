@@ -66,6 +66,13 @@ final readonly class DiffMarkup
      */
     private const TOKEN_CLASSES = ['/[\p{L}\p{N}\p{M}]/u', '/\p{White_Space}/u', '/\p{P}/u'];
 
+    private DiffLayout $layout;
+
+    public function __construct()
+    {
+        $this->layout = new DiffLayout();
+    }
+
     /**
      * `$html` in a deletion or insertion marker; a block marker stands on its own lines around the indented block.
      */
@@ -85,12 +92,11 @@ final readonly class DiffMarkup
     }
 
     /**
-     * The tag lines of `$html` indented by `$level` steps; text lines and the `</code>` closing a code block keep
-     * their column, so code content stays as written.
+     * The block lines of `$html` moved by `$level` steps; text lines and code content keep their column.
      */
     public function indent(string $html, int $level): string
     {
-        return preg_replace('/^(?=[^\S\n]*<)(?!<\/code>)/m', str_repeat('  ', $level), $html) ?? $html;
+        return $this->layout->indent($html, $level);
     }
 
     /**

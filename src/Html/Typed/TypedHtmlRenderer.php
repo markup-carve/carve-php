@@ -133,6 +133,8 @@ final class TypedHtmlRenderer
      */
     public ?TypedDegrade $degrade = null;
 
+    public readonly TypedTaskLabels $taskLabels;
+
     /**
      * @param \MarkupCarve\Carve\Options $o
      * @param bool $transformsRun The caller ran the registered document transforms on the view it renders.
@@ -141,6 +143,7 @@ final class TypedHtmlRenderer
     {
         $this->resolution = new TypedResolution();
         $this->targets = new WeakMap();
+        $this->taskLabels = new TypedTaskLabels();
         $this->start();
     }
 
