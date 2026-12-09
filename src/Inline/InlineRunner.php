@@ -379,7 +379,7 @@ final class InlineRunner
                 $scanner->withDepths();
             }
             $tokens = $scanner->scan();
-            if ($notes !== $first && self::cappedCloses($plan[0], $first, $scanner)) {
+            if ($notes !== $first && $scanner->takeCappedCloses($plan[0], $first)) {
                 $scanner = (new Scanner($content, $ctx, $depth, $mode))->withNotePlan(...$plan);
                 $tokens = $scanner->scan();
             }
@@ -402,36 +402,6 @@ final class InlineRunner
         }
 
         return [$scanner, $tokens];
-    }
-
-    /**
-     * C2-I-118: a swallowed note read with as many entries open as in the final reading closes where the capped first
-     * scan closed it, unless it reads on its own from the outermost note. Returns whether a close changed.
-     *
-     * @param array<int, int> $closes The uncapped closes, updated in place.
-     * @param \MarkupCarve\Carve\Inline\Scanner $first
-     * @param \MarkupCarve\Carve\Inline\Scanner $final
-     */
-    private static function cappedCloses(array &$closes, Scanner $first, Scanner $final): bool
-    {
-        $changed = false;
-        foreach ($first->depthAt as $start => $open) {
-            if (isset($first->ownReads[$start]) || ($final->depthAt[$start] ?? -1) !== $open) {
-                continue;
-            }
-            $close = $first->caretCloses[$start] ?? null;
-            if ($close === ($closes[$start] ?? null)) {
-                continue;
-            }
-            if ($close === null) {
-                unset($closes[$start]);
-            } else {
-                $closes[$start] = $close;
-            }
-            $changed = true;
-        }
-
-        return $changed;
     }
 
     /**

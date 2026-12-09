@@ -511,6 +511,35 @@ final class Scanner
     }
 
     /**
+     * C2-I-118: a swallowed note read with as many entries open here as in the capped first scan closes where that
+     * scan closed it, unless it reads on its own from the outermost note. Returns whether a close changed.
+     *
+     * @param array<int, int> $closes The uncapped closes, updated in place.
+     * @param \MarkupCarve\Carve\Inline\Scanner $first
+     */
+    public function takeCappedCloses(array &$closes, Scanner $first): bool
+    {
+        $changed = false;
+        foreach ($first->depthAt as $start => $open) {
+            if (isset($first->ownReads[$start]) || ($this->depthAt[$start] ?? -1) !== $open) {
+                continue;
+            }
+            $close = $first->caretCloses[$start] ?? null;
+            if ($close === ($closes[$start] ?? null)) {
+                continue;
+            }
+            if ($close === null) {
+                unset($closes[$start]);
+            } else {
+                $closes[$start] = $close;
+            }
+            $changed = true;
+        }
+
+        return $changed;
+    }
+
+    /**
      * A scanner whose bracket closes no depth cap cuts short (C2-I-118).
      *
      * @return $this
