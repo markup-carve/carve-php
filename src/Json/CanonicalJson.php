@@ -20,11 +20,6 @@ final class CanonicalJson
 
     private string $out = '';
 
-    /**
-     * @param mixed $value
-     *
-     * @return string
-     */
     public function of(mixed $value): string
     {
         $this->out = '';

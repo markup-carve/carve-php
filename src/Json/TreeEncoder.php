@@ -304,10 +304,6 @@ final class TreeEncoder
 
     /**
      * C2-A-217: a decoded tree value as JCS bytes.
-     *
-     * @param mixed $value
-     *
-     * @return string
      */
     public static function canonical(mixed $value): string
     {

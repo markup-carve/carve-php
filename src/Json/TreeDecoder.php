@@ -252,11 +252,6 @@ final class TreeDecoder
         return $attrs;
     }
 
-    /**
-     * @param mixed $value
-     *
-     * @return mixed
-     */
     private function value(mixed $value): mixed
     {
         if ($value instanceof stdClass) {
@@ -288,10 +283,6 @@ final class TreeDecoder
 
     /**
      * Opaque JSON: objects become arrays, an empty object stays an object so it encodes as `{}`.
-     *
-     * @param mixed $value
-     *
-     * @return mixed
      */
     private function opaque(mixed $value): mixed
     {
@@ -404,11 +395,6 @@ final class TreeDecoder
         return strlen($text) > 32 ? $text : ($this->shared[$text] ??= $text);
     }
 
-    /**
-     * @param mixed $value
-     *
-     * @return mixed
-     */
     private function number(mixed $value): mixed
     {
         return $this->jsonNumbers && is_float($value) ? json_decode((string)json_encode($value)) : $value;
