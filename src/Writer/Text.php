@@ -2668,13 +2668,9 @@ final class Text
         if (($flat[$at] ?? '') !== '{') {
             return true;
         }
-        // C2-I-036: a valid attribute block glued to the end of a host attaches to it; behind another node, as a
-        // non-breaking space, the read-back decides.
-        if ($at > 0 && $flat[$at - 1] === "\0" && !isset(self::NO_HOSTS[$c->flatTypes[$at - 1] ?? ''])) {
-            $spelled = self::spelledFrom($c, $at);
-            if (AttributeParser::readRun($spelled, 0, strlen($spelled), new Attrs()) >= 0) {
-                return isset(self::HOSTS[$c->flatTypes[$at - 1] ?? '']) || self::undecided();
-            }
+        $hostBlock = self::hostBlockBrace($flat, $at, $c);
+        if ($hostBlock !== null) {
+            return $hostBlock;
         }
         if (self::braceTakesNode($flat, $at, $c)) {
             return true;
@@ -2698,6 +2694,30 @@ final class Text
         }
 
         return self::closerFollows($flat, $at + 1, $mark, $c);
+    }
+
+    /**
+     * C2-I-036: a valid attribute block glued to the end of a host attaches to it; behind another node, as a
+     * non-breaking space, the read-back decides. Null where the brace at `$at` starts no such block.
+     */
+    private static function hostBlockBrace(string $flat, int $at, Context $c): ?bool
+    {
+        $type = $at > 0 && $flat[$at - 1] === "\0" ? $c->flatTypes[$at - 1] ?? '' : null;
+        if ($type === null || isset(self::NO_HOSTS[$type])) {
+            return null;
+        }
+        $spelled = self::spelledFrom($c, $at);
+        if (AttributeParser::readRun($spelled, 0, strlen($spelled), new Attrs()) < 0) {
+            return null;
+        }
+        if (!isset(self::HOSTS[$type])) {
+            return self::undecided();
+        }
+        // C2-W-125 case six: the block would lengthen the host, so its backslash gives no kind (C2-W-088).
+        $c->gluedBrace = true;
+        $c->gluedNode = false;
+
+        return true;
     }
 
     /**
