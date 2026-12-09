@@ -1894,32 +1894,18 @@ HELP;
                 continue;
             }
             $where = $name . ($range !== null ? ':' . $line . ':' . $column : '') . ': ';
-            $suffix = $finding->includedBy === null ? ''
-                : self::includedFrom(self::reportIncludeSites($finding->includedBy, $display, $root, $sources, $positions), $display);
+            // C2-T-019: the include sites, from the top-level document inward.
+            $chain = [];
+            foreach (self::reportIncludeSites($finding->includedBy ?? [], $display, $root, $sources, $positions) as $site) {
+                $at = isset($site['line'], $site['column']) ? ':' . $site['line'] . ':' . $site['column'] : '';
+                $chain[] = ($site['file'] ?? $display) . $at;
+            }
+            $suffix = $chain === [] ? '' : ' (included from ' . implode(' > ', $chain) . ')';
             fwrite($out, $where . $finding->severity->value . ' ' . $finding->code . ' ' . $finding->message . $suffix . "
 ");
         }
 
         return $json ? ['file' => $display, 'diagnostics' => $rows, 'suppressed' => 0] : null;
-    }
-
-    /**
-     * C2-T-019: ` (included from FILE:LINE:COLUMN > ...)`, the include sites from the top-level document inward.
-     *
-     * @param array<array{file?: string, range?: array{startOffset: int, endOffset: int}, line?: int, column?: int}> $sites
-     * @param string $display
-     *
-     * @return string
-     */
-    private static function includedFrom(array $sites, string $display): string
-    {
-        $parts = array_map(
-            static fn (array $site): string => ($site['file'] ?? $display)
-                . (isset($site['line'], $site['column']) ? ':' . $site['line'] . ':' . $site['column'] : ''),
-            $sites,
-        );
-
-        return $parts === [] ? '' : ' (included from ' . implode(' > ', $parts) . ')';
     }
 
     /**
