@@ -1,0 +1,431 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Export\Typed;
+
+use Closure;
+use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\ListSpacing;
+use MarkupCarve\Carve\Ast\Enum\OrderedStyle;
+use MarkupCarve\Carve\Ast\Enum\TaskMark;
+use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Generated\Admonition;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\DefinitionList;
+use MarkupCarve\Carve\Ast\Generated\Delete;
+use MarkupCarve\Carve\Ast\Generated\Directive;
+use MarkupCarve\Carve\Ast\Generated\Div;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Emphasis;
+use MarkupCarve\Carve\Ast\Generated\FigureGroup;
+use MarkupCarve\Carve\Ast\Generated\Footnote;
+use MarkupCarve\Carve\Ast\Generated\Frontmatter;
+use MarkupCarve\Carve\Ast\Generated\HardBreak;
+use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\Highlight;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\Insert;
+use MarkupCarve\Carve\Ast\Generated\LeafExtension;
+use MarkupCarve\Carve\Ast\Generated\Line;
+use MarkupCarve\Carve\Ast\Generated\LineBlock;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Generated\ListItem;
+use MarkupCarve\Carve\Ast\Generated\ListNode;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\RawBlock;
+use MarkupCarve\Carve\Ast\Generated\SmallCaps;
+use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Generated\Span;
+use MarkupCarve\Carve\Ast\Generated\Strike;
+use MarkupCarve\Carve\Ast\Generated\Strong;
+use MarkupCarve\Carve\Ast\Generated\Subscript;
+use MarkupCarve\Carve\Ast\Generated\Superscript;
+use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
+use MarkupCarve\Carve\Ast\Generated\Underline;
+use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
+use MarkupCarve\Carve\Export\BlockRun;
+use MarkupCarve\Carve\Export\CodeFence;
+use MarkupCarve\Carve\Export\MarkdownSyntax;
+use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
+
+/**
+ * A cohesive part of the typed Markdown export.
+ *
+ * @internal
+ */
+trait TypedMarkdownBlocks
+{
+    /**
+     * Markdown::attributesLoss(): Markdown drops the attributes of a block.
+     */
+    private function attributesLoss(Node $node, ?Attributes $attrs): void
+    {
+        if ($attrs !== null && MarkdownSyntax::hasAttributes($this->run->nodes->attrs($attrs))) {
+            $this->run->losses->record($node, 'markdown-attributes-dropped', 'Dropped block attributes in Markdown');
+        }
+    }
+
+    public function block(BlockContent $node): string
+    {
+        if (
+            $node instanceof Admonition || $node instanceof Directive || $node instanceof Div || $node instanceof DefinitionList
+            || $node instanceof IncludeNode || ($this->run->nodes->extensions && $node instanceof BlockExtension)
+        ) {
+            $run = new BlockRun();
+            $this->writeBlock($run, $node);
+
+            return $run->out;
+        }
+        $degraded = $this->profiled($node);
+        if ($degraded !== null) {
+            return $degraded;
+        }
+
+        return match (true) {
+            $node instanceof Paragraph => $this->paragraph($node),
+            $node instanceof Heading => $this->heading($node),
+            $node instanceof CodeBlock => $this->codeBlock($node),
+            $node instanceof BlockQuote => $this->quote($node),
+            $node instanceof ListNode
+                => $this->attributed($node, $node->attrs, fn (): string => $this->list($node, $this->marks->of($node))),
+            $node instanceof ThematicBreak => $this->attributed($node, $node->attrs, static fn (): string => "---\n\n"),
+            $node instanceof Table => $this->attributed($node, $node->attrs, fn (): string => $this->tables->table($node)),
+            default => $this->rareBlock($node),
+        };
+    }
+
+    /**
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function rareBlock(BlockContent $node): string
+    {
+        return match (true) {
+            $node instanceof LineBlock => $this->attributed($node, $node->attrs, fn (): string => $this->carriedLineBlock($node)),
+            $node instanceof FigureGroup
+                => $this->attributed($node, $node->attrs, fn (): string => $this->flattened->carriedFigure($node)),
+            $node instanceof RawBlock => $this->flattened->rawBlock($node),
+            $node instanceof LinkReferenceDefinition
+                => $this->leaves->linkDefinition($node, isset($this->leaves->referenced[$node->key])),
+            $node instanceof AbbreviationDef
+                => '*[' . MarkdownSyntax::escapeHtml($node->key) . ']: ' . MarkdownSyntax::escapeHtml($node->expansion) . "\n\n",
+            $node instanceof LeafExtension => $this->leafExtension($node),
+            $node instanceof Footnote, $node instanceof Comment, $node instanceof Frontmatter,
+            $node instanceof SnippetDefinition => '',
+            default => throw new UnsupportedNode(),
+        };
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
+     * @param \Closure(): string $write
+     */
+    private function attributed(Node $node, ?Attributes $attrs, Closure $write): string
+    {
+        $this->attributesLoss($node, $attrs);
+
+        return $write();
+    }
+
+    private function paragraph(Paragraph $node): string
+    {
+        $this->attributesLoss($node, $node->attrs);
+
+        $written = MarkdownSyntax::paragraphText($this->inline->inlines($node->children)) . "\n\n";
+
+        return $this->flattened->captioned($node, $written, $node->caption, "\n");
+    }
+
+    private function heading(Heading $node): string
+    {
+        $this->attributesLoss($node, $node->attrs);
+        $inline = $this->oneLine($node->children);
+        $text = MarkdownSyntax::trimSpace((string)preg_replace('/[\r\n]+/', ' ', $inline));
+        // A closing run of `#` would be read as the optional closing sequence.
+        $text = (string)preg_replace('/(^|[ \t])(#+)$/D', '$1\\\\$2', $text);
+
+        return str_repeat('#', min($node->level + $this->o->headingShift, 6)) . ($text === '' ? '' : ' ' . $text) . "\n\n";
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $list
+     */
+    public function oneLine(array $list): string
+    {
+        $this->inline->singleLine++;
+        try {
+            return $this->inline->inlines($list);
+        } finally {
+            $this->inline->singleLine--;
+        }
+    }
+
+    private function codeBlock(CodeBlock $node): string
+    {
+        $this->attributesLoss($node, $node->attrs);
+        $content = MarkdownSyntax::clean($node->value);
+        $info = $this->fenceInfo($node);
+        $delimiter = CodeFence::safe($content, str_contains($info, '`') ? '~' : '`');
+        $body = $content === '' || str_ends_with($content, "\n") ? $content : $content . "\n";
+        $separator = $delimiter[0] === '~' && str_starts_with($info, '~') ? ' ' : '';
+
+        $written = $delimiter . $separator . $info . "\n" . $body . $delimiter . "\n\n";
+
+        return $this->flattened->captioned($node, $written, $node->caption, "\n");
+    }
+
+    /**
+     * Markdown::fenceInfo(): the language, the title in quotes where there is a language, and the group label. A title
+     * without a language records a loss.
+     */
+    private function fenceInfo(CodeBlock $node): string
+    {
+        $token = preg_split('/[ \t\n]/', MarkdownSyntax::clean($node->syntax ?? ''))[0] ?? '';
+        $title = $this->run->nodes->attrs($node->attrs)?->exact('title');
+        if ($title === null && $node->title !== null) {
+            $title = (new TypedMarkdownSlugs($this->leaves, $this->run->nodes))->plain($node->title, false);
+        }
+        $info = $token;
+        if ($title !== null) {
+            if ($token !== '') {
+                $info .= ' "' . MarkdownSyntax::escapeTitle($title) . '"';
+            } else {
+                $this->run->losses->record($node, 'fence-title-dropped', 'Dropped a code fence title without a language in Markdown');
+            }
+        }
+        $label = $node->groupLabel ?? '';
+
+        return $label === '' ? $info : $info . ' [' . str_replace(['[', ']'], '', MarkdownSyntax::clean($label)) . ']';
+    }
+
+    private function quote(BlockQuote $node): string
+    {
+        $this->attributesLoss($node, $node->attrs);
+        $this->flattened->quoteDepth++;
+        try {
+            $quoted = MarkdownSyntax::quote($this->blocks($node->children));
+        } finally {
+            $this->flattened->quoteDepth--;
+        }
+
+        return $this->flattened->captioned($node, $quoted, $node->caption, "\n\n");
+    }
+
+    /**
+     * Markdown::titleLines(). A title holding bold would need a copy without it, which the engine path writes.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent>|null $title
+     * @param string|null $label
+     */
+    private function titleLines(?array $title, ?string $label): string
+    {
+        $out = '';
+        if ($title !== null) {
+            $out = MarkdownSyntax::strongLine($this->oneLine($this->unwrapStrong($title)));
+        }
+        if ($label !== null && $label !== '') {
+            $out .= MarkdownSyntax::strongLine(MarkdownSyntax::escapeText($label));
+        }
+
+        return $out;
+    }
+
+    /**
+     * Markdown::unwrapStrong(): bold in a bold title line would close the run early, so a strong without attributes
+     * gives its children in its place. A node whose children change is copied, and its losses stay with the original.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     *
+     * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>
+     */
+    private function unwrapStrong(array $nodes): array
+    {
+        $out = [];
+        foreach ($nodes as $node) {
+            $children = $node instanceof InlineFootnote ? null : $this->run->nodes->children($node);
+            if ($node instanceof Strong && !MarkdownSyntax::hasAttributes($this->run->nodes->attrs($node->attrs))) {
+                array_push($out, ...$this->unwrapStrong($node->children));
+            } elseif ($children !== null) {
+                $out[] = $this->withChildren($node, $this->unwrapStrong($children));
+            } else {
+                $out[] = $node;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\InlineContent $node
+     * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $children
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function withChildren(InlineContent $node, array $children): InlineContent
+    {
+        if ($children === $this->run->nodes->children($node)) {
+            return $node;
+        }
+        $copy = match (true) {
+            $node instanceof Emphasis, $node instanceof Strong, $node instanceof Strike, $node instanceof Delete,
+            $node instanceof Underline, $node instanceof Subscript, $node instanceof Superscript, $node instanceof Highlight,
+            $node instanceof Insert, $node instanceof SmallCaps => $node->withChildren($children),
+            $node instanceof Span, $node instanceof Link => $node->withChildren($children),
+            default => throw new UnsupportedNode(),
+        };
+        $this->run->losses->copied($copy, $node);
+
+        return $copy;
+    }
+
+    /**
+     * Markdown::list(). An ordered list style other than `1` records a loss.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function list(ListNode $node, string $mark): string
+    {
+        $marker = $node->marker;
+        $ordered = $marker instanceof ListNodeMarkerOrdered;
+        if ($ordered && $marker->style !== OrderedStyle::Decimal) {
+            $message = 'Dropped the ordered list style "' . $marker->style->value . '" in Markdown';
+            $this->run->losses->record($node, 'list-style-dropped', $message);
+        }
+        $tight = $node->spacing === ListSpacing::Tight;
+        $counter = $ordered ? $marker->start ?? 1 : 1;
+        $out = '';
+        foreach ($node->children as $at => $item) {
+            if (!$item instanceof ListItem) {
+                throw new UnsupportedNode();
+            }
+            if (!$tight && $at > 0) {
+                $out .= "\n";
+            }
+            $prefix = $ordered ? ($counter++) . $mark . ' ' : $mark . ' ';
+            $pad = strlen($prefix);
+            if ($item->task !== null) {
+                $prefix .= $item->task->mark === TaskMark::X ? '[x] ' : '[ ] ';
+            }
+            $out .= MarkdownSyntax::withMarker($prefix, $this->itemContent($item->children, $tight), $pad);
+        }
+
+        return $out . "\n";
+    }
+
+    /**
+     * Markdown::itemContent(): a tight item drops the blank line between two blocks wherever the second interrupts.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $children
+     * @param bool $tight
+     */
+    private function itemContent(array $children, bool $tight): string
+    {
+        $out = '';
+        $above = null;
+        $aboveWritten = '';
+        $run = new BlockRun();
+        foreach ($children as $child) {
+            $run->out = '';
+            $this->writeBlock($run, $child);
+            $written = $run->out;
+            if ($written === '') {
+                continue;
+            }
+            if ($tight && $child instanceof ThematicBreak && ($above instanceof Paragraph || $above instanceof BlockQuote)) {
+                $written = "***\n\n";
+            }
+            $joins = ($tight || $above instanceof ListNode) && str_ends_with($out, "\n\n");
+            if ($joins && $this->separatorCanGo($written, $above, $aboveWritten)) {
+                $out = substr($out, 0, -1);
+            }
+            $out .= $written;
+            $above = $child;
+            $aboveWritten = $written;
+        }
+
+        return $out;
+    }
+
+    private function separatorCanGo(string $written, ?BlockContent $above, string $aboveWritten): bool
+    {
+        $closed = $above instanceof CodeBlock || $above instanceof ThematicBreak || $above instanceof Heading;
+
+        return MarkdownSyntax::separatorCanGo($written, $closed || $above instanceof Paragraph, $closed, $aboveWritten);
+    }
+
+    private function carriedLineBlock(LineBlock $node): string
+    {
+        return $this->flattened->carriedLineBlock($node, $this->lineBlock($node));
+    }
+
+    private function lineBlock(LineBlock $node): string
+    {
+        $lines = [];
+        foreach ($node->children as $line) {
+            if (!$line instanceof Line) {
+                continue;
+            }
+            $children = $line->children;
+            if ($children !== [] && $children[count($children) - 1] instanceof HardBreak) {
+                array_pop($children);
+            }
+            $lines[] = MarkdownSyntax::paragraphText($this->inline->verseLine($children));
+        }
+
+        return $lines === [] ? '' : implode("\\\n", $lines) . "\n\n";
+    }
+
+    /**
+     * Markdown::footnoteSection(): the definitions and the inline notes in the order their nodes take in the tree.
+     */
+    private function footnoteSection(Document $doc, TypedMarkdownScan $scan): string
+    {
+        if ($this->profile !== null && !$this->profile->allowsBlockType(NodeType::Footnote->value)) {
+            return '';
+        }
+        $definitions = [];
+        foreach ($scan->definitions as $note) {
+            $depth = $this->run->linkDepth;
+            $this->run->linkDepth = 0;
+            try {
+                $body = $this->blocks($note->children);
+            } finally {
+                $this->run->linkDepth = $depth;
+            }
+            $marker = '[^' . MarkdownSyntax::escapeHtml($note->key) . ']: ';
+            $definitions[spl_object_id($note)] = MarkdownSyntax::withMarker($marker, $body, 4);
+        }
+        if ($definitions === [] && $this->run->inlineNotes === []) {
+            return '';
+        }
+
+        return $scan->ordered($doc, $definitions);
+    }
+
+    private function frontmatter(Document $doc): string
+    {
+        if ($this->profile !== null && !$this->profile->allowsBlockType(NodeType::Frontmatter->value)) {
+            return '';
+        }
+        foreach ($doc->children as $child) {
+            if ($child instanceof Frontmatter) {
+                $value = str_ends_with($child->value, "\n") ? substr($child->value, 0, -1) : $child->value;
+
+                return '---' . ($child->format === 'yaml' ? '' : $child->format) . "\n" . $value . "\n---\n\n";
+            }
+        }
+
+        return '';
+    }
+}
