@@ -16,12 +16,13 @@ final class DiffRendererTest extends TestCase
      */
     public static function stagedCases(): array
     {
-        $source = file_get_contents(__DIR__ . '/diff-render-6274.json');
-        self::assertIsString($source);
-        $cases = json_decode($source, true, 512, JSON_THROW_ON_ERROR)['cases'];
         $out = [];
-        foreach ($cases as $case) {
-            $out[$case['id']] = [$case['before'], $case['after'], $case['options'], $case['expected']['html']];
+        foreach (['diff-render-6274.json', 'diff-render-7046.json'] as $file) {
+            $source = file_get_contents(__DIR__ . '/' . $file);
+            self::assertIsString($source);
+            foreach (json_decode($source, true, 512, JSON_THROW_ON_ERROR)['cases'] as $case) {
+                $out[$case['id']] = [$case['before'], $case['after'], $case['options'], $case['expected']['html']];
+            }
         }
 
         return $out;
@@ -42,7 +43,10 @@ final class DiffRendererTest extends TestCase
     public function testSiblingStructures(): void
     {
         $pairs = [
-            ["- a\n  - old\n", "- a\n  - new\n", '<li>old</li>', '<li>new</li>'],
+            [
+                "- a\n  - old\n", "- a\n  - new\n",
+                '<li><del class="carve-diff">old</del><ins class="carve-diff">new</ins></li>', '<li>a',
+            ],
             ["|= H |\n| a |\n", "|= H |\n", '<td><del class="carve-diff">a</del></td>', '<tbody>'],
             [
                 ":: Term\n: Definition old\n", ":: Term\n: Definition new\n",
