@@ -61,6 +61,30 @@ final class DjotMarkerSublist7060Test extends TestCase
                 ": - a\n  ***\nn\n",
                 ":: %%\n: - a\n\n  ***\n\nn\n",
             ],
+            '7062 fence after a paragraph past the break is text' => [
+                ": - a\n  ***\n  x\n  ~~~\nd\n",
+                ":: %%\n: - a\n\n  ***\n\n  x\n  ~~~\n  d\n",
+            ],
+            '7062 break inside a moved item that opened its own list is text' => [
+                "- * a\n - n\n  ***\nd\n",
+                "- - a\n\n\n\n  - n\n    \\***\n    d\n",
+            ],
+            '7062 line after a bare sublist marker opens a paragraph' => [
+                "- -\n z\n  ***\nn\n",
+                "- - %%\n\n  z\n  \\***\n  n\n",
+            ],
+            '7062 fence at the list column after a joined item' => [
+                "1) - a\n \tz\n  - d\n   ```\n      x\n      ```\nn\n",
+                "1) - a\n     z\n   - d\n\n   ```\n      x\n   ```\n\nn\n",
+            ],
+            'moved fence keeps a line left of its column' => [
+                "10. + a\n\n   2. m\n  n\n   ~~~\n - n\n      2. m\n",
+                "{start=10}\n. - a\n\n  {start=2}\n  . m\n    n\n\n  ```\n  - n\n     2. m\n  ```\n",
+            ],
+            'moved fence after a joined item keeps a line left of its column' => [
+                "1) - a\n\n  - n\n  ~~~\n     1. n\n    a) n\n : t\n",
+                "1) - a\n\n   - n\n\n   ```\n      1. n\n     a) n\n   : t\n   ```\n",
+            ],
             '7063 paragraph after the break takes a lazy line' => [
                 ": - a\n  ***\n  b\nn\n",
                 ":: %%\n: - a\n\n  ***\n\n  b\n  n\n",

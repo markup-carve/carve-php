@@ -164,7 +164,7 @@ final class DjotBlockParser extends BlockParser
         $this->opensBlock = Closure::bind(fn (string $line): bool => $this->opensBlock($line), $this, BlockParser::class);
         $this->listParser = $this->djotLists = new DjotListParser($this->opensBlock);
         $this->attributeLines = new DjotAttributeLines($this->djotLists, $this->opensBlock);
-        $this->sublistLines = new DjotSublistLines($this->djotLists, $this->fencedBlockParser);
+        $this->sublistLines = new DjotSublistLines($this->djotLists, $this->fencedBlockParser, $this->opensBlock);
         $this->labels = new WeakMap();
         $this->ownClasses = new WeakMap();
         $this->notes = new WeakMap();
