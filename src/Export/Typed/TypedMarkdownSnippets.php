@@ -113,6 +113,11 @@ final class TypedMarkdownSnippets
     public bool $headingCopies = false;
 
     /**
+     * The uses the expansion wrote as their spelling (C2-N-093, C2-N-094), whose findings the export does not report.
+     */
+    public int $refused = 0;
+
+    /**
      * Set for a render view, which marks each placed copy with the use it came from.
      */
     private ?TypedViewOrigins $origins = null;
@@ -571,6 +576,8 @@ final class TypedMarkdownSnippets
     {
         $definition = $this->registry[$use->name] ?? null;
         if ($definition === null || isset($this->stack[spl_object_id($definition)]) || count($this->stack) + 1 > $this->depth) {
+            $this->refused++;
+
             return null;
         }
         $this->copier->reset();
@@ -586,6 +593,8 @@ final class TypedMarkdownSnippets
         $wrapper = $inline ? 'span' : 'paragraph';
         $bytes = $this->copier->bytes + ($wraps ? strlen($wrapper) + $this->copier->attrsBytes($attrs) : 0);
         if (!$this->admits($count, $bytes)) {
+            $this->refused++;
+
             return null;
         }
         $id = spl_object_id($definition);

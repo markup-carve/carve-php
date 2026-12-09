@@ -30,9 +30,9 @@ final class TypedCopyView
 {
     /**
      * The expanded view of `$doc` when a definition holds a note mark, or null for any other document or a view the
-     * readonly expansion does not give as the engine does.
+     * readonly expansion does not give as the engine does. `$reportsLosses` refuses a view where a use was refused.
      */
-    public function view(Document $doc, Options $opts): ?Document
+    public function view(Document $doc, Options $opts, bool $reportsLosses = false): ?Document
     {
         if (!$this->holdsNoteMarks($doc)) {
             return null;
@@ -41,7 +41,8 @@ final class TypedCopyView
         $expander = new TypedMarkdownSnippets($doc, $refs);
         $refs->targets = new TypedMarkdownTargets($expander, $doc);
         $view = $expander->expand($doc);
-        if ($expander->headingCopies || !$expander->withinHalfBudgets()) {
+        // A refused use is a finding the engine's pass reports, which this expansion does not.
+        if ($expander->headingCopies || !$expander->withinHalfBudgets() || $reportsLosses && $expander->refused > 0) {
             return null;
         }
         foreach ($expander->definitions() as $definition) {
