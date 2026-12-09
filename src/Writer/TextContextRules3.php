@@ -7,10 +7,9 @@ namespace MarkupCarve\Carve\Writer;
 use Closure;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
-use MarkupCarve\Carve\Block\TreeSink;
+use MarkupCarve\Carve\Block\OutlineSink;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
 
@@ -586,14 +585,12 @@ trait TextContextRules3
         }
         // The top blocks are the block pass's; the inline pass and resolution only fill and annotate them. An include
         // is expanded after the block pass, so that line takes the whole parse.
-        $sink = new TreeSink($source);
-        (new BlockParser($sink))->parse($source);
-        if ($sink->hasInclude) {
+        [$outline, , $include] = OutlineSink::read($source);
+        if ($include) {
             $children = (new ReadbackParse())->tree($source)->children;
             $read = [count($children), isset($children[0]) ? $children[0]->type()->value : ''];
         } else {
-            $children = $sink->root->children ?? [];
-            $read = [count($children), (string)($children[0]->type ?? '')];
+            $read = [count($outline->children), isset($outline->children[0]) ? $outline->children[0]->type->value : ''];
         }
         if (count($this->blockReads) >= self::BLOCK_READS) {
             $this->blockReads = [];

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node as AstNode;
-use MarkupCarve\Carve\Block\BlockParser;
-use MarkupCarve\Carve\Block\TreeSink;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Block\BlockOutline;
+use MarkupCarve\Carve\Block\OutlineSink;
 
 /**
  * C2-W-161: the writer spells no plus form. A text `+` its lines leave where a plus attaches takes the backslash
@@ -138,12 +138,10 @@ final class PlusFree
      */
     private function events(string $text, array $behind, bool $live): array
     {
-        $sink = new TreeSink($text);
-        $parser = new BlockParser($sink);
-        $parser->parse($text);
+        [$outline, $events] = OutlineSink::read($text);
         $pluses = [];
         $attached = [];
-        foreach ($parser->plusEvents as $event) {
+        foreach ($events as $event) {
             $dead = $this->before($behind, $event->at + 1) !== $this->before($behind, $event->ls);
             if ($event->refused !== null || $dead === $live) {
                 continue;
@@ -153,7 +151,7 @@ final class PlusFree
                 $pluses[$at] = $at;
             }
             [$ls, $le] = $event->lines[0] ?? [-1, -1];
-            if ($event->marker && $ls >= 0 && $sink->root !== null && $this->opensBlock($sink->root, $ls, $le)) {
+            if ($event->marker && $ls >= 0 && $this->opensBlock($outline, $ls, $le)) {
                 $attached[$at] = [$ls + $this->before($behind, $ls + 1), $le + $this->before($behind, $le + 1)];
             }
         }
@@ -165,22 +163,22 @@ final class PlusFree
     /**
      * Whether a block other than a paragraph starts between `from` and `to`.
      *
-     * @param \MarkupCarve\Carve\Node $node
+     * @param \MarkupCarve\Carve\Block\BlockOutline $node
      * @param int $from
      * @param int $to
      *
      * @return bool
      */
-    private function opensBlock(Node $node, int $from, int $to): bool
+    private function opensBlock(BlockOutline $node, int $from, int $to): bool
     {
-        $children = array_values($node->children ?? []);
+        $children = $node->children;
         $count = count($children);
         for ($k = $this->endingAfter($children, $from); $k < $count && $children[$k]->start < $to; $k++) {
             $child = $children[$k];
-            if ($child->type === 'paragraph') {
+            if ($child->type === NodeType::Paragraph) {
                 continue;
             }
-            if ($child->start >= $from || (!isset(Node::INLINE_PARENTS[$child->type]) && $this->opensBlock($child, $from, $to))) {
+            if ($child->start >= $from || $this->opensBlock($child, $from, $to)) {
                 return true;
             }
         }
@@ -191,7 +189,7 @@ final class PlusFree
     /**
      * The index of the first of the blocks, in source order, that ends after `at`.
      *
-     * @param array<int, \MarkupCarve\Carve\Node> $children
+     * @param array<int, \MarkupCarve\Carve\Block\BlockOutline> $children
      * @param int $at
      *
      * @return int
@@ -268,12 +266,10 @@ final class PlusFree
         if ($attached === []) {
             return [];
         }
-        $sink = new TreeSink($source);
-        (new BlockParser($sink))->parse($source);
+        $outline = OutlineSink::read($source)[0];
         $texts = [];
         foreach ($attached as $plus => [$ls, $le]) {
-            $paragraph = $sink->root === null ? null : $this->paragraphAt($sink->root, $plus);
-            $spans = $paragraph->lines ?? [];
+            $spans = $this->paragraphAt($outline, $plus)->lines ?? [];
             $count = count($spans);
             for ($k = 0; $k + 1 < $count; $k += 2) {
                 if ($spans[$k] >= $ls && $spans[$k] < $le) {
@@ -321,20 +317,20 @@ final class PlusFree
     }
 
     /**
-     * @param \MarkupCarve\Carve\Node $node
+     * @param \MarkupCarve\Carve\Block\BlockOutline $node
      * @param int $at
      *
-     * @return \MarkupCarve\Carve\Node|null
+     * @return \MarkupCarve\Carve\Block\BlockOutline|null
      */
-    private function paragraphAt(Node $node, int $at): ?Node
+    private function paragraphAt(BlockOutline $node, int $at): ?BlockOutline
     {
-        $children = array_values($node->children ?? []);
+        $children = $node->children;
         $child = $children[$this->endingAfter($children, $at)] ?? null;
         if ($child === null || $child->start > $at) {
             return null;
         }
 
-        return $child->type === 'paragraph' ? $child : $this->paragraphAt($child, $at);
+        return $child->type === NodeType::Paragraph ? $child : $this->paragraphAt($child, $at);
     }
 
     /**

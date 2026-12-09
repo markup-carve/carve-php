@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TableBuilder;
-use MarkupCarve\Carve\Block\TreeSink;
 use MarkupCarve\Carve\Json\TreeDecoder;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\TableGrid;
@@ -36,14 +36,11 @@ trait TableWriterRules2
             return;
         }
         $source = ($attributeLine === '' ? '' : $attributeLine . "\n") . implode("\n", $written) . "\n";
-        // The groups are decided by the block parse (C2-B-178, C2-B-187), so the inlines are not read.
-        $sink = new TreeSink($source);
-        (new BlockParser($sink))->parse($source, true);
         $table = null;
         $before = false;
-        foreach ($sink->root->children ?? [] as $block) {
+        foreach ((new ReadbackParse())->tree($source)->children as $block) {
             // A comment before the first row reads back before the table.
-            if ($block->kind !== NodeType::Comment) {
+            if ($block->type() !== NodeType::Comment) {
                 $table = $block;
 
                 break;
@@ -151,23 +148,24 @@ trait TableWriterRules2
     /**
      * @return array<array{0: \MarkupCarve\Carve\Ast\NodeType, 1: int, 2: string}>
      */
-    private function readGroups(?Node $table): array
+    private function readGroups(?BlockContent $table): array
     {
         $read = [];
-        if ($table === null || $table->kind !== NodeType::Table) {
+        if (!$table instanceof Table) {
             return $read;
         }
-        foreach ($table->children ?? [] as $group) {
-            if ($group->kind !== null && in_array($group->kind, TableShape::GROUPS, true)) {
+        foreach ($table->children as $group) {
+            $type = $group->type();
+            if (in_array($type, TableShape::GROUPS, true)) {
                 $kinds = '';
-                foreach ($group->children ?? [] as $row) {
-                    $kinds .= match ($row->kind) {
+                foreach ($this->w->read->childList($group) as $row) {
+                    $kinds .= match ($this->w->read->kind($row)) {
                         NodeType::TableRow => 'r',
                         NodeType::Comment => 'c',
                         default => '',
                     };
                 }
-                $read[] = [$group->kind, substr_count($kinds, 'r'), $kinds];
+                $read[] = [$type, substr_count($kinds, 'r'), $kinds];
             }
         }
 
