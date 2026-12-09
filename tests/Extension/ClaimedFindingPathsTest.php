@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Extension;
 
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Node;
@@ -161,6 +162,48 @@ final class ClaimedFindingPathsTest extends TestCase
         );
 
         self::assertSame($expected, $entries);
+    }
+
+    /**
+     * C2-X-082: resolution visits the caption of a claimed fence, not the code block its fallback keeps.
+     *
+     * @return array<string, array{0: string, 1: list<array{0: string, 1: string|null}>}>
+     */
+    public static function claimedFences(): array
+    {
+        return [
+            'the id only on the claimed fence' => ["{#a}\n``` tf\nx\n```\n^ cap\n", []],
+            'an earlier id' => ["{#a}\ny\n\n{#a}\n``` tf\nx\n```\n^ cap\n", [['duplicate-id', '/children/1']]],
+        ];
+    }
+
+    /**
+     * @param string $source
+     * @param list<array{0: string, 1: string|null}> $expected
+     */
+    #[DataProvider('claimedFences')]
+    public function testAClaimedFenceKeptAsTheFallbackIsNotVisited(string $source, array $expected): void
+    {
+        $definition = new ExtensionDefinition(
+            'test.fence',
+            '1',
+            matcher: new Matcher(ClaimForm::Fence, 'tf'),
+            transform: static fn (Claim $claim): BlockExtension => new BlockExtension([], 'test.fence', [self::block($claim)], '1'),
+        );
+        $entries = array_map(
+            static fn (array $entry): array => [$entry[0], $entry[1]],
+            self::entries(Carve::parseWithDiagnostics($source, new Options(extensions: [$definition]))->diagnostics),
+        );
+
+        self::assertSame($expected, $entries);
+    }
+
+    private static function block(Claim $claim): CodeBlock
+    {
+        $node = $claim->typedNode();
+        self::assertInstanceOf(CodeBlock::class, $node);
+
+        return $node;
     }
 
     private static function rebuilt(BlockContent $block): BlockContent

@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Extension\ClaimMoves;
+use MarkupCarve\Carve\Html\Typed\TypedExtensionView;
 use WeakMap;
 
 /**
@@ -40,6 +41,15 @@ final class ClaimedPaths
     private ?WeakMap $slotViews = null;
 
     /**
+     * The code blocks of claimed fences, whose captions resolution visits but not the blocks.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, true>
+     */
+    private WeakMap $hiddenFences;
+
+    private TypedExtensionView $view;
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Node $root The tree before the claims.
      * @param \MarkupCarve\Carve\Extension\ClaimMoves $moves
      * @param \WeakMap<\MarkupCarve\Carve\Ast\Node, string> $paths The finding targets' paths in that tree.
@@ -48,6 +58,8 @@ final class ClaimedPaths
      */
     public function __construct(private Node $root, private ClaimMoves $moves, private WeakMap $paths, private array $rendered)
     {
+        $this->hiddenFences = new WeakMap();
+        $this->view = new TypedExtensionView($rendered);
         $nodes = [];
         foreach ($moves->claims() as $node => $extension) {
             $nodes[] = $node;
@@ -100,7 +112,8 @@ final class ClaimedPaths
         }
         $tree = $this->moves->tree;
         if ($tree !== null) {
-            $match = fn (Node $node): bool => isset($wanted[$node]) || $this->idOf($node) !== null;
+            $match = fn (Node $node): bool => !isset($this->hiddenFences[$node])
+                && (isset($wanted[$node]) || $this->idOf($node) !== null);
             foreach ((new TypedNodePaths($this->resolvedView(...)))->occurrences($tree, $match) as $path => $node) {
                 if ($this->claimedAt($path)) {
                     $found[$path] = [...$found[$path] ?? [], ...$wanted[$node] ?? [$this->built($node)]];
@@ -172,11 +185,21 @@ final class ClaimedPaths
 
     /**
      * C2-X-032: resolution visits the children and slots of an extension node with a renderer, or one the slots of
-     * such a node hold, and its fallback otherwise.
+     * such a node hold, and its fallback otherwise; C2-X-082 adds the caption of a claimed fence, whose code block it
+     * does not visit (`TypedExtensionView::kids()`).
      */
     private function resolvedView(Node $node, string $slot): bool
     {
+        if (isset($this->hiddenFences[$node])) {
+            return $slot !== 'caption';
+        }
         if (!$node instanceof BlockExtension && !$node instanceof InlineExtension || !str_contains($node->name, '.')) {
+            return false;
+        }
+        $fence = $node instanceof BlockExtension ? $this->view->captionedFence($node) : null;
+        if ($fence !== null) {
+            $this->hiddenFences[$fence] = true;
+
             return false;
         }
 
