@@ -119,12 +119,12 @@ final class Linter
                 Includes::validate($options['includes']);
             }
 
-            return self::ordered(array_merge($own, $parseDiagnostics));
+            return EntryOrder::sort(array_merge($own, $parseDiagnostics));
         }
         $rest = $options;
         unset($rest['includes']);
 
-        return self::ordered(Includes::lint($source, $options['includes'], $rest, $own));
+        return EntryOrder::sort(Includes::lint($source, $options['includes'], $rest, $own));
     }
 
     public static function prepare(string $source, TypedOptions $typedOptions): PreparedLint
@@ -298,7 +298,7 @@ final class Linter
             DataRules::runAttributes($c);
         }
 
-        $findings = self::ordered(self::filter($c, $controls), $c->nodeTypes);
+        $findings = EntryOrder::sort(self::filter($c, $controls));
         $findings = self::withoutUsedSnippetNotes($findings, $snippetNotes);
         $dataRules = $c->dataRules;
         unset($c);
