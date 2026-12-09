@@ -161,7 +161,7 @@ final class DjotSublistLines
         $this->closingFence = null;
         $this->noParagraph = false;
         if ($break) {
-            return false;
+            return $this->plainItem($line, $indent, $item);
         }
         $content = $item['content'];
         // The shapes a list marker can take, before the full marker rules run.
