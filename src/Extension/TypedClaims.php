@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use Closure;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
@@ -89,7 +90,26 @@ final class TypedClaims
 
     public readonly ClaimMoves $moves;
 
+    /**
+     * The claims whose transform gave no valid extension node, each keeping its core node.
+     *
+     * @var list<\MarkupCarve\Carve\Extension\RefusedClaim>
+     */
+    private array $refused = [];
+
     private ?FallbackLowering $lowering = null;
+
+    /**
+     * The core nodes of refused claims, as found and as kept, which the rewriter does not enter again.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, true>
+     */
+    private WeakMap $kept;
+
+    /**
+     * @var (\Closure(\MarkupCarve\Carve\Ast\Node): bool)|null
+     */
+    private ?Closure $enter = null;
 
     /**
      * @param array<\MarkupCarve\Carve\Extension\ExtensionDefinition> $definitions
@@ -111,6 +131,7 @@ final class TypedClaims
     ) {
         $this->headed = new WeakMap();
         $this->moves = new ClaimMoves();
+        $this->kept = new WeakMap();
         $types = ['div' => Div::class, 'fence' => CodeBlock::class, 'inline' => InlineExtension::class, 'leaf' => LeafExtension::class];
         foreach ($definitions as $definition) {
             $type = $types[$definition->matcher?->form->value ?? ''] ?? null;
@@ -134,6 +155,14 @@ final class TypedClaims
     }
 
     /**
+     * @return list<\MarkupCarve\Carve\Extension\RefusedClaim>
+     */
+    public function refused(): array
+    {
+        return $this->refused;
+    }
+
+    /**
      * The transform calls made so far, for an engine claim pass that replays them.
      */
     public function replay(): ClaimReplay
@@ -150,11 +179,8 @@ final class TypedClaims
             return $doc;
         }
         $copied = $this->includes ? $this->copiedCaptions($doc) : null;
-        $rewriter = new ChildListRewriter(
-            $this->editList(...),
-            [ChildSlot::Fallback, ChildSlot::Columns],
-            enter: $copied === null ? null : static fn (Node $node): bool => !isset($copied[$node]),
-        );
+        $this->enter = fn (Node $node): bool => !isset($this->kept[$node]) && ($copied === null || !isset($copied[$node]));
+        $rewriter = new ChildListRewriter($this->editList(...), [ChildSlot::Fallback, ChildSlot::Columns], enter: $this->enter);
         try {
             $out = $rewriter->document($doc);
         } catch (TypedClaimFallback) {
@@ -249,6 +275,9 @@ final class TypedClaims
             if ($node instanceof InlineExtension && isset($this->headed[$node])) {
                 $this->claimedInHeading = true;
             }
+            if (!$this->conforms($transformed, $claim, $definition)) {
+                return $this->refuse($node, $definition->name);
+            }
             $extension = $this->attach($this->valid($transformed, $claim, $definition, $unresolved), $source, $node, $claim);
             $unresolved->moveCopies($this->moves);
             $this->moves->claimed($node, $extension);
@@ -257,6 +286,21 @@ final class TypedClaims
         }
 
         return $node;
+    }
+
+    /**
+     * C2-X-050: the engine keeps the claimed core node of a transform it refuses, claims below it, and reports it. The
+     * claims below run here, so the node the report names is the one the tree keeps.
+     */
+    private function refuse(Node $node, string $name): Node
+    {
+        $this->kept[$node] = true;
+        $kept = (new ChildListRewriter($this->editList(...), [ChildSlot::Fallback, ChildSlot::Columns], enter: $this->enter))
+            ->rewrite($node);
+        $this->kept[$kept] = true;
+        $this->refused[] = new RefusedClaim($kept, $name);
+
+        return $kept;
     }
 
     /**
@@ -284,26 +328,34 @@ final class TypedClaims
     }
 
     /**
-     * C2-X-015, C2-X-018, C2-X-022: one extension node of the claimed role with the declared name and version, which
+     * C2-X-015, C2-X-018: the transform gives one extension node of the claimed role with the declared name and version.
+     *
+     * @phpstan-assert-if-true \MarkupCarve\Carve\Ast\Generated\BlockExtension|\MarkupCarve\Carve\Ast\Generated\InlineExtension $node
+     */
+    private function conforms(Node $node, Claim $claim, ExtensionDefinition $definition): bool
+    {
+        $extension = match (true) {
+            $claim->form === ClaimForm::Inline && $node instanceof InlineExtension => $node,
+            $claim->form !== ClaimForm::Inline && $node instanceof BlockExtension => $node,
+            default => null,
+        };
+
+        return $extension !== null && $extension->name === $definition->name && $extension->version === $definition->version;
+    }
+
+    /**
+     * C2-X-022: one extension node of the claimed role with the declared name and version, which
      * holds no core inline extension. The engine resolves the fallback after the claims (C2-X-032) but leaves the
      * copies in the slots unresolved: a slot copy a resolve numbers or keys follows `$slotCopies`.
      *
      * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
      */
     private function valid(
-        Node $node,
+        BlockExtension|InlineExtension $extension,
         Claim $claim,
         ExtensionDefinition $definition,
         UnresolvedClaim $claimed,
     ): BlockExtension|InlineExtension {
-        $extension = match (true) {
-            $claim->form === ClaimForm::Inline && $node instanceof InlineExtension => $node,
-            $claim->form !== ClaimForm::Inline && $node instanceof BlockExtension => $node,
-            default => throw new TypedClaimFallback(),
-        };
-        if ($extension->name !== $definition->name || $extension->version !== $definition->version) {
-            throw new TypedClaimFallback();
-        }
         $refused = $this->slotCopies === SlotCopies::Refused;
         if ($this->engineShaped($extension, $refused)) {
             throw new TypedClaimFallback();
