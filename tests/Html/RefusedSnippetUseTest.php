@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -49,6 +51,25 @@ final class RefusedSnippetUseTest extends TestCase
             $this->assertSame($html, $result->html);
             $this->assertSame(
                 $records,
+                array_map(static fn ($d): array => [$d->code, (string)$d->path], $result->diagnostics),
+            );
+        }
+    }
+
+    /**
+     * A refused use inside a leaf extension the comment profile degrades is still reported, from source and from a
+     * decoded tree (#6956 lost the report).
+     */
+    public function testARefusedUseInADegradedLeafIsReported(): void
+    {
+        $source = "{\$v}: loop {{ \$v }}\n\n::a[leaf {{ \$v }}]{}\n";
+        $options = new Options(profile: RenderProfile::Comment);
+        $tree = Carve::decodeTree(Carve::encodeTree(Carve::parse($source)));
+        foreach ([$source, $tree] as $input) {
+            $result = Carve::renderWithDiagnostics($input, $options);
+            $this->assertSame('<p>leaf loop {{ $v }}</p>', $result->html);
+            $this->assertSame(
+                [['snippet-cycle', '/children/0/children/1'], ['profile-construct-degraded', '/children/1']],
                 array_map(static fn ($d): array => [$d->code, (string)$d->path], $result->diagnostics),
             );
         }
