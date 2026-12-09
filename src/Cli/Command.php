@@ -1372,7 +1372,10 @@ HELP;
             }
         }
         $typed = new CliOptions($options, CliOptions::RENDER);
-        $result = Carve::renderWithDocumentTransforms($input, $transforms, $typed->options, $typed->host);
+        // Without bundle transforms this is the same render; that entry also reads includes on the readonly path.
+        $result = $transforms === []
+            ? Carve::renderWithDiagnostics($input, $typed->options, $typed->host)
+            : Carve::renderWithDocumentTransforms($input, $transforms, $typed->options, $typed->host);
         $losses = array_values(array_filter(
             $result->diagnostics,
             static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss,
