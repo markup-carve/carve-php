@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -140,6 +141,36 @@ final class RefusedClaimTypedParseTest extends TestCase
         );
 
         self::assertSame(['/children/0', '/children/0/children/0', '/children/1'], $paths);
+    }
+
+    public function testRefusalsInSlotsFollowTheSlotOrderTheTransformGives(): void
+    {
+        $multi = new ExtensionDefinition(
+            'test.multi',
+            '1',
+            matcher: new Matcher(ClaimForm::Div, 'multi'),
+            transform: static function (Claim $claim): BlockExtension {
+                $div = $claim->typedNode();
+                self::assertInstanceOf(Div::class, $div);
+                [$first, $second] = $div->children;
+                self::assertInstanceOf(Div::class, $first);
+                self::assertInstanceOf(Div::class, $second);
+
+                return new BlockExtension([], 'test.multi', [new Paragraph([new Text('m')])], '1', slots: new NodeSlots([
+                    'z' => [$first],
+                    'a' => [$second],
+                ]));
+            },
+            slots: ['z', 'a'],
+        );
+        $options = new Options(extensions: [...self::options()->extensions, $multi]);
+        $source = "::::: multi\n::: box\none\n:::\n\n::: box\ntwo\n:::\n:::::\n";
+        $paths = array_map(
+            static fn (Diagnostic $entry): ?string => $entry->path,
+            Carve::parseWithDiagnostics($source, $options)->diagnostics,
+        );
+
+        self::assertSame(['/children/0/slots/z/0', '/children/0/slots/a/0'], $paths);
     }
 
     public function testARefusalInAnIncludedFileNamesTheFileAndTheIncludeSite(): void
