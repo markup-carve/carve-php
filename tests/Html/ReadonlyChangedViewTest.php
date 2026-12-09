@@ -63,6 +63,11 @@ final class ReadonlyChangedViewTest extends TestCase
             ],
             'decoded tree' => ["Text with *strong*.\n\n- item\n", new Options(), 'decoded'],
             'decoded tree with other heading ids' => [$headings, Opts::render(['headingIds' => 'lower'])[0], 'decoded'],
+            'parse with a captioned block under sourceLines' => [
+                "{.line-numbers data-line-start=42}\n```php\n\$a = 1;\n```\n^ The app.\n",
+                new Options(sourceLines: true),
+                'parsed',
+            ],
         ];
     }
 
@@ -79,6 +84,26 @@ final class ReadonlyChangedViewTest extends TestCase
         $engine = Engine::renderWithDocumentTransforms(TypedSources::input($input), [self::append()], $options ?? []);
         self::assertSame(self::encoded($engine), self::encoded($readonly));
         self::assertStringContainsString('<p>After.</p>', $readonly->html);
+    }
+
+    /**
+     * The view a transform gets of a snippet tree is its render view, whose copies name no origin (C2-X-053).
+     */
+    public function testASnippetTreeHandsOverItsViewWithoutOrigins(): void
+    {
+        $doc = Carve::parse("{\$s}: [^n]\n\n{{ \$s }} and {{ \$s }}.\n\n[^n]: Note\n");
+        $seen = [];
+        $read = static function (Document $view) use (&$seen): Document {
+            $seen[] = Carve::encodeTree($view);
+
+            return $view;
+        };
+        $readonly = (new ReadonlyTransforms())->of($doc, [new DocumentTransform('read', $read)], null, null);
+        self::assertNotNull($readonly);
+        Engine::renderWithDocumentTransforms(TypedSources::input($doc), [new DocumentTransform('read', $read)]);
+        self::assertCount(2, $seen);
+        self::assertSame($seen[1], $seen[0]);
+        self::assertStringNotContainsString('"origin"', $seen[0]);
     }
 
     private static function append(): DocumentTransform

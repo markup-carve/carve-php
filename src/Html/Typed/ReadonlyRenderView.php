@@ -51,16 +51,22 @@ use MarkupCarve\Carve\Writer\ReadonlyInput;
 final class ReadonlyRenderView
 {
     /**
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $input
+     * @param \MarkupCarve\Carve\Generated\Options|null $options
+     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
+     * @param bool $origins Whether each snippet copy names its origin; the view a document transform gets does not
+     *   (C2-X-053).
+     *
      * @throws \MarkupCarve\Carve\CarveInputError C2-H-163: the source of a parse past the profile's length bound.
      *
      * @return string|null The view as JSON, or null for the engine path.
      */
-    public function of(Document $input, ?TypedOptions $options, ?PhpRender $host): ?string
+    public function of(Document $input, ?TypedOptions $options, ?PhpRender $host, bool $origins = true): ?string
     {
         $opts = $this->options($options, $host);
         $origin = TypedSources::origin($input);
         if ($origin === null) {
-            return $this->unparsed($input, $opts);
+            return $this->unparsed($input, $opts, $origins);
         }
         if ($origin->headingIds === null) {
             return null;
@@ -70,13 +76,13 @@ final class ReadonlyRenderView
         }
         if ($opts->headingIds === $origin->headingIds && $opts->symbols === [] && $origin->rendered === null && $this->takes($opts)) {
             // A tree is resolved again: its view has the stages of the resolution alone.
-            $json = $this->json($input->withStages(Resolver::DOCUMENT_STAGES), $opts, $origin->source, $origin->snippets);
+            $json = $this->json($input->withStages(Resolver::DOCUMENT_STAGES), $opts, $origin->source, $origin->snippets, $origins);
             if ($json !== null) {
                 return $json;
             }
         }
 
-        return $this->unparsed($input, $opts);
+        return $this->unparsed($input, $opts, $origins);
     }
 
     /**
@@ -85,12 +91,12 @@ final class ReadonlyRenderView
      * behind it (`decodeTree()`, a host's tree), and of a parse the options resolve otherwise or whose copies take
      * results of their own. An expanded include, whose definitions resolve per file (C2-N-053), takes the engine path.
      */
-    private function unparsed(Document $doc, Options $opts): ?string
+    private function unparsed(Document $doc, Options $opts, bool $named = true): ?string
     {
         $origins = new TypedViewOrigins();
         $resolved = $this->resolvedAgain($doc, $opts, $origins);
 
-        return $resolved === null ? null : $this->encoded($resolved, $opts, $origins);
+        return $resolved === null ? null : $this->encoded($resolved, $opts, $named ? $origins : null);
     }
 
     /**
@@ -298,8 +304,9 @@ final class ReadonlyRenderView
      * @param \MarkupCarve\Carve\Options $opts
      * @param string|null $source
      * @param bool $snippets False when the parse saw no snippet definition or use.
+     * @param bool $named Whether each copy names its origin.
      */
-    private function json(Document $doc, Options $opts, ?string $source, bool $snippets): ?string
+    private function json(Document $doc, Options $opts, ?string $source, bool $snippets, bool $named = true): ?string
     {
         // A use is spelled with `{{`: without a shift a tree with none is its own view.
         $snippets = $snippets && ($source === null || str_contains($source, '{{'));
@@ -314,7 +321,7 @@ final class ReadonlyRenderView
             }
         }
 
-        return $this->encoded($doc, $opts, $origins);
+        return $this->encoded($doc, $opts, $named ? $origins : null);
     }
 
     /**

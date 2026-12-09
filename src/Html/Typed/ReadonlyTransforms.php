@@ -189,11 +189,12 @@ final class ReadonlyTransforms
     private function ofTree(Document $doc, array $all, ?TypedOptions $options, ?PhpRender $host): ?RenderResult
     {
         $view = $this->unchanged($doc);
-        // A tree the render resolves again gets the render view; the engine's view places no snippet copy at its use,
-        // and resolves the slot copies of a decoded tree's extension nodes, which the readonly view leaves as they are.
+        // A tree the render resolves again gets the render view, whose copies name no origin in the view a transform
+        // gets. The engine resolves the slot copies of a decoded tree's extension nodes, which the readonly view leaves.
         $decodedExtensions = TypedSources::origin($doc) === null && $this->opts->extensions !== [];
-        if ($view === null && !$decodedExtensions && !$this->holdsUses($doc)) {
-            $json = (new ReadonlyRenderView())->of($doc, $options, $host);
+        $uses = $this->holdsUses($doc);
+        if ($view === null && !$decodedExtensions) {
+            $json = (new ReadonlyRenderView())->of($doc, $options, $host, !$uses);
             $view = $json === null ? null : (new RenderView($json))->tree();
         }
         $run = $view === null ? null : $this->applied($view, $all);
@@ -206,7 +207,14 @@ final class ReadonlyTransforms
             return (new ReadonlyHtml())->transformedTree($doc, $this->opts, $entries, $suppressed);
         }
 
-        return $this->changed($final, $view, $entries, $suppressed, TypedSources::origin($doc)?->source, null);
+        $origin = TypedSources::origin($doc);
+        // The engine carries the expansion's losses and budget onto a changed view of copies. Under `sourceLines` a
+        // captioned block of a parse starts on its own line, which only the parse's own nodes keep.
+        if ($uses || ($this->opts->sourceLines && $origin !== null && $view !== $doc)) {
+            return null;
+        }
+
+        return $this->changed($final, $view, $entries, $suppressed, $origin?->source, $origin?->ownLines);
     }
 
     /**
