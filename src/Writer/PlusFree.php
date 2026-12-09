@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TreeSink;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -398,29 +398,47 @@ final class PlusFree
         $to = $lineStarts[$last + 1] ?? strlen($source);
         $starts = [];
         $spans = [];
-        $pending = [[Engine::parse($source), false]];
+        $read = new NodeRead();
+        $pending = [[(new ReadbackParse())->tree($source, true), false]];
         while ($pending !== []) {
             [$node, $inline] = array_pop($pending);
-            $inline = $inline || isset(Node::INLINE_PARENTS[$node->type]);
-            foreach ($node->children ?? [] as $child) {
-                if ($child->end <= $from || $child->start >= $to) {
+            $inline = $inline || $read->holdsInlines($node->type());
+            foreach ($read->childList($node) as $child) {
+                if (!$child instanceof AstNode) {
+                    continue;
+                }
+                [$start, $end] = $this->span($read, $child);
+                if ($end <= $from || $start >= $to) {
                     continue;
                 }
                 $pending[] = [$child, $inline];
-                $line = $this->before($lineStarts, $child->start + 1) - 1;
-                if (!$inline || isset(self::PLAIN[$child->type]) || !isset($lines[$line])) {
+                $line = $this->before($lineStarts, $start + 1) - 1;
+                $type = $child->type()->value;
+                if (!$inline || isset(self::PLAIN[$type]) || !isset($lines[$line])) {
                     continue;
                 }
-                $spans[] = [$child->start, $child->end];
-                if (ctype_punct($source[$child->start] ?? '')) {
-                    $column = $child->start - $lineStarts[$line];
+                $spans[] = [$start, $end];
+                if (ctype_punct($source[$start] ?? '')) {
+                    $column = $start - $lineStarts[$line];
                     $column -= $this->before($this->added[$line] ?? [], $column);
-                    $starts[$line . ':' . $child->type . ':' . $column] = $child->start;
+                    $starts[$line . ':' . $type . ':' . $column] = $start;
                 }
             }
         }
 
         return [$starts, $spans];
+    }
+
+    /**
+     * The source range of a node, `[-1, -1]` where it carries no position.
+     *
+     * @return array{int, int}
+     */
+    private function span(NodeRead $read, AstNode $node): array
+    {
+        $pos = $read->pos($node);
+
+        return $pos === null ? [-1, -1] : [$pos->startOffset, $pos->endOffset];
     }
 
     /**
