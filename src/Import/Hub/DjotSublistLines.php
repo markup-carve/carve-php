@@ -9,7 +9,8 @@ use Djot\Node\Block\ListBlock;
 use Djot\Parser\Block\FencedBlockParser;
 
 /**
- * Lines between an item's column and the content column of a sublist opened on its marker line (`1. - x`).
+ * Lines between an item's column and the content column of a sublist opened on its marker line (`1. - x`), or the
+ * item's own content column when it opens none.
  *
  * djot.js keeps such a line in the item, and no container below the sublist column tells it apart from a line at that
  * column. The library ends its sublist region there and drops the line from the list, so it reads it at the column.
@@ -19,7 +20,8 @@ use Djot\Parser\Block\FencedBlockParser;
 final class DjotSublistLines
 {
     /**
-     * @var int|null The sublist content column of the current item; null when its marker line opens no sublist.
+     * @var int|null The sublist content column of the current item, or its own content column when its marker line opens
+     *     no sublist; null before the first item.
      */
     private ?int $column = null;
 
@@ -441,8 +443,9 @@ final class DjotSublistLines
         if (!$this->plain) {
             return;
         }
+        $deeper = $this->deeper;
         if ($marker !== null) {
-            if ($this->deeper === null || ($indent <= $this->deeper['indent'] && !$this->lists->itemMatchesList($this->deeper['marker'], $marker))) {
+            if ($deeper === null || ($indent <= $deeper['indent'] && !$this->lists->itemMatchesList($deeper['marker'], $marker))) {
                 $this->deeper = ['indent' => $indent, 'marker' => $marker];
             }
 
