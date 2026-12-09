@@ -188,8 +188,8 @@ final class ReadonlyTransforms
     private function ofTree(Document $doc, array $all, ?TypedOptions $options, ?PhpRender $host): ?RenderResult
     {
         $view = $this->unchanged($doc);
-        // The engine's view of a tree places no snippet copy at its use, which the readonly view does.
-        if ($view === null && TypedSources::origin($doc)?->snippets === false) {
+        // A tree the render resolves again, or a parse whose view expands snippet uses, gets the render view.
+        if ($view === null) {
             $json = (new ReadonlyRenderView())->of($doc, $options, $host);
             $view = $json === null ? null : (new RenderView($json))->tree();
         }
