@@ -77,6 +77,11 @@ final class ReadbackParse
             return new TypedParse(Options::from([], ['parse', 'resolve']));
         }
 
-        return new TypedParse(Options::from(['extensions' => $this->extensions], ['parse', 'resolve']), slotCopies: SlotCopies::Refused);
+        // A claim transform reads positions even where the read-back drops them, as on the engine parse.
+        return new TypedParse(
+            Options::from(['extensions' => $this->extensions], ['parse', 'resolve']),
+            claimPositions: true,
+            slotCopies: SlotCopies::Refused,
+        );
     }
 }

@@ -368,7 +368,7 @@ final class CompareSession
             return (new TypedParse($this->parseOptions))->parse($source, true, scope: $scope)->tree;
         }
 
-        return (new ReadbackParse($this->extensions($options)))->tree($source, true, $scope);
+        return (new ReadbackParse(is_array($options['extensions'] ?? null) ? $options['extensions'] : []))->tree($source, true, $scope);
     }
 
     /**
@@ -380,7 +380,7 @@ final class CompareSession
     public function unpositioned(string $source, array $options = []): Document
     {
         if (isset($options['extensions'])) {
-            return (new ReadbackParse($this->extensions($options)))->tree($source);
+            return (new ReadbackParse(is_array($options['extensions']) ? $options['extensions'] : []))->tree($source);
         }
         $this->parseOptions ??= Options::from([], ['parse', 'resolve']);
 
@@ -414,21 +414,7 @@ final class CompareSession
             }
         }
 
-        return (new ReadbackParse($this->extensions($options)))->withLayout($source);
-    }
-
-    /**
-     * The writer's `extensions` option.
-     *
-     * @param array<string, mixed> $options
-     *
-     * @return array<mixed>
-     */
-    private function extensions(array $options): array
-    {
-        $extensions = $options['extensions'] ?? [];
-
-        return is_array($extensions) ? $extensions : [];
+        return (new ReadbackParse(is_array($options['extensions'] ?? null) ? $options['extensions'] : []))->withLayout($source);
     }
 
     /**
