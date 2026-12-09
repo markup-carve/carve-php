@@ -68,6 +68,16 @@ final class UnresolvedSlots
             $node instanceof Heading => $node->generatedId === null ? $node : $node->withGeneratedId(null),
             $node instanceof CaptionNumber => $node->n === null ? $node : $node->withN(null),
             $node instanceof Math => $node->numberPrefix === null || $node->number === null ? $node : $node->withNumber(null),
+            default => $this->unreferenced($node),
+        };
+    }
+
+    /**
+     * The targets of reference links and images, cross-references and table columns.
+     */
+    private function unreferenced(Node $node): Node
+    {
+        return match (true) {
             $node instanceof Link => $node->key === null || $node->namespace !== 'link' ? $node : $node->withHref(null)->withTooltip(null),
             $node instanceof Image => $node->key === null || $node->namespace !== 'link' ? $node : $node->withSrc(null)->withTooltip(null),
             $node instanceof Xref => $node->href === null ? $node : $node->withHref(null),

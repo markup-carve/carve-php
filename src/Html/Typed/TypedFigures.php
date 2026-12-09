@@ -157,8 +157,7 @@ final class TypedFigures
                     [$this->r->table($child, $depth + 2)],
                     $depth + 1,
                 ),
-                $fence !== null && $extensions !== null && $child instanceof BlockExtension
-                    => $extensions->panel($child, $fence, $depth + 1, $node),
+                $fence !== null => $extensions->panel($child, $fence, $depth + 1, $node),
                 default => $this->r->block($child, $depth + 1),
             };
             if ($html !== null) {

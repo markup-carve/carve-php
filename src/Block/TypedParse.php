@@ -201,6 +201,8 @@ final readonly class TypedParse
             throw new TypedClaimFallback();
         }
 
-        return (new TypedClaims($extensions, $sink->leaves()->sourceNames, $sink->ownLinkKeys, $this->claimQuotes, $this->slotCopies))->apply($doc);
+        $claims = new TypedClaims($extensions, $sink->leaves()->sourceNames, $sink->ownLinkKeys, $this->claimQuotes, $this->slotCopies);
+
+        return $claims->apply($doc);
     }
 }

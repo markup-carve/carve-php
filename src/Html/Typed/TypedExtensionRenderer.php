@@ -202,7 +202,13 @@ final class TypedExtensionRenderer implements HostServices
         $renderer = $this->view->renderer($node);
         if ($renderer === null) {
             if ($this->log->tracking) {
-                $this->log->loss('extension-fallback-rendered', 'warning', ['name' => $node->name], $node->pos?->file, at: $named ?? $node);
+                $this->log->loss(
+                    'extension-fallback-rendered',
+                    'warning',
+                    ['name' => $node->name],
+                    $node->pos?->file,
+                    at: $named ?? $node,
+                );
             }
 
             return null;
