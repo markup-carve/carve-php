@@ -273,7 +273,7 @@ trait RepairPlannerRules3
      */
     private function reportsBehindUnformedLink(array $candidate, array $comparison): bool
     {
-        [$starts] = self::bracketedSpans($this->nodeRead, $this->writer->compare->tree($comparison['read']));
+        [$starts] = $this->bracketedSpans($this->writer->compare->tree($comparison['read']));
         $link = null;
         $at = PHP_INT_MAX;
         foreach ($candidate['nodes'] as [$packed, $type, $start, $end]) {
@@ -335,7 +335,7 @@ trait RepairPlannerRules3
         foreach ($comparison['openers'] as $path => $_) {
             $first = min($first, $this->textOrder[$path] ?? PHP_INT_MAX);
         }
-        [$starts, $ends] = self::bracketedSpans($this->nodeRead, $this->writer->compare->tree($comparison['read']));
+        [$starts, $ends] = $this->bracketedSpans($this->writer->compare->tree($comparison['read']));
         foreach ($candidate['nodes'] as [$packed, $type, $start, $end]) {
             if ($type !== 'link') {
                 continue;
@@ -363,27 +363,26 @@ trait RepairPlannerRules3
     /**
      * The bracketed nodes of a read-back by start offset, keyed `type end`, and the end offsets of its links.
      *
-     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<string, mixed> $read
      *
      * @return array{array<int, array<string, true>>, array<int, true>}
      */
-    private static function bracketedSpans(NodeRead $nodeRead, array $read): array
+    private function bracketedSpans(array $read): array
     {
         $starts = [];
         $ends = [];
         $pending = [$read];
         while ($pending !== []) {
             $node = array_pop($pending);
-            $type = $nodeRead->kind($node);
+            $type = $this->nodeRead->kind($node);
             if ($type instanceof NodeType && in_array($type, self::BRACKETED, true)) {
-                [$start, $end] = $nodeRead->offsets($node) ?? [-1, -1];
+                [$start, $end] = $this->nodeRead->offsets($node) ?? [-1, -1];
                 $starts[$start][$type->value . ' ' . $end] = true;
                 if ($type === NodeType::Link) {
                     $ends[$end] = true;
                 }
             }
-            foreach (self::childrenOf($nodeRead, $node) as $child) {
+            foreach (self::childrenOf($this->nodeRead, $node) as $child) {
                 $pending[] = $child;
             }
         }

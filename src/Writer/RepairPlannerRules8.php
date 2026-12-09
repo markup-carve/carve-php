@@ -296,46 +296,43 @@ trait RepairPlannerRules8
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $expected
      * @param array<mixed>|null $actual
      * @param string $path
      * @param array<string, array<int, true>> $differences
      */
-    private static function textDifferences(
-        NodeRead $nodeRead,
+    private function textDifferences(
         Node|array $expected,
         ?array $actual,
         string $path,
         array &$differences,
     ): void {
-        if ($nodeRead->is($expected, NodeType::Text)) {
-            $at = self::firstTextDifference($nodeRead, $expected, $actual);
+        if ($this->nodeRead->is($expected, NodeType::Text)) {
+            $at = $this->firstTextDifference($expected, $actual);
             if ($at !== null) {
                 $differences[$path][$at] = true;
             }
 
             return;
         }
-        if ($actual === null || $nodeRead->kind($expected) !== $nodeRead->kind($actual)) {
+        if ($actual === null || $this->nodeRead->kind($expected) !== $this->nodeRead->kind($actual)) {
             return;
         }
-        $actualChildren = $nodeRead->childList($actual);
-        foreach ($nodeRead->childList($expected) as $index => $child) {
+        $actualChildren = $this->nodeRead->childList($actual);
+        foreach ($this->nodeRead->childList($expected) as $index => $child) {
             $other = $actualChildren[$index] ?? null;
-            self::textDifferences($nodeRead, $child, is_array($other) ? $other : null, $path . '/children/' . $index, $differences);
+            $this->textDifferences($child, is_array($other) ? $other : null, $path . '/children/' . $index, $differences);
         }
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $expected
      * @param array<mixed>|null $actual
      */
-    private static function firstTextDifference(NodeRead $nodeRead, Node|array $expected, ?array $actual): ?int
+    private function firstTextDifference(Node|array $expected, ?array $actual): ?int
     {
-        $value = $nodeRead->value($expected);
-        $other = $nodeRead->is($actual, NodeType::Text) ? $nodeRead->value($actual) : '';
+        $value = $this->nodeRead->value($expected);
+        $other = $this->nodeRead->is($actual, NodeType::Text) ? $this->nodeRead->value($actual) : '';
         $at = 0;
         $end = min(strlen($value), strlen($other));
         while ($at < $end && $value[$at] === $other[$at]) {

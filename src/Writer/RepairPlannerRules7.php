@@ -315,22 +315,21 @@ trait RepairPlannerRules7
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param \MarkupCarve\Carve\Ast\Node|array<mixed>|null $node
      * @param string $path
      *
      * @return array{string, string}|null
      */
-    private static function lastText(NodeRead $nodeRead, Node|array|null $node, string $path): ?array
+    private function lastText(Node|array|null $node, string $path): ?array
     {
         if ($node === null) {
             return null;
         }
-        if ($nodeRead->is($node, NodeType::Text)) {
-            return [$path, $nodeRead->value($node)];
+        if ($this->nodeRead->is($node, NodeType::Text)) {
+            return [$path, $this->nodeRead->value($node)];
         }
-        foreach (array_reverse($nodeRead->childList($node), true) as $index => $child) {
-            $last = self::lastText($nodeRead, $child, $path . '/children/' . $index);
+        foreach (array_reverse($this->nodeRead->childList($node), true) as $index => $child) {
+            $last = $this->lastText($child, $path . '/children/' . $index);
             if ($last !== null) {
                 return $last;
             }
@@ -361,19 +360,18 @@ trait RepairPlannerRules7
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $tree
      * @param string $path
      * @param array<string, array<int, true>> $escapes
      *
      * @return array{string, int}|null
      */
-    private static function after(NodeRead $nodeRead, Node|array $tree, string $path, array $escapes): ?array
+    private function after(Node|array $tree, string $path, array $escapes): ?array
     {
         $node = self::nodeAt($tree, $path);
-        $value = $nodeRead->string($node, 'value');
+        $value = $this->nodeRead->string($node, 'value');
 
-        return $nodeRead->is($node, NodeType::Text) && is_string($value) && $value !== ''
+        return $this->nodeRead->is($node, NodeType::Text) && is_string($value) && $value !== ''
             && Text::isPunct($value[0]) && !isset($escapes[$path][0]) ? [$path, 0] : null;
     }
 
@@ -411,7 +409,7 @@ trait RepairPlannerRules7
             }
             $owner = self::nodeAt($this->tree, substr($path, 0, (int)strrpos($path, '/children/')));
             $value = self::leafValue($this->nodeRead, $this->tree, $path) ?? '';
-            if ($owner !== null && ($value[$offset] ?? '') !== self::closer($this->nodeRead, $owner)) {
+            if ($owner !== null && ($value[$offset] ?? '') !== $this->closer($owner)) {
                 return true;
             }
         }
@@ -420,12 +418,11 @@ trait RepairPlannerRules7
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      */
-    private static function closer(NodeRead $nodeRead, Node|array $node): string
+    private function closer(Node|array $node): string
     {
-        return match ($nodeRead->kind($node)) {
+        return match ($this->nodeRead->kind($node)) {
             NodeType::Superscript => '^', NodeType::Subscript => ',', NodeType::Emphasis => '/', NodeType::Strong => '*',
             NodeType::Underline => '_', NodeType::Strike => '~', NodeType::Highlight => '=', NodeType::Insert => '+',
             NodeType::Delete => '-',
@@ -435,7 +432,6 @@ trait RepairPlannerRules7
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param string $mark
      * @param string $path
@@ -443,13 +439,13 @@ trait RepairPlannerRules7
      *
      * @return array{string, int}|null
      */
-    private static function firstMark(NodeRead $nodeRead, Node|array $node, string $path, string $mark, array $escapes): ?array
+    private function firstMark(Node|array $node, string $path, string $mark, array $escapes): ?array
     {
         if ($mark === '') {
             return null;
         }
-        if ($nodeRead->is($node, NodeType::Text)) {
-            $value = $nodeRead->value($node);
+        if ($this->nodeRead->is($node, NodeType::Text)) {
+            $value = $this->nodeRead->value($node);
             for ($at = 0, $length = strlen($value); $at < $length; $at++) {
                 if ($value[$at] === $mark && !isset($escapes[$path][$at])) {
                     return [$path, $at];
@@ -458,8 +454,8 @@ trait RepairPlannerRules7
 
             return null;
         }
-        foreach ($nodeRead->childList($node) as $index => $child) {
-            $found = self::firstMark($nodeRead, $child, $path . '/children/' . $index, $mark, $escapes);
+        foreach ($this->nodeRead->childList($node) as $index => $child) {
+            $found = $this->firstMark($child, $path . '/children/' . $index, $mark, $escapes);
             if ($found !== null) {
                 return $found;
             }
@@ -475,12 +471,11 @@ trait RepairPlannerRules7
      *     paths: array<int, string>,
      *     nodes: array<int, array{string, string, int, int}>
      * } $candidate
-     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $actual
      *
      * @return array{array<string, array{int, int}>, array<int, int>}
      */
-    private static function acrossIndex(NodeRead $nodeRead, array $candidate, array $actual): array
+    private function acrossIndex(array $candidate, array $actual): array
     {
         // Built once per round: every leaf's trial reads the same candidate and read-back.
         $spans = [];
@@ -489,7 +484,7 @@ trait RepairPlannerRules7
         }
         $ends = [];
         $parents = [];
-        self::actualSpans($nodeRead, $actual, null, $ends, $parents);
+        $this->actualSpans($actual, null, $ends, $parents);
         unset($parents);
         $endsByStart = [];
         foreach ($ends as $key => $readEnd) {
@@ -515,7 +510,6 @@ trait RepairPlannerRules7
      *     paths: array<int, string>,
      *     nodes: array<int, array{string, string, int, int}>
      * } $candidate
-     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param array<mixed> $actual
      * @param array{array<string, array{int, int}>, array<int, int>}|null $index `acrossIndex()`, built on first use.
      * @param string $path
@@ -523,15 +517,14 @@ trait RepairPlannerRules7
      *
      * @return array<array{string, int}>
      */
-    private static function acrossCloser(
-        NodeRead $nodeRead,
+    private function acrossCloser(
         array $candidate,
         array $actual,
         ?array &$index,
         string $path,
         array $escapes,
     ): array {
-        [$spans, $endsByStart] = $index ??= self::acrossIndex($nodeRead, $candidate, $actual);
+        [$spans, $endsByStart] = $index ??= $this->acrossIndex($candidate, $actual);
         $span = $spans[RepairTrace::packPath($path)] ?? null;
         if ($span === null) {
             return [];
@@ -578,7 +571,7 @@ trait RepairPlannerRules7
     private function probeAcrossCloser(array $candidate, array $across, string $path, int $end): array
     {
         $node = self::nodeAt($this->tree, $path);
-        if ($node === null || self::closer($this->nodeRead, $node) === '') {
+        if ($node === null || $this->closer($node) === '') {
             return [];
         }
         [$probe, $end] = $this->probeCandidate($candidate, $path, $end);
@@ -605,6 +598,6 @@ trait RepairPlannerRules7
         $compare = $this->writer->compare;
         $read = $compare->tree($compare->positioned($source, $this->parseOptions()));
 
-        return $this->probeOpeners($candidate, $read, $path, $end, $first, self::closer($this->nodeRead, $node));
+        return $this->probeOpeners($candidate, $read, $path, $end, $first, $this->closer($node));
     }
 }

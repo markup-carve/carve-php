@@ -92,7 +92,7 @@ trait RepairPlannerRules4
         $stops = [];
         $read = $this->writer->compare->tree($comparison['read']);
         $asked = CompareRound::inspect($this->tree, $read, $this->escapes, $candidate, $this->probed, $firsts, $differs, $keys, $stops);
-        $missing = self::missingSiblings($this->nodeRead, $candidate, $read, $this->layout !== null);
+        $missing = $this->missingSiblings($candidate, $read, $this->layout !== null);
         // carve-js compares in source order, so a node missing behind the comparison's stop takes no trial this round.
         $reached = array_values(array_filter($missing, static fn (Node|array $node): bool => !self::behindStop($node[0], $stops)));
         $trials = $this->keyTrials($this->nextTrials($candidate, $read, $reached), $keys);
@@ -110,7 +110,7 @@ trait RepairPlannerRules4
         $attributeLines = $comparison['openers'] === [] && $missing === [] && $asked === []
             && $this->escapeAttributeLinesAbove($this->tree, '');
         if ($comparison['openers'] === [] && $missing === [] && $asked === [] && !$attributeLines) {
-            self::textDifferences($this->nodeRead, $this->tree, $this->writer->compare->tree($comparison['read']), '', $differences);
+            $this->textDifferences($this->tree, $this->writer->compare->tree($comparison['read']), '', $differences);
         }
         // The trials below read the whole document again; only a trial read of the round's own source keeps the
         // read-back.
@@ -571,7 +571,7 @@ trait RepairPlannerRules4
             }
             $prior = self::nodeAt($this->tree, substr($path, 0, $cut) . '/children/' . ($index - 1));
             $text = self::nodeAt($this->tree, $path);
-            $closer = is_array($prior) ? self::closer($this->nodeRead, $prior) : '';
+            $closer = is_array($prior) ? $this->closer($prior) : '';
             $value = is_array($text) ? $this->nodeRead->value($text) : '';
             if (
                 $closer !== '' && $this->nodeRead->is($text, NodeType::Text)
