@@ -189,7 +189,7 @@ final class DiffRenderer
      */
     private static function key(mixed $value, bool $children = true): mixed
     {
-        return TreeEquality::normalize(self::normalized($value, $children, $children));
+        return TreeEquality::normalize($children ? $value : self::normalized($value, false, false));
     }
 
     private static function compatible(mixed $a, mixed $b): bool
