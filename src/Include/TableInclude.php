@@ -259,8 +259,16 @@ final class TableInclude
             $kept = [];
             $filled = 0;
             foreach ($indexes as $i) {
-                $kept[] = $cells[$i] ?? Node::of(NodeType::TableCell, []);
-                $filled = isset($cells[$i]) ? count($kept) : $filled;
+                if (isset($cells[$i])) {
+                    $kept[] = $cells[$i];
+                    $filled = count($kept);
+
+                    continue;
+                }
+                // The cell of an empty field, as a record writes one.
+                $pad = Node::of(NodeType::TableCell, [Node::of(NodeType::CellParagraph, [])]);
+                $pad->f['header'] = false;
+                $kept[] = $pad;
             }
             $row->children = array_slice($kept, 0, $filled);
         }
