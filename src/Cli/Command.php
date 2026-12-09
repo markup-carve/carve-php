@@ -16,7 +16,6 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\ExportResult;
-use MarkupCarve\Carve\Export\Exports;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\Bundle;
@@ -24,6 +23,7 @@ use MarkupCarve\Carve\Extension\CitationMode;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Generated\Option\RenderMode;
+use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Include\FileResolver;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -93,15 +93,6 @@ final class Command
         'fmt' => 'oneFormat',
         'flatten' => 'oneFlatten',
         'lint' => 'oneLint',
-    ];
-
-    /**
-     * @var array<string, string>
-     */
-    private const EXPORTERS = [
-        'markdown' => MarkdownExporter::class,
-        'plain' => PlainTextExporter::class,
-        'ansi' => AnsiExporter::class,
     ];
 
     /**
@@ -1182,15 +1173,11 @@ HELP;
         if (isset($options['idPrefix']) && $to !== 'html') {
             throw new UsageError('option --id-prefix is only read by HTML rendering');
         }
-        $fromAst = (bool)($parsed['values']['from-ast'] ?? false);
-        if ($to !== 'html') {
-            $input = $fromAst ? self::decodedTree($source, $options) : $source;
+        $input = ($parsed['values']['from-ast'] ?? false) ? self::typedTree($source, $options) : $source;
 
-            return self::oneExport($parsed, $file, $display, $source, $options, $dependencies, $input, $out, $err);
-        }
-        $input = $fromAst ? self::typedTree($source, $options) : $source;
-
-        return self::oneHtml($parsed, $file, $display, $source, $options, $dependencies, $input, $out, $err);
+        return $to !== 'html'
+            ? self::oneExport($parsed, $file, $display, $source, $options, $dependencies, $input, $out, $err)
+            : self::oneHtml($parsed, $file, $display, $source, $options, $dependencies, $input, $out, $err);
     }
 
     /**
@@ -1205,7 +1192,7 @@ HELP;
      * @param string $source
      * @param array<string, mixed> $options
      * @param array<string, mixed> $dependencies
-     * @param \MarkupCarve\Carve\Node|string $input
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|string $input
      * @param resource $out
      * @param resource $err
      *
@@ -1220,7 +1207,7 @@ HELP;
         string $source,
         array $options,
         array &$dependencies,
-        Node|string $input,
+        Document|string $input,
         $out,
         $err,
     ): array {
@@ -1230,10 +1217,12 @@ HELP;
         [$tree, $hasParseEntries] = self::exportInput($input, $parseOptions);
         /** @var string $exportTarget */
         $exportTarget = $parsed['values']['to'] ?? 'html';
-        $exporterClass = self::EXPORTERS[$exportTarget] ?? null;
-        if ($exporterClass === null) {
-            throw new UsageError('bad value for --to');
-        }
+        $exporter = match ($exportTarget) {
+            'markdown' => new MarkdownExporter(),
+            'plain' => new PlainTextExporter(),
+            'ansi' => new AnsiExporter(($parsed['values']['color'] ?? true) !== false),
+            default => throw new UsageError('bad value for --to'),
+        };
         $exportKeys = ['smartTypography', 'urlPolicy', 'headingShift', 'extensions', 'profile'];
         if ($exportTarget === 'markdown') {
             $exportKeys[] = 'social';
@@ -1244,10 +1233,7 @@ HELP;
         if ($exportTarget === 'markdown' && isset($options['roundtrip'])) {
             $exportOptions['roundtrip'] = $options['roundtrip'];
         }
-        if ($exportTarget === 'ansi' && isset($parsed['values']['color'])) {
-            $exportOptions['useColors'] = $parsed['values']['color'];
-        }
-        $export = Exports::run($exportTarget, $tree, $exportOptions);
+        $export = $exporter->export($tree, (new CliOptions($exportOptions, null))->options);
 
         return self::exportResult(
             $parsed,
@@ -1264,17 +1250,17 @@ HELP;
     }
 
     /**
-     * @param \MarkupCarve\Carve\Node|string $input
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|string $input
      * @param array<string, mixed> $parseOptions
      *
-     * @return array{\MarkupCarve\Carve\Node, bool}
+     * @return array{\MarkupCarve\Carve\Ast\Generated\Document, bool}
      */
-    private static function exportInput(Node|string $input, array $parseOptions): array
+    private static function exportInput(Document|string $input, array $parseOptions): array
     {
         if (!is_string($input)) {
             return [$input, false];
         }
-        $result = Engine::parseWithDiagnostics($input, $parseOptions);
+        $result = Carve::parseWithDiagnostics($input, (new CliOptions($parseOptions, CliOptions::PARSE))->options);
 
         return [$result->tree, $result->diagnostics !== []];
     }
@@ -1697,33 +1683,12 @@ HELP;
         if (!is_array($tree) || ($tree['type'] ?? null) !== 'document') {
             throw new InputError('the input is not AST JSON', 'ast-json-invalid');
         }
-        self::decodedTree($json, $options);
 
-        /** @var array<string, mixed> $tree */
-        return Engine::write($tree, null, ['alignTables' => $alignTables]);
+        return Carve::write(self::typedTree($json, $options), new TypedOptions(alignTables: $alignTables));
     }
 
     /**
      * C2-X-003: a required extension that `--extensions` registers is known to the reader.
-     *
-     * @param string $json
-     * @param array<string, mixed> $options
-     *
-     * @throws \MarkupCarve\Carve\Cli\InputError
-     *
-     * @return \MarkupCarve\Carve\Node
-     */
-    private static function decodedTree(string $json, array $options): Node
-    {
-        try {
-            return Engine::decodeTree($json, array_intersect_key($options, ['extensions' => true]));
-        } catch (CarveTreeError $error) {
-            throw new InputError($error->getMessage(), 'ast-json-invalid');
-        }
-    }
-
-    /**
-     * `decodedTree()` as the typed tree the facade renders.
      *
      * @param string $json
      * @param array<string, mixed> $options

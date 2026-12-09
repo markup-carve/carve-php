@@ -70,11 +70,11 @@ final class CliOptions
 
     /**
      * @param array<string, mixed> $raw
-     * @param array<string> $stages
+     * @param array<string>|null $stages Null when the caller has checked the options against its stages already.
      */
-    public function __construct(private array $raw, array $stages)
+    public function __construct(private array $raw, ?array $stages)
     {
-        if (in_array('lint', $stages, true)) {
+        if (in_array('lint', $stages ?? [], true)) {
             $this->lintChecks();
         }
         $this->expandExtensions();
