@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\Includes;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
+use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Include\IncludeFailure;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResponse;
@@ -154,6 +155,29 @@ final class TypedIncludeExpansionTest extends TestCase
                 ['a.crv' => "# First\n\n# Second\n\n## Sub\n\n# Third\n"],
             ],
             'section of a file with findings' => ["{{ a.crv #s }}\n", ['a.crv' => "{#s}\n# S\n\n```js\nx\n"]],
+            'delimited include' => ["{table .c}\n{{ a.csv @code:csv }}\n", ['a.csv' => "Name,Price\nA,1\nB,2\n"]],
+            'delimited include with rows and named columns' => [
+                "{table header-rows=1 footer-rows=1}\n{{ a.csv @code:csv @rows:2-2 @cols:\"Price,Name\" }}\n",
+                ['a.csv' => "Name,Price\nA,1\nB,2\nC,3\n"],
+            ],
+            'delimited include padding a short record' => [
+                "{table}\n{{ a.csv @code:csv @cols:\"Price,Name\" }}\n",
+                ['a.csv' => "Name,Price\nshort\nB,2\n"],
+            ],
+            'delimited include by line range' => [
+                "{table header-rows=0}\n{{ a.tsv @code:tsv @lines:2-3 @cols:2-2 }}\n",
+                ['a.tsv' => "\u{FEFF}Name\tPrice\r\nA\t1\r\nB\t2\r\nC\t3\r\n"],
+            ],
+            'delimited include by region' => [
+                "{table}\n{{ a.csv @code:csv @region:r }}\n",
+                ['a.csv' => "Name,Price\n# region r\nA,1\n# endregion r\nB,2\n"],
+            ],
+            'delimited include with open quoting' => ["> {table}\n> {{ a.csv @code:csv }}\n", ['a.csv' => "Name,\"Price\nA,1\n"]],
+            'delimited include past its rows' => ["{table}\n{{ a.csv @code:csv @rows:4-4 }}\n", ['a.csv' => "H\na\n"]],
+            'delimited include with duplicate columns' => [
+                "{table}\n{{ a.csv @code:csv @cols:\"Price,Price\" }}\n",
+                ['a.csv' => "Name,Price\nA,1\n"],
+            ],
         ];
     }
 
@@ -170,6 +194,21 @@ final class TypedIncludeExpansionTest extends TestCase
 
         self::assertSame(Carve::encodeTree(TypedSources::typed($engine->tree, $source)), Carve::encodeTree($typed->tree));
         self::assertEquals($engine->diagnostics, $typed->diagnostics);
+    }
+
+    /**
+     * C2-N-031 to C2-N-034: a delimited include expands on the typed parse, so its render takes the readonly nodes.
+     */
+    public function testADelimitedIncludeRendersFromTheTypedParse(): void
+    {
+        $source = "{table}\n{{ a.csv @code:csv @rows:3-3 }}\n";
+        $options = self::options(['a.csv' => "Name,Price\nA,1\nB,2\n"]);
+
+        self::assertSame(
+            "<table>\n  <thead>\n    <tr><th scope=\"col\">Name</th><th scope=\"col\">Price</th></tr>\n  </thead>\n  <tbody>\n"
+                . "    <tr><td>B</td><td>2</td></tr>\n  </tbody>\n</table>",
+            (new ReadonlyHtml())->ofSource($source, $options, false)?->html,
+        );
     }
 
     private static function include(Document $doc, int $at): IncludeNode

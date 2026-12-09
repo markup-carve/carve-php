@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Block\TypedTreeSink;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Diagnostics\IncludeSite;
+use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Diagnostics\TypedFindingOrigin;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Diagnostics\TypedIdSpan;
@@ -193,11 +194,13 @@ final class TypedExpander
 
             return;
         }
-        if ($table) {
-            throw new TypedIncludeFallback('delimited table include');
-        }
         $inner = $site->inner($file->id, $this->siteOf($builder, $site), $selected, $offset + $file->bom);
         $expansion = new TypedExpansion($file->id, $inner->scope, $inner->origin);
+        if ($table) {
+            $this->table($builder, $node, $file, $offset, $offset + strlen($selected), $site, $inner, $expansion);
+
+            return;
+        }
         if ($node->options?->code !== null) {
             $expansion->children = [$this->code($builder, $node, $selected, $offset + $file->bom, $file)];
         } elseif ($node->section !== null) {
@@ -586,6 +589,42 @@ final class TypedExpander
             pos: $this->positions ? (new TypedPositions($file->text, 0, $file->id))->typedPosition($start, $start + $end) : null,
             lang: $include->lang,
         );
+    }
+
+    /**
+     * C2-N-031 to C2-N-034: a delimited include expands to the table of its file. A caption, which the engine copies
+     * onto the table, takes the engine parse.
+     *
+     * @throws \MarkupCarve\Carve\Include\TypedIncludeFallback
+     */
+    private function table(
+        TypedFrameBuilder $builder,
+        IncludeNode $node,
+        TypedIncludedFile $file,
+        int $first,
+        int $last,
+        TypedIncludeSite $site,
+        TypedIncludeSite $inner,
+        TypedExpansion $expansion,
+    ): void {
+        if ($builder->caption !== null || $node->options === null) {
+            throw new TypedIncludeFallback('delimited table include with a caption');
+        }
+        $include = new TypedTableInclude($file, $node->options, $builder->frame()->attrs, $this->positions);
+        $table = $include->build($first, $last);
+        if ($table instanceof DiagnosticCode) {
+            $this->failure($table, $builder, $node, $site);
+
+            return;
+        }
+        if ($include->malformed()) {
+            $frame = new Frame(Frame::CODE, $file->bom);
+            $frame->handle = $table;
+            $code = DiagnosticCode::DelimitedTableMalformed;
+            $this->findings->includeNote($frame, $code, Message::fill($code->value), $inner->origin);
+        }
+        $expansion->children = [$table];
+        $builder->expansion = $expansion;
     }
 
     /**
