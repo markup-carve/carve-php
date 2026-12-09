@@ -104,6 +104,22 @@
       "expected": {
         "html": "<dl>\n  <dt>t</dt>\n  <dd>d</dd>\n  <dd>\n    <del class=\"carve-diff\">\n      <p>old</p>\n    </del>\n    <del class=\"carve-diff\">\n      <pre><code>x\n</code></pre>\n    </del>\n  </dd>\n</dl>"
       }
+    },
+    {
+      "id": "7966-depth",
+      "summary": "a whole inserted item keeps the nesting limit of the profile at its depth",
+      "clauses": [
+        "C2-H-220",
+        "C2-H-165"
+      ],
+      "before": "- a\n",
+      "after": "- a\n- x\n\n  - b\n    - c\n      - d\n",
+      "options": {
+        "profile": "minimal"
+      },
+      "expected": {
+        "html": "<ul>\n  <li>a</li>\n  <li><ins class=\"carve-diff\">x</ins>\n    <ins class=\"carve-diff\">\n      <ul>\n        <li>b\n          <p>- c - d</p>\n        </li>\n      </ul>\n    </ins>\n  </li>\n</ul>"
+      }
     }
   ]
 }

@@ -29,8 +29,11 @@ final readonly class DiffItemBlocks
      *   heading sections.
      * @param \Closure $blockSteps The paired block children, one per line.
      */
+    private DiffLayout $layout;
+
     public function __construct(private Closure $fragment, private Closure $blockSteps)
     {
+        $this->layout = new DiffLayout();
     }
 
     /**
@@ -84,9 +87,11 @@ final readonly class DiffItemBlocks
         }
         [$control, $lead] = $this->head($html, $open[0]);
         $checkbox = $control === '' ? '' : $control . ' ';
-        $deleted = $kind === 'old';
-        $found = ($children[0]['type'] ?? null) === 'paragraph' && $lead !== '' && !str_starts_with($lead, "\n")
-            && preg_match(self::LEAD_PARAGRAPH, $this->leadHtml($children, $lead, $open[1], $deleted), $paragraph);
+        // Text on the opening line is a paragraph, authored or degraded by the profile (C2-H-007, C2-H-165).
+        $tight = $lead !== '' && !str_starts_with($lead, "\n");
+        $blocks = $this->renderedBlocks($lead, $open[1], count($children), $tight)
+            ?? array_map(fn (array $child): string => ($this->fragment)($child, $kind === 'old'), $children);
+        $found = $tight && preg_match(self::LEAD_PARAGRAPH, $blocks[0] ?? '', $paragraph);
         $first = DiffMarkup::mark($kind, $checkbox);
         if ($found) {
             $first = preg_match('/^<p[\s>]/', $lead)
@@ -94,10 +99,9 @@ final readonly class DiffItemBlocks
                 : DiffMarkup::mark($kind, $checkbox . $paragraph[2]);
         }
         $rest = [];
-        foreach (array_slice($children, $found ? 1 : 0) as $child) {
-            $block = DiffMarkup::mark($kind, ($this->fragment)($child, $deleted), true);
+        foreach (array_slice($blocks, $found ? 1 : 0) as $block) {
             if ($block !== '') {
-                $rest[] = $block;
+                $rest[] = DiffMarkup::mark($kind, $block, true);
             }
         }
 
@@ -105,25 +109,39 @@ final readonly class DiffItemBlocks
     }
 
     /**
-     * The lead paragraph as `<p>` HTML. An element whose only block is that paragraph already holds it, so it is not
-     * rendered again.
+     * The blocks `render` wrote in the element, each at the element's column, the tight lead first as its paragraph.
+     * They keep what the element's depth decides, such as a profile's nesting limit (C2-H-165). Null when they do not
+     * line up one to one with the children; the children are then rendered one by one.
      *
-     * @phpstan-param non-empty-list<DiffNode> $children
-     *
-     * @param array<mixed> $children
-     * @param string $lead
-     * @param string $tag
-     * @param bool $deleted
+     * @return array<string>|null
      */
-    private function leadHtml(array $children, string $lead, string $tag, bool $deleted): string
+    private function renderedBlocks(string $lead, string $tag, int $count, bool $tight): ?array
     {
-        if (count($children) === 1 && str_ends_with($lead, '</' . $tag . '>')) {
-            $text = substr($lead, 0, -strlen($tag) - 3);
-
-            return preg_match('/^<p[\s>]/', $text) ? $text : '<p>' . $text . '</p>';
+        if (!str_ends_with($lead, '</' . $tag . '>')) {
+            return null;
+        }
+        $text = [];
+        $blocks = [];
+        $depth = 0;
+        foreach (explode("\n", substr($lead, 0, -strlen($tag) - 3)) as $line) {
+            if ($depth === 0 && preg_match('~^  <[^/]~', $line)) {
+                $blocks[] = $line;
+            } elseif ($blocks === []) {
+                $text[] = $line;
+            } elseif ($line !== '') {
+                $blocks[count($blocks) - 1] .= "\n" . $line;
+            }
+            $depth += $this->layout->depthChange($line);
+        }
+        $text = implode("\n", $text);
+        if ($tight) {
+            array_unshift($blocks, preg_match('/^<p[\s>]/', $text) ? $text : '<p>' . $text . '</p>');
+        } elseif ($text !== '') {
+            return null;
         }
 
-        return ($this->fragment)($children[0], $deleted);
+        return $depth === 0 && count($blocks) === $count
+            ? array_map(static fn (string $block): string => DiffMarkup::indent($block, -1), $blocks) : null;
     }
 
     /**

@@ -69,11 +69,7 @@ final class DiffRenderer
     {
         $this->oldDefinitions = new DiffDefinitions($old);
         $this->nextDefinitions = new DiffDefinitions($next);
-        $this->items = new DiffItemBlocks(
-            /** @phpstan-param DiffNode $node */
-            fn (array $node, bool $deleted): string => $this->fragment($node, $deleted, inner: true),
-            $this->blockSteps(...),
-        );
+        $this->items = new DiffItemBlocks($this->innerFragment(...), $this->blockSteps(...));
     }
 
     /**
@@ -362,6 +358,19 @@ final class DiffRenderer
         $html = DiffMarkup::withoutNotes(Carve::render($doc, $options));
 
         return $deleted ? DiffMarkup::inert($html) : $html;
+    }
+
+    /**
+     * A block inside an item or description, which render writes without a heading section.
+     *
+     * @phpstan-param DiffNode $node
+     *
+     * @param array<mixed> $node
+     * @param bool $deleted
+     */
+    private function innerFragment(array $node, bool $deleted): string
+    {
+        return $this->fragment($node, $deleted, inner: true);
     }
 
     /**

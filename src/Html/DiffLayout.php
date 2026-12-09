@@ -105,6 +105,23 @@ final readonly class DiffLayout
         return implode("\n", $lines);
     }
 
+    /**
+     * Elements `$line` opens minus those it closes; void elements, self-closing tags and the diff markers do not count.
+     */
+    public function depthChange(string $line): int
+    {
+        $change = 0;
+        preg_match_all(self::TAG, $line, $tags, PREG_SET_ORDER);
+        foreach ($tags as [, $closing, $tag, $selfClosing]) {
+            $name = strtolower($tag);
+            if ($name !== 'ins' && $name !== 'del' && !isset(self::VOID_ELEMENTS[$name]) && $selfClosing === '') {
+                $change += $closing === '' ? 1 : -1;
+            }
+        }
+
+        return $change;
+    }
+
     private function move(string $line, int $level): string
     {
         return $level > 0 ? str_repeat('  ', $level) . $line
