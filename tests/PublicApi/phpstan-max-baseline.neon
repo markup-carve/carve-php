@@ -67,18 +67,6 @@ parameters:
 			path: ../../src/Cli/Command.php
 
 		-
-			message: '#^Method MarkupCarve\\Carve\\Cli\\HeadingIdFix\:\:nodes\(\) should return list\<MarkupCarve\\Carve\\Node\> but returns non\-empty\-list\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Cli/HeadingIdFix.php
-
-		-
-			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Snippet\\Expander\:\:eachList\(\) expects MarkupCarve\\Carve\\Node, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Cli/HeadingIdFix.php
-
-		-
 			message: '#^Cannot access offset ''key'' on mixed\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 1

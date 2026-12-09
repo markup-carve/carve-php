@@ -133,10 +133,9 @@ final class CliOptions
     private function lintChecks(): void
     {
         $platforms = $this->raw['platforms'] ?? null;
-        if (
-            $platforms !== null
-            && (!is_array($platforms) || !array_is_list($platforms) || array_diff($platforms, ['github']) !== [])
-        ) {
+        $known = is_array($platforms) && array_is_list($platforms)
+            && array_filter($platforms, static fn ($platform): bool => $platform !== Platform::Github->value) === [];
+        if ($platforms !== null && !$known) {
             throw new CarveOptionError('platforms', 'not a list of supported platform names');
         }
         if (isset($this->raw['upgrade']) && !is_bool($this->raw['upgrade'])) {
@@ -328,9 +327,19 @@ final class CliOptions
         }
         $bridge = new ResolverBridge();
         $count = static fn (string $key): ?int => is_int($value[$key] ?? null) ? $value[$key] : null;
+        $answer = static function (IncludeRequest $request) use ($bridge, $resolver): IncludeResponse {
+            $fields = [];
+            foreach ((array)$resolver($bridge->requestArray($request)) as $key => $field) {
+                if (is_string($field)) {
+                    $fields[(string)$key] = $field;
+                }
+            }
+
+            return $bridge->response($fields);
+        };
 
         return new Includes(
-            static fn (IncludeRequest $request): IncludeResponse => $bridge->response($resolver($bridge->requestArray($request))),
+            $answer,
             is_string($value['file'] ?? null) ? $value['file'] : null,
             $count('depth'),
             $count('bytes'),
