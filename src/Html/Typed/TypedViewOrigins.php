@@ -88,6 +88,16 @@ final class TypedViewOrigins
         }
     }
 
+    /**
+     * A node written in place of `$from` keeps its origin.
+     */
+    public function carry(Node $from, Node $to): void
+    {
+        if (isset($this->origins[$from])) {
+            $this->origins[$to] = $this->origins[$from];
+        }
+    }
+
     public function originOf(Node $node): ?TypedViewOrigin
     {
         return $this->origins[$node] ?? null;

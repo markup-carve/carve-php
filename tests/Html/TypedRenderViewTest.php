@@ -148,7 +148,10 @@ final class TypedRenderViewTest extends TestCase
         $options = Opts::of(['symbols' => ['foo' => 'bar', 'bar' => 'bar']]);
         $doc = Carve::parse($source);
 
-        self::assertNull((new ReadonlyRenderView())->of($doc, $options, null));
+        self::assertSame(
+            TreeEncoder::renderViewJson(Engine::renderView(TypedSources::input($doc), $options ?? []), $source),
+            (new ReadonlyRenderView())->of($doc, $options, null),
+        );
         self::assertSame(Engine::render(TypedSources::input($doc), $options ?? []), Carve::render($doc, $options));
         self::assertSame(Engine::render($source, $options ?? []), Carve::render($source, $options));
         self::assertSame(
@@ -158,11 +161,13 @@ final class TypedRenderViewTest extends TestCase
         self::assertNotNull((new ReadonlyRenderView())->ofSource($source, $options, null));
     }
 
-    public function testAUseInAHeadingTakesTheEnginePath(): void
+    public function testAUseInAHeadingIsResolvedAgainFromItsSpelling(): void
     {
-        $doc = Carve::parse("# H {{ \$missing }}\n");
+        $source = "# H {{ \$missing }}\n";
+        $doc = Carve::parse($source);
 
-        self::assertNull((new ReadonlyRenderView())->of($doc, null, null));
+        $json = (new ReadonlyRenderView())->of($doc, null, null);
+        self::assertSame(TreeEncoder::renderViewJson(Engine::renderView(TypedSources::input($doc), []), $source), $json);
         self::assertStringContainsString('"generatedId":"H-missing"', Carve::renderView($doc)->json());
     }
 

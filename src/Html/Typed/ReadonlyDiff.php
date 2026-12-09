@@ -14,7 +14,7 @@ use MarkupCarve\Carve\Html\Typed\Diff\TypedDiffRenderer;
 use MarkupCarve\Carve\Options;
 
 /**
- * C2-H-219: `renderDiff` of two trees that are their own render views, read from their readonly nodes.
+ * C2-H-219: `renderDiff` of two trees, read from the readonly nodes of their render views.
  *
  * @internal
  */
@@ -30,7 +30,12 @@ final class ReadonlyDiff
             : (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render']);
         $views = new ReadonlyRenderView();
         $next = new TypedHtmlRenderer($opts);
-        if (!$next->supports() || !$views->isOwnView($before, $opts) || !$views->isOwnView($after, $opts)) {
+        if (!$next->supports()) {
+            return null;
+        }
+        $before = $views->diffView($before, $opts);
+        $after = $before === null ? null : $views->diffView($after, $opts);
+        if ($before === null || $after === null) {
             return null;
         }
         $markup = new DiffMarkup();
