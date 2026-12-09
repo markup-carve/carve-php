@@ -208,6 +208,26 @@ trait TypedChildren
     }
 
     /**
+     * `Walk::kids()` of an extension node where no extension is registered, so none is claimed: the fallback, the label
+     * of a leaf, and the content and slots of a core inline extension.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode Any other kind.
+     *
+     * @return array{0: \MarkupCarve\Carve\Ast\Value\Attributes|null, 1: array<object>}
+     */
+    private function unclaimedChildren(object $node, UnsupportedNode $refused): array
+    {
+        if (($node instanceof BlockExtension || $node instanceof InlineExtension) && $node->fallback !== null) {
+            return [$node->attrs, $node->fallback];
+        }
+        if ($node instanceof LeafExtension || $node instanceof InlineExtension) {
+            return $this->extensionChildren($node);
+        }
+
+        throw $refused;
+    }
+
+    /**
      * `Walk::kids()` of an extension node: the view of one with a fallback, the label of a leaf, and the content and
      * slots of a core inline extension.
      *
