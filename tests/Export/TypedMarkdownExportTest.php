@@ -50,7 +50,7 @@ final class TypedMarkdownExportTest extends TestCase
             } catch (Throwable) {
                 continue;
             }
-            $markdown = (new TypedMarkdownExport(EngineOptions::from([])))->export($doc);
+            $markdown = (new TypedMarkdownExport(EngineOptions::from([])))->export($doc, TypedSources::origin($doc));
             if ($markdown === null) {
                 continue;
             }
@@ -303,25 +303,25 @@ final class TypedMarkdownExportTest extends TestCase
     }
 
     /**
-     * An option the readonly export does not read keeps the engine path.
+     * An option the export does not read is refused, as the engine refuses it.
      */
-    public function testAnOptionTheReadonlyExportDoesNotReadTakesTheEnginePath(): void
+    public function testAnOptionTheExportDoesNotReadIsRefused(): void
     {
         $doc = Carve::parse("Just text.\n");
 
         self::assertNotNull((new TypedExports())->markdown($doc, null));
-        self::assertNull((new TypedExports())->markdown($doc, new Options(maxNodes: 10)));
+        $this->expectExceptionMessage('option maxNodes: unknown option');
+        (new TypedExports())->markdown($doc, new Options(maxNodes: 10));
     }
 
     /**
-     * A heading that takes a snippet copy gets a new id on the engine path, and every reference to the headings is
-     * resolved again; the readonly export leaves that document to it.
+     * A heading that takes a snippet copy gets a new id, and every reference to the headings is resolved again.
      */
-    public function testAHeadingWithASnippetUseTakesTheEnginePath(): void
+    public function testAHeadingWithASnippetUseIsResolvedAgain(): void
     {
         $doc = Carve::parse("{\$a}: Hello\n\n{\$b}: [Hello][]\n\n# {{ \$a }}\n\n{{ \$b }}\n");
 
-        self::assertNull((new TypedExports())->markdown($doc, null));
+        self::assertSame("# Hello\n\n[Hello](#hello)\n", (new TypedExports())->markdown($doc, null)?->output);
         self::assertSame("# Hello\n\n[Hello](#hello)\n", Carve::writeTo('markdown', $doc));
     }
 }

@@ -6,9 +6,7 @@ namespace MarkupCarve\Carve\Export\Typed;
 
 use Closure;
 use MarkupCarve\Carve\Ast\BlockContent;
-use MarkupCarve\Carve\Ast\Enum\BulletChar;
 use MarkupCarve\Carve\Ast\Enum\ListSpacing;
-use MarkupCarve\Carve\Ast\Enum\OrderedDelimiter;
 use MarkupCarve\Carve\Ast\Enum\OrderedStyle;
 use MarkupCarve\Carve\Ast\Enum\TaskMark;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
@@ -57,7 +55,6 @@ use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
-use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Export\BlockRun;
@@ -68,6 +65,7 @@ use MarkupCarve\Carve\Export\Markdown;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
+use MarkupCarve\Carve\Json\ParseOrigin;
 use MarkupCarve\Carve\Options;
 
 /**
@@ -101,69 +99,74 @@ final class TypedMarkdownExport
      */
     private Document $doc;
 
+    private TypedMarkdownListMarks $marks;
+
     public function __construct(private Options $o)
     {
+        $this->marks = new TypedMarkdownListMarks();
     }
 
     /**
-     * The export and its losses, or null for the engine path.
+     * The export and its losses, or null for the engine path. Without the parse `$doc` came from, the export resolves
+     * the tree again.
      */
-    public function export(Document $doc): ?ExportResult
+    public function export(Document $doc, ?ParseOrigin $origin): ?ExportResult
     {
-        $output = $this->write($doc);
+        try {
+            $view = $origin === null ? new TypedResolvedView($doc, $this->o) : null;
+            $output = $view === null ? $this->write($doc, $origin) : $this->write($view->document, null, $view->standIns);
+        } catch (UnsupportedNode) {
+            return null;
+        }
 
         return $output === null ? null : $this->run->losses->finish($this->doc, $output, $this->o, $doc);
     }
 
-    private function write(Document $doc, bool $expanded = false): ?string
+    /**
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Json\ParseOrigin|null $origin
+     * @param \MarkupCarve\Carve\Export\Typed\TypedStandIns|null $standIns Set where `$doc` has its uses expanded.
+     */
+    private function write(Document $doc, ?ParseOrigin $origin, ?TypedStandIns $standIns = null): ?string
     {
-        $this->doc = $doc;
-        $this->run = new TypedMarkdownRun();
-        $this->leaves = new TypedMarkdownLeaves($this->o, $this->run, $doc);
-        $this->exporters = new TypedExporters($this->o, 'markdown');
-        $this->inline = new TypedMarkdownInlines($this->run, $this->leaves, $this->exporters);
-        $this->carriers = new TypedMarkdownCarriers($this->o->roundtrip);
-        $this->flattened = new TypedMarkdownFlattened($this, $this->inline, $this->run, $this->carriers);
-        $this->listTables = new TypedMarkdownListTable($this->run->losses);
-        $this->tables = new TypedMarkdownTables($this, $this->inline, $this->flattened, $this->run, $this->listTables);
-        try {
-            $scan = new TypedMarkdownScan($this->run, $this->leaves);
-            $scan->stopAtSnippetUse = !$expanded;
-            $scan->document($doc, $this->o->headingShift);
-            if (!$expanded && $scan->snippetUses) {
-                // C2-N-091: the export reads the tree its snippet uses expanded in.
-                $refs = new TypedMarkdownCopyRefs($doc, $this->o);
-                $snippets = new TypedMarkdownSnippets($doc, $refs);
-                $refs->targets = new TypedMarkdownTargets($snippets, $doc);
+        $expanded = $standIns !== null;
+        $this->start($doc, $standIns);
+        $scan = new TypedMarkdownScan($this->run, $this->leaves);
+        $scan->stopAtSnippetUse = !$expanded;
+        $scan->document($doc, $this->o->headingShift);
+        if (!$expanded && $scan->snippetUses) {
+            // C2-N-091: the export reads the tree its snippet uses expanded in.
+            $refs = new TypedMarkdownCopyRefs($doc, $this->o);
+            $snippets = new TypedMarkdownSnippets($doc, $refs);
+            $refs->targets = new TypedMarkdownTargets($snippets, $doc);
+            $view = $snippets->expand($doc);
+            if ($snippets->headingCopies) {
+                // The headings take new ids, and every reference to them resolves again (ExportHeadingIds).
+                $resolved = new TypedResolvedView($doc, $this->o, $origin?->headingIds);
 
-                $expanded = $snippets->expand($doc);
-                if ($snippets->headingCopies) {
-                    throw new UnsupportedNode();
-                }
+                return $this->write($resolved->document, null, $resolved->standIns);
+            }
 
-                return $this->write($expanded, true);
-            }
-            if ($expanded || $this->run->nodes->extensions) {
-                $refs = new TypedMarkdownCopyRefs($doc, $this->o);
-                $this->leaves->targets = new TypedMarkdownTargets(new TypedMarkdownSnippets($doc, $refs), $doc);
-            }
-            $this->profile($doc);
-            if ($scan->aboveSix !== null) {
-                $this->run->losses->record(
-                    $scan->aboveSix,
-                    HeadingShift::CODE,
-                    Message::fill(HeadingShift::CODE, ['shift' => $this->o->headingShift]),
-                );
-            }
-            $slugs = new TypedMarkdownSlugs($this->leaves, $this->run->nodes);
-            $slugs->collect($doc->children);
-            if ($scan->headingInNote) {
-                $slugs->notes($doc);
-            }
-            $written = $this->blocks($doc->children) . $this->footnoteSection($doc, $scan);
-        } catch (UnsupportedNode) {
-            return null;
+            return $this->write($view, $origin, $snippets->standIns());
         }
+        if ($expanded || $this->run->nodes->extensions) {
+            $refs = new TypedMarkdownCopyRefs($doc, $this->o);
+            $this->leaves->targets = new TypedMarkdownTargets(new TypedMarkdownSnippets($doc, $refs), $doc);
+        }
+        $this->profile($doc);
+        if ($scan->aboveSix !== null) {
+            $this->run->losses->record(
+                $scan->aboveSix,
+                HeadingShift::CODE,
+                Message::fill(HeadingShift::CODE, ['shift' => $this->o->headingShift]),
+            );
+        }
+        $slugs = new TypedMarkdownSlugs($this->leaves, $this->run->nodes);
+        $slugs->collect($doc->children);
+        if ($scan->headingInNote) {
+            $slugs->notes($doc);
+        }
+        $written = $this->blocks($doc->children) . $this->footnoteSection($doc, $scan);
         $body = rtrim((string)preg_replace('/^\n+/', '', $written));
         $head = $this->frontmatter($doc);
         if ($body === '') {
@@ -171,6 +174,22 @@ final class TypedMarkdownExport
         }
 
         return Exporter::stripBidi($head . $body . "\n");
+    }
+
+    private function start(Document $doc, ?TypedStandIns $standIns): void
+    {
+        $this->doc = $doc;
+        $this->run = new TypedMarkdownRun();
+        if ($standIns !== null) {
+            $this->run->losses->standIns($standIns);
+        }
+        $this->leaves = new TypedMarkdownLeaves($this->o, $this->run, $doc);
+        $this->exporters = new TypedExporters($this->o, 'markdown');
+        $this->inline = new TypedMarkdownInlines($this->run, $this->leaves, $this->exporters);
+        $this->carriers = new TypedMarkdownCarriers($this->o->roundtrip);
+        $this->flattened = new TypedMarkdownFlattened($this, $this->inline, $this->run, $this->carriers);
+        $this->listTables = new TypedMarkdownListTable($this->run->losses);
+        $this->tables = new TypedMarkdownTables($this, $this->inline, $this->flattened, $this->run, $this->listTables);
     }
 
     /**
@@ -246,8 +265,8 @@ final class TypedMarkdownExport
             return;
         }
         if ($node instanceof ListNode) {
-            $mark = $this->listMark($node);
-            $used = $run->previous === $mark ? $this->alternateMark($mark) : $mark;
+            $mark = $this->marks->of($node);
+            $used = $run->previous === $mark ? $this->marks->alternate($mark) : $mark;
             $this->attributesLoss($node, $node->attrs);
             $run->out .= $this->list($node, $used);
             $run->previous = $used;
@@ -460,7 +479,7 @@ final class TypedMarkdownExport
             $node instanceof CodeBlock => $this->codeBlock($node),
             $node instanceof BlockQuote => $this->quote($node),
             $node instanceof ListNode
-                => $this->attributed($node, $node->attrs, fn (): string => $this->list($node, $this->listMark($node))),
+                => $this->attributed($node, $node->attrs, fn (): string => $this->list($node, $this->marks->of($node))),
             $node instanceof ThematicBreak => $this->attributed($node, $node->attrs, static fn (): string => "---\n\n"),
             $node instanceof Table => $this->attributed($node, $node->attrs, fn (): string => $this->tables->table($node)),
             default => $this->rareBlock($node),
@@ -649,26 +668,6 @@ final class TypedMarkdownExport
         $this->run->losses->copied($copy, $node);
 
         return $copy;
-    }
-
-    private function listMark(ListNode $node): string
-    {
-        $marker = $node->marker;
-        if ($marker instanceof ListNodeMarkerOrdered) {
-            return $marker->delimiter === OrderedDelimiter::Parenthesis ? ')' : '.';
-        }
-
-        return $marker instanceof ListNodeMarkerBullet && $marker->char === BulletChar::Asterisk ? '*' : '-';
-    }
-
-    private function alternateMark(string $mark): string
-    {
-        return match ($mark) {
-            '.' => ')',
-            ')' => '.',
-            '-' => '*',
-            default => '-',
-        };
     }
 
     /**

@@ -101,20 +101,27 @@ final class TypedTextExport
 
     /**
      * The text of `$doc`; the losses of the run are in losses(), the abbreviation pairs it wrote in expanded().
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Export\Typed\TypedStandIns|null $standIns Set for a
+     *   tree whose snippet uses are expanded: the authored node each placed node stands for.
      */
-    public function export(Document $doc): string
+    public function export(Document $doc, ?TypedStandIns $standIns = null): string
     {
         $nodes = new TypedMarkdownNodes();
         $scan = $this->scan($doc, $nodes);
-        if ($scan->snippetUses) {
+        $losses = new TypedExportLosses();
+        if ($standIns !== null) {
+            $losses->standIns($standIns);
+        } elseif ($scan->snippetUses) {
             // C2-N-091: the export reads the tree its snippet uses expanded in.
             $refs = new TypedMarkdownCopyRefs($doc, $this->o);
             $snippets = new TypedMarkdownSnippets($doc, $refs);
             $refs->targets = new TypedMarkdownTargets($snippets, $doc);
             $doc = $snippets->expand($doc);
+            $losses->standIns($snippets->standIns());
             $scan = $this->scan($doc, $nodes);
         }
-        $losses = new TypedExportLosses();
         $this->exporters = new TypedExporters($this->o, $this->target->value);
         $this->inline = new TypedTextInlines($this->o, $this->target, $doc, $scan->footnotes, $losses, $nodes, $this->exporters);
         $this->inline->abbreviationDefs = $scan->abbreviationDefs;

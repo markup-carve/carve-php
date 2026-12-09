@@ -127,13 +127,13 @@ final class TypedTextExportTest extends TestCase
     }
 
     /**
-     * A tree of `decodeTree()` has no parse, and the engine path resolves it again.
+     * A tree of `decodeTree()` has no parse, and the readonly export resolves it again.
      */
-    public function testATreeWithoutAParseTakesTheEnginePath(): void
+    public function testATreeWithoutAParseIsResolvedAgain(): void
     {
         $doc = Carve::decodeTree(Carve::encodeTree(Carve::parse("Some text.\n")));
 
-        self::assertNull((new TypedExports())->text($doc, null, TypedTextTarget::Plain));
+        self::assertSame("Some text.\n", (new TypedExports())->text($doc, null, TypedTextTarget::Plain)?->output);
         self::assertSame("Some text.\n", (new PlainTextExporter())->write($doc));
     }
 
