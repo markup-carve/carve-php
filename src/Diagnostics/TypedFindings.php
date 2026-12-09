@@ -200,20 +200,8 @@ final class TypedFindings
      */
     public function duplicateAuthoredIds(Document $root): void
     {
-        $ids = $this->inTree($this->authoredIds(), $root);
-        if (!$this->repeatsAnId($ids)) {
-            return;
-        }
-        $targets = [];
-        foreach ($ids as $entry) {
-            if ($entry->frame->handle instanceof Node) {
-                $targets[] = $entry->frame->handle;
-            }
-        }
-        $paths = $this->nodePaths()->resolve($root, $targets);
-        usort($ids, $this->adopted === [] && $this->idSpans === [] ? $this->bySource($paths) : $this->byTree($paths));
         $seen = [];
-        foreach ($ids as $entry) {
+        foreach ($this->orderedIds($root) as $entry) {
             if (isset($seen[$entry->id])) {
                 $code = DiagnosticCode::DuplicateId;
                 $this->notes[] = new TypedFindingNote(
@@ -226,6 +214,57 @@ final class TypedFindings
             }
             $seen[$entry->id] = true;
         }
+    }
+
+    /**
+     * The authored ids of the tree in document order, or none when no id repeats.
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\TypedAuthoredId>
+     */
+    private function orderedIds(Document $root): array
+    {
+        $ids = $this->inTree($this->authoredIds(), $root);
+        if (!$this->repeatsAnId($ids)) {
+            return [];
+        }
+        $targets = [];
+        foreach ($ids as $entry) {
+            if ($entry->frame->handle instanceof Node) {
+                $targets[] = $entry->frame->handle;
+            }
+        }
+        $paths = $this->nodePaths()->resolve($root, $targets);
+        usort($ids, $this->adopted === [] && $this->idSpans === [] ? $this->bySource($paths) : $this->byTree($paths));
+
+        return $ids;
+    }
+
+    /**
+     * The nodes still reported as a duplicate id once a claim pass hid some: each id's first node resolution visits
+     * holds it (C2-A-039, C2-X-032).
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $root The tree before the claims.
+     * @param \MarkupCarve\Carve\Diagnostics\ClaimedPaths $claimed
+     *
+     * @return \WeakMap<\MarkupCarve\Carve\Ast\Node, true>
+     */
+    private function visibleDuplicates(Document $root, ClaimedPaths $claimed): WeakMap
+    {
+        /** @var \WeakMap<\MarkupCarve\Carve\Ast\Node, true> $out */
+        $out = new WeakMap();
+        $seen = [];
+        foreach ($this->orderedIds($root) as $entry) {
+            $node = $entry->frame->handle;
+            if (!$node instanceof Node || !$claimed->visible($node)) {
+                continue;
+            }
+            if (isset($seen[$entry->id])) {
+                $out[$node] = true;
+            }
+            $seen[$entry->id] = true;
+        }
+
+        return $out;
     }
 
     /**
@@ -497,11 +536,16 @@ final class TypedFindings
     }
 
     /**
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $root
+     * @param \MarkupCarve\Carve\Extension\ClaimMoves|null $moves Where the claim pass put the nodes, once it changed
+     *   the tree.
+     * @param array<string, mixed> $rendered The extensions with a renderer (`Options::$rendered`).
+     *
      * @throws \LogicException
      *
      * @return list<\MarkupCarve\Carve\Diagnostics\TypedDiagnostic>
      */
-    public function finish(Document $root, ?ClaimMoves $moves = null): array
+    public function finish(Document $root, ?ClaimMoves $moves = null, array $rendered = []): array
     {
         if ($this->notes === []) {
             return [];
@@ -513,32 +557,67 @@ final class TypedFindings
             }
         }
         $paths = $this->nodePaths()->resolve($root, $targets);
-        $moved = $moves === null ? null : new ClaimedPaths($root, $moves, $paths);
+        $moved = $moves === null ? null : new ClaimedPaths($root, $moves, $paths, $rendered);
         $out = [];
-        foreach ($this->notes as $note) {
+        foreach ($moved === null ? $this->notes : $this->claimedNotes($root, $moved) as $note) {
             $node = $note->frame->handle;
             if (!$node instanceof Node || !isset($paths[$node])) {
                 throw new LogicException('Typed finding target is absent from the closed tree');
             }
-            $catalog = Tables::DIAGNOSTICS[$note->code->value] ?? null;
-            if ($catalog === null) {
-                throw new LogicException('Typed finding code is absent from the diagnostic catalog');
-            }
-            [$severity, $channel] = $catalog;
-            $origin = $note->origin ?? $this->origin;
-            $out[] = new TypedDiagnostic(
-                $note->code,
-                Severity::from($severity),
-                Channel::from($channel),
-                $note->message ?? ParseMessages::ofFrame($note->code->value, $origin->source, $note->frame, $node->type(), $note->from),
-                $moved === null ? $paths[$node] : $moved->of($node, $note->code),
-                $note->range ?? $this->range($note, $origin),
-                $origin->file,
-                includedBy: $origin->file === null ? null : $origin->includedBy,
-            );
+            $out[] = $this->diagnostic($note, $node, $moved === null ? $paths[$node] : $moved->of($node, $note->code));
         }
 
         return $out;
+    }
+
+    /**
+     * The notes once a claim pass changed the tree: a duplicate id stays only where resolution still sees an earlier
+     * node with that id.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $root
+     * @param \MarkupCarve\Carve\Diagnostics\ClaimedPaths $moved
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\TypedFindingNote>
+     */
+    private function claimedNotes(Document $root, ClaimedPaths $moved): array
+    {
+        $duplicates = null;
+        $out = [];
+        foreach ($this->notes as $note) {
+            if ($note->code === DiagnosticCode::DuplicateId && $note->frame->handle instanceof Node) {
+                $duplicates ??= $this->visibleDuplicates($root, $moved);
+                if (!isset($duplicates[$note->frame->handle])) {
+                    continue;
+                }
+            }
+            $out[] = $note;
+        }
+
+        return $out;
+    }
+
+    /**
+     * @throws \LogicException
+     */
+    private function diagnostic(TypedFindingNote $note, Node $node, ?string $path): TypedDiagnostic
+    {
+        $catalog = Tables::DIAGNOSTICS[$note->code->value] ?? null;
+        if ($catalog === null) {
+            throw new LogicException('Typed finding code is absent from the diagnostic catalog');
+        }
+        [$severity, $channel] = $catalog;
+        $origin = $note->origin ?? $this->origin;
+
+        return new TypedDiagnostic(
+            $note->code,
+            Severity::from($severity),
+            Channel::from($channel),
+            $note->message ?? ParseMessages::ofFrame($note->code->value, $origin->source, $note->frame, $node->type(), $note->from),
+            $path,
+            $note->range ?? $this->range($note, $origin),
+            $origin->file,
+            includedBy: $origin->file === null ? null : $origin->includedBy,
+        );
     }
 
     private function range(TypedFindingNote $note, TypedFindingOrigin $origin): ?ByteRange

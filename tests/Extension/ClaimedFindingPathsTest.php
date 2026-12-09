@@ -4,13 +4,21 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\Div;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClaimForm;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
-use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -21,34 +29,35 @@ use PHPUnit\Framework\TestCase;
 final class ClaimedFindingPathsTest extends TestCase
 {
     /**
-     * @return array<string, array{0: string, 1: string, 2: list<array{0: string, 1: string|null, 2: int, 3: int}>}>
+     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Extension\Name, 2: list<array{0: string, 1: ?string, 2: int,
+     *   3: int}>}>
      */
     public static function findings(): array
     {
         return [
             'a duplicate id on a claimed captioned fence' => [
                 "{#a}\nPara\n\n{#a}\n``` math\ny\n```\n^ cap\n",
-                'carve.mathBlock',
+                Name::MathBlock,
                 [['duplicate-id', '/children/1', 12, 14]],
             ],
             'a duplicate id inside a claimed div' => [
                 "::: details\n{#a}\nPara\n\n{#a}\nPara\n:::\n",
-                'carve.details',
+                Name::Details,
                 [['duplicate-id', '/children/0/slots/body/1', 24, 26]],
             ],
             'a duplicate id in a tab of a claimed group' => [
                 "{#a}\nPara\n\n::: tabs\n::: tab \"One\"\n{#a}\nfirst\n:::\n:::\n",
-                'carve.tabs',
+                Name::Tabs,
                 [['duplicate-id', '/children/1/slots/tabs/0/slots/body/0', 35, 37]],
             ],
             'an unclosed claimed div' => [
                 "::: spoiler\n{#a}\nsecret\n\n{#a}\nx\n",
-                'carve.spoiler',
+                Name::Spoiler,
                 [['unclosed-container-fence', null, 0, 31], ['duplicate-id', '/children/0/slots/body/1', 26, 28]],
             ],
             'a claimed div in a claimed div' => [
                 "{#a}\nx\n\n::: details\n::: details \"T\"\n{#a}\nin\n:::\n:::\n",
-                'carve.details',
+                Name::Details,
                 [['duplicate-id', '/children/1/slots/body/0/slots/body/0', 37, 39]],
             ],
         ];
@@ -56,13 +65,14 @@ final class ClaimedFindingPathsTest extends TestCase
 
     /**
      * @param string $source
-     * @param string $name
+     * @param \MarkupCarve\Carve\Extension\Name $name
      * @param list<array{0: string, 1: string|null, 2: int, 3: int}> $expected
      */
     #[DataProvider('findings')]
-    public function testTheTypedParseNamesTheClaimedNode(string $source, string $name, array $expected): void
+    public function testTheTypedParseNamesTheClaimedNode(string $source, Name $name, array $expected): void
     {
-        $options = new Options(extensions: Opts::standard($name));
+        // The bundles register renderers, so resolution visits the slots (C2-X-032).
+        $options = new Options(extensions: [$name]);
         $parse = new TypedParse(
             (new OptionsConverter($options))->toInternalFor(['parse', 'resolve']),
             claimPositions: true,
@@ -72,6 +82,68 @@ final class ClaimedFindingPathsTest extends TestCase
         self::assertSame($expected, self::entries($parse->parse($source, true)->diagnostics));
         self::assertSame($expected, self::entries(Carve::parseWithDiagnostics($source, $options)->diagnostics));
         self::assertSame($expected, self::entries(Carve::parseWithDiagnostics($source, $options, false)->diagnostics));
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string, 2: list<array{0: string, 1: string|null}>}>
+     */
+    public static function hostTransforms(): array
+    {
+        return [
+            // A transform without a renderer is resolved in its fallback (C2-X-032), where the engine finds the id.
+            'the content in the fallback' => [
+                'fallback',
+                "{#a}\nx\n\n::: box\n{#a}\ny\n:::\n",
+                [['duplicate-id', '/children/1/fallback/0']],
+            ],
+            'the content in both' => ['both', "{#a}\nx\n\n::: box\n{#a}\ny\n:::\n", [['duplicate-id', '/children/1/fallback/0']]],
+            'the content in an unresolved slot' => ['slots', "{#a}\nx\n\n::: box\n{#a}\ny\n:::\n", []],
+            'the first id in an unresolved slot' => ['slots', "::: box\n{#a}\ny\n:::\n\n{#a}\nz\n", []],
+            'a parse finding below the claimed node' => [
+                'both',
+                "::: box\n``` js\nopen\n",
+                [['unclosed-code-fence', null], ['unclosed-container-fence', null]],
+            ],
+        ];
+    }
+
+    /**
+     * @param string $mode
+     * @param string $source
+     * @param list<array{0: string, 1: string|null}> $expected
+     */
+    #[DataProvider('hostTransforms')]
+    public function testAHostTransformsFindingsFollowItsResolvedView(string $mode, string $source, array $expected): void
+    {
+        $definition = new ExtensionDefinition(
+            'test.box',
+            '1',
+            matcher: new Matcher(ClaimForm::Div, 'box'),
+            transform: static function (Claim $claim) use ($mode): BlockExtension {
+                $div = $claim->typedNode();
+                self::assertInstanceOf(Div::class, $div);
+                $body = [];
+                foreach ($div->children as $child) {
+                    if ($child instanceof Node) {
+                        $body[] = $child;
+                    }
+                }
+                $slots = new NodeSlots(['body' => $body]);
+
+                return match ($mode) {
+                    'fallback' => new BlockExtension([], 'test.box', $div->children, '1'),
+                    'both' => new BlockExtension([], 'test.box', $div->children, '1', slots: $slots),
+                    default => new BlockExtension([], 'test.box', [], '1', slots: $slots),
+                };
+            },
+            slots: ['body'],
+        );
+        $entries = array_map(
+            static fn (array $entry): array => [$entry[0], $entry[1]],
+            self::entries(Carve::parseWithDiagnostics($source, new Options(extensions: [$definition]))->diagnostics),
+        );
+
+        self::assertSame($expected, $entries);
     }
 
     /**

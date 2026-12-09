@@ -157,7 +157,7 @@ final readonly class TypedParse
             $claimed = $claims === null ? null : $this->claimed($doc, $claims);
             $entries = array_map(
                 static fn (TypedDiagnostic $entry): Diagnostic => $entry->toPublic(),
-                $sink->findings->finish($doc, $claimed === null || $claimed === $doc ? null : $claims->moves),
+                $sink->findings->finish($doc, $claimed === null || $claimed === $doc ? null : $claims->moves, $this->options->rendered),
             );
             $doc = $claimed ?? $doc;
             if ($claimScope !== null && $this->slotCopies === SlotCopies::Unresolved) {

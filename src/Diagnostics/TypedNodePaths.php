@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Diagnostics;
 
+use Closure;
 use MarkupCarve\Carve\Ast\BlockNode;
 use MarkupCarve\Carve\Ast\InlineNode;
 use MarkupCarve\Carve\Ast\Node;
@@ -77,9 +78,10 @@ final class TypedNodePaths
     private WeakMap $known;
 
     /**
-     * @param bool $skipFallbacks Leaves out extension fallbacks, which hold copies on the engine tree.
+     * @param (\Closure(\MarkupCarve\Carve\Ast\Node, string): bool)|null $skips Whether the walk leaves out a slot of a
+     *   node, by the slot's first path segment.
      */
-    public function __construct(private readonly bool $skipFallbacks = false)
+    public function __construct(private readonly ?Closure $skips = null)
     {
     }
 
@@ -282,7 +284,7 @@ final class TypedNodePaths
     {
         $kind = $node->type()->value;
         foreach (self::$slotParts[$kind] ??= $this->split(NodeSlotOrder::BY_KIND[$kind]) as [$first, $segment, $below]) {
-            if ($this->skipFallbacks && $first === 'fallback') {
+            if ($this->skips !== null && ($this->skips)($node, $first)) {
                 continue;
             }
             if ($first === '*') {
