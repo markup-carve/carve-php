@@ -53,7 +53,7 @@ final class NotePasses
         private readonly int $depth,
         private readonly int $mode,
         array $candidates,
-        private readonly bool $unclosedText,
+        private bool $unclosedText,
     ) {
         $this->candidates = $candidates;
     }
@@ -64,6 +64,13 @@ final class NotePasses
             $probe = (new Scanner($this->content, $this->ctx, $this->depth, $this->mode))
                 ->withCandidates($this->candidates, $this->textNotes);
             $probe->scan();
+            // Past the cap a swallowed note may read otherwise on its own (C2-I-118): leave it to the plan.
+            if ($this->unclosedText && $probe->capHit) {
+                if ($pass > 0) {
+                    break;
+                }
+                $this->unclosedText = false;
+            }
             if (!$this->narrow($probe->noteStates, $probe->swallowedOpen)) {
                 $this->settled = true;
 
@@ -72,6 +79,16 @@ final class NotePasses
         }
 
         return $this;
+    }
+
+    /**
+     * The notes the plan scan opens: none once the passes read past the cap.
+     *
+     * @return array<int, int>
+     */
+    public function closingNotes(): array
+    {
+        return $this->settled && $this->unclosedText ? $this->candidates : [];
     }
 
     /**
