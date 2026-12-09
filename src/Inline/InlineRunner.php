@@ -23,13 +23,6 @@ final class InlineRunner
     private const MAX_IMAGE_PASSES = 8;
 
     /**
-     * C2-I-089: a note that closes only while another caret pair opens takes bounded narrowing passes.
-     *
-     * @var int
-     */
-    private const MAX_NOTE_PASSES = 8;
-
-    /**
      * @param \MarkupCarve\Carve\Node $doc
      * @param string $s
      * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
@@ -374,16 +367,14 @@ final class InlineRunner
             }
             $open = (new Scanner($content, $ctx, $depth, $mode))->withCaretsOpen();
             $open->scan();
-            $candidates = $open->noteStates;
-            $textNotes = [];
-            for ($pass = 0; $pass < self::MAX_NOTE_PASSES; $pass++) {
-                $probe = (new Scanner($content, $ctx, $depth, $mode))->withCandidates($candidates, $textNotes);
-                $probe->scan();
-                if (!self::narrowNotes($candidates, $textNotes, $probe->noteStates)) {
-                    break;
-                }
+            $passes = (new NotePasses($content, $ctx, $depth, $mode, $open->noteStates, true))->run();
+            $closing = $passes->candidates;
+            if (!$passes->settled) {
+                // Past the cap the passes may not settle a long run of unclosed notes: read by the closes alone.
+                $passes = (new NotePasses($content, $ctx, $depth, $mode, $open->noteStates, false))->run();
+                $closing = [];
             }
-            $plan = [$notes->caretCloses, $open->caretCloses, $notes->caretRefCloses, $textNotes];
+            $plan = [$notes->caretCloses, $open->caretCloses, $notes->caretRefCloses, $passes->closedTextNotes(), $closing];
             $scanner = (new Scanner($content, $ctx, $depth, $mode))->withNotePlan(...$plan);
             $tokens = $scanner->scan();
         }
@@ -405,38 +396,6 @@ final class InlineRunner
         }
 
         return [$scanner, $tokens];
-    }
-
-    /**
-     * @param array<int, int> $candidates
-     * @param array<int, int> $textNotes
-     * @param array<int, int> $observed
-     */
-    private static function narrowNotes(array &$candidates, array &$textNotes, array $observed): bool
-    {
-        $changed = false;
-        foreach ($candidates as $start => $end) {
-            if (!isset($observed[$start])) {
-                continue;
-            }
-            if ($observed[$start] >= 0) {
-                if ($end < 0) {
-                    $candidates[$start] = $observed[$start];
-                }
-            } elseif ($end >= 0) {
-                unset($candidates[$start]);
-                $textNotes[$start] = $end;
-                $changed = true;
-            }
-        }
-        foreach ($observed as $start => $end) {
-            if ($end >= 0 && !isset($candidates[$start])) {
-                $candidates[$start] = $end;
-                $changed = true;
-            }
-        }
-
-        return $changed;
     }
 
     /**
