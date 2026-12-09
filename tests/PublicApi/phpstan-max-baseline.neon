@@ -1489,12 +1489,6 @@ parameters:
 			path: ../../src/Snippet/Expander.php
 
 		-
-			message: '#^Property MarkupCarve\\Carve\\Node\:\:\$f \(array\<string, mixed\>\) does not accept array\<mixed\>\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: ../../src/Writer/Blocks.php
-
-		-
 			message: '#^Argument of an invalid type mixed supplied for foreach, only iterables are supported\.$#'
 			identifier: foreach.nonIterable
 			count: 1

@@ -416,12 +416,20 @@ trait TreeOperations
         if ($resolved !== null) {
             TypedSources::rememberResolvedHeadingIds($typed, $resolved);
         }
-        $cli = $options === [] ? null : new CliOptions($options, null);
+        $registry = null;
+        if ($target === 'ansi' && array_key_exists('useColors', $options)) {
+            if (!is_bool($options['useColors'])) {
+                throw new CarveOptionError('useColors', 'not a boolean');
+            }
+            $registry = new WriterRegistry([new AnsiExporter($options['useColors'])]);
+            unset($options['useColors']);
+        }
+        $cli = $options === [] ? null : new CliOptions(self::normalize($options), null);
         if ($target === 'html') {
             return Carve::render($typed, $cli?->options, $cli?->host);
         }
 
-        return Carve::writeTo($target, $typed, $cli?->options);
+        return Carve::writeTo($target, $typed, $cli?->options, $registry);
     }
 
     /**

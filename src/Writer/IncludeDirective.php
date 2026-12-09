@@ -18,7 +18,7 @@ final class IncludeDirective
     /**
      * The path, the section, the options in their table order, then the invalid options.
      *
-     * @param array<string, mixed> $fields
+     * @param array<mixed> $fields
      * @param array<string, string>|null $spelling C2-L-055: an option's source spelling, kept where it decodes to the value.
      */
     public function text(array $fields, ?array $spelling = null): string
