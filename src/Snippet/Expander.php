@@ -22,14 +22,16 @@ use MarkupCarve\Carve\Resolve\Walk;
 final class Expander
 {
     /**
+     * C2-N-093: `snippet_depth` and `snippet_nodes` of data/limits.json.
+     *
      * @var int
      */
-    public const DEPTH = Limits::DEPTH;
+    public const DEPTH = 16;
 
     /**
      * @var int
      */
-    public const NODES = Limits::NODES;
+    public const NODES = 100000;
 
     /**
      * @var int

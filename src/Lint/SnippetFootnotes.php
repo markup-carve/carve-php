@@ -13,30 +13,32 @@ use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
-use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Snippet\Limits;
+use MarkupCarve\Carve\Export\Typed\TypedMarkdownCopyRefs;
+use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
+use MarkupCarve\Carve\Export\Typed\TypedMarkdownTargets;
+use MarkupCarve\Carve\Html\Typed\TypedViewOrigins;
+use MarkupCarve\Carve\Options;
 
 /**
- * The footnote definitions the note marks of snippet copies use (C2-N-092, C2-H-087), read from the readonly tree
- * without expanding it: a use is followed into the first definition of its name, whose marks resolve in the
+ * The footnote definitions the note marks of snippet copies use (C2-N-092, C2-H-087): the marks of the expanded view,
+ * the copies placed and refused within the budgets as the engine expands them, each copy's marks resolved in its
  * definition's file.
  *
  * @internal
  */
 final class SnippetFootnotes
 {
-    private SnippetTree $tree;
-
     /**
-     * @var array<string, \MarkupCarve\Carve\Ast\Generated\SnippetDefinition>
-     */
-    private array $registry;
-
-    /**
+     * The expanded includes around the first definition of each name, outermost first.
+     *
      * @var array<string, list<\MarkupCarve\Carve\Ast\Generated\IncludeNode>>
      */
     private array $scopes;
+
+    private TypedViewOrigins $origins;
+
+    private SnippetTree $tree;
 
     /**
      * C2-B-085: the first definition of each key among the document's blocks.
@@ -69,26 +71,12 @@ final class SnippetFootnotes
      */
     private array $queued = [];
 
-    /**
-     * The definitions being followed, by object id (C2-N-093: a use inside its own copy is refused).
-     *
-     * @var array<int, true>
-     */
-    private array $stack = [];
-
-    /**
-     * The most depth left with which each definition was followed: a copy reached with no more depth left reads
-     * no mark the earlier one did not.
-     *
-     * @var array<int, int>
-     */
-    private array $followed = [];
-
     private function __construct(Document $document)
     {
         $this->tree = new SnippetTree($document);
-        $this->registry = $this->tree->registry();
+        $this->tree->registry();
         $this->scopes = $this->tree->scopes();
+        $this->origins = new TypedViewOrigins();
         foreach ($document->children as $child) {
             if ($child instanceof Footnote) {
                 $this->notes[$child->key] ??= $child;
@@ -104,7 +92,11 @@ final class SnippetFootnotes
     public static function used(Document $document): array
     {
         $walk = new self($document);
-        foreach ($document->children as $child) {
+        $refs = new TypedMarkdownCopyRefs($document, Options::from([], ['parse', 'resolve']));
+        $expander = new TypedMarkdownSnippets($document, $refs);
+        $refs->targets = new TypedMarkdownTargets($expander, $document);
+        $view = $expander->expandWithOrigins($document, $walk->origins);
+        foreach ($view->children as $child) {
             if (!$child instanceof Footnote) {
                 $walk->walk([$child], []);
             }
@@ -132,13 +124,12 @@ final class SnippetFootnotes
         }
         while ($pending !== []) {
             [$node, $at] = array_pop($pending);
+            $origin = $this->origins->originOf($node);
+            if ($origin !== null) {
+                $at = $this->scopes[$origin->name] ?? [];
+            }
             if ($node instanceof FootnoteRef) {
                 $this->mark($node->key, $at);
-
-                continue;
-            }
-            if ($node instanceof SnippetUse) {
-                $this->follow($node->name);
 
                 continue;
             }
@@ -206,26 +197,6 @@ final class SnippetFootnotes
             : $node->source->form === BlockExtensionForm::Fence;
 
         return $fence ? $code->caption : null;
-    }
-
-    /**
-     * Follows a use into its definition, unless it is unresolved, closes a cycle or passes the depth limit.
-     */
-    private function follow(string $name): void
-    {
-        $definition = $this->registry[$name] ?? null;
-        if ($definition === null) {
-            return;
-        }
-        $id = spl_object_id($definition);
-        $left = Limits::DEPTH - count($this->stack) - 1;
-        if (isset($this->stack[$id]) || $left < 0 || ($this->followed[$id] ?? -1) >= $left) {
-            return;
-        }
-        $this->followed[$id] = $left;
-        $this->stack[$id] = true;
-        $this->walk($definition->children, $this->scopes[$name] ?? []);
-        unset($this->stack[$id]);
     }
 
     /**

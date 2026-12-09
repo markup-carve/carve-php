@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Include\IncludeFailure;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResponse;
 use MarkupCarve\Carve\Lint\SnippetFootnotes;
+use MarkupCarve\Carve\Snippet\Expander;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -70,5 +71,19 @@ final class SnippetFootnotesTypedTest extends TestCase
         sort($used);
 
         $this->assertSame($expected, $used);
+    }
+
+    /**
+     * C2-N-094: a copy the node budget refuses marks nothing.
+     */
+    public function testRefusedCopyMarksNothing(): void
+    {
+        $source = "{\$s}: [^n]\n\n{{ \$s }}\n\n[^n]: Note\n";
+        Expander::$testLimits = ['snippetNodes' => 0];
+        try {
+            $this->assertSame([], SnippetFootnotes::used(Carve::parse($source)));
+        } finally {
+            Expander::$testLimits = null;
+        }
     }
 }
