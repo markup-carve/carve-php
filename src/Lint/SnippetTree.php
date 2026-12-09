@@ -15,7 +15,6 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Metadata;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
-use MarkupCarve\Carve\Resolve\Walk;
 
 /**
  * The snippet facts of a readonly tree the snippet rules read: the registry (C2-N-090), the names uses name
@@ -29,6 +28,13 @@ final class SnippetTree
      * @var array<string, \MarkupCarve\Carve\Ast\Generated\SnippetDefinition>
      */
     private array $registry = [];
+
+    /**
+     * The expanded includes around the first definition of each name, outermost first.
+     *
+     * @var array<string, list<\MarkupCarve\Carve\Ast\Generated\IncludeNode>>
+     */
+    private array $scopes = [];
 
     public function __construct(private readonly Document $document)
     {
@@ -48,6 +54,22 @@ final class SnippetTree
         'thematic_break' => true,
         'line_block' => true,
         'snippet_use' => true,
+    ];
+
+    /**
+     * The fields that hold no node a snippet walk enters.
+     *
+     * @var array<string, true>
+     */
+    private const OPAQUE = [
+        'attrs' => true,
+        'data' => true,
+        'props' => true,
+        'payload' => true,
+        'source' => true,
+        'resources' => true,
+        'extensions' => true,
+        'columns' => true,
     ];
 
     /**
@@ -74,27 +96,44 @@ final class SnippetTree
     public function registry(): array
     {
         $this->registry = [];
-        $this->register($this->document->children);
+        $this->scopes = [];
+        $this->register($this->document->children, []);
 
         return $this->registry;
     }
 
     /**
-     * @param array<mixed> $nodes
+     * The expanded includes around each definition `registry()` gave, outermost first (C2-N-092: a copy resolves in its
+     * definition's file).
+     *
+     * @return array<string, list<\MarkupCarve\Carve\Ast\Generated\IncludeNode>>
      */
-    private function register(array $nodes): void
+    public function scopes(): array
+    {
+        return $this->scopes;
+    }
+
+    /**
+     * @param array<mixed> $nodes
+     * @param list<\MarkupCarve\Carve\Ast\Generated\IncludeNode> $includes
+     */
+    private function register(array $nodes, array $includes): void
     {
         foreach ($nodes as $node) {
             if ($node instanceof SnippetDefinition) {
-                $this->registry[$node->name] ??= $node;
+                if (!isset($this->registry[$node->name])) {
+                    $this->registry[$node->name] = $node;
+                    $this->scopes[$node->name] = $includes;
+                }
 
                 continue;
             }
             if (!$node instanceof Node || $this->holdsNoDefinition($node)) {
                 continue;
             }
+            $inner = $node instanceof IncludeNode ? [...$includes, $node] : $includes;
             foreach ($this->lists($node) as $list) {
-                $this->register($list);
+                $this->register($list, $inner);
             }
         }
     }
@@ -163,7 +202,7 @@ final class SnippetTree
      *
      * @return list<array<mixed>>
      */
-    private function lists(Node $node): array
+    public function lists(Node $node): array
     {
         $lists = [];
         $fields = (array)$node;
@@ -171,7 +210,7 @@ final class SnippetTree
             $lists[] = $fields['children'];
         }
         foreach ($fields as $key => $value) {
-            if ($key === 'children' || isset(Walk::OPAQUE[$key]) || $value === null) {
+            if ($key === 'children' || isset(self::OPAQUE[$key]) || $value === null) {
                 continue;
             }
             if ($value instanceof Node) {

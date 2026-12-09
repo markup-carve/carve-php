@@ -1423,12 +1423,6 @@ parameters:
 			path: ../../src/Lint/DataRunState.php
 
 		-
-			message: '#^Method MarkupCarve\\Carve\\Lint\\Includes\:\:recording\(\) should return array\<string, mixed\> but returns array\<mixed\>\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Lint/Includes.php
-
-		-
 			message: '#^Parameter \#2 \$options of method MarkupCarve\\Carve\\Lint\\Includes\:\:part\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
 			identifier: argument.type
 			count: 1

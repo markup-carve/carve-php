@@ -312,7 +312,7 @@ final class Linter
     private static function snippetNotes(Document $document, string $source): array
     {
         return str_contains($source, '{$') && str_contains($source, '{{') && str_contains($source, '[^')
-            ? SnippetFootnotes::used(TypedSources::internal($document)) : [];
+            ? SnippetFootnotes::used($document) : [];
     }
 
     /**
