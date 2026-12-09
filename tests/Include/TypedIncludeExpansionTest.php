@@ -226,6 +226,18 @@ final class TypedIncludeExpansionTest extends TestCase
         self::assertStringContainsString('<p>inner<a href="#fnref2"', $html);
     }
 
+    /**
+     * C2-N-090, C2-N-092: a definition registers where it stands, in an expanded include too, and a use in an included
+     * file takes the first definition of its name; the render takes the readonly nodes.
+     */
+    public function testSnippetsAcrossIncludedFilesRenderFromTheTypedParse(): void
+    {
+        $source = "{\$v}: Main\n\n{{ part.crv }}\n\nB {{ \$w }}\n";
+        $options = self::options(['part.crv' => "{\$w}: Inner\n\nA {{ \$v }}\n"]);
+
+        self::assertSame("<p>A Main</p>\n<p>B Inner</p>", (new ReadonlyHtml())->ofSource($source, $options, false)?->html);
+    }
+
     private static function include(Document $doc, int $at): IncludeNode
     {
         $node = $doc->children[$at];
