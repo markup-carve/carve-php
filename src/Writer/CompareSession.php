@@ -14,10 +14,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Block\TypedParse;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
-use MarkupCarve\Carve\Json\TypedTree;
-use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\LayoutResult;
 use MarkupCarve\Carve\Options;
 use WeakMap;
@@ -358,7 +355,6 @@ final class CompareSession
 
     /**
      * The parse of `source`, in the scope of an outer document where `scope` names its link keys and abbreviations.
-     * Extensions take the engine parse, which applies them.
      *
      * @param string $source
      * @param array<string, mixed> $options
@@ -371,14 +367,12 @@ final class CompareSession
 
             return (new TypedParse($this->parseOptions))->parse($source, true, scope: $scope)->tree;
         }
-        $parsed = $scope === null ? Engine::parse($source, $options) : Engine::parseInScope($source, $options, $scope);
 
-        return TypedTree::fromInternal($parsed, $source);
+        return (new ReadbackParse($this->extensions($options)))->tree($source, true, $scope);
     }
 
     /**
-     * The typed parse of a source without positions, for a comparison that reads none; not kept. Extensions take the
-     * engine parse, which applies them.
+     * The typed parse of a source without positions, for a comparison that reads none; not kept.
      *
      * @param string $source
      * @param array<string, mixed> $options The writer options; only `extensions` is read.
@@ -386,7 +380,7 @@ final class CompareSession
     public function unpositioned(string $source, array $options = []): Document
     {
         if (isset($options['extensions'])) {
-            return TypedTree::fromInternal(Engine::parse($source, ['extensions' => $options['extensions']]), null);
+            return (new ReadbackParse($this->extensions($options)))->tree($source);
         }
         $this->parseOptions ??= Options::from([], ['parse', 'resolve']);
 
@@ -419,14 +413,22 @@ final class CompareSession
                 return $parse->withLayout($source);
             }
         }
-        $parsed = Engine::parseWithLayout($source, isset($options['extensions']) ? ['extensions' => $options['extensions']] : []);
 
-        return new LayoutResult(
-            TypedTree::fromInternal($parsed->tree, $source),
-            (new LayoutDecoder())->layout($parsed->layout),
-            $parsed->diagnostics,
-            $parsed->suppressedDiagnostics,
-        );
+        return (new ReadbackParse($this->extensions($options)))->withLayout($source);
+    }
+
+    /**
+     * The writer's `extensions` option.
+     *
+     * @param array<string, mixed> $options
+     *
+     * @return array<mixed>
+     */
+    private function extensions(array $options): array
+    {
+        $extensions = $options['extensions'] ?? [];
+
+        return is_array($extensions) ? $extensions : [];
     }
 
     /**

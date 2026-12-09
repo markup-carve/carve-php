@@ -7,14 +7,17 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Extension\ClaimReplay;
+use MarkupCarve\Carve\Extension\SlotCopies;
+use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Json\TypedTree;
-use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutDecoder;
+use MarkupCarve\Carve\LayoutResult;
 use MarkupCarve\Carve\Options;
 
 /**
- * The parse of a source the writer reads back: the typed parse, or the engine parse where extensions are registered,
- * which the typed claim pass does not read for the writer yet.
+ * The parse of a source the writer reads back: the typed parse `Carve::parse()` runs. With extensions registered, a
+ * claim the typed claim pass does not read takes the engine parse, as it does for `Carve::parse()`.
  *
  * @internal
  */
@@ -27,27 +30,53 @@ final class ReadbackParse
     {
     }
 
-    public function tree(string $source, bool $positions = false): Document
+    public function tree(string $source, bool $positions = false, ?ReadbackScope $scope = null): Document
     {
-        if ($this->extensions !== []) {
-            return TypedTree::fromInternal(
-                Engine::parse($source, ['extensions' => $this->extensions], $positions),
-                $positions ? $source : null,
-            );
+        $parse = $this->typed();
+        $replay = null;
+        if ($this->extensions === [] || $parse->takes($source) || $parse->takesClaimed($source)) {
+            try {
+                return $parse->parse($source, $positions, scope: $scope)->tree;
+            } catch (TypedClaimFallback $fallback) {
+                $replay = $fallback->replay;
+            }
+        }
+        $options = ['extensions' => $this->extensions];
+        ClaimReplay::$pending = $replay;
+        try {
+            $parsed = $scope === null ? Engine::parse($source, $options, $positions) : Engine::parseInScope($source, $options, $scope);
+        } finally {
+            ClaimReplay::$pending = null;
         }
 
-        return (new TypedParse(Options::from([], ['parse', 'resolve'])))->parse($source, $positions)->tree;
+        return TypedTree::fromInternal($parsed, $positions || $scope !== null ? $source : null);
     }
 
     /**
-     * The source-layout record of the read-back (C2-L-001).
+     * The read-back with its source-layout record (C2-L-001); its tree carries positions.
      */
-    public function layout(string $source): Layout
+    public function withLayout(string $source): LayoutResult
     {
-        if ($this->extensions !== []) {
-            return (new LayoutDecoder())->layout(Engine::parseWithLayout($source, ['extensions' => $this->extensions])->layout);
+        $parse = $this->typed();
+        if ($parse->takesLayout($source)) {
+            return $parse->withLayout($source);
+        }
+        $parsed = Engine::parseWithLayout($source, ['extensions' => $this->extensions]);
+
+        return new LayoutResult(
+            TypedTree::fromInternal($parsed->tree, $source),
+            (new LayoutDecoder())->layout($parsed->layout),
+            $parsed->diagnostics,
+            $parsed->suppressedDiagnostics,
+        );
+    }
+
+    private function typed(): TypedParse
+    {
+        if ($this->extensions === []) {
+            return new TypedParse(Options::from([], ['parse', 'resolve']));
         }
 
-        return (new TypedParse(Options::from([], ['parse', 'resolve'])))->withLayout($source)->layout;
+        return new TypedParse(Options::from(['extensions' => $this->extensions], ['parse', 'resolve']), slotCopies: SlotCopies::Unresolved);
     }
 }
