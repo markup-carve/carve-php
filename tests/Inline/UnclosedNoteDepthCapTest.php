@@ -81,7 +81,8 @@ final class UnclosedNoteDepthCapTest extends TestCase
         $html = Carve::render(str_repeat('^[^[[^[[]]^[] a ', 67));
 
         $this->assertSame(67, substr_count($html, 'role="doc-noteref"'));
-        $this->assertStringStartsWith('<p>^[^[[^[[]]<a id="fnref1" href="#fn1" role="doc-noteref"><sup>1</sup></a> a ^[^[[^[[]]<a id="fnref2"', $html);
+        $unit = '^[^[[^[[]]<a id="fnref1" href="#fn1" role="doc-noteref"><sup>1</sup></a> a ';
+        $this->assertStringStartsWith('<p>' . $unit . '^[^[[^[[]]<a id="fnref2"', $html);
         $this->assertStringContainsString('<li id="fn67">' . "\n" . '      <p><a href="#fnref67"', $html);
     }
 
