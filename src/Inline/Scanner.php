@@ -1726,7 +1726,7 @@ final class Scanner
      */
     private function caret(int $i): int
     {
-        if (isset($this->textNotes[$i])) {
+        if (isset($this->textNotes[$i]) && !$this->caretsOrdinary($i)) {
             if ($this->textNotes[$i] === $i + 1) {
                 // C2-I-118: an unclosed note read as text still bounds what was read inside it while it was pushed.
                 $this->depthTextNotes++;
