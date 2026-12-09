@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Extension;
 
 use Closure;
-use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\Div;
-use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\Image;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Text;
@@ -62,7 +61,7 @@ final class ClaimBeforeResolutionTest extends TestCase
 
         return [
             'reference link defined later' => ["::: item\nA [link][foo].\n:::\n\n[foo]: /later \"T\"\n", $href],
-            'reference image' => ["[i]: /i.png\n\n::: item\n![alt][i]\n:::\n", static fn (Node $node): ?string => $node instanceof \MarkupCarve\Carve\Ast\Generated\Image ? $node->src ?? '-' : null],
+            'reference image' => ["[i]: /i.png\n\n::: item\n![alt][i]\n:::\n", static fn (Node $node): ?string => $node instanceof Image ? $node->src ?? '-' : null],
             'heading id' => ["# Head\n\n::: item\n# Head\n:::\n", static fn (Node $node): ?string => $node instanceof Heading ? $node->generatedId ?? '-' : null],
             'footnote number' => ["::: item\nNote[^n].\n:::\n\n[^n]: foot\n", static fn (Node $node): ?int => $node instanceof FootnoteRef ? $node->number ?? -1 : null],
             'in a quote' => ["[k]: /url\n\n> ::: item\n> [k] here\n> :::\n", $href],
@@ -139,12 +138,36 @@ final class ClaimBeforeResolutionTest extends TestCase
         self::assertStringContainsString('"href":"/url"', $tree);
     }
 
+    public function testAnUnpositionedParseHandsTheTransformThePositionsTheEngineHandsIt(): void
+    {
+        $source = "Intro.\n\n::: item\nx *y*\n:::\n\n> ::: item\n> [k]\n> :::\n\n[k]: /url\n";
+        $positions = static function (Div $div): array {
+            $out = [];
+            foreach ((new NodeWalker($div))->walk() as $node) {
+                $pos = $node->pos ?? null;
+                $out[] = $pos === null ? '-' : $pos->startOffset . '-' . $pos->endOffset;
+            }
+
+            return $out;
+        };
+        $definition = $this->definition($positions);
+
+        $engine = Carve::encodeTree(TypedTree::fromInternal(Engine::parse($source, ['extensions' => [$definition]], false), null));
+        $engineSeen = $this->taken();
+        $typed = Carve::encodeTree(Carve::parse($source, new Options(extensions: [$definition]), false));
+
+        self::assertSame($engineSeen, $this->taken());
+        self::assertNotContains('-', array_merge(...$engineSeen));
+        self::assertSame($engine, $typed);
+        self::assertStringNotContainsString('"pos"', $typed);
+    }
+
     public function testTheWriterReadBackOfAClaimedSourceIsTheEngineTree(): void
     {
         $source = "[k]: /url\n\n::: item\n[k][] and [x](/y)\n:::\n\n> ::: item\n> [k]\n> :::\n";
         $definition = $this->definition($this->hrefs(...));
 
-        $engine = TypedTree::fromInternal(Engine::parse($source, ['extensions' => [$definition]], false));
+        $engine = TypedTree::fromInternal(Engine::parse($source, ['extensions' => [$definition]], false), null);
         $engineSeen = $this->taken();
         $readBack = (new ReadbackParse([$definition]))->tree($source);
 
@@ -169,7 +192,7 @@ final class ClaimBeforeResolutionTest extends TestCase
                 return $transform($claim, $div);
             },
         );
-        $engine = Carve::encodeTree(TypedTree::fromInternal(Engine::parse($source, ['extensions' => [$definition]], false)));
+        $engine = Carve::encodeTree(TypedTree::fromInternal(Engine::parse($source, ['extensions' => [$definition]], false), null));
         $typed = Carve::encodeTree(Carve::parse($source, new Options(extensions: [$definition]), false));
 
         self::assertSame($engine, $typed);
@@ -227,7 +250,7 @@ final class ClaimBeforeResolutionTest extends TestCase
                     children: [new Paragraph([new Text('b')])],
                     name: 'm.item',
                     version: '1',
-                    fallback: (new Document($div->children, AstVersion::CURRENT))->children,
+                    fallback: $div->children,
                 );
             },
         );
