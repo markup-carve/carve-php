@@ -58,6 +58,26 @@ final class DjotListColumns7086Test extends TestCase
                 "- a\n  ***\nm\n",
                 "- a\n  \\***\n  m\n",
             ],
+            'lazy line after a sublist fence closed by a paragraph' => [
+                "- - ~~~\n  y\nx\n",
+                "- - ```\n    ```\n\n  y\n  x\n",
+            ],
+            'unclosed fence in a nested item ends with the item, so the list is loose' => [
+                "- a\n\n  - ```\n- t\n\n- u\n",
+                "- a\n\n  - ```\n    ```\n\n- t\n\n- u\n",
+            ],
+            'thematic break past the content column opens no list' => [
+                "10. x\n\n     - - -\n - d\n  + d\n",
+                "{start=10}\n. x\n\n  ***\n\n  - d\n    + d\n",
+            ],
+            'break-shaped item joins the list past the content column' => [
+                "1. \n     - x\n - - - - -\n    : x\n",
+                ". - x\n  - ***\n\n  :: x\n  : %%\n",
+            ],
+            'fence-looking text in a paragraph opens no fence' => [
+                "1) - a\n    - ~~~\n\n  - z\n",
+                "1) - a\n     \\- ~~~\n\n   - z\n",
+            ],
         ];
     }
 
