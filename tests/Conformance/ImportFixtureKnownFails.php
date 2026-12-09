@@ -238,7 +238,6 @@ final class ImportFixtureKnownFails
             'test-djot-ffe39f48f7' => true,
             'ticket-carve-7473' => true,
             'ticket-carve-7507-sibling' => true,
-            'ticket-carve-7508' => true,
             'ticket-carve-7573' => true,
             'ticket-carve-7576' => true,
             'ticket-carve-js-6205' => true,

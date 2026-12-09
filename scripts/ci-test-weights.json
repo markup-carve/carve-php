@@ -23,6 +23,7 @@
   "tests/Import/CheckboxTypeCase7099Test.php": 3.086,
   "tests/Import/DeniedImageAltLines7363Test.php": 13.63,
   "tests/Import/DjotDefinitionSpaces7495Test.php": 1.286,
+  "tests/Import/DjotListColumn7022Test.php": 0,
   "tests/Import/DjotFootnoteAttributes7561Test.php": 2.301,
   "tests/Import/DjotNestedNoteImage7256Test.php": 12.291,
   "tests/Import/GfmAbbreviationExpansionPortTest.php": 1.817,
