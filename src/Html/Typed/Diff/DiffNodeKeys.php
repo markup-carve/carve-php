@@ -64,6 +64,14 @@ final class DiffNodeKeys
         return $a === $b || $this->key($a, true) === $this->key($b, true);
     }
 
+    /**
+     * Equal nodes, as `equal()` reads them, share this key.
+     */
+    public function identity(Node $node): string
+    {
+        return $this->key($node, true);
+    }
+
     public function compatible(Node $a, Node $b): bool
     {
         return $a->type() === $b->type() && $this->key($a, false) === $this->key($b, false);
