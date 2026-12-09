@@ -14,6 +14,11 @@ use stdClass;
 final class CanonicalJson
 {
     /**
+     * @var int Entries `$keyJson` holds before it is emptied; object keys a document writes itself can be many.
+     */
+    private const KEY_JSON_LIMIT = 4096;
+
+    /**
      * @var array<string|int, string> The JSON of each object key written so far.
      */
     private array $keyJson = [];
@@ -67,6 +72,9 @@ final class CanonicalJson
             $this->write($item);
         }
         $this->out .= '}';
+        if (count($this->keyJson) > self::KEY_JSON_LIMIT) {
+            $this->keyJson = [];
+        }
     }
 
     /**
