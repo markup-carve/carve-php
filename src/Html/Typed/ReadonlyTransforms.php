@@ -10,14 +10,16 @@ use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Block\OwnLines;
-use MarkupCarve\Carve\Block\TypedParse;
+use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ReplayedViewTransform;
+use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Extension\View\ScopedViewTransform;
 use MarkupCarve\Carve\Extension\View\ViewTypography;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
@@ -26,11 +28,13 @@ use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderLog;
+use MarkupCarve\Carve\Include\TypedIncludeFallback;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\RenderResult;
+use MarkupCarve\Carve\RenderView;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use Throwable;
 use UnexpectedValueException;
@@ -60,6 +64,8 @@ final class ReadonlyTransforms
 
     private bool $ran = false;
 
+    private ?ClaimReplay $claimReplay = null;
+
     /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document|string $input
      * @param array<object> $transforms
@@ -77,57 +83,204 @@ final class ReadonlyTransforms
         // C2-X-032: an extension node a renderer claims is walked through its view, as the renderer walks it.
         $this->extensionView = $this->opts->rendered === [] ? null : new TypedExtensionView($this->opts->rendered);
         $all = $this->transforms($transforms);
-        $renderer = new TypedHtmlRenderer($this->opts, true);
-        if (
-            $all === null || !$renderer->supports() || $this->opts->headingShift !== 0 || $this->opts->includeResolver !== null
-            || $this->omitsHeadings()
-        ) {
+        if ($all === null || !(new TypedHtmlRenderer($this->opts, true))->supports()) {
             return null;
         }
-        $ownLines = null;
-        $view = is_string($input) ? $this->parsed($input, $ownLines) : $this->unchanged($input);
-        if ($view === null || $this->holdsRefusedKinds($view->children)) {
-            return null;
-        }
-        $this->replayed = $all;
-        try {
-            [$final, $entries] = $this->apply($view, $all);
-        } catch (UnsupportedNode) {
-            return null;
-        }
-        try {
-            $resolution = $final === null ? null : (new TypedViewResolver($this->opts))->resolve($final);
-        } catch (UnsupportedNode) {
-            return null;
-        }
-        $out = $renderer->renderLogged($final ?? $view, false, true, $ownLines, false, $resolution);
 
-        $source = is_string($input) ? $input : TypedSources::origin($input)?->source;
-
-        return $out === null ? null : $this->result($final ?? $view, $out, $entries, $source);
+        return is_string($input) ? $this->ofSource($input, $all) : $this->ofTree($input, $all, $options, $host);
     }
 
     /**
-     * The transform failures, then the render losses, capped once (C2-H-205); under `strictLosses` a counted loss
-     * empties the HTML.
+     * The transforms get the render view of the source's typed parse. An unchanged view renders as
+     * `renderWithDiagnostics()` renders the source; the parse entries name no node of the view (C2-X-055).
+     *
+     * @param string $source
+     * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $all
+     */
+    private function ofSource(string $source, array $all): ?RenderResult
+    {
+        $max = Profile::maxLength($this->opts->profile);
+        if ($max !== null && strlen($source) > $max) {
+            throw new CarveInputError($this->opts->profile, $max);
+        }
+        $html = new ReadonlyHtml();
+        $parse = $html->sourceParse($this->opts, $source, true);
+        if ($parse === null) {
+            return null;
+        }
+        $ownLines = $html->ownLines($this->opts, true);
+        try {
+            $parsed = $parse->parse($source, true, $ownLines);
+        } catch (TypedClaimFallback $fallback) {
+            $this->claimReplay = $fallback->replay;
+
+            return null;
+        } catch (TypedIncludeFallback) {
+            return null;
+        }
+        $view = (new ReadonlyRenderView())->ofParsed($parsed->tree, $this->opts, $source);
+        // C2-H-215: under `roundtrip` the engine's view wraps an inline snippet copy in its carrier span.
+        $run = $view === null || $view !== $parsed->tree && $this->opts->roundtrip ? null : $this->applied($view, $all);
+        if ($run === null) {
+            return null;
+        }
+        [$final, $failures] = $run;
+        $entries = [...$this->parseEntries($parsed->diagnostics), ...$failures];
+        [$entries, $suppressed] = $this->entries($entries, $parsed->suppressedDiagnostics);
+        if ($final === null) {
+            return $html->ofParsed($parsed, $source, $this->opts, $ownLines, $entries, $suppressed, true);
+        }
+
+        // An expanded view carries the expansion's findings, which only the engine path reports on a changed view.
+        return $view === $parsed->tree ? $this->changed($final, $entries, $suppressed, $source, $ownLines) : null;
+    }
+
+    /**
+     * The transforms get the render view of a tree. An unchanged view renders as `renderWithDiagnostics()` renders
+     * the tree.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $all
+     * @param \MarkupCarve\Carve\Generated\Options|null $options
+     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
+     */
+    private function ofTree(Document $doc, array $all, ?TypedOptions $options, ?PhpRender $host): ?RenderResult
+    {
+        $view = $this->unchanged($doc);
+        // The engine's view of a tree places no snippet copy at its use, which the readonly view does.
+        if ($view === null && TypedSources::origin($doc)?->snippets === false) {
+            $json = (new ReadonlyRenderView())->of($doc, $options, $host);
+            $view = $json === null ? null : (new RenderView($json))->tree();
+        }
+        $run = $view === null ? null : $this->applied($view, $all);
+        if ($run === null) {
+            return null;
+        }
+        [$final, $failures] = $run;
+        [$entries, $suppressed] = $this->entries($failures, 0);
+        if ($final === null) {
+            return (new ReadonlyHtml())->transformedTree($doc, $this->opts, $entries, $suppressed);
+        }
+
+        return $view === $doc ? $this->changed($final, $entries, $suppressed, TypedSources::origin($doc)?->source, null) : null;
+    }
+
+    /**
+     * The transforms run on the view: the final view, or null when none changed it, and the failures. Null when a
+     * changed view holds a kind only the engine path resolves again.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $view
+     * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $all
+     *
+     * @return array{\MarkupCarve\Carve\Ast\Generated\Document|null, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>}|null
+     */
+    private function applied(Document $view, array $all): ?array
+    {
+        $this->replayed = $all;
+        try {
+            return $this->apply($view, $all);
+        } catch (UnsupportedNode) {
+            return null;
+        }
+    }
+
+    /**
+     * A changed view resolved again on readonly nodes (TypedViewResolver), as the engine resolves the transformed view.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $final
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     * @param int $suppressed
+     * @param string|null $source
+     * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines
+     */
+    private function changed(Document $final, array $entries, int $suppressed, ?string $source, ?OwnLines $ownLines): ?RenderResult
+    {
+        if (
+            $this->opts->headingShift !== 0 || $this->opts->includeResolver !== null || $this->omitsHeadings()
+            || $this->holdsRefusedKinds($final->children)
+        ) {
+            return null;
+        }
+        try {
+            $resolution = (new TypedViewResolver($this->opts))->resolve($final);
+        } catch (UnsupportedNode) {
+            return null;
+        }
+        $out = (new TypedHtmlRenderer($this->opts, true))->renderLogged($final, false, true, $ownLines, false, $resolution);
+
+        return $out === null ? null : $this->result($final, $out, $entries, $suppressed, $source);
+    }
+
+    /**
+     * C2-X-055: the findings finish against the transformed view, which holds no node of the parse, so a parse entry
+     * keeps its range and loses its node path and include chain.
+     *
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function parseEntries(array $diagnostics): array
+    {
+        return array_map(static fn (Diagnostic $d): Diagnostic => $d->path === null || $d->path === '' ? $d : new Diagnostic(
+            $d->code,
+            $d->severity,
+            $d->channel,
+            $d->message,
+            null,
+            $d->range,
+            $d->file,
+            $d->foreignType,
+            null,
+            $d->sourceLine,
+            $d->fidelity,
+            $d->confidence,
+        ), $diagnostics);
+    }
+
+    /**
+     * The parse entries and the transform failures capped as one list (C2-H-205), with the count the parse dropped.
+     *
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     * @param int $suppressed
+     *
+     * @return array{array<\MarkupCarve\Carve\Diagnostics\Diagnostic>, int}
+     */
+    private function entries(array $entries, int $suppressed): array
+    {
+        [$kept, $capped] = Cap::apply($entries, $this->opts, true);
+
+        return [$kept, $suppressed + $capped];
+    }
+
+    /**
+     * The entries, then the render losses, capped once (C2-H-205); under `strictLosses` a counted loss empties the HTML.
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
      * @param \MarkupCarve\Carve\Html\Typed\TypedRendered $out
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     * @param int $suppressed
      * @param string|null $source
      *
      * @return \MarkupCarve\Carve\RenderResult
      */
-    private function result(Document $doc, TypedRendered $out, array $entries, ?string $source): RenderResult
+    private function result(Document $doc, TypedRendered $out, array $entries, int $suppressed, ?string $source): RenderResult
     {
         $losses = new TypedRenderLosses($this->opts);
         $counted = $losses->counted($out->losses);
         if ($counted !== []) {
             $entries = [...$entries, ...$losses->diagnostics($doc, $counted, $source)];
         }
-        [$entries, $suppressed] = Cap::apply($entries, $this->opts, true);
+        [$entries, $capped] = Cap::apply($entries, $this->opts, true);
 
-        return new RenderResult($this->opts->strictLosses && $counted !== [] ? '' : $out->html, $entries, $suppressed);
+        return new RenderResult($this->opts->strictLosses && $counted !== [] ? '' : $out->html, $entries, $suppressed + $capped);
+    }
+
+    /**
+     * The transform calls of the last source whose typed parse refused a claim after its claims ran, for the engine path.
+     */
+    public function claimReplay(): ?ClaimReplay
+    {
+        return $this->claimReplay;
     }
 
     /**
@@ -168,26 +321,6 @@ final class ReadonlyTransforms
         }
 
         return $all;
-    }
-
-    /**
-     * The view of Carve source: its typed parse with positions, which a transform may read. A parse entry names a node
-     * of the parse, which a changed view does not hold, so a source with one takes the engine path.
-     */
-    private function parsed(string $source, ?OwnLines &$ownLines): ?Document
-    {
-        $parse = new TypedParse($this->opts, true);
-        if ($this->tooLong($source) || !$parse->takes($source)) {
-            return null;
-        }
-        $ownLines = $this->opts->sourceLines ? new OwnLines() : null;
-        $parsed = $parse->parse($source, true, $ownLines);
-        $origin = TypedSources::origin($parsed->tree);
-        if ($parsed->diagnostics !== [] || $parsed->suppressedDiagnostics !== 0 || $origin === null || $origin->snippets) {
-            return null;
-        }
-
-        return $parsed->tree;
     }
 
     /**

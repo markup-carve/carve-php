@@ -9,6 +9,7 @@ use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
@@ -66,8 +67,13 @@ final class RegisteredTransforms
         }
         $replayed = $readonly->replayed();
 
-        $engineInput = TypedSources::input($input);
+        ClaimReplay::$pending = $readonly->claimReplay();
+        try {
+            $engineInput = TypedSources::input($input);
 
-        return Engine::renderWithDocumentTransforms($engineInput, $replayed ?? [], $options ?? [], $host, $replayed === null);
+            return Engine::renderWithDocumentTransforms($engineInput, $replayed ?? [], $options ?? [], $host, $replayed === null);
+        } finally {
+            ClaimReplay::$pending = null;
+        }
     }
 }

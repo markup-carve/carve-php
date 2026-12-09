@@ -11,11 +11,18 @@ use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Standard;
+use MarkupCarve\Carve\Generated\Option\Includes;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyTransforms;
+use MarkupCarve\Carve\Include\IncludeRequest;
+use MarkupCarve\Carve\Include\IncludeResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -97,5 +104,65 @@ final class ReadonlyTransformsTest extends TestCase
 
         self::assertSame(1, $calls);
         self::assertSame(Engine::renderWithDocumentTransforms("Hello [x][].\n", [], $options)->html, $result->html);
+    }
+
+    /**
+     * C2-X-053: the transforms get the render view, and a view they leave as it was renders as
+     * `renderWithDiagnostics()` renders the source; a parse entry then names no node (C2-X-055).
+     */
+    #[DataProvider('renderViews')]
+    public function testTheRenderViewOfASourceTakesTheReadonlyPath(string $source, ?Options $options): void
+    {
+        $seen = [];
+        $read = new DocumentTransform('read', static function (Document $view) use (&$seen): Document {
+            $seen[] = Carve::encodeTree($view);
+
+            return $view;
+        });
+        $failing = new DocumentTransform('failing', static fn (): Document => throw new RuntimeException('boom'));
+
+        $result = (new ReadonlyTransforms())->of($source, [$failing, $read], $options, null);
+        $readonlySeen = $seen;
+        $seen = [];
+        $expected = Engine::renderWithDocumentTransforms($source, [$failing, $read], $options ?? []);
+
+        self::assertNotNull($result);
+        self::assertSame($seen, $readonlySeen);
+        self::assertSame($expected->html, $result->html);
+        self::assertSame(self::encoded($expected->diagnostics), self::encoded($result->diagnostics));
+        self::assertSame($expected->suppressedDiagnostics, $result->suppressedDiagnostics);
+    }
+
+    /**
+     * @return array<string, array{string, \MarkupCarve\Carve\Generated\Options|null}>
+     */
+    public static function renderViews(): array
+    {
+        $files = ['p.crv' => "= Included\n\nOne [^n].\n\n[^n]: Note.\n"];
+        $includes = new Includes(
+            resolver: static fn (IncludeRequest $request): IncludeResponse => new IncludeResponse($files[$request->path], $request->path),
+        );
+
+        return [
+            'a parse entry' => ["::: |#\n", null],
+            'a heading shift' => ["= A\n\n== B\n", new Options(headingShift: 1)],
+            'a profile without headings' => ["= A\n\n> > x\n", new Options(profile: RenderProfile::Comment)],
+            'a snippet use' => ["{\$v}: X\n\n{{ \$v }} and {{ \$w }}\n", null],
+            'an include' => ["Before.\n\n{{ p.crv }}\n", new Options(includes: $includes)],
+            'a claimed extension' => [
+                ":::: tabs\n::: tab \"A\"\nBody.\n:::\n::::\n",
+                new Options(extensions: [...Standard::definitions('carve.tabs') ?? []]),
+            ],
+        ];
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     *
+     * @return array<string>
+     */
+    private static function encoded(array $diagnostics): array
+    {
+        return array_map(static fn (Diagnostic $d): string => (string)json_encode($d), $diagnostics);
     }
 }

@@ -218,14 +218,18 @@ final class Carve
             return $result;
         }
         $replayed = $readonly->replayed();
-
-        return Engine::renderWithDocumentTransforms(
-            TypedSources::input($input),
-            $replayed ?? $transforms,
-            $options ?? [],
-            $host,
-            $replayed === null,
-        );
+        ClaimReplay::$pending = $readonly->claimReplay();
+        try {
+            return Engine::renderWithDocumentTransforms(
+                TypedSources::input($input),
+                $replayed ?? $transforms,
+                $options ?? [],
+                $host,
+                $replayed === null,
+            );
+        } finally {
+            ClaimReplay::$pending = null;
+        }
     }
 
     /**
