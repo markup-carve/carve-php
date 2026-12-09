@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Html;
 
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Test\Support\Corpus;
@@ -33,6 +34,18 @@ final class ReadonlySnippetReferenceTest extends TestCase
                 ['options' => []],
             ],
         ];
+    }
+
+    /**
+     * A heading that holds a use takes its text and id from the copy, which a reference in a copy resolves against: the
+     * engine path's.
+     */
+    public function testAHeadingThatHoldsAUseKeepsTheEnginePath(): void
+    {
+        $source = "{\$h}: New\n\n{\$v}: [go][New]\n\n= {{ \$h }}\n\n{{ \$v }}\n";
+
+        $this->assertNull((new ReadonlyHtml())->ofSource($source, null, false));
+        $this->assertStringContainsString('<a href="#New">go</a>', Carve::render($source));
     }
 
     /**

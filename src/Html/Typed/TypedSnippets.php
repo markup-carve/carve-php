@@ -683,11 +683,17 @@ final class TypedSnippets
 
     /**
      * The string fields of a node a copy may hold.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function strings(InlineContent $node): int
     {
         if ($node instanceof Link) {
-            // C2-N-092: a copy of a reference use drops its target, which resolves again in the copy.
+            // C2-N-092: a copy of a reference use drops its target and resolves again, against the expanded headings
+            // too, which differ from the parse's where a heading holds a use: the engine path's.
+            if ($node->key !== null && $this->retitles()) {
+                throw new UnsupportedNode();
+            }
             $target = $node->key === null ? strlen($node->href ?? '') + strlen($node->tooltip ?? '') : strlen($node->key);
 
             return $target + strlen($node->targetKind->value ?? '') + strlen($node->namespace ?? '') + strlen($node->refForm->value ?? '');
