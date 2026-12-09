@@ -26,6 +26,7 @@ use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyTransforms;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResponse;
+use MarkupCarve\Carve\Json\TypedSources;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -193,6 +194,29 @@ final class ReadonlyTransformsTest extends TestCase
 
         self::assertSame(1, $typed);
         self::assertSame($calls, $typed);
+        self::assertSame($expected->html, $result->html);
+    }
+
+    /**
+     * C2-H-208: a `parse()` result rendered with a heading shift hands the transforms the shifted view.
+     */
+    public function testATreeRenderedWithAHeadingShiftHandsOverTheShiftedView(): void
+    {
+        $levels = [];
+        $bump = new DocumentTransform('bump', static function (Document $view) use (&$levels): Document {
+            $heading = $view->children[0];
+            self::assertInstanceOf(Heading::class, $heading);
+            $levels[] = $heading->level;
+
+            return $view->withChildren([$heading->withLevel($heading->level + 1), ...array_slice($view->children, 1)]);
+        });
+        $doc = Carve::parse("= A\n\nText.\n");
+        $options = new Options(headingShift: 1);
+
+        $result = Carve::renderWithDocumentTransforms($doc, [$bump], $options);
+        $expected = Engine::renderWithDocumentTransforms(TypedSources::input($doc), [$bump], $options);
+
+        self::assertSame([2, 2], $levels);
         self::assertSame($expected->html, $result->html);
     }
 

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
-use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
 use MarkupCarve\Carve\Ast\Generated\CitationGroup;
@@ -24,6 +23,7 @@ use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownCopyRefs;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownTargets;
+use MarkupCarve\Carve\Extension\View\ViewRewrite;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
@@ -117,16 +117,14 @@ final class ReadonlyRenderView
     private function shiftedView(Document $doc, int $shift): ?Document
     {
         $extension = false;
-        $shiftOne = function (Node $node) use ($shift, &$extension): Node {
+        $view = ViewRewrite::document($doc, function (Node $node) use ($shift, &$extension): ?Node {
             if ($node instanceof Heading) {
                 return $node->withLevel($node->level + $shift);
             }
             $extension = $extension || $this->isExtension($node);
 
-            return $node;
-        };
-        $edit = static fn (array $nodes): array => array_values(array_map($shiftOne, $nodes));
-        $view = (new ChildListRewriter($edit))->document($doc);
+            return null;
+        }, false);
 
         return $extension ? null : $view;
     }

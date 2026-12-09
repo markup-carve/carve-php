@@ -21,7 +21,7 @@ final class IncludeReplay
     public static ?self $pending = null;
 
     /**
-     * @var array<int, array{array<string, mixed>, array<mixed>}>
+     * @var array<int, array{array<mixed>, array<mixed>}>
      */
     private array $answers = [];
 
@@ -52,7 +52,7 @@ final class IncludeReplay
     /**
      * The recorded answer to `$request`, or null for a call to make.
      *
-     * @param array<string, mixed> $request
+     * @param array<mixed> $request
      *
      * @return array<mixed>|null
      */

@@ -382,6 +382,8 @@ final class ReadonlyTransforms
         if (
             $origin?->headingIds === null || $origin->headingIds !== $this->opts->headingIds || $origin->includes
             || $origin->snippets || ($origin->source !== null && $this->tooLong($origin->source))
+            // C2-H-208: the view of a shifted render holds the shifted headings.
+            || $this->opts->headingShift !== 0
         ) {
             return null;
         }
