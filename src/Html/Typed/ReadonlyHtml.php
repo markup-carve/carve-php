@@ -36,6 +36,7 @@ use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Diagnostics\Cap;
+use MarkupCarve\Carve\Extension\ClaimLog;
 use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Extension\TypedClaimFallback;
@@ -328,7 +329,8 @@ final class ReadonlyHtml
             throw new CarveInputError($opts->profile, $max);
         }
         $renderer = new TypedHtmlRenderer($opts);
-        $parse = $this->sourceParse($opts, $source);
+        $claims = new ClaimLog();
+        $parse = $this->sourceParse($opts, $source, claimLog: $claims);
         if (!$renderer->supports() || $parse === null) {
             return null;
         }
@@ -360,6 +362,9 @@ final class ReadonlyHtml
             [$parsed, $doc, $out] = $this->sourceCopies($parse, $parsed, $source, $opts, $lossless, $positions);
         }
         if ($out === null) {
+            // The engine path parses again: the claims this parse made are replayed, not called twice.
+            $this->claimReplay = $claims->replay;
+
             return null;
         }
 
@@ -380,8 +385,9 @@ final class ReadonlyHtml
      * @param \MarkupCarve\Carve\Options $opts
      * @param string $source
      * @param bool $transformsRun The caller runs the document transforms.
+     * @param \MarkupCarve\Carve\Extension\ClaimLog|null $claimLog Receives the claim calls of a parse that completes.
      */
-    public function sourceParse(Options $opts, string $source, bool $transformsRun = false): ?TypedParse
+    public function sourceParse(Options $opts, string $source, bool $transformsRun = false, ?ClaimLog $claimLog = null): ?TypedParse
     {
         // A claim of the render writes plain text with the render's quotes, as the engine's claim pass does.
         $parse = new TypedParse(
@@ -392,6 +398,7 @@ final class ReadonlyHtml
             // C2-X-032: a host renderer sees the view the engine resolves at render, which the typed parse resolved
             // before the claims; a claim it would read keeps the engine path.
             slotCopies: $opts->hostRendered ? SlotCopies::Refused : SlotCopies::Resolved,
+            claimLog: $claimLog,
         );
         // A social resolver takes the engine path at its node, which would run the claim transforms again.
         $resolves = $opts->resolveMention !== null || $opts->resolveTag !== null;

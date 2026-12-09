@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\TypedDiagnostic;
+use MarkupCarve\Carve\Extension\ClaimLog;
 use MarkupCarve\Carve\Extension\ClaimScan;
 use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Extension\TypedClaimFallback;
@@ -38,6 +39,8 @@ final readonly class TypedParse
      *   as the engine parse does (C2-A-138).
      * @param \MarkupCarve\Carve\Extension\SlotCopies $slotCopies What a claim does with the caption and slot copies the
      *   resolve touched.
+     * @param \MarkupCarve\Carve\Extension\ClaimLog|null $claimLog Receives the transform calls of a claim pass that
+     *   completed.
      */
     public function __construct(
         private Options $options,
@@ -45,6 +48,7 @@ final readonly class TypedParse
         private ?array $claimQuotes = null,
         private bool $claimPositions = false,
         private SlotCopies $slotCopies = SlotCopies::Refused,
+        private ?ClaimLog $claimLog = null,
     ) {
     }
 
@@ -202,7 +206,11 @@ final readonly class TypedParse
         }
 
         $claims = new TypedClaims($extensions, $sink->leaves()->sourceNames, $sink->ownLinkKeys, $this->claimQuotes, $this->slotCopies);
+        $claimed = $claims->apply($doc);
+        if ($this->claimLog !== null) {
+            $this->claimLog->replay = $claims->replay();
+        }
 
-        return $claims->apply($doc);
+        return $claimed;
     }
 }

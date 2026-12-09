@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\Extension\ClaimLog;
 use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
@@ -33,6 +34,7 @@ use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\ParseResult;
 use MarkupCarve\Carve\RenderResult;
 use MarkupCarve\Carve\RenderView;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
@@ -104,7 +106,8 @@ final class ReadonlyTransforms
             throw new CarveInputError($this->opts->profile, $max);
         }
         $html = new ReadonlyHtml();
-        $parse = $html->sourceParse($this->opts, $source, true);
+        $claims = new ClaimLog();
+        $parse = $html->sourceParse($this->opts, $source, true, $claims);
         if ($parse === null) {
             return null;
         }
@@ -118,6 +121,22 @@ final class ReadonlyTransforms
         } catch (TypedIncludeFallback) {
             return null;
         }
+        $result = $this->fromParsed($html, $parsed, $source, $all, $ownLines);
+        // The engine path parses again: the claims this parse made are replayed, not called twice.
+        $this->claimReplay = $result === null ? $claims->replay : null;
+
+        return $result;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Html\Typed\ReadonlyHtml $html
+     * @param \MarkupCarve\Carve\ParseResult $parsed
+     * @param string $source
+     * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $all
+     * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines
+     */
+    private function fromParsed(ReadonlyHtml $html, ParseResult $parsed, string $source, array $all, ?OwnLines $ownLines): ?RenderResult
+    {
         $view = (new ReadonlyRenderView())->ofParsed($parsed->tree, $this->opts, $source);
         // C2-H-215: under `roundtrip` the engine's view wraps an inline snippet copy in its carrier span.
         $run = $view === null || $view !== $parsed->tree && $this->opts->roundtrip ? null : $this->applied($view, $all);

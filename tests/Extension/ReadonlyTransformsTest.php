@@ -7,14 +7,18 @@ namespace MarkupCarve\Carve\Test\Extension;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Generated\Option\Includes;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
@@ -131,6 +135,36 @@ final class ReadonlyTransformsTest extends TestCase
         self::assertSame($expected->html, $result->html);
         self::assertSame(self::encoded($expected->diagnostics), self::encoded($result->diagnostics));
         self::assertSame($expected->suppressedDiagnostics, $result->suppressedDiagnostics);
+    }
+
+    /**
+     * A view the readonly path does not build (a heading shift meeting an extension) takes the engine path after the
+     * typed parse ran the claims: the engine replays them.
+     */
+    public function testAHostClaimRunsOnceWhenTheViewTakesTheEnginePath(): void
+    {
+        $calls = 0;
+        $definition = new ExtensionDefinition(
+            'shop.product',
+            '1',
+            matcher: new Matcher(ClaimForm::Inline, 'product'),
+            transform: static function (Claim $claim) use (&$calls): InlineExtension {
+                $calls++;
+
+                return new InlineExtension(children: [], name: 'shop.product', version: '1', fallback: $claim->fallbackInlines());
+            },
+        );
+        $options = new Options(extensions: [$definition], headingShift: 1);
+        $noop = new DocumentTransform('noop', static fn (Document $view): Document => $view);
+
+        $result = Carve::renderWithDocumentTransforms("= A\n\nSee :product[x].\n", [$noop], $options);
+        $typed = $calls;
+        $calls = 0;
+        $expected = Engine::renderWithDocumentTransforms("= A\n\nSee :product[x].\n", [$noop], $options);
+
+        self::assertSame(1, $typed);
+        self::assertSame($calls, $typed);
+        self::assertSame($expected->html, $result->html);
     }
 
     public function testWithoutATransformAParseEntryKeepsItsPath(): void
