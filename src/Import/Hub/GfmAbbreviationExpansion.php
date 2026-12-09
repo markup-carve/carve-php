@@ -10,7 +10,7 @@ use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
 use League\CommonMark\Extension\CommonMark\Node\Inline\HtmlInline;
 use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
 use League\CommonMark\MarkdownConverter;
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Import\HtmlImporter;
 
 /**
  * Internal engine type.
@@ -57,7 +57,7 @@ final class GfmAbbreviationExpansion
         [$html, $rawTags] = self::rawUnknownTags($html, [], $authored);
         [$html, $rawTags] = self::rawComments($html, $rawTags);
         $html = self::strikeHtml(str_replace($authored, '', $html), $marker);
-        $result = Engine::importHtml($html);
+        $result = HtmlImporter::import($html, []);
         if ($result->codes() !== []) {
             return $source;
         }

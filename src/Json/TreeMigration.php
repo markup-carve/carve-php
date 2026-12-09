@@ -7,10 +7,10 @@ namespace MarkupCarve\Carve\Json;
 use JsonException;
 use LogicException;
 use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Layout\LayoutReader;
@@ -107,10 +107,10 @@ final class TreeMigration
         $source = is_string($options['source'] ?? null) ? $options['source'] : '';
         $layout = $this->layout($old, $document);
         if (is_string($options['source'] ?? null)) {
-            $parsed = Engine::parseWithLayout($source);
-            $parsedDocument = json_decode(Engine::encodeTree($parsed->tree), true, 4096, JSON_THROW_ON_ERROR);
+            $parsed = Carve::parseWithLayout($source);
+            $parsedDocument = json_decode(Carve::encodeTree($parsed->tree), true, 4096, JSON_THROW_ON_ERROR);
             if (TreeEquality::equal($document, $parsedDocument)) {
-                $layout = $parsed->layout;
+                $layout = $parsed->layout->toArray();
             }
         }
         $entries = [];
@@ -183,7 +183,7 @@ final class TreeMigration
         if (!is_string($version) || preg_match('/^2\.(0|[1-9][0-9]*)$/D', $version) !== 1) {
             $current = AstVersion::isCurrent(is_string($version) ? $version : null);
             if ($current) {
-                Engine::validateTree($this->keyed($input));
+                $this->check($this->keyed($input));
             }
 
             return [$this->keyed($document), $this->keyed($input), $current];
@@ -222,12 +222,23 @@ final class TreeMigration
     }
 
     /**
-     * @param array<string, mixed> $document
+     * C2-A-188: refuses a tree the schema or the reader checks refuse.
+     *
+     * @param array<string, Json> $tree
+     */
+    private function check(array $tree): void
+    {
+        $json = json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        TreeReader::check($json === false ? '' : $json);
+    }
+
+    /**
+     * @param array<string, Json> $document
      */
     private function validCurrent(array $document): bool
     {
         try {
-            Engine::validateTree($document);
+            $this->check($document);
 
             return true;
         } catch (Throwable) {
@@ -286,7 +297,7 @@ final class TreeMigration
         $document['astVersion'] = AstVersion::CURRENT;
         $source = is_string($options['source'] ?? null) ? $options['source'] : null;
         $json = $this->positions($document, $source, $diagnostics, $base);
-        Engine::decodeTree($json ?? $this->encoded($document));
+        TreeReader::check($json ?? $this->encoded($document));
 
         return [$document, $diagnostics];
     }
