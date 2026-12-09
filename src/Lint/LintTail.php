@@ -6,8 +6,6 @@ namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Diagnostics\Channel;
-use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\Generated\Tables;
 
@@ -98,71 +96,6 @@ trait LintTail
         }
 
         return ($state[$id] ?? false) === true;
-    }
-
-    /**
-     * In position order, findings at one offset in the order they were made, except that the node findings among them
-     * follow the visit order of their node, as carve-js orders them.
-     *
-     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
-     * @param array<string, string> $nodeTypes
-     *
-     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
-     */
-    private static function ordered(array $diagnostics, array $nodeTypes = []): array
-    {
-        $keys = array_keys($diagnostics);
-        $starts = array_map(static fn (Diagnostic $entry): int => $entry->range->startOffset ?? -1, $diagnostics);
-        usort($keys, static fn (int $a, int $b): int => [$starts[$a], $a] <=> [$starts[$b], $b]);
-        $out = array_map(static fn (int $k) => $diagnostics[$k], $keys);
-        if ($nodeTypes === []) {
-            return $out;
-        }
-        $lineIds = DataRuleSet::shared()->lineIds;
-        $visit = null;
-        $count = count($out);
-        for ($from = 0; $from < $count; $from = $to) {
-            $to = $from + 1;
-            while ($to < $count && $out[$to]->range?->startOffset === $out[$from]->range?->startOffset) {
-                $to++;
-            }
-            if ($to - $from < 2) {
-                continue;
-            }
-            $slots = [];
-            $nodes = [];
-            for ($i = $from; $i < $to; $i++) {
-                if ($out[$i]->channel === Channel::Lint && !isset($lineIds[$out[$i]->code])) {
-                    $visit ??= array_flip(array_map('strval', array_keys($nodeTypes)));
-                    $slots[] = $i;
-                    $nodes[] = [$visit[self::origin($out[$i])] ?? 0, $i, $out[$i]];
-                }
-            }
-            if (count($nodes) < 2) {
-                continue;
-            }
-            sort($nodes);
-            foreach ($slots as $n => $slot) {
-                $out[$slot] = $nodes[$n][2];
-            }
-        }
-
-        return $out;
-    }
-
-    /**
-     * The node a finding sorts by: its own, or for `table-row-cell-count` the table that holds its row.
-     */
-    private static function origin(Diagnostic $diagnostic): string
-    {
-        $path = $diagnostic->path ?? '';
-        if ($diagnostic->code !== 'table-row-cell-count') {
-            return $path;
-        }
-        $row = strrpos($path, '/children/');
-        $group = $row === false || $row === 0 ? false : strrpos($path, '/children/', $row - strlen($path) - 1);
-
-        return $group === false ? $path : substr($path, 0, $group);
     }
 
     /**

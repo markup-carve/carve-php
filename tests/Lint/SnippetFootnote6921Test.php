@@ -37,8 +37,8 @@ final class SnippetFootnote6921Test extends TestCase
             'child note not visible to parent snippet' => [
                 "{\$s}: [^n]\n\n{{ \$s }}\n\n{{ child.crv }}",
                 ['child.crv' => '[^n]: Note'], [
-                    ['unused-footnote-definition', 'child.crv'],
                     ['unresolved-footnote', ''],
+                    ['unused-footnote-definition', 'child.crv'],
                 ],
             ],
             'unused child snippet does not use parent note' => [
