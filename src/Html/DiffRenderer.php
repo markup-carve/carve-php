@@ -252,8 +252,8 @@ final class DiffRenderer
         $search = 0;
         foreach ($a as $old) {
             $match = -1;
-            for ($j = $search, $n = count($b); $j < $n; $j++) {
-                if ($nodes && self::compatible($old, $b[$j])) {
+            for ($j = $search, $n = $nodes ? count($b) : 0; $j < $n; $j++) {
+                if (self::compatible($old, $b[$j])) {
                     $match = $j;
 
                     break;
