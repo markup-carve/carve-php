@@ -13,24 +13,36 @@ use PHPUnit\Framework\TestCase;
 final class PlusAttachTest extends TestCase
 {
     /**
-     * C2-B-242, C2-B-253: a plus while a fence body is open is no plus line, since the plus-free form keeps the
-     * body open; the input reads as without plus attachment.
+     * C2-B-242, C2-B-245 (carve#7873): an open fence body does not take a column-0 plus its item does not own, so the
+     * plus takes effect, reads as a blank body line, and the region keeps the next lines in the open body (C2-B-248).
      *
      * @return array<string, array{0: string, 1: string}>
      */
     public static function openBodies(): array
     {
         return [
-            'fence in an item' => ["- ```=html\n  x\n+\n+\n\ntail\n", "- ```=html\n  x\n\\+\n+\n\ntail\n"],
-            'fence with a lazy body line' => ["1. a\n   ```\n - y\n+\n> q\n", "1. a\n   ```\n - y\n\\+\n> q\n"],
+            'fence in an item' => ["- ```=html\n  x\n+\n+\n\ntail\n", "- ```=html\n  x\n\n  +\n\n  tail\n"],
+            'fence with a lazy body line' => ["1. a\n   ```\n - y\n+\n> q\n", "1. a\n   ```\n - y\n\n   > q\n"],
+            'fence in an item, text below' => ["- ```\n  x\n+\ny\n", "- ```\n  x\n\n  y\n"],
+            'fence in a quote' => ["> ```\n> x\n+\ny\n", "> ```\n> x\n>\n> y\n"],
+            'comment block in an item' => ["- %%%\n  x\n+\ny\n", "- %%%\n  x\n\n  y\n"],
+            'line block without a stanza' => ["- ::: |\n+\ny\n", "- ::: |\n\n  y\n"],
+            'line block target with a blank line' => ["- a\n+\n::: |\nb\n\nc\n:::\n", "- a\n\n  ::: |\n  b\n\n  c\n  :::\n"],
         ];
     }
 
     #[DataProvider('openBodies')]
-    public function testPlusInsideAnOpenBodyIsText(string $input, string $escaped): void
+    public function testPlusAfterAnOpenBodyTakesEffect(string $input, string $plusFree): void
     {
-        $this->assertSame(Carve::render($escaped), Carve::render($input));
+        $this->assertSame($plusFree, Fixer::fix($input, []));
+        $this->assertSame(Carve::render($plusFree), Carve::render($input));
+    }
+
+    public function testPlusInsideAnOpenLineBlockIsALazyLine(): void
+    {
+        $input = "- ::: |\n  a\n+\nb\n";
         $this->assertSame($input, Fixer::fix($input, []));
+        $this->assertStringContainsString("a<br>\n+<br>\nb", Carve::render($input));
     }
 
     /**
