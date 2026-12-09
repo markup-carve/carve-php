@@ -46,19 +46,25 @@ trait KindsRules1
     private static function kindBlocks(WriterState $w, array $group): array
     {
         $owners = [];
+        $slots = new KindSlots();
         $pending = array_map(static fn (Node $node): array => [$node, false], $group);
         while (($item = array_pop($pending)) !== null) {
             [$node, $bareBreaks] = $item;
-            if (Compare::isInlineParent($node)) {
+            $caption = $slots->caption($node);
+            if ($caption !== null) {
+                $pending[] = [$caption, $bareBreaks];
+            }
+            foreach ($slots->inlineLists($node) as $nodes) {
                 $block = new KindBlock();
-                self::flatten($node->children(), $block->leaves, $bareBreaks);
+                self::flatten($nodes, $block->leaves, $bareBreaks);
                 foreach ($block->leaves as $index => $leaf) {
                     if ($leaf->text !== null) {
                         $owners[spl_object_id($leaf->text)] = $block;
                         $block->places[spl_object_id($leaf->text)] = $index;
                     }
                 }
-
+            }
+            if (Compare::isInlineParent($node)) {
                 continue;
             }
             // C2-W-080: below a hard-break opener and in a line block a hard break is the bare line ending.

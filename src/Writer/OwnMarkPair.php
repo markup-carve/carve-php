@@ -1,0 +1,98 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer;
+
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
+
+/**
+ * C2-W-125 case five: where the bare parse misses an emphasis or strong because a construct of another kind opens in
+ * its content, the first bare mark of the pair's own kind in that content takes the backslash. The local plan escapes
+ * the other kind but does not see the missed pair, so such a tree goes to the rounds.
+ *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
+ * @internal
+ */
+final class OwnMarkPair
+{
+    public function __construct(private readonly NodeRead $read)
+    {
+    }
+
+    /**
+     * Whether the local write escaped a character of another kind in a text inside an emphasis or strong whose own
+     * texts hold its mark. Only the ancestors of the escaped texts are read.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $tree
+     * @param array<string, array<int, true>> $escapes The local write's escapes by text path.
+     */
+    public function atRisk(Node|array $tree, array $escapes): bool
+    {
+        foreach ($escapes as $path => $offsets) {
+            $ancestors = [];
+            $own = '{}';
+            $node = $tree;
+            foreach (explode('/', trim($path, '/')) as $step) {
+                if ($node === null) {
+                    break;
+                }
+                if ($this->read->isAny($node, [NodeType::Emphasis, NodeType::Strong])) {
+                    $ancestors[] = $node;
+                    $own .= $this->mark($node);
+                }
+                $node = $this->read->step($node, $step);
+            }
+            if ($ancestors !== [] && $this->otherKind($this->read->value($node), $offsets, $own) && $this->holdsOwnMark($ancestors)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether an escape in `$value` is of another kind than the braces and marks `$own` of the pairs around it.
+     *
+     * @param string $value
+     * @param array<int, true> $offsets
+     * @param string $own
+     */
+    private function otherKind(string $value, array $offsets, string $own): bool
+    {
+        foreach (array_keys($offsets) as $at) {
+            if (isset($value[$at]) && !str_contains($own, $value[$at])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $pairs
+     */
+    private function holdsOwnMark(array $pairs): bool
+    {
+        foreach ($pairs as $pair) {
+            $mark = $this->mark($pair);
+            foreach ($this->read->childList($pair) as $child) {
+                if ($this->read->is($child, NodeType::Text) && str_contains($this->read->value($child), $mark)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $pair
+     */
+    private function mark(Node|array $pair): string
+    {
+        return $this->read->is($pair, NodeType::Strong) ? '*' : '/';
+    }
+}
