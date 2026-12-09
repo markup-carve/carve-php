@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Cli;
 
 use JsonException;
 use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -168,7 +170,7 @@ final class Command
     public static function main(array $args, $in, $out, $err): int
     {
         if (self::hasFlag($args, '--version', '-V')) {
-            fwrite($out, 'carve-php ' . (Engine::version() ?? 'unknown') . "\n");
+            fwrite($out, 'carve-php ' . (Carve::version() ?? 'unknown') . "\n");
 
             return 0;
         }
@@ -977,9 +979,10 @@ HELP;
         if ($view === 'render' && ($parsed['values']['envelope'] ?? false)) {
             throw new UsageError('--envelope needs --view parsed');
         }
+        $typed = new CliOptions($options, $view === 'render' ? CliOptions::RENDER : CliOptions::PARSE);
         $encoded = $view === 'render'
-            ? TreeEncoder::renderViewJson(Engine::renderView($source, $options), $source)
-            : Engine::toJson($source, $options);
+            ? Carve::renderView($source, $typed->options, $typed->host)->json()
+            : Carve::encodeTree(Carve::parse($source, $typed->options));
         $tree = json_decode($encoded, true, 4096, JSON_THROW_ON_ERROR);
         if (!is_array($tree)) {
             throw new InputError('the AST is not a document', 'ast-json-invalid');
@@ -1032,7 +1035,7 @@ HELP;
         $err,
     ): array {
         $entries = array_values(array_filter(
-            Engine::parseWithDiagnostics($source, $options)->diagnostics,
+            Carve::parseWithDiagnostics($source, (new CliOptions($options, CliOptions::PARSE))->options)->diagnostics,
             static fn (Diagnostic $d): bool => $d->channel === Channel::Parse,
         ));
 
@@ -1179,15 +1182,18 @@ HELP;
         if (isset($options['idPrefix']) && $to !== 'html') {
             throw new UsageError('option --id-prefix is only read by HTML rendering');
         }
-        $input = ($parsed['values']['from-ast'] ?? false) ? self::decodedTree($source, $options) : $source;
+        $fromAst = (bool)($parsed['values']['from-ast'] ?? false);
+        if ($to !== 'html') {
+            $input = $fromAst ? self::decodedTree($source, $options) : $source;
 
-        return $to !== 'html'
-            ? self::oneExport($parsed, $file, $display, $source, $options, $dependencies, $input, $out, $err)
-            : self::oneHtml($parsed, $file, $display, $source, $options, $dependencies, $input, $out, $err);
+            return self::oneExport($parsed, $file, $display, $source, $options, $dependencies, $input, $out, $err);
+        }
+        $input = $fromAst ? self::typedTree($source, $options) : $source;
+
+        return self::oneHtml($parsed, $file, $display, $source, $options, $dependencies, $input, $out, $err);
     }
 
     /**
-     * @phpstan-param \MarkupCarve\Carve\Node|string $input
      * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
      * @phpstan-param list<array<string, mixed>> $dependencies
      *
@@ -1199,7 +1205,7 @@ HELP;
      * @param string $source
      * @param array<string, mixed> $options
      * @param array<string, mixed> $dependencies
-     * @param mixed $input
+     * @param \MarkupCarve\Carve\Node|string $input
      * @param resource $out
      * @param resource $err
      *
@@ -1214,7 +1220,7 @@ HELP;
         string $source,
         array $options,
         array &$dependencies,
-        mixed $input,
+        Node|string $input,
         $out,
         $err,
     ): array {
@@ -1258,12 +1264,12 @@ HELP;
     }
 
     /**
-     * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
+     * @param \MarkupCarve\Carve\Node|string $input
      * @param array<string, mixed> $parseOptions
      *
-     * @return array{\MarkupCarve\Carve\Node|array<string, mixed>, bool}
+     * @return array{\MarkupCarve\Carve\Node, bool}
      */
-    private static function exportInput(mixed $input, array $parseOptions): array
+    private static function exportInput(Node|string $input, array $parseOptions): array
     {
         if (!is_string($input)) {
             return [$input, false];
@@ -1313,7 +1319,11 @@ HELP;
         $limit = $options['maxLosses'] ?? 100;
         $suppressed = max(0, count($losses) - (is_int($limit) ? $limit : 100));
         $retained = array_slice($losses, 0, is_int($limit) ? $limit : 100);
-        self::exportProduct($export->output, $strictLoss, $out, $err);
+        if ($strictLoss) {
+            fwrite($err, "carve[render-loss]: rendering lost content\n");
+        } else {
+            self::product($export->output, $out);
+        }
         self::report([$display, $source, self::root($parsed, $file)], $retained, false, $err);
         $record = self::report([$display, $source, self::root($parsed, $file)], $retained, true, $err)
             ?? ['file' => $display, 'diagnostics' => [], 'suppressed' => 0];
@@ -1326,7 +1336,6 @@ HELP;
     }
 
     /**
-     * @phpstan-param \MarkupCarve\Carve\Node|string $input
      * @phpstan-param array{command: string, files: array<string>, values: array<string, mixed>, options: array<string, mixed>} $parsed
      * @phpstan-param list<array<string, mixed>> $dependencies
      *
@@ -1338,7 +1347,7 @@ HELP;
      * @param string $source
      * @param array<string, mixed> $options
      * @param array<string, mixed> $dependencies
-     * @param mixed $input
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|string $input
      * @param resource $out
      * @param resource $err
      *
@@ -1351,7 +1360,7 @@ HELP;
         string $source,
         array $options,
         array &$dependencies,
-        mixed $input,
+        Document|string $input,
         $out,
         $err,
     ): array {
@@ -1362,7 +1371,8 @@ HELP;
                 array_push($transforms, ...$extension->transforms());
             }
         }
-        $result = Engine::renderWithDocumentTransforms($input, $transforms, $options);
+        $typed = new CliOptions($options, CliOptions::RENDER);
+        $result = Carve::renderWithDocumentTransforms($input, $transforms, $typed->options, $typed->host);
         $losses = array_values(array_filter(
             $result->diagnostics,
             static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss,
@@ -1383,23 +1393,6 @@ HELP;
             $strictLoss || (($parsed['values']['strict'] ?? false) && $result->diagnostics !== []) ? 1 : 0, $record,
             isset($parsed['values']['report-includes']) ? ['file' => $display, 'dependencies' => $dependencies] : null,
         ];
-    }
-
-    /**
-     * @param string $output
-     * @param bool $strictLoss
-     * @param resource $out
-     * @param resource $err
-     *
-     * @return void
-     */
-    private static function exportProduct(string $output, bool $strictLoss, $out, $err): void
-    {
-        if ($strictLoss) {
-            fwrite($err, "carve[render-loss]: rendering lost content\n");
-        } else {
-            self::product($output, $out);
-        }
     }
 
     /**
@@ -1438,7 +1431,7 @@ HELP;
         }
         $ignore = (array)($parsed['values']['ignore'] ?? []);
         $entries = array_values(array_filter(
-            Engine::lint($source, $lint),
+            Carve::lint($source, (new CliOptions($lint, CliOptions::LINT))->options),
             static fn (Diagnostic $d): bool => !in_array($d->file ?? $display, $ignore, true) && !in_array($display, $ignore, true),
         ));
         $failed = array_filter(
@@ -1488,7 +1481,7 @@ HELP;
         $options = ['normalize' => ($values['normalize'] ?? false) === true, 'alignTables' => ($values['align-tables'] ?? false) === true];
         $output = ($values['from-ast'] ?? false) === true
             ? self::writtenTree($source, $parsed['options'], $options['alignTables'])
-            : Engine::format($source, $options + $parsed['options']);
+            : Carve::format($source, (new CliOptions($options + $parsed['options'], CliOptions::FORMAT))->options);
         $changed = $output !== $source;
         $check = ($values['check'] ?? false) === true;
         $diff = ($values['diff'] ?? false) === true;
@@ -1645,7 +1638,7 @@ HELP;
         }
         self::expandTree($result->tree, $result->tree->includeSources);
         $flat = Engine::write($result->tree);
-        if (Engine::toHtml($flat) !== Engine::toHtml($source, $options)) {
+        if (Carve::render($flat) !== Carve::render($source, (new CliOptions($options, CliOptions::RENDER))->options)) {
             fwrite($err, "carve[flatten-changed]: {$display}: flattened source renders differently\n");
 
             return 1;
@@ -1721,6 +1714,25 @@ HELP;
     {
         try {
             return Engine::decodeTree($json, array_intersect_key($options, ['extensions' => true]));
+        } catch (CarveTreeError $error) {
+            throw new InputError($error->getMessage(), 'ast-json-invalid');
+        }
+    }
+
+    /**
+     * `decodedTree()` as the typed tree the facade renders.
+     *
+     * @param string $json
+     * @param array<string, mixed> $options
+     *
+     * @throws \MarkupCarve\Carve\Cli\InputError
+     *
+     * @return \MarkupCarve\Carve\Ast\Generated\Document
+     */
+    private static function typedTree(string $json, array $options): Document
+    {
+        try {
+            return Carve::decodeTree($json, (new CliOptions(array_intersect_key($options, ['extensions' => true]), ['tree']))->options);
         } catch (CarveTreeError $error) {
             throw new InputError($error->getMessage(), 'ast-json-invalid');
         }

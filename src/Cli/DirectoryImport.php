@@ -11,9 +11,9 @@ use FilesystemIterator;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
+use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Import\HeadingTargets;
 use MarkupCarve\Carve\Import\HubImporter;
 use RecursiveDirectoryIterator;
@@ -278,7 +278,7 @@ final class DirectoryImport
                 if ($source === false) {
                     throw new RuntimeException('cannot read converted output');
                 }
-                $html = Engine::render($source, ['rawHtml' => true]);
+                $html = Carve::render($source, new TypedOptions(rawHtml: true));
                 [$ids[$file['output']], $aliases[$file['output']]] = self::fragmentTargets($html);
             }
         }
@@ -302,7 +302,7 @@ final class DirectoryImport
 
                 continue;
             }
-            $tree = json_decode(Engine::encodeTree(Engine::parse($source)), true, 512, JSON_THROW_ON_ERROR);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
             if (!is_array($tree)) {
                 throw new RuntimeException('cannot read converted tree');
             }
@@ -320,7 +320,7 @@ final class DirectoryImport
             if ($changed) {
                 $mode = fileperms($path) & 0777;
                 $json = json_encode($tree, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-                $written = Engine::write(Engine::decodeTree($json));
+                $written = Carve::write(Carve::decodeTree($json));
                 if (!chmod($path, $mode | 0200) || file_put_contents($path, $written) === false || !chmod($path, $mode)) {
                     throw new RuntimeException('cannot write converted output');
                 }

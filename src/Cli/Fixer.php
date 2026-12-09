@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Generated\Options as TypedOptions;
 
 /**
  * Internal engine type.
@@ -24,8 +25,9 @@ final class Fixer
     {
         $counts = [];
         $fixable = self::catalogFixes();
+        $typed = (new CliOptions($options, CliOptions::LINT))->options;
         while (true) {
-            $selected = self::nonconflicting(self::edits($source, $options, $fixable));
+            $selected = self::nonconflicting(self::edits($source, $options, $typed, $fixable));
             if ($selected === []) {
                 break;
             }
@@ -50,16 +52,17 @@ final class Fixer
     /**
      * @param string $source
      * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Options $typed
      * @param array<string, true> $fixable
      *
      * @return array<array{int, int, string, string}>
      */
-    private static function edits(string $source, array $options, array $fixable): array
+    private static function edits(string $source, array $options, TypedOptions $typed, array $fixable): array
     {
         $edits = [];
         $headings = [];
         $specials = new FixSpecials($source, $fixable);
-        foreach (Engine::lint($source, $options) as $entry) {
+        foreach (Carve::lint($source, $typed) as $entry) {
             if ($entry->code === 'snippet-in-heading-id' && $entry->file === null && $entry->range !== null) {
                 $headings[$entry->range->startOffset] = true;
             }
@@ -124,7 +127,7 @@ final class Fixer
     private static function opensList(string $source, ByteRange $range, string $replacement): bool
     {
         $changed = substr_replace($source, $replacement, $range->startOffset, $range->endOffset - $range->startOffset);
-        $tree = json_decode(Engine::toJson($changed), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($changed)), true);
 
         return is_array($tree) && self::hasItemAt($tree, $range->startOffset);
     }
