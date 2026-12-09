@@ -49,6 +49,43 @@ final class UnclosedNoteDepthCapTest extends TestCase
         $this->assertSame(1, substr_count($html, 'role="doc-noteref"'));
     }
 
+    public function testNoteClosingPastTheCapFormsBehindEmptyCaretLabels(): void
+    {
+        $html = Carve::render(str_repeat('^[^[*[^]', 100) . 'x*]]');
+        $paragraph = '<p>^[^[' . str_repeat('<strong>[^]^[^[</strong>[^]^[^[', 48) . '*[^]^[';
+        $note = '<li id="fn1">' . "\n" . '      <p><strong>[^]^[^[</strong>[^]^[^[*[^]x*]<a href="#fnref1"';
+
+        $this->assertStringStartsWith($paragraph . '<a id="fnref1" href="#fn1" role="doc-noteref">', $html);
+        $this->assertStringContainsString($note, $html);
+        $this->assertSame(1, substr_count($html, 'role="doc-noteref"'));
+    }
+
+    /**
+     * Inside a note that closes, a caret pair that starts a note read as text is still an ordinary bracket.
+     */
+    public function testCaretPairOfATextNoteInsideAClosingNoteIsABracket(): void
+    {
+        $html = Carve::render(str_repeat('^[', 199) . '*[^[^[*[^]^[^[*[^]^[*^[***]^[^[*[^][^[*[^]x*]');
+        $note = '<p><strong>[^[^[</strong>[^]^[^[*[^]^[*^[***]^[^[*[^][^[*[^]x*<a href="#fnref1"';
+
+        $this->assertStringStartsWith('<p>' . str_repeat('^[', 198) . '<a id="fnref1"', $html);
+        $this->assertStringContainsString($note, $html);
+        $this->assertSame(1, substr_count($html, 'role="doc-noteref"'));
+    }
+
+    /**
+     * carve-php#7014: past the cap the note passes read on, so the last `^[` of each unit still forms its note.
+     */
+    public function testLaterNoteAfterUnclosedOpenersFormsPastTheCap(): void
+    {
+        $html = Carve::render(str_repeat('^[^[[^[[]]^[] a ', 67));
+
+        $this->assertSame(67, substr_count($html, 'role="doc-noteref"'));
+        $unit = '^[^[[^[[]]<a id="fnref1" href="#fn1" role="doc-noteref"><sup>1</sup></a> a ';
+        $this->assertStringStartsWith('<p>' . $unit . '^[^[[^[[]]<a id="fnref2"', $html);
+        $this->assertStringContainsString('<li id="fn67">' . "\n" . '      <p><a href="#fnref67"', $html);
+    }
+
     public function testUnclosedNotesKeepTheNearestPushedLinkBracketAt199Lines(): void
     {
         $source = str_repeat("\\[^[\\`[`[[^]\\[]][]\\[\n", 199);
