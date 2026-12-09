@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\LayoutResult;
@@ -60,6 +61,16 @@ final class ReadbackParse
 
     private function typed(): TypedParse
     {
-        return new TypedParse(Options::from($this->extensions === [] ? [] : ['extensions' => $this->extensions], ['parse', 'resolve']));
+        // The writer options may hold providers, which the engine's option normalization expands.
+        $extensions = [];
+        foreach ($this->extensions as $item) {
+            if ($item instanceof ExtensionProvider) {
+                array_push($extensions, ...array_values($item->definitions()));
+            } else {
+                $extensions[] = $item;
+            }
+        }
+
+        return new TypedParse(Options::from($extensions === [] ? [] : ['extensions' => $extensions], ['parse', 'resolve']));
     }
 }
