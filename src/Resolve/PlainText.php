@@ -6,9 +6,10 @@ namespace MarkupCarve\Carve\Resolve;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Generated\Text;
-use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Html\Typed\TypedPlainText as WrittenPlainText;
+use MarkupCarve\Carve\Inline\InlineBuilder;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -173,7 +174,7 @@ final class PlainText
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent> $nodes
      * @param array<string, string>|null $symbols Set for a caption key: a symbol gives the text the caption writes (C2-B-208).
      *
      * @return string
@@ -181,13 +182,14 @@ final class PlainText
     public static function of(array $nodes, ?array $symbols = null): string
     {
         $out = '';
+        $typed = null;
         foreach ($nodes as $node) {
-            // A typed parse builds some nodes readonly while the rest of its content is still paired (`TypedTexts`).
+            // A typed parse closes some nodes as it pairs them while the rest of its content is still paired.
             $out .= match (true) {
                 $node instanceof Node => self::node($node, $symbols),
+                $node instanceof InlineBuilder => $node->plainText($symbols, self::$source, self::$quotes),
                 $node instanceof Text => $node->value,
-                $node instanceof AstNode => (new TypedPlainText())->of([$node]),
-                default => '',
+                default => ($typed ??= new WrittenPlainText(self::$source, self::$quotes, $symbols))->of([$node]),
             };
         }
 

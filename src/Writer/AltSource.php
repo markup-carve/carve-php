@@ -6,9 +6,9 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Inline\Content;
+use MarkupCarve\Carve\Inline\InlineBuilder;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\Scanner;
-use MarkupCarve\Carve\Node;
 
 /**
  * C2-W-097: spell image alternative text without letting its brackets or raw openers close the image early.
@@ -135,9 +135,8 @@ final class AltSource
         $read = (new Scanner(new Content($source, [0, strlen($source)]), $context, 0))->scan();
         $image = $read[0][1] ?? null;
 
-        return count($read) === 1 && $image instanceof Node && $image->type === 'image'
-            && ($image->f['alt'] ?? null) === $alt && ($image->f['key'] ?? null) === $key
-            && ($image->f['refForm'] ?? null) === $form;
+        return count($read) === 1 && $image instanceof InlineBuilder && $image->type === 'image'
+            && $image->alt === $alt && $image->key === $key && $image->refForm === $form;
     }
 
     /**
@@ -177,8 +176,8 @@ final class AltSource
         $read = (new Scanner(new Content($source, [0, strlen($source)]), new InlineContext(), 0))->scan();
         $node = $read[0][1] ?? null;
 
-        return count($read) === 1 && $read[0][0] === Scanner::NODE && $node instanceof Node && $node->type === 'image'
-            && ($node->f['alt'] ?? null) === $alt;
+        return count($read) === 1 && $read[0][0] === Scanner::NODE && $node instanceof InlineBuilder && $node->type === 'image'
+            && $node->alt === $alt;
     }
 
     /**

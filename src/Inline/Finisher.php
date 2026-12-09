@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Inline;
 
 use MarkupCarve\Carve\Ast\Generated\Text;
-use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
-use MarkupCarve\Carve\Node;
 
 /**
  * The last step of the scan, attachment (C2-I-009, C2-I-036), then smart typography (C2-I-104 to
@@ -57,21 +55,16 @@ final class Finisher
     private bool $captionSeen = false;
 
     /**
-     * The typed texts while the top list of a typed parse is built, null in any other list.
-     */
-    private ?TypedTexts $active = null;
-
-    /**
-     * @var array<string, array{kind: string, glyph: string, source: string}>
+     * @var array<string, array{0: string, 1: string, 2: string}>
      */
     private static array $smartFields = [];
 
     /**
      * @param \MarkupCarve\Carve\Inline\Scanner $sc
      * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
-     * @param \MarkupCarve\Carve\Inline\TypedTexts|null $texts Set in a typed parse.
+     * @param \MarkupCarve\Carve\Inline\InlineCloser|null $closer Set in a typed parse that closes nodes as it pairs them.
      */
-    public function __construct(private Scanner $sc, private InlineContext $ctx, private ?TypedTexts $texts = null)
+    public function __construct(private Scanner $sc, private InlineContext $ctx, private ?InlineCloser $closer = null)
     {
         $this->t = $sc->t;
     }
@@ -81,13 +74,11 @@ final class Finisher
      * @param int $after Visible character after the list (-1 for none).
      * @param bool $top The list of the content itself, not of a node in it.
      *
-     * @return array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent> Engine nodes only, unless this is
-     *     the top list of a typed parse.
+     * @return list<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent> Builders only, unless
+     *     a closer closes what resolution never touches.
      */
     public function build(array $items, int $after = -1, bool $top = false): array
     {
-        $outer = $this->active;
-        $this->active = $top ? $this->texts : null;
         if ($this->sc->attaches) {
             $items = $this->attach($items, $top);
         }
@@ -98,7 +89,7 @@ final class Finisher
         while ($k < $count) {
             $item = $items[$k];
             if ($item[0] === Scanner::TEXT) {
-                $text = ($items[$k + 1][0] ?? -1) !== Scanner::TEXT ? $this->plainNode($item, $this->active) : null;
+                $text = ($items[$k + 1][0] ?? -1) !== Scanner::TEXT ? $this->plainNode($item) : null;
                 if ($text !== null) {
                     $out[] = $text;
                     $prev = $this->visible;
@@ -120,53 +111,33 @@ final class Finisher
                 continue;
             }
             $node = $item[1];
-            assert($node instanceof Node);
-            $closed = $this->active === null
-                ? null : $this->typedItem($node, $item[5] instanceof TokenList ? $item[5] : null, $this->active);
-            $prev = $closed === null ? $this->nodeItem($item, $node, $prev, $items, $k + 1, $after) : self::NODE_END;
-            $out[] = $closed ?? $node;
+            assert($node instanceof InlineBuilder);
+            $prev = $this->nodeItem($item, $node, $prev, $items, $k + 1, $after);
+            if ($item[5] instanceof TokenList) {
+                // Built: its tokens and builders go now, not with the whole content.
+                $item[5]->list = [];
+            }
+            $out[] = $this->closer?->closesNow($node, $node->children) ?? $node;
             $k++;
         }
-        $this->active = $outer;
 
         return $out;
-    }
-
-    /**
-     * The readonly node of a code span, an autolink, or formatting or an inline link around one plain text, finished
-     * as `nodeItem()` would; null for any other item, which stays an engine node.
-     */
-    private function typedItem(Node $node, ?TokenList $children, TypedTexts $texts): ?InlineContent
-    {
-        if ($children === null) {
-            $code = $texts->leaf($node);
-            $this->visible = $code === null ? $this->visible : -1;
-
-            return $code;
-        }
-        $list = $children->list;
-        $text = count($list) === 1 && $list[0][0] === Scanner::TEXT && $texts->wraps($node) ? $this->plainNode($list[0], $texts) : null;
-
-        return $text === null ? null : $texts->wrapper($node, [$text]);
     }
 
     /**
      * @param \MarkupCarve\Carve\Inline\TokenList $list
      * @param int $after
      *
-     * @return array<\MarkupCarve\Carve\Node> Engine nodes also in a typed parse: only its top list has typed texts.
+     * @return list<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent>
      */
     private function children(TokenList $list, int $after = -1): array
     {
-        /** @var array<\MarkupCarve\Carve\Node> $children */
-        $children = $this->build($list->list, $after);
-
-        return $children;
+        return $this->build($list->list, $after);
     }
 
     /**
      * @param array<mixed> $item
-     * @param \MarkupCarve\Carve\Node $node
+     * @param \MarkupCarve\Carve\Inline\InlineBuilder $node
      * @param int $prev
      * @param array<int, array<mixed>> $items
      * @param int $k
@@ -174,11 +145,10 @@ final class Finisher
      *
      * @return int The context for the next quote.
      */
-    private function nodeItem(array $item, Node $node, int $prev, array $items, int $k, int $after): int
+    private function nodeItem(array $item, InlineBuilder $node, int $prev, array $items, int $k, int $after): int
     {
         if ($item[5] instanceof TokenList && count($item[5]->list) === 1 && $item[5]->list[0][0] === Scanner::TEXT) {
-            // A node's children are engine nodes, also in a typed parse.
-            $text = $this->plainNode($item[5]->list[0], null);
+            $text = $this->plainNode($item[5]->list[0]);
             if ($text !== null) {
                 $node->children = [$text];
 
@@ -200,7 +170,7 @@ final class Finisher
             return self::NODE_END;
         }
         $kind = $node->kind;
-        if ($kind === NodeType::Comment && ($node->f['form'] ?? '') === 'braced') {
+        if ($kind === NodeType::Comment && $node->variant === 'braced') {
             // C2-I-026: a braced comment counts as nothing for its neighbors.
             return $prev;
         }
@@ -242,14 +212,9 @@ final class Finisher
     /**
      * A lone text item with nothing to replace becomes one text node, as textRun would make it.
      *
-     * @phpstan-return ($texts is null ? \MarkupCarve\Carve\Node|null : \MarkupCarve\Carve\Ast\Generated\Text|null)
-     *
      * @param array<mixed> $item
-     * @param \MarkupCarve\Carve\Inline\TypedTexts|null $texts
-     *
-     * @return \MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\Generated\Text|null
      */
-    private function plainNode(array $item, ?TypedTexts $texts): Node|Text|null
+    private function plainNode(array $item): InlineBuilder|Text|null
     {
         [, $value, $ts, $te, $lit] = $item;
         if (
@@ -263,11 +228,12 @@ final class Finisher
         $this->smartEnd = -2;
         $last = ord($this->t[$te - 1]);
         $this->visible = $last < 0x80 ? $last : Chars::before($this->t, $te);
-        if ($texts !== null) {
-            return $c->base >= 0 ? $texts->text($value, $c->base + $ts, $c->base + $te) : $texts->text($value, $c->src($ts), $c->src($te));
+        if ($this->closer !== null) {
+            return $c->base >= 0
+                ? $this->closer->text($value, $c->base + $ts, $c->base + $te) : $this->closer->text($value, $c->src($ts), $c->src($te));
         }
         $node = clone $this->ctx->textBlank;
-        $node->f = ['value' => $value];
+        $node->value = $value;
         if ($c->base >= 0) {
             $node->start = $c->base + $ts;
             $node->end = $c->base + $te;
@@ -292,7 +258,7 @@ final class Finisher
     {
         $out = [];
         foreach ($items as $item) {
-            if ($item[0] === Scanner::NODE && $item[1] instanceof Node && $item[1]->kind === NodeType::CaptionNumber) {
+            if ($item[0] === Scanner::NODE && $item[1] instanceof InlineBuilder && $item[1]->kind === NodeType::CaptionNumber) {
                 // caption-number.json: only the first bare mark of the top-level text counts.
                 if (!$top || $this->captionSeen) {
                     $item = [Scanner::TEXT, '#', $item[2], $item[3], false];
@@ -309,8 +275,8 @@ final class Finisher
             $last = count($out) - 1;
             $host = $last >= 0 && $out[$last][0] === Scanner::NODE && $out[$last][4] === true && $out[$last][3] === $item[2]
                 ? $out[$last][1] : null;
-            if ($host instanceof Node && (($item[4] ?? false) !== true || isset(self::EMPTY_BLOCK_HOSTS[$host->type]))) {
-                $attrs->applyTo($host);
+            if ($host instanceof InlineBuilder && (($item[4] ?? false) !== true || isset(self::EMPTY_BLOCK_HOSTS[$host->type]))) {
+                $attrs->applyToBuilder($host);
                 $host->end = $this->sc->c->src($item[3]);
                 $out[$last][3] = $item[3];
 
@@ -371,13 +337,13 @@ final class Finisher
                 return Chars::at($this->t, $item[2]);
             }
             // A braced comment shows nothing, so the flow passes through it (C2-I-099).
-            if ($item[1] instanceof Node && $item[1]->kind === NodeType::Comment) {
+            if ($item[1] instanceof InlineBuilder && $item[1]->kind === NodeType::Comment) {
                 $k++;
 
                 continue;
             }
             // An inline footnote shows a marker, not its content (C2-I-099).
-            if (!$item[5] instanceof TokenList || ($item[1] instanceof Node && $item[1]->kind === NodeType::InlineFootnote)) {
+            if (!$item[5] instanceof TokenList || ($item[1] instanceof InlineBuilder && $item[1]->kind === NodeType::InlineFootnote)) {
                 return -1;
             }
             if ($item[5]->list === []) {
@@ -395,7 +361,7 @@ final class Finisher
      * @param array<int, array<mixed>> $run
      * @param int $prev
      * @param int $next
-     * @param array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent> $out
+     * @param list<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent> $out
      *
      * @return void
      */
@@ -420,7 +386,7 @@ final class Finisher
             // A text with nothing to replace is one text node.
             $start = $this->sc->c->src($ts);
             $end = $this->sc->c->src($te);
-            $out[] = $this->active === null ? $this->ctx->text($value, $start, $end) : $this->active->text($value, $start, $end);
+            $out[] = $this->text($value, $start, $end);
             $this->visible = Chars::before($this->t, $te);
 
             return;
@@ -490,7 +456,7 @@ final class Finisher
      * @param int $first
      * @param int $prev
      * @param int $next
-     * @param array<int, array<mixed>|\MarkupCarve\Carve\Node> $pieces
+     * @param array<int, array<mixed>|\MarkupCarve\Carve\Inline\InlineBuilder> $pieces
      *
      * @return void
      */
@@ -514,9 +480,9 @@ final class Finisher
                     $this->plain($plain, $j, $pieces);
                     $node = $this->sc->node(NodeType::Abbreviation, $j, $j + $len);
                     $this->ctx->abbreviation = true;
-                    $node->f['key'] = $word;
-                    $node->f['namespace'] = 'abbr';
-                    $node->f['expansion'] = $this->ctx->abbreviations[$word];
+                    $node->key = $word;
+                    $node->namespace = 'abbr';
+                    $node->text = $this->ctx->abbreviations[$word];
                     $pieces[] = $node;
                     $plain = $j + $len;
                 }
@@ -534,7 +500,7 @@ final class Finisher
             $this->plain($plain, $j, $pieces);
             foreach ($matches as [$kind, $len]) {
                 $node = $this->sc->node(NodeType::SmartPunctuation, $j, $j + $len);
-                $node->f = $this->smartFields($kind, substr($t, $j, $len));
+                [$node->variant, $node->text, $node->value] = $this->smartFields($kind, substr($t, $j, $len));
                 $pieces[] = $node;
                 $j += $len;
                 $this->smartEnd = $j;
@@ -549,9 +515,9 @@ final class Finisher
     }
 
     /**
-     * One shared field array per short spelling: a run of dashes is otherwise one hash array per node.
+     * The kind, glyph and source of a smart punctuation node, cached per short spelling.
      *
-     * @return array{kind: string, glyph: string, source: string}
+     * @return array{0: string, 1: string, 2: string}
      */
     private function smartFields(string $kind, string $source): array
     {
@@ -559,11 +525,7 @@ final class Finisher
         if (isset(self::$smartFields[$key])) {
             return self::$smartFields[$key];
         }
-        $fields = [
-            'kind' => $kind,
-            'glyph' => Tables::SMART_GLYPHS[$kind] ?? Tables::SMART_RUNS[$source][1] ?? '',
-            'source' => $source,
-        ];
+        $fields = [$kind, Tables::SMART_GLYPHS[$kind] ?? Tables::SMART_RUNS[$source][1] ?? '', $source];
         if (strlen($source) <= 3) {
             self::$smartFields[$key] = $fields;
         }
@@ -574,7 +536,7 @@ final class Finisher
     /**
      * @param int $from
      * @param int $to
-     * @param array<int, array<mixed>|\MarkupCarve\Carve\Node> $pieces
+     * @param array<int, array<mixed>|\MarkupCarve\Carve\Inline\InlineBuilder> $pieces
      *
      * @return void
      */
@@ -607,7 +569,7 @@ final class Finisher
 
     /**
      * @param array<int, mixed> $pieces
-     * @param array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent> $out
+     * @param list<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent> $out
      *
      * @return void
      */
@@ -617,13 +579,13 @@ final class Finisher
         $start = -1;
         $end = -1;
         foreach ($pieces as $p) {
-            if ($p instanceof Node) {
+            if ($p instanceof InlineBuilder) {
                 if ($start >= 0) {
                     $out[] = $this->text($value, $this->sc->c->src($start), $this->sc->c->src($end));
                     $value = '';
                     $start = -1;
                 }
-                $out[] = $p;
+                $out[] = $this->closer?->closesNow($p, null) ?? $p;
 
                 continue;
             }
@@ -639,9 +601,9 @@ final class Finisher
         }
     }
 
-    private function text(string $value, int $start, int $end): Node|Text
+    private function text(string $value, int $start, int $end): InlineBuilder|Text
     {
-        return $this->active?->text($value, $start, $end) ?? $this->ctx->text($value, $start, $end);
+        return $this->closer?->text($value, $start, $end) ?? $this->ctx->text($value, $start, $end);
     }
 
     /**

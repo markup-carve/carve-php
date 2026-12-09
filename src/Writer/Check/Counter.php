@@ -8,10 +8,10 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\Content;
 use MarkupCarve\Carve\Inline\Delimiters;
+use MarkupCarve\Carve\Inline\InlineBuilder;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\Scanner;
 use MarkupCarve\Carve\Inline\TokenList;
-use MarkupCarve\Carve\Node as CarveNode;
 
 /**
  * C2-I-118: paired inline events of one paragraph, before the finisher builds its inline tree.
@@ -76,15 +76,14 @@ final class Counter
                 continue;
             }
             if (
-                ($item[0] ?? null) !== Scanner::NODE || !($item[1] ?? null) instanceof CarveNode
+                ($item[0] ?? null) !== Scanner::NODE || !($item[1] ?? null) instanceof InlineBuilder
                 || !is_int($item[2] ?? null) || !is_int($item[3] ?? null)
             ) {
                 return false;
             }
             $node = $item[1];
             if (in_array($node->type, ['emphasis', 'strong', 'link'], true)) {
-                $key = $node->type === 'link' && is_string($node->f['key'] ?? null)
-                    ? Chars::fold($node->f['key']) : null;
+                $key = $node->type === 'link' && $node->key !== null ? Chars::fold($node->key) : null;
                 $pairs[] = [$node->type, $item[2], $item[3], $key];
             } elseif (!in_array($node->type, ['soft_break', 'hard_break'], true)) {
                 return false;

@@ -12,8 +12,8 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Block\TypedFrameBuilder;
 use MarkupCarve\Carve\Block\TypedLeafFactory;
+use MarkupCarve\Carve\Inline\InlineBuilder;
 use MarkupCarve\Carve\Inline\Scanner;
-use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Utf8;
 
 /**
@@ -53,7 +53,7 @@ final class TypedContentCollector
     /**
      * The footnote references and inline footnotes directly inside each inline footnote, by object id.
      *
-     * @var array<int, list<\MarkupCarve\Carve\Node>>
+     * @var array<int, list<\MarkupCarve\Carve\Inline\InlineBuilder>>
      */
     public array $innerNotes = [];
 
@@ -65,17 +65,12 @@ final class TypedContentCollector
     public array $byFootnote = [];
 
     /**
-     * Whether a content is a caption or holds numbered display math: only then do captions and equations take numbers.
+     * Whether a content is a caption: only then do captions take numbers.
      */
     public bool $numbered = false;
 
     /**
-     * @var list<\MarkupCarve\Carve\Node>
-     */
-    private array $maths = [];
-
-    /**
-     * @var list<\MarkupCarve\Carve\Node>
+     * @var list<\MarkupCarve\Carve\Inline\InlineBuilder>
      */
     private array $refs = [];
 
@@ -156,13 +151,13 @@ final class TypedContentCollector
         $pending = $nodes;
         while ($pending !== []) {
             $node = array_pop($pending);
-            if (!$node instanceof Node) {
+            if (!$node instanceof InlineBuilder) {
                 continue;
             }
-            if (($node->kind === NodeType::Link || $node->kind === NodeType::Image) && is_string($node->f['key'] ?? null)) {
+            if (($node->kind === NodeType::Link || $node->kind === NodeType::Image) && $node->key !== null) {
                 $refs[] = $node;
             }
-            array_push($pending, ...Walk::allKids($node));
+            array_push($pending, ...$node->children ?? []);
         }
         $item->paired = $nodes;
         if ($refs !== []) {
@@ -269,7 +264,7 @@ final class TypedContentCollector
         $nodes = $this->leaves->parseInline($item->spans(), $mode);
         $notes = $this->index($nodes);
         $item->paired = $nodes;
-        if ($closes && $notes === [] && $this->maths === [] && $this->refs === []) {
+        if ($closes && $notes === [] && $this->refs === []) {
             return true;
         }
         $this->register($out, $item, $nodes, $notes);
@@ -327,15 +322,15 @@ final class TypedContentCollector
     /**
      * @param list<\MarkupCarve\Carve\Resolve\TypedContent> $out
      * @param \MarkupCarve\Carve\Block\TypedFrameBuilder $owner
-     * @param list<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param list<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent> $nodes
      * @param bool $caption
      */
     private function collected(array &$out, TypedFrameBuilder $owner, array $nodes, bool $caption = false): void
     {
         $notes = $this->index($nodes);
-        // Resolution reads a content for its notes, maths, references or caption mark; a cell or line without them
+        // Resolution reads a content for its notes, references or caption mark; a cell or line without them
         // closes from the pairing alone.
-        if ($caption || $notes !== [] || $this->maths !== [] || $this->refs !== []) {
+        if ($caption || $notes !== [] || $this->refs !== []) {
             $this->register($out, $owner, $nodes, $notes, $caption);
         }
     }
@@ -343,14 +338,14 @@ final class TypedContentCollector
     /**
      * @param list<\MarkupCarve\Carve\Resolve\TypedContent> $out
      * @param \MarkupCarve\Carve\Block\TypedFrameBuilder $owner
-     * @param list<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent> $nodes
-     * @param list<\MarkupCarve\Carve\Node> $notes
+     * @param list<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param list<\MarkupCarve\Carve\Inline\InlineBuilder> $notes
      * @param bool $caption
      */
     private function register(array &$out, TypedFrameBuilder $owner, array $nodes, array $notes, bool $caption = false): void
     {
-        $content = new TypedContent($nodes, $owner, $caption, $notes, $this->maths, $this->refs, $this->scope);
-        $this->numbered = $this->numbered || $caption || $this->maths !== [];
+        $content = new TypedContent($nodes, $owner, $caption, $notes, $this->refs, $this->scope);
+        $this->numbered = $this->numbered || $caption;
         $out[] = $content;
         $this->byOwner[spl_object_id($owner)][] = $content;
     }
@@ -370,13 +365,12 @@ final class TypedContentCollector
     /**
      * Lists the nodes resolution visits in one content, and reserves the ids authored in it.
      *
-     * @param array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param array<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent> $nodes
      *
-     * @return list<\MarkupCarve\Carve\Node> Footnote references and inline footnotes outside any inline footnote.
+     * @return list<\MarkupCarve\Carve\Inline\InlineBuilder> Footnote references and inline footnotes outside any inline footnote.
      */
     private function index(array $nodes): array
     {
-        $this->maths = [];
         $this->refs = [];
         $notes = [];
         $this->walk($nodes, $notes);
@@ -388,20 +382,17 @@ final class TypedContentCollector
      * One walk per content: reserves authored ids and lists the nodes resolution visits, so its passes skip the
      * rest of the tree.
      *
-     * @param array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\InlineContent> $nodes
-     * @param list<\MarkupCarve\Carve\Node> $notes
+     * @param array<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param list<\MarkupCarve\Carve\Inline\InlineBuilder> $notes
      */
     private function walk(array $nodes, array &$notes): void
     {
         foreach ($nodes as $node) {
-            if (!$node instanceof Node) {
-                // A readonly text or break holds no key, note or attribute.
+            if (!$node instanceof InlineBuilder) {
+                // A node that closed as it was paired holds no key, note or attribute.
                 continue;
             }
-            $f = $node->f;
-            if (isset($f['attrs']) && $f['attrs'] instanceof Attrs) {
-                $this->reserveAttrs($f['attrs']);
-            }
+            $this->reserveAttrs($node->attrs);
             $kind = $node->kind;
             if ($kind === NodeType::InlineFootnote) {
                 $notes[] = $node;
@@ -411,14 +402,12 @@ final class TypedContentCollector
 
                 continue;
             }
-            if (isset(self::KEYED[$node->type]) && isset($f['key']) && is_string($f['key'])) {
+            if (isset(self::KEYED[$node->type]) && $node->key !== null) {
                 if ($kind === NodeType::FootnoteRef) {
                     $notes[] = $node;
                 } else {
                     $this->refs[] = $node;
                 }
-            } elseif ($kind === NodeType::Math && isset($f['numberPrefix']) && is_string($f['numberPrefix'])) {
-                $this->maths[] = $node;
             }
             if ($node->children !== null) {
                 $this->walk($node->children, $notes);

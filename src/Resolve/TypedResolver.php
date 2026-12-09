@@ -10,9 +10,9 @@ use MarkupCarve\Carve\Block\TypedFrameBuilder;
 use MarkupCarve\Carve\Block\TypedLeafFactory;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Inline\Chars;
+use MarkupCarve\Carve\Inline\InlineBuilder;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
-use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Utf8;
 
 /**
@@ -41,7 +41,7 @@ final class TypedResolver
     /**
      * Notes in number order: a footnote definition, or the inline footnote itself (C2-H-087).
      *
-     * @var list<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Block\TypedFrameBuilder>
+     * @var list<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Block\TypedFrameBuilder>
      */
     private array $notes = [];
 
@@ -87,7 +87,7 @@ final class TypedResolver
     private array $byOwner = [];
 
     /**
-     * @var array<int, list<\MarkupCarve\Carve\Node>>
+     * @var array<int, list<\MarkupCarve\Carve\Inline\InlineBuilder>>
      */
     private array $innerNotes = [];
 
@@ -164,16 +164,16 @@ final class TypedResolver
     /**
      * The expansions a parse may copy into its tree, in document order, about eight bytes per source byte.
      *
-     * @param array<\MarkupCarve\Carve\Node> $nodes
+     * @param array<\MarkupCarve\Carve\Inline\InlineBuilder> $nodes
      * @param int $budget
      */
     private function limitExpansions(array $nodes, int &$budget): void
     {
         foreach ($nodes as $node) {
-            $expansion = $node->f['expansion'] ?? null;
-            if ($node->kind === NodeType::Abbreviation && is_string($expansion)) {
+            $expansion = $node->text;
+            if ($node->kind === NodeType::Abbreviation && $expansion !== null) {
                 if (strlen($expansion) > $budget) {
-                    unset($node->f['expansion']);
+                    $node->text = null;
                 } else {
                     $budget -= strlen($expansion);
                 }
@@ -210,7 +210,7 @@ final class TypedResolver
         // The queue grows while it is read: a note can reference a later note.
         for ($at = 0; isset($this->notes[$at]); $at++) {
             $note = $this->notes[$at];
-            if ($note instanceof Node) {
+            if ($note instanceof InlineBuilder) {
                 $this->noteRefs($this->innerNotes[spl_object_id($note)] ?? [], $this->scopes[spl_object_id($note)]);
 
                 continue;
@@ -222,7 +222,7 @@ final class TypedResolver
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Node> $nodes
+     * @param array<\MarkupCarve\Carve\Inline\InlineBuilder> $nodes
      * @param \MarkupCarve\Carve\Resolve\TypedDefinitions $scope The definitions the references resolve against.
      */
     private function noteRefs(array $nodes, TypedDefinitions $scope): void
@@ -231,19 +231,19 @@ final class TypedResolver
             if ($node->kind === NodeType::InlineFootnote) {
                 $this->notes[] = $node;
                 $this->scopes[spl_object_id($node)] = $scope;
-                $node->f['number'] = count($this->notes);
+                $node->number = count($this->notes);
 
                 continue;
             }
-            $key = $node->f['key'] ?? null;
-            $definition = is_string($key) ? $scope->footnote($key) : null;
+            $key = $node->key;
+            $definition = $key === null ? null : $scope->footnote($key);
             if ($definition !== null) {
                 $id = spl_object_id($definition);
                 if (!isset($this->footnoteNumber[$id])) {
                     $this->notes[] = $definition;
                     $this->footnoteNumber[$id] = count($this->notes);
                 }
-                $node->f['number'] = $this->footnoteNumber[$id];
+                $node->number = $this->footnoteNumber[$id];
             }
         }
     }
@@ -294,14 +294,14 @@ final class TypedResolver
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Node> $nodes
+     * @param array<\MarkupCarve\Carve\Inline\InlineBuilder> $nodes
      * @param \MarkupCarve\Carve\Resolve\TypedDefinitions $scope
      */
     private function references(array $nodes, TypedDefinitions $scope): void
     {
         foreach ($nodes as $node) {
-            $key = $node->f['key'] ?? null;
-            if (!is_string($key)) {
+            $key = $node->key;
+            if ($key === null) {
                 continue;
             }
             match ($node->kind) {
@@ -315,49 +315,34 @@ final class TypedResolver
     /**
      * C2-I-081 to C2-I-084: link definitions first, then the headings for a link.
      */
-    private function linkReference(Node $node, string $key, TypedDefinitions $scope): void
+    private function linkReference(InlineBuilder $node, string $key, TypedDefinitions $scope): void
     {
-        if (($node->f['namespace'] ?? null) !== 'link') {
+        if ($node->namespace !== 'link') {
             return;
         }
-        $field = $node->kind === NodeType::Image ? 'src' : 'href';
-        // C2-A-115, C2-A-135: the tooltip of a reference use is a result field, copied from its definition.
-        unset($node->f[$field], $node->f['tooltip']);
         $definition = $scope->link($key);
-        if ($definition !== null) {
-            $node->f[$field] = $definition->href;
-            if ($definition->tooltip !== null) {
-                $node->f['tooltip'] = $definition->tooltip;
-            }
-
-            return;
-        }
-        if ($node->kind === NodeType::Image || ($node->f['refForm'] ?? null) === 'shortcut' || $this->headingKeys === []) {
+        // C2-A-115, C2-A-135: the target (an image's source) and tooltip of a reference use are result fields.
+        $node->href = $definition?->href;
+        $node->tooltip = $definition?->tooltip;
+        if ($definition !== null || $node->kind === NodeType::Image || $node->refForm === 'shortcut' || $this->headingKeys === []) {
             return;
         }
         $plain = $this->plainKeys[$key] ??= Resolver::nfc(Chars::fold(PlainText::of(
-            InlineRunner::parse($key, [0, strlen($key)], new InlineContext()),
+            InlineRunner::builders($key, [0, strlen($key)], new InlineContext()),
         )));
         if ($plain !== '' && isset($this->headingKeys[$plain])) {
-            $node->f['href'] = '#' . $this->headingKeys[$plain];
+            $node->href = '#' . $this->headingKeys[$plain];
         }
     }
 
-    private function xref(Node $node, string $key): void
+    private function xref(InlineBuilder $node, string $key): void
     {
-        unset($node->f['href']);
         $target = $this->xrefIds[Resolver::nfc($key)] ?? null;
-        if ($target !== null) {
-            $node->f['href'] = '#' . $target;
-        }
+        $node->href = $target === null ? null : '#' . $target;
     }
 
-    private function abbreviation(Node $node, string $key, TypedDefinitions $scope): void
+    private function abbreviation(InlineBuilder $node, string $key, TypedDefinitions $scope): void
     {
-        unset($node->f['expansion']);
-        $definition = $scope->abbreviation($key);
-        if ($definition !== null) {
-            $node->f['expansion'] = $definition->expansion;
-        }
+        $node->text = $scope->abbreviation($key)?->expansion;
     }
 }
