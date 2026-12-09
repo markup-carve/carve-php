@@ -231,8 +231,8 @@ final class TypedClaims
     /**
      * C2-X-015, C2-X-018, C2-X-022: one extension node of the claimed role with the declared name and version, which
      * holds no core inline extension. The typed parse resolved the claimed body before the claims, as the engine
-     * resolves the fallback after them (C2-X-032), but the engine leaves the copies in the slots unresolved: a caption
-     * or a slot copy a resolve numbers or keys follows `$slotCopies`.
+     * resolves the fallback after them (C2-X-032), but the engine leaves the copies in the slots unresolved: a slot
+     * copy a resolve numbers or keys follows `$slotCopies`.
      *
      * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
      */
@@ -247,9 +247,12 @@ final class TypedClaims
             throw new TypedClaimFallback();
         }
         $refused = $this->slotCopies === SlotCopies::Refused;
+        // A captioned fence keeps its own line below the attribute lines only on the engine parse, which a tree's
+        // render under `sourceLines` writes; the readonly render records it itself.
+        $captions = $this->slotCopies === SlotCopies::Resolved;
         foreach ((new NodeWalker($extension))->walk() as $inside) {
             // C2-X-022: the engine pass lowers a core inline extension in a fallback to its span.
-            if ($inside instanceof InlineExtension && !str_contains($inside->name, '.') || $refused && $inside instanceof Caption) {
+            if ($inside instanceof InlineExtension && !str_contains($inside->name, '.') || !$captions && $inside instanceof Caption) {
                 throw new TypedClaimFallback();
             }
         }

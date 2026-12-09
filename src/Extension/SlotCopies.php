@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 /**
- * How the typed claim pass treats a claimed node whose caption or slot copies the resolve touched (C2-X-032).
+ * How the typed claim pass treats a claimed node with a caption or with slot copies the resolve touched (C2-X-032).
  *
  * @internal
  */
@@ -17,12 +17,13 @@ enum SlotCopies
     case Refused;
 
     /**
-     * The copies keep the resolve's results: the readonly render reads them as the engine render does.
+     * The copies keep the resolve's results, and a claimed node may hold a caption: the readonly render reads them as
+     * the engine render does.
      */
     case Resolved;
 
     /**
-     * The copies keep the parse's state, as the engine's `parse()` leaves them.
+     * The copies keep the parse's state, as the engine's `parse()` leaves them; a caption is refused.
      */
     case Unresolved;
 }
