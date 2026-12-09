@@ -96,7 +96,7 @@ trait WriteLocalAndUnspelledRepair
             $localDecided,
             $bareFails,
         );
-        $needsKindRound = false;
+        $needsKindRound = (new OwnMarkPair($this->nodeRead))->atRisk($tree, $localEscapes);
         $conservativeLater = false;
         if ($read !== null && $bareSource !== null && $readPrint !== $treePrint) {
             // The kind check above marked this same bare form of the same tree.
@@ -106,7 +106,8 @@ trait WriteLocalAndUnspelledRepair
             $markedBare = [$bareSource, $bare];
             $bareCompared = $this->compare->compare($bare, $read, $tree, $treePrint, false);
             $reported = $bareCompared['openers'];
-            $needsKindRound = RepairPlanner::expandedKindEscapes($this->nodeRead, $tree, $reported, $localEscapes) !== $localEscapes;
+            $needsKindRound = $needsKindRound
+                || RepairPlanner::expandedKindEscapes($this->nodeRead, $tree, $reported, $localEscapes) !== $localEscapes;
             // C2-W-088, C2-W-125: a span the parse reads on a node's own opener with another extent is that node, which
             // reports nothing; the rounds repair it, not the local heuristics.
             $needsKindRound = $needsKindRound || ($reported === [] && $bareCompared['moved'] !== []);

@@ -336,7 +336,7 @@ trait WriteCheckInitialization
         }
         // C2-W-124: a local write the heuristics call safe is still read back where the tree is a parse's; one that
         // reads as another tree goes to the rounds.
-        $unchecked = !$undecided && !$risk;
+        $unchecked = !$undecided && !$risk && !(new OwnMarkPair($this->nodeRead))->atRisk($tree, $localEscapes);
         // A form equal to the source the tree was parsed from reads back as that tree, and a tree without ASCII
         // punctuation in its strings takes no escape decision that could misread.
         // Without the source, a braced opener in the text of its span goes to the rounds as a parse's tree does, and any

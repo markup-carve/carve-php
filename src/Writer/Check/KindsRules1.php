@@ -49,15 +49,17 @@ trait KindsRules1
         $pending = array_map(static fn (Node $node): array => [$node, false], $group);
         while (($item = array_pop($pending)) !== null) {
             [$node, $bareBreaks] = $item;
+            // An inline title and a caption are leaf blocks of their own (carve-js `inlineTitleOf`, `writtenCaption`).
+            $title = $node->kind === NodeType::CodeBlock ? null : $node->slot('title');
+            if ($title !== null) {
+                self::addKindBlock($owners, $title, $bareBreaks);
+            }
+            $caption = self::writtenCaption($node);
+            if ($caption !== null) {
+                $pending[] = [$caption, $bareBreaks];
+            }
             if (Compare::isInlineParent($node)) {
-                $block = new KindBlock();
-                self::flatten($node->children(), $block->leaves, $bareBreaks);
-                foreach ($block->leaves as $index => $leaf) {
-                    if ($leaf->text !== null) {
-                        $owners[spl_object_id($leaf->text)] = $block;
-                        $block->places[spl_object_id($leaf->text)] = $index;
-                    }
-                }
+                self::addKindBlock($owners, $node->children(), $bareBreaks);
 
                 continue;
             }
@@ -70,6 +72,34 @@ trait KindsRules1
         }
 
         return $owners;
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Writer\Check\KindBlock> $owners
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * @param bool $bareBreaks
+     */
+    private static function addKindBlock(array &$owners, array $nodes, bool $bareBreaks): void
+    {
+        $block = new KindBlock();
+        self::flatten($nodes, $block->leaves, $bareBreaks);
+        foreach ($block->leaves as $index => $leaf) {
+            if ($leaf->text !== null) {
+                $owners[spl_object_id($leaf->text)] = $block;
+                $block->places[spl_object_id($leaf->text)] = $index;
+            }
+        }
+    }
+
+    /**
+     * The caption of a node, or of the captioned code block an extension node claimed (C2-X-082).
+     */
+    private static function writtenCaption(Node $node): ?Node
+    {
+        $fallback = $node->kind === NodeType::BlockExtension ? $node->slot('fallback') ?? [] : [];
+        $fence = count($fallback) === 1 && $fallback[0]->kind === NodeType::CodeBlock ? $fallback[0] : null;
+
+        return ($node->slot('caption') ?? $fence?->slot('caption') ?? [])[0] ?? null;
     }
 
     /**
