@@ -146,6 +146,11 @@ trait ParseOperations
         );
     }
 
+    public static function supportsIncrementalParagraphReuse(): bool
+    {
+        return true;
+    }
+
     /**
      * Render, with the entries of the parse and the render-loss channels (C2-A-173). A tree has no parse entries.
      *

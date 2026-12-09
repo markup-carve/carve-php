@@ -22,11 +22,14 @@ use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Include\IncludeResolver;
 use MarkupCarve\Carve\Include\ResolverBridge;
 use MarkupCarve\Carve\Json\Envelope;
+use MarkupCarve\Carve\Json\PatchEntryReader;
+use MarkupCarve\Carve\Json\PatchValue;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeMigration;
 use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedTree;
+use MarkupCarve\Carve\Merge\JsonValue;
 use MarkupCarve\Carve\Output\CarveWriter;
 use MarkupCarve\Carve\Output\HtmlWriter;
 use MarkupCarve\Carve\Output\WriterRegistry;
@@ -204,6 +207,37 @@ trait TreeOperations
     public static function diffTree(Node $a, Node $b): array
     {
         return TreePatch::diff(self::encodeTree($a), self::encodeTree($b));
+    }
+
+    /**
+     * Applies a JSON Patch to the encoded tree and decodes the result; `$tree` is not changed. The carve readiness
+     * harness drives this call with the operations of a clause case as decoded arrays.
+     *
+     * @param \MarkupCarve\Carve\Node|string $tree A tree, or its canonical JSON (`encodeTree()`).
+     * @param array<mixed> $patch The operations, as arrays or `stdClass` objects.
+     * @param array<string, mixed> $options `fingerprint`, the `treeFingerprint` of the tree the patch was made against,
+     *   and `extensions` as for `decodeTree`.
+     *
+     * @throws \MarkupCarve\Carve\CarveOptionError
+     *
+     * @return \MarkupCarve\Carve\Node
+     */
+    public static function applyPatch(Node|string $tree, array $patch, array $options = []): Node
+    {
+        $fingerprint = $options['fingerprint'] ?? null;
+        if ($fingerprint !== null && !is_string($fingerprint)) {
+            throw new CarveOptionError('fingerprint', 'not a string');
+        }
+        unset($options['fingerprint']);
+        $reader = self::readerOptions($options);
+        $entries = json_decode((string)json_encode($patch, JSON_PRESERVE_ZERO_FRACTION), false, PatchValue::DEPTH);
+
+        return TreePatch::apply(
+            is_string($tree) ? $tree : self::encodeTree($tree),
+            (new PatchEntryReader())->operations((new JsonValue())->isJson($entries) ? $entries : null),
+            $fingerprint,
+            static fn (string $json): Node => TreeReader::read($json, $reader),
+        );
     }
 
     /**
