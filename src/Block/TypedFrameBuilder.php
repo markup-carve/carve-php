@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Enum\ListSpacing;
 use MarkupCarve\Carve\Ast\Enum\TaskMark;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\Caption;
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Generated\DefinitionList;
 use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
@@ -16,6 +18,7 @@ use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -278,10 +281,35 @@ final class TypedFrameBuilder
         if ($frame === null) {
             return $node;
         }
-        $frame->handle = $this->caption === null
-            ? $node : $leaves->withCaption($node, $this->caption, $frame, $this->hardBreaks);
+        if ($this->caption === null) {
+            $frame->handle = $node;
+        } else {
+            // The copy takes the resolved content; the directive's own caption is parsed again, unresolved (C2-N-074).
+            $copy = $node instanceof IncludeNode && $this->expansion?->copiesCaption === true
+                ? $leaves->captionCopy($this->caption, $this->hardBreaks) : null;
+            $captioned = $leaves->withCaption($node, $this->caption, $frame, $this->hardBreaks);
+            $frame->handle = $copy === null ? $captioned : $this->withCopy($captioned, $copy);
+        }
 
         return $frame->handle;
+    }
+
+    /**
+     * C2-N-072: the code block or table of a code or delimited table include carries a copy of the directive's caption,
+     * without positions; the resolve numbers the copy only.
+     */
+    private function withCopy(Node $node, Caption $copy): Node
+    {
+        if (!$node instanceof IncludeNode) {
+            return $node;
+        }
+        $child = $node->children[0] ?? null;
+
+        return match (true) {
+            $child instanceof CodeBlock => $node->withChildren([$child->withCaption($copy)]),
+            $child instanceof Table => $node->withChildren([$child->withCaption($copy)]),
+            default => $node,
+        };
     }
 
     private function claimedNode(TypedLeafFactory $leaves): Node

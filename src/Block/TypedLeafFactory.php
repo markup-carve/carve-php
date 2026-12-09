@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Ast\Enum\TaskMark;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\Caption;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
@@ -421,6 +422,11 @@ final class TypedLeafFactory
     public function withCaption(Node $target, Frame $caption, Frame $frame, bool $hardBreaks = false): Node
     {
         return $this->inlines->withCaption($target, $caption, $frame, $hardBreaks);
+    }
+
+    public function captionCopy(Frame $caption, bool $hardBreaks): Caption
+    {
+        return $this->inlines->captionCopy($caption, $hardBreaks);
     }
 
     /**

@@ -174,6 +174,11 @@ final class TypedIncludeExpansionTest extends TestCase
             ],
             'delimited include with open quoting' => ["> {table}\n> {{ a.csv @code:csv }}\n", ['a.csv' => "Name,\"Price\nA,1\n"]],
             'delimited include past its rows' => ["{table}\n{{ a.csv @code:csv @rows:4-4 }}\n", ['a.csv' => "H\na\n"]],
+            'captioned delimited include' => [
+                "> {#t table}\n> {{ a.csv @code:csv }}\n> ^ Table #: Plans^[n] [s]{#q}\n",
+                ['a.csv' => "Name,Price\nA,1\n"],
+            ],
+            'captioned code include' => ["- {{ a.js @code:js }}\n  ^ Listing #: x [r]\n\n[r]: /r\n", ['a.js' => "one\n"]],
             'delimited include with duplicate columns' => [
                 "{table}\n{{ a.csv @code:csv @cols:\"Price,Price\" }}\n",
                 ['a.csv' => "Name,Price\nA,1\n"],
@@ -209,6 +214,22 @@ final class TypedIncludeExpansionTest extends TestCase
                 . "    <tr><td>B</td><td>2</td></tr>\n  </tbody>\n</table>",
             (new ReadonlyHtml())->ofSource($source, $options, false)?->html,
         );
+    }
+
+    /**
+     * C2-N-072, C2-N-074: the table or code block of a captioned include carries the numbered copy of the caption, and
+     * the render takes the readonly nodes.
+     */
+    public function testACaptionedIncludeRendersItsCopyFromTheTypedParse(): void
+    {
+        $source = "| a |\n^ Table #: first\n\n{table}\n{{ a.csv @code:csv }}\n^ Table #: Plans^[n]\n\n{{ a.js @code }}\n^ Listing #: x\n";
+        $options = self::options(['a.csv' => "Name\nA\n", 'a.js' => "one\n"]);
+        $html = (new ReadonlyHtml())->ofSource($source, $options, false)?->html;
+
+        self::assertNotNull($html);
+        self::assertStringContainsString('<caption>Table 2: Plans<a id="fnref1"', $html);
+        self::assertStringContainsString('<figcaption>Listing 1: x</figcaption>', $html);
+        self::assertSame(Engine::render($source, $options), $html);
     }
 
     /**
