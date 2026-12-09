@@ -58,12 +58,15 @@ final class ClaimBeforeResolutionTest extends TestCase
     public static function resolvedFields(): array
     {
         $href = static fn (Node $node): ?string => $node instanceof Link ? $node->href ?? '-' : null;
+        $src = static fn (Node $node): ?string => $node instanceof Image ? $node->src ?? '-' : null;
+        $id = static fn (Node $node): ?string => $node instanceof Heading ? $node->generatedId ?? '-' : null;
+        $number = static fn (Node $node): ?int => $node instanceof FootnoteRef ? $node->number ?? -1 : null;
 
         return [
             'reference link defined later' => ["::: item\nA [link][foo].\n:::\n\n[foo]: /later \"T\"\n", $href],
-            'reference image' => ["[i]: /i.png\n\n::: item\n![alt][i]\n:::\n", static fn (Node $node): ?string => $node instanceof Image ? $node->src ?? '-' : null],
-            'heading id' => ["# Head\n\n::: item\n# Head\n:::\n", static fn (Node $node): ?string => $node instanceof Heading ? $node->generatedId ?? '-' : null],
-            'footnote number' => ["::: item\nNote[^n].\n:::\n\n[^n]: foot\n", static fn (Node $node): ?int => $node instanceof FootnoteRef ? $node->number ?? -1 : null],
+            'reference image' => ["[i]: /i.png\n\n::: item\n![alt][i]\n:::\n", $src],
+            'heading id' => ["# Head\n\n::: item\n# Head\n:::\n", $id],
+            'footnote number' => ["::: item\nNote[^n].\n:::\n\n[^n]: foot\n", $number],
             'in a quote' => ["[k]: /url\n\n> ::: item\n> [k] here\n> :::\n", $href],
         ];
     }
@@ -112,7 +115,7 @@ final class ClaimBeforeResolutionTest extends TestCase
     #[DataProvider('keptShapes')]
     public function testATransformKeepingTheClaimedNodesGivesTheEngineTree(string $source): void
     {
-        $keep = static fn (Claim $claim, Div $div): BlockExtension => new BlockExtension(
+        $keep = static fn (Div $div): BlockExtension => new BlockExtension(
             children: $div->children,
             name: 'm.item',
             version: '1',
@@ -124,7 +127,7 @@ final class ClaimBeforeResolutionTest extends TestCase
     public function testALinkTheTransformRebuildsFromTheViewIsResolvedAsTheEngineResolvesIt(): void
     {
         $source = "[k]: /url\n\n::: item\n[k][]\n:::\n";
-        $rebuild = static function (Claim $claim, Div $div): BlockExtension {
+        $rebuild = static function (Div $div): BlockExtension {
             $paragraph = $div->children[0];
             self::assertInstanceOf(Paragraph::class, $paragraph);
             $link = $paragraph->children[0];
@@ -177,7 +180,8 @@ final class ClaimBeforeResolutionTest extends TestCase
     }
 
     /**
-     * @param \Closure(\MarkupCarve\Carve\Extension\Claim, \MarkupCarve\Carve\Ast\Generated\Div): \MarkupCarve\Carve\Ast\Generated\BlockExtension $transform
+     * @param string $source
+     * @param \Closure(\MarkupCarve\Carve\Ast\Generated\Div): \MarkupCarve\Carve\Ast\Generated\BlockExtension $transform
      */
     private function assertEngineTree(string $source, Closure $transform): string
     {
@@ -189,7 +193,7 @@ final class ClaimBeforeResolutionTest extends TestCase
                 $div = $claim->typedNode();
                 self::assertInstanceOf(Div::class, $div);
 
-                return $transform($claim, $div);
+                return $transform($div);
             },
         );
         $engine = Carve::encodeTree(TypedTree::fromInternal(Engine::parse($source, ['extensions' => [$definition]], false), null));

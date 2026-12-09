@@ -245,8 +245,12 @@ final class TypedClaims
      *
      * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
      */
-    private function valid(Node $node, Claim $claim, ExtensionDefinition $definition, UnresolvedClaim $claimed): BlockExtension|InlineExtension
-    {
+    private function valid(
+        Node $node,
+        Claim $claim,
+        ExtensionDefinition $definition,
+        UnresolvedClaim $claimed,
+    ): BlockExtension|InlineExtension {
         $extension = match (true) {
             $claim->form === ClaimForm::Inline && $node instanceof InlineExtension => $node,
             $claim->form !== ClaimForm::Inline && $node instanceof BlockExtension => $node,

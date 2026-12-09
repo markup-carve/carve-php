@@ -59,7 +59,7 @@ final class UnresolvedClaim
             $copy = $views->current();
             $views->next();
             $this->known[$node] = true;
-            if ($copy instanceof Node && $copy !== $node) {
+            if ($copy !== $node) {
                 $this->known[$copy] = true;
                 $this->originals[$copy] = $node;
             }
@@ -90,10 +90,8 @@ final class UnresolvedClaim
 
     /**
      * The transform's result with each copy it kept replaced by the resolved node, where the engine resolves after
-     * the claims: a parse resolves only the fallback, a render view all but the slots, a render the whole node.
-     *
-     * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback A node the transform built from a copy, which the
-     *   engine resolves after the claims.
+     * the claims: a parse resolves only the fallback, a render view all but the slots, a render the whole node. A node
+     * the transform built that the resolve would still fill throws `TypedClaimFallback`.
      */
     public function resolved(BlockExtension|InlineExtension $node, SlotCopies $mode): BlockExtension|InlineExtension
     {
