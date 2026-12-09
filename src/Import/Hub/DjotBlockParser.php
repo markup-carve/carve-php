@@ -244,6 +244,7 @@ final class DjotBlockParser extends BlockParser
         if ($code instanceof CodeBlock) {
             $columns = new DjotFenceColumn($this->sourceLines);
             $columns->restore($code, $lines, $start, $consumed, $this->sourceIndex(...));
+            $columns->restoreTabs($code, $lines, $start, $consumed, $this->sourceIndex(...));
             $opener = $this->djotFences->parseCodeFenceOpener($lines[$start]);
             $last = $start + $consumed - 1;
             $closed = $opener === null || $consumed > 1
@@ -282,6 +283,7 @@ final class DjotBlockParser extends BlockParser
             }
             $columns = new DjotFenceColumn($this->sourceLines);
             $columns->restore($raw, $lines, $start, $consumed, $this->sourceIndex(...));
+            $columns->restoreTabs($raw, $lines, $start, $consumed, $this->sourceIndex(...));
             if (!$fence['closed']) {
                 $columns->keepOwnedBlankLines($raw, $lines, $start, $start + $consumed - 1, $this->sourceIndex(...));
             }
@@ -1144,11 +1146,74 @@ final class DjotBlockParser extends BlockParser
         $this->lineMaps[] = $lineMap;
         $this->groupFrames[] = [];
         try {
-            parent::parseBlocks($parent, DjotAttributeLines::untag($lines), $indent, $lineMap);
+            parent::parseBlocks($parent, $this->tabColumns(DjotAttributeLines::untag($lines)), $indent, $lineMap);
         } finally {
             array_pop($this->lineMaps);
             $this->dropGroups(array_pop($this->groupFrames));
         }
+    }
+
+    /**
+     * djot.js counts a tab as one column of indentation, the library as two: leading tabs reach it as spaces.
+     * Code and raw blocks read their tabs back from the source.
+     *
+     * @param array<string> $lines
+     *
+     * @return array<string>
+     */
+    private function tabColumns(array $lines): array
+    {
+        foreach ($lines as $at => $line) {
+            $lead = strspn($line, " \t");
+            if ($lead > 0 && strcspn($line, "\t") < $lead) {
+                $lines[$at] = str_repeat(' ', $lead) . substr($line, $lead);
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * A note strips up to two columns from each line, so a line indented by one column would end up level with
+     * deeper lines. When the note has such a line, its lines are handed over with a tab in the first column of each
+     * indented line, and the library strips one column from all of them. The view ends at an unindented line the note
+     * cannot take: one after a blank, or one that opens a block.
+     *
+     * @param array<string> $lines
+     * @param int $start
+     * @param array<int>|null $lineMap
+     *
+     * @return array{array<string>, array<int>}|null The note's lines and their line map, null where none is shallow.
+     */
+    private function noteColumns(array $lines, int $start, ?array $lineMap): ?array
+    {
+        $count = count($lines);
+        $end = $start + 1;
+        $blank = false;
+        $shallow = false;
+        for (; $end < $count; $end++) {
+            $indent = strspn($lines[$end], ' ');
+            if (trim($lines[$end]) === '') {
+                $blank = true;
+            } elseif ($indent === 0 && ($blank || ($this->opensBlock)($lines[$end]))) {
+                break;
+            } else {
+                $blank = false;
+                $shallow = $shallow || $indent === 1;
+            }
+        }
+        if (!$shallow) {
+            return null;
+        }
+        $view = [];
+        $map = [];
+        for ($i = $start; $i < $end; $i++) {
+            $line = $lines[$i];
+            $view[] = $i > $start && trim($line) !== '' && $line[0] === ' ' ? "\t" . substr($line, 1) : $line;
+            $map[] = $lineMap === null ? $i : ($lineMap[$i] ?? -1);
+        }
+
+        return [$view, $map];
     }
 
     /**
@@ -1180,7 +1245,10 @@ final class DjotBlockParser extends BlockParser
         if ($isNote) {
             $this->noteStack[] = StringUtil::normalizeLabel($matches[1]);
         }
-        $consumed = parent::tryParseFootnoteDefinition($lines, $start, $parent, $lineMap);
+        $view = $isNote && $parent !== null ? $this->noteColumns($lines, $start, $lineMap) : null;
+        $consumed = $view === null
+            ? parent::tryParseFootnoteDefinition($lines, $start, $parent, $lineMap)
+            : parent::tryParseFootnoteDefinition($view[0], 0, $parent, $view[1]);
         if ($consumed !== null && $parent !== null) {
             $this->placeNote($parent, $before, $lines[$start], $line);
             $this->pendingAttributes = [];
