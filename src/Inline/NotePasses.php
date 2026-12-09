@@ -39,6 +39,20 @@ final class NotePasses
     public bool $settled = false;
 
     /**
+     * C2-I-074: the images a `%%` reads as alt source in, null while it reads so in every image.
+     *
+     * @var array<int, true>|null
+     */
+    public ?array $images = null;
+
+    /**
+     * The images the last pass read with.
+     *
+     * @var array<int, true>|null
+     */
+    public ?array $lastImages = null;
+
+    /**
      * The candidates the last pass read with.
      *
      * @var array<int, int>
@@ -57,27 +71,37 @@ final class NotePasses
      * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
      * @param int $depth
      * @param int $mode
-     * @param array<int, int> $candidates The notes of the scan with every caret pair open.
+     * @param \MarkupCarve\Carve\Inline\Scanner $open The scan with every caret pair open, the first pass.
+     * @param bool $percentInImage Whether an earlier scan read a `%%` as alt source before the images were known.
      */
     public function __construct(
         private readonly Content $content,
         private readonly InlineContext $ctx,
         private readonly int $depth,
         private readonly int $mode,
-        array $candidates,
+        Scanner $open,
+        private bool $percentInImage,
     ) {
-        $this->candidates = $candidates;
+        $this->candidates = $open->noteStates;
+        $this->narrowImages($open);
     }
 
+    /**
+     * C2-I-089 with C2-I-074: each pass narrows the images and the notes together, as carve-js does (`scanInline`);
+     * a pass whose images narrowed settles no swallowed note.
+     */
     public function run(): self
     {
         for ($pass = 0; $pass < self::MAX_PASSES; $pass++) {
             $this->lastCandidates = $this->candidates;
             $this->lastTextNotes = $this->textNotes;
-            $probe = (new Scanner($this->content, $this->ctx, $this->depth, $this->mode))
+            $this->lastImages = $this->images;
+            $probe = (new Scanner($this->content, $this->ctx, $this->depth, $this->mode, $this->images))
                 ->withCandidates($this->candidates, $this->textNotes);
             $probe->scan();
-            if (!$this->narrow($probe->noteStates, $probe->swallowedOpen)) {
+            $images = $this->narrowImages($probe);
+            $notes = $this->narrow($probe->noteStates, $images ? [] : $probe->swallowedOpen);
+            if (!$notes && !$images) {
                 $this->settled = true;
 
                 break;
@@ -85,6 +109,31 @@ final class NotePasses
         }
 
         return $this;
+    }
+
+    /**
+     * Keeps the images of the last pass that formed again, once a `%%` read as alt source; returns whether that
+     * changed the set.
+     *
+     * @param \MarkupCarve\Carve\Inline\Scanner $pass
+     *
+     * @return bool
+     */
+    private function narrowImages(Scanner $pass): bool
+    {
+        $this->percentInImage = $this->percentInImage || $pass->percentInImage;
+        if (!$this->percentInImage) {
+            return false;
+        }
+        if ($this->images === null) {
+            $this->images = $pass->formed;
+
+            return true;
+        }
+        $before = count($this->images);
+        $this->images = array_intersect_key($this->images, $pass->formed);
+
+        return count($this->images) !== $before;
     }
 
     /**
