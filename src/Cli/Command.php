@@ -1894,7 +1894,15 @@ HELP;
                 continue;
             }
             $where = $name . ($range !== null ? ':' . $line . ':' . $column : '') . ': ';
-            fwrite($out, $where . $finding->severity->value . ' ' . $finding->code . ' ' . $finding->message . "\n");
+            // C2-T-019: the include sites, from the top-level document inward.
+            $chain = [];
+            foreach (self::reportIncludeSites($finding->includedBy ?? [], $display, $root, $sources, $positions) as $site) {
+                $at = isset($site['line'], $site['column']) ? ':' . $site['line'] . ':' . $site['column'] : '';
+                $chain[] = ($site['file'] ?? $display) . $at;
+            }
+            $suffix = $chain === [] ? '' : ' (included from ' . implode(' > ', $chain) . ')';
+            fwrite($out, $where . $finding->severity->value . ' ' . $finding->code . ' ' . $finding->message . $suffix . "
+");
         }
 
         return $json ? ['file' => $display, 'diagnostics' => $rows, 'suppressed' => 0] : null;
@@ -1927,7 +1935,7 @@ HELP;
      * @param array<string> $sources
      * @param array<array{offset: int, line: int, column: int}> $positions
      *
-     * @return list<array<string, mixed>>
+     * @return array<array{file?: string, range?: array{startOffset: int, endOffset: int}, line?: int, column?: int}>
      */
     private static function reportIncludeSites(array $sites, string $display, ?string $root, array &$sources, array &$positions): array
     {
