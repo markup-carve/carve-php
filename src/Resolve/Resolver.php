@@ -190,6 +190,11 @@ final class Resolver
     private array $keyed = [];
 
     /**
+     * @var array<\MarkupCarve\Carve\Node> The reference links and images inside snippet definitions.
+     */
+    private array $snippetReferences = [];
+
+    /**
      * @var array<array{0: int, 1: int}>
      */
     private array $body = [];
@@ -233,6 +238,7 @@ final class Resolver
         'table' => true,
         'comment' => true,
         'image' => true,
+        'snippet_definition' => true,
     ];
 
     /**
@@ -362,6 +368,7 @@ final class Resolver
             $r->headings = [];
             $r->numbered = [];
             $r->keyed = [];
+            $r->snippetReferences = [];
             $r->titled = [];
         } finally {
             if ($gc) {
@@ -650,6 +657,28 @@ final class Resolver
     }
 
     /**
+     * C2-N-090: a snippet definition renders nothing and its notes take no number, but its reference links and images
+     * resolve where it is defined, as carve-js does, so the definition's AST and lint read the same targets.
+     *
+     * @param \MarkupCarve\Carve\Node $definition
+     *
+     * @return void
+     */
+    private function listSnippetReferences(Node $definition): void
+    {
+        $scope = $this->nodeScope[spl_object_id($definition)] ?? 0;
+        $pending = $definition->children ?? [];
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            if (($node->kind === NodeType::Link || $node->kind === NodeType::Image) && is_string($node->f['key'] ?? null)) {
+                $this->nodeScope[spl_object_id($node)] = $scope;
+                $this->snippetReferences[] = $node;
+            }
+            array_push($pending, ...Walk::kids($node));
+        }
+    }
+
+    /**
      * Push traversable children in reverse order, with the parent's end marker after them.
      *
      * @param array<\MarkupCarve\Carve\Node> $kids
@@ -779,6 +808,10 @@ final class Resolver
                 break;
             case NodeType::Comment:
                 $this->comments = true;
+
+                break;
+            case NodeType::SnippetDefinition:
+                $this->listSnippetReferences($node);
 
                 break;
             case NodeType::Image:
@@ -1153,6 +1186,20 @@ final class Resolver
                     }
 
                     break;
+            }
+        }
+        $this->snippetReferences();
+    }
+
+    /**
+     * @return void
+     */
+    private function snippetReferences(): void
+    {
+        foreach ($this->snippetReferences as $node) {
+            $key = $node->f['key'] ?? null;
+            if (is_string($key) && ($node->f['namespace'] ?? null) === 'link') {
+                $this->linkReference($node, $key);
             }
         }
     }
