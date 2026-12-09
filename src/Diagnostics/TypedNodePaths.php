@@ -395,23 +395,21 @@ final class TypedNodePaths
     }
 
     /**
-     * Every place below `$root` where a node of `$wanted` sits, a node kept twice at both, by path in document order.
-     *
-     * @template T
+     * Every place below `$root` where a node `$match` accepts sits, a node kept twice at both, by path in document order.
      *
      * @param \MarkupCarve\Carve\Ast\Node $root
-     * @param \WeakMap<\MarkupCarve\Carve\Ast\Node, T> $wanted
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node): bool $match
      *
      * @return array<string, \MarkupCarve\Carve\Ast\Node>
      */
-    public function occurrences(Node $root, WeakMap $wanted): array
+    public function occurrences(Node $root, Closure $match): array
     {
         $out = [];
         $level = [[$root, '']];
         while ($level !== []) {
             $next = [];
             foreach ($level as [$node, $path]) {
-                if (isset($wanted[$node])) {
+                if ($match($node)) {
                     $out[$path] = $node;
                 }
                 $this->expand($node, $path, $next);

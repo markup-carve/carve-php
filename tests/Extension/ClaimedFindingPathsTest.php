@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\Div;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Block\TypedParse;
@@ -106,6 +108,11 @@ final class ClaimedFindingPathsTest extends TestCase
             ],
             'reordered content' => ['reverse', "::: box\n{#a}\none\n\n{#a}\ntwo\n:::\n", [['duplicate-id', '/children/0/fallback/1']]],
             'content kept twice' => ['twice', "::: box\n{#s}\nsole\n:::\n", [['duplicate-id', '/children/0/fallback/1']]],
+            'a rebuilt node keeping the id' => [
+                'rebuilt',
+                "{#a}\nx\n\n::: box\n{#a}\ny\n:::\n",
+                [['duplicate-id', '/children/1/fallback/0']],
+            ],
             'a parse finding below the claimed node' => [
                 'both',
                 "::: box\n``` js\nopen\n",
@@ -141,6 +148,7 @@ final class ClaimedFindingPathsTest extends TestCase
                     'fallback' => new BlockExtension([], 'test.box', $div->children, '1'),
                     'reverse' => new BlockExtension([], 'test.box', array_reverse($div->children), '1'),
                     'twice' => new BlockExtension([], 'test.box', [...$div->children, ...$div->children], '1'),
+                    'rebuilt' => new BlockExtension([], 'test.box', array_map(self::rebuilt(...), $div->children), '1'),
                     'both' => new BlockExtension([], 'test.box', $div->children, '1', slots: $slots),
                     default => new BlockExtension([], 'test.box', [], '1', slots: $slots),
                 };
@@ -153,6 +161,11 @@ final class ClaimedFindingPathsTest extends TestCase
         );
 
         self::assertSame($expected, $entries);
+    }
+
+    private static function rebuilt(BlockContent $block): BlockContent
+    {
+        return $block instanceof Paragraph ? $block->withChildren($block->children) : $block;
     }
 
     /**

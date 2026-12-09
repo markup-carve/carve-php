@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Diagnostics;
 
+use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Extension\ClaimMoves;
 use WeakMap;
 
@@ -66,8 +70,9 @@ final class ClaimedPaths
     }
 
     /**
-     * C2-A-039 after the claims: the authored ids at each place resolution visits them (C2-X-032), in document order,
-     * each one after the first with its id. A transform that copies or reorders a node moves which one that is.
+     * C2-A-039 after the claims: every id at each place resolution visits it (C2-X-032), in document order, each one
+     * after the first with its id. A transform that copies or reorders a node moves which one that is; a node it built
+     * with an id counts too, ranged by its own position, as the engine has no id range for it.
      *
      * @param list<\MarkupCarve\Carve\Diagnostics\TypedAuthoredId> $entries
      *
@@ -94,9 +99,12 @@ final class ClaimedPaths
             }
         }
         $tree = $this->moves->tree;
-        if ($tree !== null && count($wanted) > 0) {
-            foreach ((new TypedNodePaths($this->resolvedView(...)))->occurrences($tree, $wanted) as $path => $node) {
-                $found[$path] = [...$found[$path] ?? [], ...$wanted[$node] ?? []];
+        if ($tree !== null) {
+            $match = fn (Node $node): bool => isset($wanted[$node]) || $this->idOf($node) !== null;
+            foreach ((new TypedNodePaths($this->resolvedView(...)))->occurrences($tree, $match) as $path => $node) {
+                if ($this->claimedAt($path)) {
+                    $found[$path] = [...$found[$path] ?? [], ...$wanted[$node] ?? [$this->built($node)]];
+                }
             }
         }
         uksort($found, (new TypedNodePaths())->compare(...));
@@ -112,6 +120,30 @@ final class ClaimedPaths
         }
 
         return $out;
+    }
+
+    /**
+     * The explicit id a node holds; an include's is its own (C2-N-006).
+     */
+    private function idOf(Node $node): ?string
+    {
+        return $node instanceof Attributed && !$node instanceof IncludeNode ? $node->attributes()?->id : null;
+    }
+
+    /**
+     * A node a transform built with an id, as the entry its duplicate is reported for.
+     */
+    private function built(Node $node): TypedAuthoredId
+    {
+        $pos = property_exists($node, 'pos') ? $node->pos : null;
+        $frame = new Frame(Frame::TABLE, $pos instanceof Position ? $pos->startOffset : -1);
+        $frame->handle = $node;
+
+        return new TypedAuthoredId(
+            $frame,
+            (string)$this->idOf($node),
+            $pos instanceof Position ? new ByteRange($pos->startOffset, $pos->endOffset) : null,
+        );
     }
 
     private function pathOf(Node $target): ?string
