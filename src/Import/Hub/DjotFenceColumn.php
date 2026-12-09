@@ -6,11 +6,13 @@ namespace MarkupCarve\Carve\Import\Hub;
 
 use Closure;
 use Djot\Node\Block\CodeBlock;
+use Djot\Node\Block\RawBlock;
 
 /**
  * carve-php#6937: djot.js strips a code line's indentation up to the source column of its opening fence. The library
  * strips an item's later lines only to its two-column bullet base, so a fence opened past a task box (`* [ ] `) or
  * extra marker spaces kept those columns as code indentation. The missing columns are read back from the source.
+ * Raw fences follow the same rule (carve-php#6981).
  *
  * @internal
  */
@@ -24,13 +26,13 @@ final class DjotFenceColumn
     }
 
     /**
-     * @param \Djot\Node\Block\CodeBlock $code The block read from `$lines[$start]` on.
+     * @param \Djot\Node\Block\CodeBlock|\Djot\Node\Block\RawBlock $code The block read from `$lines[$start]` on.
      * @param array<string> $lines The body lines the block was read from.
      * @param int $start
      * @param int $consumed
      * @param \Closure(int): int $source The document line of a body line, -1 where none.
      */
-    public function restore(CodeBlock $code, array $lines, int $start, int $consumed, Closure $source): void
+    public function restore(CodeBlock|RawBlock $code, array $lines, int $start, int $consumed, Closure $source): void
     {
         $opener = $this->prefixWidth($lines, $start, $source);
         if ($opener === null) {
