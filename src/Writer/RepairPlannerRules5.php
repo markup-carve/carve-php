@@ -76,11 +76,12 @@ trait RepairPlannerRules5
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      *
-     * @return array<int, array<mixed>>
+     * @return array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>>
      */
     private static function childrenOf(NodeRead $nodeRead, Node|array $node): array
     {
-        return array_filter($nodeRead->childList($node), 'is_array');
+        // A typed tree holds `Node` children: an `is_array` filter here dropped them all (carve-php#6906).
+        return $nodeRead->childList($node);
     }
 
     /**

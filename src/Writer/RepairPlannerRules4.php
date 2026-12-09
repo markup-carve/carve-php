@@ -206,7 +206,7 @@ trait RepairPlannerRules4
     /**
      * C2-W-088: the line kind `{` escapes the brace that starts each line of the leaf.
      *
-     * @param array<int, array<mixed>> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $children
      * @param string $path
      */
     private function escapeLineBraces(array $children, string $path): bool
@@ -280,7 +280,7 @@ trait RepairPlannerRules4
     /**
      * Whether the reported `[` at `$at` follows a bare caret of the text, which may end the text node before.
      *
-     * @param array<int, array<mixed>> $siblings
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $siblings
      * @param string $parent
      * @param int $i
      * @param string $value
@@ -304,7 +304,7 @@ trait RepairPlannerRules4
     /**
      * Each later text `^[` of the siblings that stands before a caret pair takes its early closer.
      *
-     * @param array<int, array<mixed>> $siblings
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $siblings
      * @param string $parent
      * @param int $i
      * @param int $from
@@ -333,7 +333,7 @@ trait RepairPlannerRules4
      * C2-W-125, case five, in the round of case eight: the note that closed early hides the links and spans behind it
      * from the comparison, so a lone `]` of their content that would end one early takes its backslash in this round.
      *
-     * @param array<int, array<mixed>> $siblings
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $siblings
      * @param string $parent
      * @param int $i
      */
@@ -369,7 +369,7 @@ trait RepairPlannerRules4
      * The bare `]` from sibling `$i` at `$from` on that no bare `[` there pairs with, as a path and an offset. A node of
      * the tree between, as a strong, a code span or a link, holds no bracket of the note.
      *
-     * @param array<int, array<mixed>> $siblings
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $siblings
      * @param string $parent
      * @param int $i
      * @param int $from
@@ -407,7 +407,7 @@ trait RepairPlannerRules4
      * `[^`; -1 for none. One inside an inline footnote opens nothing there (C2-I-089), so it does not count.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<int, array<mixed>> $siblings
+     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $siblings
      */
     private static function lastCaretPair(NodeRead $nodeRead, array $siblings): int
     {
