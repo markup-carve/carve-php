@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\RenderLog;
 
@@ -52,7 +53,13 @@ final class TypedDocumentWriter
 
                 continue;
             }
-            $html = $this->r->block($child, count($open));
+            // No sibling's layout depends on a paragraph a profile empties here (C2-H-019).
+            $this->r->documentParagraph = $child instanceof Paragraph ? $child : null;
+            try {
+                $html = $this->r->block($child, count($open));
+            } finally {
+                $this->r->documentParagraph = null;
+            }
             if ($html !== null) {
                 $out[] = $html;
             }

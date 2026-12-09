@@ -88,6 +88,11 @@ final class TypedHtmlRenderer
      */
     private bool $snippetDefinitions = true;
 
+    /**
+     * The paragraph among the document's own blocks being written, which writes nothing once a profile empties it.
+     */
+    public ?Paragraph $documentParagraph = null;
+
     private AttrWriter $aw;
 
     private RenderLog $log;
@@ -508,7 +513,7 @@ final class TypedHtmlRenderer
         $content = $this->inline->inlines($node->children);
         if ($content === '' && $this->inline->profile !== null) {
             // C2-H-019: a paragraph a profile has emptied writes nothing, which the engine decides beside its siblings.
-            throw new UnsupportedNode();
+            return $node === $this->documentParagraph ? null : throw new UnsupportedNode();
         }
         if ($node->attrs === null && $node->lang === null && $node->dir === null && ($bare || !$this->lines)) {
             return $bare ? $this->pad($depth) . $content : $this->pad($depth) . '<p>' . $content . '</p>';
