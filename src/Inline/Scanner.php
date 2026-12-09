@@ -322,6 +322,21 @@ final class Scanner
     private int $candidateNotesOpen = 0;
 
     /**
+     * Candidate passes: the own readings of the swallowed notes, while a candidate note is open (C2-I-118).
+     */
+    private ?OwnReads $passOwn = null;
+
+    /**
+     * Candidate passes: the open brackets that are the `[` of a swallowed candidate note.
+     */
+    private int $probesOpen = 0;
+
+    /**
+     * @var array<int, true> The open frames counted in `$probesOpen`, by the offset of their `[`.
+     */
+    private array $probeFrames = [];
+
+    /**
      * C2-I-089: the candidate notes whose `^[` an open candidate note read as text in this scan, in source order.
      *
      * @var array<int>
@@ -367,12 +382,6 @@ final class Scanner
     private bool $caretsOpen = false;
 
     /**
-     * C2-I-118 does not apply: a scan that only finds where brackets close, whose frames the final scan may not open.
-     * It builds no tokens.
-     */
-    private bool $uncapped = false;
-
-    /**
      * Whether an opener was refused at the depth cap (C2-I-118).
      */
     public bool $capHit = false;
@@ -394,40 +403,6 @@ final class Scanner
      * @var array<array{0: int, 1: int}>
      */
     private array $textNoteFloors = [];
-
-    /**
-     * C2-I-089 with C2-I-118, first scan only: the swallowed notes, by the offset of their `[`, that read on their own
-     * from where the outermost note opened, so the cap of the swallowed reading does not decide their close. A
-     * delimiter opener counted while one is open drops it: its depth then counts in that reading too.
-     *
-     * @var array<int, true>
-     */
-    public array $ownReads = [];
-
-    /**
-     * C2-I-118: the open entries when a bracket was read, by the offset of its `[`. The first scan keeps those of the
-     * swallowed notes, a scan with `withDepths()` those of every bracket and `^[` outside a note.
-     *
-     * @var array<int, int>
-     */
-    public array $depthAt = [];
-
-    private bool $recordDepths = false;
-
-    /**
-     * @var array<int> The open swallowed notes of `$ownReads`, innermost last.
-     */
-    private array $ownLive = [];
-
-    /**
-     * @var array<int, true> The open swallowed notes, by the offset of their `[`.
-     */
-    private array $openSwallowed = [];
-
-    /**
-     * Open entries below the outermost open note.
-     */
-    private int $ownBase = 0;
 
     /**
      * C2-I-089: per `^[` outside every note, by the offset of its bracket: the close with its caret pairs
@@ -498,30 +473,6 @@ final class Scanner
     }
 
     /**
-     * A scanner that keeps the open entries at each bracket it reads (C2-I-118).
-     *
-     * @return $this
-     */
-    public function withDepths()
-    {
-        $this->recordDepths = true;
-
-        return $this;
-    }
-
-    /**
-     * A scanner whose bracket closes no depth cap cuts short (C2-I-118).
-     *
-     * @return $this
-     */
-    public function withUncapped()
-    {
-        $this->uncapped = true;
-
-        return $this;
-    }
-
-    /**
      * C2-I-089: a scanner that reads each `^[` outside every note by the closes of the two earlier scans.
      *
      * @param array<int, int> $noteCloses
@@ -558,6 +509,7 @@ final class Scanner
     public function withCandidates(array $candidates, array $textNotes)
     {
         $this->candidateNotes = $candidates;
+        $this->passOwn = new OwnReads();
         $this->setTextNotes($textNotes);
 
         return $this;
@@ -674,7 +626,7 @@ final class Scanner
      */
     private function flush(int $ts): void
     {
-        if ($ts > $this->textStart && !$this->uncapped) {
+        if ($ts > $this->textStart) {
             $this->tok[] = [self::TEXT, substr($this->t, $this->textStart, $ts - $this->textStart), $this->textStart, $ts, false];
         }
     }
@@ -688,9 +640,7 @@ final class Scanner
     {
         assert(is_int($token[2]) && is_int($token[3]));
         $this->flush($token[2]);
-        if (!$this->uncapped) {
-            $this->tok[] = $token;
-        }
+        $this->tok[] = $token;
         $this->textStart = $token[3];
 
         return $token[3];
@@ -1618,10 +1568,7 @@ final class Scanner
     {
         if ($this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes < Tables::INLINE_DEPTH) {
             $this->capDelims[] = [$kind, $this->capPoison['*'], $this->capPoison['/'], $end];
-            foreach ($this->ownLive as $start) {
-                unset($this->ownReads[$start]);
-            }
-            $this->ownLive = [];
+            $this->passOwn?->drop();
         }
     }
 
@@ -1744,40 +1691,27 @@ final class Scanner
      */
     private function pushFrame(int $kind, int $ts, int $cs, string $name): int
     {
-        $own = $this->readsOwn($kind, $ts);
-        if ($this->recordDepths) {
-            $this->depthAt[$cs - 1] = $this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes;
-        }
+        $probes = $this->passOwn !== null && $this->readsOwnInPass($kind, $ts);
         // C2-I-118: an opener at the cap is text.
-        if (
-            !$this->uncapped
-            && $this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes >= Tables::INLINE_DEPTH
-        ) {
+        if ($this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes >= Tables::INLINE_DEPTH) {
             $this->capHit = true;
 
             return -1;
         }
-        if ($own !== null) {
-            $this->openSwallowed[$ts] = true;
-            if ($own) {
-                $this->ownLive[] = $ts;
-            }
-        }
         if ($kind === self::F_FOOTNOTE) {
-            if ($this->notesOpen === 0) {
-                $this->ownBase = $this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes;
-            }
             $this->notesOpen++;
             $this->noteStates[$ts] = -1;
-            if ($this->candidateNotes !== null && isset($this->candidateNotes[$ts])) {
-                $this->candidateNotesOpen++;
+            if ($this->candidateNotes !== null && isset($this->candidateNotes[$ts]) && $this->candidateNotesOpen++ === 0) {
+                $this->passOwn?->start($this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes);
             }
+        }
+        if ($probes) {
+            $this->probesOpen++;
+            $this->probeFrames[$ts] = true;
         }
         $this->flush($ts);
         $this->frames[] = [$kind, count($this->tok), $ts, $cs, $name, $this->capDelims, $this->capPoison];
-        if (!$this->uncapped) {
-            $this->tok[] = [self::TEXT, substr($this->t, $ts, $cs - $ts), $ts, $cs, false];
-        }
+        $this->tok[] = [self::TEXT, substr($this->t, $ts, $cs - $ts), $ts, $cs, false];
         $this->textStart = $cs;
 
         return $cs;
@@ -1793,6 +1727,12 @@ final class Scanner
     private function caret(int $i): int
     {
         if (isset($this->textNotes[$i])) {
+            if ($this->textNotes[$i] === $i + 1) {
+                // C2-I-118: an unclosed note read as text still bounds what was read inside it while it was pushed.
+                $this->depthTextNotes++;
+                $this->textNoteFloors[] = [count($this->frames), count($this->capDelims)];
+            }
+
             return $i + 2;
         }
         if ($i + 1 >= $this->n || $this->t[$i + 1] !== '[') {
@@ -1813,7 +1753,8 @@ final class Scanner
         if ($this->swallowed === []) {
             return;
         }
-        $open = [];
+        // Past the cap (C2-I-118) a closer may pop a swallowed `[` that its own reading keeps open.
+        $open = $this->passOwn?->on ? $this->passOwn->unclosed() : [];
         foreach ($this->frames as $frame) {
             $open[$frame[2]] = true;
         }
@@ -1825,25 +1766,47 @@ final class Scanner
     }
 
     /**
-     * First scan: null unless the opener is the `[` of a note an open note swallowed; else whether that note reads on
-     * its own, with only swallowed notes between it and the outermost note.
+     * Candidate passes: counts an opener in the own readings of the swallowed notes, and returns whether it is the `[`
+     * of a candidate note an open candidate note swallowed.
      */
-    private function readsOwn(int $kind, int $ts): ?bool
+    private function readsOwnInPass(int $kind, int $ts): bool
     {
-        if (
-            $kind !== self::F_BRACKET || $this->notesOpen === 0 || $ts === 0 || $this->t[$ts - 1] !== '^'
-            || $this->notePlan !== null || $this->caretsOpen || $this->uncapped || $this->candidateNotes !== null
-        ) {
-            return null;
+        $probes = $kind === self::F_BRACKET && $this->candidateNotesOpen > 0 && $ts > 0 && $this->t[$ts - 1] === '^'
+            && isset($this->candidateNotes[$ts - 1]);
+        $own = $this->passOwn;
+        if ($own === null || !$own->on) {
+            return $probes;
         }
+        $own->open();
         $open = $this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes;
-        $this->depthAt[$ts] = $open;
-        if ($open !== $this->ownBase + 1 + count($this->openSwallowed) || $this->ownBase >= Tables::INLINE_DEPTH - 1) {
-            return false;
+        if ($probes && $own->reads($open, $this->probesOpen)) {
+            $own->add($ts);
         }
-        $this->ownReads[$ts] = true;
 
-        return true;
+        return $probes;
+    }
+
+    private function closeNote(int $start, int $close): void
+    {
+        $this->notesOpen--;
+        $this->noteStates[$start] = $close;
+        if ($this->candidateNotes !== null && isset($this->candidateNotes[$start]) && --$this->candidateNotesOpen === 0) {
+            $this->passOwn?->stop();
+        }
+    }
+
+    private function leaveProbe(int $start): void
+    {
+        if ($this->passOwn === null) {
+            return;
+        }
+        if ($this->passOwn->on) {
+            $this->passOwn->close();
+        }
+        if (isset($this->probeFrames[$start])) {
+            unset($this->probeFrames[$start]);
+            $this->probesOpen--;
+        }
     }
 
     /**
@@ -1905,9 +1868,6 @@ final class Scanner
      */
     private function noteOpener(int $i): int
     {
-        if ($this->recordDepths) {
-            $this->depthAt[$i + 1] = $this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes;
-        }
         if ($this->candidateNotes !== null) {
             return $this->pushFrameOrText(self::F_FOOTNOTE, $i, $i + 2, '');
         }
@@ -1946,17 +1906,6 @@ final class Scanner
         while ($floor !== false && $floor[0] > $frames) {
             array_pop($this->textNoteFloors);
             $floor = end($this->textNoteFloors);
-        }
-    }
-
-    private function leaveSwallowed(int $start): void
-    {
-        if (!isset($this->openSwallowed[$start])) {
-            return;
-        }
-        unset($this->openSwallowed[$start]);
-        if (end($this->ownLive) === $start) {
-            array_pop($this->ownLive);
         }
     }
 
@@ -2093,13 +2042,9 @@ final class Scanner
         }
         $frame = array_pop($this->frames);
         $this->dropTextNoteFloors();
-        $this->leaveSwallowed($frame[2]);
+        $this->leaveProbe($frame[2]);
         if ($frame[0] === self::F_FOOTNOTE) {
-            $this->notesOpen--;
-            $this->noteStates[$frame[2]] = $i;
-            if ($this->candidateNotes !== null && isset($this->candidateNotes[$frame[2]])) {
-                $this->candidateNotesOpen--;
-            }
+            $this->closeNote($frame[2], $i);
         }
         if ($frame[0] === self::F_FOOTNOTE || ($frame[0] === self::F_BRACKET && $frame[2] > 0 && $this->t[$frame[2] - 1] === '^')) {
             $this->caretCloses[$frame[3] - 1] = $i;
@@ -2156,11 +2101,6 @@ final class Scanner
     {
         $this->capDelims = $frame[5];
         $this->capPoison = $frame[6];
-        if ($this->uncapped) {
-            $this->textStart = $end;
-
-            return $end;
-        }
         $this->flush($close);
         $inner = array_slice($this->tok, $frame[1] + 1);
         for ($k = count($this->tok) - 1; $k >= $frame[1]; $k--) {
