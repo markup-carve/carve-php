@@ -318,7 +318,7 @@ final class DjotSublistLines
         $this->paragraph = $lazy || $this->opensParagraph($text);
         $this->itemParagraph = $lazy && $this->itemParagraph;
         if ($indent >= $this->column) {
-            $this->trackDeeper($indent, $marker, $lazy);
+            $this->trackDeeper($indent, $this->breakItem($text, $indent, $marker) ? $marker : null, $lazy);
             $this->atColumn($indent, $marker, $lazy);
 
             return null;
@@ -428,6 +428,27 @@ final class DjotSublistLines
     private function plainText(string $text, ?array $marker): bool
     {
         return $text !== '' && $marker === null && !str_starts_with($text, '>') && !($this->opensBlock)($text);
+    }
+
+    /**
+     * Whether a marker line is an item: a line that also reads as a thematic break is one only where it continues the
+     * list a plain item holds.
+     *
+     * @param string $text
+     * @param int $indent
+     * @param array{type: string, marker: string, style?: string, alpha_style?: string}|null $marker
+     */
+    private function breakItem(string $text, int $indent, ?array $marker): bool
+    {
+        if ($marker === null) {
+            return false;
+        }
+        if (preg_match('/\A(?:[-*][ \t]*){3,}\z/', rtrim($text, " \t")) !== 1) {
+            return true;
+        }
+        $deeper = $this->deeper;
+
+        return $deeper !== null && $indent <= $deeper['indent'] && $this->lists->itemMatchesList($deeper['marker'], $marker);
     }
 
     /**
