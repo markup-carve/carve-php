@@ -12,6 +12,8 @@ use MarkupCarve\Carve\Ast\NodeType;
  * its content, the first bare mark of the pair's own kind in that content takes the backslash. The local plan escapes
  * the other kind but does not see the missed pair, so such a tree goes to the rounds.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
  * @internal
  */
 final class OwnMarkPair
@@ -24,7 +26,7 @@ final class OwnMarkPair
      * Whether the local write escaped a character of another kind in a text inside an emphasis or strong whose own
      * texts hold its mark. Only the ancestors of the escaped texts are read.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $tree
      * @param array<string, array<int, true>> $escapes The local write's escapes by text path.
      */
     public function atRisk(Node|array $tree, array $escapes): bool
@@ -70,7 +72,7 @@ final class OwnMarkPair
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Ast\Node|array<mixed>> $pairs
+     * @param list<\MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $pairs
      */
     private function holdsOwnMark(array $pairs): bool
     {
@@ -87,7 +89,7 @@ final class OwnMarkPair
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $pair
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $pair
      */
     private function mark(Node|array $pair): string
     {
