@@ -16,13 +16,6 @@ use MarkupCarve\Carve\Ast\NodeType;
  */
 final class OwnMarkPair
 {
-    /**
-     * Characters whose escape belongs to the pair or its braced form, not to another kind.
-     *
-     * @var string
-     */
-    private const PAIR_CHARACTERS = '{}/*';
-
     public function __construct(private readonly NodeRead $read)
     {
     }
@@ -38,6 +31,7 @@ final class OwnMarkPair
     {
         foreach ($escapes as $path => $offsets) {
             $ancestors = [];
+            $own = '{}';
             $node = $tree;
             foreach (explode('/', trim($path, '/')) as $step) {
                 if ($node === null) {
@@ -45,10 +39,11 @@ final class OwnMarkPair
                 }
                 if ($this->read->isAny($node, [NodeType::Emphasis, NodeType::Strong])) {
                     $ancestors[] = $node;
+                    $own .= $this->mark($node);
                 }
                 $node = $this->read->step($node, $step);
             }
-            if ($ancestors !== [] && $this->otherKind($this->read->value($node), $offsets) && $this->holdsOwnMark($ancestors)) {
+            if ($ancestors !== [] && $this->otherKind($this->read->value($node), $offsets, $own) && $this->holdsOwnMark($ancestors)) {
                 return true;
             }
         }
@@ -57,13 +52,16 @@ final class OwnMarkPair
     }
 
     /**
+     * Whether an escape in `$value` is of another kind than the braces and marks `$own` of the pairs around it.
+     *
      * @param string $value
      * @param array<int, true> $offsets
+     * @param string $own
      */
-    private function otherKind(string $value, array $offsets): bool
+    private function otherKind(string $value, array $offsets, string $own): bool
     {
         foreach (array_keys($offsets) as $at) {
-            if (isset($value[$at]) && !str_contains(self::PAIR_CHARACTERS, $value[$at])) {
+            if (isset($value[$at]) && !str_contains($own, $value[$at])) {
                 return true;
             }
         }
@@ -77,7 +75,7 @@ final class OwnMarkPair
     private function holdsOwnMark(array $pairs): bool
     {
         foreach ($pairs as $pair) {
-            $mark = $this->read->is($pair, NodeType::Strong) ? '*' : '/';
+            $mark = $this->mark($pair);
             foreach ($this->read->childList($pair) as $child) {
                 if ($this->read->is($child, NodeType::Text) && str_contains($this->read->value($child), $mark)) {
                     return true;
@@ -86,5 +84,13 @@ final class OwnMarkPair
         }
 
         return false;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $pair
+     */
+    private function mark(Node|array $pair): string
+    {
+        return $this->read->is($pair, NodeType::Strong) ? '*' : '/';
     }
 }
