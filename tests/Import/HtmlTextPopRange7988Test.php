@@ -34,6 +34,7 @@ final class HtmlTextPopRange7988Test extends TestCase
             'title child then text' => ['<!DOCTYPE html><head onclick=2><title>a b</title> c', 'import-element-dropped', 'head', 15, 50],
             'start tag dropped in body' => ['<!DOCTYPE html><head onclick=2><col>c', 'import-element-dropped', 'head', 15, 31],
             'end head after text' => ['<!DOCTYPE html><head onclick=2>a</head>', 'import-element-dropped', 'head', 15, 31],
+            'mathml colgroup keeps its text' => ['<math><colgroup onclick=x> abc', 'import-whitespace-normalized', '#text', 26, 30],
             'colgroup text' => ['<table><colgroup onclick=x>a</table>', 'import-attribute-dropped', 'colgroup', 7, 27],
             'colgroup space then text' => ['<table><colgroup onclick=x> a</table>', 'import-attribute-dropped', 'colgroup', 7, 28],
             'colgroup end tag' => ['<table><colgroup onclick=x> </em>', 'import-attribute-dropped', 'colgroup', 7, 28],

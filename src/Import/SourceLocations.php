@@ -552,7 +552,7 @@ final class SourceLocations
                 ? min($limit, $node->sourceCloseStart) : $limit;
             $childFirst = self::bound($node->children, $childLimit, $html);
             $contentFirst = self::bound($node->content ?? [], $childLimit, $html);
-            if ($node->contentStart >= 0 && ($node->isElement('head') || $node->isElement('colgroup'))) {
+            if ($node->contentStart >= 0 && !$node->foreign && ($node->isElement('head') || $node->isElement('colgroup'))) {
                 self::endTextPopped($node, $html);
             }
             $sourceFirst = $node->sourceStart >= 0 ? $node->sourceStart : PHP_INT_MAX;
