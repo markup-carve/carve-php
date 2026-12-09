@@ -52,6 +52,11 @@ final readonly class DiffStructures
     private const CELL = '~<t[dh]\\b[^>]*>.*?</t[dh]>~s';
 
     /**
+     * @var string
+     */
+    private const LEAD_PARAGRAPH = '~^(<p\\b[^>]*>)(.*?)</p>(?:\\n|$)~s';
+
+    /**
      * @param \MarkupCarve\Carve\Html\Typed\Diff\TypedDiffRenderer $diff
      * @param \MarkupCarve\Carve\Html\Typed\Diff\DiffMarkup $markup
      * @param \MarkupCarve\Carve\Html\Typed\Diff\DiffAlignment<\MarkupCarve\Carve\Ast\Node> $nodes
@@ -161,7 +166,7 @@ final readonly class DiffStructures
         $before = $step->old instanceof Node ? $this->itemHtml($old, $step->old, true) : '';
         $after = $step->next instanceof Node ? $this->itemHtml($next, $step->next, false) : '';
         if ($step->kind === DiffStepKind::Old || $step->kind === DiffStepKind::New) {
-            return $this->markup->markInside($step->kind, $step->kind === DiffStepKind::Old ? $before : $after);
+            return $this->whole($step, $before, $after);
         }
         $item = $this->diff->node($step->old);
         if (
@@ -176,18 +181,84 @@ final readonly class DiffStructures
         $task = $nextItem instanceof ListItem && $nextItem->task !== null;
         $a = $left[0] ?? null;
         $b = $right[0] ?? null;
-        if (count($left) > 1 || count($right) > 1) {
-            return $this->nestedBlocks($left, $right, $after);
-        }
-        if ($a instanceof Paragraph && $b instanceof Paragraph) {
+        if (count($left) === 1 && count($right) === 1 && $a instanceof Paragraph && $b instanceof Paragraph) {
             return $this->markup->replaceItemText($after, $this->diff->inlineSteps($a->children, $b->children), $task);
         }
 
-        return $this->markup->withInside(
-            $after,
-            $this->markup->mark(DiffStepKind::Old, $this->markup->inside($before))
-                . $this->markup->mark(DiffStepKind::New, $this->markup->inside($after)),
-        );
+        return $this->nestedBlocks($left, $right, $after);
+    }
+
+    /**
+     * A whole inserted or deleted item, term or description, its element kept.
+     */
+    private function whole(DiffStep $step, string $before, string $after): string
+    {
+        $old = $step->kind === DiffStepKind::Old;
+        $node = $this->diff->node($old ? $step->old : $step->next);
+        $html = $old ? $before : $after;
+
+        return $node instanceof DefinitionTerm
+            ? $this->markup->markInside($step->kind, $html)
+            : $this->markedBlocks($step->kind, $this->diff->children($node) ?? [], $html);
+    }
+
+    /**
+     * A whole item or description marked block by block in render's layout (carve#7966): the checkbox and tight lead
+     * inline on the opening line, each other block in its own block marker one step in.
+     *
+     * @param \MarkupCarve\Carve\Html\Typed\Diff\DiffStepKind $kind
+     * @param list<\MarkupCarve\Carve\Ast\Node> $children
+     * @param string $html
+     */
+    private function markedBlocks(DiffStepKind $kind, array $children, string $html): string
+    {
+        if (!preg_match('/^<(li|dd)\b[^>]*>/', $html, $open)) {
+            return $this->markup->markInside($kind, $html);
+        }
+        $control = preg_match('/^<input\b[^>]*>/', substr($html, strlen($open[0])), $input) ? $input[0] : '';
+        $lead = substr($html, strlen($open[0]) + strlen($control));
+        $lead = str_starts_with($lead, ' ') ? substr($lead, 1) : $lead;
+        $checkbox = $control === '' ? '' : $control . ' ';
+        $deleted = $kind === DiffStepKind::Old;
+        $head = $children[0] ?? null;
+        $found = $head instanceof Paragraph && $lead !== '' && !str_starts_with($lead, "\n")
+            && preg_match(self::LEAD_PARAGRAPH, $this->leadHtml($children, $lead, $open[1], $deleted), $paragraph);
+        $first = $this->markup->mark($kind, $checkbox);
+        if ($found) {
+            $first = preg_match('/^<p[\s>]/', $lead)
+                ? $first . $paragraph[1] . $this->markup->mark($kind, $paragraph[2]) . '</p>'
+                : $this->markup->mark($kind, $checkbox . $paragraph[2]);
+        }
+        $rest = [];
+        foreach (array_slice($children, $found ? 1 : 0) as $child) {
+            $block = $this->markup->mark($kind, $this->diff->fragment($child, $deleted, inner: true), true);
+            if ($block !== '') {
+                $rest[] = $block;
+            }
+        }
+        $body = implode("\n", $rest);
+
+        return $open[0] . $first . ($body === '' ? '' : "\n" . $this->markup->indent($body, 1) . "\n") . '</' . $open[1] . '>';
+    }
+
+    /**
+     * The lead paragraph as `<p>` HTML. An element whose only block is that paragraph already holds it, so it is not
+     * rendered again.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\Node> $children
+     * @param string $lead
+     * @param string $tag
+     * @param bool $deleted
+     */
+    private function leadHtml(array $children, string $lead, string $tag, bool $deleted): string
+    {
+        if (count($children) === 1 && str_ends_with($lead, '</' . $tag . '>')) {
+            $text = substr($lead, 0, -strlen($tag) - 3);
+
+            return preg_match('/^<p[\s>]/', $text) ? $text : '<p>' . $text . '</p>';
+        }
+
+        return $this->diff->fragment($children[0], $deleted, inner: true);
     }
 
     /**
@@ -394,7 +465,7 @@ final readonly class DiffStructures
         $before = $a === null ? '' : $this->definitionElement($old, $a, true);
         $after = $b === null ? '' : $this->definitionElement($next, $b, false);
         if ($step->kind === DiffStepKind::Old || $step->kind === DiffStepKind::New) {
-            return $this->markup->markInside($step->kind, $step->kind === DiffStepKind::Old ? $before : $after);
+            return $this->whole($step, $before, $after);
         }
         if ($step->kind === DiffStepKind::Same && $this->markup->inert($before) === $this->markup->inert($after)) {
             return $after;
