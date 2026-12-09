@@ -255,7 +255,7 @@ trait WriteReferenceAndAttributeChecks
     {
         $found = [];
         $extensions = isset($options['extensions']) && is_array($options['extensions']) ? $options['extensions'] : [];
-        foreach ((new ReadbackParse($extensions))->layout($source)->nodes as $entry) {
+        foreach ((new ReadbackParse($extensions))->withLayout($source)->layout->nodes as $entry) {
             $path = $entry->path;
             $spelled = $entry->rawRef;
             $start = $entry->startByte;
