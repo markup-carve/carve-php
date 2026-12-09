@@ -18,9 +18,9 @@ use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\NodeExporter;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Html\AttributeText;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\HtmlRenderer;
-use MarkupCarve\Carve\Html\InlineRenderer;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderState;
 use MarkupCarve\Carve\Html\Social;
@@ -473,7 +473,7 @@ final class Exporter
         $attrs = $node->attrs();
         $lang = $node->f['lang'] ?? null;
 
-        return $label . InlineRenderer::attributeText($attrs instanceof Attrs ? $attrs : null, is_string($lang) ? $lang : null);
+        return $label . AttributeText::of($attrs instanceof Attrs ? $attrs : null, is_string($lang) ? $lang : null);
     }
 
     /**

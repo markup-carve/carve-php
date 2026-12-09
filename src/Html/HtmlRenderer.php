@@ -72,13 +72,6 @@ final class HtmlRenderer
      *
      * @var array<string>
      */
-    private const LINE_OPTION_KEYS = ['data-line-start', 'data-highlight'];
-
-    /**
-     * @var array<string>
-     */
-    public const RENDERER_KEYS = ['data-line-start', 'data-highlight', 'alt', 'inline'];
-
     /**
      * Blocks that never render at their place (C2-H-019, C2-H-070, C2-H-071).
      *
@@ -950,7 +943,7 @@ final class HtmlRenderer
         $figure = $node;
         $attrs = $node->attrs();
         if ($node->type === 'code_block' && $attrs instanceof Attrs) {
-            [$outer, $line] = self::splitLineOptions($attrs);
+            [$outer, $line] = LineOptions::split($attrs);
             if ($line !== null) {
                 $inner->f['attrs'] = $line;
                 $figure = clone $node;
@@ -968,43 +961,6 @@ final class HtmlRenderer
             $children,
             $depth,
         );
-    }
-
-    /**
-     * C2-H-063, C2-H-211: the line options of a captioned code block stay on its `<pre>`, the rest go on the figure.
-     *
-     * @param \MarkupCarve\Carve\Attrs $attrs
-     * @param array<string> $keys
-     *
-     * @return array{0: \MarkupCarve\Carve\Attrs, 1: \MarkupCarve\Carve\Attrs|null}
-     */
-    public static function splitLineOptions(Attrs $attrs, array $keys = self::LINE_OPTION_KEYS): array
-    {
-        $line = null;
-        $outer = null;
-        foreach ($attrs->classes as $i => $class) {
-            if ($class === 'line-numbers') {
-                $line ??= new Attrs();
-                $outer ??= clone $attrs;
-                $line->classes[] = $class;
-                unset($outer->classes[$i]);
-            }
-        }
-        foreach ($attrs->pairs as $i => $pair) {
-            if (in_array(strtolower($pair[0]), $keys, true)) {
-                $line ??= new Attrs();
-                $outer ??= clone $attrs;
-                $line->pairs[] = $pair;
-                unset($outer->pairs[$i]);
-            }
-        }
-        if ($line === null) {
-            return [$attrs, null];
-        }
-        $outer->classes = array_values($outer->classes);
-        $outer->pairs = array_values($outer->pairs);
-
-        return [$outer, $line];
     }
 
     /**
@@ -2228,7 +2184,7 @@ final class HtmlRenderer
         $figure = clone $node;
         $attrs = $node->attrs();
         if ($attrs instanceof Attrs) {
-            [$outer, $kept] = self::splitLineOptions($attrs, self::RENDERER_KEYS);
+            [$outer, $kept] = LineOptions::split($attrs, LineOptions::RENDERER_KEYS);
             $figure->f['attrs'] = $outer;
             if ($kept === null) {
                 unset($inner->f['attrs']);

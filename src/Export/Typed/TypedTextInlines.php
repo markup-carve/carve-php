@@ -48,8 +48,8 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Export\AnsiText;
 use MarkupCarve\Carve\Export\ExportText;
+use MarkupCarve\Carve\Html\AttributeText;
 use MarkupCarve\Carve\Html\Escape;
-use MarkupCarve\Carve\Html\InlineRenderer;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Html\Typed\TypedXrefs;
 use MarkupCarve\Carve\Html\UrlPolicy;
@@ -373,7 +373,7 @@ final class TypedTextInlines implements TypedXrefText
             default => '[' . $key . ']',
         };
 
-        return $label . InlineRenderer::attributeText($this->nodes->attrs($attributes), $lang);
+        return $label . AttributeText::of($this->nodes->attrs($attributes), $lang);
     }
 
     private function image(Image $node): string
@@ -410,7 +410,7 @@ final class TypedTextInlines implements TypedXrefText
                 return '[^' . $key . ']{.' . $this->clean(($attrs->classes ?? [])[0]) . '}';
             }
 
-            return '[^' . $key . ']' . $this->clean(InlineRenderer::attributeText($this->nodes->attrs($attrs), $node->lang));
+            return '[^' . $key . ']' . $this->clean(AttributeText::of($this->nodes->attrs($attrs), $node->lang));
         }
 
         return $this->style('[' . $key . ']', AnsiText::FG_CYAN . AnsiText::BOLD);

@@ -23,7 +23,7 @@ use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Extension\TrustedRawRenderer;
 use MarkupCarve\Carve\Generated\Option\UrlPolicy as UrlPolicyOption;
 use MarkupCarve\Carve\Html\AttrWriter;
-use MarkupCarve\Carve\Html\HtmlRenderer;
+use MarkupCarve\Carve\Html\LineOptions;
 use MarkupCarve\Carve\Html\RenderLog;
 use Throwable;
 
@@ -130,7 +130,7 @@ final class TypedExtensionRenderer implements HostServices
     private function captioned(BlockExtension $node, CodeBlock $fence, int $depth, ?FigureGroup $group = null): string
     {
         $attrs = $this->inline->attrsOf($node->attrs);
-        [$outer, $kept] = $attrs === null ? [null, null] : HtmlRenderer::splitLineOptions($attrs, HtmlRenderer::RENDERER_KEYS);
+        [$outer, $kept] = $attrs === null ? [null, null] : LineOptions::split($attrs, LineOptions::RENDERER_KEYS);
         $inner = $node->withAttrs($this->inline->attributesOf($kept))->withFallback([$fence->withCaption(null)])
             ->withLang(null)->withDir(null)->withPos($this->innerPosition($node, $fence));
         $html = $this->rendered($inner, $depth + 1, true, $group ?? $node);
