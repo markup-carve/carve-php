@@ -44,13 +44,6 @@ use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
 use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
 use MarkupCarve\Carve\Ast\Value\InlineExtensionSource;
 use MarkupCarve\Carve\Ast\Value\Position;
-use MarkupCarve\Carve\Diagnostics\ByteRange;
-use MarkupCarve\Carve\Diagnostics\Channel;
-use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
-use MarkupCarve\Carve\Diagnostics\Severity;
-use MarkupCarve\Carve\Diagnostics\TypedDiagnostic;
-use MarkupCarve\Carve\Diagnostics\TypedNodePaths;
-use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Resolve\TypedPlainText;
 use MarkupCarve\Carve\Writer\ExtensionSource;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
@@ -153,38 +146,6 @@ final class TypedClaims
     public function refused(): array
     {
         return $this->refused;
-    }
-
-    /**
-     * `extension-fallback-rendered` for each refused claim, at its core node in `$before`, the tree before the claims,
-     * where a claim keeps every path it does not replace.
-     *
-     * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
-     */
-    public function refusedEntries(Document $before): array
-    {
-        if ($this->refused === []) {
-            return [];
-        }
-        $nodes = array_map(static fn (RefusedClaim $refused): Node => $refused->node, $this->refused);
-        $paths = (new TypedNodePaths())->collect($before, $nodes);
-        $code = DiagnosticCode::ExtensionFallbackRendered;
-        [$severity, $channel] = Tables::DIAGNOSTICS[$code->value];
-        $out = [];
-        foreach ($this->refused as $refused) {
-            $pos = property_exists($refused->node, 'pos') ? $refused->node->pos : null;
-            $out[] = (new TypedDiagnostic(
-                $code,
-                Severity::from($severity),
-                Channel::from($channel),
-                'Invalid transform of ' . $refused->name . '; the core source node was retained',
-                $paths[$refused->node] ?? null,
-                $pos instanceof Position ? new ByteRange($pos->startOffset, $pos->endOffset) : null,
-                $pos instanceof Position ? $pos->file : null,
-            ))->toPublic();
-        }
-
-        return $out;
     }
 
     /**

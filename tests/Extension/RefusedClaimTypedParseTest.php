@@ -17,9 +17,13 @@ use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Extension\SlotCopies;
+use MarkupCarve\Carve\Generated\Option\Includes;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
+use MarkupCarve\Carve\Include\IncludeRequest;
+use MarkupCarve\Carve\Include\IncludeResponse;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -71,6 +75,30 @@ final class RefusedClaimTypedParseTest extends TestCase
             ],
             self::entries($result->diagnostics),
         );
+    }
+
+    public function testARefusalInsideAClaimedNodeNamesItsPlaceInTheSlot(): void
+    {
+        $options = new Options(extensions: [...self::options()->extensions, Name::Details]);
+        $result = Carve::parseWithDiagnostics("::: details\n::: box\nin\n:::\n:::\n", $options);
+
+        self::assertSame('/children/0/slots/body/0', $result->diagnostics[0]->path ?? null);
+    }
+
+    public function testARefusalInAnIncludedFileNamesTheFileAndTheIncludeSite(): void
+    {
+        $includes = new Includes(resolver: static fn (IncludeRequest $request): IncludeResponse => new IncludeResponse(
+            "intro\n\n::: box\nin\n:::\n",
+            $request->path,
+        ));
+        $options = new Options(extensions: self::options()->extensions, includes: $includes);
+        $entry = Carve::parseWithDiagnostics("{{ a.crv }}\n", $options)->diagnostics[0] ?? null;
+
+        self::assertNotNull($entry);
+        self::assertSame('a.crv', $entry->file);
+        $site = $entry->includedBy[0] ?? null;
+        self::assertNotNull($site);
+        self::assertSame([0, 11], [$site->range?->startOffset, $site->range?->endOffset]);
     }
 
     private static function options(): Options
