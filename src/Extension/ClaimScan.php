@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve\Extension;
 
 /**
  * Whether registered extensions leave a document as the core reads it. No registration changes the parse itself:
- * document transforms run on the render view (C2-X-053), and quote glyphs and semantic keys apply in the HTML
+ * document transforms run on the render view (C2-X-053), and quote glyphs and semantic keys apply at render
  * (C2-X-066). A source in which no matcher name occurs offers no node to a transform (C2-X-005), so its parse is the
  * core parse. An inert registration also leaves the render alone: it only claims nodes and renders extension nodes.
  *
@@ -25,16 +25,30 @@ final readonly class ClaimScan
 
     public function inert(): bool
     {
+        if ($this->setsQuotes()) {
+            return false;
+        }
         foreach ($this->definitions as $definition) {
-            if (
-                ($definition->documentTransform !== null && !$this->transformsRun) || $definition->quotes !== null
-                || $definition->apostrophe !== null || $definition->semanticKeys !== null
-            ) {
+            if (($definition->documentTransform !== null && !$this->transformsRun) || $definition->semanticKeys !== null) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /**
+     * A registration gives the render its quote glyphs, which a render resolves heading keys with.
+     */
+    public function setsQuotes(): bool
+    {
+        foreach ($this->definitions as $definition) {
+            if ($definition->quotes !== null || $definition->apostrophe !== null) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function unclaimed(string $source): bool

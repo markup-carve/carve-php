@@ -25,6 +25,7 @@ use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownCopyRefs;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownTargets;
+use MarkupCarve\Carve\Extension\ClaimScan;
 use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Extension\View\ViewRewrite;
@@ -199,7 +200,8 @@ final class ReadonlyRenderView
             claimPositions: true,
             slotCopies: SlotCopies::View,
         );
-        if (!$parse->takes($source) && !$parse->takesClaimed()) {
+        // The view resolves heading keys with the render's quote glyphs, which the typed parse does not read.
+        if (!$parse->takes($source) && !$parse->takesClaimed() || (new ClaimScan($opts->extensions))->setsQuotes()) {
             return null;
         }
         try {

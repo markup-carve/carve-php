@@ -34,6 +34,7 @@ final class TypedParseRegistrationsTest extends TestCase
             'glossary, no term' => ["# Title\n\nPlain text.\n", ['carve.glossary']],
             'index, claimed marker' => ["# A\n\nText:index[alpha].\n\n::: index\n:::\n", ['carve.index']],
             'index marker in a heading' => ["# Upgrade :index[alpha]\n\n# Upgrade\n\nSee [Upgrade][].\n", ['carve.index']],
+            'a claim in a claim' => ["Use :index[a :term[b]] and :term[c :index[d]].\n", ['carve.index', 'carve.glossary']],
             'parse finding, nothing claimed' => ["> i) :::\n\t>   :: term\n", ['carve.glossary']],
             'smart quotes' => ["# \"Quoted\" title\n\nIt's \"here\".\n", ['carve.smartQuotes']],
             'code callouts' => ["```js\nfoo(); <1>\n```\n\n<1> The call.\n", ['carve.codeCallouts']],
