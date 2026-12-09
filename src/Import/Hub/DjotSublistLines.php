@@ -386,7 +386,7 @@ final class DjotSublistLines
         if ($indent !== $this->column) {
             return;
         }
-        $this->sublistOpen = $marker !== null || $lazy;
+        $this->sublistOpen = $marker !== null || ($lazy && $this->sublistOpen);
         if ($marker === null) {
             $this->listMarker = $lazy ? $this->listMarker : null;
 

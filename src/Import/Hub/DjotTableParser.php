@@ -7,12 +7,21 @@ namespace MarkupCarve\Carve\Import\Hub;
 use Djot\Parser\Block\TableParser;
 
 /**
- * The library table parser with string attribute keys.
+ * The library table parser with string attribute keys, and without the library's `+` continuation rows: djot.js ends a
+ * table at a line that does not start with `|`, so `+ | b |` opens a list item.
  *
  * @internal
  */
 final class DjotTableParser extends TableParser
 {
+    /**
+     * @param string $line
+     */
+    public function isContinuationRow(string $line): bool
+    {
+        return false;
+    }
+
     /**
      * @param string $line
      *

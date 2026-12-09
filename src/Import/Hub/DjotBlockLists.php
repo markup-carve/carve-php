@@ -202,10 +202,10 @@ trait DjotBlockLists
                 continue;
             }
             $indent = strspn($lines[$i], " \t");
-            $item = $this->nestedMarker(ltrim($lines[$i], " \t"));
+            $item = $this->lineMarker(ltrim($lines[$i], " \t"), $indent <= $base, $marker);
             $base = $this->siblingBase($base, $indent, $item, $marker);
             $nextItem = $indent === $base && $item !== null && $this->listParser->itemMatchesList($marker, $item);
-            $inner = $nextItem ? $this->nestedMarker($item['content']) : null;
+            $inner = $nextItem ? $this->nestedMarker($item['content']) ?? $this->markerBelow($lines, $i, $indent, $item) : null;
             $nextNested = $inner !== null;
             if ($blank && $nestedContent === null && !$nextNested && !($indent > $base && $item !== null)) {
                 return $consumed;
@@ -227,6 +227,28 @@ trait DjotBlockLists
         }
 
         return $consumed;
+    }
+
+    /**
+     * The list marker the line below an empty item opens inside it, which djot.js treats like a sublist on the item's
+     * marker line.
+     *
+     * @param array<string> $lines
+     * @param int $at
+     * @param int $indent
+     * @param array{content: string} $item
+     *
+     * @return array{content: string}|null
+     */
+    private function markerBelow(array $lines, int $at, int $indent, array $item): ?array
+    {
+        $below = $lines[$at + 1] ?? '';
+        if (trim($item['content']) !== '' || IndentationHelper::getLeadingSpaces($below) <= $indent) {
+            return null;
+        }
+        $marker = $this->nestedMarker(ltrim($below, " \t"));
+
+        return $marker === null ? null : ['content' => ''];
     }
 
     /**
@@ -266,6 +288,27 @@ trait DjotBlockLists
         }
 
         return $this->listParser->parseListItemMarker($content);
+    }
+
+    /**
+     * The list marker a list line opens. Inside the open list a line that also reads as a thematic break (`- - -`) is
+     * its next item, as djot.js tries only item starts there.
+     *
+     * @param string $text
+     * @param bool $outer Whether the line is at or left of the list's column.
+     * @param array{content: string} $marker The list's first marker.
+     *
+     * @return array{content: string}|null
+     */
+    private function lineMarker(string $text, bool $outer, array $marker): ?array
+    {
+        $item = $this->nestedMarker($text);
+        if ($item !== null || !$outer) {
+            return $item;
+        }
+        $item = $this->listParser->parseListItemMarker($text);
+
+        return $item !== null && $this->listParser->itemMatchesList($marker, $item) ? $item : null;
     }
 
     /**

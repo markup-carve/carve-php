@@ -16,6 +16,7 @@ use Djot\Node\Inline\Link;
 use Djot\Node\Node;
 use Djot\Parser\BlockParser;
 use Djot\Parser\ReferenceDefinition;
+use Djot\Parser\Utility\IndentationHelper;
 use Djot\Renderer\HeadingIdTracker;
 use WeakMap;
 
@@ -254,7 +255,7 @@ final class DjotBlockParser extends BlockParser
                 strspn($lines[$start], ' '),
             );
             $columns->restoreTabs($code, $lines, $start, $consumed, $this->sourceIndex(...));
-            $columns->dropInsertedLines($code, $lines, $start, $consumed, $this->sourceIndex(...));
+            $columns->resyncLines($code, $lines, $start, $consumed, $this->sourceIndex(...));
             $opener = $this->djotFences->parseCodeFenceOpener($lines[$start]);
             $last = $start + $consumed - 1;
             $closed = $opener === null || $consumed > 1
@@ -265,6 +266,37 @@ final class DjotBlockParser extends BlockParser
         }
 
         return $consumed;
+    }
+
+    /**
+     * djot.js reads a `#` run after any indentation: a deeper indented line of the heading's level continues it, and
+     * one of another level opens a heading. The library takes such a line as plain text, so it reaches it unindented.
+     *
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     */
+    protected function tryParseHeading(Node $parent, array $lines, int $start): ?int
+    {
+        if (preg_match('/\A[ ]{0,3}(#{1,6})(?: |\z)/', $lines[$start], $opener) !== 1) {
+            return parent::tryParseHeading($parent, $lines, $start);
+        }
+        $count = count($lines);
+        for ($i = $start + 1; $i < $count && !IndentationHelper::isBlankLine($lines[$i]); $i++) {
+            if (preg_match('/\A([ ]*)((#{1,6})(?: |\z).*)\z/', $lines[$i], $bangs) === 1) {
+                $lines[$i] = strlen($bangs[1]) > 3 ? $bangs[2] : $lines[$i];
+                if ($bangs[3] !== $opener[1]) {
+                    break;
+                }
+
+                continue;
+            }
+            if ($this->startsHeadingBlock($lines[$i])) {
+                break;
+            }
+        }
+
+        return parent::tryParseHeading($parent, $lines, $start);
     }
 
     /**
@@ -294,7 +326,7 @@ final class DjotBlockParser extends BlockParser
             $columns = new DjotFenceColumn($this->sourceLines);
             $columns->restore($raw, $lines, $start, $consumed, $this->sourceIndex(...));
             $columns->restoreTabs($raw, $lines, $start, $consumed, $this->sourceIndex(...));
-            $columns->dropInsertedLines($raw, $lines, $start, $consumed, $this->sourceIndex(...));
+            $columns->resyncLines($raw, $lines, $start, $consumed, $this->sourceIndex(...));
             if (!$fence['closed']) {
                 $columns->keepOwnedBlankLines($raw, $lines, $start, $start + $consumed - 1, $this->sourceIndex(...));
             }
