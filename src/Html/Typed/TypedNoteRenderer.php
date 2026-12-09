@@ -29,11 +29,22 @@ final class TypedNoteRenderer
 
     /**
      * C2-H-088 to C2-H-091: the endnotes after the document, in number order.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    public function section(TypedNotes $notes, int $depth = 0): string
+    public function section(TypedNotes $notes, int $depth = 0, ?Directive $titled = null): string
     {
         $pad = $this->r->pad($depth);
-        $lines = [$pad . '<section role="doc-endnotes" aria-label="' . Escape::attr($this->r->o->label('endnotes')) . '">'];
+        $titleId = $titled === null ? null : $this->r->o->idPrefix . ($notes->titleId($titled) ?? throw new UnsupportedNode());
+        $lines = [
+            $titleId === null
+            ? $pad . '<section role="doc-endnotes" aria-label="' . Escape::attr($this->r->o->label('endnotes')) . '">'
+            : $pad . '<section role="doc-endnotes" aria-labelledby="' . Escape::attr($titleId) . '">',
+        ];
+        if ($titled !== null) {
+            $lines[] = $pad . '  <p class="admonition-title" id="' . Escape::attr($titleId) . '">'
+                . $this->inline->inlines($titled->title ?? []) . '</p>';
+        }
         $lines[] = $pad . '  <hr' . ($this->r->o->xhtml ? ' />' : '>');
         $lines[] = $pad . '  <ol>';
         foreach ($notes->notes as $number => $note) {
@@ -46,8 +57,8 @@ final class TypedNoteRenderer
     }
 
     /**
-     * The blocks of the placing directive, then the notes section in its place. A titled or labeled one takes the
-     * engine path, which numbers its title among the admonitions.
+     * The blocks of the placing directive, then the notes section in its place, titled by the directive's title, which
+     * is numbered among the admonitions (C2-H-156). A labeled one takes the engine path.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      *
@@ -61,11 +72,11 @@ final class TypedNoteRenderer
             // C2-H-158: with no section to place, the directive is a plain `<div class="footnotes">`.
             return [(string)$this->r->block($directive, $depth)];
         }
-        if ($directive->title !== null || $directive->groupLabel !== null) {
+        if ($directive->groupLabel !== null) {
             throw new UnsupportedNode();
         }
         $out = $this->r->blocks($directive->children, $depth);
-        $out[] = $this->section($notes, $depth);
+        $out[] = $this->section($notes, $depth, $directive->title === null ? null : $directive);
 
         return $out;
     }

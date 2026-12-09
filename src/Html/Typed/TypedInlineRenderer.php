@@ -588,7 +588,14 @@ final class TypedInlineRenderer
         $doc = $this->document ?? throw new UnsupportedNode();
         $view = $this->extensionRenderer?->view;
 
-        return $this->notes ??= new TypedNotes($doc, $this->headingIds, $this->snippetNodes, $this->resolution, $view);
+        return $this->notes ??= new TypedNotes(
+            $doc,
+            $this->headingIds,
+            $this->snippetNodes,
+            $this->resolution,
+            $view,
+            $this->profile?->notes !== false,
+        );
     }
 
     /**

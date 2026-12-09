@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\Enum\DirectiveKind;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
+use MarkupCarve\Carve\Ast\Generated\Directive;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
@@ -60,6 +62,11 @@ final class TypedNotes
 
     private int $admonitions = 0;
 
+    /**
+     * C2-H-158: the first footnotes directive among the document's blocks, which places the notes section.
+     */
+    private ?Directive $placing = null;
+
     private int $extensionIds = 0;
 
     /**
@@ -98,6 +105,7 @@ final class TypedNotes
      * @param bool $snippets The parse saw a snippet definition or use.
      * @param \MarkupCarve\Carve\Html\Typed\TypedResolution|null $resolution The note numbers of a changed view.
      * @param \MarkupCarve\Carve\Html\Typed\TypedExtensionView|null $extensionView Set where extensions are registered.
+     * @param bool $placed The notes section is written, so a footnotes directive may place it (C2-H-165).
      */
     public function __construct(
         Document $doc,
@@ -105,12 +113,15 @@ final class TypedNotes
         bool $snippets = true,
         ?TypedResolution $resolution = null,
         ?TypedExtensionView $extensionView = null,
+        bool $placed = true,
     ) {
         $this->extensionView = $extensionView;
         $this->resolution = $resolution ?? new TypedResolution();
         foreach ($doc->children as $child) {
             if ($child instanceof Footnote) {
                 $this->definitions[$child->key] ??= $child;
+            } elseif ($placed && $this->placing === null && $child instanceof Directive && $child->kind === DirectiveKind::Footnotes) {
+                $this->placing = $child;
             }
         }
         $this->scan($doc->children, true);
@@ -218,7 +229,7 @@ final class TypedNotes
         return $this->refIds[spl_object_id($mark)] ?? null;
     }
 
-    public function titleId(Admonition $admonition): ?string
+    public function titleId(Admonition|Directive $admonition): ?string
     {
         return $this->titleIds[spl_object_id($admonition)] ?? null;
     }
@@ -247,7 +258,11 @@ final class TypedNotes
     {
         foreach ($nodes as $node) {
             [$attrs, $children] = $this->kidsOf($node);
-            if ($node instanceof Admonition && $node->title !== null && !$this->namedByAuthor($attrs)) {
+            if (
+                $node instanceof Admonition && $node->title !== null && !$this->namedByAuthor($attrs)
+                // C2-H-158: the directive that places the notes titles the section like an admonition.
+                || $node === $this->placing && $node->title !== null && $this->notes !== []
+            ) {
                 $base = 'adm-' . ++$this->admonitions;
                 $id = $base;
                 for ($n = 2; isset($this->taken[$id]); $n++) {
