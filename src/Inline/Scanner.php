@@ -396,6 +396,40 @@ final class Scanner
     private array $textNoteFloors = [];
 
     /**
+     * C2-I-089 with C2-I-118, first scan only: the swallowed notes, by the offset of their `[`, that read on their own
+     * from where the outermost note opened, so the cap of the swallowed reading does not decide their close. A
+     * delimiter opener counted while one is open drops it: its depth then counts in that reading too.
+     *
+     * @var array<int, true>
+     */
+    public array $ownReads = [];
+
+    /**
+     * C2-I-118: the open entries when a bracket was read, by the offset of its `[`. The first scan keeps those of the
+     * swallowed notes, a scan with `withDepths()` those of every bracket and `^[` outside a note.
+     *
+     * @var array<int, int>
+     */
+    public array $depthAt = [];
+
+    private bool $recordDepths = false;
+
+    /**
+     * @var array<int> The open swallowed notes of `$ownReads`, innermost last.
+     */
+    private array $ownLive = [];
+
+    /**
+     * @var array<int, true> The open swallowed notes, by the offset of their `[`.
+     */
+    private array $openSwallowed = [];
+
+    /**
+     * Open entries below the outermost open note.
+     */
+    private int $ownBase = 0;
+
+    /**
      * C2-I-089: per `^[` outside every note, by the offset of its bracket: the close with its caret pairs
      * ordinary, and the close with every caret pair open. Null on the first scan.
      *
@@ -459,6 +493,18 @@ final class Scanner
     public function withCaretsOpen()
     {
         $this->caretsOpen = true;
+
+        return $this;
+    }
+
+    /**
+     * A scanner that keeps the open entries at each bracket it reads (C2-I-118).
+     *
+     * @return $this
+     */
+    public function withDepths()
+    {
+        $this->recordDepths = true;
 
         return $this;
     }
@@ -1572,6 +1618,10 @@ final class Scanner
     {
         if ($this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes < Tables::INLINE_DEPTH) {
             $this->capDelims[] = [$kind, $this->capPoison['*'], $this->capPoison['/'], $end];
+            foreach ($this->ownLive as $start) {
+                unset($this->ownReads[$start]);
+            }
+            $this->ownLive = [];
         }
     }
 
@@ -1694,6 +1744,10 @@ final class Scanner
      */
     private function pushFrame(int $kind, int $ts, int $cs, string $name): int
     {
+        $own = $this->readsOwn($kind, $ts);
+        if ($this->recordDepths) {
+            $this->depthAt[$cs - 1] = $this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes;
+        }
         // C2-I-118: an opener at the cap is text.
         if (
             !$this->uncapped
@@ -1703,7 +1757,16 @@ final class Scanner
 
             return -1;
         }
+        if ($own !== null) {
+            $this->openSwallowed[$ts] = true;
+            if ($own) {
+                $this->ownLive[] = $ts;
+            }
+        }
         if ($kind === self::F_FOOTNOTE) {
+            if ($this->notesOpen === 0) {
+                $this->ownBase = $this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes;
+            }
             $this->notesOpen++;
             $this->noteStates[$ts] = -1;
             if ($this->candidateNotes !== null && isset($this->candidateNotes[$ts])) {
@@ -1759,6 +1822,28 @@ final class Scanner
                 $this->swallowedOpen[] = $start;
             }
         }
+    }
+
+    /**
+     * First scan: null unless the opener is the `[` of a note an open note swallowed; else whether that note reads on
+     * its own, with only swallowed notes between it and the outermost note.
+     */
+    private function readsOwn(int $kind, int $ts): ?bool
+    {
+        if (
+            $kind !== self::F_BRACKET || $this->notesOpen === 0 || $ts === 0 || $this->t[$ts - 1] !== '^'
+            || $this->notePlan !== null || $this->caretsOpen || $this->uncapped || $this->candidateNotes !== null
+        ) {
+            return null;
+        }
+        $open = $this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes;
+        $this->depthAt[$ts] = $open;
+        if ($open !== $this->ownBase + 1 + count($this->openSwallowed) || $this->ownBase >= Tables::INLINE_DEPTH - 1) {
+            return false;
+        }
+        $this->ownReads[$ts] = true;
+
+        return true;
     }
 
     /**
@@ -1820,6 +1905,9 @@ final class Scanner
      */
     private function noteOpener(int $i): int
     {
+        if ($this->recordDepths) {
+            $this->depthAt[$i + 1] = $this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes;
+        }
         if ($this->candidateNotes !== null) {
             return $this->pushFrameOrText(self::F_FOOTNOTE, $i, $i + 2, '');
         }
@@ -1858,6 +1946,17 @@ final class Scanner
         while ($floor !== false && $floor[0] > $frames) {
             array_pop($this->textNoteFloors);
             $floor = end($this->textNoteFloors);
+        }
+    }
+
+    private function leaveSwallowed(int $start): void
+    {
+        if (!isset($this->openSwallowed[$start])) {
+            return;
+        }
+        unset($this->openSwallowed[$start]);
+        if (end($this->ownLive) === $start) {
+            array_pop($this->ownLive);
         }
     }
 
@@ -1994,6 +2093,7 @@ final class Scanner
         }
         $frame = array_pop($this->frames);
         $this->dropTextNoteFloors();
+        $this->leaveSwallowed($frame[2]);
         if ($frame[0] === self::F_FOOTNOTE) {
             $this->notesOpen--;
             $this->noteStates[$frame[2]] = $i;
