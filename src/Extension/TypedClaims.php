@@ -89,6 +89,7 @@ final class TypedClaims
      * @param \WeakMap<\MarkupCarve\Carve\Ast\Generated\Div, string> $sourceNames
      * @param array<string, true> $linkKeys The link keys of the source, for the spelling of a claimed body.
      * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes
+     * @param \MarkupCarve\Carve\Extension\SlotCopies $slotCopies
      *
      * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
      */
@@ -97,6 +98,7 @@ final class TypedClaims
         private readonly WeakMap $sourceNames,
         private readonly array $linkKeys,
         private readonly ?array $quotes = null,
+        private readonly SlotCopies $slotCopies = SlotCopies::Refused,
     ) {
         $this->headed = new WeakMap();
         $types = ['div' => Div::class, 'fence' => CodeBlock::class, 'inline' => InlineExtension::class, 'leaf' => LeafExtension::class];
@@ -228,9 +230,9 @@ final class TypedClaims
 
     /**
      * C2-X-015, C2-X-018, C2-X-022: one extension node of the claimed role with the declared name and version, which
-     * holds no core inline extension and no caption, and whose slots hold no node a resolve numbers or keys. The typed parse resolved
-     * the claimed body before the claims, as the engine resolves the fallback after them (C2-X-032), but the engine
-     * leaves the copies in the slots unresolved.
+     * holds no core inline extension. The typed parse resolved the claimed body before the claims, as the engine
+     * resolves the fallback after them (C2-X-032), but the engine leaves the copies in the slots unresolved: a caption
+     * or a slot copy a resolve numbers or keys follows `$slotCopies`.
      *
      * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
      */
@@ -244,12 +246,15 @@ final class TypedClaims
         if ($extension->name !== $definition->name || $extension->version !== $definition->version) {
             throw new TypedClaimFallback();
         }
+        $refused = $this->slotCopies === SlotCopies::Refused;
         foreach ((new NodeWalker($extension))->walk() as $inside) {
-            // C2-X-022: the engine pass lowers a core inline extension in a fallback to its span. A captioned block
-            // keeps the own lines of its source only on the engine parse.
-            if ($inside instanceof InlineExtension && !str_contains($inside->name, '.') || $inside instanceof Caption) {
+            // C2-X-022: the engine pass lowers a core inline extension in a fallback to its span.
+            if ($inside instanceof InlineExtension && !str_contains($inside->name, '.') || $refused && $inside instanceof Caption) {
                 throw new TypedClaimFallback();
             }
+        }
+        if (!$refused) {
+            return $this->slotCopies === SlotCopies::Unresolved ? (new UnresolvedSlots())->of($extension) : $extension;
         }
         foreach ($extension->slots->items ?? [] as $slot) {
             foreach ($slot as $item) {

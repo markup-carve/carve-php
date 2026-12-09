@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\TreeTypography;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Extension\ClaimReplay;
+use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
@@ -720,7 +721,7 @@ final class Carve
         $opts = $options === null
             ? self::$defaultParseOptions ??= (new OptionsConverter(TypedOptions::defaults()))->toInternalFor(['parse', 'resolve'])
             : (new OptionsConverter($options))->toInternalFor(['parse', 'resolve']);
-        $parse = new TypedParse($opts);
+        $parse = new TypedParse($opts, slotCopies: SlotCopies::Unresolved);
         $replay = null;
         if ($parse->takes($source) || $parse->takesClaimed($source)) {
             try {

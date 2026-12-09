@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\TypedDiagnostic;
 use MarkupCarve\Carve\Extension\ClaimScan;
+use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Extension\TypedClaims;
 use MarkupCarve\Carve\Include\TypedExpander;
@@ -35,12 +36,15 @@ final readonly class TypedParse
      *   a claim runs in (`Claim::$quotes`).
      * @param bool $claimPositions A parse without positions still gives them to the nodes a claim transform is handed,
      *   as the engine parse does (C2-A-138).
+     * @param \MarkupCarve\Carve\Extension\SlotCopies $slotCopies What a claim does with the caption and slot copies the
+     *   resolve touched.
      */
     public function __construct(
         private Options $options,
         private bool $transformsRun = false,
         private ?array $claimQuotes = null,
         private bool $claimPositions = false,
+        private SlotCopies $slotCopies = SlotCopies::Refused,
     ) {
     }
 
@@ -197,6 +201,6 @@ final readonly class TypedParse
             throw new TypedClaimFallback();
         }
 
-        return (new TypedClaims($extensions, $sink->leaves()->sourceNames, $sink->ownLinkKeys, $this->claimQuotes))->apply($doc);
+        return (new TypedClaims($extensions, $sink->leaves()->sourceNames, $sink->ownLinkKeys, $this->claimQuotes, $this->slotCopies))->apply($doc);
     }
 }
