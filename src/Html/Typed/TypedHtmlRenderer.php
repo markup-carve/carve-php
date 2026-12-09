@@ -36,6 +36,7 @@ use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -350,6 +351,9 @@ final class TypedHtmlRenderer
         $this->inline->spans->startBudget(Expander::budgetFor(max(0, $doc->srcByteLength ?? 0)));
         $this->inline->spans->strict = $this->strict;
         $this->useProfile($doc);
+        if ($this->o->roundtrip && $this->strict) {
+            $this->roundtripIncludes($doc);
+        }
         $this->inline->extensionRenderer?->admit($doc);
         $this->inline->snippets = new TypedSnippets($doc, $this, $this->inline, $this->strict);
         if ($this->snippetDefinitions) {
@@ -397,7 +401,6 @@ final class TypedHtmlRenderer
         $out = [];
         foreach ($nodes as $node) {
             if ($node instanceof IncludeNode && $node->children !== null && $this->flattens($node)) {
-                $this->expandedInclude();
                 array_push($out, ...$this->blocks($node->children, $depth));
 
                 continue;
@@ -906,15 +909,35 @@ final class TypedHtmlRenderer
     }
 
     /**
-     * C2-H-215: under `roundtrip` an expanded include is reported, as it reads back as its blocks; when losses count
-     * that is the engine path's to do.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * C2-N-079: under `roundtrip` each expanded include that no expanded include holds is reported, as it reads back as
+     * its blocks; the walk follows `HtmlRenderer::roundtripIncludes()`, child lists only.
      */
-    public function expandedInclude(): void
+    private function roundtripIncludes(Document $doc): void
     {
-        if ($this->o->roundtrip && $this->strict) {
-            throw new UnsupportedNode();
+        $stack = $doc->children;
+        while ($stack !== []) {
+            $node = array_pop($stack);
+            // A block the profile degrades writes its text, which holds no include.
+            if ($this->inline->profile?->degrades($node) === true) {
+                continue;
+            }
+            if ($node instanceof IncludeNode && $node->children !== null) {
+                $this->log->loss(
+                    'include-expanded-roundtrip',
+                    'warning',
+                    ['path' => (new TypedIncludeText())->shownPath($node)],
+                    $node->pos?->file,
+                    at: $node,
+                );
+
+                continue;
+            }
+            $children = get_object_vars($node)['children'] ?? null;
+            foreach (is_array($children) ? $children : [] as $child) {
+                if ($child instanceof Node) {
+                    $stack[] = $child;
+                }
+            }
         }
     }
 
