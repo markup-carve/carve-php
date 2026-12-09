@@ -12,7 +12,8 @@ use MarkupCarve\Carve\Import\Notes;
 use Throwable;
 
 /**
- * Resolves the opt-in Markdown spellings through the Carve renderer and the HTML hub.
+ * Resolves the opt-in Markdown spellings through the Carve renderer and the HTML hub. One instance serves one import,
+ * so its memos of rendered payloads and fence lines end with it.
  *
  * @phpstan-type FenceEntry array{line: string, size: int, children: list<\MarkupCarve\Carve\Import\HtmlNode>}
  *
@@ -48,33 +49,33 @@ final class MarkdownDialect
     /**
      * @var array<string, array<string, string>|null>
      */
-    private static array $attributeCache = [];
+    private array $attributeCache = [];
 
     /**
      * @var array<string, string>
      */
-    private static array $divCache = [];
+    private array $divCache = [];
 
     /**
      * @var array<string, bool>
      */
-    private static array $opensCache = [];
+    private array $opensCache = [];
 
     /**
      * @return array<string, string>|null
      */
-    public static function attributes(string $payload): ?array
+    public function attributes(string $payload): ?array
     {
-        if (array_key_exists($payload, self::$attributeCache)) {
-            return self::$attributeCache[$payload];
+        if (array_key_exists($payload, $this->attributeCache)) {
+            return $this->attributeCache[$payload];
         }
-        if (count(self::$attributeCache) >= 1024) {
-            self::$attributeCache = [];
+        if (count($this->attributeCache) >= 1024) {
+            $this->attributeCache = [];
         }
         try {
             $root = HtmlParser::parse(Carve::render('[x]' . $payload));
         } catch (Throwable) {
-            return self::$attributeCache[$payload] = null;
+            return $this->attributeCache[$payload] = null;
         }
         $paragraph = $root->children[0] ?? null;
         $span = $paragraph?->children[0] ?? null;
@@ -84,10 +85,10 @@ final class MarkdownDialect
             || !$span?->isElement('span') || count($span->children) !== 1
             || !$text?->isText() || $text->name !== 'x'
         ) {
-            return self::$attributeCache[$payload] = null;
+            return $this->attributeCache[$payload] = null;
         }
 
-        return self::$attributeCache[$payload] = $span->attrs;
+        return $this->attributeCache[$payload] = $span->attrs;
     }
 
     /**
@@ -150,15 +151,15 @@ final class MarkdownDialect
         }
     }
 
-    public static function prepare(HtmlNode $root, string $input, bool $fencedDivs, bool $attributes): void
+    public function prepare(HtmlNode $root, string $input, bool $fencedDivs, bool $attributes): void
     {
         $lines = preg_split('/\r\n|\r|\n/', $input) ?: [];
         $listed = [];
         if ($fencedDivs) {
-            self::walk($root, $lines, $listed, true);
+            $this->walk($root, $lines, $listed, true);
         }
         if ($attributes) {
-            self::walk($root, $lines, $listed, false);
+            $this->walk($root, $lines, $listed, false);
         }
     }
 
@@ -168,16 +169,16 @@ final class MarkdownDialect
      * @param array<int, array<string, true>> $listed
      * @param bool $fences
      */
-    private static function walk(HtmlNode $parent, array $lines, array &$listed, bool $fences): void
+    private function walk(HtmlNode $parent, array $lines, array &$listed, bool $fences): void
     {
         foreach ($parent->children as $child) {
             if ($child->isElement()) {
-                self::walk($child, $lines, $listed, $fences);
+                $this->walk($child, $lines, $listed, $fences);
             }
         }
         $parent->children = $fences
-            ? self::groupFences($parent->children, $parent)
-            : self::attachAttributes($parent->children, $parent, $lines, $listed);
+            ? $this->groupFences($parent->children, $parent)
+            : $this->attachAttributes($parent->children, $parent, $lines, $listed);
     }
 
     /**
@@ -186,7 +187,7 @@ final class MarkdownDialect
      *
      * @return array<\MarkupCarve\Carve\Import\HtmlNode>
      */
-    private static function groupFences(array $nodes, HtmlNode $parent): array
+    private function groupFences(array $nodes, HtmlNode $parent): array
     {
         $root = [];
         $stack = [];
@@ -200,16 +201,16 @@ final class MarkdownDialect
             $close = self::closingFence($stack, $line);
             if ($close >= 0) {
                 while (isset($stack[$close])) {
-                    self::closeFence($stack, $root, $parent);
+                    $this->closeFence($stack, $root, $parent);
                 }
-            } elseif (self::opens($line)) {
+            } elseif ($this->opens($line)) {
                 $stack[] = ['line' => $line, 'size' => strspn($line, ':'), 'children' => []];
             } else {
                 self::pushFenceChild($stack, $root, self::textParagraph($line, $parent));
             }
         }
         while ($stack !== []) {
-            self::closeFence($stack, $root, $parent);
+            $this->closeFence($stack, $root, $parent);
         }
 
         return $root;
@@ -236,13 +237,13 @@ final class MarkdownDialect
      * @param list<\MarkupCarve\Carve\Import\HtmlNode> $root
      * @param \MarkupCarve\Carve\Import\HtmlNode $parent
      */
-    private static function closeFence(array &$stack, array &$root, HtmlNode $parent): void
+    private function closeFence(array &$stack, array &$root, HtmlNode $parent): void
     {
         $fence = array_pop($stack);
         if ($fence === null) {
             return;
         }
-        $element = self::renderedDiv($fence['line'], $fence['size'], $fence['children'], $parent);
+        $element = $this->renderedDiv($fence['line'], $fence['size'], $fence['children'], $parent);
         if ($element === null) {
             self::pushFenceChild($stack, $root, self::textParagraph($fence['line'], $parent));
             foreach ($fence['children'] as $child) {
@@ -272,33 +273,33 @@ final class MarkdownDialect
         return -1;
     }
 
-    private static function opens(string $line): bool
+    private function opens(string $line): bool
     {
-        if (array_key_exists($line, self::$opensCache)) {
-            return self::$opensCache[$line];
+        if (array_key_exists($line, $this->opensCache)) {
+            return $this->opensCache[$line];
         }
-        if (count(self::$opensCache) >= 1024) {
-            self::$opensCache = [];
+        if (count($this->opensCache) >= 1024) {
+            $this->opensCache = [];
         }
         try {
-            return self::$opensCache[$line] = self::findBody(
-                HtmlParser::parse(self::divHtml($line, strspn($line, ':'))),
+            return $this->opensCache[$line] = self::findBody(
+                HtmlParser::parse($this->divHtml($line, strspn($line, ':'))),
             ) !== null;
         } catch (Throwable) {
-            return self::$opensCache[$line] = false;
+            return $this->opensCache[$line] = false;
         }
     }
 
-    private static function divHtml(string $line, int $size): string
+    private function divHtml(string $line, int $size): string
     {
-        if (isset(self::$divCache[$line])) {
-            return self::$divCache[$line];
+        if (isset($this->divCache[$line])) {
+            return $this->divCache[$line];
         }
-        if (count(self::$divCache) >= 1024) {
-            self::$divCache = [];
+        if (count($this->divCache) >= 1024) {
+            $this->divCache = [];
         }
 
-        return self::$divCache[$line] = Carve::render(
+        return $this->divCache[$line] = Carve::render(
             $line . "\n" . self::BODY . "\n" . str_repeat(':', $size) . "\n",
             new Options(roundtrip: true),
         );
@@ -310,10 +311,10 @@ final class MarkdownDialect
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $children
      * @param \MarkupCarve\Carve\Import\HtmlNode $parent
      */
-    private static function renderedDiv(string $line, int $size, array $children, HtmlNode $parent): ?HtmlNode
+    private function renderedDiv(string $line, int $size, array $children, HtmlNode $parent): ?HtmlNode
     {
         try {
-            $root = HtmlParser::parse(self::divHtml($line, $size));
+            $root = HtmlParser::parse($this->divHtml($line, $size));
         } catch (Throwable) {
             return null;
         }
@@ -378,7 +379,7 @@ final class MarkdownDialect
      *
      * @return array<\MarkupCarve\Carve\Import\HtmlNode>
      */
-    private static function attachAttributes(array $nodes, HtmlNode $parent, array $lines, array &$listed): array
+    private function attachAttributes(array $nodes, HtmlNode $parent, array $lines, array &$listed): array
     {
         $out = [];
         for ($at = 0; isset($nodes[$at]); $at++) {
@@ -393,11 +394,11 @@ final class MarkdownDialect
             $line = (int)($node->attr('data-carve-import-line') ?? 0);
             $adjacent = !$block || ($line > 0 && isset($lines[$line]) && self::hasAdjacentContent($lines[$line]));
             $target = $adjacent
-                ? ($block ? self::blockTarget($nodes, $at, $parent, $lines, $listed) : self::inlineTarget($out))
+                ? ($block ? $this->blockTarget($nodes, $at, $parent, $lines, $listed) : self::inlineTarget($out))
                 : null;
-            $attrs = self::attributes($payload);
+            $attrs = $this->attributes($payload);
             if ($target !== null && $attrs !== null) {
-                self::mergeAttributes($target, $attrs, $listed);
+                $this->mergeAttributes($target, $attrs, $listed);
 
                 continue;
             }
@@ -423,7 +424,7 @@ final class MarkdownDialect
      * @param array<string> $lines
      * @param array<int, array<string, true>> $listed
      */
-    private static function blockTarget(array &$nodes, int $at, HtmlNode $parent, array $lines, array &$listed): ?HtmlNode
+    private function blockTarget(array &$nodes, int $at, HtmlNode $parent, array $lines, array &$listed): ?HtmlNode
     {
         for ($i = $at + 1; isset($nodes[$i]); $i++) {
             $node = $nodes[$i];
@@ -442,7 +443,7 @@ final class MarkdownDialect
             foreach ($paragraph->children as $child) {
                 $child->parent = $paragraph;
             }
-            $paragraph->children = self::attachAttributes($paragraph->children, $paragraph, $lines, $listed);
+            $paragraph->children = $this->attachAttributes($paragraph->children, $paragraph, $lines, $listed);
             array_splice($nodes, $i, $end - $i, [$paragraph]);
 
             return $paragraph;
@@ -488,7 +489,7 @@ final class MarkdownDialect
      * @param array<string, string> $attrs
      * @param array<int, array<string, true>> $listed
      */
-    private static function mergeAttributes(HtmlNode $node, array $attrs, array &$listed): void
+    private function mergeAttributes(HtmlNode $node, array $attrs, array &$listed): void
     {
         $id = spl_object_id($node);
         $names = $listed[$id] ?? [];
