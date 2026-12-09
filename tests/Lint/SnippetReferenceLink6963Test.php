@@ -53,6 +53,15 @@ final class SnippetReferenceLink6963Test extends TestCase
                 ['child.crv' => "[r]: /c\n"],
                 [['unresolved-reference-link', '', 6], ['unused-link-reference-definition', 'child.crv', 0]],
             ],
+            // The rows count every reference of the document, a losing duplicate's included, as carve-js does.
+            'losing duplicate uses its definition' => [
+                "{\$s}: x\n\n{\$s}: [x][r]\n\n[r]: /r\n\n{{ \$s }}\n",
+                [], [['duplicate-snippet', '', 10]],
+            ],
+            'losing duplicate with an undefined note' => [
+                "{\$s}: x\n\n{\$s}: [^n]\n\n{{ \$s }}\n",
+                [], [['duplicate-snippet', '', 10], ['unresolved-footnote', '', 15]],
+            ],
             'snippet in a child uses the parent definition' => [
                 "[r]: /p\n\n{{ child.crv }}\n",
                 ['child.crv' => "{\$s}: [x][r]\n\n{{ \$s }}\n"], [],
