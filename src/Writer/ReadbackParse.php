@@ -77,6 +77,6 @@ final class ReadbackParse
             return new TypedParse(Options::from([], ['parse', 'resolve']));
         }
 
-        return new TypedParse(Options::from(['extensions' => $this->extensions], ['parse', 'resolve']), slotCopies: SlotCopies::Unresolved);
+        return new TypedParse(Options::from(['extensions' => $this->extensions], ['parse', 'resolve']), slotCopies: SlotCopies::Refused);
     }
 }
