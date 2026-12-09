@@ -319,7 +319,7 @@ trait InlineRules2
 
             return;
         }
-        $children = $read[0]->children;
+        $children = $this->spansOf($read[0]);
         $c = 0;
         $lead = null;
         $count = count($offsets);
@@ -327,13 +327,13 @@ trait InlineRules2
             $start = $offsets[$k];
             $first = $firsts[$k];
             $last = $lasts[$k];
-            while (isset($children[$c]) && $base + ($children[$c]->pos->endOffset ?? -1) - 2 <= $start) {
+            while (isset($children[$c]) && $base + $children[$c][2] - 2 <= $start) {
                 $c++;
                 $lead = null;
             }
             $type = Kinds::of($nodes[$first]);
             $typeName = $type->value ?? '';
-            $child = ($children[$c] ?? null) instanceof AstNode ? $children[$c] : null;
+            $child = $children[$c] ?? null;
             $field = $child === null ? (isset(self::VERBATIM[$typeName]) ? null : false) : self::taken(
                 $type,
                 $child,
@@ -349,6 +349,24 @@ trait InlineRules2
                 $this->w->lose($path . '/' . $member, Kinds::name($nodes[$member]), null);
             }
         }
+    }
+
+    /**
+     * The type, start and end of each inline of a read-back paragraph.
+     *
+     * @return list<array{string, int, int}>
+     */
+    private function spansOf(Paragraph $paragraph): array
+    {
+        $spans = [];
+        foreach ($paragraph->children as $child) {
+            if ($child instanceof AstNode) {
+                $pos = $this->read->pos($child);
+                $spans[] = [$child->type()->value, $pos->startOffset ?? -1, $pos->endOffset ?? -1];
+            }
+        }
+
+        return $spans;
     }
 
     /**
@@ -402,18 +420,16 @@ trait InlineRules2
      * else the field it loses, or null for the node. `$lead` is the type of the part the child starts with.
      *
      * @param \MarkupCarve\Carve\Ast\NodeType|null $type
-     * @param \MarkupCarve\Carve\Ast\Node $child
+     * @param array{string, int, int} $child The type, start and end of a read-back inline.
      * @param int $start
      * @param int $end
      * @param \MarkupCarve\Carve\Ast\NodeType|null $lead
      *
      * @return string|false|null
      */
-    private static function taken(?NodeType $type, AstNode $child, int $start, int $end, ?NodeType &$lead): string|false|null
+    private static function taken(?NodeType $type, array $child, int $start, int $end, ?NodeType &$lead): string|false|null
     {
-        $childStart = $child->pos->startOffset ?? -1;
-        $childEnd = $child->pos->endOffset ?? -1;
-        $childType = $child->type()->value;
+        [$childType, $childStart, $childEnd] = $child;
         $read = $childStart <= $start && isset(self::VERBATIM[$childType]) ? $childType : null;
         $name = $type->value ?? '';
         if ($read !== null && $childStart === $start) {
