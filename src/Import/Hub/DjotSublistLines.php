@@ -31,6 +31,18 @@ final class DjotSublistLines
 
     private int $shift = 0;
 
+    /**
+     * @var array{type: string, marker: string, style?: string, alpha_style?: string}|null The marker of the list open
+     *     at the sublist column.
+     */
+    private ?array $sublist = null;
+
+    /**
+     * @var int|null The original indent of a moved line that opens its own list; later lines at or past it are its
+     *     content and shift with it. An item joining the list at the sublist column takes that column, so none shift.
+     */
+    private ?int $movedFrom = null;
+
     public function __construct(private DjotListParser $lists, private FencedBlockParser $fences)
     {
     }
@@ -48,6 +60,7 @@ final class DjotSublistLines
         $this->column = null;
         $this->indent = $indent;
         $this->fence = null;
+        $this->movedFrom = null;
         if ($break) {
             return false;
         }
@@ -60,6 +73,7 @@ final class DjotSublistLines
         if ($inner === null || $inner['type'] === ListBlock::TYPE_DEFINITION) {
             return false;
         }
+        $this->sublist = $inner;
         $this->column = $indent + ($item['type'] === ListBlock::TYPE_ORDERED ? strlen(ltrim($line, " \t")) - strlen($content) : 2);
 
         return true;
@@ -100,6 +114,7 @@ final class DjotSublistLines
     {
         if ($this->column === null || $indent <= $this->indent) {
             $this->fence = null;
+            $this->movedFrom = null;
 
             return null;
         }
@@ -111,12 +126,41 @@ final class DjotSublistLines
 
             return str_repeat(' ', $this->shift) . $line;
         }
+        if ($this->movedFrom !== null && $indent >= $this->movedFrom) {
+            return str_repeat(' ', $this->shift) . $line;
+        }
         if ($indent >= $this->column) {
+            if ($indent === $this->column) {
+                $this->sublist = $this->lists->parseListItemMarker($text) ?? $this->sublist;
+            }
+
             return null;
         }
         $this->fence = $this->fences->parseCodeFenceOpener($text);
         $this->shift = $this->column - $indent;
+        $this->movedFrom = $this->opensList($text) ? $indent : null;
 
         return str_repeat(' ', $this->column) . $text;
+    }
+
+    /**
+     * Whether a moved line opens a list of its own rather than an item of the list open at the sublist column.
+     */
+    private function opensList(string $text): bool
+    {
+        $marker = $this->lists->parseListItemMarker($text);
+        if ($marker === null || $this->sublist === null) {
+            return false;
+        }
+
+        if ($marker['type'] !== $this->sublist['type'] || $marker['marker'] !== $this->sublist['marker']) {
+            return true;
+        }
+        // An ambiguous `i.` joins an alphabetic list as well as a roman one.
+        $style = $marker['style'] ?? null;
+        $alpha = $marker['alpha_style'] ?? $style;
+
+        return $style !== ($this->sublist['style'] ?? null)
+            && $alpha !== ($this->sublist['alpha_style'] ?? $this->sublist['style'] ?? null);
     }
 }
