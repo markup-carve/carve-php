@@ -267,6 +267,21 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     * @param array<int, int>|null $lineMap
+     */
+    protected function tryParseBlockQuote(Node $parent, array $lines, int $start, ?array $lineMap = null): ?int
+    {
+        if (!str_starts_with($lines[$start], '>')) {
+            return null;
+        }
+
+        return parent::tryParseBlockQuote($parent, (new DjotQuoteColumns())->shift($lines, $start), $start, $lineMap);
+    }
+
+    /**
      * djot.js reads a `#` run after any indentation: a deeper indented line of the heading's level continues it, and
      * one of another level opens a heading. The library takes such a line as plain text, so it reaches it unindented.
      *

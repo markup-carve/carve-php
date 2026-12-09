@@ -69,19 +69,19 @@ final class DjotFenceColumn
      */
     private function keptText(array $lines, int $line, Closure $source, int $fence, string $text): ?string
     {
-        $prefix = $this->prefixWidth($lines, $line, $source);
+        $content = ltrim($lines[$line] ?? '', " \t");
         $raw = $this->sourceLines[$source($line)] ?? null;
-        if ($prefix === null || $raw === null) {
+        if ($raw === null || !str_ends_with(strtr($raw, "\t", ' '), strtr($content, "\t", ' '))) {
             return null;
         }
-        $first = $prefix + strspn($raw, " \t", $prefix);
+        $first = strlen($raw) - strlen($content);
         $from = min($fence, $first);
         // djot.js gives back every column past the fence, quote markers included (carve-php#7111).
-        if ($from < $prefix && strspn($raw, " \t>", $from) < $prefix - $from) {
+        if (strspn($raw, " \t>", $from) < $first - $from) {
             return null;
         }
 
-        return ltrim(substr($raw, $prefix), " \t") === ltrim($text, " \t") ? substr($raw, $from) : null;
+        return ltrim(substr($raw, $first), " \t") === ltrim($text, " \t") ? substr($raw, $from) : null;
     }
 
     /**
