@@ -63,7 +63,8 @@ final class FallbackLowering
     }
 
     /**
-     * A lowered list has the shape of the list it lowered, a span in each lowered node's place, so the walks pair them.
+     * A lowered list has the shape of the list it lowered, with a span holding the lowered children in each lowered
+     * node's place.
      *
      * @param array<\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $before
      * @param array<\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $after
@@ -71,17 +72,26 @@ final class FallbackLowering
     private function record(array $before, array $after): void
     {
         foreach ($before as $i => $old) {
-            $new = $after[$i];
-            if ($old === $new || !$old instanceof Node || !$new instanceof Node) {
-                continue;
+            $new = $after[$i] ?? null;
+            if ($old instanceof Node && $new instanceof Node) {
+                $this->pair($old, $new);
             }
-            $copies = (new NodeWalker($new))->walk();
-            foreach ((new NodeWalker($old))->walk() as $inside) {
-                $copy = $copies->current();
-                $copies->next();
-                if ($copy !== $inside) {
-                    $this->moves->copied($inside, $copy);
-                }
+        }
+    }
+
+    private function pair(Node $old, Node $new): void
+    {
+        if ($old === $new) {
+            return;
+        }
+        $this->moves->copied($old, $new);
+        $walker = new NodeWalker($old);
+        $before = $old instanceof InlineExtension && $new instanceof Span ? $old->children : $walker->children($old);
+        $after = $walker->children($new);
+        foreach ($before as $i => $child) {
+            $copy = $after[$i] ?? null;
+            if ($child instanceof Node && $copy instanceof Node) {
+                $this->pair($child, $copy);
             }
         }
     }
