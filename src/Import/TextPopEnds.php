@@ -47,7 +47,7 @@ final class TextPopEnds
      */
     public function end(HtmlNode $node): void
     {
-        if ($node->contentStart < 0 || !$node->isElement() || !isset(self::KEEPS_POPPABLE[$node->name])) {
+        if ($node->contentStart < 0 || $node->foreign || !$node->isElement() || !isset(self::KEEPS_POPPABLE[$node->name])) {
             return;
         }
         $children = array_values(array_filter($node->children, static fn (HtmlNode $child): bool => $child->sourceStart >= 0));
