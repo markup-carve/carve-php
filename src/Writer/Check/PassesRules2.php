@@ -21,7 +21,7 @@ trait PassesRules2
      */
     private function pruneGroupEscapes(array $group, bool $first): void
     {
-        $source = Round::source($this->w, $first);
+        $source = $this->w->roundState()->source($first);
         for ($at = strpos($source, '\\'); $at !== false; $at = strpos($source, '\\', $at + 1)) {
             if ($this->w->exhausted()) {
                 break;
@@ -221,7 +221,7 @@ trait PassesRules2
                 return false;
             }
         }
-        $parsed = Compare::parseChunk($this->w, Round::source($this->w, $first && !$this->w->blankFirst))->children();
+        $parsed = Compare::parseChunk($this->w, $this->w->roundState()->source($first && !$this->w->blankFirst))->children();
         if (count($parsed) !== count($group)) {
             return false;
         }
@@ -261,7 +261,7 @@ trait PassesRules2
         $trial->lines = [];
         $trial->starts = [];
         $trial->writeGroup($group);
-        $parsed = Compare::parseChunk($trial, Round::source($trial, $first && !$this->w->blankFirst));
+        $parsed = Compare::parseChunk($trial, $trial->roundState()->source($first && !$this->w->blankFirst));
         if ($trial->exhausted() || !self::matchesGroup($parsed->children(), $group)) {
             return false;
         }

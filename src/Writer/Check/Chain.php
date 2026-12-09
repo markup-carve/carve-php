@@ -351,7 +351,7 @@ final class Chain
             $this->kind,
         );
         $placed = array_slice($this->candidates, $this->next, $size);
-        Round::addEscapes($w, $placed);
+        $w->roundState()->addEscapes($placed);
         $round += $size;
         $w->shared->parses += $size;
         $w->shared->chars += $charged;

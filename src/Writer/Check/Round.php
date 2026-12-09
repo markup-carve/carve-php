@@ -30,12 +30,12 @@ final class Round
     /**
      * @var list<string> C2-W-016: the inline leaves whose later lines are lines of the leaf.
      */
-    private const LINE_LEAVES = ['code', 'literal_inline', 'math', 'raw_inline', 'comment', 'critic_comment'];
+    public const LINE_LEAVES = ['code', 'literal_inline', 'math', 'raw_inline', 'comment', 'critic_comment'];
 
     /**
      * @var int The nesting of inline nodes stays under the depth cap of the parser.
      */
-    private const MAX_LEAF_DEPTH = 200;
+    public const MAX_LEAF_DEPTH = 200;
 
     public function __construct(private readonly Check $c)
     {

@@ -56,7 +56,7 @@ final class RepairBudgetTest extends TestCase
         };
         $writer->groupWriter = $groupWriter;
         $writer->trialLog = array_map(static fn (int $at): Escape => new Escape($text, $at), range(0, 7));
-        Round::addEscapes($writer, $writer->trialLog);
+        $writer->roundState()->addEscapes($writer->trialLog);
         $check = new Check($writer);
         $check->losses[] = [$group[0], null];
 

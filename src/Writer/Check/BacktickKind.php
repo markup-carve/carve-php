@@ -66,7 +66,7 @@ final class BacktickKind
                 }
             }
         }
-        Round::addEscapes($w, $added);
+        $w->roundState()->addEscapes($added);
     }
 
     /**
