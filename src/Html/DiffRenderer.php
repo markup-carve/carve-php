@@ -186,120 +186,34 @@ final class DiffRenderer
     }
 
     /**
-     * anchors diff rendering step.
-     *
-     * @phpstan-param list<T> $a
-     * @phpstan-param list<T> $b
-     *
-     * @phpstan-return list<array{int, int}>
-     *
-     * @template T
-     *
-     * @param array<mixed> $a
-     * @param array<mixed> $b
-     *
-     * @return array<mixed>
-     */
-    private static function anchors(array $a, array $b): array
-    {
-        $m = count($a);
-        $n = count($b);
-        if ($m * $n > 500_000) {
-            return self::packedAnchors($a, $b);
-        }
-        $scores = array_fill(0, $m + 1, array_fill(0, $n + 1, 0));
-        for ($i = $m - 1; $i >= 0; $i--) {
-            for ($j = $n - 1; $j >= 0; $j--) {
-                $scores[$i][$j] = self::equal($a[$i], $b[$j]) ? 1 + $scores[$i + 1][$j + 1]
-                    : max($scores[$i + 1][$j], $scores[$i][$j + 1]);
-            }
-        }
-        $result = [];
-        $i = 0;
-        $j = 0;
-        while ($scores[$i][$j] > 0) {
-            $remaining = $scores[$i][$j];
-            $found = false;
-            for ($oi = $i; $oi < $m && !$found; $oi++) {
-                if ($scores[$oi][$j] < $remaining) {
-                    break;
-                }
-                for ($nj = $j; $nj < $n; $nj++) {
-                    if (self::equal($a[$oi], $b[$nj]) && $scores[$oi + 1][$nj + 1] === $remaining - 1) {
-                        $result[] = [$oi, $nj];
-                        $i = $oi + 1;
-                        $j = $nj + 1;
-                        $found = true;
-
-                        break;
-                    }
-                }
-            }
-            if (!$found) {
-                break;
-            }
-        }
-
-        return $result;
-    }
-
-    /**
-     * Keep two score rows and two direction bits per alignment cell for long runs.
-     *
-     * @phpstan-return list<array{int, int}>
+     * Both lists as small integers, equal where `equal()` holds.
      *
      * @template T
      *
      * @param list<T> $a
      * @param list<T> $b
      *
-     * @return array<mixed>
+     * @return array{list<int>, list<int>}
      */
-    private static function packedAnchors(array $a, array $b): array
+    private static function ids(array $a, array $b): array
     {
-        $width = count($b);
-        $directions = str_repeat("\0", intdiv(count($a) * $width + 3, 4));
-        $following = array_fill(0, $width + 1, 0);
-        $current = array_fill(0, $width + 1, 0);
-        for ($i = count($a) - 1; $i >= 0; $i--) {
-            $canMatchRight = false;
-            for ($j = $width - 1; $j >= 0; $j--) {
-                $diagonal = self::equal($a[$i], $b[$j]);
-                $value = $diagonal ? $following[$j + 1] + 1 : max($following[$j], $current[$j + 1]);
-                $current[$j] = $value;
-                $canMatch = $diagonal || ($value === $current[$j + 1] && $canMatchRight);
-                $at = $i * $width + $j;
-                $byte = intdiv($at, 4);
-                $direction = $diagonal ? 2 : ($canMatch ? 1 : 0);
-                $directions[$byte] = chr((ord($directions[$byte]) | ($direction << (($at & 3) * 2))) & 255);
-                $canMatchRight = $canMatch;
-            }
-            [$following, $current] = [$current, $following];
-        }
-
-        return self::readPackedAnchors($directions, count($a), $width);
-    }
-
-    /**
-     * @return list<array{int, int}>
-     */
-    private static function readPackedAnchors(string $directions, int $oldLength, int $width): array
-    {
-        $result = [];
-        $i = $j = 0;
-        while ($i < $oldLength && $j < $width) {
-            $at = $i * $width + $j;
-            $direction = (ord($directions[intdiv($at, 4)]) >> (($at & 3) * 2)) & 3;
-            if ($direction === 2) {
-                $result[] = [$i++, $j++];
-            } elseif ($direction === 1) {
-                $j++;
-            } else {
-                $i++;
+        $table = [];
+        $ids = [[], []];
+        foreach ([$a, $b] as $side => $items) {
+            foreach ($items as $item) {
+                $value = self::normalized($item);
+                if (is_array($value)) {
+                    // `===` holds for -0.0 and 0.0, serialize() tells them apart.
+                    array_walk_recursive($value, static function (string|int|float|bool|null &$leaf): void {
+                        $leaf = $leaf === 0.0 ? 0.0 : $leaf;
+                    });
+                }
+                $key = is_string($value) ? 's' . $value : 'v' . serialize($value);
+                $ids[$side][] = $table[$key] ??= count($table);
             }
         }
 
-        return $result;
+        return $ids;
     }
 
     /**
@@ -367,16 +281,17 @@ final class DiffRenderer
      */
     private static function align(array $a, array $b, bool $nodes = true): array
     {
+        [$x, $y] = self::ids($a, $b);
         $oldCount = count($a);
         $newCount = count($b);
         $head = 0;
-        while (isset($a[$head], $b[$head]) && self::equal($a[$head], $b[$head])) {
+        while ($head < $oldCount && $head < $newCount && $x[$head] === $y[$head]) {
             $head++;
         }
         $tail = 0;
         while (
             $tail < $oldCount - $head && $tail < $newCount - $head
-            && self::equal($a[$oldCount - $tail - 1], $b[$newCount - $tail - 1])
+            && $x[$oldCount - $tail - 1] === $y[$newCount - $tail - 1]
         ) {
             $tail++;
         }
@@ -388,7 +303,11 @@ final class DiffRenderer
         $right = array_slice($b, $head, $newCount - $head - $tail);
         $oi = 0;
         $ni = 0;
-        foreach (self::anchors($left, $right) as [$o, $n]) {
+        $anchors = (new LcsAnchors())->of(
+            array_slice($x, $head, $oldCount - $head - $tail),
+            array_slice($y, $head, $newCount - $head - $tail),
+        );
+        foreach ($anchors as [$o, $n]) {
             array_push($out, ...self::gap(array_slice($left, $oi, $o - $oi), array_slice($right, $ni, $n - $ni), $nodes));
             $out[] = ['kind' => 'same', 'old' => $left[$o], 'next' => $right[$n]];
             $oi = $o + 1;
