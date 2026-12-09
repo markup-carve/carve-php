@@ -1365,7 +1365,8 @@ final class DjotBlockParser extends BlockParser
     {
         [$end, $changed] = $this->definitionViewEnd($lines, $start);
         if (!$changed) {
-            $consumed = $this->oneTermPerItem($parent, parent::tryParseDjotDefinitionList($parent, $lines, $start, $lineMap));
+            $columns = $this->descriptionColumns($lines, $start);
+            $consumed = $this->oneTermPerItem($parent, parent::tryParseDjotDefinitionList($parent, $columns, $start, $lineMap));
 
             return $this->dropDescriptionAttributes($parent, $lines, $start, $consumed);
         }
@@ -1399,9 +1400,60 @@ final class DjotBlockParser extends BlockParser
                 $origin[] = $at;
             }
         }
+        $view = $this->descriptionColumns($view, 0);
         $consumed = $this->oneTermPerItem($parent, parent::tryParseDjotDefinitionList($parent, $view, 0, $map));
 
         return $this->dropDescriptionAttributes($parent, $lines, $start, $consumed === null ? null : $origin[$consumed - 1] + 1 - $start);
+    }
+
+    /**
+     * The library strips up to two spaces from each description line, so a line indented by one column would end up
+     * level with deeper lines. In a description with such a line, every indented line gets one more space, and each
+     * loses one column net.
+     *
+     * @param array<string> $lines
+     * @param int $start
+     *
+     * @return array<string>
+     */
+    private function descriptionColumns(array $lines, int $start): array
+    {
+        $count = count($lines);
+        $from = $start;
+        $blank = false;
+        $shallow = false;
+        for ($at = $start; $at <= $count; $at++) {
+            $line = $lines[$at] ?? null;
+            $marker = $line !== null && preg_match('/^:(?: |$)/', $line) === 1;
+            $ends = $line === null || ($line !== '' && !$marker && !str_contains(" \t", $line[0])
+                && ($blank || ($this->opensBlock)($line)));
+            if ($marker || $ends) {
+                if ($shallow) {
+                    for ($i = $from; $i < $at; $i++) {
+                        if ($lines[$i] !== '' && $lines[$i][0] === ' ' && trim($lines[$i]) !== '') {
+                            $lines[$i] = ' ' . $lines[$i];
+                        }
+                    }
+                }
+                if ($ends) {
+                    break;
+                }
+                $from = $at + 1;
+                $shallow = false;
+                $blank = false;
+
+                continue;
+            }
+            if (trim($line) === '') {
+                $blank = true;
+
+                continue;
+            }
+            $blank = false;
+            $shallow = $shallow || strspn($line, ' ') === 1;
+        }
+
+        return $lines;
     }
 
     /**
