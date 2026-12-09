@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import\Hub;
 
 use Closure;
 use Djot\Node\Block\BlockNode;
+use Djot\Node\Block\CodeBlock;
 use Djot\Node\Block\Comment;
 use Djot\Node\Block\DefinitionDescription;
 use Djot\Node\Block\DefinitionList;
@@ -231,6 +232,23 @@ final class DjotBlockParser extends BlockParser
         $this->loosenListsAfterClosedDivs($document);
 
         return $document;
+    }
+
+    /**
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     */
+    protected function tryParseCodeBlock(Node $parent, array $lines, int $start): ?int
+    {
+        $consumed = parent::tryParseCodeBlock($parent, $lines, $start);
+        $children = $parent->getChildren();
+        $code = end($children);
+        if ($consumed !== null && $code instanceof CodeBlock) {
+            (new DjotFenceColumn($this->sourceLines))->restore($code, $lines, $start, $consumed, $this->sourceIndex(...));
+        }
+
+        return $consumed;
     }
 
     /**
