@@ -195,11 +195,10 @@ final class TypedProfile
         $this->degraded = [];
         $this->writes = [];
         // Notes are numbered over the whole tree, degraded blocks included: a profile that admits some parts of them
-        // is the engine's. Only a render with its source refuses a source past the profile's limit; a tree has none.
-        if (
-            $this->notes === null || ($this->maxLength !== null && ($doc->srcByteLength ?? 0) > $this->maxLength
-            && TypedSources::origin($doc) !== null)
-        ) {
+        // is the engine's. Only a render with its source refuses a source past the profile's limit; a tree, or a parse
+        // without positions, has none.
+        $source = TypedSources::origin($doc)?->source;
+        if ($this->notes === null || ($this->maxLength !== null && $source !== null && strlen($source) > $this->maxLength)) {
             return false;
         }
         $stack = [];
