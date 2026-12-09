@@ -374,6 +374,14 @@ final class Scanner
     private int $depthTextNotes = 0;
 
     /**
+     * C2-I-118: per unclosed note demoted to text, the frame count and delimiter count when it was read. Such a note
+     * still bounds the delimiters read inside it, as it did when pushed.
+     *
+     * @var array<array{0: int, 1: int}>
+     */
+    private array $textNoteFloors = [];
+
+    /**
      * C2-I-089: per `^[` outside every note, by the offset of its bracket: the close with its caret pairs
      * ordinary, and the close with every caret pair open. Null on the first scan.
      *
@@ -1543,6 +1551,10 @@ final class Scanner
     {
         // C2-I-007: a delimiter inside a bracket construct cannot close one outside it.
         $base = $this->frames === [] ? 0 : count($this->frames[count($this->frames) - 1][5]);
+        $floor = end($this->textNoteFloors);
+        if ($floor !== false) {
+            $base = max($base, $floor[1]);
+        }
         for ($i = count($this->capDelims) - 1; $i >= $base; $i--) {
             $entry = $this->capDelims[$i];
             if ($entry[0] === $kind) {
@@ -1760,10 +1772,24 @@ final class Scanner
             && $this->depth + count($this->frames) + count($this->capDelims) + $this->depthTextNotes < Tables::INLINE_DEPTH
         ) {
             $this->depthTextNotes++;
+            $this->textNoteFloors[] = [count($this->frames), count($this->capDelims)];
         }
         $this->ordinaryUntil = $close;
 
         return $i + 2;
+    }
+
+    /**
+     * A text note inside the closing bracket ends with it.
+     */
+    private function dropTextNoteFloors(): void
+    {
+        $frames = count($this->frames);
+        $floor = end($this->textNoteFloors);
+        while ($floor !== false && $floor[0] > $frames) {
+            array_pop($this->textNoteFloors);
+            $floor = end($this->textNoteFloors);
+        }
     }
 
     /**
@@ -1898,6 +1924,7 @@ final class Scanner
             return -1;
         }
         $frame = array_pop($this->frames);
+        $this->dropTextNoteFloors();
         if ($frame[0] === self::F_FOOTNOTE) {
             $this->notesOpen--;
             $this->noteStates[$frame[2]] = $i;
