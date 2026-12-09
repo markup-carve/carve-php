@@ -124,8 +124,9 @@ final class TypedContentCollector
         if ($item->kind !== Frame::INCLUDE) {
             $this->reserveId($item->authoredId());
         }
-        // C2-N-090: a snippet definition renders nothing; its content stays out of numbering and resolution.
         if ($item->kind === Frame::SNIPPET_DEF) {
+            $this->snippetReferences($item, $out);
+
             return null;
         }
         $leaves = $this->leaves;
@@ -138,6 +139,35 @@ final class TypedContentCollector
         $this->leaves = $leaves;
 
         return $closed;
+    }
+
+    /**
+     * C2-N-090: a snippet definition renders nothing, so its notes take no number and its ids are not reserved, but its
+     * reference links and images resolve where it is defined, as carve-js does.
+     *
+     * @param \MarkupCarve\Carve\Block\TypedFrameBuilder $item
+     * @param list<\MarkupCarve\Carve\Resolve\TypedContent> $out
+     */
+    private function snippetReferences(TypedFrameBuilder $item, array &$out): void
+    {
+        $leaves = $item->leaves ?? $this->leaves;
+        $nodes = $leaves->parseInline($item->spans(), $item->hardBreaks ? Scanner::HARD_BREAKS : 0);
+        $refs = [];
+        $pending = $nodes;
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            if (!$node instanceof Node) {
+                continue;
+            }
+            if (($node->kind === NodeType::Link || $node->kind === NodeType::Image) && is_string($node->f['key'] ?? null)) {
+                $refs[] = $node;
+            }
+            array_push($pending, ...Walk::allKids($node));
+        }
+        $item->paired = $nodes;
+        if ($refs !== []) {
+            $out[] = new TypedContent($nodes, $item, refs: $refs, scope: $this->scope);
+        }
     }
 
     /**
