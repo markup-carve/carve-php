@@ -1,0 +1,69 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Html;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Shapes the readonly renderer writes where it used to take the engine path. The expected HTML is the engine path's on
+ * typed-api 8d0714b0.
+ */
+final class ReadonlyRenderReachTest extends TestCase
+{
+    /**
+     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Options|null, 2: string}>
+     */
+    public static function sources(): array
+    {
+        return [
+            // C2-H-165: a degraded block writes the text of a use's copy.
+            'use in a degraded table' => [
+                "{\$v}: X *y*\n\n| {{ \$v }} | b |\n",
+                new Options(profile: RenderProfile::Comment),
+                '<p>X y | b</p>',
+            ],
+            // C2-H-069: a comment in a line writes nothing.
+            'comment in a verse line' => [
+                "- ::: |\n  a\n%% c\nb\n",
+                null,
+                "<ul>\n  <li>\n    <div class=\"line-block\">\n      <p>a<br>\nb</p>\n    </div>\n  </li>\n</ul>",
+            ],
+            // C2-X-032: a heading id is derived through a core inline extension's content.
+            'use in an index entry of a heading' => [
+                "{\$v}: 2.4.0\n\n# Upgrade :index[{{ \$v }}]\n",
+                null,
+                "<section id=\"Upgrade\">\n  <h1>Upgrade <span class=\"ext-index\">2.4.0</span></h1>\n</section>",
+            ],
+        ];
+    }
+
+    #[DataProvider('sources')]
+    public function testSourceRendersFromReadonlyNodes(string $source, ?Options $options, string $html): void
+    {
+        $this->assertSame($html, (new ReadonlyHtml())->ofSource($source, $options, false)?->html);
+        $this->assertSame($html, Carve::render($source, $options));
+    }
+
+    /**
+     * A tree has no source, so no profile length limit applies to it, as on the engine path; the heading degrades
+     * (C2-H-165).
+     */
+    public function testATreePastTheProfileLengthRendersFromReadonlyNodes(): void
+    {
+        $source = str_repeat('word ', 2100) . "\n\n= H\n";
+        $options = new Options(profile: RenderProfile::Minimal);
+        $tree = Carve::decodeTree(Carve::encodeTree(Carve::parse($source)));
+
+        $html = (new ReadonlyHtml())->html($tree, $options);
+        $this->assertNotNull($html);
+        $this->assertSame('<p>' . rtrim(str_repeat('word ', 2100)) . "</p>\n<p># H</p>", $html);
+        $this->assertSame($html, Carve::render($tree, $options));
+    }
+}

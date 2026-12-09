@@ -226,7 +226,6 @@ final class TypedInlineRenderer
 
     /**
      * C2-H-043: one line of a line block, its whitespace kept. Text inside an element is never the lead of its line.
-     * A comment takes the engine path, which drops the breaks beside it.
      *
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
      */
@@ -259,11 +258,14 @@ final class TypedInlineRenderer
             $this->verseLead = false;
         }
         $out = '';
-        foreach ($nodes as $node) {
+        // C2-H-069: a comment writes nothing, and one line break beside a line of comments only is not written.
+        $list = count($nodes) > 1 && $this->profile === null ? $this->dropCommentLineBreaks($nodes, $nested) : $nodes;
+        foreach ($list as $node) {
             $written = strlen($out);
             $out .= match (true) {
                 $node instanceof Text => $verseText->write($node->value, $this->verseLead),
                 $node instanceof SoftBreak => $this->softBreak,
+                $node instanceof Comment && $this->profile === null => '',
                 $node instanceof Comment => throw new UnsupportedNode(),
                 default => $this->inlineNode($node),
             };
