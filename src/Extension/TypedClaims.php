@@ -44,6 +44,13 @@ use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
 use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
 use MarkupCarve\Carve\Ast\Value\InlineExtensionSource;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Diagnostics\ByteRange;
+use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
+use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\Diagnostics\TypedDiagnostic;
+use MarkupCarve\Carve\Diagnostics\TypedNodePaths;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Resolve\TypedPlainText;
 use MarkupCarve\Carve\Writer\ExtensionSource;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
@@ -89,6 +96,13 @@ final class TypedClaims
 
     public readonly ClaimMoves $moves;
 
+    /**
+     * The claims whose transform gave no valid extension node, each keeping its core node.
+     *
+     * @var list<\MarkupCarve\Carve\Extension\RefusedClaim>
+     */
+    private array $refused = [];
+
     private ?FallbackLowering $lowering = null;
 
     /**
@@ -131,6 +145,46 @@ final class TypedClaims
     public function claimedInHeading(): bool
     {
         return $this->claimedInHeading;
+    }
+
+    /**
+     * @return list<\MarkupCarve\Carve\Extension\RefusedClaim>
+     */
+    public function refused(): array
+    {
+        return $this->refused;
+    }
+
+    /**
+     * `extension-fallback-rendered` for each refused claim, at its core node in `$before`, the tree before the claims,
+     * where a claim keeps every path it does not replace.
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    public function refusedEntries(Document $before): array
+    {
+        if ($this->refused === []) {
+            return [];
+        }
+        $nodes = array_map(static fn (RefusedClaim $refused): Node => $refused->node, $this->refused);
+        $paths = (new TypedNodePaths())->collect($before, $nodes);
+        $code = DiagnosticCode::ExtensionFallbackRendered;
+        [$severity, $channel] = Tables::DIAGNOSTICS[$code->value];
+        $out = [];
+        foreach ($this->refused as $refused) {
+            $pos = property_exists($refused->node, 'pos') ? $refused->node->pos : null;
+            $out[] = (new TypedDiagnostic(
+                $code,
+                Severity::from($severity),
+                Channel::from($channel),
+                'Invalid transform of ' . $refused->name . '; the core source node was retained',
+                $paths[$refused->node] ?? null,
+                $pos instanceof Position ? new ByteRange($pos->startOffset, $pos->endOffset) : null,
+                $pos instanceof Position ? $pos->file : null,
+            ))->toPublic();
+        }
+
+        return $out;
     }
 
     /**
@@ -249,6 +303,12 @@ final class TypedClaims
             if ($node instanceof InlineExtension && isset($this->headed[$node])) {
                 $this->claimedInHeading = true;
             }
+            if (!$this->conforms($transformed, $claim, $definition)) {
+                // C2-X-050: the engine keeps the claimed core node of a transform it refuses, and reports it.
+                $this->refused[] = new RefusedClaim($node, $definition->name);
+
+                break;
+            }
             $extension = $this->attach($this->valid($transformed, $claim, $definition, $unresolved), $source, $node, $claim);
             $unresolved->moveCopies($this->moves);
             $this->moves->claimed($node, $extension);
@@ -284,26 +344,34 @@ final class TypedClaims
     }
 
     /**
-     * C2-X-015, C2-X-018, C2-X-022: one extension node of the claimed role with the declared name and version, which
+     * C2-X-015, C2-X-018: the transform gives one extension node of the claimed role with the declared name and version.
+     *
+     * @phpstan-assert-if-true \MarkupCarve\Carve\Ast\Generated\BlockExtension|\MarkupCarve\Carve\Ast\Generated\InlineExtension $node
+     */
+    private function conforms(Node $node, Claim $claim, ExtensionDefinition $definition): bool
+    {
+        $extension = match (true) {
+            $claim->form === ClaimForm::Inline && $node instanceof InlineExtension => $node,
+            $claim->form !== ClaimForm::Inline && $node instanceof BlockExtension => $node,
+            default => null,
+        };
+
+        return $extension !== null && $extension->name === $definition->name && $extension->version === $definition->version;
+    }
+
+    /**
+     * C2-X-022: one extension node of the claimed role with the declared name and version, which
      * holds no core inline extension. The engine resolves the fallback after the claims (C2-X-032) but leaves the
      * copies in the slots unresolved: a slot copy a resolve numbers or keys follows `$slotCopies`.
      *
      * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
      */
     private function valid(
-        Node $node,
+        BlockExtension|InlineExtension $extension,
         Claim $claim,
         ExtensionDefinition $definition,
         UnresolvedClaim $claimed,
     ): BlockExtension|InlineExtension {
-        $extension = match (true) {
-            $claim->form === ClaimForm::Inline && $node instanceof InlineExtension => $node,
-            $claim->form !== ClaimForm::Inline && $node instanceof BlockExtension => $node,
-            default => throw new TypedClaimFallback(),
-        };
-        if ($extension->name !== $definition->name || $extension->version !== $definition->version) {
-            throw new TypedClaimFallback();
-        }
         $refused = $this->slotCopies === SlotCopies::Refused;
         if ($this->engineShaped($extension, $refused)) {
             throw new TypedClaimFallback();

@@ -159,6 +159,9 @@ final readonly class TypedParse
                 static fn (TypedDiagnostic $entry): Diagnostic => $entry->toPublic(),
                 $sink->findings->finish($doc, $claimed === null || $claimed === $doc ? null : $claims->moves, $this->options->rendered),
             );
+            if ($claims !== null) {
+                $entries = $this->withRefused($entries, $claims->refusedEntries($doc));
+            }
             $doc = $claimed ?? $doc;
             if ($placed || $claimScope !== null && $this->slotCopies === SlotCopies::Unresolved) {
                 // A parse gives its tree as the engine parse does: the positions were for the claim transforms only.
@@ -219,6 +222,31 @@ final readonly class TypedParse
         }
 
         return new TypedClaims($extensions, $names, $linkKeys, $this->claimQuotes, $this->slotCopies, $expander !== null);
+    }
+
+    /**
+     * The engine reports a refused claim during the claim pass: after the parse findings, before the duplicate ids it
+     * finds once the claims ran.
+     *
+     * @param list<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     * @param list<\MarkupCarve\Carve\Diagnostics\Diagnostic> $refused
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function withRefused(array $entries, array $refused): array
+    {
+        if ($refused === []) {
+            return $entries;
+        }
+        foreach ($entries as $at => $entry) {
+            if ($entry->code === 'duplicate-id') {
+                array_splice($entries, $at, 0, $refused);
+
+                return $entries;
+            }
+        }
+
+        return [...$entries, ...$refused];
     }
 
     /**
