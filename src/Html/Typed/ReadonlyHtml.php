@@ -49,6 +49,7 @@ use MarkupCarve\Carve\Include\TypedIncludeFallback;
 use MarkupCarve\Carve\Json\ParseOrigin;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\ParseResult;
 use MarkupCarve\Carve\RenderResult;
 use MarkupCarve\Carve\Snippet\Expander;
 use WeakMap;
@@ -306,7 +307,7 @@ final class ReadonlyHtml
         }
         $doc = $parsed->tree;
         if ($out === null) {
-            [$doc, $out] = $this->fromCopies($doc, $opts, false, $lossless) ?? [$doc, null];
+            [$parsed, $doc, $out] = $this->sourceCopies($parse, $parsed, $source, $opts, $lossless, $positions);
         }
         if ($out === null) {
             return null;
@@ -321,6 +322,33 @@ final class ReadonlyHtml
             $parsed->diagnostics,
             $parsed->suppressedDiagnostics,
         );
+    }
+
+    /**
+     * The expanded view of a source render (fromCopies()); a view with losses is parsed again with positions when the
+     * first parse had none, as the losses name source ranges.
+     *
+     * @return array{
+     *     0: \MarkupCarve\Carve\ParseResult,
+     *     1: \MarkupCarve\Carve\Ast\Generated\Document,
+     *     2: \MarkupCarve\Carve\Html\Typed\TypedRendered|null,
+     * }
+     */
+    private function sourceCopies(
+        TypedParse $parse,
+        ParseResult $parsed,
+        string $source,
+        Options $opts,
+        bool $lossless,
+        bool $positions,
+    ): array {
+        [$doc, $out] = $this->fromCopies($parsed->tree, $opts, false, $lossless) ?? [$parsed->tree, null];
+        if ($out !== null && $out->losses !== [] && $lossless && !$positions) {
+            $parsed = $parse->parse($source, true);
+            [$doc, $out] = $this->fromCopies($parsed->tree, $opts, false, true) ?? [$parsed->tree, null];
+        }
+
+        return [$parsed, $doc, $out];
     }
 
     /**

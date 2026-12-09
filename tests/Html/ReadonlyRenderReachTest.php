@@ -131,6 +131,19 @@ final class ReadonlyRenderReachTest extends TestCase
         );
     }
 
+    /**
+     * Under the full profile the source is parsed without positions first; a loss on a copy still names its range.
+     */
+    public function testALossOnACopyUnderTheFullProfileNamesItsRange(): void
+    {
+        $source = "{\$s}: [^n] [bad](javascript:alert(1))\n\n{{ \$s }}\n\n[^n]: N\n";
+        $result = (new ReadonlyHtml())->ofSource($source, null, true);
+
+        $this->assertNotNull($result);
+        $this->assertEquals(Engine::renderWithDiagnostics($source, []), $result);
+        $this->assertSame(17, $result->diagnostics[0]->range?->startOffset);
+    }
+
     #[DataProvider('sources')]
     public function testSourceRendersFromReadonlyNodes(string $source, ?Options $options, string $html): void
     {
