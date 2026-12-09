@@ -119,12 +119,13 @@ final class ReadonlyRenderView
         return $this->resolvedAgain($input, $opts, null);
     }
 
-    private function resolvedAgain(Document $doc, Options $opts, ?TypedViewOrigins $origins): ?Document
+    private function resolvedAgain(Document $doc, Options $opts, ?TypedViewOrigins $origins, bool $carriers = false): ?Document
     {
         try {
             if ($this->scan($doc)) {
                 $refs = new TypedMarkdownCopyRefs($doc, $opts);
                 $expander = new TypedMarkdownSnippets($doc, $refs);
+                $expander->roundtrip = $carriers;
                 $refs->targets = new TypedMarkdownTargets($expander, $doc);
                 $doc = $origins === null ? $expander->expand($doc) : $expander->expandWithOrigins($doc, $origins);
                 // A use the expansion refuses is a loss, which `strictLosses` refuses at a render (C2-H-130).
@@ -246,12 +247,14 @@ final class ReadonlyRenderView
         if ($max !== null && strlen($source) > $max) {
             throw new CarveInputError($opts->profile, $max);
         }
-        // The claims run on the source as the render's claim pass runs them, with the render's quotes (C2-X-032).
+        // The claims run on the source as the render's claim pass runs them, with the render's quotes (C2-X-032). The
+        // view comes before the document transforms (C2-X-053), so a registered one does not run.
         $parse = new TypedParse(
             $opts,
             claimQuotes: $opts->smartTypography ? $opts->quotes : null,
             claimPositions: true,
             slotCopies: SlotCopies::Resolved,
+            transformsRun: true,
         );
         if (!$parse->takes($source) && !$parse->takesClaimed($source)) {
             return null;
@@ -285,11 +288,13 @@ final class ReadonlyRenderView
         if ($opts->headingShift === 0 && !$snippets) {
             return $tree;
         }
-        // C2-H-215: under `roundtrip` the engine's view wraps an inline snippet copy in its carrier span.
-        if (!$this->takes($opts) || $snippets && $opts->roundtrip) {
+        if (!$this->takes($opts)) {
             return null;
         }
-        $view = $snippets ? $this->expanded($tree, $opts, new TypedViewOrigins()) : $tree;
+        $view = $snippets
+            ? $this->expanded($tree, $opts, new TypedViewOrigins(), $opts->roundtrip)
+                ?? $this->resolvedAgain($tree, $opts, new TypedViewOrigins(), $opts->roundtrip)
+            : $tree;
 
         return $view === null || $opts->headingShift === 0 ? $view : $this->shiftedView($view, $opts->headingShift);
     }
@@ -380,10 +385,11 @@ final class ReadonlyRenderView
     /**
      * The tree with each snippet use expanded, or null where the readonly expansion does not give the engine's view.
      */
-    private function expanded(Document $doc, Options $opts, TypedViewOrigins $origins): ?Document
+    private function expanded(Document $doc, Options $opts, TypedViewOrigins $origins, bool $carriers = false): ?Document
     {
         $refs = new TypedMarkdownCopyRefs($doc, $opts);
         $expander = new TypedMarkdownSnippets($doc, $refs);
+        $expander->roundtrip = $carriers;
         $refs->targets = new TypedMarkdownTargets($expander, $doc);
         $expanded = $expander->expandWithOrigins($doc, $origins);
 
