@@ -257,8 +257,8 @@ final class DiffRenderer
         $search = 0;
         foreach ($a as $old) {
             $match = -1;
-            for ($j = $search, $n = count($b); $j < $n; $j++) {
-                if ($nodes && self::compatible($old, $b[$j])) {
+            for ($j = $search, $n = $nodes ? count($b) : 0; $j < $n; $j++) {
+                if (self::compatible($old, $b[$j])) {
                     $match = $j;
 
                     break;
@@ -301,41 +301,26 @@ final class DiffRenderer
     private static function align(array $a, array $b, bool $nodes = true): array
     {
         [$x, $y] = self::ids($a, $b);
-        $oldCount = count($a);
-        $newCount = count($b);
-        $head = 0;
-        while ($head < $oldCount && $head < $newCount && $x[$head] === $y[$head]) {
-            $head++;
-        }
-        $tail = 0;
-        while (
-            $tail < $oldCount - $head && $tail < $newCount - $head
-            && $x[$oldCount - $tail - 1] === $y[$newCount - $tail - 1]
-        ) {
-            $tail++;
+        $lcs = new LcsAnchors();
+        [$head, $tail] = $lcs->runs($x, $y);
+        $anchors = $lcs->of($x, $y, $head, $tail);
+        if ($anchors === null) {
+            // C2-H-220: past the budget the items between the runs are deleted, then inserted, never paired.
+            $nodes = false;
+            $anchors = $lcs->runAnchors($x, $y, $head, $tail);
         }
         $out = [];
-        for ($i = 0; $i < $head; $i++) {
-            $out[] = ['kind' => 'same', 'old' => $a[$i], 'next' => $b[$i]];
-        }
-        $left = array_slice($a, $head, $oldCount - $head - $tail);
-        $right = array_slice($b, $head, $newCount - $head - $tail);
         $oi = 0;
         $ni = 0;
-        $anchors = (new LcsAnchors())->of(
-            array_slice($x, $head, $oldCount - $head - $tail),
-            array_slice($y, $head, $newCount - $head - $tail),
-        );
         foreach ($anchors as [$o, $n]) {
-            array_push($out, ...self::gap(array_slice($left, $oi, $o - $oi), array_slice($right, $ni, $n - $ni), $nodes));
-            $out[] = ['kind' => 'same', 'old' => $left[$o], 'next' => $right[$n]];
+            if ($o > $oi || $n > $ni) {
+                array_push($out, ...self::gap(array_slice($a, $oi, $o - $oi), array_slice($b, $ni, $n - $ni), $nodes));
+            }
+            $out[] = ['kind' => 'same', 'old' => $a[$o], 'next' => $b[$n]];
             $oi = $o + 1;
             $ni = $n + 1;
         }
-        array_push($out, ...self::gap(array_slice($left, $oi), array_slice($right, $ni), $nodes));
-        for ($i = $tail; $i > 0; $i--) {
-            $out[] = ['kind' => 'same', 'old' => $a[$oldCount - $i], 'next' => $b[$newCount - $i]];
-        }
+        array_push($out, ...self::gap(array_slice($a, $oi), array_slice($b, $ni), $nodes));
 
         return $out;
     }
