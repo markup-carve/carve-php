@@ -42,7 +42,7 @@ final class RoundState
         $beforeEscapes = $traceSource === null ? [] : $this->w->escapes;
         // C2-W-125 tries to form a missing node separately from the constructs C2-W-088 found in the read-back parse.
         $check->round()->dropEarlyTrials();
-        PassMemo::logTrials($this->w, $check->trials);
+        $this->w->passMemoState()->logTrials($check->trials);
         $dropped = $check->round()->dropIdleTrial($this->w, $group, $first);
         $dropped = $check->round()->dropIdleLeads($this->w, $group, $first) || $dropped;
         $check->round()->deferRepairs();
@@ -71,7 +71,7 @@ final class RoundState
         $check->closerBatch()->extend();
         $check->round()->dropEscapesAfterConstruct($this->w, $group, $first);
         $check->round()->retestTrials($this->w, $group, $first);
-        PassMemo::logTrials($this->w, $check->escapes);
+        $this->w->passMemoState()->logTrials($check->escapes);
         if ($check->changes() === 0 && $check->losses !== [] && $first && !$this->w->blankFirst) {
             // C2-W-005: what only line 1 reads differently is written below one blank line, and the rounds go on there.
             $this->w->blankFirst = Compare::compareGroup($this->w, $document, $group, $this->source(false), false)->losses === [];
@@ -222,11 +222,11 @@ final class RoundState
         $without = $this->w->groupTree($group, $first, $left);
         $asked = !Compare::treesEqual($this->w->groupTree($group, $first, $escaped), $without);
         if (!$asked) {
-            PassMemo::noteRead($w, PassMemo::READ_WHOLE_TRIALS);
+            $w->passMemoState()->noteRead(PassMemo::READ_WHOLE_TRIALS);
             $asked = $w->wholeTrials && $this->givesTree($group, $first, $saved['escapes'], $node, $at);
             if (!$w->wholeTrials) {
                 $kept = $saved['escapes'];
-                PassMemo::noteWholeTest($w, static fn (): bool => $w->roundState()->givesTree($group, $first, $kept, $node, $at));
+                $w->passMemoState()->noteWholeTest(static fn (): bool => $w->roundState()->givesTree($group, $first, $kept, $node, $at));
             }
         }
         $this->restore($saved);

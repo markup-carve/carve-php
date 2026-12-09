@@ -144,11 +144,11 @@ trait RoundRules2
             return null;
         }
         if ($log === null || $w->trialsRetested || count($log) > self::MAX_RETESTED_TRIALS) {
-            PassMemo::noteLogClosed($w);
+            $w->passMemoState()->noteLogClosed();
 
             return null;
         }
-        PassMemo::noteRead($w, PassMemo::READ_TRIAL_LOG);
+        $w->passMemoState()->noteRead(PassMemo::READ_TRIAL_LOG);
 
         return $log === [] ? null : $log;
     }
@@ -256,7 +256,7 @@ trait RoundRules2
         }
         // The switch changes the pass only where the asked escapes it keeps from giving a kind would add one.
         if ($this->c->kinds()->escapeKindsBeside($group, $check->closers + $check->readOn, $w->closerKinds, $located)) {
-            PassMemo::noteRead($w, PassMemo::READ_CLOSER_KINDS);
+            $w->passMemoState()->noteRead(PassMemo::READ_CLOSER_KINDS);
         }
         $this->c->kinds()->escapePartnerClosers($group);
     }
