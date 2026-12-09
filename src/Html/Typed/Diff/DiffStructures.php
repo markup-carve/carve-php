@@ -73,10 +73,9 @@ final readonly class DiffStructures
         $body = $this->diff->blockSteps($a, $b);
         preg_match('/(?:^|\n)( *)$/', substr($html, 0, $start), $indent);
         $level = intdiv(strlen($indent[1] ?? ''), 2);
-        $padding = str_repeat('  ', $level + 1);
+        $inner = $body === '' ? "\n" : "\n" . $this->markup->indent($body, $level + 1) . "\n" . str_repeat('  ', $level);
 
-        return substr($html, 0, $open + 1) . "\n" . $padding . str_replace("\n", "\n" . $padding, $body)
-            . "\n" . str_repeat('  ', $level) . substr($html, $close);
+        return substr($html, 0, $open + 1) . $inner . substr($html, $close);
     }
 
     public function list(ListNode $old, ListNode $next, string $html): string
@@ -109,7 +108,7 @@ final readonly class DiffStructures
                 $rows[] = $this->rowStep($step, $old, $next, $a, $b);
             }
             $replacement = '<' . $tag . ">\n" . implode("\n", array_map(
-                static fn (string $row): string => '    ' . str_replace("\n", "\n    ", $row),
+                fn (string $row): string => $this->markup->indent($row, 2),
                 $rows,
             )) . "\n  </" . $tag . '>';
             $html = $b !== null ? (preg_replace('~<' . $tag . '\\b[^>]*>.*?</' . $tag . '>~s', $replacement, $html, 1) ?? $html)

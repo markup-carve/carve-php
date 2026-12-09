@@ -342,7 +342,7 @@ final class TypedDiffRenderer
         if (!$this->nextHtml->o->sections) {
             return implode("\n", array_filter(array_map($this->blockStep(...), $steps), static fn (string $x): bool => $x !== ''));
         }
-        $sections = new DiffSections();
+        $sections = new DiffSections($this->markup);
         foreach ($steps as $step) {
             if ($this->appendHeadingStep($step, $sections)) {
                 continue;

@@ -80,9 +80,17 @@ final readonly class DiffMarkup
         if (!$block) {
             return $open . $html . $close;
         }
-        $content = preg_replace('/(^|\n)([ \t]*)(?=<(?!\/code>))/', '$1  $2', $html) ?? $html;
 
-        return $open . "\n" . $content . "\n" . $close;
+        return $open . "\n" . $this->indent($html, 1) . "\n" . $close;
+    }
+
+    /**
+     * The tag lines of `$html` indented by `$level` steps; text lines and the `</code>` closing a code block keep
+     * their column, so code content stays as written.
+     */
+    public function indent(string $html, int $level): string
+    {
+        return preg_replace('/^(?=[^\S\n]*<)(?!<\/code>)/m', str_repeat('  ', $level), $html) ?? $html;
     }
 
     /**

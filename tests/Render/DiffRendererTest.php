@@ -173,6 +173,27 @@ final class DiffRendererTest extends TestCase
         self::assertStringContainsString('<ins class="carve-diff">Look at</ins> <a href="#Title-Here">Title Here</a>.', $html);
     }
 
+    /**
+     * C2-H-219: a code block keeps its content when the diff indents it into a section or a quote.
+     */
+    public function testIndentedCodeBlockKeepsItsContent(): void
+    {
+        $code = "```\nx\n  y\n```\n";
+        $html = Carve::renderDiff(Carve::parse("# H\n\nold\n\n" . $code), Carve::parse("# H\n\nnew\n\n" . $code));
+        self::assertSame(<<<'HTML'
+            <section id="H">
+              <h1>H</h1>
+              <p><del class="carve-diff">old</del><ins class="carve-diff">new</ins></p>
+              <pre><code>x
+              y
+            </code></pre>
+            </section>
+            HTML, $html);
+
+        $html = Carve::renderDiff(Carve::parse("> ```\n> x\n> ```\n> a\n"), Carve::parse("> ```\n> x\n> ```\n> b\n"));
+        self::assertStringContainsString("<blockquote>\n  <pre><code>x\n</code></pre>\n", $html);
+    }
+
     public function testDeletedFootnoteEscapesHostHtml(): void
     {
         $options = ['codeBlockRenderer' => static fn (): string => '<img src=x onerror=alert(1)>'];
