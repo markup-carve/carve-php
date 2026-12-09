@@ -395,6 +395,35 @@ final class TypedNodePaths
     }
 
     /**
+     * Every place below `$root` where a node of `$wanted` sits, a node kept twice at both, by path in document order.
+     *
+     * @template T
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $root
+     * @param \WeakMap<\MarkupCarve\Carve\Ast\Node, T> $wanted
+     *
+     * @return array<string, \MarkupCarve\Carve\Ast\Node>
+     */
+    public function occurrences(Node $root, WeakMap $wanted): array
+    {
+        $out = [];
+        $level = [[$root, '']];
+        while ($level !== []) {
+            $next = [];
+            foreach ($level as [$node, $path]) {
+                if (isset($wanted[$node])) {
+                    $out[$path] = $node;
+                }
+                $this->expand($node, $path, $next);
+            }
+            $level = $next;
+        }
+        uksort($out, $this->compare(...));
+
+        return $out;
+    }
+
+    /**
      * Document order of two pointers: a node before the nodes inside it, its title first, then its children, then its
      * other slots.
      */

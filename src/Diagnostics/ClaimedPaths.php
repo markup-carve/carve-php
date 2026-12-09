@@ -13,9 +13,9 @@ use WeakMap;
 
 /**
  * The paths of parse findings once the claim pass ran (C2-X-005). A claim replaces its node in place, so a path
- * outside every claimed node stays. The engine builds a claimed node's content anew, so a finding below it has no
- * node, except `duplicate-id`, which it finds after the claims in the view resolution visits (C2-X-032): the slots of
- * an extension with a renderer, the fallback of one without.
+ * outside every claimed node stays. The engine builds a claimed node's content anew, so a finding on or below it has
+ * no node, and finds duplicate ids after the claims, in the view resolution visits (C2-X-032): the slots of an
+ * extension with a renderer, the fallback of one without.
  *
  * @internal
  */
@@ -39,7 +39,8 @@ final class ClaimedPaths
      * @param \MarkupCarve\Carve\Ast\Node $root The tree before the claims.
      * @param \MarkupCarve\Carve\Extension\ClaimMoves $moves
      * @param \WeakMap<\MarkupCarve\Carve\Ast\Node, string> $paths The finding targets' paths in that tree.
-     * @param array<string, mixed> $rendered The extensions with a renderer, by name and version (`Options::$rendered`).
+     * @param array<string, \MarkupCarve\Carve\Extension\NodeRenderer> $rendered The extensions with a renderer, by name and
+     *   version (`Options::$rendered`).
      */
     public function __construct(private Node $root, private ClaimMoves $moves, private WeakMap $paths, private array $rendered)
     {
@@ -53,60 +54,88 @@ final class ClaimedPaths
         usort($this->claimed, static fn (string $a, string $b): int => strlen($a) <=> strlen($b));
     }
 
-    public function of(Node $target, DiagnosticCode $code): ?string
+    /**
+     * The path of a parse finding's node: unchanged outside the claimed nodes; none on or below one, since the engine
+     * builds the claimed content anew.
+     */
+    public function of(Node $target): ?string
     {
-        $path = $this->paths[$target] ?? (new TypedNodePaths())->collect($this->root, [$target])[$target] ?? null;
-        if ($path === null) {
-            return null;
-        }
-        $this->paths[$target] = $path;
-        $tree = $this->moves->tree;
-        foreach ($this->claimed as $at) {
-            if ($path === $at) {
-                // The engine finds duplicate ids after the claims, on the extension node that took the id; any other
-                // finding names the node the claim replaced.
-                return $code === DiagnosticCode::DuplicateId ? $path : null;
-            }
-            if (!str_starts_with($path, $at . '/')) {
+        $path = $this->pathOf($target);
+
+        return $path === null || $this->claimedAt($path) ? null : $path;
+    }
+
+    /**
+     * C2-A-039 after the claims: the authored ids at each place resolution visits them (C2-X-032), in document order,
+     * each one after the first with its id. A transform that copies or reorders a node moves which one that is.
+     *
+     * @param list<\MarkupCarve\Carve\Diagnostics\TypedAuthoredId> $entries
+     *
+     * @return list<array{0: \MarkupCarve\Carve\Diagnostics\TypedAuthoredId, 1: string}>
+     */
+    public function duplicates(array $entries): array
+    {
+        $found = [];
+        /** @var \WeakMap<\MarkupCarve\Carve\Ast\Node, list<\MarkupCarve\Carve\Diagnostics\TypedAuthoredId>> $wanted */
+        $wanted = new WeakMap();
+        foreach ($entries as $entry) {
+            $node = $entry->frame->handle;
+            $path = $node instanceof Node ? $this->pathOf($node) : null;
+            if ($node === null || $path === null) {
                 continue;
             }
-            if ($code !== DiagnosticCode::DuplicateId || $tree === null) {
-                // The engine builds the claimed node's content anew, so its other findings below it have no node.
-                return null;
-            }
+            if (!$this->claimedAt($path)) {
+                $found[$path][] = $entry;
 
-            return $this->last($tree, $this->moves->chain($target), $at);
+                continue;
+            }
+            foreach ($this->moves->chain($node) as $standIn) {
+                $wanted[$standIn] = [...$wanted[$standIn] ?? [], $entry];
+            }
+        }
+        $tree = $this->moves->tree;
+        if ($tree !== null && count($wanted) > 0) {
+            foreach ((new TypedNodePaths($this->resolvedView(...)))->occurrences($tree, $wanted) as $path => $node) {
+                $found[$path] = [...$found[$path] ?? [], ...$wanted[$node] ?? []];
+            }
+        }
+        uksort($found, (new TypedNodePaths())->compare(...));
+        $seen = [];
+        $out = [];
+        foreach ($found as $path => $atPath) {
+            foreach ($atPath as $entry) {
+                if (isset($seen[$entry->id])) {
+                    $out[] = [$entry, (string)$path];
+                }
+                $seen[$entry->id] = true;
+            }
+        }
+
+        return $out;
+    }
+
+    private function pathOf(Node $target): ?string
+    {
+        $path = $this->paths[$target] ?? (new TypedNodePaths())->collect($this->root, [$target])[$target] ?? null;
+        if ($path !== null) {
+            $this->paths[$target] = $path;
         }
 
         return $path;
     }
 
     /**
-     * Whether resolution visits a node of the tree before the claims, in its place after them.
+     * Whether a path of the tree before the claims is a claimed node or lies below one.
      */
-    public function visible(Node $target): bool
+    private function claimedAt(string $path): bool
     {
-        return $this->of($target, DiagnosticCode::DuplicateId) !== null;
-    }
-
-    /**
-     * The path of the last node of `$chain` that resolution visits below `$at`.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param list<\MarkupCarve\Carve\Ast\Node> $chain
-     * @param string $at
-     */
-    private function last(Node $tree, array $chain, string $at): ?string
-    {
-        $found = (new TypedNodePaths($this->resolvedView(...)))->collect($tree, $chain);
-        for ($i = count($chain) - 1; $i >= 0; $i--) {
-            $moved = $found[$chain[$i]] ?? null;
-            if ($moved !== null && str_starts_with($moved, $at . '/')) {
-                return $moved;
+        foreach ($this->claimed as $at) {
+            if ($path === $at || str_starts_with($path, $at . '/')) {
+                return true;
             }
         }
 
-        return null;
+        return false;
     }
 
     /**

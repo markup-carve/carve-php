@@ -104,6 +104,8 @@ final class ClaimedFindingPathsTest extends TestCase
                 "{#a}\nx\n\n::: box\n:hi[y]{#a}\n:::\n",
                 [['duplicate-id', '/children/1/fallback/0/children/0']],
             ],
+            'reordered content' => ['reverse', "::: box\n{#a}\none\n\n{#a}\ntwo\n:::\n", [['duplicate-id', '/children/0/fallback/1']]],
+            'content kept twice' => ['twice', "::: box\n{#s}\nsole\n:::\n", [['duplicate-id', '/children/0/fallback/1']]],
             'a parse finding below the claimed node' => [
                 'both',
                 "::: box\n``` js\nopen\n",
@@ -137,6 +139,8 @@ final class ClaimedFindingPathsTest extends TestCase
 
                 return match ($mode) {
                     'fallback' => new BlockExtension([], 'test.box', $div->children, '1'),
+                    'reverse' => new BlockExtension([], 'test.box', array_reverse($div->children), '1'),
+                    'twice' => new BlockExtension([], 'test.box', [...$div->children, ...$div->children], '1'),
                     'both' => new BlockExtension([], 'test.box', $div->children, '1', slots: $slots),
                     default => new BlockExtension([], 'test.box', [], '1', slots: $slots),
                 };
