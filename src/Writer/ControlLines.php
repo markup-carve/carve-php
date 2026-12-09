@@ -304,18 +304,29 @@ final class ControlLines
         }
         $fields = get_object_vars($node);
         ksort($fields, SORT_STRING);
-        foreach ($fields as $key => $value) {
-            if ($key === 'pos' || $value instanceof UnitEnum) {
-                continue;
-            }
-            if (is_object($value)) {
+        unset($fields['pos']);
+
+        return $this->controlsIn($fields, $found);
+    }
+
+    /**
+     * `controls()` of each node or value in a field, a list or a map (an extension's named slots hold lists).
+     *
+     * @param array<array-key, mixed> $values
+     * @param list<\MarkupCarve\Carve\Ast\Generated\Comment> $found
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Generated\Comment>
+     */
+    private function controlsIn(array $values, array $found): array
+    {
+        if (!array_is_list($values)) {
+            ksort($values, SORT_STRING);
+        }
+        foreach ($values as $value) {
+            if (is_array($value)) {
+                $found = $this->controlsIn($value, $found);
+            } elseif (is_object($value) && !$value instanceof UnitEnum) {
                 $found = $this->controls($value, $found);
-            } elseif (is_array($value)) {
-                foreach ($value as $item) {
-                    if (is_object($item)) {
-                        $found = $this->controls($item, $found);
-                    }
-                }
             }
         }
 
