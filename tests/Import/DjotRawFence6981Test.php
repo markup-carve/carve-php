@@ -64,6 +64,14 @@ final class DjotRawFence6981Test extends TestCase
                 "- x\n\n  ``` =html\n  <b>\n  ```\n\nafter\n",
                 "- x\n\n  ```=html\n  <b>\n  ```\n\nafter\n",
             ],
+            'unclosed code keeps a white space line past the fence column' => [
+                "- x\n\n  ```\n  a\n     \nnext\n",
+                "- x\n\n  ```\n  a\n     \n  ```\n\nnext\n",
+            ],
+            'unclosed raw keeps a quoted tab line' => [
+                "> - x\n>\n>   ``` =html\n>   a\n>   \t\nnext\n",
+                "> - x\n>\n>   ```=html\n>   a\n>   \t\n>   ```\n\nnext\n",
+            ],
         ];
     }
 

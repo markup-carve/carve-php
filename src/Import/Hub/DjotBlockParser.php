@@ -249,7 +249,7 @@ final class DjotBlockParser extends BlockParser
             $closed = $opener === null || $consumed > 1
                 && $this->djotFences->isCodeFenceCloser($lines[$last], $opener['char'], $opener['length']);
             if (!$closed) {
-                $columns->keepOwnedBlankLines($code, $lines, $last, $this->sourceIndex(...));
+                $columns->keepOwnedBlankLines($code, $lines, $start, $last, $this->sourceIndex(...));
             }
         }
 
@@ -283,7 +283,7 @@ final class DjotBlockParser extends BlockParser
             $columns = new DjotFenceColumn($this->sourceLines);
             $columns->restore($raw, $lines, $start, $consumed, $this->sourceIndex(...));
             if (!$fence['closed']) {
-                $columns->keepOwnedBlankLines($raw, $lines, $start + $consumed - 1, $this->sourceIndex(...));
+                $columns->keepOwnedBlankLines($raw, $lines, $start, $start + $consumed - 1, $this->sourceIndex(...));
             }
         }
 
