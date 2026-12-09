@@ -139,13 +139,6 @@ final class DjotBlockParser extends BlockParser
      */
     private WeakMap $notes;
 
-    /**
-     * Raw blocks opened on the first line of their parsed host, before the task marker's extra columns are stripped.
-     *
-     * @var \WeakMap<\Djot\Node\Block\RawBlock, bool>
-     */
-    private WeakMap $rawOnFirstLine;
-
     private DjotInlineParser $djotInline;
 
     private DjotFencedBlockParser $djotFences;
@@ -175,7 +168,6 @@ final class DjotBlockParser extends BlockParser
         $this->labels = new WeakMap();
         $this->ownClasses = new WeakMap();
         $this->notes = new WeakMap();
-        $this->rawOnFirstLine = new WeakMap();
         $this->notePositions = [];
     }
 
@@ -207,7 +199,6 @@ final class DjotBlockParser extends BlockParser
     public function parse(string $input): Document
     {
         $this->notes = new WeakMap();
-        $this->rawOnFirstLine = new WeakMap();
         $this->djotInline->attributeIds = new WeakMap();
         $this->djotInline->emptyReferenceSources = new WeakMap();
         $this->noteDefinitions = [];
@@ -271,7 +262,7 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
-     * Remember which raw blocks open on their host's first line. Later raw blocks keep their authored indentation.
+     * A raw block loses indentation up to its fence's source column, like a code block.
      *
      * @param \Djot\Node\Node $parent
      * @param array<string> $lines
@@ -279,22 +270,22 @@ final class DjotBlockParser extends BlockParser
      */
     protected function tryParseRawBlock(Node $parent, array $lines, int $start): ?int
     {
-        $consumed = $this->parseRawFence($parent, $lines, $start);
-        if ($consumed !== null) {
-            $children = $parent->getChildren();
-            $raw = end($children);
-            if ($raw instanceof RawBlock) {
-                $indent = strspn($lines[$start], " \t");
-                if ($indent > 0) {
-                    $raw->setContent(implode("\n", array_map(
-                        static fn (string $line): string => substr($line, min(strspn($line, " \t"), $indent)),
-                        explode("\n", $raw->getContent()),
-                    )));
-                }
-                if ($start === 0) {
-                    $this->rawOnFirstLine[$raw] = true;
-                }
+        $fence = $this->parseRawFence($parent, $lines, $start);
+        if ($fence === null) {
+            return null;
+        }
+        $consumed = $fence['consumed'];
+        $children = $parent->getChildren();
+        $raw = $children[array_key_last($children)] ?? null;
+        if ($raw instanceof RawBlock) {
+            $indent = strspn($lines[$start], " \t");
+            if ($indent > 0) {
+                $raw->setContent(implode("\n", array_map(
+                    static fn (string $line): string => substr($line, min(strspn($line, " \t"), $indent)),
+                    explode("\n", $raw->getContent()),
+                )));
             }
+            (new DjotFenceColumn($this->sourceLines))->restore($raw, $lines, $start, $consumed, $this->sourceIndex(...));
         }
 
         return $consumed;
@@ -304,8 +295,10 @@ final class DjotBlockParser extends BlockParser
      * @param \Djot\Node\Node $parent
      * @param array<string> $lines
      * @param int $start
+     *
+     * @return array{consumed: int, closed: bool}|null
      */
-    private function parseRawFence(Node $parent, array $lines, int $start): ?int
+    private function parseRawFence(Node $parent, array $lines, int $start): ?array
     {
         $fence = $this->djotFences->readRawFence($lines, $start);
         if ($fence === null) {
@@ -318,12 +311,7 @@ final class DjotBlockParser extends BlockParser
         $this->applyPendingAttributes($raw);
         $parent->appendChild($raw);
 
-        return $fence['consumed'];
-    }
-
-    public function rawOnFirstLine(RawBlock $raw): bool
-    {
-        return isset($this->rawOnFirstLine[$raw]);
+        return ['consumed' => $fence['consumed'], 'closed' => $fence['closed']];
     }
 
     /**

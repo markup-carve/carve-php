@@ -5,12 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use Djot\DjotConverter;
-use Djot\Node\Block\DefinitionDescription;
-use Djot\Node\Block\DefinitionList;
-use Djot\Node\Block\ListItem;
-use Djot\Node\Block\RawBlock;
 use Djot\Node\Inline\Link;
-use Djot\Node\Node;
 
 /**
  * Djot to HTML with `php-collective/djot`; raw content of every format is carried as in Markdown.
@@ -48,7 +43,6 @@ final class DjotHtml
 
         // Checked here so a document that cannot need the class does not compile it.
         $document = $converter->parse(str_contains($input, '{%') ? RejectedDjotComments::protect($input) : $input);
-        self::stripTaskRawPadding($document, $parser);
         if (DjotWhitespaceLoss::mayLose($input)) {
             array_push($sink->losses, ...DjotWhitespaceLoss::losses($document));
         }
@@ -105,40 +99,6 @@ final class DjotHtml
         }
 
         return null;
-    }
-
-    /**
-     * The Djot library strips a two-column bullet from task continuations but leaves the current checkbox's four
-     * columns in raw payloads. Earlier task markers have already been stripped by their list parsers.
-     */
-    private static function stripTaskRawPadding(
-        Node $node,
-        DjotBlockParser $parser,
-        int $taskDepth = 0,
-        bool $firstBlock = true,
-    ): void {
-        if ($node instanceof ListItem && $node->isTask()) {
-            $taskDepth++;
-            $firstBlock = true;
-        }
-        if ($node instanceof RawBlock && $taskDepth > 0 && $firstBlock && $parser->rawOnFirstLine($node)) {
-            $content = explode("\n", $node->getContent());
-            $padding = 4;
-            $node->setContent(implode("\n", array_map(
-                static fn (string $line): string => substr($line, min(strspn($line, ' '), $padding)),
-                $content,
-            )));
-        }
-        foreach ($node->getChildren() as $index => $child) {
-            $descriptionOfFirstTerm = $node instanceof DefinitionList
-                && $index === 1 && $child instanceof DefinitionDescription;
-            self::stripTaskRawPadding(
-                $child,
-                $parser,
-                $taskDepth,
-                $firstBlock && ($index === 0 || $descriptionOfFirstTerm),
-            );
-        }
     }
 
     /**
