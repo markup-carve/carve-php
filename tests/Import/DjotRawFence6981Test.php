@@ -9,7 +9,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * carve-php#6981: a raw fence strips indentation up to its source column, as djot.js reads it.
+ * carve-php#6981 and #6982: a fenced block strips indentation up to its fence's source column, and an unclosed one
+ * keeps the blank lines its container owns, as djot.js reads them.
  */
 final class DjotRawFence6981Test extends TestCase
 {
@@ -34,6 +35,34 @@ final class DjotRawFence6981Test extends TestCase
             'raw behind a task box keeps deeper lines' => [
                 "- [ ] ``` =html\n      x\n\n       y\n      ```\n",
                 "- [ ] ```=html\n      x\n\n       y\n      ```\n",
+            ],
+            'unclosed raw at the end of a list item' => [
+                "- x\n\n  ``` =html\n  <b>\n\nafter\n",
+                "- x\n\n  ```=html\n  <b>\n\n  ```\n\nafter\n",
+            ],
+            'unclosed raw keeps every owned blank line' => [
+                "- x\n\n  ``` =html\n  <b>\n\n\nafter\n",
+                "- x\n\n  ```=html\n  <b>\n\n\n  ```\n\nafter\n",
+            ],
+            'unclosed raw at the end of a footnote' => [
+                "x[^a]\n\n[^a]: ``` =html\n  <b>\n\nafter\n",
+                "x[^a]\n\n[^a]: ```=html\n  <b>\n\n  ```\n\nafter\n",
+            ],
+            'unclosed raw at the end of the document' => [
+                "- x\n\n  ``` =html\n  <b>\n\n",
+                "- x\n\n  ```=html\n  <b>\n\n  ```\n",
+            ],
+            'unclosed raw keeps quoted blank lines only' => [
+                "> - x\n>\n>   ``` =html\n>   <b>\n>\n\nafter\n",
+                "> - x\n>\n>   ```=html\n>   <b>\n>\n>   ```\n\nafter\n",
+            ],
+            'unclosed code at the end of a list item' => [
+                "- x\n\n  ``` php\n  <b>\n\nafter\n",
+                "- x\n\n  ```php\n  <b>\n\n  ```\n\nafter\n",
+            ],
+            'closed raw drops the blank line after it' => [
+                "- x\n\n  ``` =html\n  <b>\n  ```\n\nafter\n",
+                "- x\n\n  ```=html\n  <b>\n  ```\n\nafter\n",
             ],
         ];
     }
