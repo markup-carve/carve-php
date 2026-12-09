@@ -293,14 +293,9 @@ trait TextContextRules2
         if (($flat[$at] ?? '') !== '{') {
             return true;
         }
-        // C2-I-036: a valid attribute block glued to the end of a host attaches to it; behind another node, as a
-        // non-breaking space, the read-back decides.
-        $host = $c->flatTypes[$at - 1]->value ?? '';
-        if ($at > 0 && $flat[$at - 1] === "\0" && !isset(self::NO_HOSTS[$host])) {
-            $spelled = $this->spelledFrom($c, $at);
-            if (AttributeParser::readRun($spelled, 0, strlen($spelled), new Attrs()) >= 0) {
-                return isset(self::HOSTS[$host]) || $this->undecided();
-            }
+        $hostBlock = $this->hostBlockBrace($flat, $at, $c);
+        if ($hostBlock !== null) {
+            return $hostBlock;
         }
         if ($this->braceTakesNode($flat, $at, $c)) {
             return true;
@@ -324,6 +319,30 @@ trait TextContextRules2
         }
 
         return $this->closerFollows($flat, $at + 1, $mark, $c);
+    }
+
+    /**
+     * C2-I-036: a valid attribute block glued to the end of a host attaches to it; behind another node, as a
+     * non-breaking space, the read-back decides. Null where the brace at `$at` starts no such block.
+     */
+    private function hostBlockBrace(string $flat, int $at, Context $c): ?bool
+    {
+        $host = $c->flatTypes[$at - 1]->value ?? '';
+        if ($at === 0 || $flat[$at - 1] !== "\0" || isset(self::NO_HOSTS[$host])) {
+            return null;
+        }
+        $spelled = $this->spelledFrom($c, $at);
+        if (AttributeParser::readRun($spelled, 0, strlen($spelled), new Attrs()) < 0) {
+            return null;
+        }
+        if (!isset(self::HOSTS[$host])) {
+            return $this->undecided();
+        }
+        // C2-W-125 case six: the block would lengthen the host, so its backslash gives no kind (C2-W-088).
+        $c->gluedBrace = true;
+        $c->gluedNode = false;
+
+        return true;
     }
 
     /**
