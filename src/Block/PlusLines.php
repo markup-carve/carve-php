@@ -60,10 +60,10 @@ trait PlusLines
 
     private function standalone(int $ls, int $le): bool
     {
-        // C2-B-242, C2-B-253: an open opaque body has its turn first; its plus-free form keeps the body open, so the
-        // line is no plus line even where the body's container does not own it.
+        // C2-B-242: an open body has its turn first. An open stanza takes the plus as a lazy line (C2-B-024); a fence,
+        // comment or line block body takes no other line its containers do not own, so the plus is tested.
         $leaf = $this->leaf;
-        if ($this->bodyBefore || ($leaf !== null && isset(self::OPAQUE[$leaf->kind]))) {
+        if ($this->bodyBefore || ($leaf !== null && $leaf->kind === Frame::LINE_BLOCK && $this->stanzaOpen($leaf))) {
             return false;
         }
         $top = count($this->stack) - 1;
@@ -112,8 +112,13 @@ trait PlusLines
         $this->plus = null;
         $event = new PlusEvent(false, $p->ls, $p->le, $p->at);
         $this->plusEvents[] = $event;
-        // C2-B-245: the plus reads as a blank line in its host.
-        $this->blankLine($p->host);
+        // C2-B-245: the plus reads as a blank line in its host, inside an open fence or comment body too.
+        $leaf = $this->leaf;
+        if ($leaf !== null && isset(self::OPAQUE[$leaf->kind])) {
+            $this->bodyBlankLine($leaf, $p->ls);
+        } else {
+            $this->blankLine($p->host);
+        }
         $this->region = new PlusRegion($this->stack, $p->host, $event);
         $this->region->closedAtStart = $this->closed;
         foreach ($p->comments as [$a, $b]) {
@@ -121,6 +126,25 @@ trait PlusLines
         }
 
         return false;
+    }
+
+    /**
+     * An empty body line at `$at` that every open container carries (C2-B-245, C2-B-113).
+     *
+     * @param \MarkupCarve\Carve\Block\Frame $f
+     * @param int $at
+     *
+     * @return void
+     */
+    private function bodyBlankLine(Frame $f, int $at): void
+    {
+        $this->ls = $at;
+        $this->le = $at;
+        $this->i = $at;
+        $this->col = 0;
+        $this->base = 0;
+        $this->stripI = -1;
+        $this->opaqueLine($f);
     }
 
     private function markerNext(PlusPending $p, int $ls, int $le): bool
@@ -293,7 +317,7 @@ trait PlusLines
     }
 
     /**
-     * C2-B-248: an open fence, comment or div body of the region takes every line.
+     * C2-B-248: an open fence, comment, line block or div body of the region takes every line.
      *
      * @param \MarkupCarve\Carve\Block\PlusRegion $r
      *
@@ -302,7 +326,7 @@ trait PlusLines
     private function regionBodyOpen(PlusRegion $r): bool
     {
         $leaf = $this->leaf;
-        if ($leaf !== null && ($leaf->kind === Frame::CODE || $leaf->kind === Frame::COMMENT_BLOCK)) {
+        if ($leaf !== null && ($leaf->kind === Frame::CODE || $leaf->kind === Frame::COMMENT_BLOCK || $leaf->kind === Frame::LINE_BLOCK)) {
             return true;
         }
         for ($k = count($this->stack) - 1; $k > $r->host; $k--) {
