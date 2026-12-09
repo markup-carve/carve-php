@@ -89,6 +89,32 @@ final class DjotFenceColumn
     }
 
     /**
+     * carve-php#7061: the library puts a blank line of its own between an item's lines and a marker-line sublist's
+     * region, which can fall inside a fence opened in the item. A line with no source line is not code.
+     *
+     * @param \Djot\Node\Block\CodeBlock|\Djot\Node\Block\RawBlock $block The block read from `$lines[$start]` on.
+     * @param array<string> $lines
+     * @param int $start
+     * @param int $consumed
+     * @param \Closure(int): int $source
+     */
+    public function dropInsertedLines(CodeBlock|RawBlock $block, array $lines, int $start, int $consumed, Closure $source): void
+    {
+        $content = explode("\n", $block->getContent());
+        $kept = [];
+        foreach ($content as $at => $text) {
+            $line = $start + 1 + $at;
+            if ($text === '' && $line < $start + $consumed && $lines[$line] === '' && $source($line) < 0) {
+                continue;
+            }
+            $kept[] = $text;
+        }
+        if (count($kept) !== count($content)) {
+            $block->setContent(implode("\n", $kept));
+        }
+    }
+
+    /**
      * carve-php#6982: an unclosed fence runs to the end of its container and keeps the blank lines inside it, which
      * the library's list and footnote readers trim from the body. Appends the blank source lines after the body's last
      * line that still carry that line's quote markers, with their white space past the fence column.
