@@ -262,6 +262,11 @@ final class ReadonlyTransformsTest extends TestCase
             'a heading shift' => ["= A\n\n== B\n", new Options(headingShift: 1)],
             'a profile without headings' => ["= A\n\n> > x\n", new Options(profile: RenderProfile::Comment)],
             'a snippet use' => ["{\$v}: X\n\n{{ \$v }} and {{ \$w }}\n", null],
+            'a snippet use in a heading' => ["{\$v}: 2.4.0\n\n= Upgrade {{ \$v }}\n\nSee [[#Upgrade-2-4-0]].\n", null],
+            'a snippet copy with a note' => ["{\$s}: [^n]\n\n{{ \$s }} and {{ \$s }}.\n\n[^n]: Note\n", null],
+            'a snippet copy under roundtrip' => ["{\$v}: X\n\nA {{ \$v }}\n", new Options(roundtrip: true)],
+            'a one-element snippet copy under roundtrip' => ["{\$v}: *X*\n\nA {{ \$v }} [{{ \$v }}](/u)\n", new Options(roundtrip: true)],
+            'a shifted snippet heading' => ["{\$v}: B\n\n= A {{ \$v }}\n", new Options(headingShift: 1)],
             'an include' => ["Before.\n\n{{ p.crv }}\n", new Options(includes: $includes)],
             'a claimed extension' => [
                 ":::: tabs\n::: tab \"A\"\nBody.\n:::\n::::\n",

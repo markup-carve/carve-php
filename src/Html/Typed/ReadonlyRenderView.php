@@ -4,23 +4,19 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
-use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
 use MarkupCarve\Carve\Ast\Generated\CitationGroup;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\Image;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
-use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
-use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Block\TypedParse;
@@ -41,7 +37,6 @@ use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
-use WeakMap;
 
 /**
  * C2-T-054: the render view of a `parse()` result or of Carve source, read from readonly nodes. The view is the
@@ -119,12 +114,13 @@ final class ReadonlyRenderView
         return $this->resolvedAgain($input, $opts, null);
     }
 
-    private function resolvedAgain(Document $doc, Options $opts, ?TypedViewOrigins $origins): ?Document
+    private function resolvedAgain(Document $doc, Options $opts, ?TypedViewOrigins $origins, bool $carriers = false): ?Document
     {
         try {
             if ($this->scan($doc)) {
                 $refs = new TypedMarkdownCopyRefs($doc, $opts);
                 $expander = new TypedMarkdownSnippets($doc, $refs);
+                $expander->roundtrip = $carriers;
                 $refs->targets = new TypedMarkdownTargets($expander, $doc);
                 $doc = $origins === null ? $expander->expand($doc) : $expander->expandWithOrigins($doc, $origins);
                 // A use the expansion refuses is a loss, which `strictLosses` refuses at a render (C2-H-130).
@@ -144,56 +140,6 @@ final class ReadonlyRenderView
         }
 
         return $resolved->withStages(Resolver::DOCUMENT_STAGES);
-    }
-
-    /**
-     * Whether the claim pass left one node both where the render's walk reaches it and where it does not (C2-X-032):
-     * the engine holds the two as copies its resolve tells apart, the typed parse as one.
-     */
-    private function splitShared(Document $doc, Options $opts): bool
-    {
-        $walker = new NodeWalker($doc);
-        $view = new TypedExtensionView($opts->rendered);
-        /** @var \WeakMap<\MarkupCarve\Carve\Ast\Node, bool> $walked */
-        $walked = new WeakMap();
-        $pending = [[$doc, true]];
-        while ($pending !== []) {
-            [$node, $in] = array_pop($pending);
-            if (isset($walked[$node])) {
-                if ($walked[$node] !== $in && $this->holdsResults($node)) {
-                    return true;
-                }
-
-                continue;
-            }
-            $walked[$node] = $in;
-            $reached = new WeakMap();
-            foreach ($in ? $this->walkedKids($node, $walker, $view) : [] as $kid) {
-                $reached[$kid] = true;
-            }
-            foreach ($walker->children($node) as $kid) {
-                $pending[] = [$kid, isset($reached[$kid])];
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Whether the resolve writes a result into a node of `$node` (TypedResultWriter).
-     */
-    private function holdsResults(Node $node): bool
-    {
-        foreach ((new NodeWalker($node))->walk() as $kid) {
-            if (
-                $kid instanceof Heading || $this->numbered($kid) || $kid instanceof Xref || $kid instanceof Abbreviation
-                || ($kid instanceof Link || $kid instanceof Image) && $kid->key !== null
-            ) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**
@@ -246,12 +192,14 @@ final class ReadonlyRenderView
         if ($max !== null && strlen($source) > $max) {
             throw new CarveInputError($opts->profile, $max);
         }
-        // The claims run on the source as the render's claim pass runs them, with the render's quotes (C2-X-032).
+        // The claims run on the source as the render's claim pass runs them, with the render's quotes (C2-X-032). The
+        // view comes before the document transforms (C2-X-053), so a registered one does not run.
         $parse = new TypedParse(
             $opts,
             claimQuotes: $opts->smartTypography ? $opts->quotes : null,
             claimPositions: true,
-            slotCopies: SlotCopies::Resolved,
+            slotCopies: SlotCopies::View,
+            transformsRun: true,
         );
         if (!$parse->takes($source) && !$parse->takesClaimed($source)) {
             return null;
@@ -264,10 +212,6 @@ final class ReadonlyRenderView
 
         if ($this->takes($opts)) {
             return $this->json($tree, $opts, $source, TypedSources::origin($tree)->snippets ?? true) ?? $this->unparsed($tree, $opts);
-        }
-
-        if ($this->splitShared($tree, $opts)) {
-            return null;
         }
 
         return $this->json($tree, $opts, $source, TypedSources::origin($tree)->snippets ?? true) ?? $this->unparsed($tree, $opts);
@@ -285,11 +229,13 @@ final class ReadonlyRenderView
         if ($opts->headingShift === 0 && !$snippets) {
             return $tree;
         }
-        // C2-H-215: under `roundtrip` the engine's view wraps an inline snippet copy in its carrier span.
-        if (!$this->takes($opts) || $snippets && $opts->roundtrip) {
+        if (!$this->takes($opts)) {
             return null;
         }
-        $view = $snippets ? $this->expanded($tree, $opts, new TypedViewOrigins()) : $tree;
+        $view = $snippets
+            ? $this->expanded($tree, $opts, new TypedViewOrigins(), $opts->roundtrip)
+                ?? $this->resolvedAgain($tree, $opts, new TypedViewOrigins(), $opts->roundtrip)
+            : $tree;
 
         return $view === null || $opts->headingShift === 0 ? $view : $this->shiftedView($view, $opts->headingShift);
     }
@@ -380,10 +326,11 @@ final class ReadonlyRenderView
     /**
      * The tree with each snippet use expanded, or null where the readonly expansion does not give the engine's view.
      */
-    private function expanded(Document $doc, Options $opts, TypedViewOrigins $origins): ?Document
+    private function expanded(Document $doc, Options $opts, TypedViewOrigins $origins, bool $carriers = false): ?Document
     {
         $refs = new TypedMarkdownCopyRefs($doc, $opts);
         $expander = new TypedMarkdownSnippets($doc, $refs);
+        $expander->roundtrip = $carriers;
         $refs->targets = new TypedMarkdownTargets($expander, $doc);
         $expanded = $expander->expandWithOrigins($doc, $origins);
 

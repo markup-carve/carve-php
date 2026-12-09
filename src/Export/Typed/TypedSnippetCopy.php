@@ -19,8 +19,13 @@ final readonly class TypedSnippetCopy
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $children
      * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
      * @param \MarkupCarve\Carve\Html\Typed\TypedViewOrigin|null $origin
+     * @param bool $wrapped Whether a span holds the copy without attributes (C2-H-215, roundtrip carriers).
      */
-    public function __construct(public array $children, public ?Attributes $attrs, public ?TypedViewOrigin $origin)
-    {
+    public function __construct(
+        public array $children,
+        public ?Attributes $attrs,
+        public ?TypedViewOrigin $origin,
+        public bool $wrapped = false,
+    ) {
     }
 }

@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\Caption;
 use MarkupCarve\Carve\Ast\Generated\CellParagraph;
+use MarkupCarve\Carve\Ast\Generated\Code;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Generated\DefinitionList;
@@ -23,6 +24,7 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Emphasis;
 use MarkupCarve\Carve\Ast\Generated\FigureGroup;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Highlight;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
@@ -55,6 +57,7 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Html\Typed\TypedViewOrigins;
@@ -118,6 +121,11 @@ final class TypedMarkdownSnippets
      * The uses the expansion wrote as their spelling (C2-N-093, C2-N-094), whose findings the export does not report.
      */
     public int $refused = 0;
+
+    /**
+     * C2-H-215: under roundtrip an inline copy that does not render as one element takes a span for its carriers.
+     */
+    public bool $roundtrip = false;
 
     /**
      * Set for a render view, which marks each placed copy with the use it came from.
@@ -558,11 +566,11 @@ final class TypedMarkdownSnippets
         $copy = $this->copy($use);
         $placed = match (true) {
             $copy === null => [new Text(Syntax::spelling($use->name), pos: $use->pos)],
-            $copy->attrs === null => $copy->children,
+            $copy->attrs === null && !$copy->wrapped => $copy->children,
             default => [new Span($copy->children, attrs: $copy->attrs)],
         };
         $this->origins?->place($placed, $copy === null ? $this->origins->originOf($use) : $copy->origin);
-        if ($copy === null || $copy->attrs !== null) {
+        if ($copy === null || $copy->attrs !== null || $copy->wrapped) {
             $this->standIns->set($placed[0], $this->standIns->of($use));
         }
 
@@ -606,7 +614,8 @@ final class TypedMarkdownSnippets
         }
         $attrs = $definition->attrs === null ? null : new Attributes(null, $definition->attrs->classes, $definition->attrs->keyValues);
         $inline = $use->mode !== SnippetMode::Block;
-        $wraps = !$inline || $attrs !== null;
+        $carrier = $inline && $attrs === null && $this->roundtrip && !(count($copy) === 1 && $this->rendersAsOne($copy[0]));
+        $wraps = !$inline || $attrs !== null || $carrier;
         $count = $this->copier->count + ($wraps ? 1 : 0);
         $wrapper = $inline ? 'span' : 'paragraph';
         $bytes = $this->copier->bytes + ($wraps ? strlen($wrapper) + $this->copier->attrsBytes($attrs) : 0);
@@ -625,7 +634,32 @@ final class TypedMarkdownSnippets
             $origin = $this->origins?->leave($outer);
         }
 
-        return new TypedSnippetCopy($children, $attrs, $origin);
+        return new TypedSnippetCopy($children, $attrs, $origin, $carrier);
+    }
+
+    /**
+     * Expander::rendersAsOne(): an element that takes the carriers itself, a link only where no note mark moves out
+     * behind it.
+     */
+    private function rendersAsOne(InlineContent $node): bool
+    {
+        if (
+            $node instanceof Emphasis || $node instanceof Strong || $node instanceof Underline || $node instanceof Strike
+            || $node instanceof Highlight || $node instanceof Superscript || $node instanceof Subscript
+            || $node instanceof Insert || $node instanceof Delete || $node instanceof Span || $node instanceof Code
+        ) {
+            return true;
+        }
+        if (!$node instanceof Link) {
+            return false;
+        }
+        foreach ((new NodeWalker($node))->walk() as $kid) {
+            if ($kid instanceof FootnoteRef || $kid instanceof InlineFootnote || $kid instanceof SnippetUse) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
