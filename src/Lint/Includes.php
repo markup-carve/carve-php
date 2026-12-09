@@ -5,17 +5,24 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\IncludeSite;
 use MarkupCarve\Carve\Diagnostics\OffsetRange;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Extension\ClaimReplay;
+use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Include\Selection;
+use MarkupCarve\Carve\Include\TypedIncludeFallback;
+use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\TypedTree;
-use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options;
-use MarkupCarve\Carve\Snippet\Expander;
+use MarkupCarve\Carve\ParseResult;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 
 /**
  * C2-N-085 to C2-N-087: every Carve include the expansion accepted is linted over the source it parsed; each finding names
@@ -69,13 +76,14 @@ final class Includes
         $visit = new self($options);
         $config = $visit->recording($includes);
         $parseOptions = ['includes' => $config] + array_intersect_key($options, ['extensions' => true, 'headingIds' => true]);
-        $parsed = Engine::parseWithDiagnostics($source, $parseOptions);
-        $losing = self::losingSnippets($parsed->tree, $parsed->diagnostics);
-        $used = Snippets::usedNames($parsed->tree);
+        $parsed = self::parse($source, Options::from($parseOptions, ['parse', 'resolve']), $parseOptions);
+        $snippets = new SnippetTree($parsed->tree);
+        $losing = self::losingSnippets($snippets, $parsed->diagnostics);
+        $used = $snippets->usedNames();
         if ($used !== []) {
             $visit->references->useFootnotes(SnippetFootnotes::used($parsed->tree));
         }
-        $tree = self::encoded(json_decode(Engine::encodeTree($parsed->tree), true, 4096, JSON_THROW_ON_ERROR));
+        $tree = self::encodedTree($parsed->tree);
         $visit->walkReferences($tree, '', '', '', [self::scope(self::kids($tree), '')]);
         $visit->walk($tree, '');
         // C2-N-086: an entry of the expanded parse counts only inside the part of its file that was linted.
@@ -92,6 +100,61 @@ final class Includes
         };
 
         return [...array_filter($own, $kept), ...array_filter($visit->out, $kept)];
+    }
+
+    /**
+     * The typed parse with includes; a source it cannot read yet takes the engine parse, as `Carve::parseWithDiagnostics()`.
+     *
+     * @param string $source
+     * @param \MarkupCarve\Carve\Options $opts
+     * @param array<string, mixed> $parseOptions The same options for the engine parse.
+     */
+    private static function parse(string $source, Options $opts, array $parseOptions): ParseResult
+    {
+        $parse = new TypedParse($opts);
+        $replay = null;
+        if ($parse->takes($source) || $parse->takesClaimed($source)) {
+            try {
+                return $parse->parse($source, true);
+            } catch (TypedClaimFallback $fallback) {
+                $replay = $fallback->replay;
+            } catch (TypedIncludeFallback) {
+                // The engine parse below reads it.
+            }
+        }
+        ClaimReplay::$pending = $replay;
+        try {
+            $parsed = Engine::parseWithDiagnostics($source, $parseOptions);
+        } finally {
+            ClaimReplay::$pending = null;
+        }
+
+        return new ParseResult(
+            TypedSources::typed(
+                $parsed->tree,
+                $source,
+                !str_contains($source, "\0") && mb_check_encoding($source, 'UTF-8') ? $opts->headingIds : null,
+                str_contains($source, '{$') || str_contains($source, '{{'),
+                $opts->extensions === [] ? null : array_keys($opts->rendered),
+            ),
+            $parsed->diagnostics,
+            $parsed->suppressedDiagnostics,
+        );
+    }
+
+    /**
+     * The JSON form of a readonly tree, which the include walks read.
+     *
+     * @return array<string, mixed>
+     */
+    private static function encodedTree(Document $tree): array
+    {
+        return self::encoded(json_decode(
+            TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($tree)),
+            true,
+            4096,
+            JSON_THROW_ON_ERROR,
+        ));
     }
 
     /**
@@ -178,12 +241,12 @@ final class Includes
      * C2-N-090: the file and offset of the `$` of each definition of the expanded tree that loses to an earlier one of
      * its name. A file included twice repeats its definitions at one offset; the winning one stays out.
      *
-     * @param \MarkupCarve\Carve\Node $tree
+     * @param \MarkupCarve\Carve\Lint\SnippetTree $snippets
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      *
      * @return array<string, true>
      */
-    private static function losingSnippets(Node $tree, array $diagnostics): array
+    private static function losingSnippets(SnippetTree $snippets, array $diagnostics): array
     {
         $losing = [];
         foreach ($diagnostics as $entry) {
@@ -191,8 +254,12 @@ final class Includes
                 $losing[($entry->file ?? '') . "\0" . ($entry->range->startOffset ?? -1)] = true;
             }
         }
-        foreach (Expander::registry($tree) as [$definition]) {
-            unset($losing[($definition->file ?? '') . "\0" . ($definition->start + 1)]);
+        $registry = $snippets->registry();
+        $scopes = $snippets->scopes();
+        foreach ($registry as $name => $definition) {
+            $include = $scopes[$name] === [] ? null : $scopes[$name][count($scopes[$name]) - 1];
+            $start = $definition->pos->startOffset ?? -2;
+            unset($losing[($include->file ?? '') . "\0" . ($start + 1)]);
         }
 
         return $losing;
@@ -418,7 +485,7 @@ final class Includes
      */
     private static function sectionPaths(array $node, string $text): array
     {
-        $tree = self::encoded(json_decode(Engine::encodeTree(Engine::parse($text)), true, 4096, JSON_THROW_ON_ERROR));
+        $tree = self::encodedTree((new TypedParse(Options::from([], ['parse', 'resolve'])))->parse($text, true)->tree);
         $places = [];
         self::places($tree, '', $places);
         $paths = [];

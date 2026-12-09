@@ -16,7 +16,6 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Snippet\Expander;
 use MarkupCarve\Carve\Snippet\Syntax;
 
 /**
@@ -160,33 +159,6 @@ final class Snippets
         }
 
         return $first;
-    }
-
-    /**
-     * The names every authored use names, those inside definitions included (C2-N-096).
-     *
-     * @param \MarkupCarve\Carve\Node $document
-     *
-     * @return array<string, true>
-     */
-    public static function usedNames(Node $document): array
-    {
-        $names = [];
-        $pending = [$document];
-        while ($pending !== []) {
-            $node = array_pop($pending);
-            if (!$node instanceof Node) {
-                continue;
-            }
-            if ($node->kind === NodeType::SnippetUse && is_string($node->f['name'] ?? null)) {
-                $names[$node->f['name']] = true;
-            }
-            Expander::eachList($node, static function (array &$nodes) use (&$pending): void {
-                array_push($pending, ...$nodes);
-            });
-        }
-
-        return $names;
     }
 
     /**
