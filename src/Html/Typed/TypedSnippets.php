@@ -240,6 +240,14 @@ final class TypedSnippets
         foreach ($nodes as $node) {
             if ($node instanceof SnippetUse) {
                 $this->walkUse($node, $refused);
+            } elseif ($node instanceof IncludeNode && $this->inline->profile?->degrades($node) === true) {
+                // The engine reports the refused uses inside an include its profile degrades only beside another
+                // report, so the render meets each refused use itself and takes the engine path there.
+                $inside = [];
+                $this->walkUses($node->children ?? [], $inside);
+                if ($inside !== []) {
+                    throw new UnsupportedNode();
+                }
             } elseif (($node instanceof Div || $node instanceof Admonition || $node instanceof Directive) && $node->title !== null) {
                 // childrenOf() gives the title first; the expansion walks the children list first.
                 $this->walkUses([...$node->children, ...$node->title], $refused);
@@ -308,8 +316,6 @@ final class TypedSnippets
 
     /**
      * @param array<object> $nodes
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode An expanded include: a copy resolves in its file.
      */
     private function register(array $nodes): void
     {
@@ -317,7 +323,7 @@ final class TypedSnippets
             if ($node instanceof SnippetDefinition) {
                 $this->registry[$node->name] ??= $node;
             } elseif ($node instanceof IncludeNode && $node->children !== null) {
-                throw new UnsupportedNode();
+                $this->register($node->children);
             } elseif (!$node instanceof InlineContent && !$node instanceof Paragraph) {
                 try {
                     $this->register($this->childrenOf($node)[1]);
@@ -348,6 +354,7 @@ final class TypedSnippets
                     static fn (object $child): bool => $child instanceof DefinitionDescription,
                 )),
                 $block instanceof Heading => $this->heading($block),
+                $block instanceof IncludeNode => $this->prose($block->children ?? []),
                 $block instanceof SnippetUse => $this->blockUses[spl_object_id($block)] = true,
                 default => null,
             };
