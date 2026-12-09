@@ -115,6 +115,14 @@ final class TypedClaims
     }
 
     /**
+     * The transform calls made so far, for an engine claim pass that replays them.
+     */
+    public function replay(): ClaimReplay
+    {
+        return new ClaimReplay($this->calls);
+    }
+
+    /**
      * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback With the transform calls made so far.
      */
     public function apply(Document $doc): Document

@@ -36,6 +36,7 @@ use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Diagnostics\Cap;
+use MarkupCarve\Carve\Extension\ClaimLog;
 use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Extension\TypedClaimFallback;
@@ -113,21 +114,51 @@ final class ReadonlyHtml
         return $this->rendered($input, $this->options($options, $host), true);
     }
 
-    private function rendered(Document $input, Options $opts, bool $diagnostics): ?RenderResult
+    /**
+     * `renderWithDiagnostics()` of a tree whose document transforms the caller ran: `$entries` come before the losses.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $input
+     * @param \MarkupCarve\Carve\Options $opts
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     * @param int $suppressed
+     *
+     * @return \MarkupCarve\Carve\RenderResult|null Null for the engine path.
+     */
+    public function transformedTree(Document $input, Options $opts, array $entries, int $suppressed): ?RenderResult
     {
+        return $this->rendered($input, $opts, true, $entries, $suppressed, true);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $input
+     * @param \MarkupCarve\Carve\Options $opts
+     * @param bool $diagnostics
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries The entries before the losses.
+     * @param int $suppressed The count of the entries dropped before.
+     * @param bool $transformsRun
+     */
+    private function rendered(
+        Document $input,
+        Options $opts,
+        bool $diagnostics,
+        array $entries = [],
+        int $suppressed = 0,
+        bool $transformsRun = false,
+    ): ?RenderResult {
         $origin = TypedSources::origin($input);
         if ($origin === null) {
-            return $this->unparsed($input, $opts, $diagnostics);
+            return $this->unparsed($input, $opts, $diagnostics, $entries, $suppressed, $transformsRun);
         }
         if (!$this->resolvedAlike($opts, $origin, $input)) {
             return null;
         }
-        $out = (new TypedHtmlRenderer($opts))->renderLogged($input, $origin->includes, $diagnostics, snippets: $origin->snippets);
+        $renderer = new TypedHtmlRenderer($opts, $transformsRun);
+        $out = $renderer->renderLogged($input, $origin->includes, $diagnostics, snippets: $origin->snippets);
         if ($out === null && !$origin->includes) {
-            [$input, $out] = $this->fromCopies($input, $opts, $origin->source === null, $diagnostics) ?? [$input, null];
+            [$input, $out] = $this->fromCopies($input, $opts, $origin->source === null, $diagnostics, $transformsRun) ?? [$input, null];
         }
 
-        return $out === null ? null : $this->withLosses($input, $out, $opts, $origin->source, $diagnostics, [], 0);
+        return $out === null ? null : $this->withLosses($input, $out, $opts, $origin->source, $diagnostics, $entries, $suppressed);
     }
 
     /**
@@ -140,10 +171,11 @@ final class ReadonlyHtml
      * @param bool $treeCap The engine reads the document as a tree, whose budget the length of its JSON caps; below the
      *   floor of the budget that cap changes nothing.
      * @param bool $lossless The caller reports losses.
+     * @param bool $transformsRun The caller ran the document transforms.
      *
      * @return array{0: \MarkupCarve\Carve\Ast\Generated\Document, 1: \MarkupCarve\Carve\Html\Typed\TypedRendered}|null
      */
-    private function fromCopies(Document $doc, Options $opts, bool $treeCap, bool $lossless = false): ?array
+    private function fromCopies(Document $doc, Options $opts, bool $treeCap, bool $lossless = false, bool $transformsRun = false): ?array
     {
         // The expanded view writes no roundtrip snippet carriers (C2-H-215).
         if ($opts->roundtrip || $treeCap && Expander::budgetFor(max(0, $doc->srcByteLength ?? 0)) !== Expander::budgetFor(0)) {
@@ -160,7 +192,8 @@ final class ReadonlyHtml
         } catch (UnsupportedNode) {
             return null;
         }
-        $out = (new TypedHtmlRenderer($opts))->renderLogged($view, false, $reports, snippets: false, resolution: $resolution);
+        $renderer = new TypedHtmlRenderer($opts, $transformsRun);
+        $out = $renderer->renderLogged($view, false, $reports, snippets: false, resolution: $resolution);
         if ($out === null) {
             return null;
         }
@@ -178,10 +211,23 @@ final class ReadonlyHtml
      * A tree with no parse behind it (`decodeTree()`, a host's tree): resolved again with the render options on its
      * readonly nodes (C2-A-188), as the engine resolves a copy. An expanded include, whose definitions resolve per file
      * (carve-php#6605), takes the engine path.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $input
+     * @param \MarkupCarve\Carve\Options $opts
+     * @param bool $diagnostics
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     * @param int $suppressed
+     * @param bool $transformsRun
      */
-    private function unparsed(Document $input, Options $opts, bool $diagnostics): ?RenderResult
-    {
-        $renderer = new TypedHtmlRenderer($opts);
+    private function unparsed(
+        Document $input,
+        Options $opts,
+        bool $diagnostics,
+        array $entries,
+        int $suppressed,
+        bool $transformsRun,
+    ): ?RenderResult {
+        $renderer = new TypedHtmlRenderer($opts, $transformsRun);
         if (!$renderer->supports()) {
             return null;
         }
@@ -195,10 +241,10 @@ final class ReadonlyHtml
         }
         $out = $renderer->renderLogged($input, true, $diagnostics, resolution: $resolution);
         if ($out === null) {
-            [$input, $out] = $this->fromCopies($input, $opts, true, $diagnostics) ?? [$input, null];
+            [$input, $out] = $this->fromCopies($input, $opts, true, $diagnostics, $transformsRun) ?? [$input, null];
         }
 
-        return $out === null ? null : $this->withLosses($input, $out, $opts, null, $diagnostics, [], 0);
+        return $out === null ? null : $this->withLosses($input, $out, $opts, null, $diagnostics, $entries, $suppressed);
     }
 
     private function resolvesPerFile(Document $doc): bool
@@ -283,18 +329,9 @@ final class ReadonlyHtml
             throw new CarveInputError($opts->profile, $max);
         }
         $renderer = new TypedHtmlRenderer($opts);
-        // A claim of the render writes plain text with the render's quotes, as the engine's claim pass does.
-        $parse = new TypedParse(
-            $opts,
-            claimQuotes: $opts->smartTypography ? $opts->quotes : null,
-            claimPositions: true,
-            // C2-X-032: a host renderer sees the view the engine resolves at render, which the typed parse resolved
-            // before the claims; a claim it would read keeps the engine path.
-            slotCopies: $opts->hostRendered ? SlotCopies::Refused : SlotCopies::Resolved,
-        );
-        // A social resolver takes the engine path at its node, which would run the claim transforms again.
-        $resolves = $opts->resolveMention !== null || $opts->resolveTag !== null;
-        if (!$renderer->supports() || $resolves && $opts->extensions !== [] || !$parse->takes($source) && !$parse->takesClaimed($source)) {
+        $claims = new ClaimLog();
+        $parse = $this->sourceParse($opts, $source, claimLog: $claims);
+        if (!$renderer->supports() || $parse === null) {
             return null;
         }
         if (!$lossless && ($options === null || (new OptionsConverter($options))->isUnselected())) {
@@ -325,6 +362,9 @@ final class ReadonlyHtml
             [$parsed, $doc, $out] = $this->sourceCopies($parse, $parsed, $source, $opts, $lossless, $positions);
         }
         if ($out === null) {
+            // The engine path parses again: the claims this parse made are replayed, not called twice.
+            $this->claimReplay = $claims->replay;
+
             return null;
         }
 
@@ -337,6 +377,76 @@ final class ReadonlyHtml
             $parsed->diagnostics,
             $parsed->suppressedDiagnostics,
         );
+    }
+
+    /**
+     * The typed parse of a source render, or null when it does not read `$source`.
+     *
+     * @param \MarkupCarve\Carve\Options $opts
+     * @param string $source
+     * @param bool $transformsRun The caller runs the document transforms.
+     * @param \MarkupCarve\Carve\Extension\ClaimLog|null $claimLog Receives the claim calls of a parse that completes.
+     */
+    public function sourceParse(Options $opts, string $source, bool $transformsRun = false, ?ClaimLog $claimLog = null): ?TypedParse
+    {
+        // A claim of the render writes plain text with the render's quotes, as the engine's claim pass does.
+        $parse = new TypedParse(
+            $opts,
+            $transformsRun,
+            claimQuotes: $opts->smartTypography ? $opts->quotes : null,
+            claimPositions: true,
+            // C2-X-032: a host renderer sees the view the engine resolves at render, which the typed parse resolved
+            // before the claims; a claim it would read keeps the engine path.
+            slotCopies: $opts->hostRendered ? SlotCopies::Refused : SlotCopies::Resolved,
+            claimLog: $claimLog,
+        );
+        // A social resolver takes the engine path at its node, which would run the claim transforms again.
+        $resolves = $opts->resolveMention !== null || $opts->resolveTag !== null;
+
+        return $resolves && $opts->extensions !== [] || !$parse->takes($source) && !$parse->takesClaimed($source) ? null : $parse;
+    }
+
+    /**
+     * The own lines a source render collects for its captioned blocks, or null.
+     */
+    public function ownLines(Options $opts, bool $lossless): ?OwnLines
+    {
+        // A loss on the fence of a captioned claimed fence names its range below the attribute lines too.
+        return $opts->sourceLines || $lossless && $opts->extensions !== [] ? new OwnLines() : null;
+    }
+
+    /**
+     * `renderWithDiagnostics()` of a source parse with positions that a caller made with sourceParse(): `$entries`
+     * stand for its parse entries, then the losses.
+     *
+     * @param \MarkupCarve\Carve\ParseResult $parsed
+     * @param string $source
+     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     * @param int $suppressed
+     * @param bool $transformsRun The caller ran the document transforms.
+     *
+     * @return \MarkupCarve\Carve\RenderResult|null Null for the engine path.
+     */
+    public function ofParsed(
+        ParseResult $parsed,
+        string $source,
+        Options $opts,
+        ?OwnLines $ownLines,
+        array $entries,
+        int $suppressed,
+        bool $transformsRun,
+    ): ?RenderResult {
+        $doc = $parsed->tree;
+        $origin = TypedSources::origin($doc);
+        $renderer = new TypedHtmlRenderer($opts, $transformsRun);
+        $out = $renderer->renderLogged($doc, $origin->includes ?? true, true, $ownLines, $origin->snippets ?? true);
+        if ($out === null) {
+            [$doc, $out] = $this->fromCopies($doc, $opts, false, true, $transformsRun) ?? [$doc, null];
+        }
+
+        return $out === null ? null : $this->withLosses($doc, $out, $opts, $source, true, $entries, $suppressed);
     }
 
     /**
@@ -384,8 +494,7 @@ final class ReadonlyHtml
         bool $positions,
         bool $lossless,
     ): array {
-        // A loss on the fence of a captioned claimed fence names its range below the attribute lines too.
-        $ownLines = $renderer->o->sourceLines || $lossless && $renderer->o->extensions !== [] ? new OwnLines() : null;
+        $ownLines = $this->ownLines($renderer->o, $lossless);
         $parsed = $parse->parse($source, $positions, $ownLines);
         if ($this->assess !== null) {
             ($this->assess)($parsed->tree);

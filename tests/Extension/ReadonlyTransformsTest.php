@@ -7,15 +7,27 @@ namespace MarkupCarve\Carve\Test\Extension;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Extension\Standard;
+use MarkupCarve\Carve\Generated\Option\Includes;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyTransforms;
+use MarkupCarve\Carve\Include\IncludeRequest;
+use MarkupCarve\Carve\Include\IncludeResponse;
+use MarkupCarve\Carve\Json\TypedSources;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -97,5 +109,157 @@ final class ReadonlyTransformsTest extends TestCase
 
         self::assertSame(1, $calls);
         self::assertSame(Engine::renderWithDocumentTransforms("Hello [x][].\n", [], $options)->html, $result->html);
+    }
+
+    /**
+     * C2-X-053: the transforms get the render view, and a view they leave as it was renders as
+     * `renderWithDiagnostics()` renders the source; a parse entry then names no node (C2-X-055).
+     */
+    #[DataProvider('renderViews')]
+    public function testTheRenderViewOfASourceTakesTheReadonlyPath(string $source, ?Options $options): void
+    {
+        $seen = [];
+        $read = new DocumentTransform('read', static function (Document $view) use (&$seen): Document {
+            $seen[] = Carve::encodeTree($view);
+
+            return $view;
+        });
+        $failing = new DocumentTransform('failing', static fn (): Document => throw new RuntimeException('boom'));
+
+        $result = (new ReadonlyTransforms())->of($source, [$failing, $read], $options, null);
+        $readonlySeen = $seen;
+        $seen = [];
+        $expected = Engine::renderWithDocumentTransforms($source, [$failing, $read], $options ?? []);
+
+        self::assertNotNull($result);
+        self::assertSame($seen, $readonlySeen);
+        self::assertSame($expected->html, $result->html);
+        self::assertSame(self::encoded($expected->diagnostics), self::encoded($result->diagnostics));
+        self::assertSame($expected->suppressedDiagnostics, $result->suppressedDiagnostics);
+    }
+
+    /**
+     * A view the readonly path does not build (a heading shift meeting an extension) takes the engine path after the
+     * typed parse ran the claims: the engine replays them.
+     */
+    public function testAHostClaimRunsOnceWhenTheViewTakesTheEnginePath(): void
+    {
+        $calls = 0;
+        $definition = new ExtensionDefinition(
+            'shop.product',
+            '1',
+            matcher: new Matcher(ClaimForm::Inline, 'product'),
+            transform: static function (Claim $claim) use (&$calls): InlineExtension {
+                $calls++;
+
+                return new InlineExtension(children: [], name: 'shop.product', version: '1', fallback: $claim->fallbackInlines());
+            },
+        );
+        $options = new Options(extensions: [$definition], headingShift: 1);
+        $noop = new DocumentTransform('noop', static fn (Document $view): Document => $view);
+
+        $result = Carve::renderWithDocumentTransforms("= A\n\nSee :product[x].\n", [$noop], $options);
+        $typed = $calls;
+        $calls = 0;
+        $expected = Engine::renderWithDocumentTransforms("= A\n\nSee :product[x].\n", [$noop], $options);
+
+        self::assertSame(1, $typed);
+        self::assertSame($calls, $typed);
+        self::assertSame($expected->html, $result->html);
+    }
+
+    /**
+     * A changed view with an expanded include takes the engine path after the typed parse asked the resolver: the
+     * engine gets the answer it gave.
+     */
+    public function testAnIncludeResolverIsAskedOnceWhenAChangedViewTakesTheEnginePath(): void
+    {
+        $calls = 0;
+        $options = new Options(includes: new Includes(
+            resolver: static function (IncludeRequest $request) use (&$calls): IncludeResponse {
+                $calls++;
+
+                return new IncludeResponse("Included.\n", $request->path);
+            },
+        ));
+        $append = new DocumentTransform('append', static fn (Document $view): Document => $view->withChildren([
+            ...$view->children,
+            new Paragraph([new Text('After.')]),
+        ]));
+
+        $result = Carve::renderWithDocumentTransforms("A\n\n{{ x.crv }}\n", [$append], $options);
+        $typed = $calls;
+        $calls = 0;
+        $expected = Engine::renderWithDocumentTransforms("A\n\n{{ x.crv }}\n", [$append], $options);
+
+        self::assertSame(1, $typed);
+        self::assertSame($calls, $typed);
+        self::assertSame($expected->html, $result->html);
+    }
+
+    /**
+     * C2-H-208: a `parse()` result rendered with a heading shift hands the transforms the shifted view.
+     */
+    public function testATreeRenderedWithAHeadingShiftHandsOverTheShiftedView(): void
+    {
+        $levels = [];
+        $bump = new DocumentTransform('bump', static function (Document $view) use (&$levels): Document {
+            $heading = $view->children[0];
+            self::assertInstanceOf(Heading::class, $heading);
+            $levels[] = $heading->level;
+
+            return $view->withChildren([$heading->withLevel($heading->level + 1), ...array_slice($view->children, 1)]);
+        });
+        $doc = Carve::parse("= A\n\nText.\n");
+        $options = new Options(headingShift: 1);
+
+        $result = Carve::renderWithDocumentTransforms($doc, [$bump], $options);
+        $expected = Engine::renderWithDocumentTransforms(TypedSources::input($doc), [$bump], $options);
+
+        self::assertSame([2, 2], $levels);
+        self::assertSame($expected->html, $result->html);
+    }
+
+    public function testWithoutATransformAParseEntryKeepsItsPath(): void
+    {
+        $result = (new ReadonlyTransforms())->of("::: |#\n", [], null, null);
+        $expected = Engine::renderWithDocumentTransforms("::: |#\n", []);
+
+        self::assertNotNull($result);
+        self::assertSame('/children/0', $result->diagnostics[0]->path);
+        self::assertSame(self::encoded($expected->diagnostics), self::encoded($result->diagnostics));
+    }
+
+    /**
+     * @return array<string, array{string, \MarkupCarve\Carve\Generated\Options|null}>
+     */
+    public static function renderViews(): array
+    {
+        $files = ['p.crv' => "= Included\n\nOne [^n].\n\n[^n]: Note.\n"];
+        $includes = new Includes(
+            resolver: static fn (IncludeRequest $request): IncludeResponse => new IncludeResponse($files[$request->path], $request->path),
+        );
+
+        return [
+            'a parse entry' => ["::: |#\n", null],
+            'a heading shift' => ["= A\n\n== B\n", new Options(headingShift: 1)],
+            'a profile without headings' => ["= A\n\n> > x\n", new Options(profile: RenderProfile::Comment)],
+            'a snippet use' => ["{\$v}: X\n\n{{ \$v }} and {{ \$w }}\n", null],
+            'an include' => ["Before.\n\n{{ p.crv }}\n", new Options(includes: $includes)],
+            'a claimed extension' => [
+                ":::: tabs\n::: tab \"A\"\nBody.\n:::\n::::\n",
+                new Options(extensions: [...Standard::definitions('carve.tabs') ?? []]),
+            ],
+        ];
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     *
+     * @return array<string>
+     */
+    private static function encoded(array $diagnostics): array
+    {
+        return array_map(static fn (Diagnostic $d): string => (string)json_encode($d), $diagnostics);
     }
 }

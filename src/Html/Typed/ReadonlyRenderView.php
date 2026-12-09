@@ -16,12 +16,14 @@ use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
 use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownCopyRefs;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownTargets;
+use MarkupCarve\Carve\Extension\View\ViewRewrite;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
@@ -90,6 +92,44 @@ final class ReadonlyRenderView
     }
 
     /**
+     * The view of a source parse with the render options (C2-X-053 hands it to the document transforms): the parse
+     * itself unless a snippet use or a heading shift changes it. The view carries no snippet origins.
+     *
+     * @return \MarkupCarve\Carve\Ast\Generated\Document|null Null for the engine path.
+     */
+    public function ofParsed(Document $tree, Options $opts, string $source): ?Document
+    {
+        $snippets = (TypedSources::origin($tree)->snippets ?? true) && str_contains($source, '{{');
+        if ($opts->headingShift === 0 && !$snippets) {
+            return $tree;
+        }
+        if (!$this->takes($opts)) {
+            return null;
+        }
+        $view = $snippets ? $this->expanded($tree, $opts, new TypedViewOrigins()) : $tree;
+
+        return $view === null || $opts->headingShift === 0 ? $view : $this->shiftedView($view, $opts->headingShift);
+    }
+
+    /**
+     * C2-H-208: the view with every heading one shift up, or null where a heading shift meets an extension's slots.
+     */
+    private function shiftedView(Document $doc, int $shift): ?Document
+    {
+        $extension = false;
+        $view = ViewRewrite::document($doc, function (Node $node) use ($shift, &$extension): ?Node {
+            if ($node instanceof Heading) {
+                return $node->withLevel($node->level + $shift);
+            }
+            $extension = $extension || $this->isExtension($node);
+
+            return null;
+        }, false);
+
+        return $extension ? null : $view;
+    }
+
+    /**
      * Whether resolving `$input` again for a render with `$opts` changes nothing, so the tree is its render view.
      */
     public function isOwnView(Document $input, Options $opts): bool
@@ -126,14 +166,10 @@ final class ReadonlyRenderView
         }
         $origins = $snippets ? new TypedViewOrigins() : null;
         if ($origins !== null) {
-            $refs = new TypedMarkdownCopyRefs($doc, $opts);
-            $expander = new TypedMarkdownSnippets($doc, $refs);
-            $refs->targets = new TypedMarkdownTargets($expander, $doc);
-            $expanded = $expander->expandWithOrigins($doc, $origins);
-            if ($expanded !== $doc && !$this->expandable($expander)) {
+            $doc = $this->expanded($doc, $opts, $origins);
+            if ($doc === null) {
                 return null;
             }
-            $doc = $expanded;
         }
         $overlay = new TypedViewOverlay($origins);
         if ($opts->headingShift !== 0 && !$this->shifted($doc, $opts->headingShift, $overlay)) {
@@ -142,6 +178,19 @@ final class ReadonlyRenderView
         $input = new ReadonlyInput(jsonObjects: true, overlay: $overlay->isEmpty() ? null : $overlay);
 
         return TreeEncoder::canonical($input->tree($doc));
+    }
+
+    /**
+     * The tree with each snippet use expanded, or null where the readonly expansion does not give the engine's view.
+     */
+    private function expanded(Document $doc, Options $opts, TypedViewOrigins $origins): ?Document
+    {
+        $refs = new TypedMarkdownCopyRefs($doc, $opts);
+        $expander = new TypedMarkdownSnippets($doc, $refs);
+        $refs->targets = new TypedMarkdownTargets($expander, $doc);
+        $expanded = $expander->expandWithOrigins($doc, $origins);
+
+        return $expanded !== $doc && !$this->expandable($expander) ? null : $expanded;
     }
 
     /**

@@ -28,6 +28,7 @@ use MarkupCarve\Carve\Html\Typed\ReadonlyTransforms;
 use MarkupCarve\Carve\Html\Typed\RegisteredTransforms;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Include\IncludeRegion;
+use MarkupCarve\Carve\Include\IncludeReplay;
 use MarkupCarve\Carve\Include\Selection;
 use MarkupCarve\Carve\Include\TypedDependencies;
 use MarkupCarve\Carve\Include\TypedIncludeFallback;
@@ -218,14 +219,20 @@ final class Carve
             return $result;
         }
         $replayed = $readonly->replayed();
-
-        return Engine::renderWithDocumentTransforms(
-            TypedSources::input($input),
-            $replayed ?? $transforms,
-            $options ?? [],
-            $host,
-            $replayed === null,
-        );
+        ClaimReplay::$pending = $readonly->claimReplay();
+        IncludeReplay::$pending = $readonly->includeReplay();
+        try {
+            return Engine::renderWithDocumentTransforms(
+                TypedSources::input($input),
+                $replayed ?? $transforms,
+                $options ?? [],
+                $host,
+                $replayed === null,
+            );
+        } finally {
+            ClaimReplay::$pending = null;
+            IncludeReplay::$pending = null;
+        }
     }
 
     /**
