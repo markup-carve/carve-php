@@ -133,18 +133,6 @@ parameters:
 			path: ../../src/Export/Markdown.php
 
 		-
-			message: '#^Parameter \#1 \$order of static method MarkupCarve\\Carve\\Extension\\Citations\:\:list\(\) expects array\<string\>, array given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Extension/Citations.php
-
-		-
-			message: '#^Possibly invalid array key type mixed\.$#'
-			identifier: offsetAccess.invalidOffset
-			count: 1
-			path: ../../src/Extension/Citations.php
-
-		-
 			message: '#^Parameter \#1 of closure expects array\<MarkupCarve\\Carve\\Node\>, list given\.$#'
 			identifier: argument.type
 			count: 1

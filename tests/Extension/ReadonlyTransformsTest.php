@@ -27,6 +27,7 @@ use MarkupCarve\Carve\Html\Typed\ReadonlyTransforms;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResponse;
 use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -218,6 +219,22 @@ final class ReadonlyTransformsTest extends TestCase
 
         self::assertSame([2, 2], $levels);
         self::assertSame($expected->html, $result->html);
+    }
+
+    /**
+     * C2-X-058: the citations transform of the standard `carve.cite` runs on readonly nodes (CC-2961).
+     */
+    public function testTheStandardCitationsTakeTheReadonlyPath(): void
+    {
+        $source = "*[doe]: exp\n\nSee :cite[doe] and^[a note :cite[roe]].\n\n::: references\n:: doe\n: Doe.\n\n:: roe\n: Roe.\n:::\n";
+        [$options, $host] = Opts::render(['extensions' => ['carve.cite'], 'renderers' => ['carve.cite' => 'standard']]);
+
+        $result = (new ReadonlyTransforms())->of($source, [], $options, $host);
+        $expected = Engine::renderWithDocumentTransforms($source, [], $options ?? [], $host);
+
+        self::assertNotNull($result);
+        self::assertSame($expected->html, $result->html);
+        self::assertStringContainsString('<li id="ref-roe">Roe.</li>', $result->html);
     }
 
     public function testWithoutATransformAParseEntryKeepsItsPath(): void
