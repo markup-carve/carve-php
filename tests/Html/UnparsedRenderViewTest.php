@@ -112,11 +112,12 @@ final class UnparsedRenderViewTest extends TestCase
         $tabs = ":::: tabs\n::: tab \"One\"\nIn *a* tab.\n:::\n::::\n\n# After[^n]\n\n## Below\n\n[^n]: N.\n";
         $figure = "{#f .w}\n```mermaid\nA --> B\n```\n^ Figure #: A *diagram*\n\n# See </#f>\n";
         $mermaid = ['extensions' => ['carve.fencedRender.mermaid'], 'renderers' => ['carve.fencedRender.mermaid' => 'standard']];
+        $renderedTabs = ['extensions' => ['carve.tabs'], 'renderers' => ['carve.tabs' => 'standard'], 'headingShift' => 1];
 
         return [
             'tabs' => [$tabs, ['extensions' => ['carve.tabs']], true],
             'tabs under a shift' => [$tabs, ['extensions' => ['carve.tabs'], 'headingShift' => 2], true],
-            'rendered tabs under a shift' => [$tabs, ['extensions' => ['carve.tabs'], 'renderers' => ['carve.tabs' => 'standard'], 'headingShift' => 1], true],
+            'rendered tabs under a shift' => [$tabs, $renderedTabs, true],
             // The decoded fence holds its caption apart from the extension node, which numbers it (C2-X-032): the engine's.
             'a rendered captioned fence' => [$figure, $mermaid, false],
         ];

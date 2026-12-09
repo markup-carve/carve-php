@@ -91,23 +91,59 @@ final class ReadonlyRenderView
     private function unparsed(Document $doc, Options $opts): ?string
     {
         $origins = new TypedViewOrigins();
+        $resolved = $this->resolvedAgain($doc, $opts, $origins);
+
+        return $resolved === null ? null : $this->encoded($resolved, $opts, $origins);
+    }
+
+    /**
+     * The view `renderDiff` compares (C2-H-219): the tree itself where it is its own view, else resolved again, or null
+     * for the engine path. A heading shift, an extension and roundtrip carriers are the engine path's.
+     *
+     * @throws \MarkupCarve\Carve\CarveInputError C2-H-163: the source of a parse past the profile's length bound.
+     */
+    public function diffView(Document $input, Options $opts): ?Document
+    {
+        if ($this->isOwnView($input, $opts)) {
+            return $input;
+        }
+        $origin = TypedSources::origin($input);
+        $engine = $opts->headingShift !== 0 || $opts->roundtrip || !$this->takes($opts);
+        if ($engine || $origin !== null && $origin->headingIds === null) {
+            return null;
+        }
+        if ($this->tooLong($origin?->source, $opts)) {
+            throw new CarveInputError($opts->profile, (int)Profile::maxLength($opts->profile));
+        }
+
+        return $this->resolvedAgain($input, $opts, null);
+    }
+
+    private function resolvedAgain(Document $doc, Options $opts, ?TypedViewOrigins $origins): ?Document
+    {
         try {
             if ($this->scan($doc)) {
                 $refs = new TypedMarkdownCopyRefs($doc, $opts);
                 $expander = new TypedMarkdownSnippets($doc, $refs);
                 $refs->targets = new TypedMarkdownTargets($expander, $doc);
-                $doc = $expander->expandWithOrigins($doc, $origins);
+                $doc = $origins === null ? $expander->expand($doc) : $expander->expandWithOrigins($doc, $origins);
+                // A use the expansion refuses is a loss, which `strictLosses` refuses at a render (C2-H-130).
+                if ($origins === null && $opts->strictLosses && $expander->refused > 0) {
+                    return null;
+                }
             }
             $writer = new TypedResultWriter((new TypedViewResolver($opts))->resolve($doc));
         } catch (UnsupportedNode) {
             return null;
         }
         $resolved = $writer->document($doc);
-        foreach ($writer->replaced($resolved, $doc) as $from => $to) {
-            $origins->carry($from, $to);
+        if ($origins !== null) {
+            foreach ($writer->replaced($resolved, $doc) as $from => $to) {
+                $origins->carry($from, $to);
+            }
         }
 
-        return $this->encoded($resolved->withStages(Resolver::DOCUMENT_STAGES), $opts, $origins);
+        return $resolved->withStages(Resolver::DOCUMENT_STAGES);
     }
 
     /**
@@ -131,11 +167,12 @@ final class ReadonlyRenderView
                 continue;
             }
             $walked[$node] = $in;
-            $reached = $in ? $this->reached($node, $view) : null;
+            $reached = new WeakMap();
+            foreach ($in ? $this->walkedKids($node, $walker, $view) : [] as $kid) {
+                $reached[$kid] = true;
+            }
             foreach ($walker->children($node) as $kid) {
-                if ($kid instanceof Node) {
-                    $pending[] = [$kid, $in && ($reached === null || isset($reached[$kid]))];
-                }
+                $pending[] = [$kid, isset($reached[$kid])];
             }
         }
 
@@ -160,21 +197,21 @@ final class ReadonlyRenderView
     }
 
     /**
-     * The kids the render's walk visits of an extension node with a fallback, or null for every kid.
+     * The kids `HeadingShift::apply()` and the resolve walk: an extension node with a fallback through the one view the
+     * render visits (C2-X-032), nothing of a snippet definition (C2-N-090).
      *
-     * @return \WeakMap<object, true>|null
+     * @return array<object>
      */
-    private function reached(Node $node, TypedExtensionView $view): ?WeakMap
+    private function walkedKids(Node $node, NodeWalker $walker, TypedExtensionView $view): array
     {
-        if (!($node instanceof BlockExtension || $node instanceof InlineExtension) || $node->fallback === null) {
-            return $node instanceof SnippetDefinition ? new WeakMap() : null;
+        if ($node instanceof SnippetDefinition) {
+            return [];
         }
-        $reached = new WeakMap();
-        foreach ($view->kids($node) as $kid) {
-            $reached[$kid] = true;
+        if (($node instanceof BlockExtension || $node instanceof InlineExtension) && $node->fallback !== null) {
+            return $view->kids($node);
         }
 
-        return $reached;
+        return $walker->children($node);
     }
 
     /**
@@ -329,7 +366,7 @@ final class ReadonlyRenderView
     /**
      * The view as JSON: the heading shift applied (C2-H-208), each copy with its origin.
      */
-    private function encoded(Document $doc, Options $opts, ?TypedViewOrigins $origins): ?string
+    private function encoded(Document $doc, Options $opts, ?TypedViewOrigins $origins): string
     {
         $overlay = new TypedViewOverlay($origins);
         if ($opts->headingShift !== 0) {
@@ -380,8 +417,7 @@ final class ReadonlyRenderView
     }
 
     /**
-     * C2-H-208: every heading of the view one shift up, as `HeadingShift::apply()` walks it: an extension node with a
-     * fallback through the one view a render visits (C2-X-032), and nothing of a snippet definition (C2-N-090).
+     * C2-H-208: every heading of the view one shift up, as `HeadingShift::apply()` walks it.
      */
     private function shift(Document $doc, Options $opts, TypedViewOverlay $overlay): void
     {
@@ -395,12 +431,7 @@ final class ReadonlyRenderView
                 $overlay->origins?->carry($node, $shifted);
                 $overlay->replace($node, [$shifted]);
             }
-            $kids = match (true) {
-                $node instanceof SnippetDefinition => [],
-                ($node instanceof BlockExtension || $node instanceof InlineExtension) && $node->fallback !== null => $extensions->kids($node),
-                default => $walker->children($node),
-            };
-            foreach ($kids as $kid) {
+            foreach ($this->walkedKids($node, $walker, $extensions) as $kid) {
                 if ($kid instanceof Node) {
                     $pending[] = $kid;
                 }
