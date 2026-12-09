@@ -66,6 +66,7 @@ use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Json\ParseOrigin;
+use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
 
 /**
@@ -113,7 +114,7 @@ final class TypedMarkdownExport
     public function export(Document $doc, ?ParseOrigin $origin): ?ExportResult
     {
         try {
-            $view = $origin === null ? new TypedResolvedView($doc, $this->o) : null;
+            $view = $origin === null ? new TypedResolvedView($doc, $this->o, TypedSources::resolvedHeadingIds($doc)) : null;
             $output = $view === null ? $this->write($doc, $origin) : $this->write($view->document, null, $view->standIns);
         } catch (UnsupportedNode) {
             return null;

@@ -7,8 +7,6 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
-use MarkupCarve\Carve\Html\HtmlRenderer;
-use MarkupCarve\Carve\Node;
 
 /**
  * @internal
@@ -273,14 +271,13 @@ trait BlocksRules4
     {
         $this->attributeLine($node, $path, $prefix);
         $read = $this->w->read;
-        $include = new Node('include');
-        $include->f = $node instanceof AstNode ? (new ReadonlyInput(kinds: true))->fields($node) : $node;
+        $fields = $node instanceof AstNode ? (new ReadonlyInput(kinds: true))->fields($node) : $node;
         $includePath = $read->string($node, 'path') ?? '';
         if ($includePath === '' || str_contains($includePath, "\n")) {
             $this->w->lose($path, 'include', 'path');
         }
         $spellings = $this->w->entry($path)?->optionSpelling?->spellings;
-        $this->w->emit($prefix, HtmlRenderer::includeText($include, $spellings === [] ? null : $spellings));
+        $this->w->emit($prefix, (new IncludeDirective())->text($fields, $spellings === [] ? null : $spellings));
         $this->caption($read->node($node, 'caption'), $path . '/caption', $prefix);
     }
 

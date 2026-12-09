@@ -197,9 +197,14 @@ final class TypedViewResolver
      * @param bool $wholeTree Resolve a tree no renderer reads, such as an importer's probe: a kind the readonly
      *   renderer does not write is walked through its schema slots instead of refused, and the render's own checks
      *   are skipped.
+     * @param bool $expandUses A snippet use in a heading reads as its definition's text, as in the expanded view;
+     *   the editor bridge keeps the authored uses, which read as no text.
      */
-    public function __construct(private readonly Options $o, private readonly bool $wholeTree = false)
-    {
+    public function __construct(
+        private readonly Options $o,
+        private readonly bool $wholeTree = false,
+        private readonly bool $expandUses = true,
+    ) {
         // C2-X-032: an extension node a renderer claims is walked through its view, as the renderer walks it.
         $this->extensionView = $o->rendered === [] ? null : new TypedExtensionView($o->rendered);
     }
@@ -220,7 +225,7 @@ final class TypedViewResolver
         // Results not derived yet read as unresolved, as the engine clears them before it resolves again.
         $this->plain = new TypedPlainText(false, $quotes, resolution: $this->resolution);
         $this->labels = new TypedPlainText(false, $quotes, $this->o->symbols, $this->resolution);
-        $this->plain->useText = $this->useText(...);
+        $this->plain->useText = $this->expandUses ? $this->useText(...) : null;
         $this->copyBudget = Expander::budgetFor(max(0, $view->srcByteLength ?? 0));
         $this->definitions($view);
         foreach ($view->children as $block) {

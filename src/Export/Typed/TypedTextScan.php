@@ -31,4 +31,9 @@ final class TypedTextScan
     public bool $abbreviations = false;
 
     public bool $snippetUses = false;
+
+    /**
+     * The tree holds a snippet definition, which the cross-reference targets skip.
+     */
+    public bool $snippetDefinitions = false;
 }

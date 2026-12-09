@@ -41,7 +41,10 @@ use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
+use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Include\ResolverBridge;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Writer\HeapPages;
 use stdClass;
@@ -801,9 +804,8 @@ final class DataModel
      */
     private function renderedIds(array $seen): void
     {
-        $options = array_intersect_key($this->context->options, ['includes' => true, 'headingIds' => true]);
         try {
-            $html = Engine::render($this->context->source, $options);
+            $html = Carve::render($this->context->renderable ?? $this->context->source, $this->renderOptions());
         } catch (Throwable) {
             return;
         }
@@ -824,6 +826,20 @@ final class DataModel
                 'xref' => false,
             ];
         }
+    }
+
+    /**
+     * The render options of the lint run: its includes and heading ids.
+     */
+    private function renderOptions(): TypedOptions
+    {
+        $includes = $this->context->options['includes'] ?? null;
+        $headingIds = $this->context->options['headingIds'] ?? null;
+
+        return new TypedOptions(
+            headingIds: is_string($headingIds) ? HeadingIds::tryFrom($headingIds) ?? HeadingIds::KeepCase : HeadingIds::KeepCase,
+            includes: is_array($includes) || $includes instanceof Closure ? (new ResolverBridge())->typedIncludes($includes) : null,
+        );
     }
 
     /**

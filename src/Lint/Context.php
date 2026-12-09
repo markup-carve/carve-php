@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -116,6 +117,12 @@ final class Context
     public Layout $layout;
 
     /**
+     * The lint's own parse, kept for the rendered ids of a fragment link (C2-W-150) when a render of it reads as a
+     * render of the source: no includes and no extensions.
+     */
+    public ?Document $renderable = null;
+
+    /**
      * @var array<string, array<string, array<int, int>>> The braced openers a closer pairs with, by leaf block and text node;
      *   see `NodeRulesB::bracedSpanAsText`.
      */
@@ -157,6 +164,16 @@ final class Context
         $this->lines[] = new Line(substr($source, $start), $start, strlen($source), $number);
         $this->lineStarts[] = $start;
         $this->layout = new Layout($source);
+    }
+
+    /**
+     * Keeps the lint's parse for `$renderable` when the source can hold a fragment link.
+     */
+    public function keepRenderable(Document $document): void
+    {
+        if (str_contains($this->source, '#') && !isset($this->options['includes']) && ($this->options['extensions'] ?? []) === []) {
+            $this->renderable = $document;
+        }
     }
 
     /**
