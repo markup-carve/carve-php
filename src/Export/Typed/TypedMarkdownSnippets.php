@@ -104,6 +104,8 @@ final class TypedMarkdownSnippets
 
     private TypedMarkdownCopy $copier;
 
+    private TypedStandIns $standIns;
+
     private bool $strip = false;
 
     /**
@@ -129,13 +131,22 @@ final class TypedMarkdownSnippets
         $this->limit = $limits['snippetNodes'] ?? Expander::NODES;
         $this->budget = Expander::budgetFor($doc->srcByteLength ?? 0);
         $this->left = $this->budget;
-        $this->copier = new TypedMarkdownCopy($refs);
+        $this->standIns = new TypedStandIns();
+        $this->copier = new TypedMarkdownCopy($refs, $this->standIns);
         $this->register($doc->children, []);
     }
 
     public function expand(Document $doc): Document
     {
         return $doc->withChildren($this->blocks($doc->children));
+    }
+
+    /**
+     * The authored node each placed node stands for.
+     */
+    public function standIns(): TypedStandIns
+    {
+        return $this->standIns;
     }
 
     /**
@@ -241,6 +252,9 @@ final class TypedMarkdownSnippets
                 continue;
             }
             $walked = $this->inline($node);
+            if ($walked !== $node) {
+                $this->standIns->carry($node, $walked);
+            }
             $changed = $changed || $walked !== $node;
             $out[] = $walked;
         }
@@ -548,6 +562,9 @@ final class TypedMarkdownSnippets
             default => [new Span($copy->children, attrs: $copy->attrs)],
         };
         $this->origins?->place($placed, $copy === null ? $this->origins->originOf($use) : $copy->origin);
+        if ($copy === null || $copy->attrs !== null) {
+            $this->standIns->set($placed[0], $this->standIns->of($use));
+        }
 
         return $placed;
     }
@@ -562,6 +579,7 @@ final class TypedMarkdownSnippets
             ? new Paragraph([new Text(Syntax::spelling($use->name), pos: $use->pos)], pos: $use->pos)
             : new Paragraph($copy->children, attrs: $copy->attrs, pos: $use->pos);
         $this->origins?->place([$placed], $copy === null ? $this->origins->originOf($use) : $copy->origin);
+        $this->standIns->set($placed, $this->standIns->of($use));
 
         return $placed;
     }

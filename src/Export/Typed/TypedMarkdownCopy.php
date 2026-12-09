@@ -66,7 +66,12 @@ final class TypedMarkdownCopy
      */
     public ?TypedViewOrigins $origins = null;
 
-    public function __construct(private TypedMarkdownCopyRefs $refs)
+    /**
+     * @param \MarkupCarve\Carve\Export\Typed\TypedMarkdownCopyRefs $refs
+     * @param \MarkupCarve\Carve\Export\Typed\TypedStandIns $standIns Each copy and the
+     *   definition node it was copied from.
+     */
+    public function __construct(private TypedMarkdownCopyRefs $refs, private TypedStandIns $standIns)
     {
     }
 
@@ -92,11 +97,14 @@ final class TypedMarkdownCopy
         if ($node instanceof SnippetUse) {
             $copy = $node->withPos(null);
             $this->origins?->copiedUse($copy, $node);
+            $this->standIns->set($copy, $node);
 
             return $copy;
         }
+        $copy = $this->refs->resolved($this->placed($this->withChildren($node)));
+        $this->standIns->set($copy, $node);
 
-        return $this->refs->resolved($this->placed($this->withChildren($node)));
+        return $copy;
     }
 
     public function attrsBytes(?Attributes $attrs): int

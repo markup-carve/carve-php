@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownCopy;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownCopyRefs;
+use MarkupCarve\Carve\Export\Typed\TypedStandIns;
 use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -36,7 +37,7 @@ final class TypedMarkdownCopyTest extends TestCase
         $tree = Carve::parse('{$s}: ' . $body . "\n\n{{ \$s }}\n\n[^n]: N\n\n" . '{$t}: y' . "\n");
         $definition = $tree->children[0];
         self::assertInstanceOf(SnippetDefinition::class, $definition);
-        $copier = new TypedMarkdownCopy(new TypedMarkdownCopyRefs($tree, Options::from([])));
+        $copier = new TypedMarkdownCopy(new TypedMarkdownCopyRefs($tree, Options::from([])), new TypedStandIns());
         $copier->reset();
         foreach ($definition->children as $child) {
             $copier->inline($child);

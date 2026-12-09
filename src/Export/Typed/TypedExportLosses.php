@@ -65,6 +65,17 @@ final class TypedExportLosses
     }
 
     /**
+     * Placement::standIn() for the nodes a snippet expansion placed: a loss on one is reported on the authored node it
+     * stands for.
+     *
+     * @param \MarkupCarve\Carve\Export\Typed\TypedStandIns $standIns
+     */
+    public function standIns(TypedStandIns $standIns): void
+    {
+        $this->copies->addAll($standIns->all());
+    }
+
+    /**
      * Exporter::finish(): the first `maxLosses` losses, or the export error under `strictLosses`.
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $doc The tree the export wrote.
