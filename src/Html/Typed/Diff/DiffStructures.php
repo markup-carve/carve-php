@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Generated\DefinitionList;
 use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Table;
@@ -170,14 +171,16 @@ final readonly class DiffStructures
             return $after;
         }
         $left = $this->diff->children($item) ?? [];
-        $right = $this->diff->children($this->diff->node($step->next)) ?? [];
+        $nextItem = $this->diff->node($step->next);
+        $right = $this->diff->children($nextItem) ?? [];
+        $task = $nextItem instanceof ListItem && $nextItem->task !== null;
         $a = $left[0] ?? null;
         $b = $right[0] ?? null;
         if (count($left) > 1 || count($right) > 1) {
             return $this->nestedBlocks($left, $right, $after);
         }
         if ($a instanceof Paragraph && $b instanceof Paragraph) {
-            return $this->markup->replaceItemText($after, $this->diff->inlineSteps($a->children, $b->children));
+            return $this->markup->replaceItemText($after, $this->diff->inlineSteps($a->children, $b->children), $task);
         }
 
         return $this->markup->withInside(

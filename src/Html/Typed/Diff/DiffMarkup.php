@@ -192,11 +192,11 @@ final readonly class DiffMarkup
      */
 
     /**
-     * The item's text, after a task item's checkbox where it has one.
+     * The item's text, after the checkbox of a task item.
      */
-    public function replaceItemText(string $html, string $value): string
+    public function replaceItemText(string $html, string $value, bool $task): string
     {
-        if (!preg_match('/<input\b[^>]*>/', $html, $control, PREG_OFFSET_CAPTURE)) {
+        if (!$task || !preg_match('/<input\b[^>]*>/', $html, $control, PREG_OFFSET_CAPTURE)) {
             return $this->replaceText($html, $value);
         }
         $start = $control[0][1] + strlen($control[0][0]);

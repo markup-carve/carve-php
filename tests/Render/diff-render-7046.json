@@ -50,6 +50,18 @@
       "expected": {
         "html": "<del class=\"carve-diff\">\n  <p>a</p>\n</del>\n<section id=\"a-b\">\n  <ins class=\"carve-diff\">\n    <h1>a\nb</h1>\n  </ins>\n</section>"
       }
+    },
+    {
+      "id": "PHP-raw-input-item",
+      "summary": "a raw input in a list item is not a task checkbox, and an equal raw node stays unmarked",
+      "before": "- old `<input>`{=html} tail\n",
+      "after": "- new `<input>`{=html} tail\n",
+      "options": {
+        "rawHtml": true
+      },
+      "expected": {
+        "html": "<ul>\n  <li><del class=\"carve-diff\">old</del><ins class=\"carve-diff\">new</ins> <input> tail</li>\n</ul>"
+      }
     }
   ]
 }

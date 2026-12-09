@@ -252,14 +252,16 @@ final class TypedDiffRenderer
 
     private function sameInline(DiffStep $step): string
     {
-        $before = $this->inlineFragment($step->old, true);
         $after = $this->inlineFragment($step->next);
+        if ($this->markup->inert($this->inlineFragment($step->old, false, true)) === $this->markup->inert($after)) {
+            return $after;
+        }
 
-        return $this->markup->inert($before) === $this->markup->inert($after) ? $after
-            : $this->markup->mark(DiffStepKind::Old, $before) . $this->markup->mark(DiffStepKind::New, $after);
+        return $this->markup->mark(DiffStepKind::Old, $this->inlineFragment($step->old, true))
+            . $this->markup->mark(DiffStepKind::New, $after);
     }
 
-    private function inlineFragment(Node|string|null $item, bool $deleted = false): string
+    private function inlineFragment(Node|string|null $item, bool $deleted = false, bool $oldLive = false): string
     {
         $node = $this->node($item);
         if ($node instanceof SoftBreak) {
@@ -272,7 +274,7 @@ final class TypedDiffRenderer
             throw new UnsupportedNode();
         }
 
-        return $this->markup->inside($this->fragment(new Paragraph([$node]), $deleted));
+        return $this->markup->inside($this->fragment(new Paragraph([$node]), $deleted, $oldLive));
     }
 
     private function fullProfile(): bool
