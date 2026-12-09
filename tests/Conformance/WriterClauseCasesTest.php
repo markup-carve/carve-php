@@ -29,7 +29,6 @@ final class WriterClauseCasesTest extends TestCase
         'CC-1568' => 'C2-W-088 writer escape parity at the new spec pin',
         'CC-2627' => 'carve#6579 Stage B writer escape',
         'CC-2637' => 'C2-W-088 capped bracket pairing at the new spec pin',
-        'CC-3050' => 'carve#7465 header cell hard break',
         'CC-3095' => 'C2-W-088 capped bracket pairing at the new spec pin',
         'CC-3105' => 'C2-W-088 quoted attribute escape at the new spec pin',
         'CC-3119' => 'C2-W-088 star opener at the new spec pin',
