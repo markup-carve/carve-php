@@ -120,4 +120,37 @@ final class UnclosedNoteDepthCapTest extends TestCase
         $this->assertSame('inline_footnote', $children[1]->type);
         $this->assertSame(398, $children[1]->start);
     }
+
+    /**
+     * carve-php#7049: past the cap a braced closer behind an open bracket reads as a bare `*` that can only open, so
+     * it is text and `{*` pairs with nothing; one entry lower the bare `*` counts and `{*` pairs.
+     */
+    public function testBracedCloserReadAsABareOpenerAtTheCapIsText(): void
+    {
+        $this->assertSame('<p>' . str_repeat('[', 198) . '{*[ *}</p>', trim(Engine::render(str_repeat('[', 198) . '{*[ *}')));
+        $this->assertSame(
+            '<p>' . str_repeat('^[', 198) . '{*[/ *}</p>',
+            trim(Engine::render(str_repeat('^[', 198) . '{*[/ *}')),
+        );
+        $this->assertSame(
+            '<p>' . str_repeat('[', 197) . '<strong>[ </strong></p>',
+            trim(Engine::render(str_repeat('[', 197) . '{*[ *}')),
+        );
+    }
+
+    /**
+     * markup-carve/carve#7956: read with every caret pair open, `[^1]` takes the `]` of the first note, so the second
+     * `^[` is read with its caret pairs open as well and stays unclosed text; only the first note forms.
+     */
+    public function testSecondNoteBehindANoteAtTheCapStaysText(): void
+    {
+        $html = Engine::render(str_repeat('[', 198) . '*^[[^1]^[[^1]');
+
+        $this->assertStringStartsWith(
+            '<p>' . str_repeat('[', 198) . '*<a id="fnref1" href="#fn1" role="doc-noteref"><sup>1</sup></a>^[[^1]</p>',
+            $html,
+        );
+        $this->assertStringContainsString('<p>[^1<a href="#fnref1"', $html);
+        $this->assertSame(1, substr_count($html, 'role="doc-noteref"'));
+    }
 }
