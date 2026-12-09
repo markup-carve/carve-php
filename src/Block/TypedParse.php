@@ -128,11 +128,14 @@ final readonly class TypedParse
         gc_disable();
         try {
             $includes = $this->options->includeResolver !== null;
-            $expander = $includes ? new TypedExpander($this->options, $positions, $this->options->headingIds) : null;
-            $claimScope = !$positions && $this->claimPositions ? $this->claimScope($source) : null;
+            // A claim in an included file, which the scan of the source does not see, hands its transform a positioned
+            // node as the engine does (C2-A-138): such a parse reads positions and drops them after the claims.
+            $placed = !$positions && $this->claimPositions && $includes && $this->options->extensions !== [];
+            $expander = $includes ? new TypedExpander($this->options, $positions || $placed, $this->options->headingIds) : null;
+            $claimScope = !$positions && !$placed && $this->claimPositions ? $this->claimScope($source) : null;
             $sink = new TypedTreeSink(
                 $source,
-                $positions,
+                $positions || $placed,
                 $this->options->headingIds,
                 $includes,
                 $layout,
@@ -157,7 +160,7 @@ final readonly class TypedParse
                 $sink->findings->finish($doc, $claimed === null || $claimed === $doc ? null : $claims->moves, $this->options->rendered),
             );
             $doc = $claimed ?? $doc;
-            if ($claimScope !== null && $this->slotCopies === SlotCopies::Unresolved) {
+            if ($placed || $claimScope !== null && $this->slotCopies === SlotCopies::Unresolved) {
                 // A parse gives its tree as the engine parse does: the positions were for the claim transforms only.
                 $doc = (new Unplaced())->of($doc);
             }

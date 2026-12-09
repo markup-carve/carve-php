@@ -5,9 +5,14 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Include;
 
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClaimForm;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Generated\Option\Includes;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
@@ -62,6 +67,42 @@ final class IncludedClaimsTest extends TestCase
         $result = Carve::parseWithLayout("Before.\n\n{{ a.crv }}\n", $options);
         self::assertInstanceOf(IncludeNode::class, $result->tree->children[1]);
         self::assertSame([], $result->diagnostics);
+    }
+
+    public function testALayoutWhoseIncludeTheTypedParseRefusesTakesTheEngineParse(): void
+    {
+        // A section of a file with findings is still read by the engine parse (`TypedIncludeFallback`).
+        $options = self::options(['a.crv' => "# Intro {#intro}\n\n[k]: /a\n\n[k]: /b\n\nsee [x][k]\n"]);
+        $result = Carve::parseWithLayout("{{ a.crv #intro }}\n", $options);
+
+        self::assertInstanceOf(IncludeNode::class, $result->tree->children[0]);
+    }
+
+    public function testATransformInAnIncludedFileGetsAPositionedNodeInAParseWithoutPositions(): void
+    {
+        $positions = [];
+        $definition = new ExtensionDefinition(
+            'test.box',
+            '1',
+            matcher: new Matcher(ClaimForm::Div, 'box'),
+            transform: static function (Claim $claim) use (&$positions): BlockExtension {
+                $div = $claim->typedNode();
+                self::assertInstanceOf(Div::class, $div);
+                $positions[] = $div->pos;
+
+                return new BlockExtension([], 'test.box', $div->children, '1');
+            },
+        );
+        $options = new Options(
+            extensions: [$definition],
+            includes: self::options(['a.crv' => "para\n\n::: box\ninner\n:::\n"])->includes,
+        );
+        $tree = Carve::parse("{{ a.crv }}\n", $options, false);
+
+        self::assertCount(1, $positions);
+        self::assertSame('a.crv', $positions[0]?->file);
+        self::assertSame(3, $positions[0]->startLine);
+        self::assertStringNotContainsString('"pos"', Carve::encodeTree($tree));
     }
 
     /**
