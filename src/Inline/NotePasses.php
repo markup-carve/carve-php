@@ -39,13 +39,25 @@ final class NotePasses
     public bool $settled = false;
 
     /**
+     * The candidates the last pass read with.
+     *
+     * @var array<int, int>
+     */
+    public array $lastCandidates = [];
+
+    /**
+     * The text notes the last pass read with.
+     *
+     * @var array<int, int>
+     */
+    public array $lastTextNotes = [];
+
+    /**
      * @param \MarkupCarve\Carve\Inline\Content $content
      * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
      * @param int $depth
      * @param int $mode
      * @param array<int, int> $candidates The notes of the scan with every caret pair open.
-     * @param bool $unclosedText With it a note that stays open is text, and so is a swallowed one whose bracket
-     *   stays open; without it only a note that stops closing is.
      */
     public function __construct(
         private readonly Content $content,
@@ -53,7 +65,6 @@ final class NotePasses
         private readonly int $depth,
         private readonly int $mode,
         array $candidates,
-        private bool $unclosedText,
     ) {
         $this->candidates = $candidates;
     }
@@ -61,16 +72,11 @@ final class NotePasses
     public function run(): self
     {
         for ($pass = 0; $pass < self::MAX_PASSES; $pass++) {
+            $this->lastCandidates = $this->candidates;
+            $this->lastTextNotes = $this->textNotes;
             $probe = (new Scanner($this->content, $this->ctx, $this->depth, $this->mode))
                 ->withCandidates($this->candidates, $this->textNotes);
             $probe->scan();
-            // Past the cap a swallowed note may read otherwise on its own (C2-I-118): leave it to the plan.
-            if ($this->unclosedText && $probe->capHit) {
-                if ($pass > 0) {
-                    break;
-                }
-                $this->unclosedText = false;
-            }
             if (!$this->narrow($probe->noteStates, $probe->swallowedOpen)) {
                 $this->settled = true;
 
@@ -79,16 +85,6 @@ final class NotePasses
         }
 
         return $this;
-    }
-
-    /**
-     * The notes the plan scan opens: none once the passes read past the cap.
-     *
-     * @return array<int, int>
-     */
-    public function closingNotes(): array
-    {
-        return $this->settled && $this->unclosedText ? $this->candidates : [];
     }
 
     /**
@@ -126,7 +122,7 @@ final class NotePasses
                 if ($end < 0) {
                     $this->candidates[$start] = $now;
                 }
-            } elseif ($end >= 0 || $this->unclosedText) {
+            } else {
                 // One that closed only while a caret pair in it opened is text over that span; one that never
                 // closed, not even with its caret pairs ordinary, is text and holds only its `^[`.
                 $this->toText($start, $end);
@@ -140,7 +136,7 @@ final class NotePasses
             }
         }
 
-        return ($this->unclosedText && $this->settleSwallowed($swallowedOpen)) || $changed;
+        return $this->settleSwallowed($swallowedOpen) || $changed;
     }
 
     private function toText(int $start, int $end): int
