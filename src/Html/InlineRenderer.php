@@ -868,7 +868,7 @@ final class InlineRenderer
         $attrs = $def->f['attrs'] ?? null;
         $lang = $def->f['lang'] ?? null;
 
-        return self::attributeText($attrs instanceof Attrs ? $attrs : null, is_string($lang) ? $lang : null);
+        return AttributeText::of($attrs instanceof Attrs ? $attrs : null, is_string($lang) ? $lang : null);
     }
 
     /**
@@ -991,35 +991,7 @@ final class InlineRenderer
             $out .= '[]';
         }
 
-        return $out . Escape::text(self::attributeText($attrs, $lang));
-    }
-
-    /**
-     * C2-H-139: id, classes, language, keys.
-     *
-     * @param \MarkupCarve\Carve\Attrs|null $attrs
-     * @param string|null $lang
-     *
-     * @return string
-     */
-    public static function attributeText(?Attrs $attrs, ?string $lang): string
-    {
-        $parts = [];
-        if ($attrs?->id !== null) {
-            $parts[] = '#' . $attrs->id;
-        }
-        foreach ($attrs !== null ? $attrs->classes : [] as $class) {
-            $parts[] = '.' . $class;
-        }
-        if ($lang !== null) {
-            $parts[] = ':' . $lang;
-        }
-        foreach ($attrs !== null ? $attrs->pairs : [] as [$k, $v]) {
-            // C2-H-139: one anchored negated class, linear; roundtrip text only, not per node.
-            $parts[] = $v === '' ? $k : $k . '=' . (preg_match('/^[^\s"\'\\\\|}]+$/', $v) === 1 ? $v : '"' . addcslashes($v, '"\\') . '"');
-        }
-
-        return $parts === [] ? '' : '{' . implode(' ', $parts) . '}';
+        return $out . Escape::text(AttributeText::of($attrs, $lang));
     }
 
     /**
@@ -1148,7 +1120,7 @@ final class InlineRenderer
         $lang = $node->f['lang'] ?? null;
         $text = '[^' . PlainText::str($node->f['key'] ?? '') . ']';
 
-        return Escape::text($text . self::attributeText(
+        return Escape::text($text . AttributeText::of(
             $attrs instanceof Attrs ? $attrs : null,
             is_string($lang) ? $lang : null,
         ));

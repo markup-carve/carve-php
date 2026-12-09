@@ -19,7 +19,7 @@ use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Html\AttrWriter;
-use MarkupCarve\Carve\Html\HtmlRenderer;
+use MarkupCarve\Carve\Html\LineOptions;
 
 /**
  * Figures, captions, block images and long descriptions from readonly nodes (C2-H-062 to C2-H-065, C2-H-080).
@@ -119,7 +119,7 @@ final class TypedFigures
         if ($node instanceof CodeBlock) {
             $line = null;
             if ($outer !== null) {
-                [$outer, $line] = HtmlRenderer::splitLineOptions($outer);
+                [$outer, $line] = LineOptions::split($outer);
             }
             // The renderer sees the block as the figure holds it: its line options and nothing else.
             $block = $node->withCaption(null)->withAttrs($this->inline->attributesOf($line))->withLang(null)->withDir(null)

@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Export;
 
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Html\AttributeText;
 use MarkupCarve\Carve\Html\HtmlRenderer;
-use MarkupCarve\Carve\Html\InlineRenderer;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Node;
@@ -829,7 +829,7 @@ final class Text
                 return '[^' . $key . ']{.' . $this->clean($attrs->classes[0]) . '}';
             }
 
-            return '[^' . $key . ']' . $this->clean(InlineRenderer::attributeText(
+            return '[^' . $key . ']' . $this->clean(AttributeText::of(
                 $attrs instanceof Attrs ? $attrs : null,
                 is_string($lang) ? $lang : null,
             ));

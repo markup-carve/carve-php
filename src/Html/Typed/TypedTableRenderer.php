@@ -13,7 +13,7 @@ use MarkupCarve\Carve\Ast\Generated\TableColumn;
 use MarkupCarve\Carve\Ast\Generated\TableHead;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Html\AttrWriter;
-use MarkupCarve\Carve\Html\TableRenderer;
+use MarkupCarve\Carve\Html\Decimal;
 
 /**
  * Tables from readonly nodes, the output of TableRenderer (C2-H-055 to C2-H-061, C2-H-152).
@@ -99,7 +99,7 @@ final class TypedTableRenderer
         $out = $pad . '<colgroup>';
         foreach ($columns as $column) {
             $out .= "\n" . $pad . '  <col'
-                . ($column->width !== null ? ' style="width: ' . TableRenderer::decimal($column->width * 100) . '%;"' : '')
+                . ($column->width !== null ? ' style="width: ' . Decimal::of($column->width * 100) . '%;"' : '')
                 . $close;
         }
 

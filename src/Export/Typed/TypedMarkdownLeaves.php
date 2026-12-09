@@ -18,7 +18,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Export\ExportText;
 use MarkupCarve\Carve\Export\MarkdownSyntax;
-use MarkupCarve\Carve\Html\InlineRenderer;
+use MarkupCarve\Carve\Html\AttributeText;
 use MarkupCarve\Carve\Html\Social;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Html\Typed\TypedXrefs;
@@ -173,7 +173,7 @@ final class TypedMarkdownLeaves implements TypedXrefText
             default => '[' . $key . ']',
         };
 
-        return $label . InlineRenderer::attributeText($this->run->nodes->attrs($attrs), $lang);
+        return $label . AttributeText::of($this->run->nodes->attrs($attrs), $lang);
     }
 
     public function image(Image $node): string

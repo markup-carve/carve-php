@@ -40,9 +40,9 @@ use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Option\SoftBreak as SoftBreakOption;
+use MarkupCarve\Carve\Html\AttributeText;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
-use MarkupCarve\Carve\Html\InlineRenderer;
 use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Html\Social;
 use MarkupCarve\Carve\Html\UrlPolicy;
@@ -549,7 +549,7 @@ final class TypedInlineRenderer
             default => '',
         };
 
-        return $out . Escape::text(InlineRenderer::attributeText($this->attrsOf($node->attrs), $node->lang));
+        return $out . Escape::text(AttributeText::of($this->attrsOf($node->attrs), $node->lang));
     }
 
     /**
@@ -613,7 +613,7 @@ final class TypedInlineRenderer
         if ($number === null || $id === null) {
             return $node instanceof InlineFootnote
                 ? $this->inlines($node->children, true)
-                : Escape::text('[^' . $node->key . ']' . InlineRenderer::attributeText($this->attrsOf($node->attrs), $node->lang));
+                : Escape::text('[^' . $node->key . ']' . AttributeText::of($this->attrsOf($node->attrs), $node->lang));
         }
         $noteId = $notes->noteIds[$number];
         if ($node instanceof InlineFootnote) {
@@ -818,7 +818,7 @@ final class TypedInlineRenderer
             default => '',
         };
 
-        return $out . Escape::text(InlineRenderer::attributeText($this->attrsOf($node->attrs), $node->lang));
+        return $out . Escape::text(AttributeText::of($this->attrsOf($node->attrs), $node->lang));
     }
 
     /**
@@ -895,7 +895,7 @@ final class TypedInlineRenderer
             default => [['data-carve-ref', $key]],
         };
         $given = $def === null ? '' : $this->definitionText[spl_object_id($def)]
-            ??= InlineRenderer::attributeText($def->attrs === null ? null : $this->attrsOf($def->attrs), $def->lang);
+            ??= AttributeText::of($def->attrs === null ? null : $this->attrsOf($def->attrs), $def->lang);
         if ($given !== '') {
             $out[] = ['data-carve-ref-attrs', $given];
         }

@@ -112,7 +112,7 @@ final class TableRenderer
         foreach ($columns as $column) {
             $w = $column->f['width'] ?? null;
             if (is_int($w) || is_float($w)) {
-                $pct = self::decimal($w * 100);
+                $pct = Decimal::of($w * 100);
                 $out .= "\n" . $pad . '  <col style="width: ' . $pct . '%;"' . ($this->r->o->xhtml ? ' />' : '>');
             } else {
                 $out .= "\n" . $pad . '  <col' . ($this->r->o->xhtml ? ' />' : '>');
@@ -120,30 +120,6 @@ final class TableRenderer
         }
 
         return $out . "\n" . $pad . '</colgroup>';
-    }
-
-    public static function decimal(float $value): string
-    {
-        $raw = json_encode($value, JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
-        $parts = preg_split('/[eE]/', $raw);
-        if ($parts === false || count($parts) === 1) {
-            return str_contains($raw, '.') ? rtrim(rtrim($raw, '0'), '.') : $raw;
-        }
-        [$mantissa, $exponent] = $parts;
-        $negative = str_starts_with($mantissa, '-');
-        $unsigned = $negative ? substr($mantissa, 1) : $mantissa;
-        $dot = strpos($unsigned, '.');
-        $place = ($dot === false ? strlen($unsigned) : $dot) + (int)$exponent;
-        $digits = str_replace('.', '', $unsigned);
-        if ($place <= 0) {
-            $decimal = '0.' . str_repeat('0', -$place) . $digits;
-        } elseif ($place >= strlen($digits)) {
-            $decimal = $digits . str_repeat('0', $place - strlen($digits));
-        } else {
-            $decimal = substr($digits, 0, $place) . '.' . substr($digits, $place);
-        }
-
-        return ($negative ? '-' : '') . (str_contains($decimal, '.') ? rtrim(rtrim($decimal, '0'), '.') : $decimal);
     }
 
     /**
