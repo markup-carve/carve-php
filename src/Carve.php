@@ -132,6 +132,8 @@ final class Carve
                 return $parse->withLayout($source);
             } catch (TypedClaimFallback $fallback) {
                 $replay = $fallback->replay;
+            } catch (TypedIncludeFallback) {
+                // An include the typed parse does not read yet: the engine parse below reads it.
             }
         }
         ClaimReplay::$pending = $replay;

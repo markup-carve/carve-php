@@ -26,6 +26,7 @@ use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
@@ -96,6 +97,7 @@ final class TypedClaims
      * @param array<string, true> $linkKeys The link keys of the source, for the spelling of a claimed body.
      * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes
      * @param \MarkupCarve\Carve\Extension\SlotCopies $slotCopies
+     * @param bool $includes Whether the tree holds expanded includes.
      *
      * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
      */
@@ -105,6 +107,7 @@ final class TypedClaims
         private readonly array $linkKeys,
         private readonly ?array $quotes = null,
         private readonly SlotCopies $slotCopies = SlotCopies::Refused,
+        private readonly bool $includes = false,
     ) {
         $this->headed = new WeakMap();
         $this->moves = new ClaimMoves();
@@ -146,7 +149,12 @@ final class TypedClaims
         if ($this->claimants === []) {
             return $doc;
         }
-        $rewriter = new ChildListRewriter($this->editList(...), [ChildSlot::Fallback, ChildSlot::Columns]);
+        $copied = $this->includes ? $this->copiedCaptions($doc) : null;
+        $rewriter = new ChildListRewriter(
+            $this->editList(...),
+            [ChildSlot::Fallback, ChildSlot::Columns],
+            enter: $copied === null ? null : static fn (Node $node): bool => !isset($copied[$node]),
+        );
         try {
             $out = $rewriter->document($doc);
         } catch (TypedClaimFallback) {
@@ -167,6 +175,24 @@ final class TypedClaims
         }
 
         return $out->withExtensions($declarations);
+    }
+
+    /**
+     * The caption of an expanded include, which its expansion holds a copy of: the engine claims only the copy.
+     *
+     * @return \WeakMap<\MarkupCarve\Carve\Ast\Node, true>|null
+     */
+    private function copiedCaptions(Document $doc): ?WeakMap
+    {
+        /** @var \WeakMap<\MarkupCarve\Carve\Ast\Node, true> $copied */
+        $copied = new WeakMap();
+        foreach ((new NodeWalker($doc))->walk() as $node) {
+            if ($node instanceof IncludeNode && $node->children !== null && $node->caption !== null) {
+                $copied[$node->caption] = true;
+            }
+        }
+
+        return count($copied) === 0 ? null : $copied;
     }
 
     /**

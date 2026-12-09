@@ -37,7 +37,7 @@ final class TypedIncludeExpansionTest extends TestCase
         $parse = new TypedParse((new OptionsConverter(self::options([])))->toInternalFor(['parse', 'resolve']));
 
         self::assertTrue($parse->takes());
-        self::assertFalse($parse->takesLayout());
+        self::assertTrue($parse->takesLayout());
     }
 
     public function testSelectedLinesCountInTheIncludedFile(): void
