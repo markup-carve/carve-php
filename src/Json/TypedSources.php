@@ -32,6 +32,14 @@ final class TypedSources
     private static ?WeakMap $engineTrees = null;
 
     /**
+     * The heading id value an engine tree was resolved with, for a document read from it without its parse: an export
+     * that infers the value from the ids takes it when the ids fit several values (C2-H-131).
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Document, \MarkupCarve\Carve\Generated\Option\HeadingIds>|null
+     */
+    private static ?WeakMap $resolvedHeadingIds = null;
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
      * @param string|null $source
      * @param \MarkupCarve\Carve\Generated\Option\HeadingIds|null $headingIds
@@ -51,6 +59,17 @@ final class TypedSources
     ): void {
         self::$sources ??= new WeakMap();
         self::$sources[$doc] = new ParseOrigin($source, $headingIds, $includes, $snippets, $includeSources, $rendered);
+    }
+
+    public static function rememberResolvedHeadingIds(Document $doc, HeadingIds $headingIds): void
+    {
+        self::$resolvedHeadingIds ??= new WeakMap();
+        self::$resolvedHeadingIds[$doc] = $headingIds;
+    }
+
+    public static function resolvedHeadingIds(Document $doc): ?HeadingIds
+    {
+        return self::$resolvedHeadingIds[$doc] ?? null;
     }
 
     /**

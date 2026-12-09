@@ -7,10 +7,10 @@ namespace MarkupCarve\Carve;
 use Composer\InstalledVersions;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Cli\CliOptions;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\CodeFence;
 use MarkupCarve\Carve\Export\ExportHeadingIds;
-use MarkupCarve\Carve\Export\Exports;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\CitationMode;
@@ -28,6 +28,7 @@ use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeMigration;
 use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Json\TreeReader;
+use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Merge\JsonValue;
 use MarkupCarve\Carve\Output\CarveWriter;
@@ -406,12 +407,21 @@ trait TreeOperations
      */
     public static function writeTo(string $target, Node $tree, array $options = []): string
     {
-        return match ($target) {
-            'html' => self::render($tree, $options),
-            'carve' => self::write($tree, null, $options),
-            'markdown', 'plain', 'ansi' => Exports::run($target, $tree, $options)->output,
-            default => throw new CarveOptionError('target', 'unknown output target ' . $target),
-        };
+        if (!in_array($target, ['html', 'carve', 'markdown', 'plain', 'ansi'], true)) {
+            throw new CarveOptionError('target', 'unknown output target ' . $target);
+        }
+        // The tree may have changed since its parse, so it is read as a tree without one (C2-A-188).
+        $typed = TypedTree::fromInternal($tree, null);
+        $resolved = Resolver::resolvedHeadingIds($tree);
+        if ($resolved !== null) {
+            TypedSources::rememberResolvedHeadingIds($typed, $resolved);
+        }
+        $cli = $options === [] ? null : new CliOptions($options, null);
+        if ($target === 'html') {
+            return Carve::render($typed, $cli?->options, $cli?->host);
+        }
+
+        return Carve::writeTo($target, $typed, $cli?->options);
     }
 
     /**

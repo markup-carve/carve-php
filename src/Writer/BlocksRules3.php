@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\ListItem;
+use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Block\TreeSink;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Node;
@@ -23,11 +27,6 @@ trait BlocksRules3
      * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
     private const KINDS_FOOTNOTE_REF_LINK = [NodeType::FootnoteRef, NodeType::Link];
-
-    /**
-     * @var array<\MarkupCarve\Carve\Ast\NodeType>
-     */
-    private const KINDS_LIST_LIST_ITEM_BLOCK_QUOTE = [NodeType::ListNode, NodeType::ListItem, NodeType::BlockQuote];
 
     /**
      * C2-B-157, C2-B-158, C2-B-198: the role a paragraph written as `$text` reads back with. The reader gives it to a
@@ -475,17 +474,11 @@ trait BlocksRules3
 
             return [];
         }
-        $tree = TreeEncoder::decoded(Engine::parse($line . "\n"), kinds: true);
-        $read = new NodeRead();
-        $node = $read->childList($tree)[0] ?? null;
+        $node = Carve::parse($line . "\n", positions: false)->children[0] ?? null;
         $types = [];
-        while (is_array($node)) {
-            $kind = $read->kind($node);
-            if ($kind === null || !in_array($kind, self::KINDS_LIST_LIST_ITEM_BLOCK_QUOTE, true)) {
-                break;
-            }
-            $types[] = $kind->value;
-            $node = $read->childList($node)[0] ?? null;
+        while ($node instanceof ListNode || $node instanceof ListItem || $node instanceof BlockQuote) {
+            $types[] = $node->type()->value;
+            $node = $node->children[0] ?? null;
         }
 
         if ($context !== null) {

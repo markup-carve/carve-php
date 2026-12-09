@@ -264,6 +264,7 @@ final class Linter
         $snippets = Snippets::findings($document, $source, $options);
         $snippetNotes = self::snippetNotes($document, $source);
         $c = new Context($source, $options, self::catalog());
+        $c->keepRenderable($document);
 
         $c->layoutEntries = $entries;
         unset($entries);

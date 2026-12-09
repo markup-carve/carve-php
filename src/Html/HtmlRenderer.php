@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Html;
 use Generator;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Block\IncludeShape;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\ClaimedFence;
 use MarkupCarve\Carve\Extension\Extensions;
@@ -30,6 +29,7 @@ use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Walk;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
+use MarkupCarve\Carve\Writer\IncludeDirective;
 use MarkupCarve\Carve\Writer\Writer;
 use Throwable;
 
@@ -2097,111 +2097,13 @@ final class HtmlRenderer
      * C2-H-133, C2-H-171: the directive as text.
      *
      * @param \MarkupCarve\Carve\Node $node
-     * @param array<mixed>|null $spelling C2-L-055: an option's source spelling, kept where it decodes to the value.
+     * @param array<string, string>|null $spelling C2-L-055: an option's source spelling, kept where it decodes to the value.
      *
      * @return string
      */
     public static function includeText(Node $node, ?array $spelling = null): string
     {
-        $parts = ['{{', self::includePath(PlainText::str($node->f['path'] ?? ''))];
-        $section = $node->f['section'] ?? null;
-        if (is_string($section)) {
-            $parts[] = '#' . $section;
-        }
-        $options = is_array($node->f['options'] ?? null) ? $node->f['options'] : [];
-        foreach (Tables::INCLUDE_OPTIONS as $spec) {
-            $name = (string)$spec['name'];
-            if (!array_key_exists($name, $options)) {
-                continue;
-            }
-            $spelled = $spelling[$name] ?? null;
-            $value = $options[$name];
-            $parts[] = is_string($spelled) && $value !== true && self::spells($name, $spelled, $value)
-                ? '@' . $name . ':' . $spelled : self::includeOption($name, $value);
-        }
-        $invalidOptions = $node->f['invalid'] ?? null;
-        foreach (is_array($invalidOptions) ? $invalidOptions : [] as $invalid) {
-            if (is_string($invalid)) {
-                $parts[] = $invalid;
-            }
-        }
-        $parts[] = '}}';
-
-        return implode(' ', $parts);
-    }
-
-    /**
-     * C2-W-058: one option as the tree holds it.
-     *
-     * @param string $name
-     * @param mixed $value
-     *
-     * @return string
-     */
-    private static function includeOption(string $name, mixed $value): string
-    {
-        if ($value === true || ($value === '' && ($name === 'rows' || $name === 'cols'))) {
-            return '@' . $name;
-        }
-        if (is_array($value)) {
-            // C2-A-181: only a quoted `cols` value becomes a list, so a list is written quoted.
-            $names = array_map(static fn (mixed $v): string => addcslashes(PlainText::str($v), '\\",'), $value);
-
-            return '@' . $name . ':"' . implode(',', $names) . '"';
-        }
-
-        return '@' . $name . ':' . self::includeValue(PlainText::str($value), $name === 'cols');
-    }
-
-    /**
-     * C2-L-055: whether `$spelled` reads back as the option value `$value`.
-     *
-     * @param string $name
-     * @param string $spelled
-     * @param mixed $value
-     *
-     * @return bool
-     */
-    private static function spells(string $name, string $spelled, mixed $value): bool
-    {
-        $line = '{{ x @' . $name . ':' . $spelled . ' }}';
-        $read = IncludeShape::parse($line, 0, strlen($line));
-
-        return is_array($read['options'] ?? null) && array_key_exists($name, $read['options']) && $read['options'][$name] === $value;
-    }
-
-    /**
-     * C2-B-202, C2-W-058: a tab may stand in a bare include path.
-     *
-     * @param string $path
-     *
-     * @return string
-     */
-    private static function includePath(string $path): string
-    {
-        if ($path !== '' && strpbrk($path, ' #@}"') === false && !str_contains($path, "\u{201C}")) {
-            return $path;
-        }
-
-        return '"' . addcslashes($path, '\\"') . '"';
-    }
-
-    /**
-     * @param string $value
-     * @param bool $stored A `cols` value that kept its quotes is written as stored.
-     *
-     * @return string
-     */
-    private static function includeValue(string $value, bool $stored): string
-    {
-        if ($stored && strlen($value) >= 2 && $value[0] === '"' && str_ends_with($value, '"')) {
-            return $value;
-        }
-        if ($value === '' || strpbrk($value, " \t@}") !== false || $value[0] === '"' || $value[0] === "'") {
-            return '"' . $value . '"';
-        }
-
-        return $value;
+        return (new IncludeDirective())->text($node->f, $spelling);
     }
 
     /**

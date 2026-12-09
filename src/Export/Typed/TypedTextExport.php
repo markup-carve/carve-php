@@ -45,6 +45,7 @@ use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Export\AnsiText;
 use MarkupCarve\Carve\Export\ExportText;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Html\Typed\TypedIncludeText;
 use MarkupCarve\Carve\Options;
@@ -105,12 +106,14 @@ final class TypedTextExport
      * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
      * @param \MarkupCarve\Carve\Export\Typed\TypedStandIns|null $standIns Set for a
      *   tree whose snippet uses are expanded: the authored node each placed node stands for.
+     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds|null $parsed The value the tree's parse resolved it with.
      */
-    public function export(Document $doc, ?TypedStandIns $standIns = null): string
+    public function export(Document $doc, ?TypedStandIns $standIns = null, ?HeadingIds $parsed = null): string
     {
         $nodes = new TypedMarkdownNodes();
         $scan = $this->scan($doc, $nodes);
         $losses = new TypedExportLosses();
+        $uses = $scan->snippetUses;
         if ($standIns !== null) {
             $losses->standIns($standIns);
         } elseif ($scan->snippetUses) {
@@ -118,14 +121,21 @@ final class TypedTextExport
             $refs = new TypedMarkdownCopyRefs($doc, $this->o);
             $snippets = new TypedMarkdownSnippets($doc, $refs);
             $refs->targets = new TypedMarkdownTargets($snippets, $doc);
-            $doc = $snippets->expand($doc);
-            $losses->standIns($snippets->standIns());
+            $expanded = $snippets->expand($doc);
+            if ($snippets->headingCopies) {
+                // The headings take new ids, and every reference to them resolves again (ExportHeadingIds).
+                $resolved = new TypedResolvedView($doc, $this->o, $parsed);
+                [$doc, $copies] = [$resolved->document, $resolved->standIns];
+            } else {
+                [$doc, $copies] = [$expanded, $snippets->standIns()];
+            }
+            $losses->standIns($copies);
             $scan = $this->scan($doc, $nodes);
         }
         $this->exporters = new TypedExporters($this->o, $this->target->value);
         $this->inline = new TypedTextInlines($this->o, $this->target, $doc, $scan->footnotes, $losses, $nodes, $this->exporters);
         $this->inline->abbreviationDefs = $scan->abbreviationDefs;
-        if ($scan->snippetUses || $nodes->extensions) {
+        if ($uses || $scan->snippetDefinitions || $nodes->extensions) {
             $refs = new TypedMarkdownCopyRefs($doc, $this->o);
             $this->inline->targets = new TypedMarkdownTargets(new TypedMarkdownSnippets($doc, $refs), $doc);
         }
@@ -207,6 +217,7 @@ final class TypedTextExport
                 NodeType::Footnote, NodeType::Link, NodeType::Image => $this->keyed($node, $scan),
                 NodeType::AbbreviationDef => $scan->abbreviations = true,
                 NodeType::SnippetUse => $scan->snippetUses = true,
+                NodeType::SnippetDefinition => $scan->snippetDefinitions = true,
                 NodeType::BlockExtension, NodeType::InlineExtension, NodeType::LeafExtension => $nodes->extensions = true,
                 default => null,
             };

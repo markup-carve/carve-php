@@ -29,8 +29,6 @@ use MarkupCarve\Carve\Generated\Option\StandardRenderer;
 use MarkupCarve\Carve\Generated\Option\UrlPolicy;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\Tables;
-use MarkupCarve\Carve\Include\IncludeRequest;
-use MarkupCarve\Carve\Include\IncludeResponse;
 use MarkupCarve\Carve\Include\ResolverBridge;
 use MarkupCarve\Carve\Options;
 
@@ -320,31 +318,8 @@ final class CliOptions
         if (!array_key_exists('includes', $this->raw)) {
             return OptionDefault::Unset;
         }
-        $value = $this->map('includes');
-        $resolver = $value['resolver'] ?? null;
-        if (!$resolver instanceof Closure) {
-            return null;
-        }
-        $bridge = new ResolverBridge();
-        $count = static fn (string $key): ?int => is_int($value[$key] ?? null) ? $value[$key] : null;
-        $answer = static function (IncludeRequest $request) use ($bridge, $resolver): IncludeResponse {
-            $fields = [];
-            foreach ((array)$resolver($bridge->requestArray($request)) as $key => $field) {
-                if (is_string($field)) {
-                    $fields[(string)$key] = $field;
-                }
-            }
 
-            return $bridge->response($fields);
-        };
-
-        return new Includes(
-            $answer,
-            is_string($value['file'] ?? null) ? $value['file'] : null,
-            $count('depth'),
-            $count('bytes'),
-            $count('maxDiagnostics'),
-        );
+        return (new ResolverBridge())->typedIncludes($this->map('includes'));
     }
 
     /**

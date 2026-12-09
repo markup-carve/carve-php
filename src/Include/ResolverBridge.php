@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Include;
 use Closure;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Value\IncludeNodeOptions;
+use MarkupCarve\Carve\Generated\Option\Includes;
 
 /**
  * Connects a typed host resolver with the expanders, which pass requests and answers as arrays.
@@ -28,6 +29,39 @@ final class ResolverBridge
         $call = $resolver instanceof IncludeResolver ? $resolver->resolve(...) : $resolver;
 
         return (new ArrayResolver($call, $this))->resolve(...);
+    }
+
+    /**
+     * The typed `includes` option of the expanders' form: an array resolver alone, or with its `file` and limits.
+     *
+     * @param \Closure|array<mixed> $config
+     */
+    public function typedIncludes(Closure|array $config): ?Includes
+    {
+        $config = $config instanceof Closure ? ['resolver' => $config] : $config;
+        $resolver = $config['resolver'] ?? null;
+        if (!$resolver instanceof Closure) {
+            return null;
+        }
+        $count = static fn (string $key): ?int => is_int($config[$key] ?? null) ? $config[$key] : null;
+        $answer = function (IncludeRequest $request) use ($resolver): IncludeResponse {
+            $fields = [];
+            foreach ((array)$resolver($this->requestArray($request)) as $key => $field) {
+                if (is_string($field)) {
+                    $fields[(string)$key] = $field;
+                }
+            }
+
+            return $this->response($fields);
+        };
+
+        return new Includes(
+            $answer,
+            is_string($config['file'] ?? null) ? $config['file'] : null,
+            $count('depth'),
+            $count('bytes'),
+            $count('maxDiagnostics'),
+        );
     }
 
     /**

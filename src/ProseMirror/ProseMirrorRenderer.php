@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\ProseMirror;
 
 use Closure;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\DocumentStage;
 use MarkupCarve\Carve\Ast\Enum\TaskMark;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
@@ -41,9 +42,11 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Export\Typed\TypedResolvedView;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\UrlPolicy as TypedUrlPolicy;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -60,6 +63,11 @@ use MarkupCarve\Carve\Options;
  */
 final class ProseMirrorRenderer
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\Enum\DocumentStage>
+     */
+    private const STAGES = [DocumentStage::ReferenceResolution, DocumentStage::TableAlignment];
+
     private int $id = 0;
 
     private Options $options;
@@ -166,19 +174,30 @@ final class ProseMirrorRenderer
 
     /**
      * The tree resolved as `Carve::render()` resolves its input with the default options (C2-T-005). A typed parse
-     * with the default heading ids and no includes is that already.
+     * with the default heading ids is that already; resolving again without includes leaves the expansion out of its
+     * stages.
      */
     private function resolved(Document $tree): Document
     {
         $origin = TypedSources::origin($tree);
-        if ($origin !== null && $origin->headingIds === HeadingIds::KeepCase && !$origin->includes) {
-            return $tree;
+        if ($origin !== null && $origin->headingIds === HeadingIds::KeepCase) {
+            return $origin->includes ? $tree->withStages(self::STAGES) : $tree;
         }
-        // Until the readonly resolver takes any tree (stage C1a), other trees are resolved on their engine form.
-        $resolve = Closure::bind(static fn (EngineNode $t, Options $o): array => Engine::resolvedTree($t, $o, false), null, Engine::class);
-        [$doc] = $resolve(TypedSources::internal($tree), Options::from([]));
+        try {
+            $resolved = (new TypedResolvedView($tree, Options::from([]), export: false))->document;
 
-        return TypedTree::fromInternal($doc, $origin?->source);
+            return (new ExpansionBudget())->apply($resolved)->withStages(self::STAGES);
+        } catch (UnsupportedNode) {
+            // An expanded include, whose definitions resolve per file (C2-N-053), is resolved on its engine form.
+            $resolve = Closure::bind(
+                static fn (EngineNode $t, Options $o): array => Engine::resolvedTree($t, $o, false),
+                null,
+                Engine::class,
+            );
+            [$doc] = $resolve(TypedSources::internal($tree), Options::from([]));
+
+            return TypedTree::fromInternal($doc, $origin?->source);
+        }
     }
 
     private function denied(?string $url): bool

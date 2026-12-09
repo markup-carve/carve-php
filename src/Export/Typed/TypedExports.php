@@ -40,15 +40,15 @@ final class TypedExports
         $o = Options::from($selected);
         $this->checkLength($origin?->source, $o);
         try {
-            $view = $origin === null ? new TypedResolvedView($tree, $o) : null;
+            $view = $origin === null ? new TypedResolvedView($tree, $o, TypedSources::resolvedHeadingIds($tree)) : null;
             $doc = $view->document ?? $tree;
             $run = new TypedTextExport($o, $target);
-            $output = $run->export($doc, $view?->standIns);
+            $output = $run->export($doc, $view?->standIns, $origin?->headingIds);
             if ($run->abbreviations()) {
                 // A definition's line depends on whether the occurrences after it wrote its expansion, so a document
                 // with one runs twice, the first time only to learn that.
                 $run = new TypedTextExport($o, $target, $run->expanded());
-                $output = $run->export($doc, $view?->standIns);
+                $output = $run->export($doc, $view?->standIns, $origin?->headingIds);
             }
         } catch (UnsupportedNode) {
             return null;

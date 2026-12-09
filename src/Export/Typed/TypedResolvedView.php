@@ -48,23 +48,28 @@ final class TypedResolvedView
      * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
      * @param \MarkupCarve\Carve\Options $o
      * @param \MarkupCarve\Carve\Generated\Option\HeadingIds|null $parsed The value a parse resolved the tree with.
+     * @param bool $export Expand the snippet uses and resolve with the heading ids of the tree's parse, as an export
+     *   does (C2-H-022, C2-H-131); the editor bridge keeps the authored uses and resolves with `$o` as given.
      */
-    public function __construct(Document $doc, Options $o, ?HeadingIds $parsed = null)
+    public function __construct(Document $doc, Options $o, ?HeadingIds $parsed = null, bool $export = true)
     {
         $this->standIns = new TypedStandIns();
         $view = $doc;
-        if ($this->scan($doc)) {
+        if ($this->scan($doc) && $export) {
             $refs = new TypedMarkdownCopyRefs($doc, $o);
             $snippets = new TypedMarkdownSnippets($doc, $refs);
             $refs->targets = new TypedMarkdownTargets($snippets, $doc);
             $view = $snippets->expand($doc);
             $this->standIns = $snippets->standIns();
         }
-        $resolve = clone $o;
-        $ids = (new TypedExportHeadingIds($o->smartTypography ? $o->quotes : null))->of($doc, $parsed);
-        $resolve->parseIds = $ids === null;
-        $resolve->headingIds = $ids ?? $o->headingIds;
-        $this->resolution = (new TypedViewResolver($resolve))->resolve($view);
+        $resolve = $o;
+        if ($export) {
+            $resolve = clone $o;
+            $ids = (new TypedExportHeadingIds($o->smartTypography ? $o->quotes : null))->of($doc, $parsed);
+            $resolve->parseIds = $ids === null;
+            $resolve->headingIds = $ids ?? $o->headingIds;
+        }
+        $this->resolution = (new TypedViewResolver($resolve, expandUses: $export))->resolve($view);
         $this->document = (new ChildListRewriter($this->resolvedList(...)))->document($view);
         if ($this->document !== $view && !$this->standIns->isEmpty()) {
             $this->carry($this->document, $view);

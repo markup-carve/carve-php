@@ -13,7 +13,6 @@ use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Export\MarkdownExporter;
@@ -28,7 +27,7 @@ use MarkupCarve\Carve\Include\FileResolver;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeMigration;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Utf8;
 use MarkupCarve\Carve\Writer\CarveWriteError;
@@ -1614,7 +1613,8 @@ HELP;
      */
     private static function flatten(string $source, array $options, string $display, array $parsed, $out, $err): int
     {
-        $result = Engine::parseWithDiagnostics($source, $options);
+        $parseOptions = (new CliOptions($options, CliOptions::PARSE))->options;
+        $result = Carve::parseWithDiagnostics($source, $parseOptions);
         $unresolved = array_values(array_filter(
             $result->diagnostics,
             static fn (Diagnostic $d): bool => str_starts_with($d->code, 'include-'),
@@ -1625,8 +1625,8 @@ HELP;
 
             return 1;
         }
-        self::expandTree($result->tree, $result->tree->includeSources);
-        $flat = Engine::write($result->tree);
+        $sources = TypedSources::origin($result->tree)->includeSources ?? [];
+        $flat = Carve::write((new IncludeSplice($sources))->document($result->tree));
         if (Carve::render($flat) !== Carve::render($source, (new CliOptions($options, CliOptions::RENDER))->options)) {
             fwrite($err, "carve[flatten-changed]: {$display}: flattened source renders differently\n");
 
@@ -1635,35 +1635,6 @@ HELP;
         self::product($flat, $out);
 
         return 0;
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Node $node
-     * @param array<string, string> $sources The text of each included file, by id.
-     *
-     * @return void
-     */
-    private static function expandTree(Node $node, array $sources): void
-    {
-        $children = [];
-        foreach ($node->children ?? [] as $child) {
-            if ($child->type === 'include') {
-                self::expandTree($child, $sources);
-                foreach ($child->children ?? [] as $k => $expanded) {
-                    // C2-T-047: only the leading block of the included file goes; later metadata blocks stay.
-                    $bom = str_starts_with($sources[$expanded->file ?? ''] ?? '', "\u{FEFF}") ? 3 : 0;
-                    if ($k !== 0 || $expanded->type !== 'frontmatter' || $expanded->start !== $bom) {
-                        $children[] = $expanded;
-                    }
-                }
-            } else {
-                self::expandTree($child, $sources);
-                $children[] = $child;
-            }
-        }
-        if ($node->children !== null) {
-            $node->children = $children;
-        }
     }
 
     /**
