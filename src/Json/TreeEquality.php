@@ -22,6 +22,11 @@ final class TreeEquality
     private const FEED_CHUNK = 65536;
 
     /**
+     * @var int Layouts `$layouts` holds before it is emptied: object keys a document writes itself make new shapes.
+     */
+    private const LAYOUT_LIMIT = 4096;
+
+    /**
      * `layout()` and the field names it was made for, by node type, the conditions `skipped()` reads and the names.
      *
      * @var array<string, array{string, array<string|int, string>, array<int, string|int>}>
@@ -349,6 +354,9 @@ final class TreeEquality
         $kept = self::$layouts[$shape] ?? null;
         // A key may hold the separator, so the kept layout is used only for the same keys.
         if ($kept === null || $kept[2] !== $keys) {
+            if (count(self::$layouts) >= self::LAYOUT_LIMIT) {
+                self::$layouts = [];
+            }
             $kept = self::$layouts[$shape] = [...self::layout($value, $type, $spanMarks), $keys];
         }
 

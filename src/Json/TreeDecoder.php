@@ -78,6 +78,7 @@ final class TreeDecoder
         if (!$value instanceof stdClass || !isset($value->type)) {
             return null;
         }
+
         return (new self())->node($value);
     }
 
