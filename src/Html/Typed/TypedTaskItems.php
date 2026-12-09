@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\CellParagraph;
 use MarkupCarve\Carve\Ast\Generated\CitationDefinition;
@@ -18,6 +19,7 @@ use MarkupCarve\Carve\Ast\Generated\Line;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\AttrWriter;
@@ -49,6 +51,10 @@ final class TypedTaskItems
         foreach ($item->children as $child) {
             if ($child instanceof Paragraph || $child instanceof Heading) {
                 $label[] = $this->inline->plain->of($child->children);
+                $otherContent = true;
+            } elseif ($child instanceof SnippetUse) {
+                // C2-H-214: the engine names the item from the paragraph of the copy.
+                $label[] = $this->text($child);
                 $otherContent = true;
             } elseif (
                 $this->r->visible($child) && !$child instanceof CitationDefinition
@@ -100,6 +106,14 @@ final class TypedTaskItems
                     $parts[] = $text;
                 }
             }
+            if ($node instanceof SnippetUse && $node->mode === SnippetMode::Block) {
+                $text = Support::trim($this->text($node));
+                if ($text !== '') {
+                    $parts[] = $text;
+                }
+
+                continue;
+            }
             $inlines = match (true) {
                 $node instanceof Paragraph, $node instanceof Heading, $node instanceof DefinitionTerm,
                 $node instanceof CellParagraph, $node instanceof Line => $node->children,
@@ -117,5 +131,13 @@ final class TypedTaskItems
         }
 
         return implode(' ', $parts);
+    }
+
+    /**
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function text(SnippetUse $use): string
+    {
+        return ($this->inline->snippets ?? throw new UnsupportedNode())->text($use);
     }
 }

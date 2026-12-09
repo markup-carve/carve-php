@@ -41,6 +41,30 @@ final class ReadonlyRenderReachTest extends TestCase
                 null,
                 "<section id=\"Upgrade\">\n  <h1>Upgrade <span class=\"ext-index\">2.4.0</span></h1>\n</section>",
             ],
+            // C2-H-214: a block use in a container is laid out as the paragraph of its copy.
+            'block use alone in a quote' => [
+                "{\$v}: X\n\n> {{ \$v }}\n",
+                null,
+                '<blockquote><p>X</p></blockquote>',
+            ],
+            'block use in a tight task item' => [
+                "{\$v}{.c}: X *y*\n\n- [ ] {{ \$v }}\n- b\n",
+                null,
+                "<ul class=\"task-list\">\n  <li class=\"task\" style=\"list-style: none\"><input type=\"checkbox\" disabled"
+                    . " aria-label=\"X y\"> <p class=\"c\">X <strong>y</strong></p></li>\n  <li>b</li>\n</ul>",
+            ],
+            'block use last in a note' => [
+                "{\$v}: X\n\n[^m]\n\n[^m]: {{ \$v }}\n",
+                null,
+                "<p><a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a></p>\n<section role=\"doc-endnotes\""
+                    . " aria-label=\"Footnotes\">\n  <hr>\n  <ol>\n    <li id=\"fn1\">\n      <p>X<a href=\"#fnref1\" role=\"doc-backlink\""
+                    . " aria-label=\"Back to reference\">\u{21a9}</a></p>\n    </li>\n  </ol>\n</section>",
+            ],
+            'block use in a quote under a profile' => [
+                "{\$v}: X\n\n> {.k}\n> {{ \$v }}\n",
+                new Options(profile: RenderProfile::Minimal),
+                '<p>&gt; {.k} X</p>',
+            ],
         ];
     }
 

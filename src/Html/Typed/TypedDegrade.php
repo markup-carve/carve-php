@@ -34,6 +34,7 @@ use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\RawBlock;
 use MarkupCarve\Carve\Ast\Generated\RawInline;
 use MarkupCarve\Carve\Ast\Generated\SmallCaps;
+use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Generated\Span;
 use MarkupCarve\Carve\Ast\Generated\Strike;
 use MarkupCarve\Carve\Ast\Generated\Strong;
@@ -328,8 +329,22 @@ final class TypedDegrade
             $node instanceof FigureGroup, $node instanceof Caption, $node instanceof TableCell,
             $node instanceof DefinitionList => $this->joined($node->children),
             $node instanceof IncludeNode => (new TypedIncludeText())->text($node),
+            $node instanceof SnippetUse => $this->copyText($node),
             default => throw new UnsupportedNode(),
         };
+    }
+
+    /**
+     * C2-H-214: a block use degrades as the paragraph its copy is.
+     *
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function copyText(SnippetUse $use): string
+    {
+        $paragraph = ($this->inline->snippets ?? throw new UnsupportedNode())->paragraph($use);
+
+        return $this->inline->snippets->inCopy($paragraph, fn (): string => $this->inlineText($paragraph->children))
+            ?? $this->inlineText($paragraph->children);
     }
 
     /**

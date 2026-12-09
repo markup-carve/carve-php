@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use Closure;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
@@ -76,11 +77,25 @@ final class TypedSnippets
     private array $registry = [];
 
     /**
-     * The block uses among the document's own blocks, by object id.
+     * The block uses among the blocks of the containers of prose, by object id.
      *
      * @var array<int, true>
      */
-    private array $topUses = [];
+    private array $blockUses = [];
+
+    /**
+     * The paragraph each block use writes, by the use's object id: its copy, or its spelling.
+     *
+     * @var array<int, \MarkupCarve\Carve\Ast\Generated\Paragraph>
+     */
+    private array $paragraphs = [];
+
+    /**
+     * The definition of each copy paragraph, by the paragraph's object id.
+     *
+     * @var array<int, \MarkupCarve\Carve\Ast\Generated\SnippetDefinition>
+     */
+    private array $copyOf = [];
 
     /**
      * The inline uses in a paragraph of prose, by object id: no generated id, number or label is derived from them.
@@ -167,11 +182,6 @@ final class TypedSnippets
             throw new UnsupportedNode();
         }
         $this->registered = true;
-        foreach ($this->doc->children as $child) {
-            if ($child instanceof SnippetUse) {
-                $this->topUses[spl_object_id($child)] = true;
-            }
-        }
         $this->register($this->doc->children);
         $this->readProse();
     }
@@ -206,7 +216,7 @@ final class TypedSnippets
             $this->proseRead = false;
             $this->retitled = false;
             $this->registry = [];
-            $this->topUses = [];
+            $this->blockUses = [];
             $this->proseUses = [];
             $this->retitledHeadings = [];
 
@@ -338,6 +348,7 @@ final class TypedSnippets
                     static fn (object $child): bool => $child instanceof DefinitionDescription,
                 )),
                 $block instanceof Heading => $this->heading($block),
+                $block instanceof SnippetUse => $this->blockUses[spl_object_id($block)] = true,
                 default => null,
             };
         }
@@ -518,29 +529,76 @@ final class TypedSnippets
     }
 
     /**
-     * The paragraph of a block use among the document's own blocks: the copy with the definition's attributes, or the
-     * use's spelling, at the use's line.
+     * C2-H-214: the paragraph a block use in a container of prose writes, which the container lays out as the engine
+     * lays out the copy its expansion pass put in the use's place: the copy with the definition's attributes, or the
+     * use's spelling, at the use's line. Each use is charged once.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    public function block(SnippetUse $use, int $depth): ?string
+    public function paragraph(SnippetUse $use): Paragraph
     {
         $this->registered();
-        if (!isset($this->topUses[spl_object_id($use)])) {
+        $this->readProse();
+        if (!isset($this->blockUses[spl_object_id($use)])) {
             throw new UnsupportedNode();
+        }
+        if (isset($this->paragraphs[spl_object_id($use)])) {
+            return $this->paragraphs[spl_object_id($use)];
         }
         $def = $this->admitted($use);
         if ($def === null) {
-            return $this->r->paragraph(new Paragraph([new Text(Syntax::spelling($use->name))], pos: $use->pos), $depth, false);
+            return $this->paragraphs[spl_object_id($use)] = new Paragraph([new Text(Syntax::spelling($use->name))], pos: $use->pos);
+        }
+        $paragraph = new Paragraph($def->children, attrs: $this->attributes($def), pos: $use->pos);
+        $this->inline->log->standIn($paragraph, $use);
+        $this->copyOf[spl_object_id($paragraph)] = $def;
+
+        return $this->paragraphs[spl_object_id($use)] = $paragraph;
+    }
+
+    /**
+     * Blocks with each block use replaced by the paragraph it writes, which its container lays out as the engine lays out
+     * the copy its expansion pass put in the use's place (C2-H-214).
+     *
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $nodes
+     *
+     * @return array<\MarkupCarve\Carve\Ast\BlockContent>
+     */
+    public function paragraphs(array $nodes): array
+    {
+        foreach ($nodes as $at => $node) {
+            if ($node instanceof SnippetUse) {
+                $nodes[$at] = $this->paragraph($node);
+            }
+        }
+
+        return $nodes;
+    }
+
+    /**
+     * The content of a copy paragraph, written inside its definition (C2-N-093), or null for any other paragraph.
+     */
+    public function copyContent(Paragraph $paragraph): ?string
+    {
+        return $this->inCopy($paragraph, fn (): string => $this->inline->inlines($paragraph->children));
+    }
+
+    /**
+     * What `$read` writes for a copy paragraph, read inside its definition, or null for any other paragraph.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Paragraph $paragraph
+     * @param \Closure(): string $read
+     */
+    public function inCopy(Paragraph $paragraph, Closure $read): ?string
+    {
+        $def = $this->copyOf[spl_object_id($paragraph)] ?? null;
+        if ($def === null) {
+            return null;
         }
         $this->enter($def);
+        $this->inline->copies++;
         try {
-            $this->inline->copies++;
-
-            $paragraph = new Paragraph($def->children, attrs: $this->attributes($def), pos: $use->pos);
-            $this->inline->log->standIn($paragraph, $use);
-
-            return $this->r->paragraph($paragraph, $depth, false);
+            return $read();
         } finally {
             $this->inline->copies--;
             unset($this->stack[spl_object_id($def)]);

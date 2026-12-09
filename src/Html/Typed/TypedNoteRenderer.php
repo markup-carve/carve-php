@@ -134,7 +134,7 @@ final class TypedNoteRenderer
      */
     private function noteBlocks(array $children, int $depth, string $back): array
     {
-        $visible = array_values(array_filter($children, $this->r->visible(...)));
+        $visible = array_values(array_filter($this->inline->snippets?->paragraphs($children) ?? $children, $this->r->visible(...)));
         $last = $this->host($visible);
         $hosted = $last instanceof Paragraph && $this->r->writesParagraph($last);
         // A block the profile degrades is written as paragraphs, so the last of them takes the backlinks.
@@ -216,6 +216,8 @@ final class TypedNoteRenderer
 
         $attrs = $this->r->attrs($node->attrs, $node->lang, $node->dir, style: ['align' => true], line: $this->r->line($node->pos));
 
-        return $this->r->pad($depth) . '<p' . $attrs . '>' . $this->inline->inlines($node->children) . $back . '</p>';
+        $content = $this->inline->snippets?->copyContent($node) ?? $this->inline->inlines($node->children);
+
+        return $this->r->pad($depth) . '<p' . $attrs . '>' . $content . $back . '</p>';
     }
 }

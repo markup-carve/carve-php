@@ -225,7 +225,8 @@ final class TypedContainers
     private function description(DefinitionDescription $node, int $depth): string
     {
         $open = '<dd' . $this->r->attrs($node->attrs, $node->lang, $node->dir, line: $this->r->line($node->pos)) . '>';
-        $visible = array_values(array_filter($node->children, $this->r->visible(...)));
+        $children = $this->inline->snippets?->paragraphs($node->children) ?? $node->children;
+        $visible = array_values(array_filter($children, $this->r->visible(...)));
         if ($visible === []) {
             return $this->r->pad($depth) . $open . '</dd>';
         }

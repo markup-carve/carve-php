@@ -478,7 +478,7 @@ final class TypedHtmlRenderer
     {
         $snippets = $this->inline->snippets ?? throw new UnsupportedNode();
 
-        return $node instanceof SnippetUse ? $snippets->block($node, $depth) : $snippets->definition();
+        return $node instanceof SnippetUse ? $this->paragraph($snippets->paragraph($node), $depth, false) : $snippets->definition();
     }
 
     /**
@@ -511,7 +511,8 @@ final class TypedHtmlRenderer
         if ($image !== null) {
             return $this->pad($depth) . $this->figures->imageParagraph($image, $node);
         }
-        $content = $this->inline->inlines($node->children);
+        $content = ($this->inline->snippetNodes ? $this->inline->snippets?->copyContent($node) : null)
+            ?? $this->inline->inlines($node->children);
         if ($content === '' && $this->inline->profile !== null) {
             // C2-H-019: a paragraph a profile has emptied writes nothing, which the engine decides beside its siblings.
             return $node === $this->documentParagraph ? null : throw new UnsupportedNode();
@@ -833,7 +834,8 @@ final class TypedHtmlRenderer
     }
 
     /**
-     * Blocks with each expanded include replaced by its blocks, at any depth (HtmlRenderer::documentBlocks()).
+     * Blocks with each expanded include replaced by its blocks, at any depth (HtmlRenderer::documentBlocks()), and each
+     * block snippet use by its paragraph.
      *
      * @param array<\MarkupCarve\Carve\Ast\BlockContent> $nodes
      *
@@ -841,16 +843,15 @@ final class TypedHtmlRenderer
      */
     public function expanded(array $nodes): array
     {
-        if (!$this->includesExpanded) {
-            return $nodes;
-        }
         foreach ($nodes as $node) {
             if ($this->flattens($node)) {
-                return $this->includes->flatten($nodes);
+                $nodes = $this->includes->flatten($nodes);
+
+                break;
             }
         }
 
-        return $nodes;
+        return $this->inline->snippetNodes ? $this->inline->snippets?->paragraphs($nodes) ?? $nodes : $nodes;
     }
 
     /**
