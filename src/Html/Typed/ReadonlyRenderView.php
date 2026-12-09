@@ -4,23 +4,19 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
-use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
 use MarkupCarve\Carve\Ast\Generated\CitationGroup;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\Image;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
-use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
-use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Block\TypedParse;
@@ -41,7 +37,6 @@ use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
-use WeakMap;
 
 /**
  * C2-T-054: the render view of a `parse()` result or of Carve source, read from readonly nodes. The view is the
@@ -148,56 +143,6 @@ final class ReadonlyRenderView
     }
 
     /**
-     * Whether the claim pass left one node both where the render's walk reaches it and where it does not (C2-X-032):
-     * the engine holds the two as copies its resolve tells apart, the typed parse as one.
-     */
-    private function splitShared(Document $doc, Options $opts): bool
-    {
-        $walker = new NodeWalker($doc);
-        $view = new TypedExtensionView($opts->rendered);
-        /** @var \WeakMap<\MarkupCarve\Carve\Ast\Node, bool> $walked */
-        $walked = new WeakMap();
-        $pending = [[$doc, true]];
-        while ($pending !== []) {
-            [$node, $in] = array_pop($pending);
-            if (isset($walked[$node])) {
-                if ($walked[$node] !== $in && $this->holdsResults($node)) {
-                    return true;
-                }
-
-                continue;
-            }
-            $walked[$node] = $in;
-            $reached = new WeakMap();
-            foreach ($in ? $this->walkedKids($node, $walker, $view) : [] as $kid) {
-                $reached[$kid] = true;
-            }
-            foreach ($walker->children($node) as $kid) {
-                $pending[] = [$kid, isset($reached[$kid])];
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Whether the resolve writes a result into a node of `$node` (TypedResultWriter).
-     */
-    private function holdsResults(Node $node): bool
-    {
-        foreach ((new NodeWalker($node))->walk() as $kid) {
-            if (
-                $kid instanceof Heading || $this->numbered($kid) || $kid instanceof Xref || $kid instanceof Abbreviation
-                || ($kid instanceof Link || $kid instanceof Image) && $kid->key !== null
-            ) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
      * The kids `HeadingShift::apply()` and the resolve walk: an extension node with a fallback through the one view the
      * render visits (C2-X-032), nothing of a snippet definition (C2-N-090).
      *
@@ -253,7 +198,7 @@ final class ReadonlyRenderView
             $opts,
             claimQuotes: $opts->smartTypography ? $opts->quotes : null,
             claimPositions: true,
-            slotCopies: SlotCopies::Resolved,
+            slotCopies: SlotCopies::View,
             transformsRun: true,
         );
         if (!$parse->takes($source) && !$parse->takesClaimed($source)) {
@@ -267,10 +212,6 @@ final class ReadonlyRenderView
 
         if ($this->takes($opts)) {
             return $this->json($tree, $opts, $source, TypedSources::origin($tree)->snippets ?? true) ?? $this->unparsed($tree, $opts);
-        }
-
-        if ($this->splitShared($tree, $opts)) {
-            return null;
         }
 
         return $this->json($tree, $opts, $source, TypedSources::origin($tree)->snippets ?? true) ?? $this->unparsed($tree, $opts);

@@ -26,4 +26,9 @@ enum SlotCopies
      * The copies keep the parse's state, as the engine's `parse()` leaves them; a caption is refused.
      */
     case Unresolved;
+
+    /**
+     * The copies keep the parse's state, as the engine's render view holds them; a claimed node may hold a caption.
+     */
+    case View;
 }

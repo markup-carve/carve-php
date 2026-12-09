@@ -144,19 +144,18 @@ final class UnparsedRenderViewTest extends TestCase
     }
 
     /**
-     * A claimed tab holds its heading both in the fallback the render walks and in a slot it does not: the engine's
-     * view holds two copies and resolves one, the typed claim pass one node, so the view is the engine's.
+     * C2-X-032: a claimed tab holds its heading both in the fallback the render walks and in a slot it does not; the
+     * view resolves the fallback and leaves the slot copy as the parse wrote it.
      */
-    public function testANodeTheClaimsShareAcrossTheWalkTakesTheEnginePath(): void
+    public function testANodeTheClaimsShareAcrossTheWalkKeepsItsSlotCopyUnresolved(): void
     {
         $source = ":::: tabs\n::: tab \"One\"\n# In a tab\n:::\n::::\n";
         [$options, $host] = Opts::render(['extensions' => ['carve.tabs']]);
+        $engine = TreeEncoder::renderViewJson(Engine::renderView($source, $options ?? [], $host), $source);
 
-        self::assertNull((new ReadonlyRenderView())->ofSource($source, $options, $host));
-        self::assertSame(
-            TreeEncoder::renderViewJson(Engine::renderView($source, $options ?? [], $host), $source),
-            Carve::renderView($source, $options, $host)->json(),
-        );
+        self::assertSame($engine, (new ReadonlyRenderView())->ofSource($source, $options, $host));
+        self::assertSame($engine, Carve::renderView($source, $options, $host)->json());
+        self::assertSame(1, substr_count($engine, '"generatedId":"In-a-tab"'));
     }
 
     /**

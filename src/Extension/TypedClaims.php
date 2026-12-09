@@ -257,7 +257,7 @@ final class TypedClaims
         $refused = $this->slotCopies === SlotCopies::Refused;
         // A captioned fence keeps its own line below the attribute lines only on the engine parse, which a tree's
         // render under `sourceLines` writes; the readonly render records it itself.
-        $captions = $this->slotCopies === SlotCopies::Resolved;
+        $captions = $this->slotCopies === SlotCopies::Resolved || $this->slotCopies === SlotCopies::View;
         foreach ((new NodeWalker($extension))->walk() as $inside) {
             // C2-X-022: the engine pass lowers a core inline extension in a fallback to its span.
             if ($inside instanceof InlineExtension && !str_contains($inside->name, '.') || !$captions && $inside instanceof Caption) {
@@ -265,7 +265,7 @@ final class TypedClaims
             }
         }
         if (!$refused) {
-            return $this->slotCopies === SlotCopies::Unresolved ? (new UnresolvedSlots($claimed))->of($extension) : $extension;
+            return $this->slotCopies === SlotCopies::Resolved ? $extension : (new UnresolvedSlots($claimed))->of($extension);
         }
         foreach ($extension->slots->items ?? [] as $slot) {
             foreach ($slot as $item) {
