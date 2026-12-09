@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
-use LogicException;
-
 /**
  * C2-I-089: the candidate passes that settle which inline footnotes close once the caret pairs inside a closing one
  * read as ordinary brackets, and which notes are text.
@@ -54,13 +52,6 @@ final class NotePasses
      */
     public array $lastTextNotes = [];
 
-    private ?Scanner $lastScanner = null;
-
-    /**
-     * @var array<int, array<mixed>>
-     */
-    private array $lastTokens = [];
-
     /**
      * @param \MarkupCarve\Carve\Inline\Content $content
      * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
@@ -83,10 +74,10 @@ final class NotePasses
         for ($pass = 0; $pass < self::MAX_PASSES; $pass++) {
             $this->lastCandidates = $this->candidates;
             $this->lastTextNotes = $this->textNotes;
-            $this->lastScanner = (new Scanner($this->content, $this->ctx, $this->depth, $this->mode))
+            $probe = (new Scanner($this->content, $this->ctx, $this->depth, $this->mode))
                 ->withCandidates($this->candidates, $this->textNotes);
-            $this->lastTokens = $this->lastScanner->scan();
-            if (!$this->narrow($this->lastScanner->noteStates, $this->lastScanner->swallowedOpen)) {
+            $probe->scan();
+            if (!$this->narrow($probe->noteStates, $probe->swallowedOpen)) {
                 $this->settled = true;
 
                 break;
@@ -94,22 +85,6 @@ final class NotePasses
         }
 
         return $this;
-    }
-
-    /**
-     * The scanner and tokens of the last pass.
-     *
-     * @throws \LogicException
-     *
-     * @return array{\MarkupCarve\Carve\Inline\Scanner, array<int, array<mixed>>}
-     */
-    public function last(): array
-    {
-        if ($this->lastScanner === null) {
-            throw new LogicException('The passes have not run.');
-        }
-
-        return [$this->lastScanner, $this->lastTokens];
     }
 
     /**

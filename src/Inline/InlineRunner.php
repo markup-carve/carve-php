@@ -377,7 +377,9 @@ final class InlineRunner
                 $tokens = $scanner->scan();
             } else {
                 // The passes did not settle within their bound: the last one's reading stands.
-                [$scanner, $tokens] = $passes->last();
+                $scanner = (new Scanner($content, $ctx, $depth, $mode))
+                    ->withCandidates($passes->lastCandidates, $passes->lastTextNotes);
+                $tokens = $scanner->scan();
             }
         }
         if (!$scanner->percentInImage || !$scanner->percentOutsideFormed()) {
