@@ -725,7 +725,7 @@ final class Carve
         $opts = $options === null
             ? self::$defaultParseOptions ??= (new OptionsConverter(TypedOptions::defaults()))->toInternalFor(['parse', 'resolve'])
             : (new OptionsConverter($options))->toInternalFor(['parse', 'resolve']);
-        $parse = new TypedParse($opts, slotCopies: SlotCopies::Unresolved);
+        $parse = new TypedParse($opts, claimPositions: true, slotCopies: SlotCopies::Unresolved);
         $replay = null;
         if ($parse->takes($source) || $parse->takesClaimed($source)) {
             try {
