@@ -38,7 +38,7 @@ final class DjotBlankCodeLines
         }
         // The body line is the source line after its container prefix.
         $column = strlen($opener) - strlen($lines[$start]) + $indent;
-        if ($column < 0 || !str_ends_with($opener, $lines[$start])) {
+        if ($column < 0 || !str_ends_with(strtr($opener, "\t", ' '), strtr($lines[$start], "\t", ' '))) {
             return;
         }
         $content = explode("\n", $code->getContent());
