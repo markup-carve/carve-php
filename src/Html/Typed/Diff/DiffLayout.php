@@ -84,18 +84,31 @@ final readonly class DiffLayout
         if ($level === 0) {
             return $html;
         }
+        // One line opens inside no element: it moves when it starts with a tag.
+        if (!str_contains($html, "\n")) {
+            return str_starts_with(ltrim($html), '<') ? $this->move($html, $level) : $html;
+        }
         $open = [];
         $lines = explode("\n", $html);
         foreach ($lines as $i => $line) {
+            // A line without a tag opens nothing and is never a block line.
+            if (!str_contains($line, '<')) {
+                continue;
+            }
             $block = $this->isBlockLine($line, $open === [] ? null : $open[count($open) - 1]);
             $this->track($line, $open);
             if ($block) {
-                $lines[$i] = $level > 0 ? str_repeat('  ', $level) . $line
-                    : substr($line, min(-2 * $level, strlen($line) - strlen(ltrim($line))));
+                $lines[$i] = $this->move($line, $level);
             }
         }
 
         return implode("\n", $lines);
+    }
+
+    private function move(string $line, int $level): string
+    {
+        return $level > 0 ? str_repeat('  ', $level) . $line
+            : substr($line, min(-2 * $level, strlen($line) - strlen(ltrim($line))));
     }
 
     /**

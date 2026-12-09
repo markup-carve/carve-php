@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\CarveRenderError;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Html\Typed\TypedDegrade;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
@@ -43,6 +44,9 @@ final class DiffProfileBlocks
      */
     public function of(Document $doc, bool $strict): Document
     {
+        if ($this->renderer->o->profile === RenderProfile::Full) {
+            return $doc;
+        }
         $out = $this->renderer->renderLogged($doc, false) ?? throw new UnsupportedNode();
         if ($strict && $this->renderer->o->strictLosses && $out->losses !== []) {
             throw new CarveRenderError();
