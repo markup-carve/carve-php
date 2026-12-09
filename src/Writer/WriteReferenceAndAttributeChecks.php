@@ -11,7 +11,6 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -254,18 +253,14 @@ trait WriteReferenceAndAttributeChecks
      */
     private function writtenReferences(string $source, array $verbatim, array $options): array
     {
-        $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
         $found = [];
-        $entries = Engine::parseWithLayout($source, $parseOptions)->layout['nodes'] ?? null;
-        foreach (is_array($entries) ? $entries : [] as $entry) {
-            if (!is_array($entry)) {
-                continue;
-            }
-            $path = $entry['path'] ?? null;
-            $spelled = $entry['rawRef'] ?? null;
-            $start = $entry['startByte'] ?? null;
-            $end = $entry['endByte'] ?? null;
-            if (!is_string($path) || !isset($verbatim[$path]) || !is_string($spelled) || !is_int($start) || !is_int($end)) {
+        $extensions = isset($options['extensions']) && is_array($options['extensions']) ? $options['extensions'] : [];
+        foreach ((new ReadbackParse($extensions))->layout($source)->nodes as $entry) {
+            $path = $entry->path;
+            $spelled = $entry->rawRef;
+            $start = $entry->startByte;
+            $end = $entry->endByte;
+            if (!isset($verbatim[$path]) || $spelled === null || $start === null || $end === null) {
                 continue;
             }
             $textStart = $start + ($verbatim[$path][1] ? 1 : 0);

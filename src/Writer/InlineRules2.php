@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Inline\Chars;
-use MarkupCarve\Carve\Node;
 
 /**
  * @internal
@@ -311,8 +310,8 @@ trait InlineRules2
         [$offsets, $firsts, $lasts] = $parts;
         $base = $offsets[$glued];
         // A letter and a space first, so a long backtick run opens no fence and the spans stand mid-line.
-        $read = Engine::parse('x ' . substr($out, $base) . "\n")->children ?? [];
-        if (count($read) !== 1 || $read[0]->type !== 'paragraph') {
+        $read = (new ReadbackParse())->tree('x ' . substr($out, $base) . "\n", true)->children;
+        if (count($read) !== 1 || !$read[0] instanceof Paragraph) {
             // Later content opens another block, so the run is predicted from the spans alone.
             foreach ($firsts as $first) {
                 $this->loseGluedRun($nodes, $first, $path, Kinds::of($nodes[$first]));
@@ -320,7 +319,7 @@ trait InlineRules2
 
             return;
         }
-        $children = $read[0]->children ?? [];
+        $children = $this->spansOf($read[0]);
         $c = 0;
         $lead = null;
         $count = count($offsets);
@@ -328,7 +327,7 @@ trait InlineRules2
             $start = $offsets[$k];
             $first = $firsts[$k];
             $last = $lasts[$k];
-            while (isset($children[$c]) && $base + $children[$c]->end - 2 <= $start) {
+            while (isset($children[$c]) && $base + $children[$c][2] - 2 <= $start) {
                 $c++;
                 $lead = null;
             }
@@ -350,6 +349,24 @@ trait InlineRules2
                 $this->w->lose($path . '/' . $member, Kinds::name($nodes[$member]), null);
             }
         }
+    }
+
+    /**
+     * The type, start and end of each inline of a read-back paragraph.
+     *
+     * @return list<array{string, int, int}>
+     */
+    private function spansOf(Paragraph $paragraph): array
+    {
+        $spans = [];
+        foreach ($paragraph->children as $child) {
+            if ($child instanceof AstNode) {
+                $pos = $this->read->pos($child);
+                $spans[] = [$child->type()->value, $pos->startOffset ?? -1, $pos->endOffset ?? -1];
+            }
+        }
+
+        return $spans;
     }
 
     /**
@@ -403,20 +420,21 @@ trait InlineRules2
      * else the field it loses, or null for the node. `$lead` is the type of the part the child starts with.
      *
      * @param \MarkupCarve\Carve\Ast\NodeType|null $type
-     * @param \MarkupCarve\Carve\Node $child
+     * @param array{string, int, int} $child The type, start and end of a read-back inline.
      * @param int $start
      * @param int $end
      * @param \MarkupCarve\Carve\Ast\NodeType|null $lead
      *
      * @return string|false|null
      */
-    private static function taken(?NodeType $type, Node $child, int $start, int $end, ?NodeType &$lead): string|false|null
+    private static function taken(?NodeType $type, array $child, int $start, int $end, ?NodeType &$lead): string|false|null
     {
-        $read = $child->start <= $start && isset(self::VERBATIM[$child->type]) ? $child->type : null;
+        [$childType, $childStart, $childEnd] = $child;
+        $read = $childStart <= $start && isset(self::VERBATIM[$childType]) ? $childType : null;
         $name = $type->value ?? '';
-        if ($read !== null && $child->start === $start) {
+        if ($read !== null && $childStart === $start) {
             $lead = $type;
-            if ($child->end === $end && $read === $name) {
+            if ($childEnd === $end && $read === $name) {
                 return false;
             }
 
@@ -424,7 +442,7 @@ trait InlineRules2
         }
         if ($read !== null) {
             // A code run that ends in a raw span reads as that raw span.
-            if ($read === 'raw_inline' && $type === NodeType::RawInline && $child->end === $end && $lead === NodeType::Code) {
+            if ($read === 'raw_inline' && $type === NodeType::RawInline && $childEnd === $end && $lead === NodeType::Code) {
                 return false;
             }
 

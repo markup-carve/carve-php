@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use BackedEnum;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Ast\Value\Position;
 
 /**
  * The writer's one read layer over a node: the decoded array the writer walks today, or the readonly node it walks
@@ -102,6 +103,16 @@ final class NodeRead
 
         /** @var array<int, array<DecodedValue>|\MarkupCarve\Carve\Ast\Node> */
         return is_array($children) ? $children : [];
+    }
+
+    /**
+     * The source position of a readonly node, null where it carries none.
+     */
+    public function pos(Node $node): ?Position
+    {
+        $pos = $node->pos ?? null;
+
+        return $pos instanceof Position ? $pos : null;
     }
 
     /**

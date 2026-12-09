@@ -388,13 +388,10 @@ trait BlocksRules3
 
             return $isParagraph;
         }
-        $parsed = Engine::parse($line . "\n");
-        $tree = TreeEncoder::decoded($parsed, kinds: true);
-        unset($parsed);
         $read = new NodeRead();
-        $node = $read->childList($tree)[0] ?? null;
+        $node = $read->childList((new ReadbackParse())->tree($line . "\n"))[0] ?? null;
         foreach ($containers as $type) {
-            if (!is_array($node) || $read->kind($node)?->value !== $type) {
+            if (!$node instanceof AstNode || $node->type()->value !== $type) {
                 return false;
             }
             $node = $read->childList($node)[0] ?? null;
