@@ -26,13 +26,15 @@ final class SourceLocations
 
     /**
      * A source run that does not pop a head or colgroup: whitespace, a character reference to whitespace, or a tag,
-     * comment, bogus comment or doctype token.
+     * comment, bogus comment or doctype token. A comment or tag that the end of the input cuts off counts too: the
+     * tokenizer keeps such a comment and drops such a tag.
      *
      * @var string
      */
     private const INSIDE_POPPABLE = '[ \t\n\f\r]+'
         . '|&(?:#0*(?:9|1[02]|32)(?![0-9]);?|#[xX]0*(?:9|[aAcC]|20)(?![0-9a-fA-F]);?|(?-i:Tab;|NewLine;))|'
-        . self::MARKUP_TOKEN . '|<[!?][^>]*>|<\/>';
+        . self::MARKUP_TOKEN . '|<!--(?:-?>|.*?(?:--!?>|\z))|<[!?][^>]*(?:>|\z)|<\/>'
+        . '|<\/?[A-Za-z](?:[^>"\']|"[^"]*(?:"|\z)|\'[^\']*(?:\'|\z))*\z';
 
     /**
      * Start tags the HTML parser handles without popping a head or colgroup.
@@ -137,7 +139,7 @@ final class SourceLocations
 
     private static function tagPops(string $element, string $token): bool
     {
-        if (preg_match('~^<(/?)([A-Za-z][A-Za-z0-9:-]*)~', $token, $name) !== 1) {
+        if (!str_ends_with($token, '>') || preg_match('~^<(/?)([A-Za-z][A-Za-z0-9:-]*)~', $token, $name) !== 1) {
             return false;
         }
         $tag = strtolower($name[2]);
