@@ -568,7 +568,7 @@ final class Carve
         ?TypedOptions $options = null,
         ?TablePreservationOptions $run = null,
     ): TablePreservationReport {
-        return (new TreeChanges())->tablePreservation($target, $options, $run)->assess(TypedSources::internal($tree));
+        return (new TreeChanges())->tablePreservation($target, $options, $run)->assess($tree);
     }
 
     /**
@@ -581,10 +581,7 @@ final class Carve
         ?TypedOptions $options = null,
         ?TablePreservationOptions $run = null,
     ): TablePreservationOutput {
-        return Engine::renderWithTablePreservation(
-            TypedSources::input($sourceOrTree),
-            (new TreeChanges())->tablePreservation($target, $options, $run),
-        );
+        return (new TreeChanges())->tablePreservation($target, $options, $run)->render($sourceOrTree);
     }
 
     /**

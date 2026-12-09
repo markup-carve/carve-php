@@ -5,15 +5,23 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Preservation;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\ExportOptionNames;
-use MarkupCarve\Carve\Export\Exports;
+use MarkupCarve\Carve\Export\MarkdownExporter;
+use MarkupCarve\Carve\Export\PlainTextExporter;
+use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Json\TreeReader;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
+use MarkupCarve\Carve\Html\Typed\RegisteredTransforms;
+use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 
 /**
  * C2-T-074, C2-T-075: the table preservation report, alone or with the render of the same tree.
@@ -46,12 +54,18 @@ final class TablePreservation
 
     /**
      * @param \MarkupCarve\Carve\Preservation\TableTarget|string $target
-     * @param array<string, DecodedValue> $options
+     * @param array<string, DecodedValue> $options The array form of `$typed` and `$run`.
+     * @param \MarkupCarve\Carve\Generated\Options|null $typed The options of the target renderer.
+     * @param \MarkupCarve\Carve\Preservation\TablePreservationOptions|null $run
      *
      * @throws \MarkupCarve\Carve\CarveOptionError Before the tree is read.
      */
-    public function __construct(TableTarget|string $target, array $options)
-    {
+    public function __construct(
+        TableTarget|string $target,
+        array $options,
+        private readonly ?TypedOptions $typed = null,
+        private readonly ?TablePreservationOptions $run = null,
+    ) {
         $resolved = $target instanceof TableTarget ? $target : TableTarget::tryFrom($target);
         if ($resolved === null) {
             throw new CarveOptionError('target', 'unsupported table target');
@@ -73,14 +87,15 @@ final class TablePreservation
     }
 
     /**
-     * @param \MarkupCarve\Carve\Node $tree
-     *
      * @throws \MarkupCarve\Carve\Preservation\CarvePreservationError
      */
-    public function assess(Node $tree): TablePreservationReport
+    public function assess(Document $tree): TablePreservationReport
     {
-        $extensions = isset($this->renderOptions['extensions']) ? ['extensions' => $this->renderOptions['extensions']] : [];
-        TreeReader::checkTreeOf($tree, Engine::readerOptions($extensions));
+        // A tree of `parse()` is valid as parsed; any other tree is checked (C2-A-188).
+        if (TypedSources::origin($tree) === null) {
+            $extensions = isset($this->renderOptions['extensions']) ? ['extensions' => $this->renderOptions['extensions']] : [];
+            Engine::validateTree((new ReadonlyInput(jsonObjects: true))->tree($tree), $extensions);
+        }
         $dropped = in_array($this->settings->profile, [RenderProfile::Comment, RenderProfile::Minimal], true);
         $findings = new TableFindings($this->max);
         $attributes = new TableAttributes($findings, $this->target, $dropped, $this->settings->sourceLines, $this->settings);
@@ -94,33 +109,76 @@ final class TablePreservation
     }
 
     /**
-     * Assesses, then renders the same tree with the target renderer; a strict refusal renders nothing. `Carve` renders an
-     * HTML source itself, from its one parse.
-     *
-     * @param \MarkupCarve\Carve\Node|string $sourceOrTree
+     * Assesses, then renders the same input with the target renderer; a strict refusal renders nothing. An HTML source
+     * is parsed once, for both.
      */
-    public function render(Node|string $sourceOrTree): TablePreservationOutput
+    public function render(Document|string $sourceOrTree): TablePreservationOutput
     {
-        $tree = is_string($sourceOrTree) ? Engine::parse($sourceOrTree, $this->parseOptions()) : $sourceOrTree;
-        $report = $this->assess($tree);
         if ($this->target === TableTarget::Html) {
-            $rendered = Engine::renderWithDiagnostics($tree, $this->renderOptions);
-
-            return new TablePreservationOutput($rendered->html, $rendered->diagnostics, $report);
+            return is_string($sourceOrTree) ? $this->htmlOfSource($sourceOrTree) : $this->html($sourceOrTree);
         }
-        $exported = Exports::run($this->target->value, $tree, $this->renderOptions);
+        $tree = is_string($sourceOrTree) ? Carve::parse($sourceOrTree, $this->parseOptions()) : $sourceOrTree;
+        $report = $this->assess($tree);
+        $exported = $this->exporter()->export($tree, $this->typed);
 
         return new TablePreservationOutput($exported->output, $exported->diagnostics, $report);
     }
 
+    private function html(Document $tree): TablePreservationOutput
+    {
+        $report = $this->assess($tree);
+        $rendered = Carve::renderWithDiagnostics($tree, $this->typed, $this->run?->render);
+
+        return new TablePreservationOutput($rendered->html, $rendered->diagnostics, $report);
+    }
+
+    /**
+     * The readonly render assesses the tree it parses before it renders; a source it does not take keeps the engine
+     * path.
+     */
+    private function htmlOfSource(string $source): TablePreservationOutput
+    {
+        $replay = null;
+        if (!(new RegisteredTransforms())->apply($this->typed)) {
+            $report = null;
+            $readonly = new ReadonlyHtml();
+            $rendered = $readonly->ofSource(
+                $source,
+                $this->typed,
+                true,
+                $this->run?->render,
+                function (Document $doc) use (&$report): void {
+                    $report = $this->assess($doc);
+                },
+            );
+            if ($rendered !== null && $report instanceof TablePreservationReport) {
+                return new TablePreservationOutput($rendered->html, $rendered->diagnostics, $report);
+            }
+            $replay = $readonly->claimReplay();
+        }
+        ClaimReplay::$pending = $replay;
+        try {
+            return Engine::renderWithTablePreservation($source, $this);
+        } finally {
+            ClaimReplay::$pending = null;
+        }
+    }
+
+    private function exporter(): MarkdownExporter|PlainTextExporter|AnsiExporter
+    {
+        return match ($this->target) {
+            TableTarget::Markdown => new MarkdownExporter(),
+            TableTarget::Plain => new PlainTextExporter(),
+            default => new AnsiExporter($this->run->useColors ?? true),
+        };
+    }
+
     /**
      * The export options that also shape the parse.
-     *
-     * @return array<string, DecodedValue>
      */
-    private function parseOptions(): array
+    private function parseOptions(): ?TypedOptions
     {
-        return array_intersect_key($this->renderOptions, ['extensions' => true]);
+        return $this->typed === null || $this->typed->extensions === [] ? null : new TypedOptions(extensions: $this->typed->extensions);
     }
 
     /**
