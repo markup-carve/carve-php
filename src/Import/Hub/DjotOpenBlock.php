@@ -47,6 +47,13 @@ final class DjotOpenBlock
     public const PARAGRAPH = 'paragraph';
 
     /**
+     * A heading, continued only by a line opening with as many `#`, `indent` holding that count.
+     *
+     * @var string
+     */
+    public const HEADING = 'heading';
+
+    /**
      * A thematic break, which holds nothing and stays open for no later line.
      *
      * @var string

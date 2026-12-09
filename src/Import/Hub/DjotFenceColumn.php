@@ -116,8 +116,10 @@ final class DjotFenceColumn
     }
 
     /**
-     * carve-php#7061: the library puts a blank line of its own between an item's lines and a marker-line sublist's
-     * region, which can fall inside a fence opened in the item. A line with no source line is not code.
+     * Brings the block's lines back in step with the source. carve-php#7061: the library puts a blank line of its own
+     * between an item's lines and a marker-line sublist's region, which can fall inside a fence opened in the item; a
+     * line with no source line is not code. carve-php#7096: the library's list reader can fold a run of blank lines
+     * inside the fence into one; the blank source lines between two code lines are all code.
      *
      * @param \Djot\Node\Block\CodeBlock|\Djot\Node\Block\RawBlock $block The block read from `$lines[$start]` on.
      * @param array<string> $lines
@@ -125,20 +127,55 @@ final class DjotFenceColumn
      * @param int $consumed
      * @param \Closure(int): int $source
      */
-    public function dropInsertedLines(CodeBlock|RawBlock $block, array $lines, int $start, int $consumed, Closure $source): void
+    public function resyncLines(CodeBlock|RawBlock $block, array $lines, int $start, int $consumed, Closure $source): void
     {
         $content = explode("\n", $block->getContent());
         $kept = [];
+        $previous = $source($start);
+        $column = ($this->prefixWidth($lines, $start, $source) ?? 0) + strspn($lines[$start], ' ');
         foreach ($content as $at => $text) {
             $line = $start + 1 + $at;
-            if ($text === '' && $line < $start + $consumed && $lines[$line] === '' && $source($line) < 0) {
+            if ($line >= $start + $consumed) {
+                $kept[] = $text;
+
                 continue;
+            }
+            $from = $source($line);
+            if ($text === '' && $lines[$line] === '' && $from < 0) {
+                continue;
+            }
+            if ($from >= 0) {
+                array_push($kept, ...$this->foldedBlanks($previous, $from, $column));
+                $previous = $from;
             }
             $kept[] = $text;
         }
-        if (count($kept) !== count($content)) {
+        if ($kept !== $content) {
             $block->setContent(implode("\n", $kept));
         }
+    }
+
+    /**
+     * The code lines of the source lines strictly between `$from` and `$to` when all are blank, else none.
+     *
+     * @param int $from
+     * @param int $to
+     * @param int $column The source column of the opening fence.
+     *
+     * @return array<string>
+     */
+    private function foldedBlanks(int $from, int $to, int $column): array
+    {
+        $blanks = [];
+        for ($at = $from + 1; $from >= 0 && $at < $to; $at++) {
+            $raw = $this->sourceLines[$at] ?? 'x';
+            if (strspn($raw, " \t") !== strlen($raw)) {
+                return [];
+            }
+            $blanks[] = (string)substr($raw, $column);
+        }
+
+        return $blanks;
     }
 
     /**

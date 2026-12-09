@@ -253,7 +253,7 @@ final class DjotBlockParser extends BlockParser
             $columns = new DjotFenceColumn($this->sourceLines);
             $columns->restore($code, $lines, $start, $consumed, $this->sourceIndex(...));
             $columns->restoreTabs($code, $lines, $start, $consumed, $this->sourceIndex(...));
-            $columns->dropInsertedLines($code, $lines, $start, $consumed, $this->sourceIndex(...));
+            $columns->resyncLines($code, $lines, $start, $consumed, $this->sourceIndex(...));
             $opener = $this->djotFences->parseCodeFenceOpener($lines[$start]);
             $last = $start + $consumed - 1;
             $closed = $opener === null || $consumed > 1
@@ -264,6 +264,37 @@ final class DjotBlockParser extends BlockParser
         }
 
         return $consumed;
+    }
+
+    /**
+     * djot.js reads a `#` run after any indentation: a deeper indented line of the heading's level continues it, and
+     * one of another level opens a heading. The library takes such a line as plain text, so it reaches it unindented.
+     *
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     */
+    protected function tryParseHeading(Node $parent, array $lines, int $start): ?int
+    {
+        if (preg_match('/\A[ ]{0,3}(#{1,6})(?: |\z)/', $lines[$start], $opener) !== 1) {
+            return parent::tryParseHeading($parent, $lines, $start);
+        }
+        $count = count($lines);
+        for ($i = $start + 1; $i < $count && !IndentationHelper::isBlankLine($lines[$i]); $i++) {
+            if (preg_match('/\A([ ]*)((#{1,6})(?: |\z).*)\z/', $lines[$i], $bangs) === 1) {
+                $lines[$i] = strlen($bangs[1]) > 3 ? $bangs[2] : $lines[$i];
+                if ($bangs[3] !== $opener[1]) {
+                    break;
+                }
+
+                continue;
+            }
+            if ($this->startsHeadingBlock($lines[$i])) {
+                break;
+            }
+        }
+
+        return parent::tryParseHeading($parent, $lines, $start);
     }
 
     /**
@@ -293,7 +324,7 @@ final class DjotBlockParser extends BlockParser
             $columns = new DjotFenceColumn($this->sourceLines);
             $columns->restore($raw, $lines, $start, $consumed, $this->sourceIndex(...));
             $columns->restoreTabs($raw, $lines, $start, $consumed, $this->sourceIndex(...));
-            $columns->dropInsertedLines($raw, $lines, $start, $consumed, $this->sourceIndex(...));
+            $columns->resyncLines($raw, $lines, $start, $consumed, $this->sourceIndex(...));
             if (!$fence['closed']) {
                 $columns->keepOwnedBlankLines($raw, $lines, $start, $start + $consumed - 1, $this->sourceIndex(...));
             }
@@ -766,10 +797,10 @@ final class DjotBlockParser extends BlockParser
                 continue;
             }
             $indent = IndentationHelper::getLeadingSpaces($lines[$i]);
-            $item = $this->nestedMarker(ltrim($lines[$i], " \t"));
+            $item = $this->lineMarker(ltrim($lines[$i], " \t"), $indent <= $base, $marker);
             $base = $this->siblingBase($base, $indent, $item, $marker);
             $nextItem = $indent === $base && $item !== null && $this->listParser->itemMatchesList($marker, $item);
-            $inner = $nextItem ? $this->nestedMarker($item['content']) : null;
+            $inner = $nextItem ? $this->nestedMarker($item['content']) ?? $this->markerBelow($lines, $i, $indent, $item) : null;
             $nextNested = $inner !== null;
             if ($blank && $nestedContent === null && !$nextNested && !($indent > $base && $item !== null)) {
                 return $consumed;
@@ -791,6 +822,28 @@ final class DjotBlockParser extends BlockParser
         }
 
         return $consumed;
+    }
+
+    /**
+     * The list marker the line below an empty item opens inside it, which djot.js treats like a sublist on the item's
+     * marker line.
+     *
+     * @param array<string> $lines
+     * @param int $at
+     * @param int $indent
+     * @param array{content: string} $item
+     *
+     * @return array{content: string}|null
+     */
+    private function markerBelow(array $lines, int $at, int $indent, array $item): ?array
+    {
+        $below = $lines[$at + 1] ?? '';
+        if (trim($item['content']) !== '' || IndentationHelper::getLeadingSpaces($below) <= $indent) {
+            return null;
+        }
+        $marker = $this->nestedMarker(ltrim($below, " \t"));
+
+        return $marker === null ? null : ['content' => ''];
     }
 
     /**
@@ -830,6 +883,27 @@ final class DjotBlockParser extends BlockParser
         }
 
         return $this->listParser->parseListItemMarker($content);
+    }
+
+    /**
+     * The list marker a list line opens. Inside the open list a line that also reads as a thematic break (`- - -`) is
+     * its next item, as djot.js tries only item starts there.
+     *
+     * @param string $text
+     * @param bool $outer Whether the line is at or left of the list's column.
+     * @param array{content: string} $marker The list's first marker.
+     *
+     * @return array{content: string}|null
+     */
+    private function lineMarker(string $text, bool $outer, array $marker): ?array
+    {
+        $item = $this->nestedMarker($text);
+        if ($item !== null || !$outer) {
+            return $item;
+        }
+        $item = $this->listParser->parseListItemMarker($text);
+
+        return $item !== null && $this->listParser->itemMatchesList($marker, $item) ? $item : null;
     }
 
     /**
