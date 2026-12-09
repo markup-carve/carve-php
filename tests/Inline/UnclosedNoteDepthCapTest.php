@@ -35,6 +35,20 @@ final class UnclosedNoteDepthCapTest extends TestCase
         $this->assertSame(51, substr_count(Engine::render(str_repeat('^[*', 103) . 'x*'), '<strong>'));
     }
 
+    /**
+     * carve-php#6997: unit 101's bracket is text at the cap, so `]]` closes notes 100 and 99; note 99 forms.
+     */
+    public function testNoteClosingPastTheCapFormsAfterStarOpeners(): void
+    {
+        $html = Engine::render(str_repeat('^[*', 101) . 'x*]]');
+        $paragraph = str_repeat('^[<strong>^[</strong>', 49);
+        $note = '<li id="fn1">' . "\n" . '      <p><strong>^[</strong>^[*x*]<a href="#fnref1"';
+
+        $this->assertStringStartsWith('<p>' . $paragraph . '<a id="fnref1" href="#fn1" role="doc-noteref">', $html);
+        $this->assertStringContainsString($note, $html);
+        $this->assertSame(1, substr_count($html, 'role="doc-noteref"'));
+    }
+
     public function testUnclosedNotesKeepTheNearestPushedLinkBracketAt199Lines(): void
     {
         $source = str_repeat("\\[^[\\`[`[[^]\\[]][]\\[\n", 199);
