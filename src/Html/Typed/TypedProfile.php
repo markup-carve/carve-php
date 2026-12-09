@@ -491,6 +491,18 @@ final class TypedProfile
     }
 
     /**
+     * C2-H-069: a comment writes nothing; one the profile does not admit is reported (C2-H-165).
+     */
+    public function comment(TypedInlineRenderer $inline, Comment $node): string
+    {
+        try {
+            return $this->inline($inline, $node);
+        } catch (CommentInList) {
+            return '';
+        }
+    }
+
+    /**
      * One inline node under the profile.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\CommentInList
