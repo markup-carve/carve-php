@@ -74,8 +74,8 @@ final class Syntax
         $p = $nameEnd;
         if ($s[$p] === ' ') {
             // The parts after the name read as the inside of a block whose brace is the last name character.
-            $p = AttributeParser::read($s, $nameEnd - 1, $end, $attrs);
-            if ($p < 0 || AttributeParser::$lastEmpty) {
+            $p = AttributeParser::read($s, $nameEnd - 1, $end, $attrs, false);
+            if ($p < 0) {
                 return null;
             }
         } elseif ($s[$p] === '}') {
@@ -84,8 +84,8 @@ final class Syntax
             return null;
         }
         while ($p < $end && $s[$p] === '{') {
-            $p = AttributeParser::read($s, $p, $end, $attrs);
-            if ($p < 0 || AttributeParser::$lastEmpty) {
+            $p = AttributeParser::read($s, $p, $end, $attrs, false);
+            if ($p < 0) {
                 return null;
             }
         }

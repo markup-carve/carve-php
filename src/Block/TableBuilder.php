@@ -110,8 +110,8 @@ final class TableBuilder
         if ($b >= 0) {
             $a = new Attrs();
             while ($b < $end && $s[$b] === '{') {
-                $next = AttributeParser::read($s, $b, $end, $a);
-                if ($next < 0 || AttributeParser::$lastEmpty) {
+                $next = AttributeParser::read($s, $b, $end, $a, false);
+                if ($next < 0) {
                     return -1;
                 }
                 $k = $next;

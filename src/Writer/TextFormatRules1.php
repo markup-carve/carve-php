@@ -158,9 +158,9 @@ trait TextFormatRules1
             return -1;
         }
         $line = $lineEnd ?? strpos($value, "\n", $i);
-        $end = AttributeParser::read($value, $i, $line === false ? strlen($value) : $line, new Attrs());
+        $end = AttributeParser::read($value, $i, $line === false ? strlen($value) : $line, new Attrs(), $empty);
 
-        return $end > 0 && ($empty || !AttributeParser::$lastEmpty) ? $end : -1;
+        return $end > 0 ? $end : -1;
     }
 
     /**
