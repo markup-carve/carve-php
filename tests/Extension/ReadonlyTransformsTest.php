@@ -430,8 +430,8 @@ final class ReadonlyTransformsTest extends TestCase
     }
 
     /**
-     * C2-N-053: a changed view holding an expanded include renders on readonly nodes when the include defines no key of
-     * its own; an include that does keeps a scope of its own, which the engine path resolves.
+     * C2-N-053: a changed view holding an expanded include renders on readonly nodes; an include that defines a key keeps
+     * a scope of its own (C2-N-054).
      */
     public function testAChangedViewOfAnExpandedIncludeRendersOnReadonlyNodes(): void
     {
@@ -458,7 +458,9 @@ final class ReadonlyTransformsTest extends TestCase
         self::assertSame($expected->html, $result->html);
         self::assertSame(self::encoded($expected->diagnostics), self::encoded($result->diagnostics));
         self::assertStringContainsString('<a href="/url">k</a>', $result->html);
-        self::assertNull($own);
+        self::assertNotNull($own);
+        self::assertSame(Engine::renderWithDocumentTransforms("{{ b.crv }}\n", [$append], $options)->html, $own->html);
+        self::assertStringContainsString('<a href="/own">k</a>', $own->html);
     }
 
     /**

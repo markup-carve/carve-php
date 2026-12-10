@@ -185,9 +185,10 @@ final class UnparsedRenderViewTest extends TestCase
     }
 
     /**
-     * An expanded include resolves its definitions per file (C2-N-053): the engine's.
+     * An expanded include resolves its definitions per file (C2-N-053, C2-N-054): `[y][a]` of the including file does
+     * not reach the definition of the included one.
      */
-    public function testAnExpandedIncludeTakesTheEnginePath(): void
+    public function testAnExpandedIncludeResolvesPerFile(): void
     {
         $options = new Options(includes: new Includes(
             resolver: static fn (IncludeRequest $request): IncludeResponse => new IncludeResponse(
@@ -197,7 +198,7 @@ final class UnparsedRenderViewTest extends TestCase
         ));
         $doc = Carve::decodeTree(Carve::encodeTree(Carve::parse("{{ inc.crv }}\n\n[y][a]\n", $options)));
 
-        self::assertNull((new ReadonlyRenderView())->of($doc, null, null));
+        self::assertSame(self::engineView($doc, null), (new ReadonlyRenderView())->of($doc, null, null));
         self::assertSame(self::engineView($doc, null), Carve::renderView($doc)->json());
     }
 

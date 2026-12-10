@@ -21,7 +21,6 @@ use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Image;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Link;
@@ -236,7 +235,7 @@ final class ReadonlyHtml
             return null;
         }
         try {
-            if ($this->resolvesPerFile($input)) {
+            if (!$this->walks($input)) {
                 return null;
             }
             $resolution = (new TypedViewResolver($opts))->resolve($input);
@@ -264,19 +263,20 @@ final class ReadonlyHtml
         }
     }
 
-    private function resolvesPerFile(Document $doc): bool
+    /**
+     * Whether every node of a host's tree can be walked.
+     */
+    private function walks(Document $doc): bool
     {
         try {
             foreach ((new NodeWalker($doc))->walk() as $node) {
-                if ($node instanceof IncludeNode && $node->children !== null) {
-                    return true;
-                }
+                // Each node is visited once.
             }
         } catch (InvalidArgumentException) {
-            return true;
+            return false;
         }
 
-        return false;
+        return true;
     }
 
     /**
