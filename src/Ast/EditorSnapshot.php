@@ -12,8 +12,8 @@ use MarkupCarve\Carve\Layout\LayoutEncoding;
 use stdClass;
 
 /**
- * One revision of an editor session: the UTF-8 source, its tree and layout record, the mapped nodes with their
- * syntax tokens and the node identity sidecar. Offsets are bytes.
+ * One revision of an editor session: the UTF-8 source, its tree and layout record and the mapped nodes with their
+ * syntax tokens. Offsets are bytes.
  */
 final readonly class EditorSnapshot implements JsonSerializable
 {
@@ -23,7 +23,6 @@ final readonly class EditorSnapshot implements JsonSerializable
      * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param \MarkupCarve\Carve\Layout\Layout $layout
      * @param list<\MarkupCarve\Carve\Ast\EditorNode> $nodes Every node of the tree, in structural walk order.
-     * @param \MarkupCarve\Carve\Ast\EditorIdentity $identity
      * @param int $parsedSourceBytes The bytes this revision parsed: less than the source when it reused the previous tree.
      * @param bool $reusedPreviousTree
      * @param list<string>|null $changedPaths The paths whose session ID changed in this update; null on revision 0.
@@ -34,7 +33,6 @@ final readonly class EditorSnapshot implements JsonSerializable
         public Document $tree,
         public Layout $layout,
         public array $nodes,
-        public EditorIdentity $identity,
         public int $parsedSourceBytes,
         public bool $reusedPreviousTree,
         public ?array $changedPaths = null,
@@ -54,7 +52,6 @@ final readonly class EditorSnapshot implements JsonSerializable
             $this->tree,
             $this->layout,
             $this->nodes,
-            $this->identity,
             $this->parsedSourceBytes,
             $this->reusedPreviousTree,
             $changedPaths,
@@ -78,7 +75,6 @@ final readonly class EditorSnapshot implements JsonSerializable
             'ast' => $tree instanceof stdClass ? $tree : new stdClass(),
             'layout' => $this->layout,
             'nodes' => $this->nodes,
-            'identity' => $this->identity,
         ];
         if ($this->changedPaths !== null) {
             $out['changedPaths'] = $this->changedPaths;

@@ -219,8 +219,6 @@ final class PublicSurface
         'MarkupCarve\Carve\Ast\EditorNode' => 'editor',
         'MarkupCarve\Carve\Ast\EditorToken' => 'editor',
         'MarkupCarve\Carve\Ast\EditorTokenRole' => 'editor',
-        'MarkupCarve\Carve\Ast\EditorIdentity' => 'editor',
-        'MarkupCarve\Carve\Ast\EditorNodeId' => 'editor',
         'MarkupCarve\Carve\Diagnostics\Diagnostic' => 'result',
         'MarkupCarve\Carve\Diagnostics\DiagnosticCode' => 'result',
         'MarkupCarve\Carve\Diagnostics\Severity' => 'result',

@@ -3216,9 +3216,9 @@ Fields: `int $from`, `int $to`, `string $insert`.
 
 ### `MarkupCarve\Carve\Ast\EditorSnapshot`
 
-Class. One revision of an editor session: the UTF-8 source, its tree and layout record, the mapped nodes with their syntax tokens and the node identity sidecar. Offsets are bytes.
+Class. One revision of an editor session: the UTF-8 source, its tree and layout record and the mapped nodes with their syntax tokens. Offsets are bytes.
 
-Fields: `string $source`, `int $revision`, `Document $tree`, `Layout $layout`, `array $nodes`, `EditorIdentity $identity`, `int $parsedSourceBytes`, `bool $reusedPreviousTree`, `?array $changedPaths`.
+Fields: `string $source`, `int $revision`, `Document $tree`, `Layout $layout`, `array $nodes`, `int $parsedSourceBytes`, `bool $reusedPreviousTree`, `?array $changedPaths`.
 
 - `withChangedPaths(array $changedPaths): EditorSnapshot`: The same revision with the paths an update changed.
 - `jsonSerialize(): array`: The snapshot's JSON, with the tree as its canonical JSON object.
@@ -3249,23 +3249,6 @@ Fields: `string $name`, `string $value`.
 - `static cases(): array`
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
-
-### `MarkupCarve\Carve\Ast\EditorIdentity`
-
-Class. The node identity sidecar of an editor snapshot, version 1: session IDs follow uniquely matched nodes across edits.
-
-Fields: `string $session`, `array $nodes`.
-
-- `idsByPath(): array`: The session ID of each path.
-- `jsonSerialize(): array`
-
-### `MarkupCarve\Carve\Ast\EditorNodeId`
-
-Class. The session ID of the node at `path`.
-
-Fields: `string $id`, `string $path`.
-
-- `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\ProseMirror\ProseMirrorTree`
 

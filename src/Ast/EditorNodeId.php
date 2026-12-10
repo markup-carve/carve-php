@@ -4,22 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast;
 
-use JsonSerializable;
-
 /**
  * The session ID of the node at `path`.
+ *
+ * @internal
  */
-final readonly class EditorNodeId implements JsonSerializable
+final readonly class EditorNodeId
 {
     public function __construct(public string $id, public string $path)
     {
-    }
-
-    /**
-     * @return array{id: string, path: string}
-     */
-    public function jsonSerialize(): array
-    {
-        return ['id' => $this->id, 'path' => $this->path];
     }
 }

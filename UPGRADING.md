@@ -72,9 +72,11 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
     of arrays.
 13. **Editor snapshots.** `EditorSession::snapshot()` and `update()` return an `Ast\EditorSnapshot` instead of an
     array: `tree` is the readonly `Document` (was the decoded `ast`), `layout` a `Layout\Layout`, `nodes` a list of
-    `EditorNode` (`type` a `NodeType`, `tokens` of `EditorToken` with an `EditorTokenRole`), `identity` an
-    `EditorIdentity` of `EditorNodeId` entries (`idsByPath()` gives the old `array_column()` map), and `changedPaths`
-    is null on revision 0. `json_encode()` gives the old JSON shape.
+    `EditorNode` (`type` a `NodeType`, `tokens` of `EditorToken` with an `EditorTokenRole`), and `changedPaths` is
+    null on revision 0. `json_encode()` gives the old JSON shape without `identity`. The path-based identity sidecar
+    (`identity`, `{version, session, nodes: [{id, path}]}`) is gone: AST 3.0 carries node identity in the core `id`
+    field (step 14). A host that needs stable node ids passes a `priorTree` with `id` set to
+    `createEditorSession()`; the session carries those ids across `update()` (C2-A-227).
 14. **AST 3.0.** Trees carry `"astVersion": "3.0"` and node identity is the core `id` field of every node class
     (`$node->id`, `withId()`), no longer `data["carve.identity"]`. `decodeTree()` and `validateTree()`
     refuse a 2.x tree and any `carve.identity` declaration; run stored trees through `migrateTree()` or
