@@ -150,7 +150,7 @@ final class Linter
         $parse = new TypedParse(
             Options::from($parseOptions, ['parse', 'resolve']),
             claimPositions: true,
-            slotCopies: SlotCopies::Unresolved,
+            slotCopies: SlotCopies::Resolved,
         );
         if ($parse->takesLayout($source) || $parse->takesClaimed()) {
             return $parse->withLayout($source);
@@ -301,7 +301,8 @@ final class Linter
             DataRules::runAttributes($c);
         }
 
-        $findings = (new EntryOrder())->sort(self::filter($c, $controls));
+        $order = new EntryOrder();
+        $findings = $order->distinct($order->sort(self::filter($c, $controls)));
         $findings = self::withoutUsedSnippetNotes($findings, $snippetNotes);
         $dataRules = $c->dataRules;
         unset($c);

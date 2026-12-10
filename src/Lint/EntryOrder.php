@@ -33,6 +33,36 @@ final class EntryOrder
     }
 
     /**
+     * C2-X-032: a claimed extension node holds its source in its fallback and in its slots, so a finding of that source
+     * repeats with another path; the first one stands.
+     *
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     *
+     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    public function distinct(array $entries): array
+    {
+        $seen = [];
+        $out = [];
+        foreach ($entries as $entry) {
+            $key = implode("\0", [
+                $entry->code,
+                $entry->severity->value,
+                $entry->channel->value,
+                $entry->message,
+                $entry->range->startOffset ?? '',
+                $entry->range->endOffset ?? '',
+            ]);
+            if (!isset($seen[$key])) {
+                $seen[$key] = true;
+                $out[] = $entry;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * The start of each include site from the input inward, then the entry's own start; an entry without a range
      * comes after the ranged entries of its file.
      *
