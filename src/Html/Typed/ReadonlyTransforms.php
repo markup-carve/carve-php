@@ -578,7 +578,7 @@ final class ReadonlyTransforms
                     new ViewTypography($this->opts->smartTypography, $this->opts->quotes),
                 ),
                 $transform->transform instanceof EngineViewTransform
-                    => $transform->transform->checked($view, $this->readerOptions(), $this->source),
+                    => $transform->transform->checked($view, $this->readerOptions(), $this->source, $this->adopt(...)),
                 default => $transform->transform->transform($view),
             };
         } catch (Throwable $thrown) {
@@ -589,6 +589,11 @@ final class ReadonlyTransforms
         $this->replayed[$at] = new DocumentTransform($transform->name, new ReplayedViewTransform($view, $result));
 
         return $result;
+    }
+
+    private function adopt(SnippetDefinition $definition): void
+    {
+        $this->unexpanded?->adopt($definition);
     }
 
     /**
@@ -617,7 +622,8 @@ final class ReadonlyTransforms
     private function authoredIds(Document $doc): array
     {
         $counts = [];
-        $this->walkedSnippetNodes = false;
+        // Metadata, which this walk does not enter, may hold a use too.
+        $this->walkedSnippetNodes = $doc->metadata !== null;
         $pending = $doc->children;
         while ($pending !== []) {
             $node = array_pop($pending);
@@ -627,7 +633,6 @@ final class ReadonlyTransforms
 
                 continue;
             }
-            // The metadata, which this walk does not enter, may hold a use too.
             if (!$this->walkedSnippetNodes && property_exists($node, 'metadata') && $node->metadata !== null) {
                 $this->walkedSnippetNodes = true;
             }

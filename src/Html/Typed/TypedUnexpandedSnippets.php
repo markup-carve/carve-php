@@ -86,6 +86,14 @@ final class TypedUnexpandedSnippets
     }
 
     /**
+     * A definition of the result that is one of the handed view's, as an engine-node transform keeps it.
+     */
+    public function adopt(SnippetDefinition $definition): void
+    {
+        $this->authored()[$definition] = true;
+    }
+
+    /**
      * The view with each use spelled; a definition that is not an authored one among the blocks of the document or of
      * an expanded include is reported.
      */

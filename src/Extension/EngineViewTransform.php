@@ -41,10 +41,12 @@ final readonly class EngineViewTransform implements ViewTransform
      * @param array{}|array{extensions: array<int|string, \MarkupCarve\Carve\Extension\ExtensionDefinition|string>} $readerOptions
      *   The options of `TreeReader::check()`.
      * @param string|null $source The main source, which the offsets of a node the transform builds are read against.
+     * @param (\Closure(\MarkupCarve\Carve\Ast\Generated\SnippetDefinition): void)|null $authored Told each definition
+     *   of the result that is one of the view's (C2-N-095).
      *
      * @throws \UnexpectedValueException
      */
-    public function checked(Document $view, array $readerOptions, ?string $source = null): Document
+    public function checked(Document $view, array $readerOptions, ?string $source = null, ?Closure $authored = null): Document
     {
         $internal = TypedTree::toInternal($view);
         $marks = new AuthoredMarks();
@@ -65,6 +67,9 @@ final readonly class EngineViewTransform implements ViewTransform
             throw new UnexpectedValueException('document transform did not return a document');
         }
         $result = $marks->restore($result, $map);
+        if ($authored !== null) {
+            array_map($authored, $marks->kept);
+        }
         $kept = new KeptBlocks($originals, array_values($before->children ?? []), $view->children);
 
         return $result->withChildren($kept->in(array_values($changed->children ?? []), $result->children));
