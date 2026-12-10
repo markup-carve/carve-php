@@ -151,7 +151,9 @@ trait KindsRules1
      */
     private static function markup(array &$markups, string $kind, bool $dash, ?string $mark, bool $backslash): KindLeaf
     {
-        return $markups[$kind . (int)$dash . (int)$backslash . ($mark ?? '')] ??= new KindLeaf(null, false, $kind, $dash, $mark, $backslash);
+        $key = $kind . (int)$dash . (int)$backslash . ($mark ?? '');
+
+        return $markups[$key] ??= new KindLeaf(null, false, $kind, $dash, $mark, $backslash);
     }
 
     /**
