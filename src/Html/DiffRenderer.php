@@ -53,6 +53,8 @@ final class DiffRenderer
 
     private ?bool $definitionsDiffer = null;
 
+    private DiffItemBlocks $items;
+
     /**
      * Hold both render views and the options for this diff call.
      *
@@ -67,6 +69,7 @@ final class DiffRenderer
     {
         $this->oldDefinitions = new DiffDefinitions($old);
         $this->nextDefinitions = new DiffDefinitions($next);
+        $this->items = new DiffItemBlocks($this->innerFragment(...), $this->blockSteps(...));
     }
 
     /**
@@ -341,16 +344,33 @@ final class DiffRenderer
      * @param array<mixed> $node
      * @param bool $deleted
      * @param bool $oldLive
+     * @param bool $inner A block inside an item or description: a heading there has no section wrapper.
      */
-    private function fragment(array $node, bool $deleted = false, bool $oldLive = false): string
+    private function fragment(array $node, bool $deleted = false, bool $oldLive = false, bool $inner = false): string
     {
         $doc = $deleted || $oldLive ? $this->old : $this->next;
         $definitions = $deleted || $oldLive ? $this->oldDefinitions : $this->nextDefinitions;
         $doc['children'] = [$node, ...$definitions->for($node)];
         $options = $deleted ? $this->oldOptions() : $this->options;
+        if ($inner) {
+            $options['sections'] = false;
+        }
         $html = DiffMarkup::withoutNotes(Carve::render($doc, $options));
 
         return $deleted ? DiffMarkup::inert($html) : $html;
+    }
+
+    /**
+     * A block inside an item or description, which render writes without a heading section.
+     *
+     * @phpstan-param DiffNode $node
+     *
+     * @param array<mixed> $node
+     * @param bool $deleted
+     */
+    private function innerFragment(array $node, bool $deleted): string
+    {
+        return $this->fragment($node, $deleted, inner: true);
     }
 
     /**
@@ -623,7 +643,7 @@ final class DiffRenderer
         $out[] = str_repeat('  ', count($levels)) . substr($html, 0, $line);
         $levels[] = $next['level'] ?? 1;
         $heading = substr($html, $line + 1, strrpos($html, "\n") - $line - 1);
-        $heading = preg_replace('/^  /m', '', $heading) ?? $heading;
+        $heading = DiffMarkup::indent($heading, -1);
         if ($step['kind'] === 'new') {
             $heading = DiffMarkup::mark('new', $heading, true);
         }
@@ -637,9 +657,7 @@ final class DiffRenderer
         $before = $this->noteSection($this->old);
         $after = $this->noteSection($this->next);
 
-        return $before === $after ? $after : implode("\n", array_filter([
-            DiffMarkup::mark('old', DiffMarkup::inert($this->noteSection($this->old, true)), true), DiffMarkup::mark('new', $after, true),
-        ]));
+        return $before === $after ? $after : DiffMarkup::replaced(DiffMarkup::inert($this->noteSection($this->old, true)), $after);
     }
 
     /**
@@ -766,20 +784,20 @@ final class DiffRenderer
         }
         if ($next['type'] === 'table') {
             if ($this->definitionsDiffer()) {
-                return DiffMarkup::mark('old', $before, true) . "\n" . DiffMarkup::mark('new', $after, true);
+                return DiffMarkup::replaced($before, $after);
             }
 
             return $this->captionDiff($this->tableDiff($old, $next, $after), $old, $next);
         }
         if ($next['type'] === 'definition_list') {
             if ($this->definitionsDiffer()) {
-                return DiffMarkup::mark('old', $before, true) . "\n" . DiffMarkup::mark('new', $after, true);
+                return DiffMarkup::replaced($before, $after);
             }
 
             return $this->definitionDiff($old, $next, $after);
         }
 
-        return DiffMarkup::mark('old', $before, true) . "\n" . DiffMarkup::mark('new', $after, true);
+        return DiffMarkup::replaced($before, $after);
     }
 
     /**
@@ -834,7 +852,8 @@ final class DiffRenderer
         $start = strpos($html, '<li');
         $end = strrpos($html, '</li>');
 
-        return $start === false || $end === false ? '' : substr($html, $start, $end + 5 - $start);
+        // The item is kept relative to its own `<li>` column; listDiff() places it.
+        return $start === false || $end === false ? '' : DiffMarkup::indent(substr($html, $start, $end + 5 - $start), -1);
     }
 
     /**
@@ -861,7 +880,8 @@ final class DiffRenderer
         $head = strrpos(substr($html, 0, $first), "\n");
         $head = $head === false ? $first : $head + 1;
 
-        return substr($html, 0, $head) . preg_replace('/^/m', '  ', implode("\n", $out)) . substr($html, $end + 5);
+        return substr($html, 0, $head) . implode("\n", array_map(static fn (string $item): string => DiffMarkup::indent($item, 1), $out))
+            . substr($html, $end + 5);
     }
 
     /**
@@ -877,55 +897,43 @@ final class DiffRenderer
      */
     private function listItemStep(array $step, array $old, array $next): string
     {
-        $kind = $step['kind'];
-        $before = isset($step['old']) ? $this->itemHtml($old, $step['old'], true) : '';
-        $after = isset($step['next']) ? $this->itemHtml($next, $step['next'], false) : '';
-        if ($kind === 'old' || $kind === 'new') {
-            $target = $kind === 'old' ? $before : $after;
-
-            return DiffMarkup::withInside($target, DiffMarkup::mark($kind, DiffMarkup::inside($target)));
+        if ($step['kind'] === 'old') {
+            return $this->items->marked('old', $step['old']['children'] ?? [], $this->itemHtml($old, $step['old'], true));
+        }
+        $after = $this->itemHtml($next, $step['next'], false);
+        if ($step['kind'] === 'new') {
+            return $this->items->marked('new', $step['next']['children'] ?? [], $after);
         }
         if ($step['kind'] === 'same' && DiffMarkup::inert($this->itemHtml($old, $step['old'], false, true)) === DiffMarkup::inert($after)) {
             return $after;
         }
-        $left = $step['old']['children'] ?? [];
-        $right = $step['next']['children'] ?? [];
-        $task = isset($step['next']['task']);
-        if (count($left) > 1 || count($right) > 1) {
-            return $this->nestedItem($left, $right, $after, $task);
-        }
-        $a = $left[0] ?? null;
-        $b = $right[0] ?? null;
-        if ($a !== null && $b !== null && $a['type'] === 'paragraph' && $b['type'] === 'paragraph') {
-            return DiffMarkup::replaceItemText($after, $this->inlineSteps($a['children'] ?? [], $b['children'] ?? []), $task);
-        }
 
-        return DiffMarkup::pairInside($before, $after);
+        return $this->pairedItem($step['old'], $step['next'], $after);
     }
 
     /**
-     * C2-H-220: a paired item with more than one block aligns its blocks, in the after item's `li`.
+     * C2-H-221: a paired item of one paragraph each compares its text; any other is compared block by block.
      *
-     * @phpstan-param list<DiffNode> $a
-     * @phpstan-param list<DiffNode> $b
+     * @phpstan-param DiffNode $old
+     * @phpstan-param DiffNode $next
      *
-     * @param array<mixed> $a
-     * @param array<mixed> $b
+     * @param array<mixed> $old
+     * @param array<mixed> $next
      * @param string $after
-     * @param bool $task
      */
-    private function nestedItem(array $a, array $b, string $after, bool $task): string
+    private function pairedItem(array $old, array $next, string $after): string
     {
-        $content = $this->blockSteps($a, $b);
-        if (!str_contains($after, '<p')) {
-            $content = preg_replace('~^<p\b[^>]*>(.*?)</p>~s', '$1', $content) ?? $content;
-        }
-        if ($task && preg_match('/<input\b[^>]*>/', $after, $control)) {
-            $at = str_starts_with($content, '<p') ? (int)strpos($content, '>') + 1 : 0;
-            $content = substr($content, 0, $at) . $control[0] . ' ' . substr($content, $at);
+        $left = $old['children'] ?? [];
+        $right = $next['children'] ?? [];
+        $a = $left[0] ?? null;
+        $b = $right[0] ?? null;
+        if (count($left) === 1 && count($right) === 1 && ($a['type'] ?? '') === 'paragraph' && ($b['type'] ?? '') === 'paragraph') {
+            $text = $this->inlineSteps($a['children'] ?? [], $b['children'] ?? []);
+
+            return DiffMarkup::replaceItemText($after, $text, isset($next['task']));
         }
 
-        return DiffMarkup::withInside($after, DiffMarkup::indent($content, 1));
+        return $this->items->paired($left, $right, $after);
     }
 
     /**
@@ -1148,7 +1156,10 @@ final class DiffRenderer
             $items[] = $this->definitionStep($step, $old, $next);
         }
 
-        return DiffMarkup::withInside($html, "\n  " . implode("\n  ", $items) . "\n");
+        return DiffMarkup::withInside(
+            $html,
+            "\n" . implode("\n", array_map(static fn (string $item): string => DiffMarkup::indent($item, 1), $items)) . "\n",
+        );
     }
 
     /**
@@ -1169,9 +1180,12 @@ final class DiffRenderer
         $before = $a === null ? '' : $this->definitionElement($old, $a, true);
         $after = $b === null ? '' : $this->definitionElement($next, $b, false);
         if ($step['kind'] === 'old' || $step['kind'] === 'new') {
+            $whole = $step['kind'] === 'old' ? $a : $b;
             $target = $step['kind'] === 'old' ? $before : $after;
 
-            return DiffMarkup::withInside($target, DiffMarkup::mark($step['kind'], DiffMarkup::inside($target)));
+            return ($whole['type'] ?? null) === 'definition_description'
+                ? $this->items->marked($step['kind'], $whole['children'] ?? [], $target)
+                : DiffMarkup::withInside($target, DiffMarkup::mark($step['kind'], DiffMarkup::inside($target)));
         }
         if ($step['kind'] === 'same' && DiffMarkup::inert($before) === DiffMarkup::inert($after)) {
             return $after;
@@ -1196,12 +1210,34 @@ final class DiffRenderer
      */
     private function pairedDefinition(array $a, array $b, string $before, string $after): string
     {
-        $left = $a['type'] === 'definition_term' ? ($a['children'] ?? []) : ($a['children'][0]['children'] ?? null);
-        $right = $b['type'] === 'definition_term' ? ($b['children'] ?? []) : ($b['children'][0]['children'] ?? null);
+        $left = $a['type'] === 'definition_term' ? ($a['children'] ?? []) : self::descriptionInlines($a);
+        $right = $b['type'] === 'definition_term' ? ($b['children'] ?? []) : self::descriptionInlines($b);
+        if ($left !== null && $right !== null && !preg_match('/<p[\s>]/', $after)) {
+            return DiffMarkup::withInside($after, $this->inlineSteps($left, $right));
+        }
+        if ($a['type'] === 'definition_description' && $b['type'] === 'definition_description') {
+            return $this->items->paired($a['children'] ?? [], $b['children'] ?? [], $after);
+        }
 
-        return $left !== null && $right !== null && !str_contains($after, '<p')
-            ? DiffMarkup::withInside($after, $this->inlineSteps($left, $right))
-            : DiffMarkup::pairInside($before, $after);
+        return DiffMarkup::pairInside($before, $after);
+    }
+
+    /**
+     * The inline children of a description that holds one paragraph and nothing else.
+     *
+     * @phpstan-param DiffNode $node
+     *
+     * @phpstan-return list<DiffNode>|null
+     *
+     * @param array<mixed> $node
+     *
+     * @return array<mixed>|null
+     */
+    private static function descriptionInlines(array $node): ?array
+    {
+        $children = $node['children'] ?? [];
+
+        return count($children) === 1 && $children[0]['type'] === 'paragraph' ? $children[0]['children'] ?? [] : null;
     }
 
     /**
@@ -1220,7 +1256,7 @@ final class DiffRenderer
         $html = $this->fragment($list, $deleted);
         $tag = $child['type'] === 'definition_term' ? 'dt' : 'dd';
 
-        return preg_match('~<' . $tag . '\\b[^>]*>.*?</' . $tag . '>~s', $html, $match) ? $match[0] : '';
+        return preg_match('~<' . $tag . '\\b[^>]*>.*?</' . $tag . '>~s', $html, $match) ? DiffMarkup::indent($match[0], -1) : '';
     }
 
     private function reconcile(string $html, string $canonical): string

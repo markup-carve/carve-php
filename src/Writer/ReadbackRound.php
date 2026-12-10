@@ -400,7 +400,8 @@ final class ReadbackRound
      *     source: string,
      *     text: array<int, int>,
      *     paths: array<int, string>,
-     *     nodes: array<int, array{string, string, int, int}>
+     *     nodes: array<int, array{string, string, int, int}>,
+     *     ranges?: array<string, array{int, int}>
      * } $candidate
      * @param array<string, mixed> $read `read()` of the candidate's source.
      * @param array<string, mixed> $expected
@@ -427,6 +428,7 @@ final class ReadbackRound
         $openers = [];
         $attached = [];
         self::readNodes($read, $candidate, $actual, $openers, $expected, $lines, $attached);
+        ClaimedBraceLines::report($expected, $attached, $candidate['ranges'] ?? [], $openers);
         $moved = [];
         foreach ($candidate['nodes'] as [$path, $type, $start, $end]) {
             $key = $type . "\0" . $start;
