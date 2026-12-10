@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Ast\Node\Directive;
+use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Option\ImportFormat;
@@ -184,5 +186,27 @@ final class AlignmentClasses6666Test extends TestCase
                 self::assertStringContainsString('style="' . $style . '"', $source);
             }
         }
+    }
+
+    public function testGeneratedAlignmentClassDoesNotChooseTheDivKind(): void
+    {
+        foreach (['toc', 'tabs', 'code-group'] as $class) {
+            $result = Carve::importDocument(
+                '<div style="text-align:center"><p>x</p></div>',
+                new Options(),
+                new PhpImport(alignmentClasses: ['center' => $class]),
+            );
+
+            self::assertInstanceOf(Div::class, $result->tree->children[0]);
+            self::assertStringContainsString($class, $result->source);
+        }
+
+        $authored = Carve::importDocument(
+            '<div class="toc" style="text-align:center"><p>x</p></div>',
+            new Options(),
+            new PhpImport(alignmentClasses: ['center' => 'text-center']),
+        );
+        self::assertInstanceOf(Directive::class, $authored->tree->children[0]);
+        self::assertStringContainsString('text-center', $authored->source);
     }
 }
