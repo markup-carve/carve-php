@@ -152,7 +152,7 @@ conversion. HTML `colspan` above 1,000 is clamped to 1,000 before table allocati
 | `carve migrate --from markdown --directory SRC --output DST` | `carve import --from gfm --directory SRC --output DST`; writes converted `.crv` files, copies assets, checks links, and writes `migration-report.json` |
 | `DjotToCarve::convert($djot)` | `Carve::importDocument($djot, ['from' => 'djot'])->source` |
 | `HtmlToCarve` option `maxDiagnostics` (default 1000) | `maxLosses` (default 100) on `Carve::importDocument()`; inspect `suppressedDiagnostics` for losses past the cap. The old name is refused. |
-| `HtmlToCarve` option `alignmentClasses` | `Carve::importDocument($html, new Options(), new PhpImport(alignmentClasses: ['center' => 'text-center']))`; recognized `text-align` values on non-table elements append the chosen class. Invalid keys or class names throw `CarveOptionError`. |
+| `HtmlToCarve` option `alignmentClasses` | `Carve::importDocument($html, new Options(), new PhpImport(alignmentClasses: ['center' => 'text-center']))`; recognized `text-align` values outside table cells append the chosen class. Invalid keys or class names throw `CarveOptionError`. |
 | `HtmlToCarve::convertToAstWithReport($html)` | `Carve::importDocument($html)`: read `tree` and `diagnostics` from the same `ImportResult` |
 | `HtmlToCarve::convertFile($path)` | `Carve::importDocument(file_get_contents($path))->source`; read the file in the host |
 | `MarkdownToCarve::convertFile($path)`, `convertFileAndSave($path, $target)` | Read with `file_get_contents()`, import with `['from' => 'markdown', 'abbreviations' => true]`, and write `->source` with `file_put_contents()` in the host |

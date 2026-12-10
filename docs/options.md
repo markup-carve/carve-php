@@ -25,7 +25,7 @@ Writer options: `normalize` (ignore the layout record), `alignTables` (pad pipe 
 (`ImportFormat::Html`, `Markdown`, `Gfm` or `Djot`), `rawHtml` (HTML only: keep raw HTML nodes), `adapter` (HTML only: the editor
 that wrote the HTML, `generic` by default; `word` and `google-docs` read exported notes as footnotes, C2-M-102; every
 adapter reads a Tiptap task item, the box in a leading `<label>`, `data-checked` and `data-type`, as a task),
-`PhpImport(alignmentClasses: ['center' => 'text-center'])` (HTML only: map `left`, `center` and `right` CSS `text-align` values on non-table elements to one caller-chosen class; existing classes remain; styles with CSS strings or comments stay authored),
+`PhpImport(alignmentClasses: ['center' => 'text-center'])` (HTML only: map `left`, `center` and `right` CSS `text-align` values outside table cells to one caller-chosen class; existing classes remain; styles with CSS strings, escapes, comments or nested components stay authored),
 `strictLosses`, `allowLosses` and `maxLosses`, `maxNodes` and `maxDepth` (HTML only: the element and nesting budgets, past
 which the import throws `ImportLimitError` naming the option and its `limit`, C2-M-114), and `labels` (the labels used to render generated accessible names). Markdown, GFM and Djot go through
 the HTML importer: `league/commonmark` (CommonMark 0.31 and the GFM

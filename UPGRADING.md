@@ -14,7 +14,7 @@ The former internal root `Options` class is now `EngineOptions`; hosts use the r
 
 HTML import restores the 0.1 `alignmentClasses` switch through the typed host companion:
 `Carve::importDocument($html, new Options(), new PhpImport(alignmentClasses: ['center' => 'text-center']))`.
-It maps recognized `text-align` declarations on non-table elements to the chosen class. Invalid alignment keys and class names throw `CarveOptionError` when `PhpImport` is constructed.
+It maps recognized `text-align` declarations outside table cells to the chosen class. Invalid alignment keys and class names throw `CarveOptionError` when `PhpImport` is constructed.
 
 ## What to change
 

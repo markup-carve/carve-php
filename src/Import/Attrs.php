@@ -119,7 +119,7 @@ final class Attrs
         if ($alignmentClass !== null) {
             $omit[] = 'style';
         }
-        $styleTakesPrecedence = $alignmentClass !== null || ($alignStyle && self::alignOf($node->attr('style')) !== null);
+        $styleTakesPrecedence = $alignStyle && ($alignmentClass !== null || self::alignOf($node->attr('style')) !== null);
         foreach ($node->attrs as $name => $value) {
             $name = (string)$name;
             $entry = self::authoredEntry($node, $name, $value, $omit, $styleTakesPrecedence, $alignStyle, $context);

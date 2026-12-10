@@ -139,4 +139,30 @@ final class AlignmentClasses6666Test extends TestCase
 
         self::assertSame("{.text-center}\nx\n", $source);
     }
+
+    public function testEscapedSemicolonDoesNotCreateAnAlignment(): void
+    {
+        $html = '<p style="--label:foo\\; text-align:right; color:red">x</p>';
+        $source = Carve::importDocument(
+            $html,
+            new Options(),
+            new PhpImport(alignmentClasses: ['right' => 'text-right']),
+        )->source;
+
+        self::assertSame(Carve::importDocument($html)->source, $source);
+    }
+
+    public function testImageAndTableKeepPlacementAlign(): void
+    {
+        $host = new PhpImport(alignmentClasses: ['center' => 'text-center']);
+        $cases = [
+            '<img src="a.png" alt="a" align="right" style="text-align:center">',
+            '<table align="right" style="text-align:center"><tr><td>x</td></tr></table>',
+        ];
+        foreach ($cases as $html) {
+            $source = Carve::importDocument($html, new Options(), $host)->source;
+            self::assertStringContainsString('align=right', $source);
+            self::assertStringContainsString('.text-center', $source);
+        }
+    }
 }
