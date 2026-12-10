@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\ProseMirror;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\ProseMirror\MappingEntry;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -27,10 +28,10 @@ final class ReservedMappingTest extends TestCase
     #[DataProvider('reservedAttributes')]
     public function testDeclaredMappingRefusesReservedAttributeAtConstruction(string $kind, string $attribute): void
     {
-        $mapping = [$kind => ['mention' => ['as' => 'span', 'class' => 'mention', 'attributes' => [$attribute]]]];
+        $mapping = [$kind => ['mention' => MappingEntry::declared('span', 'mention', [$attribute])]];
         $label = $kind === 'nodes' ? 'node' : 'mark';
         $message = sprintf(
-            'mapping: the %s "mention" cannot keep the attribute "%s": '
+            'option mapping: the %s "mention" cannot keep the attribute "%s": '
                 . 'Carve folds a key named id or class into the node\'s id and classes (C2-A-034). '
                 . 'Map it with toTree and fromTree, for example as data-id.',
             $label,

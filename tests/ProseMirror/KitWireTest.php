@@ -104,7 +104,7 @@ final class KitWireTest extends TestCase
     #[DataProvider('mapped')]
     public function testAMappedDocumentSavesAsTheKitSavesIt(array $case): void
     {
-        $result = (new ProseMirrorToCarve(mapping: $case['mapping']))->savedTree($case['doc']);
+        $result = (new ProseMirrorToCarve(mapping: DeclaredMappings::fromFixture($case['mapping'])))->savedTree($case['doc']);
 
         $this->assertSame(Kit::encode($case['saved']), Kit::encode($result['tree']));
         $this->assertSame(Kit::encode($case['pointers']), Kit::encode($result['pointers']));
@@ -123,7 +123,7 @@ final class KitWireTest extends TestCase
         }
         $this->assertSame(
             Kit::encode($case['pm']),
-            (new ProseMirrorRenderer(mapping: $case['mapping']))->renderJson(Opts::document($case['tree'])),
+            (new ProseMirrorRenderer(mapping: DeclaredMappings::fromFixture($case['mapping'])))->renderJson(Opts::document($case['tree'])),
         );
     }
 

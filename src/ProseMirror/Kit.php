@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\ProseMirror;
 
-use Closure;
 use InvalidArgumentException;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\OptionErrorReason;
@@ -103,8 +102,7 @@ final class Kit
     private const POSITIONS = ['pos' => true, 'segments' => true, 'srcByteLength' => true];
 
     /**
-     * The host's `mapping` option, checked: `nodes` and `marks`, each ProseMirror name => entry. A declared entry is
-     * `as`, `class`, `attributes` and `content`; a callback entry is `toTree` and `fromTree`.
+     * The host's `mapping` option, checked: `nodes` and `marks`, each ProseMirror name => typed entry.
      *
      * @throws \InvalidArgumentException
      * @throws \MarkupCarve\Carve\CarveOptionError
@@ -134,9 +132,9 @@ final class Kit
             }
         }
         foreach (['nodes', 'marks'] as $kind) {
-            $entries = $mapping[$kind] ?? [];
+            $entries = array_key_exists($kind, $mapping) ? $mapping[$kind] : [];
             if (!is_array($entries)) {
-                throw new InvalidArgumentException(sprintf('mapping: "%s" must be an array', $kind));
+                throw new CarveOptionError('mapping', sprintf('"%s" must be a map of MappingEntry objects', $kind));
             }
             foreach ($entries as $name => $entry) {
                 $out[$kind][(string)$name] = self::mappingEntry($kind, (string)$name, $entry);
@@ -147,78 +145,68 @@ final class Kit
     }
 
     /**
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     private static function mappingEntry(string $kind, string $name, mixed $entry): MappingEntry
     {
-        $entry = is_array($entry) ? $entry : [];
-        $carve = $entry['carve'] ?? false;
-        if (!is_bool($carve)) {
-            throw new InvalidArgumentException(sprintf('mapping: "carve" of "%s" must be a boolean', $name));
+        $path = '/' . $kind . '/' . str_replace(['~', '/'], ['~0', '~1'], $name);
+        if (!$entry instanceof MappingEntry) {
+            throw new CarveOptionError(
+                'mapping',
+                sprintf('the %s "%s" must be a MappingEntry object', $kind === 'marks' ? 'mark' : 'node', $name),
+                below: $path,
+            );
         }
-        $marks = $entry['marks'] ?? false;
-        if (!is_bool($marks)) {
-            throw new InvalidArgumentException(sprintf('mapping: "marks" of "%s" must be a boolean', $name));
-        }
-        $toTree = $entry['toTree'] ?? null;
-        $fromTree = $entry['fromTree'] ?? null;
-        if ($toTree instanceof Closure || $fromTree instanceof Closure) {
-            return new MappingEntry(
-                null,
-                toTree: $toTree instanceof Closure ? $toTree : null,
-                fromTree: $fromTree instanceof Closure ? $fromTree : null,
-                carve: $carve,
-                marks: $marks,
+        if ($entry->as !== null) {
+            self::declaredEntry($kind, $name, $entry);
+        } elseif ($entry->toTree === null && $entry->fromTree === null) {
+            throw new CarveOptionError(
+                'mapping',
+                sprintf('the %s "%s" needs toTree or fromTree', $kind === 'marks' ? 'mark' : 'node', $name),
+                below: $path,
             );
         }
 
-        return self::declaredEntry($kind, $name, $entry, $carve, $marks);
+        return $entry;
     }
 
     /**
      * @param string $kind
      * @param string $name
-     * @param array<mixed> $entry
-     * @param bool $carve
-     * @param bool $marks
+     * @param \MarkupCarve\Carve\ProseMirror\MappingEntry $entry
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
-    private static function declaredEntry(string $kind, string $name, array $entry, bool $carve, bool $marks): MappingEntry
+    private static function declaredEntry(string $kind, string $name, MappingEntry $entry): void
     {
         $allowed = $kind === 'marks' ? ['span'] : ['span', 'div'];
-        $as = $entry['as'] ?? null;
-        $attributes = $entry['attributes'] ?? [];
-        $class = $entry['class'] ?? null;
-        $content = $entry['content'] ?? false;
+        $as = $entry->as;
+        $attributes = $entry->attributes;
+        $class = $entry->class;
         $names = is_array($attributes) && array_is_list($attributes) ? array_values(array_filter($attributes, 'is_string')) : null;
         if (
-            !is_string($as) || !in_array($as, $allowed, true) || !is_string($class) || $class === ''
-            || $names === null || $names !== $attributes || !is_bool($content)
+            !in_array($as, $allowed, true) || $class === '' || $names === null || $names !== $attributes
         ) {
-            throw new InvalidArgumentException(sprintf(
-                'mapping: the %s "%s" needs "as" (%s), a "class" and string "attributes", or "toTree" and "fromTree"',
+            throw new CarveOptionError('mapping', sprintf(
+                'the %s "%s" needs "as" (%s), a "class" and string "attributes", or "toTree" and "fromTree"',
                 $kind === 'marks' ? 'mark' : 'node',
                 $name,
                 implode(' or ', $allowed),
-            ));
+            ), below: '/' . $kind . '/' . $name);
         }
 
         foreach ($names as $attribute) {
             if (preg_match('/^(?:id|class)$/iD', $attribute) === 1) {
-                throw new InvalidArgumentException(sprintf(
-                    'mapping: the %s "%s" cannot keep the attribute "%s": '
+                throw new CarveOptionError('mapping', sprintf(
+                    'the %s "%s" cannot keep the attribute "%s": '
                         . 'Carve folds a key named id or class into the node\'s id and classes (C2-A-034). '
                         . 'Map it with toTree and fromTree, for example as data-id.',
                     $kind === 'marks' ? 'mark' : 'node',
                     $name,
                     $attribute,
-                ));
+                ), below: '/' . $kind . '/' . $name);
             }
         }
-
-        // A declared node is an atom unless it has `content: true`.
-        return new MappingEntry($as, $class, $names, $content, carve: $carve, marks: $marks);
     }
 
     /**

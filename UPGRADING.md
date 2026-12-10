@@ -21,7 +21,22 @@ It maps recognized `text-align` declarations outside table cells to the chosen c
 **ProseMirror bridge mappings.** Pass the mapping table directly to either constructor:
 `new ProseMirrorRenderer($mapping)` and `new ProseMirrorToCarve($mapping)`. The 0.2.0 wrapper
 `['mapping' => $mapping]` is no longer accepted; an unknown top-level mapping key now throws
-`CarveOptionError` when the bridge is constructed. See [the bridge guide](docs/prosemirror.md#application-nodes).
+`CarveOptionError` when the bridge is constructed. Mapping values must be `MappingEntry` objects; array entries
+also fail at construction. For example:
+
+```php
+use MarkupCarve\Carve\ProseMirror\MappingEntry;
+
+// 0.2.0
+$mapping = ['nodes' => ['badge' => ['as' => 'span', 'class' => 'badge']]];
+
+// 0.2.1
+$mapping = ['nodes' => ['badge' => MappingEntry::declared('span', 'badge')]];
+```
+
+Custom `toTree` callbacks now return an `Ast\BlockContent` or `Ast\InlineContent` node, and `fromTree` callbacks
+receive that node. Their child helpers also use typed nodes on the Carve side. Returning an array from `toTree`
+throws `CarveOptionError`. See [the bridge guide](docs/prosemirror.md#application-nodes).
 
 1. **Options.** Replace every option array with `new Options(...)` from `MarkupCarve\Carve`, using the types in `MarkupCarve\Carve\Option`:
    its enums (`RenderProfile`, `HeadingIds`, `RenderMode`, `Adapter`, `RuleState`, ...) and value objects (`Renderers`,

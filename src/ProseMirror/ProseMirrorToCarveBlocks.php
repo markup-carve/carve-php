@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ProseMirror;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\CarveOptionError;
 
 /**
  * A cohesive part of the ProseMirror to Carve converter.
@@ -208,6 +211,7 @@ trait ProseMirrorToCarveBlocks
      * @param string $pointer
      *
      * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array<string, mixed>
      */
@@ -223,11 +227,22 @@ trait ProseMirrorToCarveBlocks
                 );
             }
 
-            return Kit::map($toTree($pm, [
+            $node = $toTree($pm, [
                 'position' => $position,
-                'blocks' => fn (mixed $content): array => $this->blocks(Kit::nodes($content), $pointer),
-                'inlines' => fn (mixed $content): array => $this->inlines(Kit::nodes($content), $pointer),
-            ]));
+                'blocks' => fn (array $content): array => $this->typedBlocks($content, $pointer),
+                'inlines' => fn (array $content): array => $this->typedInlines($content, $pointer),
+            ]);
+            if ($position === 'block' ? !$node instanceof BlockContent : !$node instanceof InlineContent) {
+                throw new CarveOptionError(
+                    'mapping',
+                    sprintf('toTree for "%s" must return a typed %s node, not an array', $type, $position),
+                );
+            }
+
+            $encoded = $this->json->node($node);
+            $this->restoreCallbackPointers($node, $encoded);
+
+            return $encoded;
         }
         $want = $position === 'block' ? 'div' : 'span';
         if ($entry->as !== $want) {

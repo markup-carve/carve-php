@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ProseMirror;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\CarveOptionError;
 
 /**
  * A cohesive part of the ProseMirror to Carve converter.
@@ -566,6 +568,7 @@ trait ProseMirrorToCarveTablesAndMarks
      * @param \MarkupCarve\Carve\ProseMirror\MappingEntry $entry
      *
      * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array<string, mixed>
      */
@@ -582,7 +585,15 @@ trait ProseMirrorToCarveTablesAndMarks
             ));
         }
 
-        return array_merge(Kit::map($toTree($mark)), ['children' => []]);
+        $node = $toTree($mark);
+        if (!$node instanceof InlineContent) {
+            throw new CarveOptionError(
+                'mapping',
+                sprintf('toTree for mark "%s" must return a typed inline node, not an array', Kit::str($mark['type'] ?? null)),
+            );
+        }
+
+        return array_merge($this->json->node($node), ['children' => []]);
     }
 
     /**
