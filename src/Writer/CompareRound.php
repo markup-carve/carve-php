@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
@@ -296,7 +297,7 @@ final class CompareRound
     {
         foreach ($this->read->childList($node) as $index => $child) {
             $at = $path . '/children/' . $index;
-            if ($this->read->is($child, NodeType::Text)) {
+            if ($child instanceof ReadonlyText) {
                 $value = $this->read->value($child);
                 if ($bracedOnly && !($value !== '' && $value[0] === '{' && Text::isPunct($value[1] ?? 'a'))) {
                     return;
@@ -345,8 +346,8 @@ final class CompareRound
     private function askAttributeKey(Node $node, string $path, ?Node $other, int $aj): bool
     {
         $first = $this->read->childList($node)[0] ?? null;
-        $parsed = $this->read->is($other, NodeType::Text) ? $this->read->value($other) : '';
-        $firstValue = $this->read->is($first, NodeType::Text) ? $this->read->string($first, 'value') : null;
+        $parsed = $other instanceof ReadonlyText ? $this->read->value($other) : '';
+        $firstValue = $first instanceof ReadonlyText ? $this->read->string($first, 'value') : null;
         if ($firstValue === null || ($parsed[$aj] ?? '') !== '{') {
             return false;
         }

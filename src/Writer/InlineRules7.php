@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
@@ -341,7 +343,7 @@ trait InlineRules7
     {
         $caretLinks = [];
         foreach ($nodes as $at => $node) {
-            if ($this->read->is($node, NodeType::Link) && $this->caretText($node)) {
+            if ($node instanceof Link && $this->caretText($node)) {
                 $caretLinks[$at] = $node;
             }
         }
@@ -403,7 +405,7 @@ trait InlineRules7
         $children = $this->read->childList($node);
         $only = count($children) === 1 ? $children[0] : null;
 
-        return $this->read->is($node, NodeType::Link) && $this->read->is($only, NodeType::Text)
+        return $node instanceof Link && $only instanceof ReadonlyText
             && $this->read->string($only, 'value') === '^';
     }
 

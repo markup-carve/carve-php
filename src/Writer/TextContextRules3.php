@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
@@ -676,7 +677,7 @@ trait TextContextRules3
             return true;
         }
         $first = $this->read->childList($node)[0] ?? null;
-        $value = $this->read->is($first, NodeType::Text) ? $this->read->value($first) : '';
+        $value = $first instanceof ReadonlyText ? $this->read->value($first) : '';
 
         return $value !== '' && Chars::isWord(Chars::at($value, 0));
     }

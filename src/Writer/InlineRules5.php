@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
+use MarkupCarve\Carve\Ast\Generated\Tag;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Inline\Chars;
@@ -99,7 +102,7 @@ trait InlineRules5
         if (
             $before instanceof Node && $this->read->isAny($before, self::KINDS_MENTION_TAG) && $value !== ''
             && str_contains('_-.', $value[0])
-                && self::lengthens($this->read->string($before, $this->read->is($before, NodeType::Tag) ? 'name' : 'target') ?? '', $value)
+                && self::lengthens($this->read->string($before, $before instanceof Tag ? 'name' : 'target') ?? '', $value)
         ) {
             $prefix = '\\' . $value[0];
             $value = substr($value, 1);
@@ -108,7 +111,7 @@ trait InlineRules5
             $c->lineStart = false;
         }
         // C2-I-117: `+-` needs its exact run, so a `+` or `-` behind it takes the backslash.
-        $plusMinus = $before instanceof Node && $this->read->is($before, NodeType::SmartPunctuation)
+        $plusMinus = $before instanceof Node && $before instanceof SmartPunctuation
             && $this->read->string($before, 'source') === '+-';
         if ($plusMinus && $value !== '' && str_contains('+-', $value[0])) {
             $prefix .= '\\' . $value[0];
@@ -503,7 +506,7 @@ trait InlineRules5
     ): void {
         $last = count($children) - 1;
         foreach ($children as $k => $child) {
-            if ($this->read->is($child, NodeType::Text)) {
+            if ($child instanceof ReadonlyText) {
                 $c->spanTexts[$path . '/' . $k] = [$mark, $k < $last, $k > 0, $braced, $next, array_slice($children, $k + 1)];
             }
         }

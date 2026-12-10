@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\NodeType;
 
 /**
  * Chooses tick repairs around a source-backed link.
@@ -78,7 +79,7 @@ final class LinkTickPlan
             if (!$node instanceof Node) {
                 continue;
             }
-            if ($this->read->is($node, NodeType::Link)) {
+            if ($node instanceof Link) {
                 return $this->linkTextRun($node);
             }
             $nested = $this->linkOpeningRun($this->read->children($node));
@@ -97,7 +98,7 @@ final class LinkTickPlan
     {
         $first = $this->read->childList($link)[0] ?? null;
 
-        return $this->read->is($first, NodeType::Text) ? strspn($this->read->value($first), '`') : 0;
+        return $first instanceof ReadonlyText ? strspn($this->read->value($first), '`') : 0;
     }
 
     /**
@@ -109,10 +110,10 @@ final class LinkTickPlan
             if (!$node instanceof Node) {
                 continue;
             }
-            if ($this->read->is($node, NodeType::Link)) {
+            if ($node instanceof Link) {
                 return false;
             }
-            if ($this->read->is($node, NodeType::Text) && str_contains($this->read->value($node), '`')) {
+            if ($node instanceof ReadonlyText && str_contains($this->read->value($node), '`')) {
                 return true;
             }
         }

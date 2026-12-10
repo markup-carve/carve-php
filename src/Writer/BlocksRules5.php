@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Extension\ClaimForm;
@@ -77,13 +82,13 @@ trait BlocksRules5
         }
         $first = null;
         foreach ($entries as $entry) {
-            if (!$read->is($entry, NodeType::Comment)) {
+            if (!$entry instanceof Comment) {
                 $first = $entry;
 
                 break;
             }
         }
-        if ((!$first instanceof Node) || !$read->is($first, NodeType::DefinitionTerm)) {
+        if ((!$first instanceof Node) || !$first instanceof DefinitionTerm) {
             // C2-W-117: a list that opens with a description reads back as a paragraph.
             $this->w->lose($path, 'definition_list', null);
         }
@@ -113,7 +118,7 @@ trait BlocksRules5
         $read = $this->w->read;
         $longest = 0;
         foreach ($read->childList($node) as $at => $child) {
-            if ($read->is($child, NodeType::BlockExtension)) {
+            if ($child instanceof BlockExtension) {
                 $longest = max($longest, $this->extensionRun($child));
 
                 continue;
@@ -336,7 +341,7 @@ trait BlocksRules5
     private function softBreakBelow(Node $node): bool
     {
         foreach ($this->w->read->childList($node) as $child) {
-            if ($this->w->read->is($child, NodeType::SoftBreak) || $this->softBreakBelow($child)) {
+            if ($child instanceof SoftBreak || $this->softBreakBelow($child)) {
                 return true;
             }
         }
@@ -415,7 +420,7 @@ trait BlocksRules5
         $after = 0;
         while (
             $this->hasCaption($node) && $after < $count
-            && $read->is($children[$count - 1 - $after], NodeType::Comment)
+            && $children[$count - 1 - $after] instanceof Comment
         ) {
             $after++;
         }
@@ -448,14 +453,14 @@ trait BlocksRules5
     {
         $read = $this->w->read;
         $node = $nodes[$at];
-        if ($read->is($node, NodeType::CodeBlock)) {
+        if ($node instanceof CodeBlock) {
             $this->codeBlock($node, $path . '/' . $at, $prefix, false);
         } elseif (!$this->blockExtension($node, $path . '/' . $at, $prefix, false)) {
             return $at;
         }
         $last = $at;
         for (
-            $next = $nodes[$last + 1] ?? null; ($next instanceof Node) && $read->is($next, NodeType::Comment)
+            $next = $nodes[$last + 1] ?? null; ($next instanceof Node) && $next instanceof Comment
             && $read->form($next) === 'line'; $next = $nodes[$last + 1] ?? null
         ) {
             $last++;
@@ -483,7 +488,7 @@ trait BlocksRules5
         $this->fenced($node, $path, $prefix, ' |', false, function () use ($read, $lines, $path, $prefix): void {
             $this->bareBreaks = true;
             foreach ($lines as $at => $line) {
-                if ($read->is($line, NodeType::Comment)) {
+                if ($line instanceof Comment) {
                     $this->comment($line, $path . '/children/' . $at, $prefix);
 
                     continue;
@@ -543,7 +548,7 @@ trait BlocksRules5
     private function takeLazyComments(array &$inlines, string $path): array
     {
         $read = $this->w->read;
-        $isLine = static fn (mixed $node): bool => $node instanceof Node && $read->is($node, NodeType::Comment)
+        $isLine = static fn (mixed $node): bool => $node instanceof Node && $node instanceof Comment
             && $read->form($node) === 'line';
         $lazy = [];
         for ($last = end($inlines); $isLine($last); $last = end($inlines)) {

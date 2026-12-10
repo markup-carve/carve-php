@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Inline\Chars;
@@ -49,7 +51,7 @@ trait InlineRules2
     ): void {
         $closer = self::PAIRED[$this->read->kind($node)->value ?? ''] ?? '';
         if (
-            !$traced && $following instanceof AstNode && $this->read->is($following, NodeType::Text)
+            !$traced && $following instanceof AstNode && $following instanceof ReadonlyText
             && str_starts_with($this->read->value($following), $closer) && str_contains($part, '\\{' . $closer)
             && $this->holdsBracedOpener($node, $closer)
             && self::keepsTextBehind($this->read->value($following), $closer, $c)
@@ -138,7 +140,7 @@ trait InlineRules2
             $c->escapeFollowingPipeAt = $c->escapeFollowingPipeAt >= $length
                 ? $c->escapeFollowingPipeAt - $length : -1;
         }
-        if (!$this->read->is($node, NodeType::Comment) || $this->read->string($node, 'form') !== 'braced') {
+        if (!$node instanceof Comment || $this->read->string($node, 'form') !== 'braced') {
             $visible = $c->lineStart ? -1 : $c->last;
             $visibleNode = $node;
         }
@@ -187,7 +189,7 @@ trait InlineRules2
             // C2-W-099, C2-I-114: the hyphen and dot runs a text continues.
             $c->hyphensBefore = $text ? $hyphens : 0;
             $c->hyphenAfter = $text && $following instanceof AstNode
-                && $this->read->is($following, NodeType::Text)
+                && $following instanceof ReadonlyText
                 && str_starts_with($this->read->value($following), '-');
             $c->lastInContent = $text && $following === null;
             $c->dotsBefore = $text ? $dots : 0;
@@ -466,7 +468,7 @@ trait InlineRules2
     private function loseLoneEmptyText(array $nodes, int $at, string $path): void
     {
         $before = $nodes[$at - 1] ?? null;
-        if (($before instanceof AstNode) && $this->read->is($before, NodeType::Text)) {
+        if (($before instanceof AstNode) && $before instanceof ReadonlyText) {
             return;
         }
         $run = self::emptyTextRun($nodes, $at);
@@ -508,12 +510,12 @@ trait InlineRules2
         $read = new NodeRead();
         $node = $nodes[$at] ?? null;
         if (
-            (!$node instanceof AstNode) || !$read->is($node, NodeType::Text)
+            (!$node instanceof AstNode) || !$node instanceof ReadonlyText
             || $read->string($node, 'value') !== ''
         ) {
             return null;
         }
-        $empty = static fn (mixed $node): bool => $node instanceof AstNode && $read->is($node, NodeType::Text)
+        $empty = static fn (mixed $node): bool => $node instanceof AstNode && $node instanceof ReadonlyText
             && $read->string($node, 'value') === '';
         $first = $at;
         $last = $at;

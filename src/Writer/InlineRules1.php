@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Code;
 use MarkupCarve\Carve\Ast\Generated\SmartPunctuation as ReadonlySmartPunctuation;
 use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
@@ -490,7 +491,7 @@ trait InlineRules1
             $first = $at;
             if (
                 $type === NodeType::Code && BraceBlock::of($node) === '' && ($following instanceof Node)
-                && $this->read->is($following, NodeType::Code)
+                && $following instanceof Code
             ) {
                 [$part, $at] = $this->codeRun($nodes, $at, $path, $c);
             } else {

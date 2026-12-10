@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\DefinitionList;
+use MarkupCarve\Carve\Ast\Generated\ListNode;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
@@ -104,7 +108,7 @@ trait BlocksRules1
                 $next = $nodes[$at + 1] ?? null;
                 $this->markFenceBeforeComment($node, $path . '/' . $at, $next instanceof Node ? $next : null);
                 $written = count($this->w->lines);
-                $this->w->afterDescriptions = $read->is($before, NodeType::DefinitionList);
+                $this->w->afterDescriptions = $before instanceof DefinitionList;
                 if ($read->isAny($node, self::KINDS_CODE_BLOCK_BLOCK_EXTENSION) && $this->hasCaption($node)) {
                     $at = $this->captionedCode($nodes, $at, $path, $prefix);
                 } else {
@@ -139,7 +143,7 @@ trait BlocksRules1
                 continue;
             }
             $before = $node;
-            if (!$read->is($node, NodeType::Comment)) {
+            if (!$node instanceof Comment) {
                 $list = $node;
             }
         }
@@ -196,7 +200,7 @@ trait BlocksRules1
     {
         $read = $this->w->read;
 
-        return $read->is($node, NodeType::Paragraph) && $read->is($before, NodeType::DefinitionList);
+        return $node instanceof Paragraph && $before instanceof DefinitionList;
     }
 
     /**
@@ -374,7 +378,7 @@ trait BlocksRules1
      */
     private function ownAttributes(Node $node, string $path): string
     {
-        return $this->w->read->is($node, NodeType::ListNode)
+        return $node instanceof ListNode
             ? $this->listAttributes($node, $this->lists()->markers($node, $path)[1])
             : BraceBlock::of($node);
     }
@@ -481,7 +485,7 @@ trait BlocksRules1
     {
         $read = $this->w->read;
 
-        return $node !== null && $read->is($node, NodeType::Comment) && ($read->form($node) ?? '') !== 'block';
+        return $node !== null && $node instanceof Comment && ($read->form($node) ?? '') !== 'block';
     }
 
     /**
@@ -496,13 +500,13 @@ trait BlocksRules1
     private function blankLinesBetween(Node $before, ?Node $list, Node $node, bool $nested, string $path): int
     {
         $read = $this->w->read;
-        if ($read->is($node, NodeType::Comment)) {
+        if ($node instanceof Comment) {
             return $this->blankLinesBeforeComment($before, $node, $path);
         }
         if ($list !== null && $this->lists()->sameKind($list, $node)) {
             return 3;
         }
-        if ($list !== null && $read->is($node, NodeType::ListNode) && $this->adjacentOrdered($list, $node)) {
+        if ($list !== null && $node instanceof ListNode && $this->adjacentOrdered($list, $node)) {
             // The next list's attribute line would be a lazy line of the open paragraph above it (C2-B-024).
             return $this->takesLineBelow($list)
                 && $this->listAttributes($node, $this->lists()->markers($node, $path)[1]) !== '' ? 1 : 0;
@@ -531,7 +535,7 @@ trait BlocksRules1
         $read = $this->w->read;
 
         return $read->isAny($before, self::KINDS_LIST_FOOTNOTE_DEFINITION_LIST)
-            && $read->is($node, NodeType::Paragraph)
+            && $node instanceof Paragraph
             && preg_match('#^/children/\d+$#', $path) === 1 && BraceBlock::of($node) === ''
             && $this->listEnd($before) === 'closed' && $this->opensWithTypedLead($node);
     }
@@ -551,7 +555,7 @@ trait BlocksRules1
         $read = $this->w->read;
 
         return $read->isAny($before, self::KINDS_LIST_DEFINITION_LIST)
-            && $read->is($node, NodeType::Paragraph)
+            && $node instanceof Paragraph
             && preg_match('#^/children/\d+$#', $path) === 1 && BraceBlock::of($node) === ''
             && $this->listEnd($before) === 'lazy' && $this->opensWithTypedLead($node);
     }

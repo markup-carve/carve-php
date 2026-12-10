@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\Math;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
@@ -263,14 +267,14 @@ final class PlanPlaces
         if (
             $type === NodeType::Paragraph && !$this->read->hasRole($node) && $this->holdsOnly(
                 $this->read->childList($node),
-                fn (array|Node $child): bool => $this->read->is($child, NodeType::Image)
-                || ($this->read->is($child, NodeType::Math) && $this->read->display($child)),
+                fn (array|Node $child): bool => $child instanceof Image
+                || ($child instanceof Math && $this->read->display($child)),
             )
         ) {
             return 'block role';
         }
         $children = $this->read->childList($node);
-        if ($type === NodeType::Footnote && $children !== [] && !$this->read->is($children[0] ?? null, NodeType::Paragraph)) {
+        if ($type === NodeType::Footnote && $children !== [] && !($children[0] ?? null) instanceof Paragraph) {
             return 'footnote container';
         }
 
@@ -310,7 +314,7 @@ final class PlanPlaces
             return false;
         }
         foreach ($this->read->childList($node) as $child) {
-            if ($this->read->is($child, NodeType::Comment)) {
+            if ($child instanceof Comment) {
                 return true;
             }
         }

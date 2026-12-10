@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\HardBreak;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
@@ -61,7 +65,7 @@ final class ClaimedBraceLines
     private function visit(Node $node, string $path): void
     {
         $children = $this->read->childList($node);
-        if ($this->read->is($node, NodeType::Paragraph)) {
+        if ($node instanceof Paragraph) {
             $this->paragraph($children, $path);
 
             return;
@@ -104,7 +108,7 @@ final class ClaimedBraceLines
     {
         $start = true;
         foreach ($children as $i => $child) {
-            if ($start && $this->read->is($child, NodeType::Text) && str_starts_with($this->read->value($child), '{')) {
+            if ($start && $child instanceof ReadonlyText && str_starts_with($this->read->value($child), '{')) {
                 $this->openers[$path . '/children/' . $i][0] = true;
             }
             $start = $this->isBreak($child);
@@ -154,7 +158,7 @@ final class ClaimedBraceLines
     {
         $text = rtrim($line, " \t");
 
-        return $this->read->is($first, NodeType::Text) && str_starts_with($text, '{')
+        return $first instanceof ReadonlyText && str_starts_with($text, '{')
             && LineShapes::attributeLine($text, 0, strlen($text), new Attrs());
     }
 
@@ -163,7 +167,7 @@ final class ClaimedBraceLines
      */
     private function isBreak(Node $node): bool
     {
-        return $this->read->isAny($node, [NodeType::SoftBreak, NodeType::HardBreak]);
+        return $node instanceof SoftBreak || $node instanceof HardBreak;
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
@@ -220,7 +221,7 @@ final class PlanSmart
     private function readsBack(int $at, int $end, Node $node): bool
     {
         $read = $this->leaf->read;
-        if (!$read->is($node, NodeType::SmartPunctuation)) {
+        if (!$node instanceof SmartPunctuation) {
             return false;
         }
         $previous = $this->previousOf($at - 1);
