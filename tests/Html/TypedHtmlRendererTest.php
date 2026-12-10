@@ -5,12 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
-use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\CarveRenderError;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\Includes;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
@@ -27,6 +25,7 @@ use MarkupCarve\Carve\Include\IncludeResponse;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options as EngineOptions;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -40,8 +39,11 @@ final class TypedHtmlRendererTest extends TestCase
     public function testClauseCasesMatchTheEngineRenderer(): void
     {
         $taken = 0;
+        // Cases added after the engine outputs were recorded have no engine output to compare.
+        $recorded = EngineOracleFixture::load('TypedHtmlRendererTest/clause-cases');
         foreach (Corpus::clauseCases() as $id => $case) {
-            if (!is_string($case['input'] ?? null)) {
+            $known = array_key_exists('html ' . $id, $recorded) || array_key_exists('refusal ' . $id, $recorded);
+            if (!$known || !is_string($case['input'] ?? null)) {
                 continue;
             }
             try {
@@ -59,7 +61,7 @@ final class TypedHtmlRendererTest extends TestCase
             } catch (CarveOptionError $refused) {
                 // A host callback the render refuses (C2-H-206) is refused on the engine path too.
                 $taken++;
-                self::assertSame($refused->getMessage(), self::engineRefusal($doc, $options), $id);
+                self::assertSame($refused->getMessage(), $recorded['refusal ' . $id] ?? null, $id);
 
                 continue;
             }
@@ -67,20 +69,9 @@ final class TypedHtmlRendererTest extends TestCase
                 continue;
             }
             $taken++;
-            self::assertSame(Engine::render(TypedSources::input($doc), $options ?? []), $html, $id);
+            self::assertSame($recorded['html ' . $id] ?? null, hash('sha256', $html), $id);
         }
         self::assertGreaterThan(500, $taken);
-    }
-
-    private static function engineRefusal(Document $doc, ?Options $options): ?string
-    {
-        try {
-            Engine::render(TypedSources::input($doc), $options ?? []);
-        } catch (CarveOptionError $refused) {
-            return $refused->getMessage();
-        }
-
-        return null;
     }
 
     /**
@@ -97,14 +88,17 @@ final class TypedHtmlRendererTest extends TestCase
             try {
                 [$options, $host] = Opts::render(Corpus::caseOptions($case));
                 $doc = Carve::parse($case['input'], Opts::of(Corpus::parseOptions(Corpus::caseOptions($case))));
-                $engine = Engine::renderWithDiagnostics(TypedSources::input($doc), $options ?? [], $host);
             } catch (Throwable) {
                 continue;
             }
+            // Null: the engine refused the case, or the case came after the engine outputs were recorded.
+            $engine = EngineOracleFixture::load('TypedHtmlRendererTest/clause-cases')['with diagnostics ' . $id] ?? null;
+            if ($engine === null) {
+                continue;
+            }
             $result = Carve::renderWithDiagnostics($doc, $options, $host);
-            self::assertSame($engine->html, $result->html, $id);
-            self::assertEquals($engine->jsonSerialize(), $result->jsonSerialize(), $id);
-            $readonly += $host === null && $engine->diagnostics === [] ? 1 : 0;
+            self::assertSame($engine['result'], hash('sha256', (string)json_encode($result)), $id);
+            $readonly += $host === null && $engine['diagnostics'] === 0 ? 1 : 0;
         }
         self::assertGreaterThan(1500, $readonly);
     }
@@ -152,9 +146,8 @@ final class TypedHtmlRendererTest extends TestCase
 
         self::assertNotNull((new ReadonlyHtml())->ofSource($source, null, true));
         self::assertSame(['derived-text-budget'], array_map(static fn ($entry): string => $entry->code, $result->diagnostics));
-        $expected = Engine::renderWithDiagnostics($source, []);
-        self::assertSame($expected->html, $result->html);
-        self::assertEquals($expected->diagnostics, $result->diagnostics);
+        $expected = EngineOracleFixture::load('TypedHtmlRendererTest/engine')['budget ' . $this->dataName()];
+        self::assertSame($expected, hash('sha256', (string)json_encode($result)));
     }
 
     /**
@@ -165,7 +158,7 @@ final class TypedHtmlRendererTest extends TestCase
     {
         $source = '*[A]: ' . str_repeat('x', 1000) . "\n\n" . str_repeat('[A]{abbr=foo} ', 1001) . "A\n";
         $doc = Carve::parse($source);
-        $expected = Engine::render($source, []);
+        $expected = EngineOracleFixture::load('TypedHtmlRendererTest/engine')['abbreviation past the parse budget'];
 
         self::assertStringEndsWith('<abbr title="' . str_repeat('x', 1000) . '">A</abbr></p>', $expected);
         self::assertSame($expected, (new ReadonlyHtml())->ofSource($source, null, false)?->html);
@@ -299,7 +292,7 @@ final class TypedHtmlRendererTest extends TestCase
         $html = (new TypedHtmlRenderer(self::engineOptions($options)))->render($doc);
 
         self::assertNotNull($html);
-        self::assertSame(Engine::render(TypedSources::input($doc), $options ?? []), $html);
+        self::assertSame(EngineOracleFixture::load('TypedHtmlRendererTest/engine')['readonly ' . $this->dataName()], $html);
         self::assertSame($html, Carve::render($doc, $options));
     }
 
@@ -331,7 +324,7 @@ final class TypedHtmlRendererTest extends TestCase
         self::assertNotNull($html);
         self::assertStringContainsString('<p>Long x.</p>', $html);
         self::assertStringNotContainsString('Not written.', $html);
-        self::assertSame(Engine::render(TypedSources::input($doc), []), $html);
+        self::assertSame(EngineOracleFixture::load('TypedHtmlRendererTest/engine')['snippet in a caption'], $html);
     }
 
     /**
@@ -353,7 +346,7 @@ final class TypedHtmlRendererTest extends TestCase
         self::assertNotNull($include->children);
         self::assertNotNull($html);
         self::assertStringContainsString('<p>One paragraph.</p>', $html);
-        self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
+        self::assertSame(EngineOracleFixture::load('TypedHtmlRendererTest/engine')['expanded includes'], $html);
         self::assertSame($html, Carve::render($doc, $options));
         self::assertTrue(TypedSources::origin($doc)?->includes);
     }
@@ -377,7 +370,7 @@ final class TypedHtmlRendererTest extends TestCase
 
         self::assertNotNull($html);
         self::assertSame([null, [['data-line-start', '3']], null], $seen);
-        self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
+        self::assertSame(EngineOracleFixture::load('TypedHtmlRendererTest/engine')['code block renderer'], $html);
         self::assertSame($html, Carve::render($doc, $options));
     }
 
@@ -414,7 +407,8 @@ final class TypedHtmlRendererTest extends TestCase
             $html = (new TypedHtmlRenderer(self::engineOptions($options)))->render($doc);
 
             self::assertNotNull($html);
-            self::assertSame(Engine::render(TypedSources::input($doc), $options ?? []), $html);
+            $key = 'xref display ' . ($options === null ? 'off' : 'on');
+            self::assertSame(EngineOracleFixture::load('TypedHtmlRendererTest/engine')[$key], $html);
         }
     }
 
@@ -434,7 +428,7 @@ final class TypedHtmlRendererTest extends TestCase
 
         self::assertNotNull($html);
         self::assertStringNotContainsString('{{', $html);
-        self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
+        self::assertSame(EngineOracleFixture::load('TypedHtmlRendererTest/engine')['include in a group ' . $this->dataName()], $html);
     }
 
     /**
@@ -454,7 +448,7 @@ final class TypedHtmlRendererTest extends TestCase
         self::assertNotNull($html);
         self::assertStringNotContainsString('color: red', $html);
         self::assertStringContainsString('<hr />', $html);
-        self::assertSame(Engine::render(TypedSources::input($doc), new Options(roundtrip: true), $host), $html);
+        self::assertSame(EngineOracleFixture::load('TypedHtmlRendererTest/engine')['render host'], $html);
         self::assertSame($html, Carve::render($doc, new Options(roundtrip: true), $host));
         self::assertSame($html, Carve::renderWithDiagnostics($doc, new Options(roundtrip: true), $host)->html);
     }

@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
-use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -38,16 +37,16 @@ final class ParsedResolvedAgainTest extends TestCase
     public function testTheParseIsResolvedAgainOnReadonlyNodes(string $source, Options $options): void
     {
         $tree = Carve::parse($source);
-        $engine = Engine::renderWithDiagnostics(TypedSources::input($tree), $options);
+        $engine = EngineOracleFixture::load('ParsedResolvedAgainTest/engine')[$this->dataName()];
 
         $result = (new ReadonlyHtml())->result($tree, $options);
         $html = (new ReadonlyHtml())->html($tree, $options);
 
         self::assertNotNull($result);
-        self::assertSame($engine->html, $result->html);
-        self::assertSame($engine->html, $html);
+        self::assertSame($engine['html'], $result->html);
+        self::assertSame($engine['html'], $html);
         self::assertSame(
-            array_map(static fn ($d) => json_encode($d), $engine->diagnostics),
+            $engine['diagnostics'],
             array_map(static fn ($d) => json_encode($d), $result->diagnostics),
         );
     }

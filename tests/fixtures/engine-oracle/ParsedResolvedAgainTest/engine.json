@@ -1,0 +1,18 @@
+{
+    "lower heading ids": {
+        "html": "<section id=\"intro-text\">\n  <h1>Intro Text</h1>\n  <p>See <a href=\"#intro-text\"></a> and :a: here.</p>\n  <section id=\"intro-text-2\">\n    <h2>Intro Text</h2>\n  </section>\n</section>",
+        "diagnostics": []
+    },
+    "no heading ids": {
+        "html": "<section>\n  <h1>Intro Text</h1>\n  <p>See <a href=\"#intro-text\"></a> and :a: here.</p>\n  <section>\n    <h2>Intro Text</h2>\n  </section>\n</section>",
+        "diagnostics": []
+    },
+    "symbols": {
+        "html": "<section id=\"Intro-Text\">\n  <h1>Intro Text</h1>\n  <p>See <a href=\"#intro-text\"></a> and A here.</p>\n  <section id=\"Intro-Text-2\">\n    <h2>Intro Text</h2>\n  </section>\n</section>",
+        "diagnostics": []
+    },
+    "symbols with a loss under strictLosses": {
+        "html": "<p>x A <mark>raw</mark></p>",
+        "diagnostics": []
+    }
+}

@@ -6,12 +6,12 @@ namespace MarkupCarve\Carve\Test\Html;
 
 use Closure;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -69,11 +69,16 @@ final class TypedSourceRenderTest extends TestCase
      */
     private function assertSameAsEngine(string $input, ?Options $options, ?PhpRender $host, string $label): int
     {
-        $expected = self::outcome(static fn (): string => Engine::render($input, $options ?? [], $host));
-        self::assertSame($expected, self::outcome(static fn (): string => Carve::render($input, $options, $host)), $label);
-        $engine = self::outcome(static fn (): array => Engine::renderWithDiagnostics($input, $options ?? [], $host)->jsonSerialize());
+        // Inputs added after the engine outputs were recorded have no engine output to compare.
+        $recorded = EngineOracleFixture::load('TypedSourceRenderTest/corpus')[$label] ?? null;
+        if ($recorded === null) {
+            return 0;
+        }
+        [$expected, $engine] = $recorded;
+        $html = self::outcome(static fn (): string => Carve::render($input, $options, $host));
+        self::assertSame($expected, hash('sha256', (string)json_encode($html)), $label);
         $typed = self::outcome(static fn (): array => Carve::renderWithDiagnostics($input, $options, $host)->jsonSerialize());
-        self::assertEquals($engine, $typed, $label . ' (diagnostics)');
+        self::assertSame($engine, hash('sha256', (string)json_encode($typed)), $label . ' (diagnostics)');
         try {
             return (new ReadonlyHtml())->ofSource($input, $options, false, $host) === null ? 0 : 1;
         } catch (Throwable) {

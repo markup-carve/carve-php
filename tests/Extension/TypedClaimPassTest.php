@@ -6,13 +6,12 @@ namespace MarkupCarve\Carve\Test\Extension;
 
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\Renderers;
 use MarkupCarve\Carve\Generated\Option\StandardRenderer;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
-use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -49,9 +48,9 @@ final class TypedClaimPassTest extends TestCase
     {
         $options = new Options(extensions: Opts::standard($name));
         $typed = (new TypedParse((new OptionsConverter($options))->toInternalFor(['parse', 'resolve'])))->parse($source, true);
-        $engine = Engine::parseWithDiagnostics($source, $options);
+        $engine = EngineOracleFixture::load('TypedClaimPassTest/engine')['tree ' . $this->dataName()];
 
-        self::assertSame(Carve::encodeTree(TypedSources::typed($engine->tree, $source)), Carve::encodeTree($typed->tree));
+        self::assertSame($engine, Carve::encodeTree($typed->tree));
         self::assertSame([], $typed->diagnostics);
     }
 
@@ -62,7 +61,7 @@ final class TypedClaimPassTest extends TestCase
         $html = (new ReadonlyHtml())->ofSource($source, $options, false);
 
         self::assertNotNull($html);
-        self::assertSame(Engine::render($source, $options), $html->html);
+        self::assertSame(EngineOracleFixture::load('TypedClaimPassTest/engine')['html ' . $this->dataName()], $html->html);
     }
 
     /**
@@ -84,7 +83,7 @@ final class TypedClaimPassTest extends TestCase
     public function testANodeResolvedAfterTheClaimsTakesTheTypedParse(string $source): void
     {
         $options = new Options(extensions: Opts::standard('carve.details'));
-        $engine = Carve::encodeTree(TypedSources::typed(Engine::parseWithDiagnostics($source, $options)->tree, $source));
+        $engine = EngineOracleFixture::load('TypedClaimPassTest/engine')['after claims ' . $this->dataName()];
         $typed = (new TypedParse((new OptionsConverter($options))->toInternalFor(['parse', 'resolve'])))->parse($source, true);
 
         self::assertSame($engine, Carve::encodeTree($typed->tree));

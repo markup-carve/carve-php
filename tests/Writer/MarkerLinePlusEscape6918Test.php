@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Test\Support\WriterTree;
@@ -120,11 +119,11 @@ final class MarkerLinePlusEscape6918Test extends TestCase
     #[DataProvider('writes')]
     public function testWriteWithoutReadBackMatchesWriteWithReadBack(string $source, string $expected): void
     {
-        $tree = WriterTree::of(Engine::parse($source));
+        $tree = WriterTree::of(Carve::parse($source, null, false));
         foreach ([true, false] as $readsSupplied) {
             $written = Writer::writeWithDiagnostics($tree, readsSupplied: $readsSupplied)->source;
             self::assertSame($expected, $written);
-            self::assertTrue(TreeEquality::equal($tree, WriterTree::of(Engine::parse($written))));
+            self::assertTrue(TreeEquality::equal($tree, WriterTree::of(Carve::parse($written, null, false))));
         }
     }
 }

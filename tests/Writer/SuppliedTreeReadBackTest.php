@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Writer\Writer;
@@ -152,7 +152,7 @@ final class SuppliedTreeReadBackTest extends TestCase
      */
     private static function read(string $source): array
     {
-        $tree = json_decode(Engine::toJson($source), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
         self::assertIsArray($tree);
 
         return $tree;

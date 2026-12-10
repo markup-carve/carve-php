@@ -25,11 +25,11 @@ use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\Value\Attributes;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyTransforms;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -138,9 +138,8 @@ final class ReadonlyReresolutionTest extends TestCase
 
         self::assertNotNull($result);
         self::assertSame([], $result->diagnostics);
-        $expected = Engine::renderWithDocumentTransforms($source, [$transform], $options ?? []);
-        self::assertSame($expected->html, $result->html);
-        self::assertEquals($expected->diagnostics, $result->diagnostics);
+        $expected = EngineOracleFixture::load('ReadonlyReresolutionTest/engine')[$this->dataName()];
+        self::assertSame($expected, json_decode((string)json_encode($result), true));
     }
 
     /**

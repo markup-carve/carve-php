@@ -6,14 +6,15 @@ namespace MarkupCarve\Carve\Test\Block;
 
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Export\Exports;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Test\Support\ImportTree;
+use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -34,8 +35,9 @@ final class LeafExtensionTest extends TestCase
             [['type' => 'text', 'value' => 'x '], ['children' => [['type' => 'text', 'value' => 'y']], 'type' => 'strong']],
             $node['children'],
         );
-        self::assertSame('<div id="v" class="ext-a first last" k="v">x <strong>y</strong></div>', Engine::render($source));
-        self::assertSame(Engine::toJson($source), Engine::encodeTree(Engine::decodeTree(Engine::toJson($source))));
+        self::assertSame('<div id="v" class="ext-a first last" k="v">x <strong>y</strong></div>', Carve::render(Opts::doc($source)));
+        $json = Carve::encodeTree(Carve::parse($source));
+        self::assertSame($json, Carve::encodeTree(Carve::decodeTree($json)));
     }
 
     public function testKeepsLazyLinesInTheirParagraphAndWritesAParagraphOpenerSafely(): void
@@ -49,7 +51,7 @@ final class LeafExtensionTest extends TestCase
                 ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => '::a[x]']]],
             ],
         ];
-        $output = Engine::writeWithDiagnostics($text);
+        $output = Carve::writeWithDiagnostics(WriterTree::document($text));
         self::assertSame([], $output->diagnostics);
         self::assertSame("\\:\\:a[x]\n", $output->source);
         self::assertEquals($text['children'], self::blocks($output->source));
@@ -67,7 +69,7 @@ final class LeafExtensionTest extends TestCase
     #[DataProvider('containers')]
     public function testOpensInsideABlockContainer(string $source): void
     {
-        self::assertStringContainsString('"type":"leaf_extension"', Engine::toJson($source));
+        self::assertStringContainsString('"type":"leaf_extension"', Carve::encodeTree(Carve::parse($source)));
     }
 
     public function testKeepsALineBlockLineAsText(): void
@@ -81,9 +83,9 @@ final class LeafExtensionTest extends TestCase
     {
         self::assertSame('leaf_extension', self::blocks("::a[x [y] \\] z]\n")[0]['type']);
         self::assertSame('paragraph', self::blocks("::a[x] tail\n")[0]['type']);
-        $broken = Engine::writeWithDiagnostics(self::leaf([['type' => 'text', 'value' => "x\ny"]]));
+        $broken = Carve::writeWithDiagnostics(WriterTree::document(self::leaf([['type' => 'text', 'value' => "x\ny"]])));
         self::assertContains('field-unspellable', self::codes($broken->diagnostics));
-        $bracketed = Engine::writeWithDiagnostics(self::leaf([['type' => 'text', 'value' => '[x]y]']]));
+        $bracketed = Carve::writeWithDiagnostics(WriterTree::document(self::leaf([['type' => 'text', 'value' => '[x]y]']])));
         self::assertSame("::a[[x]y\\]]\n", $bracketed->source);
         self::assertSame([], $bracketed->diagnostics);
     }
@@ -91,13 +93,13 @@ final class LeafExtensionTest extends TestCase
     public function testPairsLabelBracketsAcrossTextNodesAndEscapesOnlyWhatWouldBreakTheLine(): void
     {
         $text = static fn (string $value): array => ['type' => 'text', 'value' => $value];
-        self::assertSame("::a[x\\[y]\n", Engine::write(self::leaf([$text('x[y')])));
+        self::assertSame("::a[x\\[y]\n", Carve::write(WriterTree::document(self::leaf([$text('x[y')]))));
         $strong = ['type' => 'strong', 'children' => [$text('y')]];
-        self::assertSame("::a[x[*y*]]\n", Engine::write(self::leaf([$text('x['), $strong, $text(']')])));
-        self::assertSame("::a[\\[x\\](y)]\n", Engine::write(self::leaf([$text('[x](y)')])));
+        self::assertSame("::a[x[*y*]]\n", Carve::write(WriterTree::document(self::leaf([$text('x['), $strong, $text(']')]))));
+        self::assertSame("::a[\\[x\\](y)]\n", Carve::write(WriterTree::document(self::leaf([$text('[x](y)')]))));
         foreach ([[$text('x[y')], [$text('[x](y)')]] as $children) {
             $expected = [['children' => $children, 'name' => 'a', 'type' => 'leaf_extension']];
-            self::assertSame($expected, self::blocks(Engine::write(self::leaf($children))));
+            self::assertSame($expected, self::blocks(Carve::write(WriterTree::document(self::leaf($children)))));
         }
     }
 
@@ -109,19 +111,19 @@ final class LeafExtensionTest extends TestCase
         self::assertSame('test.leaf', $node['name']);
         self::assertSame(['body' => 'x *y*', 'form' => 'leaf', 'name' => 'a'], $node['source']);
         self::assertSame(['classes' => ['wide']], $node['attrs']);
-        $output = Engine::writeWithDiagnostics($tree);
+        $output = Carve::writeWithDiagnostics(WriterTree::document($tree));
         self::assertSame("::a[x *y*]{.wide}\n", $output->source);
         self::assertSame([], $output->diagnostics);
         self::assertSame(
             [],
-            Engine::writeWithDiagnostics($tree, null, ['extensions' => [self::definition()]])->diagnostics,
+            Carve::writeWithDiagnostics(WriterTree::document($tree), Opts::of(['extensions' => [self::definition()]]), null)->diagnostics,
         );
     }
 
     public function testAClaimedLeafWhoseLabelReadsLikeABlockOpenerWritesBack(): void
     {
         foreach (["::a[# hi]\n", "::a[- item]\n"] as $source) {
-            $output = Engine::writeWithDiagnostics(self::tree($source, ['extensions' => [self::definition()]]));
+            $output = Carve::writeWithDiagnostics(WriterTree::document(self::tree($source, ['extensions' => [self::definition()]])));
             self::assertSame($source, $output->source);
             self::assertSame([], $output->diagnostics);
         }
@@ -129,16 +131,16 @@ final class LeafExtensionTest extends TestCase
 
     public function testImportsADivWithAnExtClassAndInlineContentAsALeaf(): void
     {
-        $result = Engine::importDocument('<div class="ext-a wide">x <strong>y</strong></div>', ['from' => 'html']);
+        $result = Carve::importDocument('<div class="ext-a wide">x <strong>y</strong></div>', ...Opts::import(['from' => 'html']));
         $node = ImportTree::array($result)['children'][0] ?? null;
         self::assertIsArray($node);
         self::assertSame('leaf_extension', $node['type'] ?? null);
         self::assertSame('a', $node['name'] ?? null);
         self::assertSame(['classes' => ['wide']], $node['attrs'] ?? null);
-        self::assertSame('<div class="ext-a wide">x <strong>y</strong></div>', Engine::render($result->source));
-        $div = ImportTree::array(Engine::importDocument(
+        self::assertSame('<div class="ext-a wide">x <strong>y</strong></div>', Carve::render(Opts::doc($result->source)));
+        $div = ImportTree::array(Carve::importDocument(
             '<div class="ext-a"><p>x</p></div>',
-            ['from' => 'html'],
+            ...Opts::import(['from' => 'html']),
         ))['children'][0] ?? null;
         self::assertIsArray($div);
         self::assertSame('div', $div['type'] ?? null);
@@ -155,8 +157,8 @@ final class LeafExtensionTest extends TestCase
     #[DataProvider('codeSpanBrackets')]
     public function testCountsTheBracketsOfACodeSpanInTheLabelAsTheLineShapeDoes(string $source): void
     {
-        self::assertSame($source, Engine::format($source));
-        self::assertSame($source, Engine::write(Engine::parse($source)));
+        self::assertSame($source, Carve::format($source));
+        self::assertSame($source, Carve::write(WriterTree::document(Carve::parse($source))));
     }
 
     /**
@@ -170,27 +172,27 @@ final class LeafExtensionTest extends TestCase
     #[DataProvider('textBrackets')]
     public function testStillEscapesTheTextBracketsTheShapeWouldCount(string $source): void
     {
-        self::assertSame($source, Engine::format($source));
+        self::assertSame($source, Carve::format($source));
     }
 
     public function testExportsTheLabelAsAParagraphInsteadOfDroppingIt(): void
     {
-        $tree = Engine::parse("::a[x *y*]\n\n::b[]\n");
-        self::assertSame("x **y**\n", Exports::run('markdown', $tree, [])->output);
-        self::assertSame("x y\n", Exports::run('plain', $tree, [])->output);
-        self::assertStringContainsString('x ', Exports::run('ansi', $tree, [])->output);
+        $tree = Carve::parse("::a[x *y*]\n\n::b[]\n");
+        self::assertSame("x **y**\n", Carve::writeTo('markdown', $tree));
+        self::assertSame("x y\n", Carve::writeTo('plain', $tree));
+        self::assertStringContainsString('x ', Carve::writeTo('ansi', $tree));
     }
 
     public function testLintsTheInlineContentOfItsLabel(): void
     {
-        self::assertContains('unresolved-footnote', self::codes(Engine::lint("::a[see [^n]]\n")));
+        self::assertContains('unresolved-footnote', self::codes(Carve::lint("::a[see [^n]]\n")));
     }
 
     public function testReadsBackATreeWhoseLabelNestsToTheInlineDepthCap(): void
     {
         $source = '::a[' . str_repeat('{*', 200) . 'x' . str_repeat('*}', 200) . "]\n";
-        $json = Engine::encodeTree(Engine::parse($source));
-        self::assertSame($json, Engine::encodeTree(Engine::decodeTree($json)));
+        $json = Carve::encodeTree(Carve::parse($source));
+        self::assertSame($json, Carve::encodeTree(Carve::decodeTree($json)));
     }
 
     private static function definition(): ExtensionDefinition
@@ -235,7 +237,7 @@ final class LeafExtensionTest extends TestCase
      */
     private static function tree(string $source, array $options = []): array
     {
-        $tree = json_decode(Engine::toJson($source, $options), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source, Opts::of($options))), true, 512, JSON_THROW_ON_ERROR);
         self::assertIsArray($tree);
 
         return self::withoutPositions($tree);

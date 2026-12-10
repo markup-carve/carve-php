@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Conformance;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\PositionChecker;
 use PHPUnit\Framework\TestCase;
 
@@ -16,7 +16,7 @@ final class PositionCheckerSiblingTest extends TestCase
     public function testDelimitedTableCommentBeforeCaptionIsExempt(): void
     {
         $source = "{table}\n```csv\nName\nAda\n```\n%% source: survey\n^ Members";
-        $tree = json_decode(Engine::toJson($source), true, 4096, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 4096, JSON_THROW_ON_ERROR);
 
         $this->assertSame([], (new PositionChecker($source))->failures($tree));
     }

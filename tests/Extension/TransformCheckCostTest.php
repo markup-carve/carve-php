@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Test\Extension;
 
 use Closure;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Extensions;
@@ -60,7 +59,7 @@ final class TransformCheckCostTest extends TestCase
 
     public function testEqualButChangedValueCountsAsChanged(): void
     {
-        $doc = Engine::parse(self::DOC);
+        $doc = TreeReader::read(Carve::encodeTree(Carve::parse(self::DOC)));
         $copy = Extensions::copy($doc);
         self::assertTrue(Extensions::same($copy, $doc));
 
@@ -127,7 +126,7 @@ final class TransformCheckCostTest extends TestCase
     #[DataProvider('views')]
     public function testCheckTreeOfAgreesWithTheJsonCheck(Closure $edit): void
     {
-        $view = Extensions::copy(Engine::parse(self::DOC));
+        $view = Extensions::copy(TreeReader::read(Carve::encodeTree(Carve::parse(self::DOC))));
         $edit($view);
 
         self::assertSame(self::outcome(static fn () => TreeReader::check(TreeEncoder::json($view, null))), self::outcome(

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Test\Support\WriterTree;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -55,8 +54,8 @@ final class TreeOpenerSpanTest extends TestCase
         $out = Carve::format($input . "\n");
         self::assertSame($expected . "\n", $out);
         self::assertSame(
-            TreeEquality::normalize(WriterTree::of(Engine::parse($input . "\n"))),
-            TreeEquality::normalize(WriterTree::of(Engine::parse($out))),
+            TreeEquality::normalize(WriterTree::of(Carve::parse($input . "\n", null, false))),
+            TreeEquality::normalize(WriterTree::of(Carve::parse($out, null, false))),
         );
     }
 }

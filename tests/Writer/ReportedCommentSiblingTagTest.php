@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Test\Support\WriterTree;
 use PHPUnit\Framework\TestCase;
@@ -26,8 +25,8 @@ final class ReportedCommentSiblingTagTest extends TestCase
             self::assertSame($expected . "\n", $written->source);
             self::assertSame([], $written->diagnostics);
             self::assertTrue(TreeEquality::equal(
-                WriterTree::of(Engine::parse($source)),
-                WriterTree::of(Engine::parse($written->source)),
+                WriterTree::of(Carve::parse($source, null, false)),
+                WriterTree::of(Carve::parse($written->source, null, false)),
             ));
         }
     }

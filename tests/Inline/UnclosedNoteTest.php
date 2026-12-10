@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Inline;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Ast\Generated\Footnote;
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Strong;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -40,7 +46,7 @@ final class UnclosedNoteTest extends TestCase
     #[DataProvider('trees')]
     public function testReadsAsTheRulingSays(string $input, string $expected): void
     {
-        $this->assertSame($expected, self::shape(Engine::parse($input)->children));
+        $this->assertSame($expected, self::shape(Carve::parse($input)->children));
     }
 
     /**
@@ -61,10 +67,10 @@ final class UnclosedNoteTest extends TestCase
     #[DataProvider('writes')]
     public function testWritesAFixedPoint(string $input, string $expected): void
     {
-        $result = Engine::formatWithDiagnostics($input);
+        $result = Carve::formatWithDiagnostics($input);
         $this->assertSame($expected, $result->source);
         $this->assertSame([], $result->diagnostics);
-        $this->assertSame($expected, Engine::format($expected));
+        $this->assertSame($expected, Carve::format($expected));
     }
 
     /**
@@ -74,27 +80,27 @@ final class UnclosedNoteTest extends TestCase
     {
         $input = str_repeat('x ^[a [^1] ^[[^] b ', 2000) . "\n\n[^1]: n\n";
         $start = hrtime(true);
-        $json = Engine::toJson($input);
+        $json = Carve::encodeTree(Carve::parse($input));
         $this->assertLessThan(5e9, hrtime(true) - $start);
         // C2-I-118 and the carve#6900 ruling: pushed unclosed notes occupy depth slots.
         $this->assertSame(199, substr_count($json, '"footnote_ref"'));
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Node> $nodes
+     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
      */
     private static function shape(array $nodes): string
     {
         $out = [];
         foreach ($nodes as $node) {
-            $out[] = match ($node->type) {
-                'text' => 't"' . $node->f['value'] . '"',
-                'paragraph' => 'p(' . self::shape($node->children) . ')',
-                'inline_footnote' => 'note(' . self::shape($node->children) . ')',
-                'footnote_ref' => 'ref(' . $node->f['key'] . ')',
-                'footnote' => 'footnote(' . $node->f['key'] . ')',
-                'strong' => 'strong(' . self::shape($node->children) . ')',
-                default => $node->type,
+            $out[] = match (true) {
+                $node instanceof Text => 't"' . $node->value . '"',
+                $node instanceof Paragraph => 'p(' . self::shape($node->children) . ')',
+                $node instanceof InlineFootnote => 'note(' . self::shape($node->children) . ')',
+                $node instanceof FootnoteRef => 'ref(' . $node->key . ')',
+                $node instanceof Footnote => 'footnote(' . $node->key . ')',
+                $node instanceof Strong => 'strong(' . self::shape($node->children) . ')',
+                default => $node->type()->value,
             };
         }
 

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Block;
 
 use LogicException;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -19,9 +20,7 @@ final class TypedParseMemoryTest extends TestCase
      */
     private const PROBE = <<<'PHP'
         $source = stream_get_contents(STDIN);
-        $parse = $argv[1] === 'typed'
-            ? static fn () => \MarkupCarve\Carve\Carve::parse($source)
-            : static fn () => \MarkupCarve\Carve\Engine::parse($source);
+        $parse = static fn () => \MarkupCarve\Carve\Carve::parse($source);
         $tree = $parse();
         unset($tree);
         gc_collect_cycles();
@@ -57,11 +56,12 @@ final class TypedParseMemoryTest extends TestCase
     #[DataProvider('sources')]
     public function testTypedParsePeaksAtOrBelowTheEngineParse(string $source): void
     {
-        $typed = self::probe('typed', $source);
-        $engine = self::probe('engine', $source);
+        $typed = self::probe($source);
+        // The engine parse peaks were the same on PHP 8.2 to 8.5 when they were recorded.
+        $engine = EngineOracleFixture::load('TypedParseMemoryTest/engine-peaks')[$this->dataName()];
 
         // Allocator rounding differs slightly between PHP versions; the old peaks were 6% (wide) and 52% (CC-1488) above.
-        self::assertLessThanOrEqual((int)($engine['peak'] * 1.02), $typed['peak']);
+        self::assertLessThanOrEqual((int)($engine * 1.02), $typed['peak']);
         self::assertSame(0, $typed['cycles']);
         // A few hundred bytes are the probe's own variables; the leaked trees were megabytes.
         self::assertLessThan(4096, $typed['left']);
@@ -70,11 +70,11 @@ final class TypedParseMemoryTest extends TestCase
     /**
      * @return array{peak: int, left: int, cycles: int}
      */
-    private static function probe(string $parse, string $source): array
+    private static function probe(string $source): array
     {
         $autoload = dirname(__DIR__, 2) . '/vendor/autoload.php';
         $program = 'require ' . var_export($autoload, true) . '; ' . self::PROBE;
-        $process = proc_open([PHP_BINARY, '-d', 'memory_limit=1G', '-r', $program, '--', $parse], [
+        $process = proc_open([PHP_BINARY, '-d', 'memory_limit=1G', '-r', $program], [
             0 => ['pipe', 'r'],
             1 => ['pipe', 'w'],
             2 => ['pipe', 'w'],

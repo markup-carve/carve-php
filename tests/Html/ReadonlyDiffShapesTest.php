@@ -6,12 +6,10 @@ namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveRenderError;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
-use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\ReadonlyDiff;
-use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -51,7 +49,7 @@ final class ReadonlyDiffShapesTest extends TestCase
         $html = (new ReadonlyDiff())->of($old, $new, null);
 
         self::assertNotNull($html);
-        self::assertSame(Engine::renderDiff(TypedSources::internal($old), TypedSources::internal($new), []), $html);
+        self::assertSame(EngineOracleFixture::load('ReadonlyDiffShapesTest/engine')['notes ' . $this->dataName()], $html);
     }
 
     /**
@@ -171,11 +169,7 @@ final class ReadonlyDiffShapesTest extends TestCase
 
         self::assertNotNull($html);
         self::assertSame(
-            Engine::renderDiff(
-                TypedSources::internal($old),
-                TypedSources::internal($new),
-                (new OptionsConverter($options))->toSelectedArray(),
-            ),
+            EngineOracleFixture::load('ReadonlyDiffShapesTest/engine')['options ' . $this->dataName()],
             $html,
         );
     }
@@ -189,17 +183,8 @@ final class ReadonlyDiffShapesTest extends TestCase
         $before = Carve::parse("a\n");
         $after = Carve::parse("# Heading\n");
 
-        $engine = null;
-        try {
-            Engine::renderDiff(
-                TypedSources::internal($before),
-                TypedSources::internal($after),
-                (new OptionsConverter($options))->toSelectedArray(),
-            );
-        } catch (CarveRenderError $e) {
-            $engine = $e;
-        }
-        self::assertNotNull($engine);
+        $engine = EngineOracleFixture::load('ReadonlyDiffShapesTest/engine')['strict loss'];
+        self::assertSame(CarveRenderError::class, $engine);
         $this->expectException(CarveRenderError::class);
         (new ReadonlyDiff())->of($before, $after, $options);
     }

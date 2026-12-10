@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -59,11 +58,11 @@ final class Stage4ClausesTest extends TestCase
     {
         foreach (['lines', 'rows', 'cols'] as $key) {
             $bad = '@' . $key . ':99999999999999999999-9999999999999999999';
-            $tree = json_decode(Engine::toJson('{{ a.crv ' . $bad . ' }}'), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse('{{ a.crv ' . $bad . ' }}')), true);
             $this->assertSame([$bad], $tree['children'][0]['invalid']);
             $this->assertArrayNotHasKey('options', $tree['children'][0]);
             $good = '@' . $key . ':9999999999999999999-99999999999999999999';
-            $tree = json_decode(Engine::toJson('{{ a.crv ' . $good . ' }}'), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse('{{ a.crv ' . $good . ' }}')), true);
             $this->assertSame(substr($good, strlen($key) + 2), $tree['children'][0]['options'][$key]);
         }
     }
@@ -78,7 +77,7 @@ final class Stage4ClausesTest extends TestCase
                 "$$`x`\n^ Cap" => ['paragraph', 'math'],
             ] as $source => [$type, $role]
         ) {
-            $tree = json_decode(Engine::toJson($source), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
             $block = $tree['children'][0];
             $this->assertSame($type, $block['type'], $source);
             $this->assertSame($role, $block['role'] ?? null, $source);
@@ -126,7 +125,7 @@ final class Stage4ClausesTest extends TestCase
     public function testC2B205EmptyQuotedRegionAndCodeAreInvalid(): void
     {
         $source = '{{ a.crv @region:"" @code:\'\' }}';
-        $tree = json_decode(Engine::toJson($source), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
         $include = $tree['children'][0];
         $this->assertSame('include', $include['type']);
         $this->assertArrayNotHasKey('options', $include);
@@ -156,7 +155,7 @@ final class Stage4ClausesTest extends TestCase
         foreach (['|' => 'line_block', '>' => 'block_quote', '\\' => 'div'] as $sigil => $type) {
             foreach ([' ', '  ', '    '] as $spaces) {
                 foreach (['a', '#', '{.c}', '[x]', '"T"', '%% c', "\tx", '😀'] as $tail) {
-                    $tree = json_decode(Engine::toJson(":::$spaces$sigil$tail\nx\n:::"), true);
+                    $tree = json_decode(Carve::encodeTree(Carve::parse(":::$spaces$sigil$tail\nx\n:::")), true);
                     $this->assertSame($type, $tree['children'][0]['type'], $sigil . $tail);
                 }
             }
@@ -166,14 +165,14 @@ final class Stage4ClausesTest extends TestCase
     public function testC2B119AnonymousFallbackAndGluedRun(): void
     {
         foreach (['*', '{.x}', ')', '%% c'] as $tail) {
-            $tree = json_decode(Engine::toJson("::: $tail\nx\n:::"), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse("::: $tail\nx\n:::")), true);
             $this->assertSame('div', $tree['children'][0]['type'], $tail);
         }
         foreach ([':::[x]', ':::*'] as $line) {
-            $tree = json_decode(Engine::toJson($line), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($line)), true);
             $this->assertSame('paragraph', $tree['children'][0]['type'], $line);
         }
-        $tree = json_decode(Engine::toJson(':::note'), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse(':::note')), true);
         $this->assertSame('admonition', $tree['children'][0]['type']);
     }
 
@@ -187,7 +186,7 @@ final class Stage4ClausesTest extends TestCase
                 "- > a\n  > \t::: |\n  > \tx\n  > \t:::" => "\tx",
             ] as $source => $value
         ) {
-            $tree = json_decode(Engine::toJson($source), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
             $line = $this->findType($tree, 'line');
             $this->assertSame($value, $line['children'][0]['value'] ?? null);
         }
@@ -195,14 +194,14 @@ final class Stage4ClausesTest extends TestCase
 
     public function testC2B113UnclosedLineBlockDropsTrailingBlankLines(): void
     {
-        $tree = json_decode(Engine::toJson("::: |\nRoses are red\n  Violets are blue\n\n"), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse("::: |\nRoses are red\n  Violets are blue\n\n")), true);
         $this->assertCount(2, $tree['children'][0]['children']);
     }
 
     public function testC2B069TabAfterTermMarkIsNotText(): void
     {
         foreach ([":: \tx", "- :: \tx\n- a", "> :: \tx", "::  \t x"] as $source) {
-            $tree = json_decode(Engine::toJson($source), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
             $term = $this->findType($tree, 'definition_term');
             $this->assertSame('x', $term['children'][0]['value'] ?? null, $source);
         }
@@ -211,7 +210,7 @@ final class Stage4ClausesTest extends TestCase
     public function testC2B137CommentOnlyLineKeepsLazyOwnership(): void
     {
         foreach (["> a\n{.c}\n%% x", "> a\n{.c}\n%% x\nq"] as $source) {
-            $tree = json_decode(Engine::toJson($source), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
             $this->assertCount(1, $tree['children']);
             $this->assertSame('block_quote', $tree['children'][0]['type']);
             $this->assertSame('paragraph', $tree['children'][0]['children'][0]['type']);
@@ -228,15 +227,15 @@ final class Stage4ClausesTest extends TestCase
                 ":: t\n: d\n  - one\n- x" => ['definition_list', 'list'],
             ] as $source => $types
         ) {
-            $tree = json_decode(Engine::toJson($source), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
             $this->assertSame($types, array_column($tree['children'], 'type'), $source);
         }
-        $tree = json_decode(Engine::toJson("Text[^n].\n\n[^n]: note\n  - one\nx"), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse("Text[^n].\n\n[^n]: note\n  - one\nx")), true);
         $this->assertSame(['paragraph', 'footnote'], array_column($tree['children'], 'type'));
         // C2-B-020: without the quote mark, a marker below a list in a quote is a lazy line of its item.
-        $tree = json_decode(Engine::toJson("Text[^n].\n\n[^n]: note\n\n  > - one\n- x"), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse("Text[^n].\n\n[^n]: note\n\n  > - one\n- x")), true);
         $this->assertSame(['paragraph', 'footnote'], array_column($tree['children'], 'type'));
-        $tree = json_decode(Engine::toJson("> - a\n- b"), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse("> - a\n- b")), true);
         $this->assertSame(['block_quote'], array_column($tree['children'], 'type'));
     }
 
@@ -244,18 +243,18 @@ final class Stage4ClausesTest extends TestCase
     {
         foreach ([' ', '!', '-', '/', '>', '?', 'X', '_', 'x'] as $state) {
             $source = '. [' . $state . '] . x';
-            $tree = json_decode(Engine::toJson($source), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
             $this->assertSame('list', $tree['children'][0]['type'], $source);
             $this->assertSame('list', $tree['children'][0]['children'][0]['children'][0]['type'], $source);
         }
-        $tree = json_decode(Engine::toJson('. . x'), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse('. . x')), true);
         $this->assertSame('paragraph', $tree['children'][0]['type']);
     }
 
     public function testC2A073EmptyQuotedFenceTitleHasOneTextNode(): void
     {
         foreach (["```\"\"\ncode\n```", "```python \"\"\ncode\n```"] as $source) {
-            $tree = json_decode(Engine::toJson($source), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
             $this->assertCount(1, $tree['children'][0]['title']);
             $this->assertSame('text', $tree['children'][0]['title'][0]['type']);
             $this->assertSame('', $tree['children'][0]['title'][0]['value']);
@@ -271,12 +270,12 @@ final class Stage4ClausesTest extends TestCase
                 "![a][b\t%% c]", '![a %% b](x)', "![a\t%% b](x)", '![a][ [x] ]', '![ ][]',
             ] as $form
         ) {
-            $tree = json_decode(Engine::toJson($form . "\n^ cap"), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($form . "\n^ cap")), true);
             $this->assertSame('paragraph', $tree['children'][0]['type'], $form);
             $this->assertCount(1, $tree['children'], $form);
         }
         foreach (['![a][b\\]c]', '![a][ @x]', '![a][]'] as $form) {
-            $tree = json_decode(Engine::toJson($form . "\n^ cap"), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($form . "\n^ cap")), true);
             $this->assertSame('paragraph', $tree['children'][0]['type'], $form);
             $this->assertSame('image', $tree['children'][0]['role'] ?? null, $form);
             $this->assertSame('caption', $tree['children'][0]['caption']['type'] ?? null, $form);
@@ -286,7 +285,7 @@ final class Stage4ClausesTest extends TestCase
     public function testC2B084ExpansionKeepsWhitespaceAfterRequiredSpace(): void
     {
         foreach ([' ' => ' Hyper Text', "\t" => "\tHyper Text"] as $space => $value) {
-            $tree = json_decode(Engine::toJson("*[HTML]: $space" . "Hyper Text\n\nHTML"), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse("*[HTML]: $space" . "Hyper Text\n\nHTML")), true);
             $this->assertSame($value, $tree['children'][0]['expansion'] ?? null);
         }
     }
@@ -337,7 +336,7 @@ final class Stage4ClausesTest extends TestCase
     public function testC2I118FailedOpenerAtCapIsText(): void
     {
         foreach (['^[^"]', '![^"]', ':n[^"]'] as $form) {
-            $tree = json_decode(Engine::toJson(str_repeat('{^', 200) . $form . str_repeat('^}', 200)), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse(str_repeat('{^', 200) . $form . str_repeat('^}', 200))), true);
             $this->assertNull($this->findType($tree, 'footnote_ref'), $form);
             $this->assertStringContainsString(substr($form, 0, -2), Carve::render(str_repeat('{^', 200) . $form), $form);
         }
@@ -346,16 +345,16 @@ final class Stage4ClausesTest extends TestCase
     public function testC2I118InlineDepthStartsAtZeroInsideDeepBlocks(): void
     {
         $source = str_repeat('> ', 198) . '- *[x](u)';
-        $tree = json_decode(Engine::toJson($source), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
         $this->assertNotNull($this->findType($tree, 'link'));
         $this->assertNotNull($this->findType($tree, 'list'));
-        $tree = json_decode(Engine::toJson(str_repeat('{^', 199) . '^[x]' . str_repeat('^}', 199)), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse(str_repeat('{^', 199) . '^[x]' . str_repeat('^}', 199))), true);
         $this->assertNotNull($this->findType($tree, 'inline_footnote'));
     }
 
     public function testC2B190BlockDepthLimitCountsOnlyBlocks(): void
     {
-        $tree = json_decode(Engine::toJson(str_repeat('> ', 201) . 'x'), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse(str_repeat('> ', 201) . 'x')), true);
         $depth = 0;
         $node = $tree;
         while (($node['children'][0]['type'] ?? null) === 'block_quote') {
@@ -365,12 +364,12 @@ final class Stage4ClausesTest extends TestCase
         $this->assertSame(200, $depth);
         $this->assertSame('> x', $node['children'][0]['children'][0]['value'] ?? null);
         $source = str_repeat('> ', 197) . "- one\n" . str_repeat('> ', 197) . '- two';
-        $tree = json_decode(Engine::toJson($source), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
         $list = $this->findType($tree, 'list');
         $this->assertCount(2, $list['children'] ?? []);
         // carve#6610 (ruled B): the sibling item would be block 201, so the marker is text of a lazy line.
         $source = str_repeat('> ', 198) . "- one\n" . str_repeat('> ', 198) . '- two';
-        $tree = json_decode(Engine::toJson($source), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
         $list = $this->findType($tree, 'list');
         $this->assertCount(1, $list['children'] ?? []);
         $this->assertStringContainsString('- two', Carve::render($source));
@@ -380,14 +379,14 @@ final class Stage4ClausesTest extends TestCase
     {
         foreach ([2, 5, 50] as $declared) {
             $source = "{table header-rows=$declared}\n```csv\na,b\nc,d\n```";
-            $tree = json_decode(Engine::toJson($source), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
             $this->assertSame(['table_head'], array_column($tree['children'][0]['children'], 'type'));
             $this->assertCount(2, $tree['children'][0]['children'][0]['children']);
         }
-        $tree = json_decode(Engine::toJson("{table header-rows=1 footer-rows=5}\n```csv\na\nb\nc\n```"), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse("{table header-rows=1 footer-rows=5}\n```csv\na\nb\nc\n```")), true);
         $this->assertSame(['table_head', 'table_foot'], array_column($tree['children'][0]['children'], 'type'));
         $this->assertCount(2, $tree['children'][0]['children'][1]['children']);
-        $tree = json_decode(Engine::toJson("{table header-rows=2 footer-rows=2}\n```csv\na\nb\nc\n```"), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse("{table header-rows=2 footer-rows=2}\n```csv\na\nb\nc\n```")), true);
         $this->assertSame(['table_head', 'table_foot'], array_column($tree['children'][0]['children'], 'type'));
         $this->assertCount(1, $tree['children'][0]['children'][1]['children']);
     }
@@ -396,7 +395,7 @@ final class Stage4ClausesTest extends TestCase
     {
         foreach (['`', '!`', '$`', '$$`'] as $opener) {
             $source = 'see ' . $opener . 'unclosed *x* and [y](/u)';
-            $tree = json_decode(Engine::toJson($source), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
             $this->assertNull($this->findType($tree, 'code'), $opener);
             $this->assertNull($this->findType($tree, 'math'), $opener);
             $this->assertNull($this->findType($tree, 'literal_inline'), $opener);
@@ -428,7 +427,7 @@ final class Stage4ClausesTest extends TestCase
     {
         foreach (['= Title', '# Title'] as $marker) {
             $source = $marker . "\n%% note\n  continues";
-            $tree = json_decode(Engine::toJson($source), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
             $this->assertSame('heading', $tree['children'][0]['type'], $marker);
             $this->assertCount(1, $tree['children'], $marker);
             $this->assertNotNull($this->findType($tree, 'comment'), $marker);
@@ -446,7 +445,7 @@ final class Stage4ClausesTest extends TestCase
                 '{{ a.crv @cols:"a,,b" }}' => [['@cols:"a,,b"'], '<p>{{ a.crv @cols:"a,,b" }}</p>'],
             ] as $source => [$invalid, $html]
         ) {
-            $tree = json_decode(Engine::toJson($source), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
             $this->assertSame('include', $tree['children'][0]['type'], $source);
             $this->assertSame($invalid, $tree['children'][0]['invalid'] ?? null, $source);
             $this->assertSame($html, Carve::render($source), $source);
@@ -457,14 +456,14 @@ final class Stage4ClausesTest extends TestCase
     {
         $source = "| `a | 1 |\n+ b` | 2 |";
         $this->assertSame("<table>\n  <tbody>\n    <tr><td>`a b`</td><td>1 2</td></tr>\n  </tbody>\n</table>", Carve::render($source));
-        $tree = json_decode(Engine::toJson($source), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
         $this->assertNull($this->findType($tree, 'code'));
     }
 
     public function testC2B173BlockedSpanMarksRemainCellText(): void
     {
         foreach (['| < | x |' => '<', '| ^ | x |' => '^', '|= ^ |= A |' => '^'] as $row => $mark) {
-            $tree = json_decode(Engine::toJson($row), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($row)), true);
             $this->assertSame($mark, $this->findType($tree, 'text')['value'] ?? null, $row);
         }
         $source = "{footer-rows=1}\n|= ^ |= A |\n| 1 | 2 |\n| ^ | 3 |";
@@ -477,14 +476,14 @@ final class Stage4ClausesTest extends TestCase
     public function testC2I002EscapedTrailingSpaceAndTabInCode(): void
     {
         foreach (["`a\\ \nb`" => "a\\ \nb", "`a\\\t\nb`" => "a\\\nb"] as $source => $value) {
-            $tree = json_decode(Engine::toJson($source), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
             $this->assertSame($value, $this->findType($tree, 'code')['value'] ?? null);
         }
     }
 
     public function testC2I102EscapedSpaceBeforeCellPaddingIsAHardBreak(): void
     {
-        $tree = json_decode(Engine::toJson('| a\\  |'), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse('| a\\  |')), true);
         $this->assertNotNull($this->findType($tree, 'hard_break'));
         $this->assertNull($this->findType($tree, 'non_breaking_space'));
         $this->assertSame("<table>\n  <tbody>\n    <tr><td>a<br>\n</td></tr>\n  </tbody>\n</table>", Carve::render('| a\\  |'));
@@ -524,7 +523,7 @@ final class Stage4ClausesTest extends TestCase
     public function testC2A182IncludePositionExcludesTrailingWhitespace(): void
     {
         foreach (["{{ a.crv }}  \n" => [0, 13], "  {{ a.crv }}  \n" => [2, 15]] as $source => [$start, $end]) {
-            $tree = json_decode(Engine::toJson($source), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
             $pos = $tree['children'][0]['pos'];
             $this->assertSame($start, $pos['startOffset']);
             $this->assertSame($end, $pos['endOffset']);
@@ -534,7 +533,7 @@ final class Stage4ClausesTest extends TestCase
     public function testC2A086TableCommentBelongsToBodyBesideRow(): void
     {
         foreach (["| a |\n%% x\n+ b |\n" => [6, 10], "| a | %% x\n+ b |\n" => [5, 10]] as $source => [$start, $end]) {
-            $tree = json_decode(Engine::toJson($source), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
             $body = $this->findType($tree, 'table_body');
             $this->assertSame(['table_row', 'comment'], array_column($body['children'], 'type'));
             $this->assertArrayNotHasKey('pos', $body['children'][0]);

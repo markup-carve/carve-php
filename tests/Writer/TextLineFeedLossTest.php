@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\Writer;
@@ -88,7 +88,7 @@ final class TextLineFeedLossTest extends TestCase
 
         $this->assertSame($source, $result->source);
         $this->assertSame($losses, array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics));
-        $read = WriterTree::of(Engine::parse($result->source));
+        $read = WriterTree::of(Carve::parse($result->source, null, false));
         $this->assertFalse(TreeEquality::equal([$block], $read['children']));
     }
 

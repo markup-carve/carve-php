@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -57,6 +55,6 @@ final class SpanBraceEscapeTest extends TestCase
      */
     private static function tree(string $source): string
     {
-        return (string)preg_replace('/"srcByteLength":[0-9]+,/', '', TreeEncoder::json(Engine::parse($source), null));
+        return (string)preg_replace('/"srcByteLength":[0-9]+,/', '', Carve::encodeTree(Carve::parse($source, null, false)));
     }
 }

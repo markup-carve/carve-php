@@ -1,0 +1,215 @@
+{
+    "parse nested include": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":4,\"endLine\":1,\"endOffset\":3,\"file\":\"b.crv\",\"startColumn\":3,\"startLine\":1,\"startOffset\":2},\"type\":\"text\",\"value\":\"B\"}],\"generatedId\":\"B\",\"level\":1,\"pos\":{\"endColumn\":4,\"endLine\":1,\"endOffset\":3,\"file\":\"b.crv\",\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"heading\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":4,\"endLine\":1,\"endOffset\":3,\"file\":\"a.crv\",\"startColumn\":3,\"startLine\":1,\"startOffset\":2},\"type\":\"text\",\"value\":\"A\"}],\"generatedId\":\"A\",\"level\":1,\"pos\":{\"endColumn\":4,\"endLine\":1,\"endOffset\":3,\"file\":\"a.crv\",\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"heading\"},{\"children\":[{\"pos\":{\"endColumn\":2,\"endLine\":3,\"endOffset\":6,\"file\":\"a.crv\",\"startColumn\":1,\"startLine\":3,\"startOffset\":5},\"type\":\"text\",\"value\":\"x\"},{\"key\":\"1\",\"namespace\":\"footnote\",\"number\":1,\"pos\":{\"endColumn\":6,\"endLine\":3,\"endOffset\":10,\"file\":\"a.crv\",\"startColumn\":2,\"startLine\":3,\"startOffset\":6},\"type\":\"footnote_ref\"}],\"pos\":{\"endColumn\":6,\"endLine\":3,\"endOffset\":10,\"file\":\"a.crv\",\"startColumn\":1,\"startLine\":3,\"startOffset\":5},\"type\":\"paragraph\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":5,\"endOffset\":19,\"file\":\"a.crv\",\"startColumn\":7,\"startLine\":5,\"startOffset\":18},\"type\":\"text\",\"value\":\"n\"}],\"pos\":{\"endColumn\":8,\"endLine\":5,\"endOffset\":19,\"file\":\"a.crv\",\"startColumn\":7,\"startLine\":5,\"startOffset\":18},\"type\":\"paragraph\"}],\"key\":\"1\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":8,\"endLine\":5,\"endOffset\":19,\"file\":\"a.crv\",\"startColumn\":1,\"startLine\":5,\"startOffset\":12},\"type\":\"footnote\"}],\"file\":\"a.crv\",\"path\":\"a.crv\",\"pos\":{\"endColumn\":12,\"endLine\":3,\"endOffset\":16,\"file\":\"b.crv\",\"startColumn\":1,\"startLine\":3,\"startOffset\":5},\"type\":\"include\"}],\"file\":\"b.crv\",\"path\":\"b.crv\",\"pos\":{\"endColumn\":12,\"endLine\":1,\"endOffset\":11,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"include\"}],\"srcByteLength\":12,\"stages\":[\"includeExpansion\",\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "diagnostics": []
+    },
+    "parse cycle": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"file\":\"c.crv\",\"path\":\"c.crv\",\"pos\":{\"endColumn\":12,\"endLine\":1,\"endOffset\":11,\"file\":\"c.crv\",\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"include\"}],\"file\":\"c.crv\",\"path\":\"c.crv\",\"pos\":{\"endColumn\":12,\"endLine\":1,\"endOffset\":11,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"include\"}],\"srcByteLength\":12,\"stages\":[\"includeExpansion\",\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "diagnostics": [
+            {
+                "code": "include-cycle",
+                "severity": "warning",
+                "channel": "parse",
+                "message": "Include \"c.crv\" was not expanded: it would include a file that is already being included.",
+                "path": "/children/0/children/0",
+                "range": {
+                    "startOffset": 0,
+                    "endOffset": 11
+                },
+                "file": "c.crv",
+                "includedBy": [
+                    {
+                        "range": {
+                            "startOffset": 0,
+                            "endOffset": 11
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    "parse missing file": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"path\":\"none.crv\",\"pos\":{\"endColumn\":17,\"endLine\":1,\"endOffset\":16,\"startColumn\":3,\"startLine\":1,\"startOffset\":2},\"type\":\"include\"}],\"pos\":{\"endColumn\":17,\"endLine\":1,\"endOffset\":16,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"block_quote\"}],\"srcByteLength\":17,\"stages\":[\"includeExpansion\",\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "diagnostics": [
+            {
+                "code": "include-not-found",
+                "severity": "warning",
+                "channel": "parse",
+                "message": "Include \"none.crv\" was not expanded: the file does not exist.",
+                "path": "/children/0/children/0",
+                "range": {
+                    "startOffset": 2,
+                    "endOffset": 16
+                }
+            }
+        ]
+    },
+    "parse code include": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"pos\":{\"endColumn\":4,\"endLine\":2,\"endOffset\":7,\"file\":\"a.js\",\"startColumn\":1,\"startLine\":2,\"startOffset\":4},\"syntax\":\"js\",\"type\":\"code_block\",\"value\":\"two\\n\"}],\"file\":\"a.js\",\"options\":{\"code\":\"js\",\"lines\":\"2-2\"},\"path\":\"a.js\",\"pos\":{\"endColumn\":31,\"endLine\":1,\"endOffset\":30,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"include\"}],\"srcByteLength\":31,\"stages\":[\"includeExpansion\",\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "diagnostics": []
+    },
+    "parse footnotes across files": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"pos\":{\"endColumn\":2,\"endLine\":1,\"endOffset\":1,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"text\",\"value\":\"x\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"number\":1,\"pos\":{\"endColumn\":6,\"endLine\":1,\"endOffset\":5,\"startColumn\":2,\"startLine\":1,\"startOffset\":1},\"type\":\"footnote_ref\"},{\"pos\":{\"endColumn\":18,\"endLine\":1,\"endOffset\":17,\"startColumn\":6,\"startLine\":1,\"startOffset\":5},\"type\":\"text\",\"value\":\" {{ a.crv }}\"}],\"pos\":{\"endColumn\":18,\"endLine\":1,\"endOffset\":17,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"paragraph\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":2,\"endLine\":1,\"endOffset\":1,\"file\":\"a.crv\",\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"text\",\"value\":\"y\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"number\":2,\"pos\":{\"endColumn\":6,\"endLine\":1,\"endOffset\":5,\"file\":\"a.crv\",\"startColumn\":2,\"startLine\":1,\"startOffset\":1},\"type\":\"footnote_ref\"}],\"pos\":{\"endColumn\":6,\"endLine\":1,\"endOffset\":5,\"file\":\"a.crv\",\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"paragraph\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":12,\"endLine\":3,\"endOffset\":18,\"file\":\"a.crv\",\"startColumn\":7,\"startLine\":3,\"startOffset\":13},\"type\":\"text\",\"value\":\"inner\"}],\"pos\":{\"endColumn\":12,\"endLine\":3,\"endOffset\":18,\"file\":\"a.crv\",\"startColumn\":7,\"startLine\":3,\"startOffset\":13},\"type\":\"paragraph\"}],\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":12,\"endLine\":3,\"endOffset\":18,\"file\":\"a.crv\",\"startColumn\":1,\"startLine\":3,\"startOffset\":7},\"type\":\"footnote\"}],\"file\":\"a.crv\",\"path\":\"a.crv\",\"pos\":{\"endColumn\":12,\"endLine\":3,\"endOffset\":30,\"startColumn\":1,\"startLine\":3,\"startOffset\":19},\"type\":\"include\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":11,\"endLine\":5,\"endOffset\":42,\"startColumn\":7,\"startLine\":5,\"startOffset\":38},\"type\":\"text\",\"value\":\"main\"}],\"pos\":{\"endColumn\":11,\"endLine\":5,\"endOffset\":42,\"startColumn\":7,\"startLine\":5,\"startOffset\":38},\"type\":\"paragraph\"}],\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":11,\"endLine\":5,\"endOffset\":42,\"startColumn\":1,\"startLine\":5,\"startOffset\":32},\"type\":\"footnote\"}],\"srcByteLength\":43,\"stages\":[\"includeExpansion\",\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "diagnostics": []
+    },
+    "parse heading ids across files": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"pos\":{\"endColumn\":4,\"endLine\":1,\"endOffset\":3,\"startColumn\":3,\"startLine\":1,\"startOffset\":2},\"type\":\"text\",\"value\":\"A\"}],\"generatedId\":\"A\",\"level\":1,\"pos\":{\"endColumn\":4,\"endLine\":1,\"endOffset\":3,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"heading\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":4,\"endLine\":1,\"endOffset\":3,\"file\":\"a.crv\",\"startColumn\":3,\"startLine\":1,\"startOffset\":2},\"type\":\"text\",\"value\":\"A\"}],\"generatedId\":\"A-2\",\"level\":1,\"pos\":{\"endColumn\":4,\"endLine\":1,\"endOffset\":3,\"file\":\"a.crv\",\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"heading\"},{\"children\":[{\"pos\":{\"endColumn\":4,\"endLine\":3,\"endOffset\":8,\"file\":\"a.crv\",\"startColumn\":1,\"startLine\":3,\"startOffset\":5},\"type\":\"text\",\"value\":\"[A]\"}],\"pos\":{\"endColumn\":4,\"endLine\":3,\"endOffset\":8,\"file\":\"a.crv\",\"startColumn\":1,\"startLine\":3,\"startOffset\":5},\"type\":\"paragraph\"}],\"file\":\"a.crv\",\"path\":\"a.crv\",\"pos\":{\"endColumn\":12,\"endLine\":3,\"endOffset\":16,\"startColumn\":1,\"startLine\":3,\"startOffset\":5},\"type\":\"include\"}],\"srcByteLength\":17,\"stages\":[\"includeExpansion\",\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "diagnostics": []
+    },
+    "parse snippets across files": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"pos\":{\"endColumn\":11,\"endLine\":1,\"endOffset\":10,\"startColumn\":7,\"startLine\":1,\"startOffset\":6},\"type\":\"text\",\"value\":\"Main\"}],\"name\":\"v\",\"pos\":{\"endColumn\":11,\"endLine\":1,\"endOffset\":10,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"snippet_definition\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":1,\"endOffset\":7,\"file\":\"a.crv\",\"startColumn\":7,\"startLine\":1,\"startOffset\":6},\"type\":\"text\",\"value\":\"A\"}],\"name\":\"v\",\"pos\":{\"endColumn\":8,\"endLine\":1,\"endOffset\":7,\"file\":\"a.crv\",\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"snippet_definition\"},{\"children\":[{\"pos\":{\"endColumn\":5,\"endLine\":3,\"endOffset\":13,\"file\":\"a.crv\",\"startColumn\":1,\"startLine\":3,\"startOffset\":9},\"type\":\"text\",\"value\":\"use \"},{\"mode\":\"inline\",\"name\":\"v\",\"pos\":{\"endColumn\":13,\"endLine\":3,\"endOffset\":21,\"file\":\"a.crv\",\"startColumn\":5,\"startLine\":3,\"startOffset\":13},\"type\":\"snippet_use\"}],\"pos\":{\"endColumn\":13,\"endLine\":3,\"endOffset\":21,\"file\":\"a.crv\",\"startColumn\":1,\"startLine\":3,\"startOffset\":9},\"type\":\"paragraph\"}],\"file\":\"a.crv\",\"path\":\"a.crv\",\"pos\":{\"endColumn\":12,\"endLine\":3,\"endOffset\":23,\"startColumn\":1,\"startLine\":3,\"startOffset\":12},\"type\":\"include\"}],\"srcByteLength\":24,\"stages\":[\"includeExpansion\",\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "diagnostics": [
+            {
+                "code": "duplicate-snippet",
+                "severity": "warning",
+                "channel": "parse",
+                "message": "Duplicate snippet \"$v\": the first definition of the name wins. Rename or remove this one.",
+                "path": "/children/1/children/0",
+                "range": {
+                    "startOffset": 1,
+                    "endOffset": 3
+                },
+                "file": "a.crv",
+                "includedBy": [
+                    {
+                        "range": {
+                            "startOffset": 12,
+                            "endOffset": 23
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    "parse section by block id in a list": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"attrs\":{\"id\":\"b\"},\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":6,\"endOffset\":28,\"file\":\"a.crv\",\"startColumn\":3,\"startLine\":6,\"startOffset\":23},\"type\":\"text\",\"value\":\"text \"},{\"key\":\"1\",\"namespace\":\"footnote\",\"number\":1,\"pos\":{\"endColumn\":12,\"endLine\":6,\"endOffset\":32,\"file\":\"a.crv\",\"startColumn\":8,\"startLine\":6,\"startOffset\":28},\"type\":\"footnote_ref\"}],\"pos\":{\"endColumn\":12,\"endLine\":6,\"endOffset\":32,\"file\":\"a.crv\",\"startColumn\":3,\"startLine\":5,\"startOffset\":16},\"type\":\"paragraph\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":8,\"endOffset\":41,\"file\":\"a.crv\",\"startColumn\":7,\"startLine\":8,\"startOffset\":40},\"type\":\"text\",\"value\":\"n\"}],\"pos\":{\"endColumn\":8,\"endLine\":8,\"endOffset\":41,\"file\":\"a.crv\",\"startColumn\":7,\"startLine\":8,\"startOffset\":40},\"type\":\"paragraph\"}],\"key\":\"1\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":8,\"endLine\":8,\"endOffset\":41,\"file\":\"a.crv\",\"startColumn\":1,\"startLine\":8,\"startOffset\":34},\"type\":\"footnote\"}],\"file\":\"a.crv\",\"path\":\"a.crv\",\"pos\":{\"endColumn\":17,\"endLine\":1,\"endOffset\":16,\"startColumn\":3,\"startLine\":1,\"startOffset\":2},\"section\":\"b\",\"type\":\"include\"}],\"pos\":{\"endColumn\":17,\"endLine\":1,\"endOffset\":16,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"list_item\"}],\"marker\":{\"char\":\"-\",\"kind\":\"bullet\"},\"pos\":{\"endColumn\":17,\"endLine\":1,\"endOffset\":16,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"spacing\":\"tight\",\"type\":\"list\"}],\"srcByteLength\":17,\"stages\":[\"includeExpansion\",\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "diagnostics": []
+    },
+    "parse section by generated heading id": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"pos\":{\"endColumn\":6,\"endLine\":1,\"endOffset\":5,\"startColumn\":3,\"startLine\":1,\"startOffset\":2},\"type\":\"text\",\"value\":\"Top\"}],\"generatedId\":\"Top\",\"level\":1,\"pos\":{\"endColumn\":6,\"endLine\":1,\"endOffset\":5,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"heading\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":9,\"endLine\":3,\"endOffset\":17,\"file\":\"a.crv\",\"startColumn\":3,\"startLine\":3,\"startOffset\":11},\"type\":\"text\",\"value\":\"Second\"}],\"generatedId\":\"Second\",\"level\":2,\"pos\":{\"endColumn\":9,\"endLine\":3,\"endOffset\":17,\"file\":\"a.crv\",\"startColumn\":1,\"startLine\":3,\"startOffset\":9},\"type\":\"heading\"},{\"children\":[{\"pos\":{\"endColumn\":7,\"endLine\":5,\"endOffset\":25,\"file\":\"a.crv\",\"startColumn\":4,\"startLine\":5,\"startOffset\":22},\"type\":\"text\",\"value\":\"Sub\"}],\"generatedId\":\"Sub\",\"level\":3,\"pos\":{\"endColumn\":7,\"endLine\":5,\"endOffset\":25,\"file\":\"a.crv\",\"startColumn\":1,\"startLine\":5,\"startOffset\":19},\"type\":\"heading\"}],\"file\":\"a.crv\",\"options\":{\"shift\":\"auto\"},\"path\":\"a.crv\",\"pos\":{\"endColumn\":32,\"endLine\":3,\"endOffset\":38,\"startColumn\":1,\"startLine\":3,\"startOffset\":7},\"section\":\"Second\",\"type\":\"include\"}],\"srcByteLength\":39,\"stages\":[\"includeExpansion\",\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "diagnostics": []
+    },
+    "parse section of a file with findings": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"attrs\":{\"id\":\"s\"},\"children\":[{\"pos\":{\"endColumn\":4,\"endLine\":2,\"endOffset\":8,\"file\":\"a.crv\",\"startColumn\":3,\"startLine\":2,\"startOffset\":7},\"type\":\"text\",\"value\":\"S\"}],\"level\":1,\"pos\":{\"endColumn\":4,\"endLine\":2,\"endOffset\":8,\"file\":\"a.crv\",\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"heading\"},{\"pos\":{\"endColumn\":2,\"endLine\":5,\"endOffset\":17,\"file\":\"a.crv\",\"startColumn\":1,\"startLine\":4,\"startOffset\":10},\"syntax\":\"js\",\"type\":\"code_block\",\"value\":\"x\\n\"}],\"file\":\"a.crv\",\"path\":\"a.crv\",\"pos\":{\"endColumn\":15,\"endLine\":1,\"endOffset\":14,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"section\":\"s\",\"type\":\"include\"}],\"srcByteLength\":15,\"stages\":[\"includeExpansion\",\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "diagnostics": [
+            {
+                "code": "unclosed-code-fence",
+                "severity": "error",
+                "channel": "parse",
+                "message": "The ``` fence opened here has no closing fence; it runs to the end of the document. Add a closing ``` where the code should stop.",
+                "path": "/children/0/children/1",
+                "range": {
+                    "startOffset": 10,
+                    "endOffset": 17
+                },
+                "file": "a.crv",
+                "includedBy": [
+                    {
+                        "range": {
+                            "startOffset": 0,
+                            "endOffset": 14
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    "parse delimited include": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"attrs\":{\"classes\":[\"c\"],\"keyValues\":[[\"table\",\"\"]]},\"children\":[{\"attrs\":{\"classes\":[\"c\"]},\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"Name\"}],\"type\":\"cell_paragraph\"}],\"header\":true,\"type\":\"table_cell\"},{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"Price\"}],\"type\":\"cell_paragraph\"}],\"header\":true,\"type\":\"table_cell\"}],\"type\":\"table_row\"}],\"type\":\"table_head\"},{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"A\"}],\"type\":\"cell_paragraph\"}],\"header\":false,\"type\":\"table_cell\"},{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"1\"}],\"type\":\"cell_paragraph\"}],\"header\":false,\"type\":\"table_cell\"}],\"type\":\"table_row\"},{\"children\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"B\"}],\"type\":\"cell_paragraph\"}],\"header\":false,\"type\":\"table_cell\"},{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"2\"}],\"type\":\"cell_paragraph\"}],\"header\":false,\"type\":\"table_cell\"}],\"type\":\"table_row\"}],\"type\":\"table_body\"}],\"columns\":[{\"type\":\"table_column\"},{\"type\":\"table_column\"}],\"pos\":{\"endColumn\":4,\"endLine\":3,\"endOffset\":18,\"file\":\"a.csv\",\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"table\"}],\"file\":\"a.csv\",\"options\":{\"code\":\"csv\"},\"path\":\"a.csv\",\"pos\":{\"endColumn\":22,\"endLine\":2,\"endOffset\":32,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"include\"}],\"srcByteLength\":33,\"stages\":[\"includeExpansion\",\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "diagnostics": []
+    },
+    "parse delimited include with rows and named columns": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"attrs\":{\"keyValues\":[[\"table\",\"\"],[\"header-rows\",\"1\"],[\"footer-rows\",\"1\"]]},\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"Price\"}],\"type\":\"cell_paragraph\"}],\"header\":true,\"type\":\"table_cell\"},{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"Name\"}],\"type\":\"cell_paragraph\"}],\"header\":true,\"type\":\"table_cell\"}],\"type\":\"table_row\"}],\"type\":\"table_head\"},{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"1\"}],\"type\":\"cell_paragraph\"}],\"header\":false,\"type\":\"table_cell\"},{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"A\"}],\"type\":\"cell_paragraph\"}],\"header\":false,\"type\":\"table_cell\"}],\"type\":\"table_row\"}],\"type\":\"table_body\"},{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"3\"}],\"type\":\"cell_paragraph\"}],\"header\":false,\"type\":\"table_cell\"},{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"C\"}],\"type\":\"cell_paragraph\"}],\"header\":false,\"type\":\"table_cell\"}],\"type\":\"table_row\"}],\"type\":\"table_foot\"}],\"columns\":[{\"type\":\"table_column\"},{\"type\":\"table_column\"}],\"pos\":{\"endColumn\":4,\"endLine\":4,\"endOffset\":22,\"file\":\"a.csv\",\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"table\"}],\"file\":\"a.csv\",\"options\":{\"code\":\"csv\",\"cols\":[\"Price\",\"Name\"],\"rows\":\"2-2\"},\"path\":\"a.csv\",\"pos\":{\"endColumn\":51,\"endLine\":2,\"endOffset\":86,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"include\"}],\"srcByteLength\":87,\"stages\":[\"includeExpansion\",\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "diagnostics": []
+    },
+    "parse delimited include padding a short record": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"attrs\":{\"keyValues\":[[\"table\",\"\"]]},\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"Price\"}],\"type\":\"cell_paragraph\"}],\"header\":true,\"type\":\"table_cell\"},{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"Name\"}],\"type\":\"cell_paragraph\"}],\"header\":true,\"type\":\"table_cell\"}],\"type\":\"table_row\"}],\"type\":\"table_head\"},{\"children\":[{\"children\":[{\"children\":[{\"children\":[],\"type\":\"cell_paragraph\"}],\"header\":false,\"type\":\"table_cell\"},{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"short\"}],\"type\":\"cell_paragraph\"}],\"header\":false,\"type\":\"table_cell\"}],\"type\":\"table_row\"},{\"children\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"2\"}],\"type\":\"cell_paragraph\"}],\"header\":false,\"type\":\"table_cell\"},{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"B\"}],\"type\":\"cell_paragraph\"}],\"header\":false,\"type\":\"table_cell\"}],\"type\":\"table_row\"}],\"type\":\"table_body\"}],\"columns\":[{\"type\":\"table_column\"},{\"type\":\"table_column\"}],\"pos\":{\"endColumn\":4,\"endLine\":3,\"endOffset\":20,\"file\":\"a.csv\",\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"table\"}],\"file\":\"a.csv\",\"options\":{\"code\":\"csv\",\"cols\":[\"Price\",\"Name\"]},\"path\":\"a.csv\",\"pos\":{\"endColumn\":41,\"endLine\":2,\"endOffset\":48,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"include\"}],\"srcByteLength\":49,\"stages\":[\"includeExpansion\",\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "diagnostics": []
+    },
+    "parse delimited include by line range": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"attrs\":{\"keyValues\":[[\"table\",\"\"],[\"header-rows\",\"0\"]]},\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"1\\r\"}],\"type\":\"cell_paragraph\"}],\"header\":false,\"type\":\"table_cell\"}],\"type\":\"table_row\"},{\"children\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"2\\r\"}],\"type\":\"cell_paragraph\"}],\"header\":false,\"type\":\"table_cell\"}],\"type\":\"table_row\"}],\"type\":\"table_body\"}],\"columns\":[{\"type\":\"table_column\"}],\"pos\":{\"endColumn\":4,\"endLine\":3,\"endOffset\":23,\"file\":\"a.tsv\",\"startColumn\":1,\"startLine\":2,\"startOffset\":15},\"type\":\"table\"}],\"file\":\"a.tsv\",\"options\":{\"code\":\"tsv\",\"cols\":\"2-2\",\"lines\":\"2-3\"},\"path\":\"a.tsv\",\"pos\":{\"endColumn\":43,\"endLine\":2,\"endOffset\":64,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"include\"}],\"srcByteLength\":65,\"stages\":[\"includeExpansion\",\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "diagnostics": []
+    },
+    "parse delimited include by region": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"attrs\":{\"keyValues\":[[\"table\",\"\"]]},\"file\":\"a.csv\",\"options\":{\"code\":\"csv\",\"region\":\"r\"},\"path\":\"a.csv\",\"pos\":{\"endColumn\":32,\"endLine\":2,\"endOffset\":39,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"include\"}],\"srcByteLength\":40,\"stages\":[\"includeExpansion\",\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "diagnostics": [
+            {
+                "code": "include-region-invalid",
+                "severity": "warning",
+                "channel": "parse",
+                "message": "Include \"a.csv\" was not expanded: the region r is missing or its markers do not pair.",
+                "path": "/children/0",
+                "range": {
+                    "startOffset": 0,
+                    "endOffset": 39
+                }
+            }
+        ]
+    },
+    "parse delimited include with open quoting": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"attrs\":{\"keyValues\":[[\"table\",\"\"]]},\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"Name\"}],\"type\":\"cell_paragraph\"}],\"header\":true,\"type\":\"table_cell\"},{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"Price\\nA,1\"}],\"type\":\"cell_paragraph\"}],\"header\":true,\"type\":\"table_cell\"}],\"type\":\"table_row\"}],\"type\":\"table_head\"}],\"columns\":[{\"type\":\"table_column\"},{\"type\":\"table_column\"}],\"pos\":{\"endColumn\":4,\"endLine\":2,\"endOffset\":15,\"file\":\"a.csv\",\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"table\"}],\"file\":\"a.csv\",\"options\":{\"code\":\"csv\"},\"path\":\"a.csv\",\"pos\":{\"endColumn\":24,\"endLine\":2,\"endOffset\":33,\"startColumn\":3,\"startLine\":1,\"startOffset\":2},\"type\":\"include\"}],\"pos\":{\"endColumn\":24,\"endLine\":2,\"endOffset\":33,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"block_quote\"}],\"srcByteLength\":34,\"stages\":[\"includeExpansion\",\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "diagnostics": [
+            {
+                "code": "delimited-table-malformed",
+                "severity": "error",
+                "channel": "parse",
+                "message": "This marked CSV/TSV fence has malformed quoting. It stays a table, and the cell with the unclosed quote holds the rest of the fence body.",
+                "path": "/children/0/children/0/children/0",
+                "range": {
+                    "startOffset": 0,
+                    "endOffset": 15
+                },
+                "file": "a.csv",
+                "includedBy": [
+                    {
+                        "range": {
+                            "startOffset": 2,
+                            "endOffset": 33
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    "parse delimited include past its rows": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"attrs\":{\"keyValues\":[[\"table\",\"\"]]},\"file\":\"a.csv\",\"options\":{\"code\":\"csv\",\"rows\":\"4-4\"},\"path\":\"a.csv\",\"pos\":{\"endColumn\":32,\"endLine\":2,\"endOffset\":39,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"include\"}],\"srcByteLength\":40,\"stages\":[\"includeExpansion\",\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "diagnostics": [
+            {
+                "code": "include-rows-out-of-range",
+                "severity": "warning",
+                "channel": "parse",
+                "message": "Include \"a.csv\" was not expanded: @rows starts past the last record.",
+                "path": "/children/0",
+                "range": {
+                    "startOffset": 0,
+                    "endOffset": 39
+                }
+            }
+        ]
+    },
+    "parse captioned delimited include": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"attrs\":{\"id\":\"t\",\"keyValues\":[[\"table\",\"\"]]},\"caption\":{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":11,\"endLine\":3,\"endOffset\":47,\"startColumn\":5,\"startLine\":3,\"startOffset\":41},\"type\":\"text\",\"value\":\"Table \"},{\"pos\":{\"endColumn\":12,\"endLine\":3,\"endOffset\":48,\"startColumn\":11,\"startLine\":3,\"startOffset\":47},\"type\":\"caption_number\"},{\"pos\":{\"endColumn\":19,\"endLine\":3,\"endOffset\":55,\"startColumn\":12,\"startLine\":3,\"startOffset\":48},\"type\":\"text\",\"value\":\": Plans\"},{\"children\":[{\"pos\":{\"endColumn\":22,\"endLine\":3,\"endOffset\":58,\"startColumn\":21,\"startLine\":3,\"startOffset\":57},\"type\":\"text\",\"value\":\"n\"}],\"pos\":{\"endColumn\":23,\"endLine\":3,\"endOffset\":59,\"startColumn\":19,\"startLine\":3,\"startOffset\":55},\"type\":\"inline_footnote\"},{\"pos\":{\"endColumn\":24,\"endLine\":3,\"endOffset\":60,\"startColumn\":23,\"startLine\":3,\"startOffset\":59},\"type\":\"text\",\"value\":\" \"},{\"attrs\":{\"id\":\"q\"},\"children\":[{\"pos\":{\"endColumn\":26,\"endLine\":3,\"endOffset\":62,\"startColumn\":25,\"startLine\":3,\"startOffset\":61},\"type\":\"text\",\"value\":\"s\"}],\"pos\":{\"endColumn\":31,\"endLine\":3,\"endOffset\":67,\"startColumn\":24,\"startLine\":3,\"startOffset\":60},\"type\":\"span\"}],\"pos\":{\"endColumn\":31,\"endLine\":3,\"endOffset\":67,\"startColumn\":5,\"startLine\":3,\"startOffset\":41},\"type\":\"paragraph\"}],\"pos\":{\"endColumn\":31,\"endLine\":3,\"endOffset\":67,\"startColumn\":3,\"startLine\":3,\"startOffset\":39},\"type\":\"caption\"},\"children\":[{\"attrs\":{\"id\":\"t\"},\"caption\":{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"Table \"},{\"n\":1,\"type\":\"caption_number\"},{\"type\":\"text\",\"value\":\": Plans\"},{\"children\":[{\"type\":\"text\",\"value\":\"n\"}],\"number\":1,\"type\":\"inline_footnote\"},{\"type\":\"text\",\"value\":\" \"},{\"attrs\":{\"id\":\"q\"},\"children\":[{\"type\":\"text\",\"value\":\"s\"}],\"type\":\"span\"}],\"type\":\"paragraph\"}],\"type\":\"caption\"},\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"Name\"}],\"type\":\"cell_paragraph\"}],\"header\":true,\"type\":\"table_cell\"},{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"Price\"}],\"type\":\"cell_paragraph\"}],\"header\":true,\"type\":\"table_cell\"}],\"type\":\"table_row\"}],\"type\":\"table_head\"},{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"A\"}],\"type\":\"cell_paragraph\"}],\"header\":false,\"type\":\"table_cell\"},{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"1\"}],\"type\":\"cell_paragraph\"}],\"header\":false,\"type\":\"table_cell\"}],\"type\":\"table_row\"}],\"type\":\"table_body\"}],\"columns\":[{\"type\":\"table_column\"},{\"type\":\"table_column\"}],\"pos\":{\"endColumn\":4,\"endLine\":2,\"endOffset\":14,\"file\":\"a.csv\",\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"table\"}],\"file\":\"a.csv\",\"options\":{\"code\":\"csv\"},\"path\":\"a.csv\",\"pos\":{\"endColumn\":31,\"endLine\":3,\"endOffset\":67,\"startColumn\":3,\"startLine\":1,\"startOffset\":2},\"type\":\"include\"}],\"pos\":{\"endColumn\":31,\"endLine\":3,\"endOffset\":67,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"block_quote\"}],\"srcByteLength\":68,\"stages\":[\"includeExpansion\",\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "diagnostics": []
+    },
+    "parse captioned code include": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"children\":[{\"caption\":{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":13,\"endLine\":2,\"endOffset\":34,\"startColumn\":5,\"startLine\":2,\"startOffset\":26},\"type\":\"text\",\"value\":\"Listing \"},{\"pos\":{\"endColumn\":14,\"endLine\":2,\"endOffset\":35,\"startColumn\":13,\"startLine\":2,\"startOffset\":34},\"type\":\"caption_number\"},{\"pos\":{\"endColumn\":18,\"endLine\":2,\"endOffset\":39,\"startColumn\":14,\"startLine\":2,\"startOffset\":35},\"type\":\"text\",\"value\":\": x \"},{\"children\":[{\"pos\":{\"endColumn\":20,\"endLine\":2,\"endOffset\":41,\"startColumn\":19,\"startLine\":2,\"startOffset\":40},\"type\":\"text\",\"value\":\"r\"}],\"key\":\"r\",\"namespace\":\"link\",\"pos\":{\"endColumn\":21,\"endLine\":2,\"endOffset\":42,\"startColumn\":18,\"startLine\":2,\"startOffset\":39},\"refForm\":\"shortcut\",\"type\":\"link\"}],\"pos\":{\"endColumn\":21,\"endLine\":2,\"endOffset\":42,\"startColumn\":5,\"startLine\":2,\"startOffset\":26},\"type\":\"paragraph\"}],\"pos\":{\"endColumn\":21,\"endLine\":2,\"endOffset\":42,\"startColumn\":3,\"startLine\":2,\"startOffset\":24},\"type\":\"caption\"},\"children\":[{\"caption\":{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"Listing \"},{\"n\":1,\"type\":\"caption_number\"},{\"type\":\"text\",\"value\":\": x \"},{\"children\":[{\"type\":\"text\",\"value\":\"r\"}],\"href\":\"/r\",\"key\":\"r\",\"namespace\":\"link\",\"refForm\":\"shortcut\",\"type\":\"link\"}],\"type\":\"paragraph\"}],\"type\":\"caption\"},\"pos\":{\"endColumn\":4,\"endLine\":1,\"endOffset\":3,\"file\":\"a.js\",\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"syntax\":\"js\",\"type\":\"code_block\",\"value\":\"one\\n\"}],\"file\":\"a.js\",\"options\":{\"code\":\"js\"},\"path\":\"a.js\",\"pos\":{\"endColumn\":21,\"endLine\":2,\"endOffset\":42,\"startColumn\":3,\"startLine\":1,\"startOffset\":2},\"type\":\"include\"}],\"pos\":{\"endColumn\":21,\"endLine\":2,\"endOffset\":42,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"list_item\"}],\"marker\":{\"char\":\"-\",\"kind\":\"bullet\"},\"pos\":{\"endColumn\":21,\"endLine\":2,\"endOffset\":42,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"spacing\":\"tight\",\"type\":\"list\"},{\"href\":\"/r\",\"key\":\"r\",\"namespace\":\"link\",\"pos\":{\"endColumn\":8,\"endLine\":4,\"endOffset\":51,\"startColumn\":1,\"startLine\":4,\"startOffset\":44},\"type\":\"link_reference_definition\"}],\"srcByteLength\":52,\"stages\":[\"includeExpansion\",\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "diagnostics": []
+    },
+    "parse delimited include with duplicate columns": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"attrs\":{\"keyValues\":[[\"table\",\"\"]]},\"file\":\"a.csv\",\"options\":{\"code\":\"csv\",\"cols\":[\"Price\",\"Price\"]},\"path\":\"a.csv\",\"pos\":{\"endColumn\":42,\"endLine\":2,\"endOffset\":49,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"include\"}],\"srcByteLength\":50,\"stages\":[\"includeExpansion\",\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "diagnostics": [
+            {
+                "code": "include-cols-duplicate",
+                "severity": "warning",
+                "channel": "parse",
+                "message": "Include \"a.csv\" was not expanded: @cols names the column Price twice.",
+                "path": "/children/0",
+                "range": {
+                    "startOffset": 0,
+                    "endOffset": 49
+                }
+            }
+        ]
+    },
+    "captioned include": "<table>\n  <caption>Table 1: first</caption>\n  <tbody>\n    <tr><td>a</td></tr>\n  </tbody>\n</table>\n<table>\n  <caption>Table 2: Plans<a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a></caption>\n  <thead>\n    <tr><th scope=\"col\">Name</th></tr>\n  </thead>\n  <tbody>\n    <tr><td>A</td></tr>\n  </tbody>\n</table>\n<figure>\n  <pre><code>one\n</code></pre>\n  <figcaption>Listing 1: x</figcaption>\n</figure>\n<section role=\"doc-endnotes\" aria-label=\"Footnotes\">\n  <hr>\n  <ol>\n    <li id=\"fn1\">\n      <p>n<a href=\"#fnref1\" role=\"doc-backlink\" aria-label=\"Back to reference\">↩</a></p>\n    </li>\n  </ol>\n</section>"
+}

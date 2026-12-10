@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -31,7 +32,7 @@ final class ImageAltReadBackTest extends TestCase
     #[DataProvider('unchanged')]
     public function testWritesBackUnchanged(string $source): void
     {
-        $sidecar = Engine::formatWithDiagnostics($source);
+        $sidecar = Carve::formatWithDiagnostics($source);
         $this->assertSame($source, $sidecar->source);
         $this->assertSame([], $sidecar->diagnostics);
     }
@@ -41,29 +42,29 @@ final class ImageAltReadBackTest extends TestCase
         $image = ['type' => 'image', 'src' => 'u', 'alt' => 'a [^n][a](b]) b'];
         $tree = ['type' => 'document', 'children' => [['type' => 'paragraph', 'role' => 'image', 'children' => [$image]]]];
 
-        $result = Engine::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(WriterTree::document($tree));
         $this->assertSame([], $result->diagnostics);
-        $read = json_decode(Engine::toJson($result->source), true)['children'][0]['children'];
+        $read = json_decode(Carve::encodeTree(Carve::parse($result->source)), true)['children'][0]['children'];
         $this->assertSame([['image', 'a [^n][a](b]) b']], array_map(static fn (array $n): array => [$n['type'], $n['alt'] ?? null], $read));
     }
 
     public function testAnEditedReferenceImageIsNotWrittenFromItsSource(): void
     {
-        $parsed = Engine::parseWithLayout("![x][k]\n\n[k]: /u\n");
-        $tree = json_decode(Engine::encodeTree($parsed->tree), true);
+        $parsed = Carve::parseWithLayout("![x][k]\n\n[k]: /u\n");
+        $tree = json_decode(Carve::encodeTree($parsed->tree), true);
         $tree['children'][0]['children'][0]['alt'] = 'updated';
 
-        $this->assertSame("![updated][k]\n\n[k]: /u\n", Engine::write($tree, $parsed->layout));
+        $this->assertSame("![updated][k]\n\n[k]: /u\n", Carve::write(WriterTree::document($tree), null, $parsed->layout));
     }
 
     public function testADecorativeReferenceImageWithAltIsRefused(): void
     {
-        $parsed = Engine::parseWithLayout("![x][k]\n\n[k]: /u\n");
-        $tree = json_decode(Engine::encodeTree($parsed->tree), true);
+        $parsed = Carve::parseWithLayout("![x][k]\n\n[k]: /u\n");
+        $tree = json_decode(Carve::encodeTree($parsed->tree), true);
         $tree['children'][0]['children'][0]['decorative'] = true;
 
         // An image with `alt` is not decorative; the writer refuses a tree no readonly node holds (carve-php#6658).
         $this->expectException(CarveTreeError::class);
-        Engine::writeWithDiagnostics($tree, $parsed->layout);
+        Carve::writeWithDiagnostics(WriterTree::document($tree), null, $parsed->layout);
     }
 }

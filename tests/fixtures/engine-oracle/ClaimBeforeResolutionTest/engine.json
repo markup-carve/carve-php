@@ -1,0 +1,67 @@
+{
+    "unresolved links": [
+        [
+            null,
+            "/y"
+        ]
+    ],
+    "resolved field reference link defined later": [
+        [
+            "-"
+        ]
+    ],
+    "resolved field reference image": [
+        [
+            "-"
+        ]
+    ],
+    "resolved field heading id": [
+        [
+            "-"
+        ]
+    ],
+    "resolved field footnote number": [
+        [
+            -1
+        ]
+    ],
+    "resolved field in a quote": [
+        [
+            "-"
+        ]
+    ],
+    "tree reference link": "{\"astVersion\":\"3.0\",\"children\":[{\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"type\":\"link_reference_definition\"},{\"children\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"k\"}],\"key\":\"k\",\"namespace\":\"link\",\"refForm\":\"collapsed\",\"type\":\"link\"},{\"type\":\"text\",\"value\":\" and \"},{\"children\":[{\"type\":\"text\",\"value\":\"x\"}],\"href\":\"/y\",\"type\":\"link\"}],\"type\":\"paragraph\"}],\"fallback\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"k\"}],\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"refForm\":\"collapsed\",\"type\":\"link\"},{\"type\":\"text\",\"value\":\" and \"},{\"children\":[{\"type\":\"text\",\"value\":\"x\"}],\"href\":\"/y\",\"type\":\"link\"}],\"type\":\"paragraph\"}],\"name\":\"m.item\",\"source\":{\"body\":\"[k][] and [x](/y)\\n\",\"form\":\"div\",\"name\":\"item\"},\"type\":\"block_extension\",\"version\":\"1\"}],\"extensions\":[{\"name\":\"m.item\",\"required\":false,\"slots\":[],\"version\":\"1\"}],\"srcByteLength\":42,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+    "tree heading and note": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"Head\"}],\"level\":1,\"type\":\"heading\"},{\"children\":[{\"type\":\"text\",\"value\":\"Note\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"type\":\"footnote_ref\"},{\"type\":\"text\",\"value\":\".\"}],\"type\":\"paragraph\"}],\"fallback\":[{\"children\":[{\"type\":\"text\",\"value\":\"Head\"}],\"generatedId\":\"Head\",\"level\":1,\"type\":\"heading\"},{\"children\":[{\"type\":\"text\",\"value\":\"Note\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"number\":1,\"type\":\"footnote_ref\"},{\"type\":\"text\",\"value\":\".\"}],\"type\":\"paragraph\"}],\"name\":\"m.item\",\"source\":{\"body\":\"= Head\\n\\nNote[^n].\\n\",\"form\":\"div\",\"name\":\"item\"},\"type\":\"block_extension\",\"version\":\"1\"},{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"foot\"}],\"type\":\"paragraph\"}],\"key\":\"n\",\"namespace\":\"footnote\",\"type\":\"footnote\"}],\"extensions\":[{\"name\":\"m.item\",\"required\":false,\"slots\":[],\"version\":\"1\"}],\"srcByteLength\":43,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+    "tree nested claim below a kept copy": "{\"astVersion\":\"3.0\",\"children\":[{\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"type\":\"link_reference_definition\"},{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"x\"}],\"type\":\"paragraph\"},{\"children\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"k\"}],\"key\":\"k\",\"namespace\":\"link\",\"refForm\":\"collapsed\",\"type\":\"link\"}],\"type\":\"paragraph\"}],\"fallback\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"k\"}],\"key\":\"k\",\"namespace\":\"link\",\"refForm\":\"collapsed\",\"type\":\"link\"}],\"type\":\"paragraph\"}],\"name\":\"m.item\",\"source\":{\"body\":\"[k][]\\n\",\"form\":\"div\",\"name\":\"item\"},\"type\":\"block_extension\",\"version\":\"1\"}],\"fallback\":[{\"children\":[{\"type\":\"text\",\"value\":\"x\"}],\"type\":\"paragraph\"},{\"attrs\":{\"classes\":[\"item\"]},\"children\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"k\"}],\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"refForm\":\"collapsed\",\"type\":\"link\"}],\"type\":\"paragraph\"}],\"type\":\"div\"}],\"name\":\"m.item\",\"source\":{\"body\":\"x\\n\\n::: item\\n[k][]\\n:::\\n\",\"form\":\"div\",\"name\":\"item\"},\"type\":\"block_extension\",\"version\":\"1\"}],\"extensions\":[{\"name\":\"m.item\",\"required\":false,\"slots\":[],\"version\":\"1\"}],\"srcByteLength\":46,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+    "tree  rebuilt": "{\"astVersion\":\"3.0\",\"children\":[{\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"type\":\"link_reference_definition\"},{\"children\":[],\"fallback\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"new\"}],\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"pos\":{\"endColumn\":6,\"endLine\":4,\"endOffset\":25,\"startColumn\":1,\"startLine\":4,\"startOffset\":20},\"refForm\":\"collapsed\",\"type\":\"link\"}],\"type\":\"paragraph\"}],\"name\":\"m.item\",\"source\":{\"body\":\"[k][]\\n\",\"form\":\"div\",\"name\":\"item\"},\"type\":\"block_extension\",\"version\":\"1\"}],\"extensions\":[{\"name\":\"m.item\",\"required\":false,\"slots\":[],\"version\":\"1\"}],\"srcByteLength\":30,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+    "unpositioned parse": [
+        "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"Intro.\"}],\"type\":\"paragraph\"},{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"b\"}],\"type\":\"paragraph\"}],\"fallback\":[{\"children\":[{\"type\":\"text\",\"value\":\"x \"},{\"children\":[{\"type\":\"text\",\"value\":\"y\"}],\"type\":\"strong\"}],\"type\":\"paragraph\"}],\"name\":\"m.item\",\"source\":{\"body\":\"x *y*\\n\",\"form\":\"div\",\"name\":\"item\"},\"type\":\"block_extension\",\"version\":\"1\"},{\"children\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"b\"}],\"type\":\"paragraph\"}],\"fallback\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"k\"}],\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"refForm\":\"shortcut\",\"type\":\"link\"}],\"type\":\"paragraph\"}],\"name\":\"m.item\",\"source\":{\"body\":\"[k]\\n\",\"form\":\"div\",\"name\":\"item\"},\"type\":\"block_extension\",\"version\":\"1\"}],\"type\":\"block_quote\"},{\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"type\":\"link_reference_definition\"}],\"extensions\":[{\"name\":\"m.item\",\"required\":false,\"slots\":[],\"version\":\"1\"}],\"srcByteLength\":62,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        [
+            [
+                "8-26",
+                "17-22",
+                "17-19",
+                "19-22",
+                "20-21"
+            ],
+            [
+                "30-50",
+                "41-44",
+                "41-44",
+                "42-43"
+            ]
+        ]
+    ],
+    "writer read-back": [
+        "{\"astVersion\":\"3.0\",\"children\":[{\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"type\":\"link_reference_definition\"},{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"b\"}],\"type\":\"paragraph\"}],\"fallback\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"k\"}],\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"refForm\":\"collapsed\",\"type\":\"link\"},{\"type\":\"text\",\"value\":\" and \"},{\"children\":[{\"type\":\"text\",\"value\":\"x\"}],\"href\":\"/y\",\"type\":\"link\"}],\"type\":\"paragraph\"}],\"name\":\"m.item\",\"source\":{\"body\":\"[k][] and [x](/y)\\n\",\"form\":\"div\",\"name\":\"item\"},\"type\":\"block_extension\",\"version\":\"1\"},{\"children\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"b\"}],\"type\":\"paragraph\"}],\"fallback\":[{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"k\"}],\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"refForm\":\"shortcut\",\"type\":\"link\"}],\"type\":\"paragraph\"}],\"name\":\"m.item\",\"source\":{\"body\":\"[k]\\n\",\"form\":\"div\",\"name\":\"item\"},\"type\":\"block_extension\",\"version\":\"1\"}],\"type\":\"block_quote\"}],\"extensions\":[{\"name\":\"m.item\",\"required\":false,\"slots\":[],\"version\":\"1\"}],\"srcByteLength\":66,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        [
+            [
+                null,
+                "/y"
+            ],
+            [
+                null
+            ]
+        ]
+    ]
+}
