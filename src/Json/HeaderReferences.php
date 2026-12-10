@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use stdClass;
+use function is_array;
+use function is_string;
 
 /**
  * C2-A-092: the ids of the header cells of a tree, and every `headerIds` entry with its path; a reader refuses an entry

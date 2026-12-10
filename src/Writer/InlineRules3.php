@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Code;
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
@@ -64,8 +68,8 @@ trait InlineRules3
         $prior = $nodes[$at - 2] ?? null;
         $break = $nodes[$at - 1] ?? null;
 
-        return ($break instanceof Node) && $this->read->is($break, NodeType::SoftBreak)
-            && ($prior instanceof Node) && $this->read->is($prior, NodeType::Comment)
+        return ($break instanceof Node) && $break instanceof SoftBreak
+            && ($prior instanceof Node) && $prior instanceof Comment
             && $this->read->string($prior, 'form') === 'line';
     }
 
@@ -231,7 +235,7 @@ trait InlineRules3
         if (!$node instanceof Node) {
             return null;
         }
-        if ($this->read->is($node, NodeType::Text)) {
+        if ($node instanceof ReadonlyText) {
             return $this->read->value($node);
         }
 
@@ -247,7 +251,7 @@ trait InlineRules3
      */
     private function isBracedComment(mixed $node): bool
     {
-        return $node instanceof Node && $this->read->is($node, NodeType::Comment)
+        return $node instanceof Node && $node instanceof Comment
             && $this->read->string($node, 'form') === 'braced';
     }
 
@@ -265,7 +269,7 @@ trait InlineRules3
         }
 
         return ($nodes[$k] ?? null) instanceof Node
-            && $this->read->is($nodes[$k], NodeType::Text);
+            && $nodes[$k] instanceof ReadonlyText;
     }
 
     /**
@@ -311,7 +315,7 @@ trait InlineRules3
         $marks = false;
         foreach ($nodes as $node) {
             if (
-                ($this->read->is($node, NodeType::Text))
+                ($node instanceof ReadonlyText)
                 && strpbrk($this->read->value($node), '/*') !== false
             ) {
                 $marks = true;
@@ -551,7 +555,7 @@ trait InlineRules3
         $end = $at;
         $last = null;
         while (($span = $nodes[$end] ?? null) instanceof Node) {
-            if (!$this->read->is($span, NodeType::Code)) {
+            if (!$span instanceof Code) {
                 break;
             }
             if ($end > $at) {

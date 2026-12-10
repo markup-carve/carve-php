@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use Closure;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
@@ -43,7 +44,6 @@ use MarkupCarve\Carve\RenderView;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use Throwable;
 use UnexpectedValueException;
-use WeakMap;
 
 /**
  * C2-X-053 to C2-X-055 on readonly nodes: the typed parse (or an unchanged `parse()` result) is the render view, each
@@ -75,13 +75,28 @@ final class ReadonlyTransforms
     private ?IncludeReplay $includeReplay = null;
 
     /**
-     * The snippet definitions at the top of the view the transforms were handed.
-     *
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\SnippetDefinition, true>|null
+     * The snippet nodes of a changed view (C2-N-095), read against the view the transforms were handed.
      */
-    private ?WeakMap $authored = null;
+    private ?TypedUnexpandedSnippets $unexpanded = null;
 
     private ?TypedViewCopies $copies = null;
+
+    /**
+     * The view the transforms get holds snippet copies.
+     */
+    private bool $usesExpanded = false;
+
+    /**
+     * The final view holds a snippet node or metadata (C2-N-095), as the last authoredIds() walk of it found.
+     */
+    private bool $snippetNodes = false;
+
+    /**
+     * The source of the render, for the positions of the nodes an engine-node transform builds with offsets.
+     */
+    private ?string $source = null;
+
+    private bool $walkedSnippetNodes = false;
 
     /**
      * The roundtrip carriers of the copies in the view the transforms were handed (C2-H-215).
@@ -123,6 +138,7 @@ final class ReadonlyTransforms
      */
     private function ofSource(string $source, array $all): ?RenderResult
     {
+        $this->source = $source;
         $max = Profile::maxLength($this->opts->profile);
         if ($max !== null && strlen($source) > $max) {
             throw new CarveInputError($this->opts->profile, $max);
@@ -170,7 +186,8 @@ final class ReadonlyTransforms
     {
         $views = new ReadonlyRenderView();
         $view = $views->ofResolvedParse($parsed->tree, $this->opts, $source);
-        $run = $view === null ? null : $this->applied($view, $all);
+        $this->usesExpanded = $this->holdsUses($parsed->tree);
+        $run = $view === null ? null : $this->applied($view, $all, $views->expansion);
         if ($run === null) {
             return null;
         }
@@ -182,7 +199,7 @@ final class ReadonlyTransforms
             return $html->ofParsed($parsed, $source, $this->opts, $ownLines, $entries, $suppressed, true);
         }
 
-        $expansion = $this->holdsUses($parsed->tree) ? $this->expansionLosses($views->expansion, $view, $view, $parsed->tree) : [];
+        $expansion = $this->usesExpanded ? $this->expansionLosses($views->expansion, $view, $view, $parsed->tree) : [];
 
         $ownLines = $this->ownLinesOf($ownLines, $view, $parsed->tree);
 
@@ -200,10 +217,12 @@ final class ReadonlyTransforms
      */
     private function ofTree(Document $doc, array $all, ?TypedOptions $options, ?PhpRender $host): ?RenderResult
     {
+        $this->source = TypedSources::origin($doc)?->source;
         $view = $this->unchanged($doc);
         // A tree the render resolves again gets the render view, whose copies name no origin in the view a transform
         // gets.
         $uses = $this->holdsUses($doc);
+        $this->usesExpanded = $uses;
         $views = new ReadonlyRenderView();
         if ($view === null) {
             $json = $views->of($doc, $options, $host, !$uses);
@@ -212,7 +231,7 @@ final class ReadonlyTransforms
                 $views->expansion?->carriers?->along($views->encoded, $view);
             }
         }
-        $run = $view === null ? null : $this->applied($view, $all);
+        $run = $view === null ? null : $this->applied($view, $all, $views->expansion);
         if ($run === null) {
             return null;
         }
@@ -239,18 +258,20 @@ final class ReadonlyTransforms
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $view
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $all
+     * @param \MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets|null $expansion The expansion of the view's copies.
      *
      * @return array{\MarkupCarve\Carve\Ast\Generated\Document|null, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>}|null
      */
-    private function applied(Document $view, array $all): ?array
+    private function applied(Document $view, array $all, ?TypedMarkdownSnippets $expansion): ?array
     {
-        // C2-N-053: a scoped transform looks a key up in the file of its use (EXT-153), which a scope of its own changes.
-        if ($this->scoped($all) && $this->holdsOwnScope($view)) {
+        // C2-N-053: a scoped transform looks a key up in the file of its use (EXT-153). A snippet copy reads the scopes
+        // around its definition's file, which only the engine path keeps when an include defines keys of its own.
+        if ($this->usesExpanded && $this->scoped($all) && $this->holdsOwnScope($view)) {
             return null;
         }
         $this->replayed = $all;
         try {
-            return $this->apply($view, $all);
+            return $this->apply($view, $all, $this->usesExpanded ? $expansion?->carriers : null);
         } catch (UnsupportedNode) {
             return null;
         }
@@ -277,7 +298,14 @@ final class ReadonlyTransforms
         ?OwnLines $ownLines,
         array $expansion = [],
     ): ?RenderResult {
-        if ($this->holdsRefusedKinds($final->children)) {
+        // A copy of a snippet an include defines resolves in the scopes around that file, which only the engine keeps.
+        if ($this->copies !== null && $this->unexpanded?->included() === true) {
+            return null;
+        }
+        $final = $this->snippetNodes ? $this->unexpanded?->rewrite($final) ?? $final : $final;
+        // A snippet node a transform put into a copy is reported as the engine locates a loss in a copy, which an
+        // edited copy no longer shows.
+        if ($this->copies !== null && ($this->unexpanded->losses ?? []) !== []) {
             return null;
         }
         try {
@@ -292,8 +320,10 @@ final class ReadonlyTransforms
         if ($out === null) {
             return null;
         }
-        // The expansion's losses come before the render's own (C2-N-093).
-        $out = $expansion === [] ? $out : new TypedRendered($out->html, array_values([...$expansion, ...$out->losses]), $out->authored);
+        // The expansion's losses come before the render's own (C2-N-093), then those of the snippet nodes a transform
+        // inserted (C2-N-095).
+        $first = [...$expansion, ...$this->unexpanded->losses ?? []];
+        $out = $first === [] ? $out : new TypedRendered($out->html, array_values([...$first, ...$out->losses]), $out->authored);
 
         return $this->result($final, $out, $entries, $suppressed, $source, $shifted);
     }
@@ -414,11 +444,6 @@ final class ReadonlyTransforms
             }
             $all[] = $transform;
         }
-        foreach ($all as $transform) {
-            if ($transform->transform instanceof EngineViewTransform) {
-                return null;
-            }
-        }
 
         return $all;
     }
@@ -483,22 +508,19 @@ final class ReadonlyTransforms
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $view
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
+     * @param \MarkupCarve\Carve\Html\Typed\TypedCopyCarriers|null $carriers The carriers of the view's copies.
      *
      * @return array{\MarkupCarve\Carve\Ast\Generated\Document|null, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>}
      *   The final view, or null when no transform changed it, and the failures.
      */
-    private function apply(Document $view, array $transforms): array
+    private function apply(Document $view, array $transforms, ?TypedCopyCarriers $carriers): array
     {
         $changedView = false;
         $entries = [];
         $beforeIds = null;
-        // The definitions of the view are the authored ones; the engine reports a definition a transform adds.
-        $this->authored = new WeakMap();
-        foreach ($view->children as $child) {
-            if ($child instanceof SnippetDefinition) {
-                $this->authored[$child] = true;
-            }
-        }
+        $this->unexpanded = new TypedUnexpandedSnippets($view);
+        $this->snippetNodes = false;
+        $follow = $carriers?->follower();
         foreach ($transforms as $i => $transform) {
             try {
                 $changed = $this->run($i, $transform, $view);
@@ -506,7 +528,8 @@ final class ReadonlyTransforms
                     continue;
                 }
                 $beforeIds ??= $this->authoredIds($view);
-                $afterIds = $this->authoredIds($changed);
+                $afterIds = $this->authoredIds($changed, $follow);
+                $snippetNodes = $this->walkedSnippetNodes;
                 foreach ($afterIds as $id => $count) {
                     if ($count > 1 && $count > ($beforeIds[$id] ?? 0)) {
                         throw new UnexpectedValueException('document transform duplicated an authored id');
@@ -516,6 +539,7 @@ final class ReadonlyTransforms
                 $view = $changed;
                 $changedView = true;
                 $beforeIds = $afterIds;
+                $this->snippetNodes = $snippetNodes;
             } catch (UnsupportedNode $refused) {
                 throw $refused;
             } catch (Throwable) {
@@ -550,9 +574,17 @@ final class ReadonlyTransforms
     {
         $this->ran = true;
         try {
-            $result = $transform->transform instanceof ScopedViewTransform
-                ? $transform->transform->transformIn($view, null, new ViewTypography($this->opts->smartTypography, $this->opts->quotes))
-                : $transform->transform->transform($view);
+            $result = match (true) {
+                $transform->transform instanceof ScopedViewTransform => $transform->transform->transformIn(
+                    $view,
+                    // C2-N-053: a scoped transform looks a key up in the file of its use (EXT-153).
+                    new TypedIncludeScope($view),
+                    new ViewTypography($this->opts->smartTypography, $this->opts->quotes),
+                ),
+                $transform->transform instanceof EngineViewTransform
+                    => $transform->transform->checked($view, $this->readerOptions(), $this->source, $this->adopt(...)),
+                default => $transform->transform->transform($view),
+            };
         } catch (Throwable $thrown) {
             $this->replayed[$at] = new DocumentTransform($transform->name, new ReplayedViewTransform($view, $thrown));
 
@@ -561,6 +593,11 @@ final class ReadonlyTransforms
         $this->replayed[$at] = new DocumentTransform($transform->name, new ReplayedViewTransform($view, $result));
 
         return $result;
+    }
+
+    private function adopt(SnippetDefinition $definition): void
+    {
+        $this->unexpanded?->adopt($definition);
     }
 
     /**
@@ -584,22 +621,30 @@ final class ReadonlyTransforms
     /**
      * How often each authored id occurs in the nodes the render walks.
      *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode A kind only the engine path walks.
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param (\Closure(object): void)|null $visit Takes each node of the walk.
      *
      * @return array<string, int>
      */
-    private function authoredIds(Document $doc): array
+    private function authoredIds(Document $doc, ?Closure $visit = null): array
     {
         $counts = [];
+        // Metadata, which this walk does not enter, may hold a use too.
+        $this->walkedSnippetNodes = $doc->metadata !== null;
         $pending = $doc->children;
         while ($pending !== []) {
             $node = array_pop($pending);
-            if ($this->resolvedAgain($node)) {
-                throw new UnsupportedNode();
+            if ($visit !== null) {
+                $visit($node);
             }
-            // C2-N-090: a definition renders nothing, so its ids take no place.
-            if ($node instanceof SnippetDefinition) {
+            // C2-N-090: a definition renders nothing, so its ids take no place; a use is written as its spelling.
+            if ($node instanceof SnippetDefinition || $node instanceof SnippetUse) {
+                $this->walkedSnippetNodes = true;
+
                 continue;
+            }
+            if (!$this->walkedSnippetNodes && property_exists($node, 'metadata') && $node->metadata !== null) {
+                $this->walkedSnippetNodes = true;
             }
             [$attrs, $children] = $this->viewChildrenOf($node, $this->opts->rendered !== []);
             if ($attrs instanceof Attributes && $attrs->id !== null) {
@@ -609,16 +654,6 @@ final class ReadonlyTransforms
         }
 
         return $counts;
-    }
-
-    /**
-     * The kinds the engine expands again on a changed view, which the readonly renderer reads as the parse expanded
-     * them: snippets. TypedViewResolver derives every other result again, per file of an expanded include (C2-N-053).
-     */
-    private function resolvedAgain(object $node): bool
-    {
-        return $node instanceof SnippetUse
-            || ($node instanceof SnippetDefinition && ($this->authored === null || !isset($this->authored[$node])));
     }
 
     /**
@@ -681,31 +716,5 @@ final class ReadonlyTransforms
         $this->copies = new TypedViewCopies($tree);
 
         return $this->copies->losses($expansion, $expanded, $view);
-    }
-
-    /**
-     * A view that holds a kind resolved again takes the engine path before any transform runs.
-     *
-     * @param array<object> $nodes
-     */
-    private function holdsRefusedKinds(array $nodes): bool
-    {
-        try {
-            $pending = $nodes;
-            while ($pending !== []) {
-                $node = array_pop($pending);
-                if ($this->resolvedAgain($node)) {
-                    return true;
-                }
-                if ($node instanceof SnippetDefinition) {
-                    continue;
-                }
-                array_push($pending, ...$this->viewChildrenOf($node, $this->opts->rendered !== [])[1]);
-            }
-        } catch (UnsupportedNode) {
-            return true;
-        }
-
-        return false;
     }
 }

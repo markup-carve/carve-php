@@ -8,6 +8,8 @@ use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Snippet\Syntax;
+use function count;
+use function is_array;
 
 /**
  * Operations of one parse session.

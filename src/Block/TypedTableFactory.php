@@ -26,6 +26,9 @@ use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Inline\Scanner;
 use MarkupCarve\Carve\Layout\LayoutFacts;
 use MarkupCarve\Carve\Utf8;
+use function array_slice;
+use function count;
+use function strlen;
 
 /**
  * Finalizes ordinary pipe rows directly from the block parser's row records.
@@ -489,7 +492,9 @@ final class TypedTableFactory
                 'endByte' => max($item->end, $item->continuationEnd),
             ]);
         }
-        $this->findings?->authoredNode($row, $item->attrs, $item->start, $item->end);
+        if ($item->attrs?->id !== null) {
+            $this->findings?->authoredNode($row, $item->attrs, $item->start, $item->end);
+        }
 
         return $row;
     }
@@ -524,7 +529,9 @@ final class TypedTableFactory
             null,
             $cell->attrs?->lang,
         );
-        $this->findings?->authoredNode($closed, $cell->attrs, $cell->start, $cell->end);
+        if ($cell->attrs?->id !== null) {
+            $this->findings?->authoredNode($closed, $cell->attrs, $cell->start, $cell->end);
+        }
         if ($cell->joined && $this->layout !== null) {
             $this->joinedCellFacts($cell, $closed, $paragraph, $joins);
         }

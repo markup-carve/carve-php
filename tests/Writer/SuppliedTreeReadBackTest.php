@@ -56,7 +56,7 @@ final class SuppliedTreeReadBackTest extends TestCase
                     ],
                     $definition,
                 ]),
-                "[a][c %% d]\n\n[b]: /u\n",
+                "[a]\\[c %% d]\n\n[b]: /u\n",
             ],
             'blank before a line comment' => [
                 self::document([

@@ -19,6 +19,8 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\NodeData;
+use function count;
+use function is_string;
 
 /**
  * The node edits the built-in document transforms share on readonly views.

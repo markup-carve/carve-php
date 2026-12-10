@@ -14,9 +14,9 @@ final class BareText
     public string $text = '';
 
     /**
-     * @var list<bool> Whether each byte of `text` is a byte of a text node.
+     * Per byte of `text`, `1` where it is a byte of a text node, else `0`.
      */
-    public array $fromText = [];
+    public string $fromText = '';
 
     /**
      * @var list<\MarkupCarve\Carve\Writer\Check\Node>
@@ -28,14 +28,16 @@ final class BareText
      */
     public array $spans = [];
 
+    /**
+     * @var array<int, true> The texts whose closing backtick run stands glued before a code or raw span.
+     */
+    public array $gluedBefore = [];
+
     public bool $glued = false;
 
     public function add(string $spelled, bool $fromText): void
     {
         $this->text .= $spelled;
-        $length = strlen($spelled);
-        for ($at = 0; $at < $length; $at++) {
-            $this->fromText[] = $fromText;
-        }
+        $this->fromText .= str_repeat($fromText ? '1' : '0', strlen($spelled));
     }
 }

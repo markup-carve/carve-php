@@ -10,6 +10,14 @@ namespace MarkupCarve\Carve\Writer\Check;
  * the tree does not hold, the opener of that construct takes a backslash; where a construct of the tree did not form,
  * it takes its other spelling (C2-W-005). What neither repairs is a loss. Offsets are bytes of a text's value.
  *
+ * @phpstan-type OpenerStarts array{
+ *     paragraphs: array<int, true>,
+ *     columns: array<int, array<int, true>>,
+ *     containers: array<int, array{int, int}>,
+ *     firstDiv: int,
+ *     lineBlockLines: array<int, true>,
+ * }
+ *
  * @internal
  */
 final class Compare
@@ -21,6 +29,8 @@ final class Compare
     use CompareRules5;
     use CompareRules6;
     use CompareRules7;
+    use CompareStageB;
+    use CompareResume;
 
     /**
      * @var string A leading word that keeps a lost node read alone inline (`readAlone`).

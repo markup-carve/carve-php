@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Extension\ViewTransform;
+use function strlen;
 
 /**
  * `Navigation::autolink()`: bare URLs and email addresses in the text of the view become autolinks, except inside

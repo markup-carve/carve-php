@@ -57,8 +57,8 @@ final class VerbatimReferenceRoundsTest extends TestCase
     }
 
     /**
-     * C2-W-088, carve#6802: round 0 reports the strong behind an unformed link, so every potential strong opener
-     * takes a backslash. Pin the entire form as well as the lines that expose the missed report.
+     * C2-W-088, carve#6802: the verify parse reports the strong behind an unformed link, so the strong markers take
+     * their backslash in bulk (Stage B, carve#6579). Pin the entire form, as carve-js writes it, and two of its lines.
      */
     public function testReportsStrongBehindUnformedLink(): void
     {
@@ -66,11 +66,11 @@ final class VerbatimReferenceRoundsTest extends TestCase
         $result = Writer::formatWithDiagnostics($source);
 
         $this->assertSame([], $result->diagnostics);
-        $this->assertSame(2600, strlen($result->source));
-        $this->assertSame('89e4b0cf3fd1b350', substr(hash('sha256', $result->source), 0, 16));
+        $this->assertSame(2620, strlen($result->source));
+        $this->assertSame('66da9722cf00a317', substr(hash('sha256', $result->source), 0, 16));
         $lines = explode("\n", $result->source);
-        $this->assertSame('[a *\\[a][x]*\\[x\\]: /u', $lines[99]);
-        $this->assertSame('\\[a *\\[a][x]*\\[x\\]: /u', $lines[100]);
+        $this->assertSame('[a \\*\\[a][x]\\*\\[x\\]: /u', $lines[99]);
+        $this->assertSame('\\[a \\*\\[a][x]*\\[x\\]: /u', $lines[100]);
         $this->assertSame($result->source, Carve::format($result->source));
     }
 

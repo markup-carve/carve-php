@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
@@ -509,7 +510,7 @@ trait TextFormatRules1
         $tooltip = $this->read->str($node, 'tooltip');
         if (
             $href === null || !str_contains($href . $tooltip, '`')
-            || !$this->read->is($node, NodeType::Link)
+            || !$node instanceof Link
         ) {
             return null;
         }

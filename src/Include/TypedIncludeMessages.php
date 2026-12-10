@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Include;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Diagnostics\Message;
+use function is_array;
 
 /**
  * The messages of include failures (C2-N-013: a message never shows a host path).

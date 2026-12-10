@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
@@ -53,6 +54,7 @@ final class LeafExtension
         $name = $this->w->read->str($node, 'name');
         $children = $this->w->read->childList($node);
         $at = $path . '/children';
+        $this->escapeLabelBackticks($children, $at);
         $this->escapeUnpaired($children, $at);
         $label = $this->label($children, $at);
         // Another escape rule can take one bracket of a pair, as in `[a](b)`; then every text bracket takes one.
@@ -65,6 +67,33 @@ final class LeafExtension
         }
 
         return '::' . $name . '[' . $label . ']' . BraceBlock::of($node);
+    }
+
+    /**
+     * The backticks that end a text before a code or raw span stay text while the label is scanned for its closing
+     * bracket (carve-js `escapeLabelBackticks`, carve-js#6076).
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param string $path
+     */
+    private function escapeLabelBackticks(array $nodes, string $path): void
+    {
+        $read = $this->w->read;
+        foreach ($nodes as $at => $node) {
+            $here = $path . '/' . $at;
+            if ($read->children($node) !== null) {
+                $this->escapeLabelBackticks($read->childList($node), $here . '/children');
+            }
+            $next = $nodes[$at + 1] ?? null;
+            if (!$read->is($node, NodeType::Text) || !$read->isAny($next, [NodeType::Code, NodeType::RawInline])) {
+                continue;
+            }
+            $value = $read->str($node, 'value');
+            $end = strlen($value);
+            for ($offset = $end - 1; $offset >= 0 && $value[$offset] === '`'; $offset--) {
+                $this->w->labelEscapes[$here][$offset] = true;
+            }
+        }
     }
 
     /**
@@ -96,7 +125,7 @@ final class LeafExtension
         $read = $this->w->read;
         foreach ($nodes as $at => $node) {
             $here = $path . '/' . $at;
-            if ($read->is($node, NodeType::Text)) {
+            if ($node instanceof ReadonlyText) {
                 $value = $read->str($node, 'value');
                 $n = strlen($value);
                 for ($i = strcspn($value, '[]'); $i < $n; $i += 1 + strcspn($value, '[]', $i + 1)) {

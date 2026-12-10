@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve;
 
 use MarkupCarve\Carve\Inline\InlineBuilder;
+use function is_array;
+use function is_int;
+use function is_string;
+use function strlen;
 
 /**
  * C2-B-218: NUL and malformed UTF-8 read as U+FFFD while offsets keep the source byte positions.

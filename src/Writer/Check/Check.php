@@ -223,6 +223,40 @@ final class Check
      */
     public ?array $noteScan = null;
 
+    /**
+     * C2-W-088: Stage B applies one ordered C2-W-125 row per missing node in the bare comparison.
+     */
+    public bool $stageB = false;
+
+    /**
+     * @var array<int, \MarkupCarve\Carve\Writer\Check\Node> The node or text before each escape of `behind`, where a
+     *   reported opener would repair it instead (carve-js `behind` map).
+     */
+    public array $behindOwners = [];
+
+    /**
+     * The Stage B parse already reads back as the group.
+     */
+    public bool $readsBack = false;
+
+    /**
+     * C2-W-088: a repeated round of the kind rescue, where rows one and five also reach placements the bare
+     * comparison does not.
+     */
+    public bool $rescueRound = false;
+
+    /**
+     * @var array<int, \MarkupCarve\Carve\Writer\Check\Escape> Escapes C2-W-125 rows one and five place in the bare
+     *   round (carve#7900): a construct reported there keeps its kind.
+     */
+    public array $bareRows = [];
+
+    /**
+     * @var list<array{\MarkupCarve\Carve\Writer\Check\Escape, bool}> The escapes a line that opened a block asks for,
+     *   with whether each reports a construct; placed after the round's line openers.
+     */
+    public array $openedLines = [];
+
     public function __construct(public WriterState $w)
     {
     }

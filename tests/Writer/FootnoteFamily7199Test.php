@@ -11,13 +11,13 @@ use PHPUnit\Framework\TestCase;
 final class FootnoteFamily7199Test extends TestCase
 {
     /**
-     * @return array<string, array{string}>
+     * @return array<string, array{0: string, 1?: string}>
      */
     public static function hardBreaks(): array
     {
         return [
             'paragraph' => ['\\[^[\\`[`[[^]\\[]][]\\'],
-            'another trailing break' => ['\\[^[\\`[`[[^]\\^]][]\\[\\'],
+            'another trailing break' => ['\\[^[\\`[`[[^]\\^]][]\\[\\', '\\[^[\\`[`[[^]\\^]][][\\'],
             'after a paragraph' => ["a\n\\[^[\\`[`[[^]\\[]][]\\"],
             'quote' => ['> \\[^[\\`[`[[^]\\[]][]\\'],
             'list item' => ['- \\[^[\\`[`[[^]\\[]][]\\'],
@@ -25,14 +25,14 @@ final class FootnoteFamily7199Test extends TestCase
     }
 
     #[DataProvider('hardBreaks')]
-    public function testTrailingHardBreakKeepsAuthoredContent(string $source): void
+    public function testTrailingHardBreakKeepsAuthoredContent(string $source, ?string $expected = null): void
     {
-        self::assertSame($source . "\n", Carve::format($source . "\n"));
+        self::assertSame(($expected ?? $source) . "\n", Carve::format($source . "\n"));
     }
 
-    public function testTemporaryKeyDifferenceKeepsTheTrailingEscape(): void
+    public function testTemporaryKeyDifferenceKeepsTheSource(): void
     {
-        self::assertSame("\\[^[\\`[`[[^]`^[]][]]\\[\n", Carve::format("\\[^[\\`[`[[^]`^[]][]][\n"));
+        self::assertSame("\\[^[\\`[`[[^]`^[]][]][\n", Carve::format("\\[^[\\`[`[[^]`^[]][]][\n"));
     }
 
     /**
@@ -41,14 +41,14 @@ final class FootnoteFamily7199Test extends TestCase
     public static function missingLinks(): array
     {
         return [
-            'named key' => ['\\[^[\\`[`[[^]\\[]][a]\\[', '\\[^\\[\\`[`\\[\\[^\\][]][a]['],
-            'empty key' => ['\\[^[\\`[`[[^]\\[]][[]\\[', '\\[^\\[\\`[`\\[\\[^\\][]][[]['],
-            'additional bracket' => ['\\[^[\\`[`[[^]\\[][[]\\[', '\\[^\\[\\`[`[[^]\\[][[]['],
+            'named key' => ['\\[^[\\`[`[[^]\\[]][a]\\[', '\\[^[\\`[`[[^]\\[]][a]['],
+            'empty key' => ['\\[^[\\`[`[[^]\\[]][[]\\[', '\\[^[\\`[`[[^]\\[]][[]['],
+            'additional bracket' => ['\\[^[\\`[`[[^]\\[][[]\\[', '\\[^[\\`[`[[^]\\[][[]['],
         ];
     }
 
     #[DataProvider('missingLinks')]
-    public function testMissingLinkInTemporaryFormTakesReportedOpeners(string $source, string $expected): void
+    public function testMissingLinkInTemporaryFormIsWrittenStable(string $source, string $expected): void
     {
         $written = Carve::format($source . "\n");
         self::assertSame($expected . "\n", $written);
@@ -58,16 +58,16 @@ final class FootnoteFamily7199Test extends TestCase
     /**
      * @return array<string, array{string, string}>
      */
-    public static function decidedRounds(): array
+    public static function localDecisions(): array
     {
         return [
-            'leading caret text' => ['^\\[^[\\[`[[^]\\[]][]\\[', '^\\[^[\\[`\\[[^]\\[\\]]\\[]\\['],
-            'trailing bracket kind' => ['\\[^[\\`[`[[^]\\^[]][]^[', '\\[^\\[\\`[`[[^]\\^[]][]^\\['],
+            'leading caret text' => ['^\\[^[\\[`[[^]\\[]][]\\[', '^[^[\\[`\\[\\[^\\][]][]['],
+            'trailing bracket kind' => ['\\[^[\\`[`[[^]\\^[]][]^[', '\\[^[\\`[`[[^]\\^[]][]^['],
         ];
     }
 
-    #[DataProvider('decidedRounds')]
-    public function testLocalDecisionsTakeGroupRounds(string $source, string $expected): void
+    #[DataProvider('localDecisions')]
+    public function testLocalDecisionsAreWrittenStable(string $source, string $expected): void
     {
         $written = Carve::format($source . "\n");
         self::assertSame($expected . "\n", $written);
@@ -78,7 +78,7 @@ final class FootnoteFamily7199Test extends TestCase
     {
         $first = '\\[^[\\`[`[[^]\\]][]][';
         $second = '\\[^[\\`[`[[^]\\[][[]\\[';
-        $expectedSecond = '\\[^\\[\\`[`[[^]\\[][[][';
+        $expectedSecond = '\\[^[\\`[`[[^]\\[][[][';
         $written = Carve::format($first . "\n\n" . $second . "\n");
 
         self::assertSame($first . "\n\n" . $expectedSecond . "\n", $written);

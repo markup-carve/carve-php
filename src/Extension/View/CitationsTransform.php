@@ -23,6 +23,9 @@ use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Extension\Apparatus;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
+use function count;
+use function is_array;
+use function is_string;
 
 /**
  * `Citations::bundle()` and the standard `carve.cite` (C2-X-058): each citation gets the resolved references of its

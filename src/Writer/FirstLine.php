@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\HardBreak;
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
@@ -18,8 +21,8 @@ use MarkupCarve\Carve\Ast\NodeType;
 final class FirstLine
 {
     /**
-     * `Blocks::protectParagraphLead()`, and for content that goes on its first line; a traced write leaves that to the
-     * rounds, and a one-line lead other than text too, which the rounds report with its kind (C2-W-088).
+     * `Blocks::protectParagraphLead()`, and for content that goes on its first line; a traced write leaves every lead to
+     * the rounds, which report it with its kind (C2-W-088), as the bare write of carve-js does.
      *
      * @param string $text
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
@@ -42,9 +45,9 @@ final class FirstLine
     ): string {
         $newline = strpos($text, "\n");
         $first = $children[0] ?? null;
-        $textFirst = (new NodeRead())->is($first instanceof Node ? $first : null, NodeType::Text);
+        $textFirst = ($first instanceof Node ? $first : null) instanceof ReadonlyText;
         if ($newline === false) {
-            return $lines || $textFirst ? Blocks::protectParagraphLead($text, $children, $head, $path, $idAbove, $context) : $text;
+            return $lines ? Blocks::protectParagraphLead($text, $children, $head, $path, $idAbove, $context) : $text;
         }
         // C2-W-092: a first line that starts with text is tested as it is written (Text::firstLine), and only an
         // attribute or include line starts with a brace, which the text writer tests too. A snippet definition
@@ -161,7 +164,7 @@ final class FirstLine
      */
     private static function holdsLineBreak(NodeRead $read, Node|array $node): bool
     {
-        if ($node instanceof Node && $read->isAny($node, [NodeType::SoftBreak, NodeType::HardBreak])) {
+        if ($node instanceof Node && ($node instanceof SoftBreak || $node instanceof HardBreak)) {
             return true;
         }
         foreach ($read->fields($node) as $field => $value) {

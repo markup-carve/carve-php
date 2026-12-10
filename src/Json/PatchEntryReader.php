@@ -8,6 +8,8 @@ use JsonException;
 use MarkupCarve\Carve\Merge\Absent;
 use MarkupCarve\Carve\Merge\JsonValue;
 use stdClass;
+use function is_array;
+use function is_string;
 
 /**
  * Reads decoded RFC 6902 entries into operations. Members an operation does not define are ignored (RFC 6902, 4).

@@ -277,7 +277,7 @@ final readonly class RubyPair extends Node implements Attributed
         $this->metadata = $metadata;
         $this->dir = $dir;
         $this->lang = $lang;
-        parent::__construct($this->validateId($id));
+        parent::__construct($id === null ? null : $this->validateId($id));
     }
 
     public function type(): NodeType

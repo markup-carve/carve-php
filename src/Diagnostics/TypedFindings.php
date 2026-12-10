@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Extension\ClaimMoves;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Utf8;
 use WeakMap;
+use function strlen;
 
 /**
  * Holds block findings against open frames and resolves their paths after readonly closure.

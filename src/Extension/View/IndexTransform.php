@@ -25,6 +25,8 @@ use MarkupCarve\Carve\Extension\IndexTerms;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Resolve\Slug;
+use function count;
+use function strlen;
 
 /**
  * `IndexTerms::bundle()`: each counted `carve.indexTerm` marker takes an id, and each `::: index` directive becomes

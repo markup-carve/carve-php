@@ -7,6 +7,9 @@ namespace MarkupCarve\Carve\Block;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Node;
+use function count;
+use function is_int;
+use function strlen;
 
 /**
  * A cohesive part of the table builder.

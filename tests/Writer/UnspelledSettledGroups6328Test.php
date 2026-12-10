@@ -31,7 +31,7 @@ final class UnspelledSettledGroups6328Test extends TestCase
 
         $this->assertSame(
             "See [a link](https://example.com/x) here.\n\n```lua\nlocal n = 1\n```\n\nThe \\_lazy_ dog.\n\n"
-            . "\\^ Not a caption\n\n-\\-\\-\n\nr [a[b(x])](/u)\n\nPlain tail.\n",
+            . "\\^ Not a caption\n\n-\\--\n\nr [a[b(x])](/u)\n\nPlain tail.\n",
             $written->source,
         );
         $this->assertSame(

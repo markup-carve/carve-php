@@ -18,6 +18,17 @@ use PHPUnit\Framework\TestCase;
 final class MarkBehindEscapedBraceTest extends TestCase
 {
     /**
+     * The `write()` form of a supplied tree, which keeps the local layers until carve-php#7210, where it differs
+     * from the carve-js form that `format()` writes.
+     *
+     * @var array<string, string>
+     */
+    private const SUPPLIED_TREE_WRITE = [
+        'slash run behind a spaced mark' => '{/ \\/a\\{/\\//}',
+        'slash run before a later slash' => '{/ \\/a\\{/\\/x//}',
+    ];
+
+    /**
      * @return array<string, array{string, string}>
      */
     public static function provideCanonical(): array
@@ -30,8 +41,8 @@ final class MarkBehindEscapedBraceTest extends TestCase
             'star run in link text' => ['[{**a\\{***}](u)', '[{**a\\{***}](u)'],
             'slash run behind a spaced mark before a word' => ['{/ /a\\{//b/}', '{/ /a\\{//b/}'],
             // carve-js's probe of the content alone pairs these marks, so they keep the backslash.
-            'slash run behind a spaced mark' => ['{/ /a\\{///}', '{/ \\/a\\{/\\//}'],
-            'slash run before a later slash' => ['{/ /a\\{//x//}', '{/ \\/a\\{/\\/x//}'],
+            'slash run behind a spaced mark' => ['{/ /a\\{///}', '{/ /a\\{///}'],
+            'slash run before a later slash' => ['{/ /a\\{//x//}', '{/ /a\\{//x//}'],
             // carve-php#6332: the replay of the text before a braced node keeps the bare spelling of a traced write.
             'brace before a nested emphasis of slashes' => ['{//\\{/b{{///}/}', '{//\\{/b{{///}/}'],
             'brace before a nested strong of a space' => ['{**\\{*b{{* *}*}', '{**\\{*b{{* *}*}'],
@@ -50,7 +61,7 @@ final class MarkBehindEscapedBraceTest extends TestCase
         self::assertSame($expected . "\n", $result->source);
         self::assertSame([], $result->diagnostics);
         $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame($expected . "\n", Carve::write(Opts::doc($tree)));
+        self::assertSame((self::SUPPLIED_TREE_WRITE[$this->dataName()] ?? $expected) . "\n", Carve::write(Opts::doc($tree)));
         self::assertSame(Carve::render($source), Carve::render($expected));
     }
 }

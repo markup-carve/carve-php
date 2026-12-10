@@ -37,6 +37,7 @@ use MarkupCarve\Carve\Json\TreeMigration;
 use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Json\TypedTreeCheck;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutReader;
 use MarkupCarve\Carve\Layout\TreeSlots;
@@ -58,6 +59,7 @@ use MarkupCarve\Carve\SourcePatch\SourceSnapshot;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Writer;
 use MarkupCarve\Carve\Writer\WriteResult;
+use function is_string;
 
 /**
  * The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, lint, format and write, HTML import, tree
@@ -450,7 +452,7 @@ final class Carve
         ?string $fingerprint = null,
         ?TypedOptions $options = null,
     ): Document {
-        $reader = Engine::readerOptions(self::treeOptions($options, null));
+        $reader = self::treeCheck($options, null)->reader();
 
         return TreePatch::apply(
             self::encodeTree($tree),
@@ -586,7 +588,7 @@ final class Carve
      */
     public static function decodeTree(string $json, ?TypedOptions $options = null, ?AnnotationRanges $annotations = null): Document
     {
-        return TreeReader::document($json, Engine::readerOptions(self::treeOptions($options, $annotations)));
+        return TreeReader::document($json, self::treeCheck($options, $annotations)->reader());
     }
 
     /**
@@ -610,12 +612,13 @@ final class Carve
      */
     public static function validateTree(Document|string $tree, ?TypedOptions $options = null, ?AnnotationRanges $annotations = null): void
     {
+        $check = self::treeCheck($options, $annotations);
         if (is_string($tree)) {
-            TreeReader::check($tree, Engine::readerOptions(self::treeOptions($options, $annotations)));
+            $check->json($tree);
 
             return;
         }
-        Engine::validateTree((new ReadonlyInput(jsonObjects: true))->tree($tree), self::treeOptions($options, $annotations));
+        $check->document($tree);
     }
 
     /**
@@ -627,7 +630,7 @@ final class Carve
      */
     public static function smartTypographyTree(Document $document, string $locale = 'en', ?TypedOptions $options = null): Document
     {
-        $reader = Engine::readerOptions(self::treeOptions($options, null));
+        $reader = self::treeCheck($options, null)->reader();
         $copy = TreeReader::read(self::encodeTree($document), $reader);
         (new TreeTypography($locale))->apply($copy);
 
@@ -701,21 +704,14 @@ final class Carve
     }
 
     /**
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
-     * @param \MarkupCarve\Carve\Json\AnnotationRanges|null $annotations
-     *
-     * @return array<string, mixed>
+     * The reader checks of a tree call: `extensions` and the annotation-range sidecar.
      */
-    private static function treeOptions(?TypedOptions $options, ?AnnotationRanges $annotations): array
+    private static function treeCheck(?TypedOptions $options, ?AnnotationRanges $annotations): TypedTreeCheck
     {
         if ($options !== null) {
             (new OptionsConverter($options))->assertFor(['tree']);
         }
-        $out = $options === null || $options->extensions === [] ? [] : ['extensions' => $options->extensions];
-        if ($annotations !== null) {
-            $out['annotations'] = $annotations;
-        }
 
-        return $out;
+        return new TypedTreeCheck($options === null ? [] : $options->extensions, $annotations);
     }
 }

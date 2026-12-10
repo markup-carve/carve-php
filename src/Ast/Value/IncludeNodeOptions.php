@@ -92,7 +92,7 @@ final readonly class IncludeNodeOptions
             ListValidator::elements($cols, 'string', [], null, null, 1);
         }
         $this->cols = $cols;
-        $this->shift = $this->validateShift($shift);
+        $this->shift = $shift === null ? null : $this->validateShift($shift);
         $this->code = $this->validateCode($code);
     }
 

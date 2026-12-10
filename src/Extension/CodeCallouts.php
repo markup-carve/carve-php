@@ -14,6 +14,9 @@ use MarkupCarve\Carve\Extension\Output\Fragment;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\Output\Text as OutText;
 use MarkupCarve\Carve\Extension\View\CodeCalloutsTransform;
+use function array_slice;
+use function count;
+use function is_string;
 
 /**
  * `<n>` markers that end a code line become callout bubbles, and a following `<n> text` paragraph their

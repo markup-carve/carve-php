@@ -84,11 +84,10 @@ final class RenderState
         return $id;
     }
 
-    public int $derivedRemaining;
-
-    public int $derivedBudget;
-
-    public bool $budgetReported = false;
+    /**
+     * C2-H-201: the derived-text budget of the render.
+     */
+    public DerivedTextBudget $derived;
 
     /**
      * Node types whose subtree end a later pass reads.
@@ -273,13 +272,10 @@ final class RenderState
         if (is_int($jsonLength)) {
             $length = min($length, $jsonLength);
         }
-        $this->derivedBudget = SnippetExpander::budgetOf($doc);
-        $this->derivedRemaining = $this->derivedBudget;
+        $budget = SnippetExpander::budgetOf($doc);
         // C2-N-094: the snippet copies drew on the budget first; the render goes on from what they left.
         $left = SnippetExpander::budgetLeft($doc);
-        if ($left !== null) {
-            [$this->derivedBudget, $this->derivedRemaining, $this->budgetReported] = $left;
-        }
+        $this->derived = $left === null ? new DerivedTextBudget($budget, $budget) : new DerivedTextBudget(...$left);
         $this->definitions();
         if ($facts !== null && $facts->doc === $doc) {
             $this->fromFacts($facts);
@@ -558,6 +554,10 @@ final class RenderState
      */
     public function xrefText(string $id, string $display = ''): ?string
     {
+        $fragment = $this->o->fragmentTargets;
+        if ($fragment !== null) {
+            return $fragment->xrefText($id, $display, $this->o);
+        }
         $id = Resolver::nfc($id);
         $text = $this->xrefText[$id] ?? null;
         if ($text instanceof Node) {

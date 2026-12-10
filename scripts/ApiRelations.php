@@ -23,6 +23,19 @@ final class ApiRelations
         return "\n    private function validateRelations(): void\n    {\n" . $body . $special . "    }\n";
     }
 
+    /**
+     * The condition under which a paragraph's relations can fail: each rule reads its caption or its role first.
+     */
+    public function trigger(): ?string
+    {
+        if ($this->name !== 'Paragraph') {
+            return null;
+        }
+        $fields = array_unique([...array_keys($this->schema['dependentRequired'] ?? []), 'role']);
+
+        return implode(' || ', array_map(static fn (string $field): string => "\$$field !== null", $fields));
+    }
+
     private function dependencies(): string
     {
         $body = '';

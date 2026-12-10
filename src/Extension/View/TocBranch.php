@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
+use function count;
 
 /**
  * One list of a table of contents while it is built: its links, and the lists nested under each.

@@ -4,10 +4,18 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
+use function array_slice;
+use function count;
+use function in_array;
+use function is_array;
+use function is_int;
+use function is_string;
+use function strlen;
 
 /**
  * Runs the inline pass over every leaf the block pass left with content line spans (C2-I-001).
@@ -261,9 +269,9 @@ final class InlineRunner
             ($mode & Scanner::CELL) !== 0 && $depth === 0 && count($spans) === 2 && $ctx->abbreviations === []
             && isset($s[$spans[0]]) && str_contains('`*/', $s[$spans[0]])
         ) {
-            $single = self::singleToken($s, $spans[0], $spans[1]);
+            $single = self::singleToken($s, $spans[0], $spans[1], $closer);
             if ($single !== null) {
-                return [$closer === null ? $single : $closer->closeSingle($single)];
+                return [$single];
             }
         }
         // `plain()` inline: this runs once per content of the document.
@@ -290,9 +298,7 @@ final class InlineRunner
 
             return [$closer === null ? $ctx->text($t, $start, $end) : $closer->text($t, $start, $end)];
         }
-        [$scanner, $tokens] = (new ImageNotePasses($content, $ctx, $depth, $mode))->scan();
-        // Handed over whole: `Delimiters::run()` frees each token as it reads it only while no list here holds it.
-        $items = Delimiters::run($scanner, array_splice($tokens, 0), $depth);
+        [$scanner, $items] = (new ImageNotePasses($content, $ctx, $depth, $mode, $closer))->scan();
 
         return (new Finisher($scanner, $ctx, $closer))->build($items, -1, true);
     }
@@ -304,11 +310,16 @@ final class InlineRunner
      * @param string $s
      * @param int $start
      * @param int $end
+     * @param \MarkupCarve\Carve\Inline\InlineCloser|null $closer Closes the token at once in a typed parse.
      *
-     * @return \MarkupCarve\Carve\Inline\InlineBuilder|null
+     * @return \MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent|null
      */
-    private static function singleToken(string $s, int $start, int $end): ?InlineBuilder
-    {
+    private static function singleToken(
+        string $s,
+        int $start,
+        int $end,
+        ?InlineCloser $closer,
+    ): InlineBuilder|InlineContent|null {
         $length = $end - $start;
         if ($length < 3) {
             return null;
@@ -321,6 +332,9 @@ final class InlineRunner
             $value = substr($s, $start + 1, $length - 2);
             if ($value === '' || strcspn($value, "`\r\n") !== strlen($value)) {
                 return null;
+            }
+            if ($closer !== null) {
+                return $closer->code($value, $start, $end);
             }
             $node = new InlineBuilder(NodeType::Code, 'code');
             $node->start = $start;
@@ -338,6 +352,9 @@ final class InlineRunner
         }
         if (strcspn($inner, Scanner::SPECIALS . Tables::SMART_TRIGGERS) !== strlen($inner)) {
             return null;
+        }
+        if ($closer !== null) {
+            return $closer->wrapped($mark === '*', $inner, $start, $end, $start + 1, $end - 1);
         }
         $node = $mark === '*' ? new InlineBuilder(NodeType::Strong, 'strong') : new InlineBuilder(NodeType::Emphasis, 'emphasis');
         $node->start = $start;

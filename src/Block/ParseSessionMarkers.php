@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Block;
 
 use MarkupCarve\Carve\Generated\Tables;
+use function count;
 
 /**
  * Operations of one parse session.

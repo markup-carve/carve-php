@@ -15,6 +15,9 @@ use MarkupCarve\Carve\Block\TypedLeafFactory;
 use MarkupCarve\Carve\Inline\InlineBuilder;
 use MarkupCarve\Carve\Inline\Scanner;
 use MarkupCarve\Carve\Utf8;
+use function array_slice;
+use function count;
+use function is_array;
 
 /**
  * Pairs every inline content of the open tree in document order (title, children, caption) and collects the ids
@@ -292,9 +295,13 @@ final class TypedContentCollector
             if (!$row->isRow) {
                 continue;
             }
-            $this->reserveAttrs($row->attrs);
+            if ($row->attrs !== null) {
+                $this->reserveAttrs($row->attrs);
+            }
             foreach ($row->cells as $cell) {
-                $this->reserveAttrs($cell->attrs);
+                if ($cell->attrs !== null) {
+                    $this->reserveAttrs($cell->attrs);
+                }
                 if ($cell->joined) {
                     for ($at = 0, $count = count($cell->lines); $at + 1 < $count; $at += 2) {
                         $this->add($out, $leaf, [$cell->lines[$at], $cell->lines[$at + 1]], Scanner::CELL);
@@ -373,7 +380,13 @@ final class TypedContentCollector
     {
         $this->refs = [];
         $notes = [];
-        $this->walk($nodes, $notes);
+        foreach ($nodes as $node) {
+            if ($node instanceof InlineBuilder) {
+                $this->walk($nodes, $notes);
+
+                break;
+            }
+        }
 
         return $notes;
     }

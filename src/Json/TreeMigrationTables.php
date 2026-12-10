@@ -4,6 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Json;
 
+use function array_key_exists;
+use function array_slice;
+use function count;
+use function in_array;
+use function is_array;
+use function is_int;
+use function is_string;
+
 /**
  * A cohesive part of the tree migration.
  *

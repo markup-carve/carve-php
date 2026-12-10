@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Document;
@@ -11,7 +12,6 @@ use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\DocumentData;
-use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
@@ -269,57 +269,6 @@ trait WriteLossAudit
     }
 
     /**
-     * C2-M-074, C2-W-117: reports each field of `UNSPELLED_FIELDS` and each `dir` a node carries, at any depth. An
-     * array without a `type` is a container (a list, `slots`), walked as `TreeDepth` walks it.
-     *
-     * @param array<mixed> $nodes Nodes, or lists and maps of them.
-     * @param string $path
-     * @param \MarkupCarve\Carve\Writer\State $w
-     *
-     * @return void
-     */
-    private function fieldLosses(array $nodes, string $path, State $w): void
-    {
-        foreach ($nodes as $at => $node) {
-            $here = $path . '/' . $at;
-            if ($node instanceof Node) {
-                $this->nodeFieldLosses($node, $here, $w);
-            } elseif (is_array($node)) {
-                $this->fieldLosses($node, $here, $w);
-            }
-        }
-    }
-
-    /**
-     * `fieldLosses()` of one readonly node at `$here`.
-     */
-    private function nodeFieldLosses(Node $node, string $here, State $w): void
-    {
-        $type = $node->type();
-        $unspelled = self::UNSPELLED_FIELDS[$type->value] ?? null;
-        foreach ($unspelled === null ? [] : $this->nodeRead->setFields($node, $unspelled) as $field) {
-            $w->lose($here, $type->value, $field);
-        }
-        $hostsDir = isset(Inline::NO_HOSTS[$type->value]) && (isset($node->attrs) || isset($node->lang));
-        if (isset($node->dir) && !$hostsDir) {
-            $w->lose($here, $type->value, 'dir');
-        }
-        foreach ($this->nodeRead->walkedValues($node) as $field => $value) {
-            if (isset(self::UNWALKED_FIELDS[$field])) {
-                continue;
-            }
-            if ($value instanceof NodeSlots) {
-                $value = $value->items;
-            }
-            if ($value instanceof Node) {
-                $this->nodeFieldLosses($value, $here . '/' . $field, $w);
-            } elseif (is_array($value)) {
-                $this->fieldLosses($value, $here . '/' . $field, $w);
-            }
-        }
-    }
-
-    /**
      * C2-W-091, C2-W-124: a lost block can leave the blocks around it reading back as others, as an empty item leaves
      * its list a paragraph; each such block is reported too, at the node that did not read back.
      *
@@ -522,9 +471,8 @@ trait WriteLossAudit
         $type = Kinds::of($expected);
         $name = $type->value ?? '';
         $kept = $this->keptChildren($expected, $path, $lost);
-        $pruned = $this->nodeRead->children($expected) === null ? $expected
-            : $this->nodeRead->withChildren($expected, array_values($kept));
-        if ($read !== null && $this->readEqual($pruned, $read)) {
+        $pruned = $this->pruned($expected, $kept);
+        if ($read !== null && $pruned !== null && $this->readEqual($pruned, $read)) {
             return;
         }
         if ($read === null || !isset(self::UNREAD_CONTAINERS[$name]) || $this->nodeRead->kind($read) !== $type) {
@@ -536,7 +484,7 @@ trait WriteLossAudit
             return;
         }
         $readChildren = array_values($this->nodeRead->childList($read));
-        $prunedFields = (new ReadonlyInput(kinds: true, positions: false, nodeIds: false))->fields($pruned);
+        $prunedFields = (new ReadonlyInput(kinds: true, positions: false, nodeIds: false))->fields($pruned ?? $expected);
         $readFields = $this->readForm($read);
         unset($prunedFields['children'], $readFields['children']);
         // A field that reads back otherwise is that field's loss; the children are compared on.
@@ -553,6 +501,25 @@ trait WriteLossAudit
             return;
         }
         $this->unreadChildren($kept, $readChildren, $lost, $below, $w, $detectExtra);
+    }
+
+    /**
+     * `$node` without its lost children; null where its kind cannot hold the rest, as a snippet definition whose only
+     * child is lost.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<string, \MarkupCarve\Carve\Ast\Node> $kept
+     */
+    private function pruned(Node $node, array $kept): ?Node
+    {
+        if ($this->nodeRead->children($node) === null) {
+            return $node;
+        }
+        try {
+            return $this->nodeRead->withChildren($node, array_values($kept));
+        } catch (InvalidArgumentException) {
+            return null;
+        }
     }
 
     /**

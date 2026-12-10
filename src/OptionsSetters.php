@@ -20,6 +20,12 @@ use MarkupCarve\Carve\Generated\Option\StandardRenderer;
 use MarkupCarve\Carve\Generated\Option\UrlPolicy as UrlPolicyOption;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Json\TypedNodeMap;
+use function in_array;
+use function is_array;
+use function is_bool;
+use function is_int;
+use function is_string;
+use function strval;
 
 /**
  * A cohesive part of the options parser.

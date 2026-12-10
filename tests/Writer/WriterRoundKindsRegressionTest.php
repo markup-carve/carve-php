@@ -40,7 +40,7 @@ final class WriterRoundKindsRegressionTest extends TestCase
             '5871 caret around note' => ['\\^[^[]^', '\\^[^[]^'],
             '5872 tag kind in a paragraph' => ['{#a}\\#a', '{\\#a}\\#a'],
             '5872 line kinds in a paragraph' => ["\\:::\n\\- a", "\\:::\n\\- a"],
-            '5872 editorial comment then tag' => ['{\\#a#}', '\\{\\#a\\#}'],
+            '5872 editorial comment then tag' => ['{\\#a#}', '\\{\\#a#}'],
         ];
     }
 

@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Generator;
+use MarkupCarve\Carve\Ast\Generated\HardBreak;
+use MarkupCarve\Carve\Ast\Generated\TableBody;
 use MarkupCarve\Carve\Ast\Generated\TableCell;
 use MarkupCarve\Carve\Ast\Generated\TableRow;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\TableBuilder;
@@ -102,7 +105,7 @@ trait TableWriterRules3
         }
         foreach ($cells as $at => $char) {
             $next = $this->cellInlines($nodes[$at + 1] ?? null)[0] ?? null;
-            $text = $this->w->read->is($next, NodeType::Text);
+            $text = $next instanceof ReadonlyText;
             if (!ctype_alnum($char) && !($char === '`' && $text)) {
                 return false;
             }
@@ -127,7 +130,7 @@ trait TableWriterRules3
             return false;
         }
         foreach ($this->cellInlines($cell) as $child) {
-            $value = $this->w->read->is($child, NodeType::Text) ? $this->w->read->string($child, 'value') : null;
+            $value = $child instanceof ReadonlyText ? $this->w->read->string($child, 'value') : null;
             if ($value === null || preg_match('/[!$]`/', $value) === 1) {
                 return false;
             }
@@ -221,7 +224,7 @@ trait TableWriterRules3
         $this->loseLeadingBlank($visibleContent, $blocks, $path);
 
         $inlines = $this->w->read->childList($blocks[0] ?? null);
-        $terminalHardBreak = $this->w->read->is(end($inlines) ?: null, NodeType::HardBreak);
+        $terminalHardBreak = (end($inlines) ?: null) instanceof HardBreak;
 
         return [$prefix, $this->escapedLead($this->fragments($content, $lines, $path, $terminalHardBreak, $blocks))];
     }
@@ -261,7 +264,7 @@ trait TableWriterRules3
             return;
         }
         foreach ($this->w->read->childList($blocks[0] ?? null) as $at => $inline) {
-            if (!$this->w->read->is($inline, NodeType::Text)) {
+            if (!$inline instanceof ReadonlyText) {
                 break;
             }
             if ($this->w->read->value($inline) !== '') {
@@ -297,7 +300,7 @@ trait TableWriterRules3
     {
         foreach ($this->w->read->childList($node) as $g => $group) {
             $at = $path . '/children/' . $g;
-            if (!$this->w->read->is($group, NodeType::TableBody)) {
+            if (!$group instanceof TableBody) {
                 $this->w->lose($at, Kinds::name($group), null);
 
                 continue;
@@ -392,7 +395,7 @@ trait TableWriterRules3
         }
         $rows = [];
         foreach ($items as $at => $item) {
-            if ($item instanceof Node && $this->w->read->is($item, NodeType::TableRow)) {
+            if ($item instanceof Node && $item instanceof TableRow) {
                 $rows[$path . '/children/' . $at] = $item;
             }
         }
@@ -449,7 +452,7 @@ trait TableWriterRules3
 
                 continue;
             }
-            if (!$item instanceof Node || !$this->w->read->is($item, NodeType::TableRow)) {
+            if (!$item instanceof Node || !$item instanceof TableRow) {
                 continue;
             }
             $marked = $this->spans->rows[$path . '/children/' . $at] ?? null;

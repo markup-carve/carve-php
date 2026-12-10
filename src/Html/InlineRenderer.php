@@ -276,7 +276,7 @@ final class InlineRenderer
             return false;
         }
         if (!$profile->allowsInline($node)) {
-            return $node->type !== 'comment' && $profile->plainInline($node) === '';
+            return $node->type !== 'comment' && $profile->writesNoText($node);
         }
         if ($node->type !== 'link' || $this->o->profile !== RenderProfile::Comment) {
             return false;
@@ -287,7 +287,7 @@ final class InlineRenderer
             return false;
         }
 
-        return !UrlPolicy::passes($href, $this->o) && $profile->plainInline($node) === '';
+        return !UrlPolicy::passes($href, $this->o) && $profile->writesNoText($node);
     }
 
     /**
@@ -1185,17 +1185,7 @@ final class InlineRenderer
 
     private function derivedFits(int $cost): bool
     {
-        if ($cost <= $this->state->derivedRemaining) {
-            $this->state->derivedRemaining -= $cost;
-
-            return true;
-        }
-        if (!$this->state->budgetReported) {
-            $this->state->budgetReported = true;
-            $this->log->loss('derived-text-budget', 'warning', ['budget' => $this->state->derivedBudget]);
-        }
-
-        return false;
+        return $this->state->derived->fits($cost, $this->log);
     }
 
     /**

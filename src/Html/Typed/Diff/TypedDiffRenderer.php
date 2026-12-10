@@ -54,6 +54,10 @@ final class TypedDiffRenderer
 
     private FragmentDefinitions $nextDefinitions;
 
+    private Document $oldTargets;
+
+    private Document $nextTargets;
+
     /**
      * @var array<int, \MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer> The renderers without heading sections, old first.
      */
@@ -65,6 +69,9 @@ final class TypedDiffRenderer
      * @param \MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer $oldHtml The renderer with the old-only options.
      * @param \MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer $nextHtml
      * @param \MarkupCarve\Carve\Html\Typed\Diff\DiffMarkup $markup
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $oldTargets The view `$old` is the profile form of; its
+     *   cross-reference targets, which a degraded heading or caption no longer holds.
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $nextTargets The same for `$next`.
      */
     public function __construct(
         private readonly Document $old,
@@ -72,7 +79,11 @@ final class TypedDiffRenderer
         private readonly TypedHtmlRenderer $oldHtml,
         private readonly TypedHtmlRenderer $nextHtml,
         DiffMarkup $markup,
+        ?Document $oldTargets = null,
+        ?Document $nextTargets = null,
     ) {
+        $this->oldTargets = $oldTargets ?? $old;
+        $this->nextTargets = $nextTargets ?? $next;
         $this->markup = $markup;
         $this->keys = new DiffNodeKeys();
         $keys = $this->keys;
@@ -87,7 +98,7 @@ final class TypedDiffRenderer
     {
         try {
             if ($this->keys->equal($this->old, $this->next)) {
-                return $this->documentHtml($this->nextHtml, $this->next);
+                return $this->documentHtml($this->nextHtml, $this->next, $this->nextTargets);
             }
             $html = $this->documentSteps($this->old->children, $this->next->children);
             $notes = $this->diffNotes();
@@ -95,7 +106,7 @@ final class TypedDiffRenderer
                 $html .= ($html === '' ? '' : "\n") . $notes;
             }
 
-            return $this->markup->reconcile($html, $this->documentHtml($this->nextHtml, $this->next));
+            return $this->markup->reconcile($html, $this->documentHtml($this->nextHtml, $this->next, $this->nextTargets));
         } catch (UnsupportedNode) {
             return null;
         }
@@ -121,9 +132,10 @@ final class TypedDiffRenderer
             return '';
         }
         $doc = $deleted || $oldLive ? $this->old : $this->next;
+        $targets = $deleted || $oldLive ? $this->oldTargets : $this->nextTargets;
         $definitions = ($deleted || $oldLive ? $this->oldDefinitions : $this->nextDefinitions)->for($node);
         $html = $this->markup->withoutNotes(
-            $this->documentHtml($this->renderer($deleted, $inner), $doc->withChildren([$node, ...$definitions]), $doc),
+            $this->documentHtml($this->renderer($deleted, $inner), $doc->withChildren([$node, ...$definitions]), $targets),
         );
 
         return $deleted ? $this->markup->inert($html) : $html;
@@ -234,7 +246,7 @@ final class TypedDiffRenderer
      * @throws \MarkupCarve\Carve\CarveRenderError C2-H-130: a fragment with a loss under `strictLosses`, as `render()`.
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    private function documentHtml(TypedHtmlRenderer $renderer, Document $doc, ?Document $targets = null): string
+    private function documentHtml(TypedHtmlRenderer $renderer, Document $doc, Document $targets): string
     {
         $out = $renderer->renderLogged($doc, false, targets: $targets) ?? throw new UnsupportedNode();
         if ($renderer->o->strictLosses && $out->losses !== []) {
@@ -396,12 +408,12 @@ final class TypedDiffRenderer
 
     private function diffNotes(): string
     {
-        $before = $this->markup->notes($this->documentHtml($this->nextHtml, $this->old));
-        $after = $this->markup->notes($this->documentHtml($this->nextHtml, $this->next));
+        $before = $this->markup->notes($this->documentHtml($this->nextHtml, $this->old, $this->oldTargets));
+        $after = $this->markup->notes($this->documentHtml($this->nextHtml, $this->next, $this->nextTargets));
         if ($before === $after) {
             return $after;
         }
-        $deleted = $this->markup->notes($this->documentHtml($this->oldHtml, $this->old));
+        $deleted = $this->markup->notes($this->documentHtml($this->oldHtml, $this->old, $this->oldTargets));
 
         return $this->markup->replaced($this->markup->inert($deleted), $after);
     }

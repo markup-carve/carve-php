@@ -31,6 +31,9 @@ use MarkupCarve\Carve\Inline\Scanner;
 use MarkupCarve\Carve\Layout\LayoutFacts;
 use MarkupCarve\Carve\NulReplacer;
 use MarkupCarve\Carve\Utf8;
+use function array_slice;
+use function count;
+use function strlen;
 
 /**
  * Finalizes inline frame content into generated readonly nodes.

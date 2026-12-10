@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Inline;
 
 use MarkupCarve\Carve\Generated\Tables;
+use function count;
 
 /**
  * C2-I-089 with C2-I-118, candidate passes: the own readings of the notes an open note that closes swallowed. Read on

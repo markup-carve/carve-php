@@ -303,8 +303,8 @@ final class TypedInlineRenderer
         if ($node instanceof HardBreak) {
             return $this->hardBreak;
         }
-        if ($node instanceof SmartPunctuation && $this->o->quotes === null) {
-            return Escape::text($this->o->smartTypography ? $node->glyph : $node->source);
+        if ($node instanceof SmartPunctuation) {
+            return Escape::text($this->plain->of([$node]));
         }
         if ($node instanceof FootnoteRef || $node instanceof InlineFootnote) {
             return $this->noteMark($node);
@@ -395,8 +395,6 @@ final class TypedInlineRenderer
 
     /**
      * C2-H-010: an inline link with its destination and title; a link inside a link writes its text.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function link(Link $node): string
     {
@@ -406,8 +404,9 @@ final class TypedInlineRenderer
         }
         if ($this->profile !== null && !$this->profile->headings) {
             // C2-H-177: a reference to a degraded heading writes as unresolved; a transformed one keeps its spelling.
-            if ($node->data !== null) {
-                throw new UnsupportedNode();
+            $frozen = $node->data === null ? null : $this->frozenLink($node, $node->data);
+            if ($frozen !== null) {
+                return $frozen;
             }
             if ($node->key !== null && !isset($this->linkDefs[$node->key])) {
                 return $this->unresolved($node);

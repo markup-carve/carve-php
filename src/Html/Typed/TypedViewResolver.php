@@ -162,6 +162,9 @@ final class TypedViewResolver
 
     private ?NodeWalker $walker = null;
 
+    // Walks a kind the view refuses through its schema slots, on a whole tree and for an export.
+    private ?NodeWalker $slots = null;
+
     /**
      * C2-H-062: a claimed fence's caption belongs to its extension node, whether or not a renderer is registered.
      */
@@ -209,11 +212,17 @@ final class TypedViewResolver
      *   are skipped.
      * @param bool $expandUses A snippet use in a heading reads as its definition's text, as in the expanded view;
      *   the editor bridge keeps the authored uses, which read as no text.
+     * @param \MarkupCarve\Carve\Html\Typed\TypedCopyFiles|null $copyFiles The file of each reference in a snippet
+     *   copy of an expanded view.
+     * @param bool $export Resolve for an export, which writes every kind: a kind the readonly renderer does not write
+     *   is walked through its schema slots, and the table columns are left to the export (C2-A-089).
      */
     public function __construct(
         private readonly Options $o,
         private readonly bool $wholeTree = false,
         private readonly bool $expandUses = true,
+        private readonly ?TypedCopyFiles $copyFiles = null,
+        private readonly bool $export = false,
     ) {
         // C2-X-032: an extension node a renderer claims is walked through its view, as the renderer walks it.
         $this->extensionView = $o->rendered === [] ? null : new TypedExtensionView($o->rendered);
@@ -227,6 +236,7 @@ final class TypedViewResolver
     public function resolve(Document $view): TypedResolution
     {
         $this->walker = $this->wholeTree ? new NodeWalker($view) : null;
+        $this->slots = $this->walker ?? ($this->export ? new NodeWalker($view) : null);
         $this->results = new WeakMap();
         $this->noteNumbers = new WeakMap();
         $this->seen = new WeakMap();
@@ -312,7 +322,7 @@ final class TypedViewResolver
             } elseif ($node instanceof FootnoteRef) {
                 $this->inScope($node);
             } elseif ($node instanceof Table) {
-                if ($this->walker === null) {
+                if ($this->walker === null && !$this->export) {
                     $this->checkAlignment($node);
                 }
                 $this->collect($node->columns, $headings);
@@ -338,6 +348,12 @@ final class TypedViewResolver
 
     private function scopeOf(object $node): TypedViewScope
     {
+        // C2-N-092: a copy resolves in the file of its snippet definition.
+        $file = $this->copyFiles?->fileOf($node);
+        if ($file !== null) {
+            return $file instanceof IncludeNode ? $this->scopes[$file] ?? $this->top : $this->top;
+        }
+
         return $this->scopes[$node] ?? $this->top;
     }
 
@@ -431,13 +447,13 @@ final class TypedViewResolver
             if (!$claimed && ($node instanceof LeafExtension || $node instanceof InlineExtension)) {
                 return $this->unclaimedChildren($node, $refused);
             }
-            if ($this->walker === null) {
+            if ($this->slots === null) {
                 throw $refused;
             }
 
             return [
                 $node instanceof Attributed ? $node->attributes() : null,
-                $node instanceof Node ? $this->walker->children($node) : [],
+                $node instanceof Node ? $this->slots->children($node) : [],
             ];
         }
     }
@@ -659,7 +675,8 @@ final class TypedViewResolver
      */
     private function mark(object $node): ?array
     {
-        $caption = $this->captionOf($node);
+        // C2-N-073: an expanded include's caption is numbered on the child it was copied to.
+        $caption = $node instanceof IncludeNode && $node->children !== null ? null : $this->captionOf($node);
         foreach ($caption === null ? [] : $caption->children as $block) {
             $before = [];
             $inlines = $block instanceof Paragraph || $block instanceof Heading || $block instanceof LeafExtension ? $block->children : [];

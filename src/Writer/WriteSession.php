@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
-use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -153,6 +152,12 @@ final class WriteSession
     private ?Closure $lossSettles = null;
 
     /**
+     * C2-W-088 (carve#7872): the write in which every lossy group whose authored source reads back takes it, kept for
+     * when no other fallback settles the loss (carve-js `authoredGroupReadsBack`).
+     */
+    private ?string $authoredGroupForm = null;
+
+    /**
      * Whether the write already reports a loss before its local write, so its read-back is skipped as carve-js skips
      * the check of a group with a loss.
      */
@@ -164,25 +169,6 @@ final class WriteSession
      * @var array<string, true>
      */
     public const REFUSING_CODES = ['field-unspellable' => true, 'structure-unspellable' => true, 'writer-refused' => true];
-
-    /**
-     * C2-M-074, C2-W-117: the fields no source spells on a node of the type, beside `dir`, which none spells.
-     *
-     * @var array<string, array<string>>
-     */
-    private const UNSPELLED_FIELDS = [
-        'caption' => ['attrs', 'lang'],
-        'definition_term' => ['attrs', 'lang'],
-        'definition_description' => ['attrs', 'lang'],
-        'image' => ['longDescription'],
-    ];
-
-    /**
-     * The node fields `fieldLosses()` does not walk: they hold no node.
-     *
-     * @var array<string, true>
-     */
-    private const UNWALKED_FIELDS = TreeDepth::OPAQUE_FIELDS + ['attrs' => true, 'pos' => true, 'metadata' => true];
 
     /**
      * Whether a supplied tree the heuristics call safe is read back. The importer writes trees of its own build, whose

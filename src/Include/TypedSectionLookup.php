@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use function is_array;
 
 /**
  * C2-N-025 to C2-N-028: where the section an include names lies in the resolved included document, as the indexes of

@@ -9,6 +9,9 @@ use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
+use function count;
+use function in_array;
+use function strlen;
 
 /**
  * A cohesive part of the table builder.

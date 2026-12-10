@@ -41,6 +41,13 @@ use MarkupCarve\Carve\Resolve\TableGrid;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use MarkupCarve\Carve\Writer\WriterInput;
 use WeakMap;
+use function array_key_exists;
+use function in_array;
+use function is_array;
+use function is_bool;
+use function is_int;
+use function is_string;
+use function strlen;
 
 /**
  * Operations extracted from the facade without changing their call contract.

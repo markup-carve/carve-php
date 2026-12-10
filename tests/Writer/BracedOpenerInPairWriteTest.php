@@ -18,6 +18,17 @@ use PHPUnit\Framework\TestCase;
 final class BracedOpenerInPairWriteTest extends TestCase
 {
     /**
+     * The `write()` form of a supplied tree, which keeps the local layers until carve-php#7210, where it differs
+     * from the carve-js form that `format()` writes.
+     *
+     * @var array<string, string>
+     */
+    private const SUPPLIED_TREE_WRITE = [
+        'glued brace of a superscript gives no kind' => '{{^{,{\\{^^}{^^',
+        'brace ending a subscript gives no kind' => '}{,^{,{^\\{,}',
+    ];
+
+    /**
      * @return array<string, array{string, string}>
      */
     public static function provideCanonical(): array
@@ -26,11 +37,11 @@ final class BracedOpenerInPairWriteTest extends TestCase
             'reproduction 1 of #5863' => ['- \\/ /.{/}b*c{/.{//}^/|', '- / /.{/}b*c{/.{//}^/|'],
             'reproduction 2 of #5863' => ['- } /*}{/{//}//}}', '- } /*}{/{//}//}}'],
             'reproduction 3 of #5863' => ['> ./[{/{^a^}{//}/*z', '> ./[{/{^a^}{//}/*z'],
-            'glued brace of a superscript gives no kind' => ['{{^{,\\{\\{^^}{\\^^', '{{^{,{\\{^^}{^^'],
+            'glued brace of a superscript gives no kind' => ['{{^{,\\{\\{^^}{\\^^', '\\{{^{,{\\{^^}{^^'],
             'empty braced strong behind a node in an emphasis' => ['x /a{^b^}{**} c/', 'x /a{^b^}{**} c/'],
             'braced opener mark before a brace in a strong' => ['*a{*}b*', '*a{*}b*'],
             'brace ending a superscript gives no kind' => ['- {^\\{^}\\^^^\\^{^', '- {^\\{^}^^^^{^'],
-            'brace ending a subscript gives no kind' => ['}{,\\^{,{^\\{,}', '}{,^{,{^\\{,}'],
+            'brace ending a subscript gives no kind' => ['}{,\\^{,{^\\{,}', '}\\{,^{,{^\\{,}'],
         ];
     }
 
@@ -41,7 +52,7 @@ final class BracedOpenerInPairWriteTest extends TestCase
         self::assertSame($expected . "\n", $result->source);
         self::assertSame([], $result->diagnostics);
         $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame($expected . "\n", Carve::write(Opts::doc($tree)));
+        self::assertSame((self::SUPPLIED_TREE_WRITE[$this->dataName()] ?? $expected) . "\n", Carve::write(Opts::doc($tree)));
         self::assertSame(Carve::render($source), Carve::render($expected));
     }
 

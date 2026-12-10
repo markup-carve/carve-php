@@ -383,12 +383,12 @@ final class Linter
         } elseif ($node instanceof FootnoteRef) {
             $c->usedFootnotes[$node->key] = true;
         }
-        $attrs = property_exists($node, 'attrs') ? $node->attrs : null;
+        $attrs = $node->attrs ?? null;
         $pos = Support::pos($node);
         // C2-A-027: the parse lifts `{:fr}` into `lang` (and `dir`), so an attribute line may leave `attrs` unset.
         if (
-            $pos !== null && ($attrs !== null || (property_exists($node, 'lang') && $node->lang !== null)
-                || (property_exists($node, 'dir') && $node->dir !== null))
+            $pos !== null && ($attrs !== null || isset($node->lang)
+                || isset($node->dir))
         ) {
             $c->attachedLines[$pos->startLine] = true;
         }
@@ -478,7 +478,7 @@ final class Linter
         $out = [];
         foreach (Tables::LINT_NODE_SLOTS[$node->type()->value] as [$names, $suffix]) {
             if ($names === null) {
-                $slots = property_exists($node, 'slots') ? $node->slots : null;
+                $slots = $node->slots ?? null;
                 foreach ($slots instanceof NodeSlots ? $slots->items : [] as $name => $value) {
                     self::collect($value, $path . '/slots/' . $name, $out);
                 }

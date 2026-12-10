@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Layout;
 
 use stdClass;
+use function is_array;
+use function is_bool;
+use function is_string;
 
 /**
  * The fields of a layout record given as JSON, as `data/layout-schema.json` allows them: the six root fields,

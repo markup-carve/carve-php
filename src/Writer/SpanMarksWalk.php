@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\TableRow;
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\NodeType;
 
 /**
  * One walk of `SpanMarks::of()` over the rows of a table: the cells of each changed row and the cells whose row span
@@ -57,8 +58,8 @@ final class SpanMarksWalk
     {
         $read = $this->read;
         foreach ($read->childList($node) as $group) {
-            foreach ($read->is($group, NodeType::Comment) ? [] : $read->childList($group) as $row) {
-                foreach ($read->is($row, NodeType::TableRow) ? $read->childList($row) : [] as $cell) {
+            foreach ($group instanceof Comment ? [] : $read->childList($group) as $row) {
+                foreach ($row instanceof TableRow ? $read->childList($row) : [] as $cell) {
                     if (($read->colspan($cell) ?? 1) > 1 || ($read->rowspan($cell) ?? 1) > 1) {
                         return true;
                     }
@@ -78,7 +79,7 @@ final class SpanMarksWalk
     public function table(Node $node, string $path): void
     {
         foreach ($this->read->childList($node) as $g => $group) {
-            if ($this->read->is($group, NodeType::Comment)) {
+            if ($group instanceof Comment) {
                 continue;
             }
             $this->group($group, $path . '/children/' . $g);
@@ -95,7 +96,7 @@ final class SpanMarksWalk
     {
         $this->pending = [];
         foreach ($this->read->childList($group) as $r => $row) {
-            if (!$this->read->is($row, NodeType::TableRow)) {
+            if (!$row instanceof TableRow) {
                 continue;
             }
             $rowPath = $path . '/children/' . $r;

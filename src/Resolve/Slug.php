@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
 use Normalizer;
+use function in_array;
+use function is_string;
 
 /**
  * Heading slugs (C2-H-143 to C2-H-148).

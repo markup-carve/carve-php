@@ -4,8 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
+use MarkupCarve\Carve\Ast\Generated\DefinitionList;
+use MarkupCarve\Carve\Ast\Generated\HardBreak;
+use MarkupCarve\Carve\Ast\Generated\ListItem;
+use MarkupCarve\Carve\Ast\Generated\RawBlock;
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node as AstNode;
-use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 
 /**
@@ -60,7 +67,7 @@ trait BlocksRules4
             $this->w->lose($path, Kinds::name($node), 'value');
         }
         $read = $this->w->read;
-        if ($withCaption && $read->is($node, NodeType::CodeBlock)) {
+        if ($withCaption && $node instanceof CodeBlock) {
             $this->caption($read->node($node, 'caption'), $path . '/caption', $prefix);
         }
     }
@@ -74,7 +81,7 @@ trait BlocksRules4
     private function fenceInfo(AstNode $node, string $path): string
     {
         $read = $this->w->read;
-        if ($read->is($node, NodeType::RawBlock)) {
+        if ($node instanceof RawBlock) {
             return '=' . ($read->string($node, 'format') ?? '');
         }
         $syntax = $read->string($node, 'syntax') ?? '';
@@ -88,7 +95,7 @@ trait BlocksRules4
         if ($parts !== null) {
             $title = '';
             foreach ($parts as $part) {
-                if (!$read->is($part, NodeType::Text)) {
+                if (!$part instanceof ReadonlyText) {
                     $this->w->lose($path, 'code_block', 'title');
                 }
                 $title .= $read->value($part);
@@ -445,7 +452,7 @@ trait BlocksRules4
     {
         $read = $this->w->read;
         foreach ($nodes as $at => $node) {
-            if ($read->isAny($node, [NodeType::SoftBreak, NodeType::HardBreak])) {
+            if (($node instanceof SoftBreak || $node instanceof HardBreak)) {
                 $nodes[$at] = $read->text(' ');
                 $broken = true;
 
@@ -483,18 +490,18 @@ trait BlocksRules4
         $children = $read->childList($node);
         $first = $children[0] ?? null;
         // A footnote still takes its first description list behind its full marker-line lead.
-        if (!$read->is($node, NodeType::ListItem) && $read->is($first, NodeType::DefinitionList)) {
+        if (!$node instanceof ListItem && $first instanceof DefinitionList) {
             $width = mb_strlen($mark, 'UTF-8');
         }
         $priorOwner = $this->bodyOwner;
-        $this->bodyOwner = $read->is($node, NodeType::DefinitionDescription) ? 'description' : 'body';
+        $this->bodyOwner = $node instanceof DefinitionDescription ? 'description' : 'body';
         try {
             $this->blocks(
                 $children,
                 $path . '/children',
                 $prefix . str_repeat(' ', $behind + $width),
                 $tight,
-                $behind === 0 || !$read->is($node, NodeType::ListItem) || !$read->has($node, 'task')
+                $behind === 0 || !$node instanceof ListItem || !$read->has($node, 'task')
                     ? null : $prefix . str_repeat(' ', $behind + $width),
             );
         } finally {

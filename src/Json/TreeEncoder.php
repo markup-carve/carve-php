@@ -8,6 +8,12 @@ use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use stdClass;
+use function count;
+use function in_array;
+use function is_array;
+use function is_int;
+use function is_string;
+use function strlen;
 
 /**
  * Encodes a tree to the JSON of ast-schema.json. Positions are derived here from the byte

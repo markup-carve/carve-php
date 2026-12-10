@@ -27,7 +27,6 @@ use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownCopyRefs;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownTargets;
-use MarkupCarve\Carve\Extension\ClaimScan;
 use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Extension\UnresolvedClaim;
 use MarkupCarve\Carve\Extension\View\ViewRewrite;
@@ -217,14 +216,10 @@ final class ReadonlyRenderView
         // The claims run on the source as the render's claim pass runs them, with the render's quotes (C2-X-032).
         $parse = new TypedParse(
             $opts,
-            claimQuotes: $opts->smartTypography ? $opts->quotes : null,
+            renderQuotes: $opts->smartTypography ? $opts->quotes : null,
             claimPositions: true,
             slotCopies: SlotCopies::View,
         );
-        // The view resolves heading keys with the render's quote glyphs, which the typed parse does not read.
-        if ((new ClaimScan($opts->extensions))->setsQuotes()) {
-            return null;
-        }
         $tree = $parse->parse($source, true)->tree;
 
         // C2-X-032: the parse resolved the fallback; the render resolves the children and slots a renderer claims.

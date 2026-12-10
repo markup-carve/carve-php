@@ -11,6 +11,12 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Writer\HeapPages;
 use stdClass;
+use function array_key_exists;
+use function count;
+use function is_array;
+use function is_float;
+use function is_object;
+use function strlen;
 
 /**
  * Internal engine type.

@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Json\TreeReader;
+use MarkupCarve\Carve\Json\TypedTreeCheck;
 use MarkupCarve\Carve\Merge\MergeResult;
 use MarkupCarve\Carve\Merge\TreeMerge;
 use MarkupCarve\Carve\Preservation\TablePreservation;
@@ -16,6 +17,7 @@ use MarkupCarve\Carve\Preservation\TableTarget;
 use MarkupCarve\Carve\ReversiblePatch\ReversiblePatcher;
 use MarkupCarve\Carve\ReversiblePatch\TreeChangeSummary;
 use stdClass;
+use function in_array;
 
 /**
  * The tree merge, reversible patch, source patch and table preservation calls of `Carve` (C2-T-063 to C2-T-075) on
@@ -100,6 +102,6 @@ final class TreeChanges
             (new OptionsConverter($options))->assertFor(['tree']);
         }
 
-        return Engine::readerOptions($options === null || $options->extensions === [] ? [] : ['extensions' => $options->extensions]);
+        return (new TypedTreeCheck($options === null ? [] : $options->extensions))->reader();
     }
 }

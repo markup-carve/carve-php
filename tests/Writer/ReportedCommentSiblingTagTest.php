@@ -14,11 +14,11 @@ final class ReportedCommentSiblingTagTest extends TestCase
     public function testSiblingBracesStayBareAfterTheReportedComment(): void
     {
         $cases = [
-            ['{\\#a#} {#z}', '\\{\\#a\\#} {\\#z}'],
-            ['x {\\#ab#} {#tag}', 'x \\{\\#ab\\#} {\\#tag}'],
-            ['{\\#a#} {#z} {#y}', '\\{\\#a\\#} {\\#z} {\\#y}'],
-            ['> {\\#a#} {#z}', '> \\{\\#a\\#} {\\#z}'],
-            ['- {\\#a#} {#z}', '- \\{\\#a\\#} {\\#z}'],
+            ['{\\#a#} {#z}', '\\{\\#a#} {\\#z}'],
+            ['x {\\#ab#} {#tag}', 'x \\{\\#ab#} {\\#tag}'],
+            ['{\\#a#} {#z} {#y}', '\\{\\#a#} {\\#z} {\\#y}'],
+            ['> {\\#a#} {#z}', '> \\{\\#a#} {\\#z}'],
+            ['- {\\#a#} {#z}', '- \\{\\#a#} {\\#z}'],
         ];
         foreach ($cases as [$source, $expected]) {
             $written = Carve::formatWithDiagnostics($source);

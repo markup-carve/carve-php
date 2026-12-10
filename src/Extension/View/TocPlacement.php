@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Extension\Toc;
 use MarkupCarve\Carve\Extension\ViewTransform;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
+use function strlen;
 
 /**
  * `Navigation::tocPlacement()`: each `toc` directive becomes `carve.tocPlacement`, with a list of the headings a

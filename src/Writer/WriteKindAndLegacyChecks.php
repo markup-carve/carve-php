@@ -21,7 +21,6 @@ trait WriteKindAndLegacyChecks
 {
     /**
      * @phpstan-param BareRead|null $firstBare
-     * @phpstan-param MarkedBare|null $markedBare
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
@@ -36,10 +35,8 @@ trait WriteKindAndLegacyChecks
      * @param bool $pairsOnly
      * @param array{string, array<int, array{int, int, int, int, bool}>|null, bool}|null $plainBare
      * @param string|null $wanted
-     * @param array<mixed>|null $markedBare
      * @param array<mixed>|null $firstBare
      * @param bool $cellTicks
-     * @param bool $unsettledByKind
      */
     private function checkedKindCandidate(
         Node $tree,
@@ -57,8 +54,6 @@ trait WriteKindAndLegacyChecks
         bool $cellTicks,
         ?string &$wanted,
         ?array &$firstBare,
-        ?array &$markedBare,
-        bool &$unsettledByKind,
     ): ?WriteResult {
         if (
             $parsed !== null && $this->verbatimLayout === null && $this->checkedKindEligible(
@@ -115,24 +110,6 @@ trait WriteKindAndLegacyChecks
                 : $this->procedureForm($tree, $layout, $options, $localOwn, $wanted, [$bare, $readBare, $bareHolds]);
             if ($procedure !== null) {
                 return $procedure;
-            }
-            if (!$bareHolds) {
-                $kind = $this->reportedKindCandidate(
-                    $tree,
-                    $layout,
-                    $options,
-                    $bare,
-                    $readBare,
-                    $wanted,
-                    $localEscapes,
-                    $cellTicks,
-                    $noteSource,
-                    $markedBare,
-                    $unsettledByKind,
-                );
-                if ($kind !== null) {
-                    return $kind;
-                }
             }
         }
 
@@ -206,61 +183,11 @@ trait WriteKindAndLegacyChecks
     }
 
     /**
-     * @phpstan-param MarkedBare|null $markedBare
-     *
-     * @param-out MarkedBare $markedBare
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
-     * @param array<string, mixed> $options
-     * @param string $bare
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $readBare
-     * @param string $wanted
-     * @param array<string, array<int, true>> $localEscapes
-     * @param bool $cellTicks
-     * @param bool $noteRound
-     * @param array<mixed>|null $markedBare
-     * @param bool $unsettledByKind
-     */
-    private function reportedKindCandidate(
-        Node $tree,
-        ?Layout $layout,
-        array $options,
-        string $bare,
-        Document $readBare,
-        string $wanted,
-        array $localEscapes,
-        bool $cellTicks,
-        bool $noteRound,
-        ?array &$markedBare,
-        bool &$unsettledByKind,
-    ): ?WriteResult {
-        $marked = $this->markedCandidate($tree, $layout, $options, [], $bare);
-        $markedBare = [$bare, $marked];
-        $reported = $this->compare->compare($marked, $readBare, $tree, $wanted, false)['openers'];
-        $expanded = RepairPlanner::expandedKindEscapes($this->nodeRead, $tree, $reported, $localEscapes);
-        $unsettledByKind = $expanded !== $localEscapes;
-        if ($unsettledByKind && !$noteRound) {
-            $reported = $this->compare->compare($marked, $readBare, $tree, $wanted, false, true)['openers'];
-            $expanded = RepairPlanner::expandedKindEscapes($this->nodeRead, $tree, $reported, $localEscapes);
-        }
-        if ($unsettledByKind && !$noteRound && !$cellTicks && !$this->procedureRisk($tree, $bare)) {
-            $byKind = $this->bareSource($tree, $layout, $options, $expanded);
-            if (Text::treePairOpeners($tree, $expanded) === [] && $this->readsBack($byKind, $wanted, $options)) {
-                return new WriteResult($byKind, []);
-            }
-        }
-
-        return null;
-    }
-
-    /**
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param array<int, array{int, int, int, int, bool}>|null $groups
-     * @param bool $unsettledByKind
      * @param bool $undecided
      * @param bool $risk
      * @param string|null $parsed
@@ -275,16 +202,9 @@ trait WriteKindAndLegacyChecks
         ?string $parsed,
         bool $risk,
         bool $undecided,
-        bool $unsettledByKind,
         bool $depthCapSeen,
     ): ?WriteResult {
-        // `writeChecked()` tried the groups alone before the kind check where the tree has round risk or the plan is
-        // undecided.
-        $settled = match (true) {
-            !$unsettledByKind => $this->settled($tree, $layout, $options, $result, $groups, $parsed, $risk),
-            $risk || $undecided => null,
-            default => $this->settledAlone($tree, $layout, $options, $result, $groups, $parsed),
-        };
+        $settled = $this->settled($tree, $layout, $options, $result, $groups, $parsed, $risk);
         if ($settled !== null) {
             return $settled;
         }

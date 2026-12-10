@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Node;
 use WeakMap;
+use function is_string;
 
 /**
  * The source of each readonly tree `Carve::parse()` returned, so a later render or export of that tree keeps its
@@ -49,6 +50,7 @@ final class TypedSources
      * @param array<string, string> $includeSources The text of each expanded include file, by id.
      * @param array<string>|null $rendered See ParseOrigin.
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines See ParseOrigin.
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes See ParseOrigin.
      */
     public static function remember(
         Document $doc,
@@ -59,9 +61,10 @@ final class TypedSources
         array $includeSources = [],
         ?array $rendered = null,
         ?OwnLines $ownLines = null,
+        ?array $quotes = null,
     ): void {
         self::$sources ??= new WeakMap();
-        self::$sources[$doc] = new ParseOrigin($source, $headingIds, $includes, $snippets, $includeSources, $rendered, $ownLines);
+        self::$sources[$doc] = new ParseOrigin($source, $headingIds, $includes, $snippets, $includeSources, $rendered, $ownLines, $quotes);
     }
 
     public static function rememberResolvedHeadingIds(Document $doc, HeadingIds $headingIds): void

@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
+use function in_array;
+use function strlen;
 
 /**
  * The messages of the parse findings the block pass notes (C2-B-105, C2-B-111, C2-B-122, C2-B-181), read from the source.

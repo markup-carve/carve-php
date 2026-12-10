@@ -4,10 +4,19 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
+use MarkupCarve\Carve\Ast\Generated\Code;
 use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
+use function chr;
+use function count;
+use function is_array;
+use function is_int;
+use function is_string;
+use function ord;
+use function strlen;
 
 /**
  * The last step of the scan, attachment (C2-I-009, C2-I-036), then smart typography (C2-I-104 to
@@ -111,6 +120,15 @@ final class Finisher
                 continue;
             }
             $node = $item[1];
+            if ($node instanceof InlineContent) {
+                assert(is_int($item[3]));
+                $this->closedItem($node, $item[3]);
+                $prev = self::NODE_END;
+                $out[] = $node;
+                $k++;
+
+                continue;
+            }
             assert($node instanceof InlineBuilder);
             $prev = $this->nodeItem($item, $node, $prev, $items, $k + 1, $after);
             if ($item[5] instanceof TokenList) {
@@ -122,6 +140,22 @@ final class Finisher
         }
 
         return $out;
+    }
+
+    /**
+     * A node closed as it was read (`Scanner::withCloser()`) leaves the state `nodeItem()` leaves for it: a code span
+     * no visible character, a plain pair that of its text, as `plainNode()` reads it.
+     */
+    private function closedItem(InlineContent $node, int $te): void
+    {
+        if ($node instanceof Code) {
+            $this->visible = -1;
+
+            return;
+        }
+        $this->smartEnd = -2;
+        $last = ord($this->t[$te - 2]);
+        $this->visible = $last < 0x80 ? $last : Chars::before($this->t, $te - 1);
     }
 
     /**

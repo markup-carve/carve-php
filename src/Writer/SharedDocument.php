@@ -52,20 +52,21 @@ final class SharedDocument
         $key = $object::class;
         $node = $object instanceof Node;
         foreach ((array)$object as $name => $value) {
+            // A null field adds nothing to the key: the class fixes the fields, and each set one names itself.
             if ($value === null || ($node && $name === 'pos')) {
                 $fields[$name] = null;
-                $key .= "\0";
 
                 continue;
             }
-            if (is_array($value) || is_object($value) || is_int($value) || is_float($value) || is_bool($value)) {
-                [$fields[$name], $part] = $this->value($value);
-                $key .= "\2" . $part;
+            if (is_string($value)) {
+                $fields[$name] = $value;
+                $key .= "\1" . $name . "\1" . strlen($value) . ':' . $value;
 
                 continue;
             }
-            $fields[$name] = $value;
-            $key .= "\1" . (is_string($value) ? strlen($value) . ':' . $value : '');
+            assert(is_array($value) || is_object($value) || is_scalar($value));
+            [$fields[$name], $part] = $this->value($value);
+            $key .= "\2" . $name . "\2" . $part;
         }
         $key = hash('xxh128', $key, true);
         if (!isset($this->seen[$key])) {
@@ -110,6 +111,12 @@ final class SharedDocument
         }
         if ($value instanceof UnitEnum) {
             return [$value, 'e' . $value::class . '::' . $value->name];
+        }
+        if (is_bool($value)) {
+            return [$value, $value ? 'b1' : 'b0'];
+        }
+        if (is_int($value)) {
+            return [$value, 'i' . $value];
         }
         if (!is_object($value)) {
             return [$value, serialize($value)];

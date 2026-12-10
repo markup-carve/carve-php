@@ -17,25 +17,33 @@ final class ImageNotePasses
         private readonly InlineContext $ctx,
         private readonly int $depth,
         private readonly int $mode,
+        private readonly ?InlineCloser $closer = null,
     ) {
     }
 
     /**
+     * The scanner that read the content, with the items of its delimiter pass (C2-I-007).
+     *
      * @return array{\MarkupCarve\Carve\Inline\Scanner, array<int, array<mixed>>}
      */
     public function scan(): array
     {
-        $first = new Scanner($this->content, $this->ctx, $this->depth, $this->mode);
-        $tokens = $first->scan();
-        if ($first->noteUnclosed || ($first->capHit && $first->caretInNote)) {
-            $scanner = $this->readNotes($first, false);
-        } elseif ($first->percentInImage && $first->percentOutsideFormed()) {
-            $scanner = $this->readNotes($first, true);
-        } else {
-            return [$first, $tokens];
+        $scanner = (new Scanner($this->content, $this->ctx, $this->depth, $this->mode))->withCloser($this->closer);
+        $tokens = $scanner->scan();
+        if ($scanner->noteUnclosed || ($scanner->capHit && $scanner->caretInNote)) {
+            $scanner = $this->readNotes($scanner, false);
+            $tokens = $scanner->scan();
+        } elseif ($scanner->percentInImage && $scanner->percentOutsideFormed()) {
+            $scanner = $this->readNotes($scanner, true);
+            $tokens = $scanner->scan();
+        }
+        if (!$scanner->delims && !$scanner->images) {
+            // The delimiter pass would return the list as it is.
+            return [$scanner, $tokens];
         }
 
-        return [$scanner, $scanner->scan()];
+        // Handed over whole: `Delimiters::run()` frees each token as it reads it only while no list here holds it.
+        return [$scanner, Delimiters::run($scanner, array_splice($tokens, 0), $this->depth)];
     }
 
     /**
@@ -57,6 +65,7 @@ final class ImageNotePasses
         if (!$passes->settled) {
             // The passes did not settle within their bound: the last one's reading stands.
             return (new Scanner($this->content, $this->ctx, $this->depth, $this->mode, $passes->lastImages))
+                ->withCloser($this->closer)
                 ->withCandidates($passes->lastCandidates, $passes->lastTextNotes);
         }
         $images = $passes->images;
@@ -69,7 +78,7 @@ final class ImageNotePasses
         }
         $capped = $first->capHit;
 
-        return (new Scanner($this->content, $this->ctx, $this->depth, $this->mode, $images))->withNotePlan(
+        return (new Scanner($this->content, $this->ctx, $this->depth, $this->mode, $images))->withCloser($this->closer)->withNotePlan(
             // Past the cap the passes settled which notes close; the capped closes would add others.
             $capped ? [] : $first->caretCloses,
             $open->caretCloses,

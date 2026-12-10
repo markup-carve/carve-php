@@ -8,6 +8,11 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Node;
 use stdClass;
+use function count;
+use function is_array;
+use function is_string;
+use function ord;
+use function strlen;
 
 /**
  * Work split from the engine class without changing its call contract.

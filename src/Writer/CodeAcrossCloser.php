@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
@@ -213,7 +214,7 @@ final class CodeAcrossCloser
      */
     private function holdsTick(Node $node): bool
     {
-        if ($this->read->is($node, NodeType::Text)) {
+        if ($node instanceof ReadonlyText) {
             return str_contains($this->read->string($node, 'value') ?? '', '`');
         }
         foreach ($this->read->childList($node) as $child) {

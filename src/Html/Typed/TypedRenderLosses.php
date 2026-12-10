@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use Closure;
 use MarkupCarve\Carve\Ast\Generated\Autolink;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Image;
@@ -54,10 +55,12 @@ final class TypedRenderLosses
      * @param string|null $source The source the node offsets point into; null for a tree without one.
      * @param \MarkupCarve\Carve\Ast\Generated\Document|null $authored The tree before expansion, when `$doc`
      *   is an expanded view.
+     * @param (\Closure(\MarkupCarve\Carve\Ast\Node, string): bool)|null $skips The slots of `$doc` whose nodes have no
+     *   path of their own there.
      *
      * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public function diagnostics(Document $doc, array $losses, ?string $source, ?Document $authored = null): array
+    public function diagnostics(Document $doc, array $losses, ?string $source, ?Document $authored = null, ?Closure $skips = null): array
     {
         $targets = [];
         foreach ($losses as $loss) {
@@ -70,7 +73,7 @@ final class TypedRenderLosses
         $paths = (new TypedNodePaths())->collect($authored ?? $doc, $targets);
         if ($authored !== null) {
             $missing = array_values(array_filter($targets, static fn (Node $node): bool => !isset($paths[$node])));
-            foreach ((new TypedNodePaths())->collect($doc, $missing) as $node => $path) {
+            foreach ((new TypedNodePaths($skips))->collect($doc, $missing) as $node => $path) {
                 $paths[$node] = $path;
             }
         }

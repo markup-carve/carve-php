@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\HardBreak;
+use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Inline\Chars;
@@ -42,7 +45,7 @@ trait InlineRules6
         if ($visible === null || $this->read->isAny($visible, self::KINDS_SOFT_BREAK_HARD_BREAK_AND_2)) {
             return false;
         }
-        if (!$this->read->is($visible, NodeType::Text)) {
+        if (!$visible instanceof ReadonlyText) {
             return true;
         }
         $value = $this->read->value($visible);
@@ -92,8 +95,8 @@ trait InlineRules6
         }
         $first = $children[0];
         $last = $children[count($children) - 1];
-        $head = $this->read->is($first, NodeType::Text) ? $this->read->value($first) : '';
-        $tail = $this->read->is($last, NodeType::Text) ? $this->read->value($last) : '';
+        $head = $first instanceof ReadonlyText ? $this->read->value($first) : '';
+        $tail = $last instanceof ReadonlyText ? $this->read->value($last) : '';
         if ($head !== '') {
             $code = Chars::at($head, 0);
             if ($head[0] === $mark || Chars::isSpace($code) || Chars::isGlue($code)) {
@@ -314,7 +317,7 @@ trait InlineRules6
     private function textsHold(array $nodes, string $mark): bool
     {
         foreach ($nodes as $node) {
-            if ($this->read->is($node, NodeType::Text) && str_contains($this->read->value($node), $mark)) {
+            if ($node instanceof ReadonlyText && str_contains($this->read->value($node), $mark)) {
                 return true;
             }
         }
@@ -373,13 +376,13 @@ trait InlineRules6
 
         // A smart punctuation node writes its source character directly beside the preceding text. Treat that
         // character as the flank of a trailing pair mark when choosing the form before the repair rounds.
-        $source = ($next instanceof Node) && $this->read->is($next, NodeType::SmartPunctuation)
+        $source = ($next instanceof Node) && $next instanceof SmartPunctuation
             ? $this->read->source($next) : null;
         if ($source !== null) {
             return Chars::at($source, 0);
         }
 
-        return ($next instanceof Node) && $this->read->is($next, NodeType::HardBreak) ? 0x5C : 0x20;
+        return ($next instanceof Node) && $next instanceof HardBreak ? 0x5C : 0x20;
     }
 
     /**
@@ -481,7 +484,7 @@ trait InlineRules6
     {
         $first = $children[0] ?? null;
 
-        return ($first instanceof Node) && $this->read->is($first, NodeType::Text)
+        return ($first instanceof Node) && $first instanceof ReadonlyText
             && str_starts_with($this->read->str($first, 'value'), '^');
     }
 

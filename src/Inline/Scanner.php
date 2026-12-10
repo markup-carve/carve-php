@@ -4,12 +4,21 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
+use MarkupCarve\Carve\Ast\Generated\Code;
+use MarkupCarve\Carve\Ast\Generated\Emphasis;
+use MarkupCarve\Carve\Ast\Generated\Strong;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Snippet\Syntax;
 use MarkupCarve\Carve\Utf8;
+use function array_slice;
+use function count;
+use function in_array;
+use function is_int;
+use function ord;
+use function strlen;
 
 /**
  * The first two steps of the scan (C2-I-004): atoms and the bracket stack. The result is a token list
@@ -54,6 +63,16 @@ final class Scanner
      * @var int
      */
     public const CAP_DEPTH = 6;
+
+    /**
+     * `Tables::BARE_DELIMITERS` as node kinds, read once per plain pair.
+     *
+     * @var array<string, \MarkupCarve\Carve\Ast\NodeType>
+     */
+    public const BARE_KINDS = [
+        '/' => NodeType::Emphasis,
+        '*' => NodeType::Strong,
+    ];
 
     /**
      * Delimiter flags: the mark can open, can close, stands between word characters (C2-I-053), and as a braced closer
@@ -440,6 +459,11 @@ final class Scanner
     private int $ordinaryUntil = -1;
 
     /**
+     * Closes plain code spans as they are read (`withCloser()`).
+     */
+    private ?InlineCloser $closer = null;
+
+    /**
      * @param \MarkupCarve\Carve\Inline\Content $c
      * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
      * @param int $depth Inline depth at the start of the content (C2-I-118).
@@ -463,6 +487,18 @@ final class Scanner
         $this->hardBreaks = ($mode & self::HARD_BREAKS) !== 0;
         $this->caption = ($mode & self::CAPTION) !== 0;
         $this->cell = ($mode & self::CELL) !== 0;
+    }
+
+    /**
+     * A scanner of a typed parse that closes the nodes the finisher would close unchanged.
+     *
+     * @return $this
+     */
+    public function withCloser(?InlineCloser $closer)
+    {
+        $this->closer = $closer;
+
+        return $this;
     }
 
     /**
@@ -955,6 +991,10 @@ final class Scanner
             }
         }
         if ($kind === 'code') {
+            $closed = $this->closedCode($value, $start, $end);
+            if ($closed !== null) {
+                return $this->emit([self::NODE, $closed, $start, $end, true, null]);
+            }
             $node = $this->node(NodeType::Code, $start, $end);
         } elseif ($kind === 'literal') {
             $node = $this->node(NodeType::LiteralInline, $start, $end);
@@ -965,6 +1005,44 @@ final class Scanner
         $node->value = $value;
 
         return $this->emit([self::NODE, $node, $start, $end, true, null]);
+    }
+
+    /**
+     * A code span the finisher would close as it is, closed now: in a typed parse that closes nodes as it pairs them,
+     * with no attribute block glued to it and no abbreviation to look for around it.
+     */
+    private function closedCode(string $value, int $start, int $end): ?Code
+    {
+        if ($this->closer === null || $this->ctx->abbreviations !== [] || ($this->t[$end] ?? '') === '{') {
+            return null;
+        }
+        $base = $this->c->base;
+
+        return $base >= 0
+            ? $this->closer->code($value, $base + $start, $base + $end)
+            : $this->closer->code($value, $this->c->src($start), $this->c->src($end));
+    }
+
+    /**
+     * A plain pair the finisher would close as it is (`closedCode()`), when its text has nothing to replace.
+     */
+    private function closedPair(string $m, int $i, int $j): Strong|Emphasis|null
+    {
+        if ($this->closer === null || $this->ctx->abbreviations !== [] || ($this->t[$j + 1] ?? '') === '{') {
+            return null;
+        }
+        $length = $j - $i - 1;
+        if ($length === 0 || strcspn($this->t, Tables::SMART_TRIGGERS, $i + 1, $length) !== $length) {
+            return null;
+        }
+        $value = substr($this->t, $i + 1, $length);
+        $base = $this->c->base;
+        if ($base >= 0) {
+            return $this->closer->wrapped($m === '*', $value, $base + $i, $base + $j + 1, $base + $i + 1, $base + $j);
+        }
+        $c = $this->c;
+
+        return $this->closer->wrapped($m === '*', $value, $c->src($i), $c->src($j + 1), $c->src($i + 1), $c->src($j));
     }
 
     /**
@@ -1284,9 +1362,13 @@ final class Scanner
         if (!$this->flanks($j, $j + 1)[1]) {
             return -1;
         }
+        $closed = $this->closedPair($m, $i, $j);
+        if ($closed !== null) {
+            return $this->emit([self::NODE, $closed, $i, $j + 1, true, null]);
+        }
         $inner = new TokenList([[self::TEXT, substr($t, $i + 1, $j - $i - 1), $i + 1, $j, false]]);
 
-        return $this->emit([self::NODE, $this->node(NodeType::from(Tables::BARE_DELIMITERS[$m]), $i, $j + 1), $i, $j + 1, true, $inner]);
+        return $this->emit([self::NODE, $this->node(self::BARE_KINDS[$m], $i, $j + 1), $i, $j + 1, true, $inner]);
     }
 
     /**

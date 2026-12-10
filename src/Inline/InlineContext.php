@@ -12,6 +12,8 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
+use function is_string;
+use function strlen;
 
 /**
  * What the inline pass knows from the block pass (C2-I-001, C2-I-125): the keys of the link

@@ -31,7 +31,7 @@ final class Support
 
     public static function pos(Node $node): ?Position
     {
-        $pos = property_exists($node, 'pos') ? $node->pos : null;
+        $pos = $node->pos ?? null;
 
         return $pos instanceof Position ? $pos : null;
     }
@@ -71,7 +71,8 @@ final class Support
      */
     public static function kids(Node $node): array
     {
-        $children = property_exists($node, 'children') && is_array($node->children) ? $node->children : [];
+        $children = $node->children ?? null;
+        $children = is_array($children) ? $children : [];
         $out = [];
         foreach ($children as $i => $child) {
             if ($child instanceof Node) {
@@ -101,7 +102,7 @@ final class Support
      */
     public static function str(Node $node, string $field): ?string
     {
-        $value = property_exists($node, $field) ? $node->{$field} : null;
+        $value = $node->{$field} ?? null;
         if ($value instanceof BackedEnum) {
             return (string)$value->value;
         }
@@ -116,7 +117,7 @@ final class Support
      */
     public static function keyValues(Node $node): array
     {
-        $attrs = property_exists($node, 'attrs') ? $node->attrs : null;
+        $attrs = $node->attrs ?? null;
 
         return $attrs instanceof Attributes ? $attrs->keyValues ?? [] : [];
     }

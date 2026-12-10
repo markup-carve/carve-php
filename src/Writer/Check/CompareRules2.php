@@ -169,7 +169,7 @@ trait CompareRules2
     /**
      * How far behind the start of the construct `a` its opener takes the backslash (C2-W-090, C2-W-099).
      */
-    private static function openerShift(Node $a): int
+    public static function openerShift(Node $a): int
     {
         if ($a->kind === NodeType::Image || $a->kind === NodeType::LiteralInline || $a->kind === NodeType::InlineFootnote) {
             return 1;

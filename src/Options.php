@@ -15,6 +15,9 @@ use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Option\SoftBreak;
 use MarkupCarve\Carve\Generated\Option\StandardRenderer;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Html\DiffFragmentTargets;
+use function in_array;
+use function is_bool;
 
 /**
  * Validated options of options.json (C2-H-137). Every option of the table is accepted, also the ones
@@ -202,6 +205,11 @@ final class Options
      * The `codeBlockRenderer` as given; the readonly renderer calls it directly.
      */
     public ?Closure $typedCodeBlockRenderer = null;
+
+    /**
+     * Set while a diff renders one fragment of a view: the view's reference targets (C2-H-219).
+     */
+    public ?DiffFragmentTargets $fragmentTargets = null;
 
     /**
      * @param array<string, mixed> $options

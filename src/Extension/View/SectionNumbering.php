@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension\View;
 
 use MarkupCarve\Carve\Ast\Generated\Heading;
+use function count;
+use function in_array;
 
 /**
  * carve#6531: the numbers of the headings a section wraps (C2-H-026), by depth, not level.

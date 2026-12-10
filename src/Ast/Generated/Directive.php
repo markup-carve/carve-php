@@ -254,7 +254,7 @@ final readonly class Directive extends BlockNode implements Attributed
         $this->attrs = $attrs;
         $this->data = $data;
         $this->pos = $pos;
-        $this->segments = $this->validateSegments($segments);
+        $this->segments = $segments === null ? null : $this->validateSegments($segments);
         $this->metadata = $metadata;
         $this->dir = $dir;
         $this->lang = $lang;

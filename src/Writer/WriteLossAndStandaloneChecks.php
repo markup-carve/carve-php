@@ -75,6 +75,11 @@ trait WriteLossAndStandaloneChecks
         if ($checked->source === $lossy->source || !$this->readsBack($checked->source, $target, $options)) {
             return null;
         }
+        // C2-W-088 Stage B: a refusal of the local write that the procedure settled is no loss where the write reads back
+        // as the tree itself.
+        if ($checked->diagnostics === [] && $this->readsBack($checked->source, $this->trimmedPrint($tree, $layout, $options), $options)) {
+            return $checked;
+        }
 
         return new WriteResult($checked->source, $lossy->diagnostics);
     }

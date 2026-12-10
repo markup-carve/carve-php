@@ -20,6 +20,13 @@ use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use Normalizer;
 use WeakMap;
+use function count;
+use function in_array;
+use function is_array;
+use function is_bool;
+use function is_int;
+use function is_string;
+use function strlen;
 
 /**
  * The resolve stage (C2-A-133): footnote numbers, heading ids, caption numbers, reference
@@ -1187,11 +1194,7 @@ final class Resolver
 
                     break;
                 case NodeType::Xref:
-                    unset($node->f['href']);
-                    $target = $this->xrefIds[self::nfc($key)] ?? null;
-                    if ($target !== null) {
-                        $node->f['href'] = '#' . $target;
-                    }
+                    $this->xref($node, $key);
 
                     break;
                 case NodeType::Abbreviation:
@@ -1220,6 +1223,17 @@ final class Resolver
         }
     }
 
+    private function xref(Node $node, string $key): void
+    {
+        $target = $this->xrefIds[self::nfc($key)] ?? null;
+        if ($target !== null) {
+            $node->f['href'] = '#' . $target;
+        } elseif ($this->o->fragmentTargets === null) {
+            // A diff fragment lacks the target its view resolved the reference to, and keeps the view's destination.
+            unset($node->f['href']);
+        }
+    }
+
     /**
      * C2-I-081 to C2-I-084: link definitions first, then the headings for a link.
      *
@@ -1231,6 +1245,7 @@ final class Resolver
     private function linkReference(Node $node, string $key): void
     {
         $field = $node->kind === NodeType::Image ? 'src' : 'href';
+        $viewHref = $this->o->fragmentTargets === null ? null : $node->f[$field] ?? null;
         // C2-A-115, C2-A-135: the tooltip of a reference use is a result field, copied from its definition.
         unset($node->f[$field], $node->f['tooltip']);
         $definition = $this->definition($node, $key, 'link');
@@ -1243,16 +1258,24 @@ final class Resolver
 
             return;
         }
+        // A diff fragment lacks the heading its view resolved the reference to.
+        $href = $this->headingHref($node, $key) ?? $viewHref;
+        if ($href !== null) {
+            $node->f[$field] = $href;
+        }
+    }
+
+    private function headingHref(Node $node, string $key): ?string
+    {
         // The key is read only to meet a heading id; without headings a long key costs its parse for nothing.
         if ($node->kind === NodeType::Image || ($node->f['refForm'] ?? null) === 'shortcut' || $this->headingKeys === []) {
-            return;
+            return null;
         }
         $plain = $this->plainKeys[$key] ??= self::nfc(Chars::fold(PlainText::of(
             InlineRunner::parse($key, [0, strlen($key)], new InlineContext()),
         )));
-        if ($plain !== '' && isset($this->headingKeys[$plain])) {
-            $node->f['href'] = '#' . $this->headingKeys[$plain];
-        }
+
+        return $plain !== '' && isset($this->headingKeys[$plain]) ? '#' . $this->headingKeys[$plain] : null;
     }
 
     private function definition(Node $node, string $key, string $kind): ?Node

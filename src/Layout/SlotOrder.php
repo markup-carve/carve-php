@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Layout;
 
+use function array_slice;
+use function count;
+
 /**
  * C2-L-011: the document order of two pointers. Each index compares as a number, the slots of one node stand in the
  * order `title`, `children`, `caption`, then the others, and the named slots of an extension node in the order of its

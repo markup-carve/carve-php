@@ -24,9 +24,10 @@ final class Unheld
         $source = $this->c->source;
         $stop = $this->c->stopNode;
         $writer = $this->c->w->groupWriter;
+        $stageB = $this->c->stageB;
         if (
-            $source === null || $stop === null || $parsed->start === null || !$writer instanceof TreeGroupWriter
-            || !self::opensFrom($parsed->children(), $this->c->stopByte)
+            $source === null || $parsed->start === null || !$writer instanceof TreeGroupWriter
+            || (!$stageB && ($stop === null || !self::opensFrom($parsed->children(), $this->c->stopByte)))
         ) {
             return;
         }
@@ -61,42 +62,80 @@ final class Unheld
 
     /**
      * @param \MarkupCarve\Carve\Writer\Check\Node $parsed
-     * @param \MarkupCarve\Carve\Writer\Check\Node $stop
+     * @param \MarkupCarve\Carve\Writer\Check\Node|null $stop
      * @param string $source
      * @param array<string, mixed> $candidate
      * @param int $shift
      */
-    private function reportMarked(Node $parsed, Node $stop, string $source, array $candidate, int $shift): void
+    private function reportMarked(Node $parsed, ?Node $stop, string $source, array $candidate, int $shift): void
     {
-        $ranges = $candidate['ranges'] ?? null;
-        if (!is_array($ranges)) {
+        [$ranges, $types] = $this->traced($candidate);
+        if ($ranges === null) {
             return;
         }
-        $first = $this->c->w->groupFirst;
-        $rebase = static fn (string $path): string => preg_replace_callback(
-            '~^/children/(\d+)~',
-            static fn (array $match): string => '/children/' . ((int)$match[1] - $first),
-            $path,
-        ) ?? $path;
-        $span = $ranges[$rebase($stop->path)] ?? null;
-        if (!is_array($span) || !is_int($span[1] ?? null)) {
+        $rebase = $this->groupRebase();
+        $stageB = $this->c->stageB;
+        $span = $stop === null ? null : ($ranges[$rebase($stop->path)] ?? null);
+        if (!$stageB && $span === null) {
             return;
         }
-        $behind = $span[1] + $shift;
-        $texts = self::writtenTexts($this->c->w->group, $ranges, $rebase, $shift);
+        // C2-W-088 Stage B: every construct of the block is reported, also before and behind the stop.
+        $behind = $stageB ? 0 : $span[1] + $shift;
+        $texts = $this->writtenTexts($this->c->w->group, $ranges, $rebase, $shift);
         $held = is_string($candidate['compactNodes'] ?? null) ? $candidate['compactNodes'] : '';
+        $pending = array_reverse($parsed->children());
+        while (($node = array_pop($pending)) !== null) {
+            if (!$this->reportNode($node, $texts, $held, $types, $shift, $source, $behind) || $stageB) {
+                array_push($pending, ...array_reverse($node->children()));
+            }
+        }
+    }
+
+    /**
+     * The byte range of each written node of the trace by path, null where the trace records none, and the id of each
+     * node type of the trace.
+     *
+     * @param array<string, mixed> $candidate
+     *
+     * @return array{array<string, array{int, int}>|null, array<string, int>}
+     */
+    private function traced(array $candidate): array
+    {
         $types = [];
         foreach (is_array($candidate['nodeTypes'] ?? null) ? $candidate['nodeTypes'] : [] as $id => $type) {
             if (is_string($type) && is_int($id)) {
                 $types[$type] = $id;
             }
         }
-        $pending = array_reverse($parsed->children());
-        while (($node = array_pop($pending)) !== null) {
-            if (!$this->reportNode($node, $texts, $held, $types, $shift, $source, $behind)) {
-                array_push($pending, ...array_reverse($node->children()));
+        $raw = $candidate['ranges'] ?? null;
+        if (!is_array($raw)) {
+            return [null, $types];
+        }
+        $ranges = [];
+        foreach ($raw as $path => $range) {
+            if (is_string($path) && is_array($range) && is_int($range[0] ?? null) && is_int($range[1] ?? null)) {
+                $ranges[$path] = [$range[0], $range[1]];
             }
         }
+
+        return [$ranges, $types];
+    }
+
+    /**
+     * Maps a document path to the path of the group's own write, whose first block is `/children/0`.
+     *
+     * @return \Closure(string): string
+     */
+    private function groupRebase(): Closure
+    {
+        $path = ($this->c->w->group[0] ?? null)->path ?? '';
+        $first = preg_match('~^/children/(\d+)~', $path, $match) === 1 ? (int)$match[1] : 0;
+
+        return static fn (string $path): string => preg_replace_callback(
+            '~^/children/(\d+)~',
+            static fn (array $match): string => '/children/' . ((int)$match[1] - $first),
+            $path,
+        ) ?? $path;
     }
 
     /**
@@ -124,22 +163,23 @@ final class Unheld
         ) {
             return false;
         }
-        $shift = match ($node->kind) {
-            NodeType::Image, NodeType::LiteralInline, NodeType::InlineFootnote => 1,
-            NodeType::Math => $node->field('display') === true ? 2 : 1,
-            default => 0,
-        };
+        $shift = Compare::openerShift($node);
         $opener = self::ownerOf($texts, $source, $at + $shift)
             ?? ($shift > 0 ? self::ownerOf($texts, $source, $at) : null);
         if ($opener === null) {
             return false;
         }
         [$text, $owner, $offset] = $opener;
-        if ((($text->value ?? '')[$offset] ?? '') === '[' && isset(Compare::BRACKETED[$owner->type])) {
+        // In Stage B, a nested construct on literal bracket content reports its kind; a case-five repair alone does not.
+        if (!$this->c->stageB && (($text->value ?? '')[$offset] ?? '') === '[' && isset(Compare::BRACKETED[$owner->type])) {
             return true;
         }
-        if (!self::readsIntoCloser($owner, $text, $offset) && $this->c->compare()->escapeAt($text, $offset)) {
-            Check::add($this->c->constructs, $this->c->last());
+        if (self::readsIntoCloser($owner, $text, $offset)) {
+            return true;
+        }
+        $place = $this->c->compare()->escapeAt($text, $offset) ? $this->c->last() : $this->rowEscape($text, $offset);
+        if ($place !== null) {
+            Check::add($this->c->constructs, $place);
         }
 
         return true;
@@ -178,13 +218,13 @@ final class Unheld
 
     /**
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param array<string, mixed> $ranges
+     * @param array<string, array{int, int}> $ranges
      * @param \Closure(string): string $rebase
      * @param int $shift
      *
      * @return list<array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\Node, int, int}>
      */
-    private static function writtenTexts(array $group, array $ranges, Closure $rebase, int $shift): array
+    private function writtenTexts(array $group, array $ranges, Closure $rebase, int $shift): array
     {
         $texts = [];
         $pending = [];
@@ -194,12 +234,12 @@ final class Unheld
         while (($item = array_pop($pending)) !== null) {
             [$node, $owner] = $item;
             $range = $ranges[$rebase($node->path)] ?? null;
-            if ($node->kind === NodeType::Text && is_array($range) && is_int($range[0] ?? null) && is_int($range[1] ?? null)) {
+            if ($node->kind === NodeType::Text && $range !== null) {
                 $texts[] = [$node, $owner, $range[0] + $shift, $range[1] + $shift];
             }
             // C2-A-175: as in carve-js `mapWritten`, ruby pair text is no text of the map.
             foreach ($node->kind === NodeType::Ruby ? [] : $node->slotLists() as $children) {
-                foreach ($children as $child) {
+                foreach ($this->mappedChildren($children, $ranges, $rebase) as $child) {
                     $pending[] = [$child, $node];
                 }
             }
@@ -207,6 +247,48 @@ final class Unheld
         usort($texts, static fn (array $a, array $b): int => $a[2] <=> $b[2]);
 
         return $texts;
+    }
+
+    /**
+     * As carve-js `mapWritten`, the siblings up to the first one whose spelling the written group does not hold in order:
+     * a node written into another (C2-W-112) leaves the texts behind it unmapped.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $children
+     * @param array<string, array{int, int}> $ranges
+     * @param \Closure(string): string $rebase
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Node>
+     */
+    private function mappedChildren(array $children, array $ranges, Closure $rebase): array
+    {
+        $w = $this->c->w;
+        if (array_filter($children, $w->isLost(...)) === []) {
+            return $children;
+        }
+        $spelling = $w->groupWriter instanceof TreeGroupWriter ? $w->groupWriter->marked($w, $w->group)['source'] : null;
+        if (!is_string($spelling)) {
+            return $children;
+        }
+        $at = 0;
+        foreach ($children as $k => $child) {
+            $range = $ranges[$rebase($child->path)] ?? null;
+            if ($child->kind === NodeType::Text && $range !== null) {
+                $at = max($at, $range[1]);
+
+                continue;
+            }
+            $spelled = $w->spell->inline($w, $child, $this->c->flags);
+            if ($spelled === '') {
+                continue;
+            }
+            $start = strpos($spelling, $spelled, $at);
+            if ($start === false) {
+                return array_slice($children, 0, $k);
+            }
+            $at = $start + strlen($spelled);
+        }
+
+        return $children;
     }
 
     /**
@@ -242,6 +324,23 @@ final class Unheld
                 return [$text, $owner, $valueAt];
             }
             $valueAt++;
+        }
+
+        return null;
+    }
+
+    /**
+     * C2-W-088: a row backslash of the bare round (carve#7900) does not cancel the kind of the construct reported there.
+     */
+    private function rowEscape(Node $text, int $at): ?Escape
+    {
+        if (!$this->c->stageB) {
+            return null;
+        }
+        foreach ($this->c->bareRows as $place) {
+            if ($place->node === $text && $place->at === $at) {
+                return $place;
+            }
         }
 
         return null;

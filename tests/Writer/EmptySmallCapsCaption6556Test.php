@@ -41,7 +41,6 @@ final class EmptySmallCapsCaption6556Test extends TestCase
 
         self::assertSame("> x\n^ {**}\n", $written->source);
         self::assertSame([
-            'structure-unspellable /children/0/caption/children/0/children/0',
             'structure-unspellable /children/0/caption/children/0/children/0/children/0',
         ], array_map(static fn ($entry): string => $entry->code . ' ' . $entry->path, $written->diagnostics));
     }

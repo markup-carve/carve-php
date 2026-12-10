@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Snippet\Placement;
 use SplObjectStorage;
+use function count;
+use function is_array;
 
 /**
  * The parse findings of one parse. Each is noted with the node it is about; pointers are found once, at the end.

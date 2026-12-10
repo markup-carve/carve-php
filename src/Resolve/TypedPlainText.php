@@ -39,6 +39,7 @@ use MarkupCarve\Carve\Ast\Generated\TableRow;
 use MarkupCarve\Carve\Ast\Generated\Tag;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Xref;
+use function is_array;
 
 /**
  * The plain text of readonly nodes (C2-H-143), as `PlainText` gives it for engine nodes outside a render: smart

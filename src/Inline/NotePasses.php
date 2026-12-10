@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
+use function count;
+
 /**
  * C2-I-089: the candidate passes that settle which inline footnotes close once the caret pairs inside a closing one
  * read as ordinary brackets, and which notes are text.

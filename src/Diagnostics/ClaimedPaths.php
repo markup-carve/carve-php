@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Extension\ClaimMoves;
 use MarkupCarve\Carve\Html\Typed\TypedExtensionView;
 use WeakMap;
+use function strlen;
 
 /**
  * The paths of parse findings once the claim pass ran (C2-X-005). A claim replaces its node in place, so a path

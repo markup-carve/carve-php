@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
@@ -167,7 +169,7 @@ final class PlanModel
         }
         $plan->leaves++;
         foreach ($nodes as $at => $node) {
-            if ($w->read->is($node, NodeType::Text)) {
+            if ($node instanceof ReadonlyText) {
                 $plan->covered[$path . '/' . $at] = true;
             }
         }
@@ -284,7 +286,7 @@ final class PlanModel
         $offset = 0;
         foreach ($nodes as $index => $node) {
             if ($index % 2 === 1) {
-                if (!$read->is($node, NodeType::SoftBreak) || ($content[$offset] ?? '') !== "\n") {
+                if (!$node instanceof SoftBreak || ($content[$offset] ?? '') !== "\n") {
                     return false;
                 }
                 $offset++;
@@ -293,7 +295,7 @@ final class PlanModel
             }
             $value = $read->value($node);
             if (
-                !$read->is($node, NodeType::Text)
+                !$node instanceof ReadonlyText
                 || preg_match('/^[A-Za-z0-9]+(?: [A-Za-z0-9]+)*$/D', $value) !== 1
                 || substr_compare($content, $value, $offset, strlen($value)) !== 0
             ) {
@@ -319,7 +321,7 @@ final class PlanModel
                 continue;
             }
             $nodePath = $path . '/' . $at;
-            $part = $this->w->read->is($node, NodeType::Text) || self::directContainer($node, $this->w->read)
+            $part = $node instanceof ReadonlyText || self::directContainer($node, $this->w->read)
                 ? '' : ($this->w->planParts[$nodePath] ?? null);
             if ($part === null) {
                 $this->leaf->undecide('model');
@@ -328,7 +330,7 @@ final class PlanModel
             }
             $from = count($this->leaf->codes);
             $this->node($node, $nodePath, $part, $flags);
-            if ($this->w->read->is($node, NodeType::Text) && $this->w->read->is($nodes[$at + 1] ?? null, NodeType::SoftBreak)) {
+            if ($node instanceof ReadonlyText && ($nodes[$at + 1] ?? null) instanceof SoftBreak) {
                 $this->leaf->trimText($from);
             }
         }
@@ -634,7 +636,7 @@ final class PlanModel
             [$list, $parent] = array_pop($pending);
             foreach ($list as $at => $node) {
                 $here = $parent . '/' . $at;
-                if ($this->w->read->is($node, NodeType::Text) && $this->w->plan !== null) {
+                if ($node instanceof ReadonlyText && $this->w->plan !== null) {
                     $this->w->plan->covered[$here] = true;
                 }
                 $children = $this->w->read->children($node);
@@ -653,6 +655,6 @@ final class PlanModel
      */
     private static function caretText(NodeRead $read, ?Node $node): bool
     {
-        return $read->is($node, NodeType::Text) && str_starts_with($read->value($node), '^');
+        return $node instanceof ReadonlyText && str_starts_with($read->value($node), '^');
     }
 }

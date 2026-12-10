@@ -7,6 +7,12 @@ namespace MarkupCarve\Carve\Json;
 use Closure;
 use MarkupCarve\Carve\Merge\JsonValue;
 use stdClass;
+use function array_key_exists;
+use function array_slice;
+use function count;
+use function is_array;
+use function is_float;
+use function is_int;
 
 /**
  * Tree diff and patch: a JSON Patch (RFC 6902) over the encoded tree, addressed with RFC 6901 pointers, and the

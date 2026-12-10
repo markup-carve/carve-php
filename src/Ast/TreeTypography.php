@@ -9,6 +9,11 @@ use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Writer\PlanCharacterClasses;
+use function array_slice;
+use function count;
+use function is_array;
+use function is_string;
+use function strlen;
 
 /**
  * C2-T-061: replaces straight quotes, hyphen runs and three-dot runs in the prose text of a tree with literal glyphs.

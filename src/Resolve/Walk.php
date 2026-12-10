@@ -7,6 +7,9 @@ namespace MarkupCarve\Carve\Resolve;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Extension\ClaimedFence;
 use MarkupCarve\Carve\Node;
+use function count;
+use function is_array;
+use function is_int;
 
 /**
  * The child nodes of a node in resolution order (C2-A-025): `title`, then `children`, then `caption`,

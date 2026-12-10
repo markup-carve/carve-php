@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
@@ -123,12 +125,12 @@ final class Lists
             return false;
         }
         $first = $read->childList($item)[0] ?? null;
-        if (!$read->is($first, NodeType::Paragraph)) {
+        if (!$first instanceof Paragraph) {
             return false;
         }
         $text = '';
         foreach ($read->childList($first) as $inline) {
-            if (!$read->is($inline, NodeType::Text)) {
+            if (!$inline instanceof ReadonlyText) {
                 break;
             }
             $text .= $read->value($inline);

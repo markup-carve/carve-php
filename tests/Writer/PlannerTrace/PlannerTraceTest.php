@@ -8,10 +8,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The repair rounds of the PHP writer, round for round, against carve-js (`fixtures/carve-js.jsonl`, written by
- * `js-trace.mjs` from `fixtures/inputs.jsonl`): the constructs each round reports, the trials it keeps and the escapes
- * it adds. Inputs in `held.txt` do not match yet; a held input that matches fails, so the list only shrinks. Inputs
- * marked `slow` there run only with `PLANNER_TRACE_SLOW=1`.
+ * The format output of the PHP writer against carve-js (`fixtures/carve-js.jsonl`, written by `js-trace.mjs` from
+ * `fixtures/inputs.jsonl`). Inputs in `held.txt` do not match yet; a held input that matches fails, so the list only
+ * shrinks. Inputs marked `slow` there run only with `PLANNER_TRACE_SLOW=1`.
  */
 final class PlannerTraceTest extends TestCase
 {
@@ -43,7 +42,7 @@ final class PlannerTraceTest extends TestCase
         }
         $actual = PlannerTrace::php($input);
         $same = self::rounds($actual) === self::rounds($expected);
-        if (isset($held[$id])) {
+        if (($held[$id] ?? 'slow') !== 'slow') {
             $this->assertFalse($same, "{$id} now matches carve-js: remove it from held.txt");
 
             return;
@@ -52,7 +51,8 @@ final class PlannerTraceTest extends TestCase
     }
 
     /**
-     * The compared part of a trace: the output and, per round, the constructs, trials and added escapes.
+     * The compared part of a trace: the output. Since the C2-W-088 Stage B procedure (carve#6579 ruling B) neither
+     * engine repairs in rounds, so the rounds of the older traces are no longer compared.
      *
      * @param array<mixed> $trace
      *
@@ -60,14 +60,7 @@ final class PlannerTraceTest extends TestCase
      */
     private static function rounds(array $trace): array
     {
-        $rounds = [];
-        foreach (is_array($trace['rounds'] ?? null) ? $trace['rounds'] : [] as $round) {
-            if (is_array($round)) {
-                $rounds[] = [$round['constructs'] ?? [], $round['trials'] ?? [], $round['placed'] ?? []];
-            }
-        }
-
-        return [$trace['output'] ?? null, $rounds];
+        return [$trace['output'] ?? null];
     }
 
     /**

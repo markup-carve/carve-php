@@ -451,6 +451,10 @@ trait WriteCandidateAndSourceRules
         $w->planMode = $this->planModeFrom($options, $w->plan);
         $w->planEscapes = $this->plannedEscapesFrom($options);
         $w->checkForms = $this->checkFormsFrom($options);
+        $w->caseEightLinks = array_fill_keys(array_filter(
+            is_array($options['__caseEight'] ?? null) ? $options['__caseEight'] : [],
+            is_string(...),
+        ), true);
         $w->repairTrace = $trace;
         $w->authoredSource = $layout?->source !== null;
         $keepRanges = $this->takeKeepRanges();
@@ -462,7 +466,7 @@ trait WriteCandidateAndSourceRules
         if ($tree instanceof Document) {
             $this->rootLosses($tree, $w);
         }
-        $this->fieldLosses($children, '/children', $w);
+        (new FieldLossScan($w))->scan($children);
         $w->beginRepairDocument($children);
         (new Blocks($w))->blocks($children, '/children', '');
         $this->lineLosses($children, $w);

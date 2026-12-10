@@ -54,6 +54,9 @@ use MarkupCarve\Carve\Writer\ExtensionSource;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Writer;
 use WeakMap;
+use function count;
+use function is_array;
+use function strlen;
 
 /**
  * C2-X-005: the claim pass of the typed parse, as `Extensions` runs it on engine nodes. Each claimed core node is

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Block;
 
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
+use function count;
 
 /**
  * Pipe tables (C2-B-166 to C2-B-187) and delimited tables (C2-B-180, C2-B-181, C2-B-209).

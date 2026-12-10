@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Extension\LinkPolicy;
 use MarkupCarve\Carve\Extension\ViewTransform;
+use function in_array;
 
 /**
  * `Navigation::linkPolicy()`: a link, autolink or image whose URL the policy refuses is written as its text, and each

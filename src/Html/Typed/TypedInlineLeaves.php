@@ -20,6 +20,8 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\Ast\Value\NodeData;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Html\AttributeText;
 use MarkupCarve\Carve\Html\Escape;
@@ -403,6 +405,33 @@ trait TypedInlineLeaves
     }
 
     /**
+     * C2-H-177: the spelling a heading transform recorded on a link it resolved, or null for none.
+     */
+    private function frozenLink(Link $node, NodeData $data): ?string
+    {
+        foreach ($data->items as $value) {
+            $text = $value instanceof JsonValue && str_starts_with($value->json, '"') ? json_decode($value->json) : null;
+            if (!is_string($text)) {
+                continue;
+            }
+            if (str_starts_with($text, 'heading-xref:')) {
+                return Escape::text('</#' . substr($text, 13) . '>');
+            }
+            if (str_starts_with($text, 'heading-reference:')) {
+                $form = match ($text[18] ?? '') {
+                    'c' => RefForm::Collapsed,
+                    's' => RefForm::Shortcut,
+                    default => RefForm::Full,
+                };
+
+                return $this->spelledReference($node, substr($text, 19), $form);
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * C2-H-085: an unresolved reference is its brackets and label as text.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
@@ -412,9 +441,15 @@ trait TypedInlineLeaves
         if ($node->key === null) {
             throw new UnsupportedNode();
         }
+
+        return $this->spelledReference($node, $node->key, $node->refForm);
+    }
+
+    private function spelledReference(Link $node, string $key, ?RefForm $form): string
+    {
         $out = '[' . $this->inlines($node->children, true) . ']';
-        $out .= match ($node->refForm) {
-            RefForm::Full => '[' . Escape::text($node->key) . ']',
+        $out .= match ($form) {
+            RefForm::Full => '[' . Escape::text($key) . ']',
             RefForm::Collapsed => '[]',
             default => '',
         };
@@ -439,6 +474,7 @@ trait TypedInlineLeaves
 
     /**
      * C2-H-165: the text a degraded cross-reference writes: its target's text, or its source when unresolved.
+     * C2-H-201: the target's text draws on the derived-text budget, escaped as written; past it, the key.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
@@ -448,8 +484,12 @@ trait TypedInlineLeaves
             return '</#' . $node->key . '>';
         }
         $this->xrefs ??= $this->targets ?? $this->xrefsOf($this->document ?? throw new UnsupportedNode());
+        $text = $this->xrefs->plain($node->key, $this->o->xrefDisplay ? $node->display->value ?? '' : '');
+        if ($text === null || !$this->spans->fits(strlen(Escape::text($text)), $node)) {
+            return $node->key;
+        }
 
-        return $this->xrefs->plain($node->key, $this->o->xrefDisplay ? $node->display->value ?? '' : '') ?? $node->key;
+        return $text;
     }
 
     public function xrefsOf(Document $doc): TypedXrefs

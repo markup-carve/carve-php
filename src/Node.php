@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve;
 use MarkupCarve\Carve\Ast\NodeType;
 use RecursiveArrayIterator;
 use RecursiveIteratorIterator;
+use function is_array;
 
 /**
  * One node of the AST 2.0 tree (C2-A-021). The type name is the schema type; fields other than

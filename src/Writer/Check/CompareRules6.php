@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Writer\Blocks;
 
 /**
+ * @phpstan-import-type OpenerStarts from \MarkupCarve\Carve\Writer\Check\Compare
+ *
  * @internal
  */
 trait CompareRules6
@@ -423,6 +425,10 @@ trait CompareRules6
         if ($lead?->kind !== NodeType::Text || !str_starts_with($lead->value ?? '', '[') || !$this->escapeAt($lead, 0)) {
             return false;
         }
+        // C2-W-088 Stage B: the box opener is a reported construct, so every `[` of its leaf block takes the bulk escape.
+        if ($this->c->stageB) {
+            Check::add($this->c->constructs, $this->c->last());
+        }
         $this->c->boxed = $lead;
         $this->c->misaligned = true;
 
@@ -455,9 +461,7 @@ trait CompareRules6
         if ($e->kind === NodeType::TableCell) {
             $this->c->flags |= Spell::IN_CELL;
         }
-        if ($e->kind === NodeType::Paragraph && $e->field('attrs') === null && $a->field('attrs') !== null) {
-            $this->escapeLineStart($e->children(), 0, $e);
-        }
+        $consumed = $this->reportConsumedAttributeLine($e, $a);
         if (!$this->escapeTaskBox($e, $a)) {
             $this->compareFields($e, $a);
         }
@@ -466,8 +470,8 @@ trait CompareRules6
         if (self::isInlineParent($e)) {
             $outerStop = $this->c->stopNode;
             $this->c->stopNode = null;
-            $this->compareInlines($e->children(), $a->children(), $e);
-            if ($this->c->stopNode !== null && $this->c->w->kindRounds) {
+            $this->compareInlines($consumed === 0 ? $e->children() : array_slice($e->children(), $consumed), $a->children(), $e);
+            if (($this->c->stageB && isset(self::LEAF_BLOCKS[$e->type])) || ($this->c->stopNode !== null && $this->c->w->kindRounds)) {
                 $this->c->unheld()->report($a);
             }
             $this->c->stopNode = $outerStop ?? $this->c->stopNode;
@@ -485,10 +489,12 @@ trait CompareRules6
      * Records the start of `block`, in a container that starts on the line `container` (carve-js `Starts`: paragraphs
      * by place, other blocks by column, and the line of the container of each paragraph).
      *
+     * @phpstan-param OpenerStarts $starts
+     *
      * @param \MarkupCarve\Carve\Writer\Check\Node $block
      * @param int $offset
      * @param int $container
-     * @param array{paragraphs: array<int, true>, columns: array<int, array<int, true>>, containers: array<int, int>} $starts
+     * @param array<string, array<int, array<int, int|true>|true>|int> $starts
      */
     private static function readStart(Node $block, int $offset, int $container, array &$starts): void
     {
@@ -497,20 +503,30 @@ trait CompareRules6
         }
         $line = $block->line - $offset;
         if ($block->kind === NodeType::Paragraph) {
-            $starts['containers'][$line] = $container;
+            $starts['containers'][$line] = [$container, $block->column - 1];
             $starts['paragraphs'][$line * WriterState::PLACE_COLUMNS + $block->column - 1] = true;
 
             return;
         }
+        if ($block->kind === NodeType::Line) {
+            $starts['lineBlockLines'][$line] = true;
+
+            return;
+        }
         $starts['columns'][$line][$block->column - 1] = true;
+        if ($block->kind === NodeType::Div) {
+            $starts['firstDiv'] = min($starts['firstDiv'], $line);
+        }
     }
 
     /**
      * The starts of the blocks below the parse `node`.
      *
+     * @phpstan-param OpenerStarts $starts
+     *
      * @param \MarkupCarve\Carve\Writer\Check\Node $node
      * @param int $offset
-     * @param array{paragraphs: array<int, true>, columns: array<int, array<int, true>>, containers: array<int, int>} $starts
+     * @param array<string, array<int, array<int, int|true>|true>|int> $starts
      */
     private static function readStarts(Node $node, int $offset, array &$starts): void
     {

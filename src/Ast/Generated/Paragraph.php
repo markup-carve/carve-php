@@ -193,7 +193,9 @@ final readonly class Paragraph extends BlockNode implements Attributed
             throw new InvalidArgumentException('Invalid id');
         }
         parent::__construct($id);
-        $this->validateRelations();
+        if ($caption !== null || $role !== null) {
+            $this->validateRelations();
+        }
     }
 
     private function validateRelations(): void

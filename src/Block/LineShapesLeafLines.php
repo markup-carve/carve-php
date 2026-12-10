@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Block;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
+use function count;
+use function strlen;
 
 /**
  * A cohesive part of the line shapes.

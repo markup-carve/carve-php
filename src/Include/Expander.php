@@ -16,6 +16,10 @@ use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use Throwable;
+use function in_array;
+use function is_array;
+use function is_string;
+use function strlen;
 
 /**
  * Internal engine type.

@@ -12,6 +12,8 @@ use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Inline\Scanner;
 use MarkupCarve\Carve\Resolve\PlainText;
+use function is_int;
+use function is_string;
 
 /**
  * C2-N-030 to C2-N-033: `shift` moves the heading levels of an expanded include, clamped to 1 to 6, before the

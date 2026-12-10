@@ -30,6 +30,11 @@ final class BacktickKind
     private const GLUED = ['code' => true, 'literal_inline' => true, 'math' => true];
 
     /**
+     * @var array<string, true> The spans whose opening run a text backtick run directly before them lengthens.
+     */
+    private const TICK_PREFIX = ['code' => true, 'raw_inline' => true];
+
+    /**
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      */
@@ -44,7 +49,7 @@ final class BacktickKind
             return;
         }
         $held = array_flip($bare->spans);
-        $differs = false;
+        $differs = $bare->gluedBefore !== [];
         foreach (self::bareSpans($bare) as $span) {
             if (!isset($held[$span])) {
                 $differs = true;
@@ -59,8 +64,9 @@ final class BacktickKind
         foreach ($bare->leaves as $node) {
             $value = $node->value ?? '';
             $escapes = array_flip($w->escapesOf($node));
+            $gluedRun = isset($bare->gluedBefore[spl_object_id($node)]) ? strlen(rtrim($value, '`')) : strlen($value);
             for ($at = strpos($value, '`'); $at !== false; $at = strpos($value, '`', $at + 1)) {
-                if (($at === 0 || $value[$at - 1] !== '`') && !isset($escapes[$at])) {
+                if (($at >= $gluedRun || $at === 0 || $value[$at - 1] !== '`') && !isset($escapes[$at])) {
                     $escapes[$at] = true;
                     $added[] = new Escape($node, $at);
                 }
@@ -76,9 +82,13 @@ final class BacktickKind
     private static function flatten(array $nodes, BareText $bare): void
     {
         $before = null;
-        foreach ($nodes as $node) {
+        foreach ($nodes as $index => $node) {
             if ($node->kind === NodeType::Text) {
                 $value = $node->value ?? '';
+                if (str_ends_with($value, '`') && isset(self::TICK_PREFIX[$nodes[$index + 1]->type ?? 'text'])) {
+                    $bare->glued = true;
+                    $bare->gluedBefore[spl_object_id($node)] = true;
+                }
                 $glued = $before !== null && isset(self::GLUED[$before->type]) && $before->field('attrs') === null;
                 if ($glued && str_starts_with($value, '`')) {
                     $bare->glued = true;
@@ -119,7 +129,7 @@ final class BacktickKind
             while (($text[$at + 1] ?? '') === '`') {
                 $at++;
             }
-            $escaped = ($bare->fromText[$start] ?? false) && $start > 0 && ($bare->fromText[$start - 1] ?? false)
+            $escaped = $start > 0 && ($bare->fromText[$start] ?? '') === '1' && $bare->fromText[$start - 1] === '1'
                 && $text[$start - 1] === '\\';
             $runs[] = [$escaped ? $start + 1 : $start, $at + 1];
         }

@@ -247,7 +247,7 @@ final readonly class BlockExtension extends BlockNode implements Attributed
             throw new InvalidArgumentException('Invalid version');
         }
         $this->version = $version;
-        $this->props = $this->validateProps($props);
+        $this->props = $props === null ? null : $this->validateProps($props);
         $this->slots = $slots;
         $this->payload = $this->validatePayload($payload);
         $this->resourceIds = $this->validateResourceIds($resourceIds);

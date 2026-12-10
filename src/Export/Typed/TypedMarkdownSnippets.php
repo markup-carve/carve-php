@@ -38,6 +38,7 @@ use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Ruby;
 use MarkupCarve\Carve\Ast\Generated\Section;
 use MarkupCarve\Carve\Ast\Generated\SmallCaps;
 use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
@@ -61,6 +62,7 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Html\Typed\TypedCopyCarriers;
+use MarkupCarve\Carve\Html\Typed\TypedCopyFiles;
 use MarkupCarve\Carve\Html\Typed\TypedViewOrigins;
 use MarkupCarve\Carve\Snippet\Expander;
 use MarkupCarve\Carve\Snippet\Syntax;
@@ -149,6 +151,8 @@ final class TypedMarkdownSnippets
      */
     private ?TypedViewOrigins $origins = null;
 
+    private TypedCopyFiles $copyFiles;
+
     public function __construct(Document $doc, TypedMarkdownCopyRefs $refs)
     {
         $limits = Expander::$testLimits ?? [];
@@ -157,13 +161,22 @@ final class TypedMarkdownSnippets
         $this->budget = Expander::budgetFor($doc->srcByteLength ?? 0);
         $this->left = $this->budget;
         $this->standIns = new TypedStandIns();
-        $this->copier = new TypedMarkdownCopy($refs, $this->standIns);
+        $this->copyFiles = new TypedCopyFiles($doc);
+        $this->copier = new TypedMarkdownCopy($refs, $this->standIns, $this->copyFiles);
         $this->register($doc->children, []);
     }
 
     public function expand(Document $doc): Document
     {
         return $doc->withChildren($this->blocks($doc->children));
+    }
+
+    /**
+     * The file of each reference in a placed copy (C2-N-092).
+     */
+    public function copyFiles(): TypedCopyFiles
+    {
+        return $this->copyFiles;
     }
 
     /**
@@ -289,6 +302,7 @@ final class TypedMarkdownSnippets
             $walked = $this->inline($node);
             if ($walked !== $node) {
                 $this->standIns->carry($node, $walked);
+                $this->copyFiles->carry($node, $walked);
             }
             $changed = $changed || $walked !== $node;
             $out[] = $walked;
@@ -347,6 +361,9 @@ final class TypedMarkdownSnippets
         if ($node instanceof InlineExtension) {
             return $this->inlineExtension($node);
         }
+        if ($node instanceof Ruby) {
+            return $this->ruby($node);
+        }
         if (
             $node instanceof Emphasis || $node instanceof Strong || $node instanceof Delete || $node instanceof Insert
             || $node instanceof Highlight || $node instanceof Strike || $node instanceof Subscript
@@ -359,6 +376,23 @@ final class TypedMarkdownSnippets
         }
 
         return $node;
+    }
+
+    /**
+     * A supplied tree's ruby with the uses of each base and annotation expanded.
+     */
+    private function ruby(Ruby $node): Ruby
+    {
+        $pairs = [];
+        foreach ($node->pairs as $pair) {
+            $base = $this->inlines($pair->base);
+            $annotation = $this->inlines($pair->annotation);
+            $pairs[] = $base === $pair->base && $annotation === $pair->annotation
+                ? $pair
+                : $pair->withBase($base)->withAnnotation($annotation);
+        }
+
+        return $pairs === $node->pairs ? $node : $node->withPairs($pairs);
     }
 
     /**
@@ -526,9 +560,15 @@ final class TypedMarkdownSnippets
     {
         if ($node instanceof IncludeNode) {
             $children = $node->children === null ? null : $this->blocks($node->children);
+            $authored = $node;
             $node = $children === $node->children ? $node : $node->withChildren($children);
 
-            return $node->caption === null ? $node : $node->withCaption($this->caption($node->caption));
+            $node = $node->caption === null ? $node : $node->withCaption($this->caption($node->caption));
+            if ($node !== $authored) {
+                $this->copyFiles->rebuilt($authored, $node);
+            }
+
+            return $node;
         }
         if ($node instanceof CodeBlock) {
             $title = $node->title === null ? null : $this->inlines($node->title);

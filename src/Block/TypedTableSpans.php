@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Block;
 
+use function count;
+
 /**
  * Resolves ordinary pipe-table span marks on open cell builders before readonly cells close.
  * Continuation fragments are handled separately from span coverage.

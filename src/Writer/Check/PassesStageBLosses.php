@@ -1,0 +1,357 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer\Check;
+
+use MarkupCarve\Carve\Ast\NodeType;
+
+/**
+ * C2-W-088 Stage B: the losses of a group no candidate repairs and the C2-W-146 lint escapes of a settled candidate, a
+ * port of carve-js write-repair-stageb.ts `reportStageBLosses` and `finishStageBLint`.
+ *
+ * @internal
+ */
+trait PassesStageBLosses
+{
+    /**
+     * Uses the final parse to report every inline sibling that collapsed into text.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, string|null}> $bareLosses
+     * @param \MarkupCarve\Carve\Writer\Check\Check $verified
+     * @param int $lossStart
+     */
+    private function reportStageBLosses(array $group, array $bareLosses, Check $verified, int $lossStart): void
+    {
+        foreach ($group as $node) {
+            $this->w->roundState()->refuseLeafLines($node, 0);
+        }
+        $surviving = $this->firstOfRepeatedBreaks($group);
+        $parsed = $this->w->parsed?->children() ?? [];
+        $this->reportCollapsedInlines($group, $parsed, $surviving);
+        $losses = [];
+        foreach ($verified->losses !== [] ? $verified->losses : $bareLosses as $loss) {
+            if (!isset($surviving[spl_object_id($loss[0])])) {
+                $losses[] = $loss;
+            }
+        }
+        $losses = $this->narrowStageBLosses($group, $losses);
+        foreach ($losses as [$node, $field]) {
+            $this->w->lose($node, $field);
+        }
+        $this->reportBacktickLosses($group, $parsed);
+        if ($losses === [] && count($this->w->lossLog) === $lossStart) {
+            $this->reportUnread($group);
+        }
+    }
+
+    /**
+     * The pairs of a tree slot and the parsed slot at the same path, below `expected` and `actual` of the same type.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Node $tree
+     * @param \MarkupCarve\Carve\Writer\Check\Node $read
+     *
+     * @return list<array{list<\MarkupCarve\Carve\Writer\Check\Node>, list<\MarkupCarve\Carve\Writer\Check\Node>}>
+     */
+    private function slotPairs(Node $tree, Node $read): array
+    {
+        $readSlots = $read->slotLists();
+        $pairs = [];
+        foreach ($tree->slotLists() as $name => $children) {
+            $pairs[] = [$children, $readSlots[$name] ?? []];
+        }
+
+        return $pairs;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $actual
+     *
+     * @return list<array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\Node}>
+     */
+    private function zipNodes(array $expected, array $actual): array
+    {
+        $pairs = [];
+        for ($at = 0, $n = min(count($expected), count($actual)); $at < $n; $at++) {
+            $pairs[] = [$expected[$at], $actual[$at]];
+        }
+
+        return $pairs;
+    }
+
+    /**
+     * A joined backtick run can absorb several code, math and raw siblings in one parse.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $actual
+     */
+    private function reportBacktickLosses(array $expected, array $actual): void
+    {
+        $pending = $this->zipNodes($expected, $actual);
+        while (($pair = array_pop($pending)) !== null) {
+            [$tree, $read] = $pair;
+            if ($tree->type !== $read->type) {
+                continue;
+            }
+            foreach ($this->slotPairs($tree, $read) as [$children, $readChildren]) {
+                $this->reportBacktickSlot($children, $readChildren);
+                array_push($pending, ...$this->zipNodes($children, $readChildren));
+            }
+        }
+    }
+
+    /**
+     * A joined run may skip spans before a later span of the same kind survives.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $actual
+     */
+    private function reportBacktickSlot(array $expected, array $actual): void
+    {
+        $spans = array_values(array_filter($expected, $this->isBacktickSpan(...)));
+        if (count($spans) < 2) {
+            return;
+        }
+        $at = 0;
+        foreach (array_filter($actual, $this->isBacktickSpan(...)) as $read) {
+            $match = $at;
+            while (isset($spans[$match]) && $spans[$match]->type !== $read->type) {
+                $match++;
+            }
+            if ($match === count($spans)) {
+                continue;
+            }
+            for (; $at < $match; $at++) {
+                if (!$this->w->isLost($spans[$at])) {
+                    $this->w->lose($spans[$at], null);
+                }
+            }
+            $at++;
+        }
+    }
+
+    private function isBacktickSpan(Node $node): bool
+    {
+        return in_array($node->kind, [NodeType::Code, NodeType::Math, NodeType::RawInline, NodeType::LiteralInline], true)
+            && $node->value !== null;
+    }
+
+    /**
+     * A child loss is reported at that child rather than at its wrapper.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, string|null}> $losses
+     *
+     * @return list<array{\MarkupCarve\Carve\Writer\Check\Node, string|null}>
+     */
+    private function narrowStageBLosses(array $group, array $losses): array
+    {
+        $parents = [];
+        $pending = $group;
+        while (($node = array_pop($pending)) !== null) {
+            foreach ($node->children() as $child) {
+                $parents[spl_object_id($child)] = $node;
+                $pending[] = $child;
+            }
+        }
+        $wrappers = [];
+        $lostNodes = array_column($losses, 0);
+        foreach ($this->w->lossLog as [$lost]) {
+            $lostNodes[] = $lost;
+        }
+        foreach ($lostNodes as $node) {
+            for ($parent = $parents[spl_object_id($node)] ?? null; $parent !== null; $parent = $parents[spl_object_id($parent)] ?? null) {
+                $wrappers[spl_object_id($parent)] = true;
+            }
+        }
+
+        $kept = [];
+        foreach ($losses as $loss) {
+            if ($loss[1] !== null || !isset($wrappers[spl_object_id($loss[0])])) {
+                $kept[] = $loss;
+            }
+        }
+
+        return $kept;
+    }
+
+    /**
+     * An earlier break of a consecutive run keeps its line; only the later breaks vanish on readback.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     *
+     * @return array<int, true>
+     */
+    private function firstOfRepeatedBreaks(array $group): array
+    {
+        $found = [];
+        $pending = $group;
+        while (($node = array_pop($pending)) !== null) {
+            foreach ($node->slotLists() as $children) {
+                for ($at = 0, $n = count($children); $at + 1 < $n; $at++) {
+                    if ($children[$at]->isBreak() && $children[$at + 1]->isBreak() && ($at === 0 || !$children[$at - 1]->isBreak())) {
+                        $found[spl_object_id($children[$at])] = true;
+                    }
+                }
+                array_push($pending, ...$children);
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * A final parse that turns several inline siblings into one text node loses each structured sibling.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $actual
+     * @param array<int, true> $surviving
+     */
+    private function reportCollapsedInlines(array $expected, array $actual, array $surviving): void
+    {
+        $pending = $this->zipNodes($expected, $actual);
+        while (($pair = array_pop($pending)) !== null) {
+            [$tree, $read] = $pair;
+            if ($tree->type !== $read->type) {
+                continue;
+            }
+            foreach ($this->slotPairs($tree, $read) as [$children, $readChildren]) {
+                if (count($children) > 1 && count($readChildren) === 1 && $readChildren[0]->kind === NodeType::Text) {
+                    $this->reportCollapsedSlot($tree, $children, $surviving);
+
+                    continue;
+                }
+                array_push($pending, ...$this->zipNodes($children, $readChildren));
+            }
+        }
+    }
+
+    /**
+     * A single parsed text can hide nodes or incompatible fields of adjacent text.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Node $owner
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $children
+     * @param array<int, true> $surviving
+     */
+    private function reportCollapsedSlot(Node $owner, array $children, array $surviving): void
+    {
+        $allText = true;
+        $fields = false;
+        foreach ($children as $child) {
+            $allText = $allText && $child->kind === NodeType::Text;
+            $fields = $fields || $this->hasTextFields($child);
+        }
+        if ($allText && $fields) {
+            $this->loseCollapsedTexts($owner, $children);
+
+            return;
+        }
+        $collapsed = array_values(array_filter(
+            $children,
+            static fn (Node $child): bool => $child->kind !== NodeType::Text && !isset($surviving[spl_object_id($child)]),
+        ));
+        if (count($collapsed) <= 1 && ($collapsed[0]->kind ?? null) !== NodeType::Comment) {
+            return;
+        }
+        foreach ($collapsed as $child) {
+            $this->w->lose($child, null);
+        }
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\Node $owner
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $children
+     */
+    private function loseCollapsedTexts(Node $owner, array $children): void
+    {
+        $leading = $children[0];
+        $rest = array_slice($children, 1);
+        $restFields = array_filter($rest, $this->hasTextFields(...));
+        if (($leading->value ?? '') !== '' && trim($leading->value ?? '') === '' && $restFields !== []) {
+            $this->w->lose($leading, 'value');
+            foreach ($restFields as $child) {
+                $this->w->lose($child, '');
+            }
+
+            return;
+        }
+        $this->w->lose($owner, null);
+    }
+
+    /**
+     * Adjacent text with incompatible fields coalesces to one node on readback.
+     */
+    private function hasTextFields(Node $node): bool
+    {
+        if ($node->kind !== NodeType::Text) {
+            return false;
+        }
+        foreach (array_keys($node->fieldMap()) as $key) {
+            if (!in_array($key, ['type', 'value', 'pos', 'segments'], true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * C2-W-146 runs after the escape candidate and keeps a lint escape only when the tree still reads back.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     */
+    private function finishStageBLint(array $group, bool $first): void
+    {
+        $marks = implode("\n", $this->w->lines);
+        $table = count($group) === 1 && $group[0]->kind === NodeType::Table;
+        $pairMark = $table
+            ? preg_match('/[~_]|\*\*|(?:^|[^|])=/', $marks) === 1 || str_contains($marks, '\\|=')
+            : preg_match('/[~_=]|\*\*/', $marks) === 1;
+        $hasCaret = str_contains($marks, '^');
+        if (!$pairMark && !$hasCaret) {
+            return;
+        }
+        $caret = $hasCaret ? $this->missingCaretEscapes($group) : [];
+        for ($round = 0; $round < self::MAX_PAIR_ROUNDS; $round++) {
+            $asked = $pairMark ? $this->w->pairEscapes($group) : [];
+            if ($round === 0) {
+                array_push($asked, ...$caret);
+            }
+            if ($asked === []) {
+                return;
+            }
+            $saved = $this->save();
+            $this->w->roundState()->addEscapes($asked);
+            $this->resetLines();
+            $this->w->writeGroup($group);
+            if ($this->stageBReadsBack($group, $first)) {
+                continue;
+            }
+            $this->restore($saved);
+
+            return;
+        }
+    }
+
+    /**
+     * The caret line escapes the candidate has not already placed.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
+     */
+    private function missingCaretEscapes(array $group): array
+    {
+        $missing = [];
+        foreach (self::caretLineEscapes($group) as $text) {
+            if (!in_array(0, $this->w->escapesOf($text), true)) {
+                $missing[] = new Escape($text, 0);
+            }
+        }
+
+        return $missing;
+    }
+}

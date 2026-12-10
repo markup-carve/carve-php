@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Normalizer;
+use function count;
+use function in_array;
+use function is_string;
+use function ord;
+use function strlen;
 
 /**
  * Internal: the 0.1 `LinkPolicy` decision, with a host read as a WHATWG URL parser reads it, and the autolink scan.

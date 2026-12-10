@@ -20,6 +20,8 @@ use MarkupCarve\Carve\Extension\Output\Element;
 use MarkupCarve\Carve\Extension\Output\Fragment;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\Output\Text as TextOut;
+use function count;
+use function in_array;
 
 /**
  * `::: list-table` (`carve.listTable`): a list of rows, each a list of cells, as a table; `^` and `<`

@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\Span;
 use MarkupCarve\Carve\Ast\Node;
+use function in_array;
 
 /**
  * `Navigation::headingPermalinks()`: a link to its own id on each heading that has one.

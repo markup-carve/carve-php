@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Json;
 
+use function count;
+use function is_string;
+use function strlen;
+
 /**
  * C2-A-219: every number of a tree JSON text is a finite binary64 value whose shortest spelling denotes the number the
  * text gives. One scan of the text over the tokens that can lose value; the path is walked only for a refusal.

@@ -26,6 +26,7 @@ use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\Mention;
 use MarkupCarve\Carve\Ast\Generated\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Generated\RawInline;
+use MarkupCarve\Carve\Ast\Generated\Ruby;
 use MarkupCarve\Carve\Ast\Generated\SmallCaps;
 use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
@@ -501,9 +502,22 @@ final class TypedMarkdownInlines
             $node instanceof RawInline => $this->rawInline($node),
             $node instanceof InlineExtension
                 => $this->exporters->output($node, fn (): string => $this->inlines($this->nodes->extensionContent($node))),
-            // Ruby is not produced by the parse.
+            $node instanceof Ruby => $this->ruby($node),
             default => throw new UnsupportedNode(),
         };
+    }
+
+    /**
+     * Markdown::ruby(): a supplied tree's ruby as the HTML element, each base with its annotation.
+     */
+    private function ruby(Ruby $node): string
+    {
+        $out = '<ruby' . MarkdownSyntax::htmlAttributes($this->nodes->attrs($node->attrs)) . '>';
+        foreach ($node->pairs as $pair) {
+            $out .= $this->inlines($pair->base) . '<rp>(</rp><rt>' . $this->inlines($pair->annotation) . '</rt><rp>)</rp>';
+        }
+
+        return $out . '</ruby>';
     }
 
     /**

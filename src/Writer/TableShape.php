@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\CellParagraph;
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\TableBody;
+use MarkupCarve\Carve\Ast\Generated\TableCell;
+use MarkupCarve\Carve\Ast\Generated\TableRow;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\SourceFormat;
@@ -84,7 +90,7 @@ final class TableShape
     {
         $rows = [];
         foreach ($this->read->childList($group) as $row) {
-            if ($this->read->is($row, NodeType::TableRow)) {
+            if ($row instanceof TableRow) {
                 $rows[] = $row;
             }
         }
@@ -120,7 +126,7 @@ final class TableShape
     {
         $count = 0;
         foreach ($rows as $row) {
-            if (!$this->read->is($row, NodeType::TableRow)) {
+            if (!$row instanceof TableRow) {
                 continue;
             }
             if (!$this->headerRow($row, $marksAreHeaders)) {
@@ -143,7 +149,7 @@ final class TableShape
     {
         $header = false;
         foreach ($this->read->childList($row) as $cell) {
-            if (!$this->read->is($cell, NodeType::TableCell)) {
+            if (!$cell instanceof TableCell) {
                 continue;
             }
             if ($this->read->header($cell)) {
@@ -167,7 +173,7 @@ final class TableShape
     {
         $facts = [];
         foreach ($this->read->childList($node) as $body) {
-            if (!$this->read->is($body, NodeType::TableBody)) {
+            if (!$body instanceof TableBody) {
                 continue;
             }
             $rows = $this->rowsOf($body);
@@ -331,7 +337,7 @@ final class TableShape
         if ($blocks === []) {
             return '';
         }
-        if (count($blocks) !== 1 || !$this->read->is($blocks[0] ?? null, NodeType::CellParagraph)) {
+        if (count($blocks) !== 1 || !($blocks[0] ?? null) instanceof CellParagraph) {
             return null;
         }
         $inlines = $this->read->childList($blocks[0]);
@@ -339,7 +345,7 @@ final class TableShape
             return '';
         }
         $text = $inlines[0] ?? null;
-        if (count($inlines) !== 1 || !$this->read->is($text, NodeType::Text) || $this->read->has($text, 'attrs')) {
+        if (count($inlines) !== 1 || !$text instanceof ReadonlyText || $this->read->has($text, 'attrs')) {
             return null;
         }
 
@@ -470,11 +476,11 @@ final class TableShape
     {
         $width = 0;
         foreach ($this->read->childList($node) as $g => $group) {
-            if ($this->read->is($group, NodeType::Comment)) {
+            if ($group instanceof Comment) {
                 continue;
             }
             foreach ($this->read->childList($group) as $r => $row) {
-                if (!$this->read->is($row, NodeType::TableRow)) {
+                if (!$row instanceof TableRow) {
                     continue;
                 }
                 $cells = $spans->rows[$path . '/children/' . $g . '/children/' . $r]

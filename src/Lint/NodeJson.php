@@ -169,10 +169,7 @@ final readonly class NodeJson
      */
     private function nodeField(Node $node, string $field): mixed
     {
-        if (!property_exists($node, $field)) {
-            return null;
-        }
-        $value = $node->{$field};
+        $value = $node->{$field} ?? null;
         if ($value === [] && isset(TreeEncoder::OMIT_EMPTY[$field])) {
             return null;
         }

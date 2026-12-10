@@ -6,6 +6,10 @@ namespace MarkupCarve\Carve\Json;
 
 use JsonException;
 use stdClass;
+use function in_array;
+use function is_array;
+use function is_string;
+use function strlen;
 
 // The schema, pointer, slot and byte-boundary checks form one reader gate.
 /**

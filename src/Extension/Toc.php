@@ -13,6 +13,8 @@ use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\Output\Text;
 use MarkupCarve\Carve\Extension\View\TableOfContents;
 use MarkupCarve\Carve\Extension\View\TocPlacement;
+use function count;
+use function is_array;
 
 /**
  * Internal: `carve.toc` and `carve.tocPlacement` with their renderer, the same in both channels (C2-X-052).

@@ -10,33 +10,33 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * carve-php#6119, C2-W-088: a group's form does not depend on the other groups. The first paragraph is written as
- * authored, as it is alone and as carve-js `next2` writes the whole document.
+ * carve-php#6119, C2-W-088: a group's form does not depend on the other groups. The first paragraph is written as it
+ * is alone, and as current carve-js writes the whole document (normalize keeps every group as authored).
  */
 final class PlainGroupsAloneTest extends TestCase
 {
     /**
-     * @return array<string, array{string, bool}>
+     * @return array<string, array{string, bool, string}>
      */
     public static function provideGroups(): array
     {
         $source = "\\[^[\\`[[[^]\\[]][]\\[\n\n\\[^[\\`[`[[^]\\[]][]\\[\n\na[\\][]`a][\\`][[][\\``\\`\n";
 
         return [
-            'three groups' => [$source, false],
-            'three groups, normalize' => [$source, true],
-            'first group alone' => ["\\[^[\\`[[[^]\\[]][]\\[\n", false],
+            'three groups' => [$source, false, "\\[^[`[[[^]\\[]][][\n\n\\[^[\\`[`[[^]\\[]][][\n\na[\\][]`a][\\`][[][\\``\\`\n"],
+            'three groups, normalize' => [$source, true, $source],
+            'first group alone' => ["\\[^[\\`[[[^]\\[]][]\\[\n", false, "\\[^[`[[[^]\\[]][][\n"],
         ];
     }
 
     #[DataProvider('provideGroups')]
-    public function testEachGroupKeepsItsAloneForm(string $source, bool $normalize): void
+    public function testEachGroupKeepsItsAloneForm(string $source, bool $normalize, string $expected): void
     {
         $options = $normalize ? ['normalize' => true] : [];
 
         $result = Carve::formatWithDiagnostics($source, Opts::of($options));
 
         $this->assertSame([], $result->diagnostics);
-        $this->assertSame($source, $result->source);
+        $this->assertSame($expected, $result->source);
     }
 }

@@ -92,6 +92,8 @@ trait WriteAuthoredReferences
             $writeLayout = $verbatim === [] ? $layout : $this->withoutRawRefs($layout);
             $outerVerbatim = $this->verbatimLayout;
             $outerSettles = $this->lossSettles;
+            $outerAuthored = $this->authoredGroupForm;
+            $this->authoredGroupForm = null;
             $this->verbatimLayout = $verbatim === [] ? null : $layout;
             $this->lossSettles = fn (WriteResult $lossy): bool => $this->settledAfterRounds(
                 $lossy,
@@ -108,11 +110,17 @@ trait WriteAuthoredReferences
                         ),
                     ),
                 ));
+                $written = $this->settledAfterRounds($written, $verbatim, $tree, $layout, $options);
+                // The authored group comes last, after the authored leaves (carve-js `settleLosses`).
+                $authoredForm = $this->authoredGroupForm();
+                if ($authoredForm !== null && $written->diagnostics !== []) {
+                    $written = new WriteResult($authoredForm, []);
+                }
             } finally {
                 $this->verbatimLayout = $outerVerbatim;
                 $this->lossSettles = $outerSettles;
+                $this->authoredGroupForm = $outerAuthored;
             }
-            $written = $this->settledAfterRounds($written, $verbatim, $tree, $layout, $options);
 
             $written = $this->withAttributeValueLosses($written, $findings->losses, $findings->fallbackNodes);
             $written = $this->withUnreadLosses($written, $tree, $layout, $options);
@@ -249,6 +257,14 @@ trait WriteAuthoredReferences
         }
 
         return $written;
+    }
+
+    /**
+     * The write the passes left with every lossy group in its authored source, if one reads back that way.
+     */
+    private function authoredGroupForm(): ?string
+    {
+        return $this->authoredGroupForm;
     }
 
     private function onlyRefused(WriteResult $written): bool

@@ -18,6 +18,7 @@ final class Kinds
 {
     use KindsRules1;
     use KindsRules2;
+    use KindsRules3;
 
     /**
      * The first characters of the block line shapes of data/line-shapes.json; digits and letters start ordered markers.

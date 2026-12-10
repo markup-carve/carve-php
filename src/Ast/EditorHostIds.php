@@ -12,6 +12,10 @@ use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Json\PatchOp;
 use MarkupCarve\Carve\Json\PatchOperation;
 use MarkupCarve\Carve\Json\PatchValue;
+use function count;
+use function in_array;
+use function is_array;
+use function strlen;
 
 /**
  * Carries host node ids (C2-A-227) from the previous tree to the nodes the session matched in the next one.

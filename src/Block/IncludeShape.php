@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Block;
 
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Generated\Tables;
+use function array_key_exists;
+use function strlen;
 
 /**
  * C2-B-156, C2-B-201 to C2-B-206: the include directive `{{ path#section @key:value }}`.

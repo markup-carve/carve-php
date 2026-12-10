@@ -18,7 +18,7 @@ final class LinkBacktickRuns6713Test extends TestCase
     {
         return [
             'two ticks before and inside the link' => ['``a[\\`\\`a]()a`', "\\`\\`a[``a]()a`\n"],
-            'heading link with a bare tick behind' => ['# [\\`a]()a`', "= [\\`a]()a`\n"],
+            'heading link with a bare tick behind' => ['# [\\`a]()a`', "= [\\`a]()a\\`\n"],
             'three ticks before and two inside' => ['```a[\\`\\`a]()a``', "`\\``a[\\``a]()a``\n"],
         ];
     }

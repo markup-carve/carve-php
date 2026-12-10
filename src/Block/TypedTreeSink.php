@@ -28,6 +28,10 @@ use MarkupCarve\Carve\Resolve\TypedResolver;
 use MarkupCarve\Carve\Utf8;
 use MarkupCarve\Carve\Writer\ReadbackScope;
 use SplObjectStorage;
+use function array_slice;
+use function count;
+use function in_array;
+use function strlen;
 
 /**
  * Direct readonly construction from block callbacks. Unsupported frame kinds are deliberately
@@ -117,6 +121,7 @@ final class TypedTreeSink implements Sink
      * @param array<string, string> $symbols The `symbols` that number caption labels (C2-H-150, C2-B-208).
      * @param \MarkupCarve\Carve\Block\ClaimScope|null $claimScope Without `$positions`: positions for the nodes a claim
      *   transform may be handed.
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes The quote glyphs heading ids resolve with.
      */
     public function __construct(
         private string $source,
@@ -130,6 +135,7 @@ final class TypedTreeSink implements Sink
         private ?ReadbackScope $scope = null,
         private array $symbols = [],
         private ?ClaimScope $claimScope = null,
+        private ?array $quotes = null,
     ) {
         $this->findings = new TypedFindings($source, $included?->origin);
         $this->definitionFrames = new SplObjectStorage();
@@ -346,7 +352,7 @@ final class TypedTreeSink implements Sink
         if ($this->hasInclude) {
             $this->expander?->expand($builder, $this);
         }
-        (new TypedResolver($this->leaves, $this->definitions, $this->headingIds, strlen($this->source), $this->symbols))
+        (new TypedResolver($this->leaves, $this->definitions, $this->headingIds, strlen($this->source), $this->symbols, $this->quotes))
             ->resolve($builder);
         $children = $builder->closeChildren($this->leaves);
         $root = new Document(

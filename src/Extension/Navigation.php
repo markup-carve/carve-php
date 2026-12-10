@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Extension\View\HeadingNumbers;
 use MarkupCarve\Carve\Extension\View\HeadingPermalinks;
 use MarkupCarve\Carve\Extension\View\HeadingReference;
 use MarkupCarve\Carve\Extension\View\LinkPolicyTransform;
+use function in_array;
 
 /**
  * The navigation extensions: each factory returns a `Bundle` of one definition with a document transform (C2-X-053)

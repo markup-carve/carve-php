@@ -52,7 +52,7 @@ final class DjotUnresolvedReferences7232Test extends TestCase
 
         yield 'NUL heading, NUL label' => ["# a\0\n\n[a\0][]", "= a\u{FFFD}\n\n[a\u{FFFD}](#a\u{FFFD})\n", []];
         yield 'NUL definition' => ["[a\u{FFFD}][]\n\n[a\0]: /u", "[a\u{FFFD}][]\n", [self::LINK_LOSS]];
-        yield 'heading key from emphasis' => ["# x\n\n[y][*x*]", "= x\n\n\\[y]\\[\\*x*]\n", [self::LINK_LOSS]];
+        yield 'heading key from emphasis' => ["# x\n\n[y][*x*]", "= x\n\n\\[y][\\*x*]\n", [self::LINK_LOSS]];
     }
 
     /**

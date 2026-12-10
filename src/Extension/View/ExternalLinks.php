@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Extension\ViewTransform;
+use function is_string;
 
 /**
  * `Navigation::externalLinks()`: `target` and `rel` on each link and autolink to an `http` or `https` URL.

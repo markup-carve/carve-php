@@ -11,6 +11,9 @@ use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Extension\Output\Attribute;
 use MarkupCarve\Carve\Extension\Output\Element;
 use RuntimeException;
+use function in_array;
+use function is_string;
+use function strlen;
 
 /**
  * C2-X-059 and C2-X-060: claim an image fence and sanitize its SVG when rendering.
