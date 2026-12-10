@@ -45,7 +45,7 @@ trait PassesStageBRescue
         StageBChoices $choices,
     ): void {
         $w = $this->w;
-        $capRuns = $this->depthCapRuns(self::groupNodes($group));
+        $capRuns = $this->depthCapRuns(self::groupNodes($group), $group);
         $verified->kinds()->dropTextBraceRepairs($group);
         $verifiedKinds = $verified->kinds()->constructKinds($group);
         $bulk = $this->save();
@@ -246,7 +246,7 @@ trait PassesStageBRescue
         $saved = $this->save();
         $this->restore($bulk);
         $changed = false;
-        foreach ($capRuns as $id => [, $offsets]) {
+        foreach ($capRuns as $id => [$node, $offsets]) {
             $old = $this->w->escapes[$id] ?? [];
             $merged = array_values(array_unique([...$old, ...$offsets]));
             sort($merged);
@@ -254,6 +254,7 @@ trait PassesStageBRescue
                 continue;
             }
             $this->w->escapes[$id] = $merged;
+            $this->w->escaped[$id] = $node;
             $changed = true;
         }
         if (!$changed) {
@@ -269,10 +270,11 @@ trait PassesStageBRescue
      * The brackets after the first C2-I-118 cap of each unbroken run, by text node.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      *
      * @return array<int, array{\MarkupCarve\Carve\Writer\Check\Node, list<int>}>
      */
-    private function depthCapRuns(array $nodes): array
+    private function depthCapRuns(array $nodes, array $group): array
     {
         $runs = [];
         foreach ($nodes as $node) {
@@ -292,6 +294,9 @@ trait PassesStageBRescue
             if ($offsets !== []) {
                 $runs[spl_object_id($node)] = [$node, $offsets];
             }
+        }
+        foreach ((new DepthCapStack($this->w))->escapes($group) as $id => [$node, $offsets]) {
+            $runs[$id] = [$node, [...$runs[$id][1] ?? [], ...$offsets]];
         }
 
         return $runs;
@@ -464,6 +469,11 @@ trait PassesStageBRescue
                 $escapes[] = $escape;
             }
         }
+        foreach ($this->laterClosers($failed) as $escape) {
+            if (!in_array($escape->at, $this->w->escapesOf($escape->node), true)) {
+                $escapes[] = $escape;
+            }
+        }
         $forms = [];
         foreach ($failed->forms as $node) {
             if (!isset($this->w->forms[spl_object_id($node)])) {
@@ -476,6 +486,42 @@ trait PassesStageBRescue
         }
 
         return $escapes !== [] || $forms !== [];
+    }
+
+    /**
+     * C2-W-088 (carve#8014): behind an escaped braced closer `m}`, each later `m}` of its text node ends the same node
+     * early once the one before it is escaped, so the round escapes them all, up to the first unescaped `{m` of that text.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Check $failed
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
+     */
+    private function laterClosers(Check $failed): array
+    {
+        $later = [];
+        $compare = $failed->compare();
+        foreach ($failed->closers as $closer) {
+            $value = $closer->node->value ?? '';
+            $mark = $value[$closer->at] ?? '';
+            if (($value[$closer->at + 1] ?? '') !== '}' || $mark === ']' || !in_array($mark, Compare::CLOSING_MARKS, true)) {
+                continue;
+            }
+            $stop = strlen($value);
+            for ($k = strpos($value, '{' . $mark, $closer->at + 2); $k !== false; $k = strpos($value, '{' . $mark, $k + 1)) {
+                if (!$compare->isEscaped($closer->node, $k)) {
+                    $stop = $k;
+
+                    break;
+                }
+            }
+            for ($k = strpos($value, $mark . '}', $closer->at + 2); $k !== false && $k < $stop; $k = strpos($value, $mark . '}', $k + 2)) {
+                if (!$compare->isEscaped($closer->node, $k)) {
+                    $later[] = new Escape($closer->node, $k);
+                }
+            }
+        }
+
+        return $later;
     }
 
     /**
