@@ -29,6 +29,7 @@ use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Highlight;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Insert;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
@@ -285,7 +286,7 @@ trait TypedMarkdownBlocks
             $node instanceof Emphasis, $node instanceof Strong, $node instanceof Strike, $node instanceof Delete,
             $node instanceof Underline, $node instanceof Subscript, $node instanceof Superscript, $node instanceof Highlight,
             $node instanceof Insert, $node instanceof SmallCaps => $node->withChildren($children),
-            $node instanceof Span, $node instanceof Link => $node->withChildren($children),
+            $node instanceof Span, $node instanceof Link, $node instanceof InlineExtension => $node->withChildren($children),
             default => throw new UnsupportedNode(),
         };
         $this->run->losses->copied($copy, $node);

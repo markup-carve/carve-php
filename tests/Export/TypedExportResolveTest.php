@@ -247,80 +247,66 @@ final class TypedExportResolveTest extends TestCase
     public static function suppliedKindsInContext(): array
     {
         $text = static fn (string $value): array => ['type' => 'text', 'value' => $value];
+        $paragraph = static fn (array $children): array => ['type' => 'paragraph', 'children' => $children];
         $ruby = static fn (array $base): array => [
             'type' => 'ruby',
             'pairs' => [['type' => 'ruby_pair', 'base' => $base, 'annotation' => [$text('kan')]]],
         ];
+        $cell = static fn (string $value, bool $header, array $fields = []): array => [
+            'type' => 'table_cell',
+            'header' => $header,
+            'children' => [['type' => 'cell_paragraph', 'children' => [$text($value)]]],
+        ] + $fields;
+        $row = static fn (array $cells): array => ['type' => 'table_row', 'children' => $cells];
+        $note = ['type' => 'footnote', 'namespace' => 'footnote', 'key' => 'n', 'children' => [$paragraph([$text('Note')])]];
+        $noteRef = ['type' => 'footnote_ref', 'namespace' => 'footnote', 'key' => 'n'];
+        $reference = ['type' => 'link', 'key' => 'Hello', 'namespace' => 'link', 'refForm' => 'collapsed', 'children' => [$text('Hello')]];
+        $use = ['type' => 'snippet_use', 'name' => 's', 'mode' => 'inline'];
+        $heading = ['type' => 'heading', 'level' => 1, 'children' => [$text('Hello')]];
+        $extension = [
+            'type' => 'inline_extension',
+            'name' => 'x.y',
+            'version' => '1',
+            'children' => [['type' => 'strong', 'children' => [$text('Bold')]]],
+            'fallback' => [$text('Bold')],
+        ];
+        $head = $row([$cell('ab', true, ['colspan' => 2]), $cell('c', true, ['align' => 'right'])]);
+        $table = [
+            'type' => 'table',
+            'columns' => [['type' => 'table_column'], ['type' => 'table_column'], ['type' => 'table_column']],
+            'children' => [
+                ['type' => 'table_head', 'children' => [$head]],
+                ['type' => 'table_body', 'children' => [$row([$cell('1', false), $cell('2', false), $cell('3', false)])]],
+            ],
+        ];
 
         return [
             'a note referenced in a section' => [
-                [
-                    [
-
-                        'type' => 'section',
-                        'level' => 1,
-                        'children' => [
-                            [
-
-                                'type' => 'paragraph',
-                                'children' => [
-                                    $text('Hi'),
-                                    ['type' => 'footnote_ref', 'namespace' => 'footnote', 'key' => 'n'],
-                                ],
-                            ],
-                        ],
-                    ],
-                    [
-
-                        'type' => 'footnote',
-                        'namespace' => 'footnote',
-                        'key' => 'n',
-                        'children' => [
-                            ['type' => 'paragraph', 'children' => [$text('Note')]],
-                        ],
-                    ],
-                ],
+                [['type' => 'section', 'level' => 1, 'children' => [$paragraph([$text('Hi'), $noteRef])]], $note],
                 "Hi[^n]\n\n[^n]: Note\n",
             ],
             'a heading in a section' => [
-                [
-                    [
-
-                        'type' => 'section',
-                        'level' => 1,
-                        'children' => [
-                            ['type' => 'heading', 'level' => 1, 'children' => [$text('Hello')]],
-                            [
-
-                                'type' => 'paragraph',
-                                'children' => [
-                                    [
-                                        'type' => 'link',
-                                        'key' => 'Hello',
-                                        'namespace' => 'link',
-                                        'refForm' => 'collapsed',
-                                        'children' => [$text('Hello')],
-                                    ],
-                                ],
-                            ],
-                        ],
-                    ],
-                ],
+                [['type' => 'section', 'level' => 1, 'children' => [$heading, $paragraph([$reference])]]],
                 "# Hello\n\n[Hello](#hello)\n",
             ],
             'ruby in a heading' => [
                 [
                     ['type' => 'heading', 'level' => 1, 'children' => [$ruby([$text('Han')])]],
-                    ['type' => 'paragraph', 'children' => [['type' => 'link', 'href' => '#han', 'children' => [$text('x')]]]],
+                    $paragraph([['type' => 'link', 'href' => '#han', 'children' => [$text('x')]]]),
                 ],
                 "# <ruby>Han<rp>(</rp><rt>kan</rt><rp>)</rp></ruby>\n\n[x](#han)\n",
             ],
             'a snippet use in a ruby base' => [
-                [
-                    ['type' => 'snippet_definition', 'name' => 's', 'children' => [$text('Snip')]],
-                    ['type' => 'paragraph', 'children' => [$ruby([['type' => 'snippet_use', 'name' => 's', 'mode' => 'inline']])]],
-                ],
+                [['type' => 'snippet_definition', 'name' => 's', 'children' => [$text('Snip')]], $paragraph([$ruby([$use])])],
                 "<ruby>Snip<rp>(</rp><rt>kan</rt><rp>)</rp></ruby>\n",
+            ],
+            'a head cell after a spanning one' => [
+                [$table],
+                "| ab | c |  |\n| --- | --- | ---: |\n| 1 | 2 | 3 |\n",
+            ],
+            'an extension in a container title' => [
+                [['type' => 'admonition', 'kind' => 'note', 'title' => [$extension], 'children' => [$paragraph([$text('body')])]]],
+                "**Bold**\n\nbody\n",
             ],
         ];
     }
@@ -332,7 +318,12 @@ final class TypedExportResolveTest extends TestCase
     #[DataProvider('suppliedKindsInContext')]
     public function testASuppliedKindIsReadAsTheEngineReadsIt(array $children, string $markdown): void
     {
-        $doc = Carve::decodeTree((string)json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => $children]));
+        $doc = Carve::decodeTree((string)json_encode([
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => $children,
+            'extensions' => [['name' => 'x.y', 'version' => '1', 'required' => false, 'slots' => []]],
+        ]));
 
         self::assertSame($markdown, (new MarkdownExporter())->write($doc));
     }
