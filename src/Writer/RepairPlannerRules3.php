@@ -50,7 +50,7 @@ trait RepairPlannerRules3
         if ($run === null || $run[0] !== $here[0] || $run[2] !== $here[2] || $run[1] >= $here[1]) {
             return $here;
         }
-        $siblings = self::nodeAt($this->tree, $here[0]);
+        $siblings = $this->listAt($here[0]);
         $value = self::leafValue($this->nodeRead, $this->tree, $added[0]);
         if (!is_array($siblings) || $value === null || !isset($value[$here[2]])) {
             return $here;
@@ -60,7 +60,7 @@ trait RepairPlannerRules3
         foreach ($siblings as $at => $sibling) {
             $path = $here[0] . '/' . $at;
             if (
-                is_int($at) && $at > $here[1] && ($sibling instanceof Node || is_array($sibling))
+                is_int($at) && $at > $here[1] && $sibling instanceof Node
                 && $this->nodeRead->is($sibling, NodeType::Text)
                 && ($this->nodeRead->string($sibling, 'value')[$here[2]] ?? '') === $char
                 && !isset($this->escapes[$path][$here[2]])
@@ -273,7 +273,7 @@ trait RepairPlannerRules3
      */
     private function reportsBehindUnformedLink(array $candidate, array $comparison): bool
     {
-        [$starts] = $this->bracketedSpans($this->writer->compare->tree($comparison['read']));
+        [$starts] = $this->bracketedSpans($comparison['read']);
         $link = null;
         $at = PHP_INT_MAX;
         foreach ($candidate['nodes'] as [$packed, $type, $start, $end]) {
@@ -335,7 +335,7 @@ trait RepairPlannerRules3
         foreach ($comparison['openers'] as $path => $_) {
             $first = min($first, $this->textOrder[$path] ?? PHP_INT_MAX);
         }
-        [$starts, $ends] = $this->bracketedSpans($this->writer->compare->tree($comparison['read']));
+        [$starts, $ends] = $this->bracketedSpans($comparison['read']);
         foreach ($candidate['nodes'] as [$packed, $type, $start, $end]) {
             if ($type !== 'link') {
                 continue;
@@ -361,13 +361,29 @@ trait RepairPlannerRules3
     }
 
     /**
-     * The bracketed nodes of a read-back by start offset, keyed `type end`, and the end offsets of its links.
+     * The list of nodes at `$path` in the tree, null where none stands there.
      *
-     * @param array<string, mixed> $read
+     * @return array<mixed>|null
+     */
+    private function listAt(string $path): ?array
+    {
+        $value = $this->tree;
+        foreach (explode('/', trim($path, '/')) as $part) {
+            $value = $this->nodeRead->step($value, $part);
+            if ($value === null) {
+                return null;
+            }
+        }
+
+        return is_array($value) ? $value : null;
+    }
+
+    /**
+     * The bracketed nodes of a read-back by start offset, keyed `type end`, and the end offsets of its links.
      *
      * @return array{array<int, array<string, true>>, array<int, true>}
      */
-    private function bracketedSpans(array $read): array
+    private function bracketedSpans(Node $read): array
     {
         $starts = [];
         $ends = [];

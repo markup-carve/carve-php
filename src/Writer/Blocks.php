@@ -78,21 +78,21 @@ final class Blocks
     private Inline $inline;
 
     /**
-     * @var array<mixed>|null The block written above the current top-level block.
+     * @var \MarkupCarve\Carve\Ast\Node|null The block written above the current top-level block.
      */
-    private Node|array|null $above = null;
+    private ?Node $above = null;
 
     /**
-     * @var \MarkupCarve\Carve\Ast\Node|array<mixed>|null The block above the current sibling that its lines would still
+     * @var \MarkupCarve\Carve\Ast\Node|null The block above the current sibling that its lines would still
      * belong to, past comment-only
      *   lines (C2-B-137).
      */
-    private Node|array|null $reaching = null;
+    private ?Node $reaching = null;
 
     /**
-     * @var array<mixed>|null The sibling written directly above the current top-level block.
+     * @var \MarkupCarve\Carve\Ast\Node|null The sibling written directly above the current top-level block.
      */
-    private Node|array|null $belowSibling = null;
+    private ?Node $belowSibling = null;
 
     /**
      * C2-W-155: the top-level blocks written one space in, by path; true where the attribute line stays at column 0.

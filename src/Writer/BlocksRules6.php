@@ -16,7 +16,7 @@ trait BlocksRules6
      * C2-I-002: the spaces and tabs behind a heading or term marker are no part of the content, so text that starts
      * with them loses them, unless it holds nothing else and ends the line (C2-W-151).
      *
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\State $w
      *
@@ -26,12 +26,12 @@ trait BlocksRules6
     {
         $read = $this->w->read;
         $first = $children[0] ?? null;
-        $value = ($first instanceof Node || is_array($first)) && $read->is($first, NodeType::Text) ? $read->value($first) : '';
+        $value = ($first instanceof Node) && $read->is($first, NodeType::Text) ? $read->value($first) : '';
         if (strspn($value, " \t") === 0) {
             return;
         }
         $after = $children[1] ?? null;
-        $endsLine = $after === null || (($after instanceof Node || is_array($after)) && $read->is($after, NodeType::SoftBreak));
+        $endsLine = $after === null || ($read->is($after, NodeType::SoftBreak));
         if (trim($value, " \t") !== '' || !$endsLine) {
             $w->lose($path . '/children/0', 'text', 'value');
         }
@@ -39,19 +39,19 @@ trait BlocksRules6
 
     private function blankText(mixed $node): bool
     {
-        return ($node instanceof Node || is_array($node)) && $this->w->read->is($node, NodeType::Text)
+        return $node instanceof Node && $this->w->read->is($node, NodeType::Text)
             && array_diff($this->w->read->fieldNames($node), ['type', 'value', 'pos']) === []
             && $this->w->read->string($node, 'value') !== null && trim($this->w->read->value($node), " \t") === '';
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function table(Node|array $node, string $path, string $prefix): void
+    private function table(Node $node, string $path, string $prefix): void
     {
         $this->checkAttrs($node, $path);
         if ($this->w->prewritten === $path) {
@@ -66,14 +66,14 @@ trait BlocksRules6
     /**
      * C2-X-023: an extension node is written in its source form; without it, its fallback is written and reported.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      * @param bool $withCaption
      *
      * @return bool Whether the extension source was written.
      */
-    private function blockExtension(Node|array $node, string $path, string $prefix, bool $withCaption = true): bool
+    private function blockExtension(Node $node, string $path, string $prefix, bool $withCaption = true): bool
     {
         $read = $this->w->read;
         $name = $read->sourceName($node) ?? '';
@@ -153,14 +153,14 @@ trait BlocksRules6
     /**
      * C2-B-238: the source form of a claimed leaf extension, one line with its glued attribute blocks.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      * @param string $line
      *
      * @return void
      */
-    private function leafSource(Node|array $node, string $path, string $prefix, string $line): void
+    private function leafSource(Node $node, string $path, string $prefix, string $line): void
     {
         if (str_contains($line, "\n") || !ExtensionSource::readsBack($node, $line . "\n", $this->w->extensions, $this->w, $path)) {
             $this->childrenOnly($node, $path, $prefix);
@@ -189,13 +189,13 @@ trait BlocksRules6
     /**
      * C2-A-175: a node with no spelling of its own is its children, or its fallback.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function childrenOnly(Node|array $node, string $path, string $prefix): void
+    private function childrenOnly(Node $node, string $path, string $prefix): void
     {
         $this->w->lose($path, Kinds::name($node), null);
         $fallback = $this->w->read->nodes($node, 'fallback');

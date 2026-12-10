@@ -13,7 +13,7 @@ use MarkupCarve\Carve\Writer\ReadonlyInput;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The node edits of `NodeRead` give the same node in both forms (#6658, stage W2f).
+ * The node edits of `NodeRead` copy a readonly node with the changed fields (#6658).
  */
 final class NodeReadEditTest extends TestCase
 {
@@ -21,28 +21,22 @@ final class NodeReadEditTest extends TestCase
     {
         $read = new NodeRead();
         $node = new Paragraph([new Text('a')], attrs: new Attributes(id: 'p'));
-        $array = (new ReadonlyInput(kinds: true))->subtree($node);
 
         $fromNode = $read->withChildren($node, [new Text('b')]);
-        $fromArray = $read->withChildren($array, [(new ReadonlyInput(kinds: true))->subtree($read->text('b'))]);
 
         $this->assertInstanceOf(Paragraph::class, $fromNode);
         $this->assertSame('p', $read->attrId($fromNode));
-        $this->assertSame($fromArray, (new ReadonlyInput(kinds: true))->subtree($fromNode));
-        $this->assertSame(array_keys($array), array_keys($fromArray));
+        $this->assertEquals(new Paragraph([new Text('b')], attrs: new Attributes(id: 'p')), $fromNode);
     }
 
-    public function testWithValueAndWithoutInBothForms(): void
+    public function testWithValueAndWithout(): void
     {
         $read = new NodeRead();
         $node = new Text('a', attrs: new Attributes(id: 't'), lang: 'de');
-        $array = (new ReadonlyInput(kinds: true))->subtree($node);
 
         $fromNode = $read->without($read->withValue($node, 'b'), 'attrs', 'lang');
-        $fromArray = $read->without($read->withValue($array, 'b'), 'attrs', 'lang');
 
-        $this->assertSame(['type' => NodeType::Text, 'value' => 'b'], $fromArray);
-        $this->assertSame($fromArray, (new ReadonlyInput(kinds: true))->subtree($fromNode));
+        $this->assertSame(['type' => NodeType::Text, 'value' => 'b'], (new ReadonlyInput(kinds: true))->subtree($fromNode));
     }
 
     public function testMadeNodesBecomeReadonlyInAReadonlyNode(): void
@@ -64,7 +58,7 @@ final class NodeReadEditTest extends TestCase
         $read = new NodeRead();
 
         $this->assertTrue($read->is($read->paragraph([], true), NodeType::CellParagraph));
-        $this->assertEquals([$read->softBreak()], $read->childList($read->document([$read->softBreak()])));
+        $this->assertEquals([new Paragraph([])], $read->childList($read->document([$read->paragraph([])])));
         $this->assertSame('colspan', $read->span($read->spanMark('colspan')));
     }
 }

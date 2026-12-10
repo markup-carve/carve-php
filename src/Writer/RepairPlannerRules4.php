@@ -54,7 +54,7 @@ trait RepairPlannerRules4
         $trials = $this->trialEscapes;
         $applied = $this->applyRoundOnce($candidate, $comparison);
         (RoundTrace::$hook)(
-            $this->tree instanceof Node ? (new ReadonlyInput(kinds: true, positions: false))->subtree($this->tree) : $this->tree,
+            (new ReadonlyInput(kinds: true, positions: false))->subtree($this->tree),
             $source,
             $comparison['openers'],
             RoundTrace::added($trials, $this->trialEscapes),
@@ -90,11 +90,11 @@ trait RepairPlannerRules4
         $differs = [];
         $keys = [];
         $stops = [];
-        $read = $this->writer->compare->tree($comparison['read']);
+        $read = $this->writer->compare->withForms($comparison['read']);
         $asked = CompareRound::inspect($this->tree, $read, $this->escapes, $candidate, $this->probed, $firsts, $differs, $keys, $stops);
         $missing = $this->missingSiblings($candidate, $read, $this->layout !== null);
         // carve-js compares in source order, so a node missing behind the comparison's stop takes no trial this round.
-        $reached = array_values(array_filter($missing, static fn (Node|array $node): bool => !self::behindStop($node[0], $stops)));
+        $reached = array_values(array_filter($missing, static fn (array $node): bool => !self::behindStop($node[0], $stops)));
         $trials = $this->keyTrials($this->nextTrials($candidate, $read, $reached), $keys);
         // Only a stop at a node that did not form bounds the openers this comparison reached.
         $comparison['openers'] = $this->reachedOpeners($comparison['openers'], $missing, $stops);
@@ -110,7 +110,7 @@ trait RepairPlannerRules4
         $attributeLines = $comparison['openers'] === [] && $missing === [] && $asked === []
             && $this->escapeAttributeLinesAbove($this->tree, '');
         if ($comparison['openers'] === [] && $missing === [] && $asked === [] && !$attributeLines) {
-            $this->textDifferences($this->tree, $this->writer->compare->tree($comparison['read']), '', $differences);
+            $this->textDifferences($this->tree, $comparison['read'], '', $differences);
         }
         // The trials below read the whole document again; only a trial read of the round's own source keeps the
         // read-back.
@@ -176,10 +176,10 @@ trait RepairPlannerRules4
      * The bare parse can attach a first line that is a whole attribute block and report nothing, which the local write
      * escapes as a line opener (C2-W-092). A round that finds no other repair places that escape here.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      */
-    private function escapeAttributeLinesAbove(Node|array $node, string $path): bool
+    private function escapeAttributeLinesAbove(Node $node, string $path): bool
     {
         $children = self::childrenOf($this->nodeRead, $node);
         $first = $children[0] ?? null;
@@ -206,7 +206,7 @@ trait RepairPlannerRules4
     /**
      * C2-W-088: the line kind `{` escapes the brace that starts each line of the leaf.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $path
      */
     private function escapeLineBraces(array $children, string $path): bool
@@ -245,7 +245,8 @@ trait RepairPlannerRules4
             }
             $parent = substr($path, 0, $cut + 10);
             if (!isset($lists[$parent])) {
-                $children = self::childrenOf($this->nodeRead, self::nodeAt($this->tree, substr($path, 0, $cut)) ?? []);
+                $parentNode = self::nodeAt($this->tree, substr($path, 0, $cut));
+                $children = $parentNode === null ? [] : self::childrenOf($this->nodeRead, $parentNode);
                 $lists[$parent] = [$children, self::lastCaretPair($this->nodeRead, $children)];
             }
             [$siblings, $last] = $lists[$parent];
@@ -280,7 +281,7 @@ trait RepairPlannerRules4
     /**
      * Whether the reported `[` at `$at` follows a bare caret of the text, which may end the text node before.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $siblings
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $siblings
      * @param string $parent
      * @param int $i
      * @param string $value
@@ -304,7 +305,7 @@ trait RepairPlannerRules4
     /**
      * Each later text `^[` of the siblings that stands before a caret pair takes its early closer.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $siblings
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $siblings
      * @param string $parent
      * @param int $i
      * @param int $from
@@ -333,7 +334,7 @@ trait RepairPlannerRules4
      * C2-W-125, case five, in the round of case eight: the note that closed early hides the links and spans behind it
      * from the comparison, so a lone `]` of their content that would end one early takes its backslash in this round.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $siblings
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $siblings
      * @param string $parent
      * @param int $i
      */
@@ -369,7 +370,7 @@ trait RepairPlannerRules4
      * The bare `]` from sibling `$i` at `$from` on that no bare `[` there pairs with, as a path and an offset. A node of
      * the tree between, as a strong, a code span or a link, holds no bracket of the note.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $siblings
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $siblings
      * @param string $parent
      * @param int $i
      * @param int $from
@@ -407,7 +408,7 @@ trait RepairPlannerRules4
      * `[^`; -1 for none. One inside an inline footnote opens nothing there (C2-I-089), so it does not count.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $siblings
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $siblings
      */
     private static function lastCaretPair(NodeRead $nodeRead, array $siblings): int
     {
@@ -425,9 +426,9 @@ trait RepairPlannerRules4
      * span of that `^[` keeps ordinary (C2-I-089). Escaping the bracket of that `^[` would let the caret pair open.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    public static function hasTextNoteBeforeCaretPair(NodeRead $nodeRead, Node|array $node): bool
+    public static function hasTextNoteBeforeCaretPair(NodeRead $nodeRead, Node $node): bool
     {
         if (self::textNoteBeforeCaretPair($nodeRead, $node)) {
             return true;
@@ -445,9 +446,9 @@ trait RepairPlannerRules4
      * `hasTextNoteBeforeCaretPair()` for the children of `$node` only.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private static function textNoteBeforeCaretPair(NodeRead $nodeRead, Node|array $node): bool
+    private static function textNoteBeforeCaretPair(NodeRead $nodeRead, Node $node): bool
     {
         $children = self::childrenOf($nodeRead, $node);
         $prior = '';
@@ -465,9 +466,9 @@ trait RepairPlannerRules4
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private static function holdsCaretPair(NodeRead $nodeRead, Node|array $node): bool
+    private static function holdsCaretPair(NodeRead $nodeRead, Node $node): bool
     {
         $type = $nodeRead->kind($node);
         $first = self::childrenOf($nodeRead, $node)[0] ?? null;
@@ -571,8 +572,8 @@ trait RepairPlannerRules4
             }
             $prior = self::nodeAt($this->tree, substr($path, 0, $cut) . '/children/' . ($index - 1));
             $text = self::nodeAt($this->tree, $path);
-            $closer = is_array($prior) ? $this->closer($prior) : '';
-            $value = is_array($text) ? $this->nodeRead->value($text) : '';
+            $closer = $prior === null ? '' : $this->closer($prior);
+            $value = $this->nodeRead->value($text);
             if (
                 $closer !== '' && $this->nodeRead->is($text, NodeType::Text)
                 && str_starts_with($value, $closer)

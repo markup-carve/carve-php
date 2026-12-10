@@ -27,14 +27,14 @@ final class SlotInline
     public ?array $children = null;
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string|null $path Its path in the supplied tree; null for a node the pass made.
      * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param string $value
      * @param bool $lineComment
      */
     private function __construct(
-        public readonly Node|array $node,
+        public readonly Node $node,
         public readonly ?string $path,
         public readonly ?NodeType $type,
         string $value,
@@ -45,10 +45,10 @@ final class SlotInline
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string|null $path
      */
-    public static function of(NodeRead $read, Node|array $node, ?string $path): self
+    public static function of(NodeRead $read, Node $node, ?string $path): self
     {
         $type = $read->kind($node);
 

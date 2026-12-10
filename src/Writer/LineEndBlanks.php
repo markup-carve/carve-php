@@ -40,38 +40,29 @@ final class LineEndBlanks
      * content of a line holder, and the text nodes that hold nothing else. A table the writer writes delimited keeps
      * its cells as they are (C2-W-066), as does one that trimming would turn delimited.
      *
-     * @phpstan-return ($tree is array ? array<string, DecodedValue> : \MarkupCarve\Carve\Ast\Node)
-     *
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param array<string, \MarkupCarve\Carve\Layout\SourceFormat> $formats The recorded `sourceFormat` of a table by path.
      * @param array<string, array<int>> $removed The indexes of the dropped texts, by the path of their list.
      *
-     * @return \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue>
+     * @return \MarkupCarve\Carve\Ast\Node
      */
-    public static function trimmed(Node|array $tree, array $formats = [], array &$removed = []): Node|array
+    public static function trimmed(Node $tree, array $formats = [], array &$removed = []): Node
     {
         $removed = [];
-        $trimmed = (new self())->node($tree, '', $formats, $removed);
-        if (!is_array($trimmed)) {
-            return $trimmed ?? $tree;
-        }
 
-        // The fields of a node are named, so this keeps every one of them.
-        return array_filter($trimmed, is_string(...), ARRAY_FILTER_USE_KEY);
+        return (new self())->node($tree, '', $formats, $removed) ?? $tree;
     }
 
     /**
      * `trimmed()` for a node below the root, whose dropped texts are added to `$removed`.
      *
-     * @phpstan-return ($node is array ? array<DecodedValue> : \MarkupCarve\Carve\Ast\Node)
-     *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param array<string, array<int>> $removed
      *
-     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>
+     * @return \MarkupCarve\Carve\Ast\Node
      */
-    public static function below(Node|array $node, string $path, array &$removed): Node|array
+    public static function below(Node $node, string $path, array &$removed): Node
     {
         return (new self())->node($node, $path, [], $removed) ?? $node;
     }
@@ -154,15 +145,15 @@ final class LineEndBlanks
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param array<string, \MarkupCarve\Carve\Layout\SourceFormat> $formats
      * @param array<string, array<int>> $removed
      *
-     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null Null when nothing changed, so an unchanged part is
+     * @return \MarkupCarve\Carve\Ast\Node|null Null when nothing changed, so an unchanged part is
      *   not copied.
      */
-    private function node(Node|array $node, string $path, array $formats, array &$removed): Node|array|null
+    private function node(Node $node, string $path, array $formats, array &$removed): ?Node
     {
         if ($node instanceof ReadonlyText) {
             return null;
@@ -173,12 +164,12 @@ final class LineEndBlanks
         }
         $holder = self::holdsLines($type);
         $any = false;
-        foreach (is_array($node) ? $node : $this->read->fieldValues($node) as $key => $value) {
-            if (!is_string($key) || $value === [] || (!is_array($value) && !$value instanceof Node)) {
+        foreach ($this->read->fieldValues($node) as $key => $value) {
+            if ($value === []) {
                 continue;
             }
             $slot = $path . '/' . $key;
-            if ($value instanceof Node || $this->read->kind($value) !== null) {
+            if ($value instanceof Node) {
                 $changed = $this->node($value, $slot, $formats, $removed);
                 if ($changed !== null) {
                     $node = $this->read->with($node, [$key => $changed]);
@@ -206,9 +197,9 @@ final class LineEndBlanks
     /**
      * `$value` where it is a list of nodes.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $value
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $value
      *
-     * @return array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>>|null
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>|null
      */
     private function nodeList(Node|array $value): ?array
     {
@@ -217,7 +208,7 @@ final class LineEndBlanks
         }
         $list = [];
         foreach ($value as $item) {
-            if (!$item instanceof Node && (!is_array($item) || $this->read->kind($item) === null)) {
+            if (!$item instanceof Node) {
                 return null;
             }
             $list[] = $item;
@@ -239,17 +230,17 @@ final class LineEndBlanks
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $table
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $groups
+     * @param \MarkupCarve\Carve\Ast\Node $table
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $groups
      * @param string $slot
      * @param string $path
      * @param array<string, \MarkupCarve\Carve\Layout\SourceFormat> $formats
      * @param array<string, array<int>> $removed
      *
-     * @return array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>>|null Null when nothing changed, so an
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>|null Null when nothing changed, so an
      *   unchanged part is not copied.
      */
-    private function cells(Node|array $table, array $groups, string $slot, string $path, array $formats, array &$removed): ?array
+    private function cells(Node $table, array $groups, string $slot, string $path, array $formats, array &$removed): ?array
     {
         $format = $formats[$path] ?? null;
         $spans = SpanMarks::of($this->read, $table, $path) !== null;
@@ -273,14 +264,14 @@ final class LineEndBlanks
     /**
      * The value a text keeps when it ends a line and its spaces and tabs go; null when it stays as it is.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $text
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $after
+     * @param \MarkupCarve\Carve\Ast\Node $text
+     * @param \MarkupCarve\Carve\Ast\Node|null $after
      * @param bool $atLineEnd
      */
-    private function kept(Node|array $text, Node|array|null $after, bool $atLineEnd): ?string
+    private function kept(Node $text, ?Node $after, bool $atLineEnd): ?string
     {
         $endsLine = $after === null ? $atLineEnd
-            : ($after instanceof Node ? $after instanceof SoftBreak : $this->read->is($after, NodeType::SoftBreak));
+            : $after instanceof SoftBreak;
         if (!$endsLine) {
             return null;
         }
@@ -293,13 +284,13 @@ final class LineEndBlanks
     /**
      * Right to left, so a text before a dropped text sees what follows it then.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $slot
      * @param bool $atLineEnd
      * @param array<string, \MarkupCarve\Carve\Layout\SourceFormat> $formats
      * @param array<string, array<int>> $removed
      *
-     * @return array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>>|null Null when nothing changed, so an
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>|null Null when nothing changed, so an
      *   unchanged part is not copied.
      */
     private function list(array $nodes, string $slot, bool $atLineEnd, array $formats, array &$removed): ?array
@@ -311,7 +302,7 @@ final class LineEndBlanks
             $child = $nodes[$i];
             $after = $next;
             $next = $child;
-            if ($child instanceof Node ? !$child instanceof ReadonlyText : !$this->read->is($child, NodeType::Text)) {
+            if (!$child instanceof ReadonlyText) {
                 $changed = $this->node($child, $slot . '/' . $i, $formats, $removed);
                 if ($changed !== null) {
                     $nodes[$i] = $changed;

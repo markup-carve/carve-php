@@ -38,14 +38,14 @@ trait BlocksRules4
     /**
      * C2-W-037, C2-W-038, C2-W-040: a code block, and a raw block as the fence with `=` and its format.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      * @param bool $withCaption
      *
      * @return void
      */
-    private function codeBlock(AstNode|array $node, string $path, string $prefix, bool $withCaption): void
+    private function codeBlock(AstNode $node, string $path, string $prefix, bool $withCaption): void
     {
         $this->attributeLine($node, $path, $prefix);
         $lines = $this->valueLines($node, $path);
@@ -66,12 +66,12 @@ trait BlocksRules4
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return string
      */
-    private function fenceInfo(AstNode|array $node, string $path): string
+    private function fenceInfo(AstNode $node, string $path): string
     {
         $read = $this->w->read;
         if ($read->is($node, NodeType::RawBlock)) {
@@ -141,14 +141,14 @@ trait BlocksRules4
     /**
      * C2-W-040: the quoted title and the label of an opener; a field the opener cannot hold is left out.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string|null $title
      * @param string $spelled
      *
      * @return string
      */
-    private function openerTail(AstNode|array $node, string $path, ?string $title, string $spelled): string
+    private function openerTail(AstNode $node, string $path, ?string $title, string $spelled): string
     {
         $out = '';
         $type = Kinds::name($node);
@@ -173,13 +173,13 @@ trait BlocksRules4
     /**
      * C2-W-059: a line comment, and a comment block with the shortest percent run its body allows.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function comment(AstNode|array $node, string $path, string $prefix): void
+    private function comment(AstNode $node, string $path, string $prefix): void
     {
         $read = $this->w->read;
         $value = $read->value($node);
@@ -230,13 +230,13 @@ trait BlocksRules4
     /**
      * C2-W-052: the bare opener for YAML, and the format name glued to it for every other format.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function frontmatter(AstNode|array $node, string $path, string $prefix): void
+    private function frontmatter(AstNode $node, string $path, string $prefix): void
     {
         $read = $this->w->read;
         $format = $read->string($node, 'format') ?? '';
@@ -261,17 +261,17 @@ trait BlocksRules4
     /**
      * C2-W-058: an include directive in the spelling the renderer shows too (C2-H-171).
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function includeBlock(AstNode|array $node, string $path, string $prefix): void
+    private function includeBlock(AstNode $node, string $path, string $prefix): void
     {
         $this->attributeLine($node, $path, $prefix);
         $read = $this->w->read;
-        $fields = $node instanceof AstNode ? (new ReadonlyInput(kinds: true))->fields($node) : $node;
+        $fields = (new ReadonlyInput(kinds: true))->fields($node);
         $includePath = $read->string($node, 'path') ?? '';
         if ($includePath === '' || str_contains($includePath, "\n")) {
             $this->w->lose($path, 'include', 'path');
@@ -284,13 +284,13 @@ trait BlocksRules4
     /**
      * C2-W-056: a link definition.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function linkDefinition(AstNode|array $node, string $path, string $prefix): void
+    private function linkDefinition(AstNode $node, string $path, string $prefix): void
     {
         $this->attributeLine($node, $path, $prefix);
         $read = $this->w->read;
@@ -328,27 +328,27 @@ trait BlocksRules4
      * C2-W-011, C2-W-117: a definition line that reads back as another tree is reported as the read-back of carve-js
      * reports it: at the first differing field, or at the node where the line is no such definition.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $line The definition line; a footnote's has a stand-in body.
      *
      * @return void
      */
-    private function readDefinitionBack(AstNode|array $node, string $path, string $line): void
+    private function readDefinitionBack(AstNode $node, string $path, string $line): void
     {
         $nodeRead = $this->w->read;
         $type = $nodeRead->kind($node);
         $kind = $type === null ? $nodeRead->string($node, 'type') ?? '' : $type->value;
-        $tree = $this->w->compare->tree($this->w->compare->read($line . "\n"));
-        $read = $nodeRead->children($tree) ?? [];
-        $block = count($read) === 1 && is_array($read[0] ?? null) ? $read[0] : null;
-        if ($block === null || $type === null || !$nodeRead->is($block, $type)) {
+        $read = $nodeRead->childList($this->w->compare->read($line . "\n"));
+        $readNode = count($read) === 1 ? $read[0] ?? null : null;
+        if ($readNode === null || $type === null || !$nodeRead->is($readNode, $type)) {
             $this->w->lose($path, $kind, null);
 
             return;
         }
+        $block = (new ReadonlyInput(kinds: true, readBack: true, nodeIds: false))->fields($readNode);
         $skip = ['type' => true, 'attrs' => true, 'pos' => true, 'children' => true];
-        $fields = $node instanceof AstNode ? (new ReadonlyInput(kinds: true))->fields($node) : $node;
+        $fields = (new ReadonlyInput(kinds: true))->fields($node);
         foreach ($fields as $name => $value) {
             if (!isset($skip[$name]) && ($block[$name] ?? null) !== $value) {
                 $this->w->lose($path, $kind, (string)$name);
@@ -368,12 +368,12 @@ trait BlocksRules4
     /**
      * C2-I-079: a key of only spaces, tabs and line feeds folds to nothing.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return bool Whether the key is lost.
      */
-    private function blankKey(AstNode|array $node, string $path): bool
+    private function blankKey(AstNode $node, string $path): bool
     {
         if (trim($this->w->read->string($node, 'key') ?? '', " \t\n") !== '') {
             return false;
@@ -386,13 +386,13 @@ trait BlocksRules4
     /**
      * C2-W-055: `*[key]:`, one space and the expansion.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function abbreviationDefinition(AstNode|array $node, string $path, string $prefix): void
+    private function abbreviationDefinition(AstNode $node, string $path, string $prefix): void
     {
         $this->attributeLine($node, $path, $prefix);
         $read = $this->w->read;
@@ -412,13 +412,13 @@ trait BlocksRules4
      * C2-W-159: `{$`, the name, the attributes as the parts of one block, `}: ` and the value on one line. A line break
      * of a supplied value is written as one space and reported.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function snippetDefinition(AstNode|array $node, string $path, string $prefix): void
+    private function snippetDefinition(AstNode $node, string $path, string $prefix): void
     {
         $read = $this->w->read;
         $block = BraceBlock::of($node);
@@ -436,10 +436,10 @@ trait BlocksRules4
     /**
      * The inline nodes with every line break, in any slot, as one space.
      *
-     * @param array<\MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
      * @param bool $broken Set when a break was replaced.
      *
-     * @return array<\MarkupCarve\Carve\Ast\Node|array<mixed>>
+     * @return array<\MarkupCarve\Carve\Ast\Node>
      */
     private function spacedBreaks(array $nodes, bool &$broken): array
     {
@@ -465,7 +465,7 @@ trait BlocksRules4
     /**
      * C2-W-024, C2-W-027: the blocks of a body behind its marker, the first on the marker line.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      * @param string $mark
@@ -474,7 +474,7 @@ trait BlocksRules4
      *
      * @return void
      */
-    private function body(AstNode|array $node, string $path, string $prefix, string $mark, int $width, bool $tight): void
+    private function body(AstNode $node, string $path, string $prefix, string $mark, int $width, bool $tight): void
     {
         // C2-B-229: a body opened on the marker line of another body has its content column behind its own marker.
         $behind = $this->leadIndent($prefix);
@@ -509,13 +509,13 @@ trait BlocksRules4
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function footnote(AstNode|array $node, string $path, string $prefix): void
+    private function footnote(AstNode $node, string $path, string $prefix): void
     {
         $this->attributeLine($node, $path, $prefix);
         $key = $this->w->read->string($node, 'key') ?? '';
@@ -529,24 +529,24 @@ trait BlocksRules4
     /**
      * The brace block above a list: its attributes, and the start value no marker carries (C2-W-044).
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string|null $start
      *
      * @return string
      */
-    private function listAttributes(AstNode|array $node, ?string $start): string
+    private function listAttributes(AstNode $node, ?string $start): string
     {
         return BraceBlock::of($node, $start === null ? [] : ['keys' => [['start', $start]]]);
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function listBlock(AstNode|array $node, string $path, string $prefix): void
+    private function listBlock(AstNode $node, string $path, string $prefix): void
     {
         $read = $this->w->read;
         $items = $read->childList($node);

@@ -142,7 +142,7 @@ trait TextContextRules3
      *
      * @param string $text
      * @param array<int, \MarkupCarve\Carve\Ast\NodeType|null> $types
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param \Closure(int): bool|null $braced Whether the mark at an offset behind a `{` is the mark of a braced opener.
      * @param string $behind The character written behind the text, read for flanking and runs only.
      *
@@ -166,7 +166,7 @@ trait TextContextRules3
             $ch = $text[$at];
             if ($ch === "\0") {
                 $before = Chars::before($text, $at);
-                $this->pairNode($types[$at] ?? null, $nodes[$at] ?? [], $open, $paired, $inner, $at, $bracket, $before);
+                $this->pairNode($types[$at] ?? null, $nodes[$at] ?? null, $open, $paired, $inner, $at, $bracket, $before);
 
                 continue;
             }
@@ -210,7 +210,7 @@ trait TextContextRules3
 
     /**
      * @param \MarkupCarve\Carve\Ast\NodeType|null $type
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|null $node
      * @param array<string, array<int>> $open
      * @param array<string, array<int, bool>> $paired
      * @param array<string, int> $inner The last offset of each mark between two word characters.
@@ -220,7 +220,7 @@ trait TextContextRules3
      */
     private function pairNode(
         ?NodeType $type,
-        Node|array $node,
+        ?Node $node,
         array &$open,
         array &$paired,
         array &$inner,
@@ -231,7 +231,7 @@ trait TextContextRules3
         // A bracketed node bounds the delimiter stack. Its marks cannot close
         // a pair opened in text outside its bracketed spelling.
         if (
-            $type === null || isset(self::WHOLE[$type->value])
+            $type === null || $node === null || isset(self::WHOLE[$type->value])
             || in_array($type, self::KINDS_LINK_IMAGE_AND_3, true)
         ) {
             return;
@@ -648,12 +648,12 @@ trait TextContextRules3
     /**
      * A span behind its own mark is braced: only a mark of its content that can open or close reaches a pair outside.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $mark
      *
      * @return bool
      */
-    private function braceHolds(Node|array $node, string $mark): bool
+    private function braceHolds(Node $node, string $mark): bool
     {
         $type = $this->read->kind($node);
         if (($type !== NodeType::Emphasis || $mark !== '/') && ($type !== NodeType::Strong || $mark !== '*')) {
@@ -667,10 +667,10 @@ trait TextContextRules3
      * C2-I-047: the opening mark of a span after a space, or before a word character, cannot close a pair. A span that
      * takes its braced form whatever its escapes (C2-W-069, C2-W-070) has a braced opener, which closes nothing either.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param int $before
      */
-    private function opensOnly(Node|array $node, int $before): bool
+    private function opensOnly(Node $node, int $before): bool
     {
         if (Chars::isSpace($before) || $this->inline()->bracedAlways($node, $before)) {
             return true;

@@ -38,7 +38,7 @@ trait BlocksRules1
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path Path of the list.
      * @param string $prefix
      * @param bool $tight
@@ -60,7 +60,7 @@ trait BlocksRules1
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      * @param string $prefix
      * @param int $layout
@@ -102,7 +102,7 @@ trait BlocksRules1
                 $this->reaching = $this->nodeAt($nodes, $reach[0]);
                 $this->beforeSibling($nodes, $at, $followingAt, $before, $list, $path, $prefix, $layout);
                 $next = $nodes[$at + 1] ?? null;
-                $this->markFenceBeforeComment($node, $path . '/' . $at, $next instanceof Node || is_array($next) ? $next : null);
+                $this->markFenceBeforeComment($node, $path . '/' . $at, $next instanceof Node ? $next : null);
                 $written = count($this->w->lines);
                 $this->w->afterDescriptions = $read->is($before, NodeType::DefinitionList);
                 if ($read->isAny($node, self::KINDS_CODE_BLOCK_BLOCK_EXTENSION) && $this->hasCaption($node)) {
@@ -148,11 +148,11 @@ trait BlocksRules1
     /**
      * The marker-line lead shifts the first block, while later siblings use the item's content column.
      *
-     * @param array<mixed>|null $before
+     * @param \MarkupCarve\Carve\Ast\Node|null $before
      * @param string $prefix
      * @param string|null $tailPrefix
      */
-    private function laterBodyPrefix(Node|array|null $before, string $prefix, ?string $tailPrefix): string
+    private function laterBodyPrefix(?Node $before, string $prefix, ?string $tailPrefix): string
     {
         return $before !== null && $tailPrefix !== null ? $tailPrefix : $prefix;
     }
@@ -189,10 +189,10 @@ trait BlocksRules1
      * C2-B-016: a description mark reads differently below a description list, also behind a blank line, so a
      * paragraph there is repaired in one group with the list (carve-js `joinsGroup`).
      *
-     * @param array<mixed>|null $before
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|null $before
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private function joinsGroup(Node|array|null $before, Node|array $node): bool
+    private function joinsGroup(?Node $before, Node $node): bool
     {
         $read = $this->w->read;
 
@@ -200,14 +200,14 @@ trait BlocksRules1
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param int $at
      * @param string $prefix
      *
      * @return void
      */
-    private function sibling(Node|array $node, string $path, int $at, string $prefix): void
+    private function sibling(Node $node, string $path, int $at, string $prefix): void
     {
         $this->block($node, $path . '/' . $at, isset($this->indentPlan[$path . '/' . $at]) ? $prefix . ' ' : $prefix);
     }
@@ -218,7 +218,7 @@ trait BlocksRules1
      * order: the block's attribute line at column 0 (C2-B-097, C2-B-091), else the list or description list above
      * indented too with the same test repeated upward, else no spelling (C2-W-117, reported at the paragraph).
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      *
      * @return void
@@ -255,7 +255,7 @@ trait BlocksRules1
      * true where the attribute line stays at column 0, or none where no spelling keeps the tree. The order of the
      * repairs lives here (carve#6418).
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param array<int, int|null> $above
      * @param int $at
      * @param string $path
@@ -289,7 +289,7 @@ trait BlocksRules1
      * reaches it. Comment-only lines are not seen by block structure (C2-B-137); a comment block, a region marker line
      * and the comment line of C2-W-123 close the containers above (C2-B-053, C2-W-155).
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      *
      * @return array<int, int|null>
      */
@@ -309,7 +309,7 @@ trait BlocksRules1
     /**
      * Moves the walk of `blocksAbove` on to the block at `at`: the block reaching it and the next index to read.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
      * @param array{0: int|null, 1: int} $reach
      *
@@ -320,7 +320,7 @@ trait BlocksRules1
         [$last, $index] = $reach;
         for (; $index < $at; $index++) {
             $node = $nodes[$index] ?? null;
-            if (!$node instanceof Node && !is_array($node)) {
+            if (!$node instanceof Node) {
                 continue;
             }
             if (!$this->isCommentLine($node)) {
@@ -340,24 +340,24 @@ trait BlocksRules1
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int|null $at
      *
-     * @return \MarkupCarve\Carve\Ast\Node|array<mixed>|null
+     * @return \MarkupCarve\Carve\Ast\Node|null
      */
-    private function nodeAt(array $nodes, ?int $at): Node|array|null
+    private function nodeAt(array $nodes, ?int $at): ?Node
     {
         $node = $at === null ? null : ($nodes[$at] ?? null);
 
-        return $node instanceof Node || is_array($node) ? $node : null;
+        return $node instanceof Node ? $node : null;
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return bool
      */
-    private function isRegionMarker(Node|array $node): bool
+    private function isRegionMarker(Node $node): bool
     {
         $marker = '/^[ \t]*#(?:region[ \t]+[A-Za-z_][A-Za-z0-9_-]*|endregion(?:[ \t]+[A-Za-z_][A-Za-z0-9_-]*)?)$/';
 
@@ -367,12 +367,12 @@ trait BlocksRules1
     /**
      * The attribute line the writer puts above the list or description list `node`, or ''.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return string
      */
-    private function ownAttributes(Node|array $node, string $path): string
+    private function ownAttributes(Node $node, string $path): string
     {
         return $this->w->read->is($node, NodeType::ListNode)
             ? $this->listAttributes($node, $this->lists()->markers($node, $path)[1])
@@ -393,11 +393,11 @@ trait BlocksRules1
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
      * @param int $followingAt
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed>|null $before
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed>|null $list
+     * @param \MarkupCarve\Carve\Ast\Node|null $before
+     * @param \MarkupCarve\Carve\Ast\Node|null $list
      * @param string $path
      * @param string $prefix
      * @param int $layout
@@ -408,8 +408,8 @@ trait BlocksRules1
         array $nodes,
         int $at,
         int $followingAt,
-        Node|array|null $before,
-        Node|array|null $list,
+        ?Node $before,
+        ?Node $list,
         string $path,
         string $prefix,
         int $layout,
@@ -445,7 +445,7 @@ trait BlocksRules1
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
      * @param int $previous
      *
@@ -457,7 +457,7 @@ trait BlocksRules1
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
      *
      * @return int
@@ -473,11 +473,11 @@ trait BlocksRules1
     }
 
     /**
-     * @param array<mixed>|null $node
+     * @param \MarkupCarve\Carve\Ast\Node|null $node
      *
      * @return bool
      */
-    private function isCommentLine(Node|array|null $node): bool
+    private function isCommentLine(?Node $node): bool
     {
         $read = $this->w->read;
 
@@ -485,15 +485,15 @@ trait BlocksRules1
     }
 
     /**
-     * @param array<mixed> $before
-     * @param array<mixed>|null $list
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $before
+     * @param \MarkupCarve\Carve\Ast\Node|null $list
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param bool $nested
      * @param string $path
      *
      * @return int
      */
-    private function blankLinesBetween(Node|array $before, Node|array|null $list, Node|array $node, bool $nested, string $path): int
+    private function blankLinesBetween(Node $before, ?Node $list, Node $node, bool $nested, string $path): int
     {
         $read = $this->w->read;
         if ($read->is($node, NodeType::Comment)) {
@@ -520,13 +520,13 @@ trait BlocksRules1
      * whose last block takes no lazy line, is written on the line directly after it; the opener closes it and stays
      * text (C2-B-026).
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $before
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $before
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return bool
      */
-    private function directBelowContainer(Node|array $before, Node|array $node, string $path): bool
+    private function directBelowContainer(Node $before, Node $node, string $path): bool
     {
         $read = $this->w->read;
 
@@ -540,13 +540,13 @@ trait BlocksRules1
      * C2-W-155: a top-level paragraph that would open with a typed opener, below a list or description list whose last
      * block takes a lazy line, follows that list written one space in, so its indented first line stays outside it.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $before
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $before
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return bool
      */
-    private function indentedAbove(Node|array $before, Node|array $node, string $path): bool
+    private function indentedAbove(Node $before, Node $node, string $path): bool
     {
         $read = $this->w->read;
 
@@ -562,11 +562,11 @@ trait BlocksRules1
      * (C2-B-137, C2-W-005), `closed` where the line closes it (C2-B-026), or `unknown`. A caption is a label and takes
      * no unindented line (C2-B-234).
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return string
      */
-    private function listEnd(Node|array $node): string
+    private function listEnd(Node $node): string
     {
         $read = $this->w->read;
         $type = $read->kind($node);
@@ -600,7 +600,7 @@ trait BlocksRules1
      * line stands before or among the comment lines after it.
      *
      * @param \MarkupCarve\Carve\Ast\NodeType $type
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      *
      * @return string
      */

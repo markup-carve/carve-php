@@ -65,6 +65,11 @@ final class CompareSession
      */
     private WeakMap $trees;
 
+    /**
+     * @var \WeakMap<object, array<string, mixed>> The array form `tree()` gave each node of a read-back.
+     */
+    private WeakMap $forms;
+
     private ReadonlyInput $arrays;
 
     private ReadbackPrint $prints;
@@ -83,6 +88,7 @@ final class CompareSession
     public function __construct(private TextWriteContext $text)
     {
         $this->trees = new WeakMap();
+        $this->forms = new WeakMap();
         $this->read = new NodeRead();
         $this->arrays = new ReadonlyInput(kinds: true, readBack: true, nodeIds: false);
         $this->prints = new ReadbackPrint($this->arrays);
@@ -181,7 +187,7 @@ final class CompareSession
      *     paths: array<int, string>,
      *     nodes: array<int, array{string, string, int, int}>
      * } $candidate
-     * @param array<string, mixed> $expected
+     * @param \MarkupCarve\Carve\Ast\Node $expected
      * @param array<string, mixed> $options
      * @param string|null $expectedPrint `TreeEquality::fingerprint()` of `$expected`, for a caller that compares often.
      *
@@ -192,7 +198,7 @@ final class CompareSession
      *     read: \MarkupCarve\Carve\Ast\Generated\Document
      * }
      */
-    public function inspect(array $candidate, array $expected, array $options = [], ?string $expectedPrint = null): array
+    public function inspect(array $candidate, Node $expected, array $options = [], ?string $expectedPrint = null): array
     {
         return $this->compare($candidate, $this->read($candidate['source'], $options), $expected, $expectedPrint);
     }
@@ -425,7 +431,35 @@ final class CompareSession
      */
     public function tree(Document $read): array
     {
-        return $this->trees[$read] ??= $this->arrays->tree($read);
+        return $this->trees[$read] ??= $this->arrays->treeForms($read, $this->forms);
+    }
+
+    /**
+     * `$read`, with the array form of each of its nodes kept for `form()`.
+     */
+    public function withForms(Document $read): Document
+    {
+        $this->tree($read);
+
+        return $read;
+    }
+
+    /**
+     * `TreeEquality::equal()` of the array forms of the read-back node `$read` and of `$expected`, without ids (C2-A-228).
+     */
+    public function readEquals(Node $read, Node $expected): bool
+    {
+        $arrays = new ReadonlyInput(kinds: true, nodeIds: false);
+
+        return TreeEquality::equal($this->form($read), $arrays->subtree($expected));
+    }
+
+    /**
+     * @return array<string, mixed> The array form `tree()` gave a read-back node, or its own for any other node.
+     */
+    public function form(Node $node): array
+    {
+        return $this->forms[$node] ?? $this->arrays->subtree($node);
     }
 
     /**
@@ -536,10 +570,10 @@ final class CompareSession
 
     /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document $read
-     * @param array<string, mixed> $expected
+     * @param \MarkupCarve\Carve\Ast\Node $expected
      * @param string|null $expectedPrint `TreeEquality::fingerprint()` of `$expected`.
      */
-    public function equal(Document $read, Node|array $expected, ?string $expectedPrint = null): bool
+    public function equal(Document $read, Node $expected, ?string $expectedPrint = null): bool
     {
         // C2-A-161: two trees with one fingerprint are equal.
         return $this->print($read) === ($expectedPrint ?? $this->fingerprint($expected));
@@ -548,11 +582,11 @@ final class CompareSession
     /**
      * The same normalized fingerprint for a readonly node or a legacy decoded node.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $expected
+     * @param \MarkupCarve\Carve\Ast\Node $expected
      */
-    public function fingerprint(Node|array $expected): string
+    public function fingerprint(Node $expected): string
     {
-        return $expected instanceof Node ? $this->prints->printNode($expected) : TreeEquality::fingerprint($expected);
+        return $this->prints->printNode($expected);
     }
 
     /**
@@ -566,7 +600,7 @@ final class CompareSession
      *     ranges?: array<string, array{int, int}>
      * } $candidate
      * @param \MarkupCarve\Carve\Ast\Generated\Document $read `read()` of the candidate's source.
-     * @param array<string, mixed> $expected
+     * @param \MarkupCarve\Carve\Ast\Node $expected
      * @param string|null $expectedPrint
      * @param bool|null $equal `equal()` of the read, when the caller has it.
      * @param bool $lines Whether a round reports the plain lines of a container it opened (`notePlainLine()`).
@@ -581,7 +615,7 @@ final class CompareSession
     public function compare(
         array $candidate,
         Document $read,
-        Node|array $expected,
+        Node $expected,
         ?string $expectedPrint = null,
         ?bool $equal = null,
         bool $lines = false,
@@ -642,12 +676,12 @@ final class CompareSession
      * text (carve#6697).
      *
      * @param array{source: string, text: array<int, int>, paths: array<int, string>} $candidate
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $expected
+     * @param \MarkupCarve\Carve\Ast\Node $expected
      * @param int $end Where the node's spelling ends in the candidate.
      * @param int $readEnd Where the read node ends.
      * @param array<string, array<int, true>> $openers
      */
-    private function noteAttachedBlock(array $candidate, Node|array $expected, int $end, int $readEnd, array &$openers): void
+    private function noteAttachedBlock(array $candidate, Node $expected, int $end, int $readEnd, array &$openers): void
     {
         $owner = ($candidate['source'][$end] ?? '') === '{' ? RepairTrace::owner($candidate, $end) : null;
         $last = $owner !== null ? RepairTrace::owner($candidate, $readEnd - 1) : null;
@@ -661,7 +695,7 @@ final class CompareSession
      * @param array{source: string, text: array<int, int>, paths: array<int, string>} $text
      * @param array<string, int> $actual
      * @param array<string, array<int, true>> $openers
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $expected
+     * @param \MarkupCarve\Carve\Ast\Node $expected
      * @param bool $lines
      * @param array<string, true> $attached Set to the keys of `$actual` whose node holds attributes.
      */
@@ -670,7 +704,7 @@ final class CompareSession
         array $text,
         array &$actual,
         array &$openers,
-        Node|array $expected,
+        Node $expected,
         bool $lines,
         array &$attached = [],
     ): void {
@@ -705,9 +739,9 @@ final class CompareSession
      * @param array{source: string, text: array<int, int>, paths: array<int, string>} $text
      * @param array<string, int> $actual
      * @param array<string, array<int, true>> $openers
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $expected
+     * @param \MarkupCarve\Carve\Ast\Node $expected
      */
-    private function noteNode(Node $node, array $text, array &$actual, array &$openers, Node|array $expected): bool
+    private function noteNode(Node $node, array $text, array &$actual, array &$openers, Node $expected): bool
     {
         $pos = $this->pos($node);
         if ($pos === null) {

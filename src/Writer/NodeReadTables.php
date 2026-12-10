@@ -19,84 +19,63 @@ trait NodeReadTables
 {
     /**
      * Whether a table cell is a header cell.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $cell
      */
-    public function header(Node|array|null $cell): bool
+    public function header(?Node $cell): bool
     {
-        $value = $cell instanceof Node ? $cell->header ?? null : $cell['header'] ?? null;
+        $value = $cell->header ?? null;
 
         return $value === true;
     }
 
     /**
      * The `span` of a mark cell (`colspan` or `rowspan`), null on a cell with content.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $cell
      */
-    public function span(Node|array|null $cell): ?string
+    public function span(?Node $cell): ?string
     {
-        return $this->stringOf($cell instanceof Node ? $cell->span ?? null : $cell['span'] ?? null);
+        return $this->stringOf($cell->span ?? null);
     }
 
-    /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $cell
-     */
-    public function colspan(Node|array|null $cell): ?int
+    public function colspan(?Node $cell): ?int
     {
-        $value = $cell instanceof Node ? $cell->colspan ?? null : $cell['colspan'] ?? null;
+        $value = $cell->colspan ?? null;
 
         return is_int($value) ? $value : null;
     }
 
-    /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $cell
-     */
-    public function rowspan(Node|array|null $cell): ?int
+    public function rowspan(?Node $cell): ?int
     {
-        $value = $cell instanceof Node ? $cell->rowspan ?? null : $cell['rowspan'] ?? null;
+        $value = $cell->rowspan ?? null;
 
         return is_int($value) ? $value : null;
     }
 
     /**
      * The `align` of a cell or a column.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
      */
-    public function align(Node|array|null $node): ?string
+    public function align(?Node $node): ?string
     {
-        return $this->stringOf($node instanceof Node ? $node->align ?? null : $node['align'] ?? null);
+        return $this->stringOf($node->align ?? null);
     }
 
     /**
      * The `valign` of a cell or a column.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
      */
-    public function valign(Node|array|null $node): ?string
+    public function valign(?Node $node): ?string
     {
-        return $this->stringOf($node instanceof Node ? $node->valign ?? null : $node['valign'] ?? null);
+        return $this->stringOf($node->valign ?? null);
     }
 
     /**
-     * The `width` of a column; the decoded array holds an integral width as an integer.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $column
+     * The `width` of a column.
      */
-    public function width(Node|array|null $column): ?float
+    public function width(?Node $column): ?float
     {
-        $width = $column instanceof Node ? ($column instanceof TableColumn ? $column->width : null) : $column['width'] ?? null;
-
-        return is_int($width) || is_float($width) ? (float)$width : null;
+        return $column instanceof TableColumn && $column->width !== null ? (float)$column->width : null;
     }
 
-    /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $body
-     */
-    public function rowHeadColumns(Node|array|null $body): ?int
+    public function rowHeadColumns(?Node $body): ?int
     {
-        $value = $body instanceof Node ? $body->rowHeadColumns ?? null : $body['rowHeadColumns'] ?? null;
+        $value = $body->rowHeadColumns ?? null;
 
         return is_int($value) ? $value : null;
     }
@@ -104,11 +83,9 @@ trait NodeReadTables
     /**
      * The columns of a table.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $table
-     *
-     * @return array<int, array<DecodedValue>|\MarkupCarve\Carve\Ast\Node>
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>
      */
-    public function columns(Node|array|null $table): array
+    public function columns(?Node $table): array
     {
         return $this->nodes($table, 'columns') ?? [];
     }
@@ -116,24 +93,15 @@ trait NodeReadTables
     /**
      * The key-value pairs of a node's attributes, in order.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
-     *
      * @return array<int, array{0: string, 1: string}>
      */
-    public function keyValues(Node|array|null $node): array
+    public function keyValues(?Node $node): array
     {
-        if ($node instanceof Node) {
-            $attrs = property_exists($node, 'attrs') ? $node->attrs : null;
-            $pairs = $attrs instanceof Attributes ? $attrs->keyValues : null;
-        } else {
-            $attrs = $node['attrs'] ?? null;
-            $pairs = is_array($attrs) ? $attrs['keyValues'] ?? null : null;
-        }
+        $attrs = $node->attrs ?? null;
+        $pairs = $attrs instanceof Attributes ? $attrs->keyValues : null;
         $out = [];
-        foreach (is_array($pairs) ? $pairs : [] as $pair) {
-            if (is_array($pair) && is_string($pair[0] ?? null)) {
-                $out[] = [$pair[0], is_string($pair[1] ?? null) ? $pair[1] : ''];
-            }
+        foreach ($pairs ?? [] as [$key, $value]) {
+            $out[] = [$key, $value];
         }
 
         return $out;
@@ -143,15 +111,10 @@ trait NodeReadTables
      * The names of the fields a node holds, in the order of its decoded array: `type`, the set fields, `children`,
      * `pos`.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
-     *
      * @return array<int, string>
      */
-    public function fieldNames(Node|array $node): array
+    public function fieldNames(Node $node): array
     {
-        if (!$node instanceof Node) {
-            return array_map(strval(...), array_keys($node));
-        }
         $names = ['type'];
         $tail = [];
         foreach (get_object_vars($node) as $field => $value) {

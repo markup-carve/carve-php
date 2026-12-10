@@ -176,24 +176,21 @@ final class CaptionRoles
 
     private function strippedCaption(Caption $caption): ?Node
     {
-        $children = $this->strippedList($caption->children, true);
+        $children = $this->strippedList($this->read->childList($caption), true);
 
         return $children === null ? null : $this->read->withChildren($caption, $children);
     }
 
     /**
-     * @param array<array-key, object|array<DecodedValue>> $children
+     * @param array<array-key, \MarkupCarve\Carve\Ast\Node> $children
      * @param bool $roles Whether the list is a caption's, whose paragraphs drop their role.
      *
-     * @return array<array-key, object|array<DecodedValue>>|null
+     * @return array<array-key, \MarkupCarve\Carve\Ast\Node>|null
      */
     private function strippedList(array $children, bool $roles): ?array
     {
         $any = false;
         foreach ($children as $index => $child) {
-            if (!$child instanceof Node) {
-                continue;
-            }
             $next = $roles && $child instanceof Paragraph && $child->caption === null && $child->role !== null
                 ? $this->read->with($child, ['role' => null]) : $child;
             $next = $this->strippedNode($next) ?? $next;

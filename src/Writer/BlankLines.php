@@ -22,14 +22,6 @@ use MarkupCarve\Carve\Ast\NodeType;
  */
 final class BlankLines
 {
-    /**
-     * @var array
-     */
-    /**
-     * @var array<string, true>
-     */
-    private const HOLDERS = ['paragraph' => true, 'heading' => true, 'line' => true];
-
     private bool $blank = true;
 
     private ?string $pending = null;
@@ -44,7 +36,7 @@ final class BlankLines
     /**
      * Reports the soft breaks of every holder under `nodes`.
      *
-     * @param array<mixed> $nodes
+     * @param array<mixed> $nodes The values of a list field; only its nodes are read.
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\State $w
      *
@@ -55,64 +47,38 @@ final class BlankLines
         foreach ($nodes as $i => $node) {
             if ($node instanceof Node) {
                 self::node($node, $path . '/' . $i, $w);
-            } elseif (is_array($node) && $w->read->kind($node) !== null) {
-                self::node($node, $path . '/' . $i, $w);
             }
         }
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\State $w
      *
      * @return void
      */
-    private static function node(Node|array $node, string $path, State $w): void
+    private static function node(Node $node, string $path, State $w): void
     {
-        if ($node instanceof Node) {
-            $holder = $node instanceof Paragraph || $node instanceof Heading || $node instanceof Line;
-            if ($holder) {
-                $scan = new self($w);
-                $scan->inlines($node->children, $path . '/children');
-                if ($scan->blank && $scan->pending !== null) {
-                    $w->lose($scan->pending, 'soft_break', null);
-                }
-            }
-            foreach ($w->read->fieldValues($node) as $key => $value) {
-                if ($value instanceof Node) {
-                    self::node($value, $path . '/' . $key, $w);
-                } elseif (array_is_list($value) && (!$holder || $key !== 'children')) {
-                    self::lose($value, $path . '/' . $key, $w);
-                }
-            }
-
-            return;
-        }
-        $read = $w->read;
-        $holder = isset(self::HOLDERS[$read->kind($node)->value ?? '']);
+        $holder = $node instanceof Paragraph || $node instanceof Heading || $node instanceof Line;
         if ($holder) {
             $scan = new self($w);
-            $scan->inlines($read->childList($node), $path . '/children');
+            $scan->inlines($w->read->childList($node), $path . '/children');
             if ($scan->blank && $scan->pending !== null) {
                 $w->lose($scan->pending, 'soft_break', null);
             }
         }
-        foreach ($read->fieldValues($node) as $key => $value) {
-            if (in_array($key, ['attrs', 'data', 'pos'], true)) {
-                continue;
-            }
-            $at = $path . '/' . str_replace(['~', '/'], ['~0', '~1'], $key);
-            if ($read->kind($value) !== null) {
-                self::node($value, $at, $w);
-            } elseif (is_array($value) && array_is_list($value) && (!$holder || $key !== 'children')) {
-                self::lose($value, $at, $w);
+        foreach ($w->read->fieldValues($node) as $key => $value) {
+            if ($value instanceof Node) {
+                self::node($value, $path . '/' . $key, $w);
+            } elseif (array_is_list($value) && (!$holder || $key !== 'children')) {
+                self::lose($value, $path . '/' . $key, $w);
             }
         }
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      *
      * @return void
@@ -121,13 +87,7 @@ final class BlankLines
     {
         $read = $this->w->read;
         foreach ($nodes as $i => $node) {
-            if ($node instanceof Node) {
-                $type = $node->type();
-            } elseif (is_array($node)) {
-                $type = $read->kind($node);
-            } else {
-                continue;
-            }
+            $type = $node->type();
             if ($type === NodeType::SoftBreak) {
                 $at = $path . '/' . $i;
                 if ($this->blank) {

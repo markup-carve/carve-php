@@ -52,12 +52,12 @@ final class EntryOrder
     ];
 
     /**
-     * @param array<mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public static function sort(Node|array $tree, array $entries): array
+    public static function sort(Node $tree, array $entries): array
     {
         if (count($entries) < 2) {
             return $entries;
@@ -82,10 +82,10 @@ final class EntryOrder
      * Per node on the way down a 1, its slot and its index; a 0 when the rest names a field of the last node, which so
      * comes before the nodes in its slots. Packed big-endian, so a byte compare is the document order.
      *
-     * @param array<mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param string $path
      */
-    private static function key(Node|array $tree, string $path): string
+    private static function key(Node $tree, string $path): string
     {
         $segments = $path === '' ? [] : explode('/', substr($path, 1));
         $count = count($segments);
@@ -109,19 +109,19 @@ final class EntryOrder
     /**
      * The node below `$node` that `$segments` name from `$at` on, or null when they name a field of `$node`.
      *
-     * @param array<mixed> $tree
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node A node, or a node of a metadata value in array form.
      * @param array<string> $segments
      * @param int $at
      *
      * @return array{\MarkupCarve\Carve\Ast\Node|array<mixed>, int, array<int>}|null
      */
-    private static function step(Node|array $tree, Node|array $node, array $segments, int $at): ?array
+    private static function step(Node $tree, Node|array $node, array $segments, int $at): ?array
     {
         $slot = $segments[$at];
         $rank = self::SLOTS[$slot] ?? null;
         $fields = $node instanceof Node ? (new ReadonlyInput(kinds: true, nodeIds: false))->fields($node) : $node;
-        $value = $slot === 'children' ? (new NodeRead())->children($node) : ($fields[$slot] ?? null);
+        $value = $slot === 'children' && $node instanceof Node ? (new NodeRead())->children($node) : ($fields[$slot] ?? null);
         if ($rank === null || !is_array($value)) {
             return null;
         }
@@ -166,12 +166,13 @@ final class EntryOrder
             return null;
         }
         $node = $value[(int)$token] ?? null;
-
+        // A node below a field of a readonly node is in the array form `ReadonlyInput::fields()` gives.
         if (!$node instanceof Node && !is_array($node)) {
             return null;
         }
+        $kind = $node instanceof Node ? (new NodeRead())->kind($node) : $node['type'] ?? null;
 
-        return (new NodeRead())->kind($node) !== null ? [$node, $used + 1, [...$parts, (int)$token]] : null;
+        return $kind instanceof NodeType ? [$node, $used + 1, [...$parts, (int)$token]] : null;
     }
 
     /**
@@ -292,19 +293,19 @@ final class EntryOrder
     /**
      * C2-X-020: the named slots in the order of the declaration, the others after them in the order of the tree.
      *
-     * @param array<mixed> $tree
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
      * @param array<mixed> $slots
      * @param string $name
      */
-    private static function slotRank(Node|array $tree, Node|array $node, array $slots, string $name): int
+    private static function slotRank(Node $tree, Node|array $node, array $slots, string $name): int
     {
         $declared = [];
-        $root = $tree instanceof Node ? (new ReadonlyInput(kinds: true, nodeIds: false))->fields($tree) : $tree;
+        $root = (new ReadonlyInput(kinds: true, nodeIds: false))->fields($tree);
         foreach ((array)($root['extensions'] ?? []) as $declaration) {
             if (
                 is_array($declaration) && is_array($declaration['slots'] ?? null)
-                && ($declaration['name'] ?? null) === (new NodeRead())->name($node)
+                && ($declaration['name'] ?? null) === ($node instanceof Node ? (new NodeRead())->name($node) : $node['name'] ?? null)
             ) {
                 $declared = $declaration['slots'];
 

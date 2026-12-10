@@ -77,9 +77,9 @@ final class PlanSmart
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
+     * @param \MarkupCarve\Carve\Ast\Node|null $node
      */
-    private static function smartGlyph(NodeRead $read, Node|array|null $node): string
+    private static function smartGlyph(NodeRead $read, ?Node $node): string
     {
         $glyph = $read->glyph($node);
         if ($glyph !== null) {
@@ -215,9 +215,9 @@ final class PlanSmart
     /**
      * @param int $at
      * @param int $end
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private function readsBack(int $at, int $end, Node|array $node): bool
+    private function readsBack(int $at, int $end, Node $node): bool
     {
         $read = $this->leaf->read;
         if (!$read->is($node, NodeType::SmartPunctuation)) {
@@ -241,9 +241,9 @@ final class PlanSmart
 
     /**
      * @param int $at
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    public function checkSmart(int $at, Node|array $node): void
+    public function checkSmart(int $at, Node $node): void
     {
         $end = $at;
         $count = count($this->leaf->codes);

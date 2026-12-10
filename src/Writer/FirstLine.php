@@ -22,7 +22,7 @@ final class FirstLine
      * rounds, and a one-line lead other than text too, which the rounds report with its kind (C2-W-088).
      *
      * @param string $text
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string|null $head
      * @param string $path
      * @param bool $lines
@@ -42,7 +42,7 @@ final class FirstLine
     ): string {
         $newline = strpos($text, "\n");
         $first = $children[0] ?? null;
-        $textFirst = (new NodeRead())->is(is_array($first) || $first instanceof Node ? $first : null, NodeType::Text);
+        $textFirst = (new NodeRead())->is($first instanceof Node ? $first : null, NodeType::Text);
         if ($newline === false) {
             return $lines || $textFirst ? Blocks::protectParagraphLead($text, $children, $head, $path, $idAbove, $context) : $text;
         }
@@ -59,7 +59,7 @@ final class FirstLine
     /**
      * @param string $text The paragraph as written, with a line feed at `$newline`.
      * @param int $newline
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string|null $head
      * @param string $path
      * @param bool $idAbove
@@ -126,17 +126,17 @@ final class FirstLine
     /**
      * The children before the first line break; null where a child before it holds a line break of its own.
      *
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param bool $hard Set to whether that break is a hard break.
      *
-     * @return array<mixed>|null
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>|null
      */
     private static function children(array $children, bool &$hard = false): ?array
     {
         $hard = false;
         $read = new NodeRead();
         foreach ($children as $at => $child) {
-            $type = is_array($child) || $child instanceof Node ? $read->kind($child) : null;
+            $type = $read->kind($child);
             if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
                 $hard = $type === NodeType::HardBreak;
 
@@ -144,7 +144,7 @@ final class FirstLine
             }
             if (
                 $type === NodeType::Comment || ($type !== NodeType::Text
-                && ($child instanceof Node || is_array($child)) && self::holdsLineBreak($read, $child))
+                && self::holdsLineBreak($read, $child))
             ) {
                 return null;
             }
@@ -155,13 +155,13 @@ final class FirstLine
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node A node, or a list or map of field values.
      *
      * @return bool
      */
     private static function holdsLineBreak(NodeRead $read, Node|array $node): bool
     {
-        if ($read->isAny($node, [NodeType::SoftBreak, NodeType::HardBreak])) {
+        if ($node instanceof Node && $read->isAny($node, [NodeType::SoftBreak, NodeType::HardBreak])) {
             return true;
         }
         foreach ($read->fields($node) as $field => $value) {

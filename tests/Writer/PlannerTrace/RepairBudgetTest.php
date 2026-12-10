@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer\PlannerTrace;
 
+use MarkupCarve\Carve\Test\Support\ReadonlyTree;
 use MarkupCarve\Carve\Writer\Check\Check;
 use MarkupCarve\Carve\Writer\Check\Escape;
 use MarkupCarve\Carve\Writer\Check\GroupWriter;
@@ -68,7 +69,7 @@ final class RepairBudgetTest extends TestCase
 
     private static function document(): Node
     {
-        return Node::mirror([
+        return ReadonlyTree::written([
             'type' => 'document',
             'children' => [['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'expected']]]],
         ], '', true);

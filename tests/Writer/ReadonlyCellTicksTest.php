@@ -8,7 +8,6 @@ use MarkupCarve\Carve\Ast\Generated\CellParagraph;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Writer\NodeRead;
-use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\RepairPlanner;
 use PHPUnit\Framework\TestCase;
 
@@ -24,10 +23,9 @@ final class ReadonlyCellTicksTest extends TestCase
         $read = new NodeRead();
 
         $fromNode = RepairPlanner::gluedTicks($read, $paragraph);
-        $fromArray = RepairPlanner::gluedTicks($read, (new ReadonlyInput(kinds: true))->subtree($paragraph));
 
-        $this->assertNotSame([], $fromArray);
-        $this->assertSame($fromArray, $fromNode);
+        $this->assertNotSame([], $fromNode);
+        $this->assertSame(self::arrayFormReads('ticks'), $fromNode);
     }
 
     private static function firstCellParagraph(Node $node): ?CellParagraph
@@ -43,5 +41,15 @@ final class ReadonlyCellTicksTest extends TestCase
         }
 
         return null;
+    }
+
+    /**
+     * What the deleted array form of the writer's input read here, from `tests/fixtures/writer/array-form-reads.json`.
+     */
+    private static function arrayFormReads(string $key): mixed
+    {
+        $reads = json_decode((string)file_get_contents(dirname(__DIR__) . '/fixtures/writer/array-form-reads.json'), true);
+
+        return is_array($reads) ? $reads[$key] ?? null : null;
     }
 }

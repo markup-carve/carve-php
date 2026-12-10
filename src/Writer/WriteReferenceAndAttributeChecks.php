@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -121,20 +122,20 @@ trait WriteReferenceAndAttributeChecks
      *
      * @param string $source
      * @param array<int, array{int, int, string, int}> $spans
-     * @param array<mixed> $read The read-back with every verbatim text.
-     * @param array<string, mixed> $trimmed
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $read The read-back with every verbatim text.
+     * @param \MarkupCarve\Carve\Ast\Node $trimmed
      * @param array<string, mixed> $options
      *
      * @return array<int, array{int, int, string, int}>
      */
-    private function verbatimByBlock(string $source, array $spans, array $read, Node|array $trimmed, array $options): array
+    private function verbatimByBlock(string $source, array $spans, Document $read, Node $trimmed, array $options): array
     {
         $children = $this->nodeRead->childList($trimmed);
-        $reads = function (array $read, int $block) use ($children): bool {
+        $reads = function (Document $read, int $block) use ($children): bool {
             $readChildren = $this->nodeRead->childList($read);
 
             return count($readChildren) === count($children) && isset($readChildren[$block], $children[$block])
-                && $this->nodeRead->equal($readChildren[$block], $children[$block]);
+                && $this->compare->readEquals($readChildren[$block], $children[$block]);
         };
         $byBlock = [];
         foreach ($spans as $span) {
@@ -154,7 +155,7 @@ trait WriteReferenceAndAttributeChecks
             foreach ($open as $block => $at) {
                 $trial[$block][] = $byBlock[$block][$at];
             }
-            $read = $this->readTree($this->spliced($source, array_merge(...array_values($trial))), $options);
+            $read = $this->readDocument($this->spliced($source, array_merge(...array_values($trial))), $options);
             foreach ($open as $block => $at) {
                 if ($reads($read, $block)) {
                     $taken[$block] = $trial[$block];
@@ -200,7 +201,18 @@ trait WriteReferenceAndAttributeChecks
      */
     private function readTree(string $source, array $options): array
     {
-        return $this->compare->tree($this->compare->memoActive() && !isset($options['extensions'])
+        return $this->compare->tree($this->readDocument($source, $options));
+    }
+
+    /**
+     * The read-back `readTree()` gives the array form of, with the form of each node kept.
+     *
+     * @param string $source
+     * @param array<string, mixed> $options
+     */
+    private function readDocument(string $source, array $options): Document
+    {
+        return $this->compare->withForms($this->compare->memoActive() && !isset($options['extensions'])
             ? $this->compare->read($source, $options)
             : $this->compare->unpositioned($source, $options));
     }
@@ -212,13 +224,13 @@ trait WriteReferenceAndAttributeChecks
      *
      * @param string $source
      * @param array<string, array{string, bool}> $verbatim
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      *
      * @return array<int, array{int, int, string, int}>
      */
-    private function verbatimSpans(string $source, array $verbatim, Node|array $tree, ?Layout $layout, array $options): array
+    private function verbatimSpans(string $source, array $verbatim, Node $tree, ?Layout $layout, array $options): array
     {
         $found = $this->writtenReferences($source, $verbatim, $options);
         // A label break has no line in a one-line spelling, so it takes the continuation of the leaf (C2-W-024).
@@ -319,14 +331,14 @@ trait WriteReferenceAndAttributeChecks
      * The prefix the writer gives a later line of the leaf that holds each reference at `$paths`: a probe write of the
      * tree with a line break in each of those references' text, read off at the line behind that break.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string> $paths
      *
      * @return array<string, string>
      */
-    private function continuations(Node|array $tree, ?Layout $layout, array $options, array $paths): array
+    private function continuations(Node $tree, ?Layout $layout, array $options, array $paths): array
     {
         $removed = [];
         $probe = LineEndBlanks::trimmed($tree, $this->tableFormats($layout, $options), $removed);
@@ -343,7 +355,7 @@ trait WriteReferenceAndAttributeChecks
             $mark = $base . $at . 'x';
             $target = $moved($path);
             $probed = $target === null ? null : $this->probeAt($probe, explode('/', trim($target, '/')), $mark);
-            if (is_array($probed)) {
+            if ($probed instanceof Node) {
                 $probe = $probed;
                 $marks[$path] = $mark;
             }
@@ -352,13 +364,7 @@ trait WriteReferenceAndAttributeChecks
             return [];
         }
         // The prefix does not depend on escapes, so one plain write without the read-back rounds serves.
-        $root = [];
-        foreach ($probe as $name => $value) {
-            if (is_string($name)) {
-                $root[$name] = $value;
-            }
-        }
-        $out = $this->writeInternal($root, $probeLayout, $options, null)->source;
+        $out = $this->writeInternal($probe, $probeLayout, $options, null)->source;
         $prefixes = [];
         foreach ($marks as $path => $mark) {
             $at = strpos($out, $mark);
@@ -377,13 +383,13 @@ trait WriteReferenceAndAttributeChecks
      * Keeps only the top-level blocks that hold a path of `$paths`, so the probe stays small, and renumbers the layout to
      * match. The closure maps a path of the full tree to the probe, null for a dropped block.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $probe
+     * @param \MarkupCarve\Carve\Ast\Node $probe
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string> $paths
      *
      * @return \Closure(string): ?string
      */
-    private function probeBlocks(Node|array &$probe, ?Layout &$layout, array $paths): Closure
+    private function probeBlocks(Node &$probe, ?Layout &$layout, array $paths): Closure
     {
         $blocks = [];
         foreach ($paths as $path) {
@@ -419,15 +425,19 @@ trait WriteReferenceAndAttributeChecks
     /**
      * Gives the reference at `$parts` the text `x`, a soft break and `$mark`; an image becomes a link with that text.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node A node, or a list of nodes on the way.
      * @param array<string> $parts
      * @param string $mark
      *
-     * @return \MarkupCarve\Carve\Ast\Node|array<mixed>|null The node so changed, null where no reference stood there.
+     * @return \MarkupCarve\Carve\Ast\Node|array<mixed>|null The node or list so changed, null where no reference
+     *   stood there.
      */
     private function probeAt(Node|array $node, array $parts, string $mark): Node|array|null
     {
         if ($parts === []) {
+            if (!$node instanceof Node) {
+                return null;
+            }
             $type = $this->nodeRead->kind($node);
             if (($type !== NodeType::Link && $type !== NodeType::Image) || !$this->nodeRead->has($node, 'key')) {
                 return null;
@@ -445,8 +455,16 @@ trait WriteReferenceAndAttributeChecks
         $part = array_shift($parts);
         $next = $this->nodeRead->step($node, $part);
         $probed = $next === null ? null : $this->probeAt($next, $parts, $mark);
+        if ($probed === null) {
+            return null;
+        }
+        if (is_array($node)) {
+            $node[$part] = $probed;
 
-        return $probed === null ? null : $this->nodeRead->with($node, [$part => $probed]);
+            return $node;
+        }
+
+        return $this->nodeRead->with($node, [$part => $probed]);
     }
 
     /**
@@ -502,9 +520,9 @@ trait WriteReferenceAndAttributeChecks
     }
 
     /**
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      */
-    private function attributeValueFindings(Node|array $tree): AttributeValueFindings
+    private function attributeValueFindings(Node $tree): AttributeValueFindings
     {
         $losses = [];
         $fallbackNodes = [];
@@ -520,14 +538,12 @@ trait WriteReferenceAndAttributeChecks
      * The tree as the read-back to compare with spells its attributes: the empty alt of a decorative image, and a
      * space for the line feed of a reported value.
      *
-     * @phpstan-return ($tree is array ? array<string, DecodedValue> : \MarkupCarve\Carve\Ast\Node)
-     *
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Writer\AttributeValueFindings $findings
      *
-     * @return \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue>
+     * @return \MarkupCarve\Carve\Ast\Node
      */
-    private function attributeValuesSpelled(Node|array $tree, AttributeValueFindings $findings): Node|array
+    private function attributeValuesSpelled(Node $tree, AttributeValueFindings $findings): Node
     {
         $children = $this->nodeRead->childList($tree);
         $changed = false;
@@ -637,15 +653,13 @@ trait WriteReferenceAndAttributeChecks
     /**
      * Whether a node holds a fallback list, is decorative, and has attributes, read by name as the scan asks per node.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return array{bool, bool, bool}
      */
-    private function attributeScanFields(Node|array $node): array
+    private function attributeScanFields(Node $node): array
     {
-        $fields = $node instanceof Node
-            ? [$node->fallback ?? null, $node->decorative ?? null, $node->attrs ?? null]
-            : [$node['fallback'] ?? null, $node['decorative'] ?? null, $node['attrs'] ?? null];
+        $fields = [$node->fallback ?? null, $node->decorative ?? null, $node->attrs ?? null];
 
         return [
             is_array($fields[0]) && ($fields[0] === [] || array_is_list($fields[0])),
@@ -657,14 +671,14 @@ trait WriteReferenceAndAttributeChecks
     /**
      * C2-W-050: a value in a one-line attribute block takes one space per line feed.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $losses
      * @param array<string, true> $fallbackNodes
      * @param bool $decorative
      */
     private function findAttributeLineFeeds(
-        Node|array $node,
+        Node $node,
         string $path,
         array &$losses,
         array &$fallbackNodes,
@@ -691,7 +705,7 @@ trait WriteReferenceAndAttributeChecks
             }
         }
         $include = $this->nodeRead->is($node, NodeType::IncludeNode);
-        $fields = $node instanceof Node ? $this->nodeRead->walkedFields($node) : $this->nodeRead->fieldValues($node);
+        $fields = $this->nodeRead->walkedFields($node);
         foreach ($fields as $slot => $value) {
             $slot = (string)$slot;
             if (isset(self::UNSCANNED_FIELDS[$slot]) || ($include && $slot === 'children')) {

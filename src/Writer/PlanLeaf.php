@@ -66,7 +66,7 @@ final class PlanLeaf
     /**
      * The nodes whose fields the checks read back, by path.
      *
-     * @var array<string, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>>
+     * @var array<string, \MarkupCarve\Carve\Ast\Node>
      */
     public array $nodes = [];
 
@@ -277,9 +277,9 @@ final class PlanLeaf
     /**
      * The node that wrote unit `$unit`, where the planner kept it (smart punctuation and math).
      *
-     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null
+     * @return \MarkupCarve\Carve\Ast\Node|null
      */
-    public function nodeAt(int $unit): Node|array|null
+    public function nodeAt(int $unit): ?Node
     {
         $owner = $this->owners[$unit] ?? null;
 

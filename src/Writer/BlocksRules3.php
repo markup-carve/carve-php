@@ -31,11 +31,11 @@ trait BlocksRules3
      * the comments of comment-only lines.
      *
      * @param string $text
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return string|null
      */
-    private function readRole(string $text, AstNode|array $node): ?string
+    private function readRole(string $text, AstNode $node): ?string
     {
         $lines = explode("\n", rtrim($text, "\n"));
         $line = ltrim(array_shift($lines), " \t");
@@ -69,16 +69,16 @@ trait BlocksRules3
             }
         }
 
-        return ($only instanceof AstNode || is_array($only)) && $role !== null
+        return ($only instanceof AstNode) && $role !== null
             && $read->is($only, NodeType::from($role)) ? $role : null;
     }
 
     /**
-     * @param array<mixed> $child
+     * @param \MarkupCarve\Carve\Ast\Node $child
      *
      * @return bool
      */
-    private function vanishes(AstNode|array $child): bool
+    private function vanishes(AstNode $child): bool
     {
         $read = $this->w->read;
         $type = $read->kind($child);
@@ -89,7 +89,7 @@ trait BlocksRules3
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      * @param string $mark
@@ -97,7 +97,7 @@ trait BlocksRules3
      *
      * @return string|null The written content, null when the leaf is lost.
      */
-    private function textLeaf(AstNode|array $node, string $path, string $prefix, string $mark, string $indent): ?string
+    private function textLeaf(AstNode $node, string $path, string $prefix, string $mark, string $indent): ?string
     {
         $read = $this->w->read;
         $children = $read->childList($node);
@@ -159,7 +159,7 @@ trait BlocksRules3
      *
      * @param string $text
      * @param string $protected
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $path
      * @param bool $idAbove
      */
@@ -186,7 +186,7 @@ trait BlocksRules3
      * punctuation that keeps the whole emitted line a paragraph with the same children.
      *
      * @param string $text
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string|null $head
      * @param string $path
      * @param bool $idAbove Whether the attribute line above the paragraph holds an id.
@@ -222,8 +222,7 @@ trait BlocksRules3
             }
         }
         $first = $children[0] ?? null;
-        $first = $first instanceof AstNode || is_array($first) ? $first : [];
-        $referenceLead = self::isReferenceLead($first, $text);
+        $referenceLead = self::isReferenceLead($first instanceof AstNode ? $first : null, $text);
         $afterReference = $referenceLead ? (int)strpos($text, ']') + 1 : 0;
         $nested = $head === '' ? [] : self::containers($head . 'x', $context);
         $lead = self::readsAsParagraph($head . $text, $children, true, $nested)
@@ -237,10 +236,10 @@ trait BlocksRules3
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $first
+     * @param \MarkupCarve\Carve\Ast\Node|null $first
      * @param string $text
      */
-    private static function isReferenceLead(AstNode|array $first, string $text): bool
+    private static function isReferenceLead(?AstNode $first, string $text): bool
     {
         $read = new NodeRead();
 
@@ -267,7 +266,7 @@ trait BlocksRules3
      *
      * @param string $head
      * @param string $text
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      *
      * @return string
      */
@@ -286,7 +285,7 @@ trait BlocksRules3
      * The earliest escape of a text punctuation that keeps the line a paragraph with the same children.
      *
      * @param string $text
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $head
      * @param bool $referenceLead
      * @param int $afterReference
@@ -308,7 +307,7 @@ trait BlocksRules3
         $marker = ctype_alnum($text[0]);
         $read = new NodeRead();
         $first = $children[0] ?? null;
-        $leadText = ($first instanceof AstNode || is_array($first)) && $read->is($first, NodeType::Text);
+        $leadText = ($first instanceof AstNode) && $read->is($first, NodeType::Text);
         for ($i = 0, $n = strlen($text); $i < $n; $i++) {
             if ($i < $afterReference || !Text::isPunct($text[$i]) || ($i > 0 && $text[$i - 1] === '\\')) {
                 continue;
@@ -336,7 +335,7 @@ trait BlocksRules3
      * takes a backslash on both colons.
      *
      * @param string $candidate
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $head
      * @param bool $referenceLead
      * @param array<string> $nested
@@ -368,7 +367,7 @@ trait BlocksRules3
 
     /**
      * @param string $line
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param bool $allowUnresolvedReference
      * @param array<string> $containers The containers the line's head opens, which the paragraph stands in.
      * @param bool $isParagraph Set to whether the line reads as a paragraph, whatever its children.
@@ -406,7 +405,7 @@ trait BlocksRules3
         foreach ($actual as $at => $child) {
             $expected = $children[$at] ?? null;
             if (
-                !$expected instanceof AstNode && !is_array($expected)
+                !$expected instanceof AstNode
                 || !$read->equal($child, $expected)
             ) {
                 return false;
@@ -467,7 +466,7 @@ trait BlocksRules3
      * C2-W-022: the line ending of a hard break at the end of the content is the line ending of the leaf.
      *
      * @param string $text
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param \MarkupCarve\Carve\Writer\Context $c
      *
      * @return string
@@ -476,7 +475,7 @@ trait BlocksRules3
     {
         $last = end($children);
         if (
-            (!$last instanceof AstNode && !is_array($last)) || !$this->w->read->is($last, NodeType::HardBreak)
+            !$last instanceof AstNode || !$this->w->read->is($last, NodeType::HardBreak)
             || !str_ends_with($text, "\n")
         ) {
             return $text;
@@ -490,13 +489,13 @@ trait BlocksRules3
     /**
      * C2-W-035: `=`, one per level, and one space; a continuation line stands at the content column.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function heading(AstNode|array $node, string $path, string $prefix): void
+    private function heading(AstNode $node, string $path, string $prefix): void
     {
         $level = $this->w->read->int($node, 'level') ?? 1;
         if ($level > 6) {
@@ -534,7 +533,7 @@ trait BlocksRules3
      */
     private function caption(mixed $node, string $path, string $prefix): void
     {
-        if (!$node instanceof AstNode && !is_array($node)) {
+        if (!$node instanceof AstNode) {
             return;
         }
         $read = $this->w->read;
@@ -548,7 +547,7 @@ trait BlocksRules3
             $this->w->lose($path, 'caption', 'short');
         }
         $block = $children[0] ?? null;
-        $inlines = $block instanceof AstNode || is_array($block) ? $read->childList($block) : [];
+        $inlines = $block instanceof AstNode ? $read->childList($block) : [];
         $c = $this->context($inlines, false);
         $outer = $this->w->takeSmartRun();
         $outerTexts = $this->w->text->captionTexts;
@@ -569,7 +568,7 @@ trait BlocksRules3
     /**
      * C2-B-207: the top-level texts of a caption before its number mark that hold a `#`.
      *
-     * @param array<mixed> $inlines
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $inlines
      * @param string $path
      *
      * @return array<string, true>
@@ -579,7 +578,7 @@ trait BlocksRules3
         $read = $this->w->read;
         $texts = [];
         foreach ($inlines as $at => $inline) {
-            $type = $inline instanceof AstNode || is_array($inline) ? $read->kind($inline) : null;
+            $type = $read->kind($inline);
             if ($type === NodeType::CaptionNumber) {
                 break;
             }
@@ -594,12 +593,12 @@ trait BlocksRules3
     /**
      * The lines of a verbatim value. C2-W-033: a value with no final line break is written with one.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return array<string>
      */
-    private function valueLines(AstNode|array $node, string $path): array
+    private function valueLines(AstNode $node, string $path): array
     {
         $value = $this->w->read->value($node);
         if ($value === '') {

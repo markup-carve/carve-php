@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use LogicException;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Writer\Context;
 use MarkupCarve\Carve\Writer\Inline;
@@ -244,13 +245,14 @@ final class TreeSpell implements Spell
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      * @param int $flags
      *
-     * @return array{array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>>, array<string, bool>}
+     * @throws \LogicException For a node that is no read-back view.
+     *
+     * @return array{array<int, \MarkupCarve\Carve\Ast\Node>, array<string, bool>}
      */
     private function writtenInput(WriterState $w, array $nodes, int $flags): array
     {
         $list = [];
         $forms = [];
-        $readonly = true;
         $open = [];
         foreach ([self::IN_EMPHASIS => 'emphasis', self::IN_STRONG => 'strong'] as $flag => $type) {
             if (($flags & $flag) !== 0) {
@@ -260,21 +262,10 @@ final class TreeSpell implements Spell
         foreach ($nodes as $at => $node) {
             $child = $node->readonly();
             if ($child === null) {
-                $readonly = false;
-
-                break;
+                throw new LogicException('A written node has no readonly node: ' . $node->path);
             }
             $list[] = $child;
             $w->treeGroupState()->markReadonlyForms($node, self::LIST . '/' . $at, $open, $forms);
-        }
-        if (!$readonly) {
-            $list = [];
-            $forms = [];
-            foreach ($nodes as $node) {
-                $array = $node->toArray();
-                $w->treeGroupState()->markForms($node, $array, $open, true);
-                $list[] = $array;
-            }
         }
 
         return [$list, $forms];

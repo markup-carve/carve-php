@@ -101,10 +101,10 @@ final class CompareRound
     private NodeRead $read;
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $root
+     * @param \MarkupCarve\Carve\Ast\Node $root
      * @param array<string, array<int, true>> $escapes
      */
-    private function __construct(private Node|array $root, private array $escapes)
+    private function __construct(private Node $root, private array $escapes)
     {
         $this->read = new NodeRead();
     }
@@ -113,8 +113,8 @@ final class CompareRound
      * @param-out array<string, array<int, true>> $firsts
      * @param-out array<string, array<int, true>> $differs
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $expected
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $actual
+     * @param \MarkupCarve\Carve\Ast\Node $expected
+     * @param \MarkupCarve\Carve\Ast\Node $actual
      * @param array<string, array<int, true>> $escapes
      * @param array{
      *     source?: string,
@@ -133,8 +133,8 @@ final class CompareRound
      * @return array<string, array<int, true>>
      */
     public static function inspect(
-        Node|array $expected,
-        Node|array $actual,
+        Node $expected,
+        Node $actual,
         array $escapes,
         array $candidate = [],
         NodeType|string|null $probed = null,
@@ -168,12 +168,12 @@ final class CompareRound
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $expected
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $actual
+     * @param \MarkupCarve\Carve\Ast\Node $expected
+     * @param \MarkupCarve\Carve\Ast\Node $actual
      * @param \MarkupCarve\Carve\Ast\NodeType|null $owner
      * @param string $path
      */
-    private function children(Node|array $expected, Node|array $actual, string $path, ?NodeType $owner): void
+    private function children(Node $expected, Node $actual, string $path, ?NodeType $owner): void
     {
         $want = $this->read->childList($expected);
         $have = $this->read->childList($actual);
@@ -205,12 +205,12 @@ final class CompareRound
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $owner
+     * @param \MarkupCarve\Carve\Ast\Node $owner
      * @param string $path
      * @param int $index
      * @param int $count
      */
-    private function recordStop(Node|array $owner, string $path, int $index, int $count): void
+    private function recordStop(Node $owner, string $path, int $index, int $count): void
     {
         if ($index + 1 < $count && !$this->read->isAny($owner, self::BLOCK_LISTS)) {
             $this->stops[] = [$path . '/children/', $index];
@@ -221,8 +221,8 @@ final class CompareRound
      * After a mismatch, resume at the next expected node of the line at whose written start a parsed node starts,
      * behind the parsed node that failed, so one round reports the later deviations too (C2-W-088).
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $want
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $have
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $want
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $have
      * @param int $j
      * @param int $i
      * @param string $path
@@ -261,7 +261,7 @@ final class CompareRound
     /**
      * Whether a parsed node starting at `$start` starts where an expected sibling behind `$i` was written.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $want
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $want
      * @param string $parent
      * @param int $i
      * @param int|null $start
@@ -288,11 +288,11 @@ final class CompareRound
     /**
      * Asks for the first character of the first text in a node's content.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param bool $bracedOnly Only where that character is the brace of a braced opener.
      */
-    private function askFirst(Node|array $node, string $path, bool $bracedOnly = false): void
+    private function askFirst(Node $node, string $path, bool $bracedOnly = false): void
     {
         foreach ($this->read->childList($node) as $index => $child) {
             $at = $path . '/children/' . $index;
@@ -317,8 +317,8 @@ final class CompareRound
     /**
      * The parse holds more text where the node behind a text was written: case nine of C2-W-125 may apply to that node.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $want
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $have
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $want
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $have
      * @param string $path
      * @param string $textPath
      * @param int $i
@@ -337,12 +337,12 @@ final class CompareRound
      * starts with `_` is valid only with a value (C2-I-031), so the `=` behind the key characters of the content takes
      * the backslash: an underline of `=.` is `{_\=._}`.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $other The parsed node where the node was written.
+     * @param \MarkupCarve\Carve\Ast\Node|null $other The parsed node where the node was written.
      * @param int $aj Where the node's spelling starts in `$other`.
      */
-    private function askAttributeKey(Node|array $node, string $path, Node|array|null $other, int $aj): bool
+    private function askAttributeKey(Node $node, string $path, ?Node $other, int $aj): bool
     {
         $first = $this->read->childList($node)[0] ?? null;
         $parsed = $this->read->is($other, NodeType::Text) ? $this->read->value($other) : '';
@@ -363,10 +363,10 @@ final class CompareRound
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
+     * @param \MarkupCarve\Carve\Ast\Node|null $node
      * @param int $key
      */
-    private function offset(Node|array|null $node, int $key): ?int
+    private function offset(?Node $node, int $key): ?int
     {
         $pos = $this->read->offsets($node);
 
@@ -374,18 +374,18 @@ final class CompareRound
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $have
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $have
      * @param int $aj
      * @param int $j
      * @param int $i
      * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param string $path
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $want The expected siblings.
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $want The expected siblings.
      * @param string $parent The path of their parent.
      */
     private function matchNode(
-        Node|array $node,
+        Node $node,
         array $have,
         string $path,
         ?NodeType $type,

@@ -21,13 +21,13 @@ trait TableWriterRules1
     /**
      * C2-W-066: the table is written in a delimited form. `$format` is its recorded `sourceFormat`.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Layout\SourceFormat|null $format
      * @param bool $spans The table needs span marks, which have no delimited form.
      *
      * @return bool
      */
-    public static function writesDelimited(Node|array $node, ?SourceFormat $format, bool $spans): bool
+    public static function writesDelimited(Node $node, ?SourceFormat $format, bool $spans): bool
     {
         return (new TableShape(new NodeRead()))->writesDelimited($node, $format, $spans);
     }
@@ -35,13 +35,13 @@ trait TableWriterRules1
     /**
      * The attribute line of a table: its attributes and the keys its fields need (C2-W-066, C2-W-136).
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param bool $delimited
      *
      * @return string
      */
-    public function attributeLine(Node|array $node, string $path, bool $delimited = false): string
+    public function attributeLine(Node $node, string $path, bool $delimited = false): string
     {
         $keys = $this->fieldKeys($node, $path, $delimited);
         $own = [];
@@ -78,13 +78,13 @@ trait TableWriterRules1
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param bool $delimited
      *
      * @return array<array{0: string, 1: string}>
      */
-    private function fieldKeys(Node|array $node, string $path, bool $delimited): array
+    private function fieldKeys(Node $node, string $path, bool $delimited): array
     {
         $keys = [];
         [$aligns, $valigns, $widths] = $this->columnKeys($node, $path);
@@ -161,12 +161,12 @@ trait TableWriterRules1
     /**
      * C2-B-211, C2-B-212: alignment and width lists from the column fields, up to the last column that sets one.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return array{0: string, 1: string, 2: string}
      */
-    private function columnKeys(Node|array $node, string $path): array
+    private function columnKeys(Node $node, string $path): array
     {
         $aligns = [];
         $valigns = [];
@@ -288,14 +288,14 @@ trait TableWriterRules1
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      * @param bool $prewritten
      *
      * @return void
      */
-    public function write(Node|array $node, string $path, string $prefix, bool $prewritten): void
+    public function write(Node $node, string $path, string $prefix, bool $prewritten): void
     {
         // A table in a cell is written while the rows of the table around it are.
         $outer = $this->spans;
@@ -310,14 +310,14 @@ trait TableWriterRules1
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      * @param bool $prewritten
      *
      * @return void
      */
-    private function table(Node|array $node, string $path, string $prefix, bool $prewritten): void
+    private function table(Node $node, string $path, string $prefix, bool $prewritten): void
     {
         $format = $this->w->entry($path)?->sourceFormat;
         $delimited = $this->shape->writesDelimited($node, $format, $this->spans !== null);

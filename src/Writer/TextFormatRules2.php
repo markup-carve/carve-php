@@ -175,13 +175,13 @@ trait TextFormatRules2
      * Appends the backtick runs of the spelling of `$node`: those of its text, and the fence and value of a verbatim
      * node, which takes no escape. A verbatim node without a string value counts as a tick of its own.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param int $offset
      * @param array<array{int, int, bool}> $runs
      *
      * @return void
      */
-    protected function nodeTickRuns(Node|array $node, int $offset, array &$runs): void
+    protected function nodeTickRuns(Node $node, int $offset, array &$runs): void
     {
         $type = $this->read->kind($node);
         $value = $this->read->string($node, 'value');
@@ -346,12 +346,12 @@ trait TextFormatRules2
      * C2-W-146: the offsets the pair rules ask a backslash for in the text nodes of `$tree` as the rounds spell them
      * with `$escapes`, by path, each run of text and soft breaks tested whole.
      *
-     * @param array<mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param array<string, array<int, true>> $escapes
      *
      * @return array<string, array<int, true>>
      */
-    public static function treePairOpeners(Node|array $tree, array $escapes): array
+    public static function treePairOpeners(Node $tree, array $escapes): array
     {
         $read = new NodeRead();
         $asked = [];
@@ -364,7 +364,7 @@ trait TextFormatRules2
                 }
                 $run = [];
                 foreach ([...$list, null] as $at => $child) {
-                    $child = $child instanceof Node || is_array($child) ? $child : null;
+                    $child = $child instanceof Node ? $child : null;
                     $childPath = $path . '/' . $key . '/' . $at;
                     if ($child instanceof Node) {
                         $type = $child instanceof ReadonlyText ? NodeType::Text

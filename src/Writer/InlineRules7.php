@@ -34,7 +34,7 @@ trait InlineRules7
      * C2-I-118: where the brackets inside reach the depth cap with the bracket around them, the read-back decides
      * them, as in carve-js; the conservative write pairs none.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      * @param array<string, true> $labels
      * @param bool $notes
@@ -52,7 +52,7 @@ trait InlineRules7
         bool &$capped = false,
     ): array {
         // No pair forms without an opening bracket.
-        if (!$this->read->textHolds($nodes, '[')) {
+        if (!$this->read->valuesHold($nodes, '[')) {
             return [];
         }
         $open = [];
@@ -87,14 +87,11 @@ trait InlineRules7
      * Whether a `}` may stand in the written leaf: in its strings, in an attribute block, or in the braced form or the
      * syntax of a node other than text, a break, a link or an inline footnote.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      */
     private function mayWriteBrace(array $nodes): bool
     {
         foreach ($nodes as $node) {
-            if (!$node instanceof Node && !is_array($node)) {
-                continue;
-            }
             $type = $this->read->kind($node);
             // A text of its value alone, as most are.
             if ($this->read->bareText($node)) {
@@ -158,7 +155,7 @@ trait InlineRules7
         array &$walk,
     ): void {
         foreach ($list as $at => $node) {
-            if (!$node instanceof Node && !is_array($node)) {
+            if (!$node instanceof Node) {
                 continue;
             }
             $type = $this->read->kind($node);
@@ -182,12 +179,12 @@ trait InlineRules7
     /**
      * The base and annotation lists of the ruby `$node` at `$key`, by path, in written order.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $key
      *
      * @return array<string, array<mixed>>
      */
-    private function rubyTexts(Node|array $node, string $key): array
+    private function rubyTexts(Node $node, string $key): array
     {
         $lists = [];
         foreach ($this->read->nodes($node, 'pairs') ?? [] as $k => $pair) {
@@ -284,13 +281,13 @@ trait InlineRules7
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      *
      * @return string
      */
-    private function link(Node|array $node, string $path, Context $c): string
+    private function link(Node $node, string $path, Context $c): string
     {
         $raw = $this->rawReference($node, $path, $c);
         if ($raw !== null) {
@@ -337,14 +334,14 @@ trait InlineRules7
      * caret could pair with it; not a collapsed or shortcut reference, which spells its caret through its key. Another
      * node between leaves the case to the rounds.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      */
     private function markCaseEightLinks(array $nodes, string $path): void
     {
         $caretLinks = [];
         foreach ($nodes as $at => $node) {
-            if (($node instanceof Node || is_array($node)) && $this->read->is($node, NodeType::Link) && $this->caretText($node)) {
+            if ($this->read->is($node, NodeType::Link) && $this->caretText($node)) {
                 $caretLinks[$at] = $node;
             }
         }
@@ -354,7 +351,6 @@ trait InlineRules7
         $depth = 0;
         $closers = false;
         foreach ($nodes as $at => $node) {
-            $node = $node instanceof Node || is_array($node) ? $node : null;
             $type = $this->read->kind($node);
             $value = $type === NodeType::Text ? $this->read->string($node, 'value') : null;
             if ($value !== null) {
@@ -400,9 +396,9 @@ trait InlineRules7
     /**
      * A link whose text is a lone caret: `^a` or `^ a` would read as a footnote key, and the rounds decide those.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private function caretText(Node|array $node): bool
+    private function caretText(Node $node): bool
     {
         $children = $this->read->childList($node);
         $only = count($children) === 1 ? $children[0] : null;
@@ -418,7 +414,7 @@ trait InlineRules7
      *
      * @param string $inner
      * @param string $key
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      */
     private function keySpelled(string $inner, string $key, array $children): string
     {
@@ -437,7 +433,7 @@ trait InlineRules7
      *
      * @param string $content
      * @param string $key
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      */
     private function labelLike(string $content, string $key, array $children): ?string
     {
@@ -457,9 +453,9 @@ trait InlineRules7
      * C2-I-078, C2-I-079: a collapsed or shortcut reference whose key, its content, starts with a caret; the writer spells
      * that caret through the key.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private function keyIsContent(Node|array $node): bool
+    private function keyIsContent(Node $node): bool
     {
         $key = $this->read->string($node, 'key');
 

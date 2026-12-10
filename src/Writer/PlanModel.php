@@ -43,9 +43,9 @@ final class PlanModel
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private static function directBraced(NodeRead $read, Node|array $node): bool
+    private static function directBraced(NodeRead $read, Node $node): bool
     {
         return self::bracedMark($read->kind($node)) !== null && $read->childList($node) !== [];
     }
@@ -70,10 +70,10 @@ final class PlanModel
     /**
      * Inline containers whose marks are determined by the tree, as in `modelInlines()`.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
      */
-    public static function directContainer(Node|array $node, NodeRead $read): bool
+    public static function directContainer(Node $node, NodeRead $read): bool
     {
         $type = $read->kind($node);
         $children = $read->children($node);
@@ -89,9 +89,9 @@ final class PlanModel
      * An inline extension named without a namespace, written as `:name[...]`.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private static function localExtension(NodeRead $read, Node|array $node): bool
+    private static function localExtension(NodeRead $read, Node $node): bool
     {
         $name = $read->name($node);
 
@@ -100,7 +100,7 @@ final class PlanModel
 
     /**
      * @param \MarkupCarve\Carve\Writer\State $w
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $flags
      * @param int $start
      * @param int $end
@@ -139,7 +139,7 @@ final class PlanModel
      * @phpstan-param Place|null $place
      *
      * @param \MarkupCarve\Carve\Writer\State $w
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $content
      * @param array|null $place
      * @param int $flags
@@ -178,7 +178,7 @@ final class PlanModel
     /**
      * @phpstan-param Place|null $place
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $content
      * @param array|null $place
      * @param int $flags
@@ -222,7 +222,7 @@ final class PlanModel
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $end
      * @param string $path
      */
@@ -276,7 +276,7 @@ final class PlanModel
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $content
      */
     private static function plainLeaf(NodeRead $read, array $nodes, string $content): bool
@@ -306,7 +306,7 @@ final class PlanModel
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $flags
      * @param string $path
      */
@@ -335,12 +335,12 @@ final class PlanModel
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param int $flags
      * @param string $part
      * @param string $path
      */
-    private function node(Node|array $node, string $path, string $part, int $flags): void
+    private function node(Node $node, string $path, string $part, int $flags): void
     {
         $type = $this->w->read->kind($node);
         if ($type === NodeType::SmartPunctuation || $type === NodeType::Math) {
@@ -370,14 +370,14 @@ final class PlanModel
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Ast\NodeType $type
      * @param int $flags
      * @param string $part
      * @param string $path
      */
     private function writeTextOrBreak(
-        Node|array $node,
+        Node $node,
         string $path,
         string $part,
         int $flags,
@@ -406,14 +406,14 @@ final class PlanModel
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Ast\NodeType $type
      * @param int $flags
      * @param string $part
      * @param string $path
      */
     private function writeBracedOrPair(
-        Node|array $node,
+        Node $node,
         string $path,
         string $part,
         int $flags,
@@ -451,14 +451,14 @@ final class PlanModel
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Ast\NodeType $type
      * @param int $flags
      * @param string $part
      * @param string $path
      */
     private function writeLink(
-        Node|array $node,
+        Node $node,
         string $path,
         string $part,
         int $flags,
@@ -498,14 +498,14 @@ final class PlanModel
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Ast\NodeType $type
      * @param int $flags
      * @param string $part
      * @param string $path
      */
     private function writeSpanOrExtension(
-        Node|array $node,
+        Node $node,
         string $path,
         string $part,
         int $flags,
@@ -544,14 +544,14 @@ final class PlanModel
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param int $flags
      * @param string $part
      * @param string $path
      */
     private function writeGenericContainer(
-        Node|array $node,
+        Node $node,
         string $path,
         string $part,
         int $flags,
@@ -577,8 +577,8 @@ final class PlanModel
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $children
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $tail
      * @param string $open
      * @param \MarkupCarve\Carve\Ast\NodeType $type
@@ -587,7 +587,7 @@ final class PlanModel
      * @param string $path
      */
     private function emitGenericContainer(
-        Node|array $node,
+        Node $node,
         array $children,
         string $path,
         string $innerPath,
@@ -624,7 +624,7 @@ final class PlanModel
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      */
     private function coverSource(array $nodes, string $path): void
@@ -649,9 +649,9 @@ final class PlanModel
      * A text that starts with `^`, which would read back as a footnote opener after `[`.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
+     * @param \MarkupCarve\Carve\Ast\Node|null $node
      */
-    private static function caretText(NodeRead $read, Node|array|null $node): bool
+    private static function caretText(NodeRead $read, ?Node $node): bool
     {
         return $read->is($node, NodeType::Text) && str_starts_with($read->value($node), '^');
     }

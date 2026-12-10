@@ -17,7 +17,7 @@ trait TableWriterRules4
      * C2-W-067, C2-W-117: the first node in the cell whose line feed has no spelling loses it: a text its value, a break
      * itself.
      *
-     * @param array<mixed> $blocks
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $blocks
      * @param string $path
      *
      * @return void
@@ -30,7 +30,7 @@ trait TableWriterRules4
         }
         while ($stack !== []) {
             [$node, $at] = array_pop($stack);
-            if (!$node instanceof Node && !is_array($node)) {
+            if (!$node instanceof Node) {
                 continue;
             }
             $type = $this->w->read->kind($node);
@@ -61,12 +61,12 @@ trait TableWriterRules4
      *
      * @param string $path
      * @param int $below
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $cell
+     * @param \MarkupCarve\Carve\Ast\Node $cell
      * @param int $covers
      *
      * @return array<array{0: int, 1: int}>
      */
-    private function registerWraps(string $path, int $below, Node|array $cell, int $covers): array
+    private function registerWraps(string $path, int $below, Node $cell, int $covers): array
     {
         $wraps = $this->w->entry($path)?->wraps;
         if ($wraps === null) {
@@ -108,13 +108,13 @@ trait TableWriterRules4
     /**
      * The node of `$cell` at the absolute `$at`, a chain of `children` steps, or null where it names none.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $cell
+     * @param \MarkupCarve\Carve\Ast\Node $cell
      * @param string $path The path of the cell.
      * @param string $at
      *
-     * @return \MarkupCarve\Carve\Ast\Node|array<mixed>|null
+     * @return \MarkupCarve\Carve\Ast\Node|null
      */
-    private function nodeAt(Node|array $cell, string $path, string $at): Node|array|null
+    private function nodeAt(Node $cell, string $path, string $at): ?Node
     {
         if (!str_starts_with($at, $path . '/')) {
             return null;
@@ -134,13 +134,13 @@ trait TableWriterRules4
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $cell
+     * @param \MarkupCarve\Carve\Ast\Node $cell
      * @param string $path
      * @param string $at
      *
      * @return bool
      */
-    private function startsFragment(Node|array $cell, string $path, string $at): bool
+    private function startsFragment(Node $cell, string $path, string $at): bool
     {
         $lead = $path . '/children/0/children/';
         if (!str_starts_with($at, $lead) || !ctype_digit(substr($at, strlen($lead)))) {
@@ -183,7 +183,7 @@ trait TableWriterRules4
     /**
      * C2-W-066: a delimited table; a cell with the separator, a quote or a line break is quoted.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      * @param \MarkupCarve\Carve\Layout\SourceFormat $format
@@ -191,7 +191,7 @@ trait TableWriterRules4
      *
      * @return void
      */
-    private function delimited(Node|array $node, string $path, string $prefix, SourceFormat $format, bool $prewritten): void
+    private function delimited(Node $node, string $path, string $prefix, SourceFormat $format, bool $prewritten): void
     {
         if (array_sum($this->shape->rowCounts($this->shape->groups($node))) === 0) {
             $this->loseEmptyGroups($node, $path);

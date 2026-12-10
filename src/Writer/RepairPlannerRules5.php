@@ -74,11 +74,11 @@ trait RepairPlannerRules5
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
-     * @return array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>>
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>
      */
-    private static function childrenOf(NodeRead $nodeRead, Node|array $node): array
+    private static function childrenOf(NodeRead $nodeRead, Node $node): array
     {
         // A typed tree holds `Node` children: an `is_array` filter here dropped them all (carve-php#6906).
         return $nodeRead->childList($node);
@@ -114,10 +114,10 @@ trait RepairPlannerRules5
      * Find the leaf block of a text path without constructing a repair planner.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param string $path
      */
-    private static function leafOfTree(NodeRead $nodeRead, Node|array $tree, string $path): string
+    private static function leafOfTree(NodeRead $nodeRead, Node $tree, string $path): string
     {
         // The ancestors are found in one walk down the path: looking each up from the root costs a deep path its
         // depth squared.
@@ -138,12 +138,12 @@ trait RepairPlannerRules5
      * it; empty for a path that does not start with a single `/`.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param string $path
      *
      * @return array<int, mixed>
      */
-    private static function typesAlong(NodeRead $nodeRead, Node|array $tree, string $path): array
+    private static function typesAlong(NodeRead $nodeRead, Node $tree, string $path): array
     {
         if (!str_starts_with($path, '/') || str_contains($path, '//')) {
             return [];
@@ -154,7 +154,7 @@ trait RepairPlannerRules5
         foreach (explode('/', substr($path, 1)) as $part) {
             $length += 1 + strlen($part);
             $node = $node === null ? null : $nodeRead->step($node, $part);
-            $types[$length] = $node === null ? null : $nodeRead->kind($node);
+            $types[$length] = $node instanceof Node ? $nodeRead->kind($node) : null;
         }
 
         return $types;
@@ -179,15 +179,12 @@ trait RepairPlannerRules5
      * node has an extent the read could move, and leave no potential opener of their kinds bare there. Such a plan
      * reports no kind round.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param array<string, array<int, true>> $escapes
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      */
-    public static function settlesKinds(Node|array $tree, array $escapes, NodeRead $nodeRead = new NodeRead()): bool
+    public static function settlesKinds(Node $tree, array $escapes, NodeRead $nodeRead = new NodeRead()): bool
     {
-        if (is_array($tree) && is_string($tree['type'] ?? null)) {
-            $tree = (new Kinds())->tree($tree);
-        }
         $values = [];
         $leaves = [];
         $mixed = [];
@@ -226,7 +223,7 @@ trait RepairPlannerRules5
      * The value and leaf block of each text, by path, and the leaf blocks that hold another node than text and breaks.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $leaf
      * @param array<string, string> $values
@@ -235,7 +232,7 @@ trait RepairPlannerRules5
      */
     private static function kindTexts(
         NodeRead $nodeRead,
-        Node|array $node,
+        Node $node,
         string $path,
         string $leaf,
         array &$values,
@@ -323,19 +320,19 @@ trait RepairPlannerRules5
      * leaves: null at a line edge, `!` beside other markup, `\` before a written hard break (C2-I-047).
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param string $leaf
      *
      * @return array<string, array{?string, ?string}>
      */
-    private static function textEdges(NodeRead $nodeRead, Node|array $tree, string $leaf): array
+    private static function textEdges(NodeRead $nodeRead, Node $tree, string $leaf): array
     {
-        $node = self::nodeAt($tree, $leaf) ?? [];
+        $node = self::nodeAt($tree, $leaf);
         // C2-W-080: in a line block a hard break is the bare line ending.
         $bare = $nodeRead->is($node, NodeType::LineBlock)
             || in_array(NodeType::LineBlock, self::typesAlong($nodeRead, $tree, $leaf), true);
         $items = [];
-        self::flattenLeaf($nodeRead, self::childrenOf($nodeRead, $node), $leaf, $bare, $items);
+        self::flattenLeaf($nodeRead, $node === null ? [] : self::childrenOf($nodeRead, $node), $leaf, $bare, $items);
         $edges = [];
         foreach ($items as $k => [$kind, $path]) {
             if ($kind === 'text') {
@@ -375,7 +372,7 @@ trait RepairPlannerRules5
      * and after the content of every other node.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param bool $bare
      * @param string $path
      * @param array<int, array{string, string, string, bool}> $items
@@ -383,9 +380,6 @@ trait RepairPlannerRules5
     private static function flattenLeaf(NodeRead $nodeRead, array $nodes, string $path, bool $bare, array &$items): void
     {
         foreach ($nodes as $index => $node) {
-            if (!is_array($node)) {
-                continue;
-            }
             $type = $nodeRead->kind($node);
             $at = $path . '/children/' . $index;
             if ($type === NodeType::Text) {
@@ -531,12 +525,12 @@ trait RepairPlannerRules5
      *     paths: array<int, string>,
      *     nodes: array<int, array{string, string, int, int}>
      * } $candidate
-     * @param array<mixed> $actual
+     * @param \MarkupCarve\Carve\Ast\Node $actual
      * @param array<array{string, string}> $missing
      *
      * @return array<array<array{string, int}>>
      */
-    private function nextTrials(array $candidate, array $actual, array $missing): array
+    private function nextTrials(array $candidate, Node $actual, array $missing): array
     {
         // C2-W-088, C2-W-125: the procedure runs per text in its leaf block, so each leaf takes the trial of its own
         // first missing node in the same round, and a leaf's escapes do not depend on the leaves around it.

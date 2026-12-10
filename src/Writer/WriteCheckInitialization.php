@@ -27,7 +27,7 @@ trait WriteCheckInitialization
     private const NON_NODE_FIELDS = ['attrs', 'metadata', 'data', 'pos', 'segments'];
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $value
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $value A node, or a list or map of nodes.
      * @param string $path
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $losses
      * @param array<string, true> $fallbackNodes
@@ -40,7 +40,7 @@ trait WriteCheckInitialization
         array &$fallbackNodes,
         bool &$decorative,
     ): void {
-        if ($value instanceof Node || $this->nodeRead->kind($value) instanceof NodeType) {
+        if ($value instanceof Node) {
             $this->findAttributeLineFeeds($value, $path, $losses, $fallbackNodes, $decorative);
 
             return;
@@ -58,27 +58,8 @@ trait WriteCheckInitialization
 
                 continue;
             }
-            if ($part instanceof Node) {
-                $step = is_int($at) ? (string)$at : str_replace(['~', '/'], ['~0', '~1'], $at);
-                $this->findAttributeLineFeeds($part, $path . '/' . $step, $losses, $fallbackNodes, $decorative);
-
-                continue;
-            }
-            // A node of scalar fields alone has no fallback, attributes or nodes in it.
-            $leaf = $this->nodeRead->kind($part) instanceof NodeType;
-            foreach ($leaf ? $part : [] as $field) {
-                if (is_array($field)) {
-                    $leaf = false;
-
-                    break;
-                }
-            }
-            if (!$leaf) {
-                $step = is_int($at) ? (string)$at : str_replace(['~', '/'], ['~0', '~1'], $at);
-                $this->findAttributeSlotLineFeeds($part, $path . '/' . $step, $losses, $fallbackNodes, $decorative);
-            } elseif ($this->nodeRead->bool($part, 'decorative') === true) {
-                $decorative = true;
-            }
+            $step = is_int($at) ? (string)$at : str_replace(['~', '/'], ['~0', '~1'], $at);
+            $this->findAttributeSlotLineFeeds($part, $path . '/' . $step, $losses, $fallbackNodes, $decorative);
         }
     }
 
@@ -86,11 +67,11 @@ trait WriteCheckInitialization
      * C2-W-011: a decorative image is written as `![](x)`, so the read-back to compare with holds its empty alt. Null
      * where nothing at or below `$node` changes.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
-     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null
+     * @return \MarkupCarve\Carve\Ast\Node|null
      */
-    private function spelledDecorative(Node|array $node): Node|array|null
+    private function spelledDecorative(Node $node): ?Node
     {
         $spelled = $this->nodeRead->is($node, NodeType::Image) && $this->nodeRead->bool($node, 'decorative') === true
             && !$this->nodeRead->has($node, 'alt');
@@ -106,11 +87,11 @@ trait WriteCheckInitialization
      * A space for the line feed of each attribute value at or below `$node`; null where there is none. Only a tree with
      * a reported value changes, so the writer's other attribute paths share the same spelling.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
-     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null
+     * @return \MarkupCarve\Carve\Ast\Node|null
      */
-    private function spelledAttributeValues(Node|array $node): Node|array|null
+    private function spelledAttributeValues(Node $node): ?Node
     {
         $pairs = $this->nodeRead->keyValues($node);
         $spelled = false;
@@ -129,11 +110,11 @@ trait WriteCheckInitialization
     }
 
     /**
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
-    private function writeChecked(Node|array $tree, ?Layout $layout, array $options): WriteResult
+    private function writeChecked(Node $tree, ?Layout $layout, array $options): WriteResult
     {
         $parsed = $this->parsedSource;
         $this->parsedSource = null;
@@ -147,12 +128,12 @@ trait WriteCheckInitialization
      * C2-W-088: a separated group with a note opener takes its own rounds, including the authored-block fallback.
      * The joined form is kept only if the complete document reads back with its reference context.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
      */
-    private function separateNoteGroups(Node|array $tree, ?Layout $layout, array $options, ?string $parsed): ?WriteResult
+    private function separateNoteGroups(Node $tree, ?Layout $layout, array $options, ?string $parsed): ?WriteResult
     {
         $input = $this->separateNoteGroupSpans($tree, $layout, $options, $parsed);
         if ($input === null) {
@@ -186,14 +167,14 @@ trait WriteCheckInitialization
     /**
      * The blank-line-separated paragraphs and their source, where each group can be formatted alone.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
      *
      * @return array{string, array<int, array{int, int}>}|null
      */
-    private function separateNoteGroupSpans(Node|array $tree, ?Layout $layout, array $options, ?string $parsed): ?array
+    private function separateNoteGroupSpans(Node $tree, ?Layout $layout, array $options, ?string $parsed): ?array
     {
         $children = array_values($this->nodeRead->childList($tree));
         if (
@@ -218,12 +199,12 @@ trait WriteCheckInitialization
     }
 
     /**
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
      */
-    private function writeCheckedOrdinary(Node|array $tree, ?Layout $layout, array $options, ?string $parsed): WriteResult
+    private function writeCheckedOrdinary(Node $tree, ?Layout $layout, array $options, ?string $parsed): WriteResult
     {
         $risk = $this->hasRoundRisk($tree);
         $noteSource = $this->noteRoundSource($tree, $layout, $parsed);
@@ -453,7 +434,7 @@ trait WriteCheckInitialization
 
     /**
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param bool $undecided
@@ -464,7 +445,7 @@ trait WriteCheckInitialization
      */
     private function earlyReadBack(
         WriteResult $result,
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         ?string $parsed,
@@ -527,19 +508,19 @@ trait WriteCheckInitialization
     }
 
     /**
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param array<string, array<int, true>> $localEscapes
      * @param bool $undecided
      * @param array<string, mixed> $localOwn
      */
-    private function bareFails(Node|array $tree, array $localEscapes, bool $undecided, array $localOwn): bool
+    private function bareFails(Node $tree, array $localEscapes, bool $undecided, array $localOwn): bool
     {
         return $this->localClosesFence && $localOwn === [] && !$undecided && $localEscapes !== []
             && RepairPlanner::settlesKinds($tree, $localEscapes, $this->nodeRead);
     }
 
     /**
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
@@ -552,7 +533,7 @@ trait WriteCheckInitialization
      * @param bool $undecided
      */
     private function localBareCandidate(
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         WriteResult $result,
@@ -594,7 +575,7 @@ trait WriteCheckInitialization
     }
 
     /**
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
@@ -604,7 +585,7 @@ trait WriteCheckInitialization
      * @param bool $undecided
      */
     private function cappedEarlyPasses(
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         ?string $parsed,
@@ -616,7 +597,7 @@ trait WriteCheckInitialization
         $children = $this->nodeRead->children($tree);
         if (
             $parsed === null || !$depthCapSeen || !$risk || $undecided || !is_array($children)
-            || count($children) !== 1 || !is_array($children[0] ?? null)
+            || count($children) !== 1 || !isset($children[0])
             || !$this->nodeRead->is($children[0], NodeType::Paragraph) || isset($options['extensions'])
         ) {
             return null;
@@ -656,11 +637,11 @@ trait WriteCheckInitialization
      * A note opener in every separate block can affect each block's local escape decisions.
      * A note in only one of several blocks does not change the rounds of its neighbors.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param string|null $parsed
      */
-    private function noteRoundSource(Node|array $tree, ?Layout $layout, ?string $parsed): bool
+    private function noteRoundSource(Node $tree, ?Layout $layout, ?string $parsed): bool
     {
         if ($parsed === null || !$this->hasNoteOpener($parsed)) {
             return false;

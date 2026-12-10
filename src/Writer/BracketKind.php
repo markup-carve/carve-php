@@ -29,20 +29,20 @@ final class BracketKind
      * (C2-W-094), and not a definition label at the start of a line, which is a line kind.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param string $path
      * @param string $value
      * @param int $at
      *
      * @return bool
      */
-    public static function expands(NodeRead $read, Node|array $tree, string $path, string $value, int $at): bool
+    public static function expands(NodeRead $read, Node $tree, string $path, string $value, int $at): bool
     {
         $node = $tree;
         $siblings = [];
         $part = '';
         foreach (explode('/', trim($path, '/')) as $part) {
-            if ($read->isAny($node, self::BRACKETED)) {
+            if ($node instanceof Node && $read->isAny($node, self::BRACKETED)) {
                 return false;
             }
             $siblings = $node;
@@ -52,7 +52,7 @@ final class BracketKind
         $previous = NodeType::SoftBreak;
         if ($at === 0 && $index > 0) {
             $sibling = $read->step($siblings, (string)($index - 1));
-            $previous = $read->kind($sibling);
+            $previous = $sibling instanceof Node ? $read->kind($sibling) : null;
         }
         $lineStart = $at > 0 ? $value[$at - 1] === "\n" : $previous === NodeType::SoftBreak || $previous === NodeType::HardBreak;
 

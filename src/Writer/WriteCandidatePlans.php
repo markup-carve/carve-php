@@ -24,9 +24,9 @@ trait WriteCandidatePlans
     /**
      * An extension may spell its source from its layout, which a bare core write does not preserve.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private function hasExtensionNode(Node|array $node): bool
+    private function hasExtensionNode(Node $node): bool
     {
         if (in_array($this->nodeRead->kind($node), self::KINDS_BLOCK_EXTENSION_INLINE_EXTENSION, true)) {
             return true;
@@ -43,10 +43,10 @@ trait WriteCandidatePlans
     /**
      * Whether a bracketed leaf contains a link inside another link. Its surrounding text can pair across that link.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param bool $inLink
      */
-    private function hasNestedLink(Node|array $node, bool $inLink = false): bool
+    private function hasNestedLink(Node $node, bool $inLink = false): bool
     {
         $link = $this->nodeRead->is($node, NodeType::Link);
         if ($link && $inLink) {
@@ -64,7 +64,7 @@ trait WriteCandidatePlans
     /**
      * The source of a bare candidate and its text and inline-node source positions for C2-W-088.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree A readonly tree, or a decoded one.
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $escapes
@@ -102,7 +102,7 @@ trait WriteCandidatePlans
     /**
      * A marked group candidate used only for its text and node ranges.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $escapes
@@ -118,7 +118,7 @@ trait WriteCandidatePlans
      *     nodeTypes?: list<string>
      * }
      */
-    public function rangeCandidate(Node|array $tree, ?Layout $layout, array $options, array $escapes, ?array $known = null): array
+    public function rangeCandidate(Node $tree, ?Layout $layout, array $options, array $escapes, ?array $known = null): array
     {
         if ($known !== null) {
             [$bare, $this->bareRepaired] = $known;
@@ -150,7 +150,7 @@ trait WriteCandidatePlans
     /**
      * `bareCandidate()` of a bare source already written with these escapes.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $escapes
@@ -164,7 +164,7 @@ trait WriteCandidatePlans
      *     ranges: array<string, array{int, int}>
      * }
      */
-    public function markedCandidate(Node|array $tree, ?Layout $layout, array $options, array $escapes, string $bare): array
+    public function markedCandidate(Node $tree, ?Layout $layout, array $options, array $escapes, string $bare): array
     {
         $write = function () use ($tree, $layout, $options, $escapes, $bare): array {
             do {
@@ -183,11 +183,11 @@ trait WriteCandidatePlans
      * One planned group write: model its leaf sources, apply the ordered escape decisions, and check the final tree.
      * A plan without a decision leaves the caller's repair state unchanged.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
-    private function planCandidate(Node|array $tree, ?Layout $layout, array $options): ?WriteResult
+    private function planCandidate(Node $tree, ?Layout $layout, array $options): ?WriteResult
     {
         $nodes = $this->nodeRead->childList($tree);
         if (count($nodes) !== 1) {

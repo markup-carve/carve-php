@@ -30,7 +30,7 @@ trait InlineRules2
     private const KINDS_SOFT_BREAK_HARD_BREAK = [NodeType::SoftBreak, NodeType::HardBreak];
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param mixed $following
      * @param string $part
      * @param string $path
@@ -39,7 +39,7 @@ trait InlineRules2
      * @param bool $traced
      */
     private function markFollowingPairedEscape(
-        AstNode|array $node,
+        AstNode $node,
         mixed $following,
         string $part,
         string $path,
@@ -49,7 +49,7 @@ trait InlineRules2
     ): void {
         $closer = self::PAIRED[$this->read->kind($node)->value ?? ''] ?? '';
         if (
-            !$traced && ($following instanceof AstNode || is_array($following)) && $this->read->is($following, NodeType::Text)
+            !$traced && $following instanceof AstNode && $this->read->is($following, NodeType::Text)
             && str_starts_with($this->read->value($following), $closer) && str_contains($part, '\\{' . $closer)
             && $this->holdsBracedOpener($node, $closer)
             && self::keepsTextBehind($this->read->value($following), $closer, $c)
@@ -81,10 +81,10 @@ trait InlineRules2
      * Whether the content of `$node` spells a braced opener of its own mark. An escaped `{` before the closer of the
      * node, as in `{/a{\{/}`, is none, and carve-js places no trial behind it.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $mark
      */
-    private function holdsBracedOpener(AstNode|array $node, string $mark): bool
+    private function holdsBracedOpener(AstNode $node, string $mark): bool
     {
         foreach ($this->read->childList($node) as $child) {
             if (str_contains(self::openText($child, $mark), '{' . $mark)) {
@@ -96,7 +96,7 @@ trait InlineRules2
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param bool $text
      * @param int $hyphens
      * @param int $dots
@@ -104,12 +104,12 @@ trait InlineRules2
      * @param bool $traced
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $visible
-     * @param array<mixed>|null $visibleNode
+     * @param \MarkupCarve\Carve\Ast\Node|null $visibleNode
      *
      * @return int
      */
     private function contentAfterNode(
-        AstNode|array $node,
+        AstNode $node,
         bool $text,
         int $hyphens,
         int &$dots,
@@ -117,7 +117,7 @@ trait InlineRules2
         bool $traced,
         Context $c,
         int &$visible,
-        AstNode|array|null &$visibleNode,
+        ?AstNode &$visibleNode,
     ): int {
         if ($text) {
             $spelled = $this->read->value($node);
@@ -147,8 +147,8 @@ trait InlineRules2
     }
 
     /**
-     * @param array<mixed> $nodes
-     * @param array<mixed> $node
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param int $dots
      * @param int $hyphens
      * @param bool $traced
@@ -161,12 +161,12 @@ trait InlineRules2
      * @param int $at
      * @param array<int, int> $dotsAhead
      * @param int $visible
-     * @param array<mixed>|null $visibleNode
+     * @param \MarkupCarve\Carve\Ast\Node|null $visibleNode
      * @param string $out
      */
     private function prepareContentNode(
         array $nodes,
-        AstNode|array $node,
+        AstNode $node,
         int $at,
         string $path,
         Context $c,
@@ -179,14 +179,14 @@ trait InlineRules2
         int $dots,
         array $dotsAhead,
         int $visible,
-        AstNode|array|null $visibleNode,
+        ?AstNode $visibleNode,
         string &$out,
     ): ?int {
         if (!$traced) {
             // Neighbor fields stay on Context because every inline node reads them.
             // C2-W-099, C2-I-114: the hyphen and dot runs a text continues.
             $c->hyphensBefore = $text ? $hyphens : 0;
-            $c->hyphenAfter = $text && ($following instanceof AstNode || is_array($following))
+            $c->hyphenAfter = $text && $following instanceof AstNode
                 && $this->read->is($following, NodeType::Text)
                 && str_starts_with($this->read->value($following), '-');
             $c->lastInContent = $text && $following === null;
@@ -205,7 +205,7 @@ trait InlineRules2
         $this->before = $visibleNode;
         $this->visibleLast = $visible;
         // The first character behind the node, which `listed()` reads too; past a braced comment it is searched.
-        $firstFollowing = ($following instanceof AstNode || is_array($following)) ? $this->first($following, $c) : null;
+        $firstFollowing = $following instanceof AstNode ? $this->first($following, $c) : null;
         $this->visibleNext = $firstFollowing !== null && !$this->isBracedComment($following)
             ? $firstFollowing : $this->visibleNext($nodes, $at, $c, $next);
         $this->textNext = $this->textFollows($nodes, $at);
@@ -231,11 +231,11 @@ trait InlineRules2
      */
     private function followingLineTail(mixed $following): ?string
     {
-        return ($following instanceof AstNode || is_array($following)) ? $this->spanLineTail($following) : null;
+        return $following instanceof AstNode ? $this->spanLineTail($following) : null;
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
      * @param string $path
      * @param \MarkupCarve\Carve\Ast\NodeType|null $type
@@ -255,7 +255,7 @@ trait InlineRules2
 
     /**
      * @param \MarkupCarve\Carve\Writer\Plan $plan
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param bool $text
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param string $part
@@ -265,7 +265,7 @@ trait InlineRules2
      */
     private function planInlinePart(
         Plan $plan,
-        AstNode|array $node,
+        AstNode $node,
         int $first,
         int $at,
         string $path,
@@ -294,7 +294,7 @@ trait InlineRules2
      * first glued closer on; a verbatim span that ends elsewhere than its spelling loses its value, or the node when it
      * reads as another type, and every node that starts inside such a span is lost.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param array{0: array<int>, 1: array<int>, 2: array<int>} $parts Each written part: its offset in `$out`, its first and last node.
      * @param string $out
      * @param string $path
@@ -372,7 +372,7 @@ trait InlineRules2
     /**
      * The first part whose closing backtick the part behind it joins.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param array{0: array<int>, 1: array<int>, 2: array<int>} $parts
      * @param string $out
      *
@@ -396,7 +396,7 @@ trait InlineRules2
      * C2-I-015: a backtick that a part other than a verbatim span ends with behind an odd run of backslashes is
      * escaped text, no closer a run behind it could join.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $last The last node of the part.
      * @param string $out
      * @param int $at The backtick in `$out`.
@@ -457,7 +457,7 @@ trait InlineRules2
      * of only empty texts reads back as none, reported at its first node. Content of nothing else, or ending in such a
      * run, is the loss of its parent (`loseEmptyContent`, `endsInLoneEmptyText`).
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
      * @param string $path
      *
@@ -466,7 +466,7 @@ trait InlineRules2
     private function loseLoneEmptyText(array $nodes, int $at, string $path): void
     {
         $before = $nodes[$at - 1] ?? null;
-        if (($before instanceof AstNode || is_array($before)) && $this->read->is($before, NodeType::Text)) {
+        if (($before instanceof AstNode) && $this->read->is($before, NodeType::Text)) {
             return;
         }
         $run = self::emptyTextRun($nodes, $at);
@@ -489,6 +489,7 @@ trait InlineRules2
         if (!is_array($children) || $children === [] || self::onlyEmptyText($children)) {
             return false;
         }
+        /** @var array<int, \MarkupCarve\Carve\Ast\Node> $children */
         $children = array_values($children);
 
         return self::emptyTextRun($children, count($children) - 1) !== null;
@@ -497,7 +498,7 @@ trait InlineRules2
     /**
      * The first and last index of the run of texts around `at` when all of them are empty.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
      *
      * @return array{int, int}|null
@@ -507,12 +508,12 @@ trait InlineRules2
         $read = new NodeRead();
         $node = $nodes[$at] ?? null;
         if (
-            (!$node instanceof AstNode && !is_array($node)) || !$read->is($node, NodeType::Text)
+            (!$node instanceof AstNode) || !$read->is($node, NodeType::Text)
             || $read->string($node, 'value') !== ''
         ) {
             return null;
         }
-        $empty = static fn (mixed $node): bool => ($node instanceof AstNode || is_array($node)) && $read->is($node, NodeType::Text)
+        $empty = static fn (mixed $node): bool => $node instanceof AstNode && $read->is($node, NodeType::Text)
             && $read->string($node, 'value') === '';
         $first = $at;
         $last = $at;
@@ -533,11 +534,11 @@ trait InlineRules2
     /**
      * The line up to the first break of a following verbatim span, for the opener test of text before it.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return string|null
      */
-    private function spanLineTail(AstNode|array $node): ?string
+    private function spanLineTail(AstNode $node): ?string
     {
         $type = $this->read->kind($node);
         if (!in_array($type, self::KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE, true)) {
@@ -559,7 +560,7 @@ trait InlineRules2
 
     /**
      * @param \MarkupCarve\Carve\Writer\Context $c
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
      * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      *
@@ -585,9 +586,6 @@ trait InlineRules2
         $probe->escapeFollowingPipeAt = -1;
         for ($i = $at + 1, $n = count($nodes); $i < $n; $i++) {
             $node = $nodes[$i];
-            if (!$node instanceof AstNode && !is_array($node)) {
-                continue;
-            }
             $nextType = Kinds::of($node);
             $spanSpelling = $this->simpleSpanSpelling($node);
             if (in_array($nextType, self::KINDS_SOFT_BREAK_HARD_BREAK, true)) {
@@ -627,7 +625,7 @@ trait InlineRules2
 
     private function multilineSpan(mixed $node, ?NodeType $type): bool
     {
-        return ($node instanceof AstNode || is_array($node)) && in_array($type, self::KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE, true)
+        return $node instanceof AstNode && in_array($type, self::KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE, true)
             && str_contains($this->read->value($node), "\n");
     }
 }

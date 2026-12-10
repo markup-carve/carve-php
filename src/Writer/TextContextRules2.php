@@ -597,7 +597,7 @@ trait TextContextRules2
                 self::KINDS_LINK_IMAGE_AND_3,
                 true,
             )
-            && (str_contains($c->flatAtoms[$behind] ?? '', $ch) || $this->holdsPairable($c->flatNodes[$behind] ?? [], $ch));
+            && (str_contains($c->flatAtoms[$behind] ?? '', $ch) || $this->holdsPairable($c->flatNodes[$behind] ?? null, $ch));
     }
 
     /**
@@ -625,13 +625,16 @@ trait TextContextRules2
     /**
      * Whether `$node` holds a `$mark` that can open or close: C2-I-047, one between two word characters cannot.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|null $node
      * @param string $mark
      *
      * @return bool
      */
-    private function holdsPairable(Node|array $node, string $mark): bool
+    private function holdsPairable(?Node $node, string $mark): bool
     {
+        if ($node === null) {
+            return false;
+        }
         [$closes, , $blocked] = $this->heldMarks($node, $mark);
 
         return $closes && !$blocked;
@@ -643,12 +646,12 @@ trait TextContextRules2
      * end does not form (C2-I-053). The content stands between the marks of its node, and a mark glued before a closing
      * mark of its own kind makes a run, which is text (C2-I-049). A bracketed node keeps its marks to itself.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $mark
      *
      * @return array{0: bool, 1: bool, 2: bool}
      */
-    private function heldMarks(Node|array $node, string $mark): array
+    private function heldMarks(Node $node, string $mark): array
     {
         $closes = false;
         $between = false;

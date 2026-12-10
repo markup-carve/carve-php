@@ -19,7 +19,7 @@ trait RepairPlannerRules8
      *     paths: array<int, string>,
      *     nodes: array<int, array{string, string, int, int}>
      * } $candidate
-     * @param array<mixed> $read
+     * @param \MarkupCarve\Carve\Ast\Node $read
      * @param string $path
      * @param int $end
      * @param int $first
@@ -27,15 +27,12 @@ trait RepairPlannerRules8
      *
      * @return array<array{string, int}>
      */
-    private function probeOpeners(array $candidate, array $read, string $path, int $end, int $first, string $closer): array
+    private function probeOpeners(array $candidate, Node $read, string $path, int $end, int $first, string $closer): array
     {
         $found = [];
         $pending = [$read];
         while ($pending !== []) {
             $item = array_pop($pending);
-            if (!is_array($item)) {
-                continue;
-            }
             foreach ($this->nodeRead->childList($item) as $child) {
                 $pending[] = $child;
             }
@@ -163,7 +160,7 @@ trait RepairPlannerRules8
      *     paths: array<int, string>,
      *     nodes: array<int, array{string, string, int, int}>
      * } $candidate
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $item
+     * @param \MarkupCarve\Carve\Ast\Node $item
      * @param string $closer
      * @param int $first
      * @param int $end
@@ -171,7 +168,7 @@ trait RepairPlannerRules8
      *
      * @return array{int, array{string, int}}|null
      */
-    private function probeOpener(array $candidate, Node|array $item, string $path, int $end, int $first, string $closer): ?array
+    private function probeOpener(array $candidate, Node $item, string $path, int $end, int $first, string $closer): ?array
     {
         $pos = $this->nodeRead->offsets($item);
         if ($pos === null) {
@@ -254,7 +251,7 @@ trait RepairPlannerRules8
      * depth squared.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $leaf The leaf block `$node` stands in, or its own path where it is no inline container.
      * @param array<string, int> $order
@@ -262,7 +259,7 @@ trait RepairPlannerRules8
      */
     private static function textLeaves(
         NodeRead $nodeRead,
-        Node|array $node,
+        Node $node,
         string $path,
         string $leaf,
         array &$order,
@@ -281,11 +278,11 @@ trait RepairPlannerRules8
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param array<string, int> $order
      */
-    private static function textOrder(NodeRead $nodeRead, Node|array $node, string $path, array &$order): void
+    private static function textOrder(NodeRead $nodeRead, Node $node, string $path, array &$order): void
     {
         if ($nodeRead->is($node, NodeType::Text)) {
             $order[$path] = count($order);
@@ -296,14 +293,14 @@ trait RepairPlannerRules8
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $expected
-     * @param array<mixed>|null $actual
+     * @param \MarkupCarve\Carve\Ast\Node $expected
+     * @param \MarkupCarve\Carve\Ast\Node|null $actual
      * @param string $path
      * @param array<string, array<int, true>> $differences
      */
     private function textDifferences(
-        Node|array $expected,
-        ?array $actual,
+        Node $expected,
+        ?Node $actual,
         string $path,
         array &$differences,
     ): void {
@@ -321,15 +318,15 @@ trait RepairPlannerRules8
         $actualChildren = $this->nodeRead->childList($actual);
         foreach ($this->nodeRead->childList($expected) as $index => $child) {
             $other = $actualChildren[$index] ?? null;
-            $this->textDifferences($child, is_array($other) ? $other : null, $path . '/children/' . $index, $differences);
+            $this->textDifferences($child, $other, $path . '/children/' . $index, $differences);
         }
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $expected
-     * @param array<mixed>|null $actual
+     * @param \MarkupCarve\Carve\Ast\Node $expected
+     * @param \MarkupCarve\Carve\Ast\Node|null $actual
      */
-    private function firstTextDifference(Node|array $expected, ?array $actual): ?int
+    private function firstTextDifference(Node $expected, ?Node $actual): ?int
     {
         $value = $this->nodeRead->value($expected);
         $other = $this->nodeRead->is($actual, NodeType::Text) ? $this->nodeRead->value($actual) : '';

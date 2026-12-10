@@ -27,7 +27,7 @@ trait InlineRules1
     /**
      * The counts of `/` and `*` in the leaf, for the pairing test (C2-W-093).
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      *
      * @return array<string, int>
      */
@@ -40,14 +40,13 @@ trait InlineRules1
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param array<string, int> $counts
      *
      * @return void
      */
     private static function count(array $nodes, array &$counts): void
     {
-        $read = new NodeRead();
         foreach ($nodes as $node) {
             if ($node instanceof ReadonlyText) {
                 if (strpbrk($node->value, '/*') !== false) {
@@ -57,44 +56,21 @@ trait InlineRules1
 
                 continue;
             }
-            if ($node instanceof Node) {
-                if ($node instanceof ReadonlySmartPunctuation) {
-                    $counts['/'] += substr_count($node->source, '/');
-                } elseif (isset(self::PAIRED[$node->type()->value])) {
-                    $counts[self::PAIRED[$node->type()->value]] += 2;
-                }
-                /** @var array<int, \MarkupCarve\Carve\Ast\Node> $children */
-                $children = $node->children ?? [];
-                self::count($children, $counts);
-
-                continue;
+            if ($node instanceof ReadonlySmartPunctuation) {
+                $counts['/'] += substr_count($node->source, '/');
+            } elseif (isset(self::PAIRED[$node->type()->value])) {
+                $counts[self::PAIRED[$node->type()->value]] += 2;
             }
-            if (!is_array($node)) {
-                continue;
-            }
-            $type = $read->kind($node);
-            $value = $read->string($node, $type === NodeType::Text ? 'value' : 'source');
-            if ($type === NodeType::Text && $value !== null) {
-                if (strpbrk($value, '/*') !== false) {
-                    $counts['/'] += substr_count($value, '/');
-                    $counts['*'] += substr_count($value, '*');
-                }
-            } elseif ($type === NodeType::SmartPunctuation && $value !== null) {
-                $counts['/'] += substr_count($value, '/');
-            } elseif ($type !== null && isset(self::PAIRED[$type->value])) {
-                $counts[self::PAIRED[$type->value]] += 2;
-            }
-            $children = $read->children($node);
-            if ($children !== null) {
-                self::count($children, $counts);
-            }
+            /** @var array<int, \MarkupCarve\Carve\Ast\Node> $children */
+            $children = $node->children ?? [];
+            self::count($children, $counts);
         }
     }
 
     /**
      * Writes a list of inline nodes behind what `$c` says was written last.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path Path of the list, such as `/children/0/children`.
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next First character written behind the list, -1 at the end of the content.
@@ -174,7 +150,7 @@ trait InlineRules1
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
@@ -193,24 +169,6 @@ trait InlineRules1
         $afterReported = $kinds === [] ? null : clone $c;
         // A first-line escape of the block writer reports its kind to the leaf before the first write (FirstLine).
         $applied = $c->kinds;
-        $fastAdded = [];
-        $hashOnlyText = false;
-        $only = count($nodes) === 1 && is_array($nodes[0] ?? null) && $this->read->is($nodes[0], NodeType::Text)
-            ? $this->read->string($nodes[0], 'value') : null;
-        if (
-            $only !== null && $kinds === ['#' => true]
-            && $c->runPairEscapes === [] && !$c->inCell && $this->leftBare($kinds)
-            && !str_contains($only, "\n") && rtrim($only, " \t") === $only
-        ) {
-            $fast = Text::expandedHashKind($only, $out, $c);
-            if ($fast !== null) {
-                [$out, $fastAdded] = $fast;
-                $applied['#'] = true;
-                // A leaf with only text and no other mark cannot acquire another inline kind when hashes are escaped.
-                $hashOnlyText = strspn($only, 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 #{}')
-                === strlen($only);
-            }
-        }
         while (array_diff_key($kinds, $applied) !== [] && $this->leftBare($kinds)) {
             $this->bareLeads = [];
             $applied += $kinds;
@@ -225,14 +183,13 @@ trait InlineRules1
             $c->writerState = $first->writerState;
         }
         // C2-W-088: a leaf whose kind rounds would read back as other inline content keeps the reported escapes only.
-        if ($afterReported !== null && $out !== $reported && !$hashOnlyText) {
+        if ($afterReported !== null && $out !== $reported) {
             $outShape = $this->inlineShape($out, $c);
             if ($outShape !== $this->treeShape($nodes) && $outShape !== $this->inlineShape($reported, $c)) {
                 foreach (get_object_vars($afterReported) as $name => $field) {
                     $c->{$name} = $field;
                 }
                 $out = $reported;
-                $fastAdded = [];
             }
         }
         // C2-W-088: where a node did not read back, the backtick kind rounds give way to the reported openers.
@@ -247,10 +204,6 @@ trait InlineRules1
             }
             $c->writerState = $first->writerState;
             $c->tickReportedOnly = false;
-            $fastAdded = [];
-        }
-        if ($fastAdded !== []) {
-            $this->w->text->recordExpandedHash($c, $fastAdded);
         }
         $c->kinds = [];
 
@@ -258,7 +211,7 @@ trait InlineRules1
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
@@ -310,7 +263,7 @@ trait InlineRules1
     /**
      * `contentPairs()` of content the leaf wrote before.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
@@ -359,18 +312,14 @@ trait InlineRules1
     /**
      * The shape of the tree's own inline nodes, spelled as `shape()` spells parsed ones.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param bool $numbered Without it the footnote numbers stay out, as an inline read alone gives none.
      */
     private function treeShape(array $nodes, bool $numbered = true): string
     {
         $out = '';
         foreach ($nodes as $node) {
-            if (!$node instanceof Node && !is_array($node)) {
-                return '';
-            }
-            $fields = $node instanceof Node
-                ? (new ReadonlyInput(kinds: true, nodeIds: false))->fields($node) : $node;
+            $fields = (new ReadonlyInput(kinds: true, nodeIds: false))->fields($node);
             unset($fields['type'], $fields['children'], $fields['pos'], $fields[self::BRACED_FORM]);
             if (!$numbered) {
                 unset($fields['number']);
@@ -486,7 +435,7 @@ trait InlineRules1
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
@@ -517,9 +466,6 @@ trait InlineRules1
         [$dotted, $dotsAhead] = $this->contentDotsAhead($nodes, $traced);
         for ($at = 0; $at < $count; $at++) {
             $node = $nodes[$at];
-            if (!$node instanceof Node && !is_array($node)) {
-                continue;
-            }
             $type = $this->read->kind($node);
             $following = $nodes[$at + 1] ?? null;
             $text = $type === NodeType::Text;
@@ -543,7 +489,7 @@ trait InlineRules1
             );
             $first = $at;
             if (
-                $type === NodeType::Code && BraceBlock::of($node) === '' && ($following instanceof Node || is_array($following))
+                $type === NodeType::Code && BraceBlock::of($node) === '' && ($following instanceof Node)
                 && $this->read->is($following, NodeType::Code)
             ) {
                 [$part, $at] = $this->codeRun($nodes, $at, $path, $c);
@@ -571,7 +517,7 @@ trait InlineRules1
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param bool $traced
      *
      * @return array{bool, array<int, int>}
@@ -581,7 +527,7 @@ trait InlineRules1
         // C2-I-114: a list whose nodes hold no dot of their own has no dot runs.
         $dotted = false;
         foreach ($traced ? [] : $nodes as $node) {
-            if (($node instanceof Node || is_array($node)) && $this->read->textHolds($node, '.', 'children')) {
+            if ($this->read->textHolds($node, '.', 'children')) {
                 $dotted = true;
 
                 break;
@@ -592,7 +538,7 @@ trait InlineRules1
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param array{array<int, int>, array<int, int>, array<int, int>} $parts
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param string $path

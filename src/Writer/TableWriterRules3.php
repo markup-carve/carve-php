@@ -48,9 +48,9 @@ trait TableWriterRules3
     /**
      * Whether a link or image of the row has a title with a backtick.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private function titleTicks(Node|array $node): bool
+    private function titleTicks(Node $node): bool
     {
         if (str_contains($this->w->read->string($node, 'tooltip') ?? '', '`')) {
             return true;
@@ -68,9 +68,9 @@ trait TableWriterRules3
      * C2-B-169: a bare backtick run of one cell can pair with a run of a later cell of its line and hide the pipes
      * between them. The cells of a row that hold a backtick, up to two.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $row
+     * @param \MarkupCarve\Carve\Ast\Node $row
      */
-    private function tickedCells(Node|array $row): int
+    private function tickedCells(Node $row): int
     {
         $count = 0;
         foreach ($this->w->read->childList($row) as $cell) {
@@ -90,11 +90,11 @@ trait TableWriterRules3
      * The cell behind the hidden pipe starts with a letter, a digit or a backtick of its text: a span or punctuation
      * there is compared again in the round, which can ask for more.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $row
+     * @param \MarkupCarve\Carve\Ast\Node $row
      * @param string $path
      * @param array<int, string> $cells The first character written behind the hidden pipe, by cell.
      */
-    private function plainTicks(Node|array $row, string $path, array $cells): bool
+    private function plainTicks(Node $row, string $path, array $cells): bool
     {
         $nodes = [];
         foreach ($this->spans->rows[$path] ?? $this->rowCells($row, $path) as [$cell]) {
@@ -119,9 +119,9 @@ trait TableWriterRules3
     /**
      * Whether the cell is one paragraph of text with no sigil glued before a backtick.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $cell
+     * @param \MarkupCarve\Carve\Ast\Node $cell
      */
-    private function plainText(Node|array $cell): bool
+    private function plainText(Node $cell): bool
     {
         if (count($this->w->read->childList($cell)) !== 1) {
             return false;
@@ -139,19 +139,19 @@ trait TableWriterRules3
     /**
      * The inline nodes of the first block of a cell.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed>|null $cell
+     * @param \MarkupCarve\Carve\Ast\Node|null $cell
      *
-     * @return array<int, array<mixed>|\MarkupCarve\Carve\Ast\Node>
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>
      */
-    private function cellInlines(Node|array|null $cell): array
+    private function cellInlines(?Node $cell): array
     {
         return $this->w->read->childList($this->w->read->childList($cell)[0] ?? null);
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private function holdsTick(Node|array $node): bool
+    private function holdsTick(Node $node): bool
     {
         if ($this->w->read->isAny($node, self::KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE)) {
             return true;
@@ -169,12 +169,12 @@ trait TableWriterRules3
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $row
+     * @param \MarkupCarve\Carve\Ast\Node $row
      * @param string $path
      *
-     * @return \Generator<int, array{0: \MarkupCarve\Carve\Ast\Node|array<mixed>, 1: string}> Each cell and its path.
+     * @return \Generator<int, array{0: \MarkupCarve\Carve\Ast\Node, 1: string}> Each cell and its path.
      */
-    private function rowCells(Node|array $row, string $path): Generator
+    private function rowCells(Node $row, string $path): Generator
     {
         foreach ($this->w->read->childList($row) as $at => $cell) {
             yield [$cell, $path . '/children/' . $at];
@@ -184,12 +184,12 @@ trait TableWriterRules3
     /**
      * C2-W-065, C2-W-098: a row attribute glued to the closing pipe.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $row
+     * @param \MarkupCarve\Carve\Ast\Node $row
      * @param string $path
      *
      * @return string
      */
-    private function rowAttributes(Node|array $row, string $path): string
+    private function rowAttributes(Node $row, string $path): string
     {
         return BraceBlock::of($row);
     }
@@ -197,7 +197,7 @@ trait TableWriterRules3
     /**
      * The prefix and the content lines of a cell (C2-W-062, C2-W-063).
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $cell
+     * @param \MarkupCarve\Carve\Ast\Node $cell
      * @param string $path
      * @param bool $head
      * @param bool $bodyHeader
@@ -206,7 +206,7 @@ trait TableWriterRules3
      *
      * @return array{0: string, 1: array<int, array<int, string>>}
      */
-    private function cell(Node|array $cell, string $path, bool $head, bool $bodyHeader, int $below, int $covers): array
+    private function cell(Node $cell, string $path, bool $head, bool $bodyHeader, int $below, int $covers): array
     {
         if ($this->w->read->span($cell) !== null) {
             return $this->mark($cell, $path, $head, $bodyHeader);
@@ -250,7 +250,7 @@ trait TableWriterRules3
      * by the text that holds it.
      *
      * @param string $content
-     * @param array<int, array<mixed>|\MarkupCarve\Carve\Ast\Node> $blocks
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $blocks
      * @param string $path
      *
      * @return void
@@ -274,9 +274,9 @@ trait TableWriterRules3
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $cell
+     * @param \MarkupCarve\Carve\Ast\Node $cell
      */
-    private function alignmentMark(Node|array $cell): string
+    private function alignmentMark(Node $cell): string
     {
         $align = self::ALIGN_MARKS[$this->w->read->align($cell) ?? ''] ?? '';
         $valign = self::VALIGN_MARKS[$this->w->read->valign($cell) ?? ''] ?? '';
@@ -288,12 +288,12 @@ trait TableWriterRules3
      * C2-L-036: what the delimited form of a table without rows cannot hold: a head, a foot, a comment, the attributes
      * of a body and what a body holds.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return void
      */
-    private function loseEmptyGroups(Node|array $node, string $path): void
+    private function loseEmptyGroups(Node $node, string $path): void
     {
         foreach ($this->w->read->childList($node) as $g => $group) {
             $at = $path . '/children/' . $g;
@@ -312,14 +312,14 @@ trait TableWriterRules3
     /**
      * C2-W-063: a mark is written bare, with the header mark in the head only.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $cell
+     * @param \MarkupCarve\Carve\Ast\Node $cell
      * @param string $path
      * @param bool $head
      * @param bool $bodyHeader
      *
      * @return array{0: string, 1: array<int, array<int, string>>}
      */
-    private function mark(Node|array $cell, string $path, bool $head, bool $bodyHeader): array
+    private function mark(Node $cell, string $path, bool $head, bool $bodyHeader): array
     {
         $this->markLoss($cell, $path, isset($this->blocked[$path]) ? $head || $bodyHeader : null);
 
@@ -333,13 +333,13 @@ trait TableWriterRules3
      * A mark that joins nothing reads back as a text cell (C2-B-173), a header cell where its row reads as one, so its
      * `header` or else its `span` differs, the first in node order.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $cell
+     * @param \MarkupCarve\Carve\Ast\Node $cell
      * @param string $path
      * @param bool|null $blockedHeader The header of the read-back cell of a mark that joins nothing, else null.
      *
      * @return void
      */
-    private function markLoss(Node|array $cell, string $path, ?bool $blockedHeader): void
+    private function markLoss(Node $cell, string $path, ?bool $blockedHeader): void
     {
         if ($blockedHeader !== null) {
             $field = $this->w->read->header($cell) !== $blockedHeader ? 'header' : 'span';
@@ -358,9 +358,9 @@ trait TableWriterRules3
      * The first field of a mark cell, in node order, that its read-back does not keep: a mark reads back with `header`
      * false, no children and no other field (C2-A-092).
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $cell
+     * @param \MarkupCarve\Carve\Ast\Node $cell
      */
-    private function markField(Node|array $cell): ?string
+    private function markField(Node $cell): ?string
     {
         foreach ($this->w->read->fieldNames($cell) as $field) {
             $kept = match ($field) {
@@ -392,7 +392,7 @@ trait TableWriterRules3
         }
         $rows = [];
         foreach ($items as $at => $item) {
-            if (($item instanceof Node || is_array($item)) && $this->w->read->is($item, NodeType::TableRow)) {
+            if ($item instanceof Node && $this->w->read->is($item, NodeType::TableRow)) {
                 $rows[$path . '/children/' . $at] = $item;
             }
         }
@@ -449,7 +449,7 @@ trait TableWriterRules3
 
                 continue;
             }
-            if (!($item instanceof Node || is_array($item)) || !$this->w->read->is($item, NodeType::TableRow)) {
+            if (!$item instanceof Node || !$this->w->read->is($item, NodeType::TableRow)) {
                 continue;
             }
             $marked = $this->spans->rows[$path . '/children/' . $at] ?? null;
@@ -495,12 +495,12 @@ trait TableWriterRules3
     /**
      * C2-W-011: the cell fields no source spells.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $cell
+     * @param \MarkupCarve\Carve\Ast\Node $cell
      * @param string $path
      *
      * @return void
      */
-    private function unspellable(Node|array $cell, string $path): void
+    private function unspellable(Node $cell, string $path): void
     {
         foreach (['scope', 'headerIds'] as $field) {
             if ($this->w->read->has($cell, $field)) {
@@ -515,7 +515,7 @@ trait TableWriterRules3
     /**
      * The content of a cell, whose only block is a cell paragraph (`FlatSlots`).
      *
-     * @param array<mixed> $blocks
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $blocks
      * @param string $path
      * @param bool $kind
      *
@@ -524,7 +524,7 @@ trait TableWriterRules3
     private function content(array $blocks, string $path, bool $kind): string
     {
         $block = $blocks[0] ?? null;
-        if (!$block instanceof Node && !is_array($block)) {
+        if (!$block instanceof Node) {
             return '';
         }
         $inlines = $this->w->read->childList($block);
@@ -555,7 +555,7 @@ trait TableWriterRules3
      * @param array<array{0: int, 1: int}> $lines The continuation line and the covered column of each wrap.
      * @param string $path
      * @param bool $terminalHardBreak
-     * @param array<mixed> $blocks
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $blocks
      *
      * @return array<int, array<int, string>> By line and covered column.
      */

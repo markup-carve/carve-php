@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer\PlannerTrace;
 
-use MarkupCarve\Carve\Writer\Check\Node;
+use MarkupCarve\Carve\Test\Support\ReadonlyTree;
 use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
 use MarkupCarve\Carve\Writer\Check\TreeSpell;
 use MarkupCarve\Carve\Writer\Check\WriterState;
@@ -65,7 +65,7 @@ final class ProbeGlueTest extends TestCase
      */
     private static function repaired(array $paragraph): string
     {
-        $document = Node::mirror(['type' => 'document', 'children' => [$paragraph]]);
+        $document = ReadonlyTree::written(['type' => 'document', 'children' => [$paragraph]]);
         $w = new WriterState(new TreeSpell());
         $w->groupWriter = new TreeGroupWriter();
         $w->passes()->writeGroup($document, $document->children(), true);

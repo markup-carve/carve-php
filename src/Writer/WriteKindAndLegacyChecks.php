@@ -23,7 +23,7 @@ trait WriteKindAndLegacyChecks
      * @phpstan-param BareRead|null $firstBare
      * @phpstan-param MarkedBare|null $markedBare
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
@@ -42,7 +42,7 @@ trait WriteKindAndLegacyChecks
      * @param bool $unsettledByKind
      */
     private function checkedKindCandidate(
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         WriteResult $result,
@@ -140,7 +140,7 @@ trait WriteKindAndLegacyChecks
     }
 
     /**
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param bool $ownFirst
@@ -152,7 +152,7 @@ trait WriteKindAndLegacyChecks
      * @param string $parsed
      */
     private function parsedBareCandidate(
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         string $bare,
@@ -184,7 +184,7 @@ trait WriteKindAndLegacyChecks
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param string $parsed
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param array<string, array<int, true>> $localEscapes
@@ -193,7 +193,7 @@ trait WriteKindAndLegacyChecks
      * @param bool $pairsOnly
      */
     private function checkedKindEligible(
-        Node|array $tree,
+        Node $tree,
         WriteResult $result,
         string $parsed,
         array $localEscapes,
@@ -210,7 +210,7 @@ trait WriteKindAndLegacyChecks
      *
      * @param-out MarkedBare $markedBare
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string $bare
@@ -223,7 +223,7 @@ trait WriteKindAndLegacyChecks
      * @param bool $unsettledByKind
      */
     private function reportedKindCandidate(
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         string $bare,
@@ -255,7 +255,7 @@ trait WriteKindAndLegacyChecks
     }
 
     /**
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
@@ -267,7 +267,7 @@ trait WriteKindAndLegacyChecks
      * @param bool $depthCapSeen
      */
     private function checkedEarlySettlement(
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         WriteResult $result,
@@ -310,7 +310,7 @@ trait WriteKindAndLegacyChecks
     }
 
     /**
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $seed
@@ -323,7 +323,7 @@ trait WriteKindAndLegacyChecks
      * @param array<int, array{int, int, string, string, string}>|null $spans
      */
     private function legacyPasses(
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         array $seed,
@@ -376,7 +376,7 @@ trait WriteKindAndLegacyChecks
 
     /**
      * @param array<int, \MarkupCarve\Carve\Writer\RepairPlanner> $passes
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
@@ -387,7 +387,7 @@ trait WriteKindAndLegacyChecks
      */
     private function legacyJoinedPasses(
         array $passes,
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         string $treePrint,
@@ -421,7 +421,7 @@ trait WriteKindAndLegacyChecks
      * @phpstan-param BareRead|null $firstBare
      * @phpstan-param MarkedBare|null $markedBare
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
@@ -440,7 +440,7 @@ trait WriteKindAndLegacyChecks
      * @param array<string, array<int, true>> $pairEscapes
      * @param bool $unchecked
      * @param array<mixed>|null $markedBare
-     * @param array<string, mixed> $original
+     * @param \MarkupCarve\Carve\Ast\Node $original
      * @param \MarkupCarve\Carve\Layout\Layout|null $originalLayout
      * @param array<int, array{int, int, int, int, bool}>|null $groups
      *
@@ -449,7 +449,7 @@ trait WriteKindAndLegacyChecks
      * }
      */
     private function legacyRepair(
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         WriteResult $result,
@@ -468,7 +468,7 @@ trait WriteKindAndLegacyChecks
         array $pairEscapes,
         bool $unchecked,
         ?array $markedBare,
-        Node|array $original,
+        Node $original,
         ?Layout $originalLayout,
         ?array $groups,
     ): WriteResult|array {
@@ -556,7 +556,7 @@ trait WriteKindAndLegacyChecks
     /**
      * @phpstan-param BareRead|null $firstBare
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int>> $removed
@@ -575,7 +575,7 @@ trait WriteKindAndLegacyChecks
      * }
      */
     private function legacyBareRead(
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         array $removed,

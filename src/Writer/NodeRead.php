@@ -10,10 +10,9 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Position;
 
 /**
- * The writer's one read layer over a node: the decoded array the writer walks today, or the readonly node it walks
- * once the writer input flips (stage W2f). Both forms give the same value for each read, so the flip changes only the
- * producer. Stateless: `State::$read` holds the one a write uses. What the producer decides per walk (an
- * abbreviation `expansion` dropped past the expansion budget, a render view's `origin`) stays with the producer.
+ * The writer's one read layer over a readonly node. Stateless: `State::$read` holds the one a write uses. What the
+ * producer decides per walk (an abbreviation `expansion` dropped past the expansion budget, a render view's `origin`)
+ * stays with the producer.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
@@ -35,73 +34,51 @@ final class NodeRead
      */
     private array $kinds = [];
 
-    /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
-     */
-    public function kind(Node|array|null $node): ?NodeType
+    public function kind(?Node $node): ?NodeType
     {
-        if ($node instanceof Node) {
-            return $this->kinds[$node::class] ??= $node->type();
-        }
-        $type = $node['type'] ?? null;
+        return $node === null ? null : $this->kinds[$node::class] ??= $node->type();
+    }
 
-        return $type instanceof NodeType ? $type : null;
+    public function is(?Node $node, NodeType $kind): bool
+    {
+        return $node !== null && ($this->kinds[$node::class] ??= $node->type()) === $kind;
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
-     * @param \MarkupCarve\Carve\Ast\NodeType $kind
-     */
-    public function is(Node|array|null $node, NodeType $kind): bool
-    {
-        if ($node instanceof Node) {
-            return ($this->kinds[$node::class] ??= $node->type()) === $kind;
-        }
-
-        return ($node['type'] ?? null) === $kind;
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
+     * @param \MarkupCarve\Carve\Ast\Node|null $node
      * @param array<\MarkupCarve\Carve\Ast\NodeType> $kinds
      */
-    public function isAny(Node|array|null $node, array $kinds): bool
+    public function isAny(?Node $node, array $kinds): bool
     {
-        $kind = $node instanceof Node ? $this->kinds[$node::class] ??= $node->type() : $node['type'] ?? null;
-
-        return $kind instanceof NodeType && in_array($kind, $kinds, true);
+        return $node !== null && in_array($this->kinds[$node::class] ??= $node->type(), $kinds, true);
     }
 
     /**
      * The children, null where the node has none to hold.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
-     *
-     * @return array<int, array<DecodedValue>|\MarkupCarve\Carve\Ast\Node>|null
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>|null
      */
-    public function children(Node|array|null $node): ?array
+    public function children(?Node $node): ?array
     {
-        $children = $node instanceof Node ? $node->children ?? null : $node['children'] ?? null;
+        $children = $node->children ?? null;
         if (!is_array($children)) {
             return null;
         }
 
-        /** @var array<int, array<DecodedValue>|\MarkupCarve\Carve\Ast\Node> $children */
+        /** @var array<int, \MarkupCarve\Carve\Ast\Node> $children */
         return $children;
     }
 
     /**
      * The children, an empty list where the node has none.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
-     *
-     * @return array<int, array<DecodedValue>|\MarkupCarve\Carve\Ast\Node>
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>
      */
-    public function childList(Node|array|null $node): array
+    public function childList(?Node $node): array
     {
-        $children = $node instanceof Node ? $node->children ?? null : $node['children'] ?? null;
+        $children = $node->children ?? null;
 
-        /** @var array<int, array<DecodedValue>|\MarkupCarve\Carve\Ast\Node> */
+        /** @var array<int, \MarkupCarve\Carve\Ast\Node> */
         return is_array($children) ? $children : [];
     }
 
@@ -117,118 +94,89 @@ final class NodeRead
 
     /**
      * The `value` of a text-like node, empty where it has none.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
      */
-    public function value(Node|array|null $node): string
+    public function value(?Node $node): string
     {
-        $value = $node instanceof Node ? $node->value ?? null : $node['value'] ?? null;
+        $value = $node->value ?? null;
 
         return is_string($value) ? $value : '';
     }
 
     /**
      * The `name` of a node (a snippet, an extension, a symbol).
-     *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
      */
-    public function name(Node|array|null $node): ?string
+    public function name(?Node $node): ?string
     {
-        $value = $node instanceof Node ? $node->name ?? null : $node['name'] ?? null;
+        $value = $node->name ?? null;
 
         return is_string($value) ? $value : null;
     }
 
     /**
      * The authored `form` of a node.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
      */
-    public function form(Node|array|null $node): ?string
+    public function form(?Node $node): ?string
     {
-        return $this->stringOf($node instanceof Node ? $node->form ?? null : $node['form'] ?? null);
+        return $this->stringOf($node->form ?? null);
     }
 
     /**
      * The `source` of a node where it is a string.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
      */
-    public function source(Node|array|null $node): ?string
+    public function source(?Node $node): ?string
     {
-        $value = $node instanceof Node ? $node->source ?? null : $node['source'] ?? null;
+        $value = $node->source ?? null;
 
         return is_string($value) ? $value : null;
     }
 
     /**
      * The `alt` text of a node.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
      */
-    public function alt(Node|array|null $node): ?string
+    public function alt(?Node $node): ?string
     {
-        $value = $node instanceof Node ? $node->alt ?? null : $node['alt'] ?? null;
+        $value = $node->alt ?? null;
 
         return is_string($value) ? $value : null;
     }
 
-    /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
-     * @param string $field
-     */
-    public function string(Node|array|null $node, string $field): ?string
+    public function string(?Node $node, string $field): ?string
     {
-        return $this->stringOf($node instanceof Node ? $node->{$field} ?? null : $node[$field] ?? null);
+        return $this->stringOf($node->{$field} ?? null);
     }
 
-    /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
-     * @param string $field
-     */
-    public function int(Node|array|null $node, string $field): ?int
+    public function int(?Node $node, string $field): ?int
     {
-        $value = $node instanceof Node ? $node->{$field} ?? null : $node[$field] ?? null;
+        $value = $node->{$field} ?? null;
 
         return is_int($value) ? $value : null;
     }
 
-    /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
-     * @param string $field
-     */
-    public function bool(Node|array|null $node, string $field): ?bool
+    public function bool(?Node $node, string $field): ?bool
     {
-        $value = $node instanceof Node ? $node->{$field} ?? null : $node[$field] ?? null;
+        $value = $node->{$field} ?? null;
 
         return is_bool($value) ? $value : null;
     }
 
     /**
      * Whether the node holds a non-null `$field`.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
-     * @param string $field
      */
-    public function has(Node|array|null $node, string $field): bool
+    public function has(?Node $node, string $field): bool
     {
-        if ($node instanceof Node) {
-            return isset($node->{$field});
-        }
-
-        return isset($node[$field]);
+        return isset($node->{$field});
     }
 
     /**
      * Whether the node holds a non-null value in one of `$fields`.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param array<string> $fields
      */
-    public function hasAny(Node|array $node, array $fields): bool
+    public function hasAny(Node $node, array $fields): bool
     {
         foreach ($fields as $field) {
-            if ($node instanceof Node ? isset($node->{$field}) : isset($node[$field])) {
+            if (isset($node->{$field})) {
                 return true;
             }
         }
@@ -273,60 +221,45 @@ final class NodeRead
 
     /**
      * A node held in `$field` (a caption, a term), null where there is none.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
-     * @param string $field
-     *
-     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null
      */
-    public function node(Node|array|null $node, string $field): Node|array|null
+    public function node(?Node $node, string $field): ?Node
     {
-        $value = $node instanceof Node ? $node->{$field} ?? null : $node[$field] ?? null;
-        if ($value instanceof Node || (is_array($value) && ($value['type'] ?? null) instanceof NodeType)) {
-            /** @var \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $value */
-            return $value;
-        }
+        $value = $node->{$field} ?? null;
 
-        return null;
+        return $value instanceof Node ? $value : null;
     }
 
     /**
      * A list of nodes held in `$field` (a title, a body), null where there is none.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
-     * @param string $field
-     *
-     * @return array<int, array<DecodedValue>|\MarkupCarve\Carve\Ast\Node>|null
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>|null
      */
-    public function nodes(Node|array|null $node, string $field): ?array
+    public function nodes(?Node $node, string $field): ?array
     {
-        $value = $node instanceof Node ? $node->{$field} ?? null : $node[$field] ?? null;
+        $value = $node->{$field} ?? null;
         if (!is_array($value) || ($value !== [] && !array_is_list($value))) {
             return null;
         }
 
-        /** @var array<int, array<DecodedValue>|\MarkupCarve\Carve\Ast\Node> $value */
+        /** @var array<int, \MarkupCarve\Carve\Ast\Node> $value */
         return $value;
     }
 
     /**
      * The value of `$field`, an enum case as its schema value: the one read of a field by a computed name.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
-     * @param string $field
-     *
      * @return DecodedValue
      */
-    public function field(Node|array|null $node, string $field): mixed
+    public function field(?Node $node, string $field): mixed
     {
-        $value = $node instanceof Node ? $node->{$field} ?? null : $node[$field] ?? null;
+        $value = $node->{$field} ?? null;
 
         return $value instanceof BackedEnum ? $value->value : $value;
     }
 
     /**
-     * The fields of a node or a value object by name, each enum case as its schema value: the one walk over all fields
-     * of a node. A readonly node gives its public properties, with null for the unset ones.
+     * The fields of a node or a value object by name, or the entries of a list or map, each enum case as its schema
+     * value. A readonly node gives its public properties, with null for the unset ones.
      *
      * @param object|array<DecodedValue> $node
      *

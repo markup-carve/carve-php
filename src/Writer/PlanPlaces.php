@@ -79,7 +79,7 @@ final class PlanPlaces
      * Records the place of every inline list under `$nodes` and the first shape the planner cannot model.
      *
      * @param \MarkupCarve\Carve\Writer\Plan $plan
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      * @param bool $first
      */
@@ -90,7 +90,7 @@ final class PlanPlaces
 
     /**
      * @param \MarkupCarve\Carve\Writer\Plan $plan
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      * @param bool $first
      */
@@ -222,12 +222,12 @@ final class PlanPlaces
      *
      * @phpstan-return Place
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param array $place
      * @param bool $followed
      * @param string|null $before
      */
-    private function inner(Node|array $node, array $place, ?string $before, bool $followed): array
+    private function inner(Node $node, array $place, ?string $before, bool $followed): array
     {
         $type = $this->read->kind($node);
 
@@ -251,10 +251,10 @@ final class PlanPlaces
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param int $level
      */
-    private function blockShape(Node|array $node, int $level): ?string
+    private function blockShape(Node $node, int $level): ?string
     {
         $type = $this->read->kind($node);
         if ($level >= self::MAX_DEPTH && in_array($type, self::BLOCK_CAP_CONTAINERS, true)) {
@@ -278,8 +278,8 @@ final class PlanPlaces
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $children
-     * @param \Closure(\MarkupCarve\Carve\Ast\Node|array<DecodedValue>): bool $test
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node): bool $test
      */
     private function holdsOnly(array $children, Closure $test): bool
     {
@@ -296,9 +296,9 @@ final class PlanPlaces
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private function referenceNeedsCheck(Node|array $node): bool
+    private function referenceNeedsCheck(Node $node): bool
     {
         $type = $this->read->kind($node);
         if ($type === NodeType::Image) {

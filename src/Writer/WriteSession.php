@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
-use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Layout\Layout;
 
@@ -84,22 +83,6 @@ final class WriteSession
     private const PAIRED_CLOSERS = ['emphasis' => '/', 'strong' => '*'];
 
     /**
-     * @var array<\MarkupCarve\Carve\Ast\NodeType>
-     */
-    private const PAIRED_INLINES = [
-        NodeType::Superscript, NodeType::Subscript, NodeType::Emphasis, NodeType::Strong, NodeType::Underline,
-        NodeType::Strike, NodeType::Highlight, NodeType::Insert, NodeType::Delete, NodeType::Link, NodeType::Span,
-        NodeType::InlineFootnote, NodeType::InlineExtension,
-    ];
-
-    /**
-     * @var array<\MarkupCarve\Carve\Ast\NodeType>
-     */
-    private const BRACKETED_INLINES = [
-        NodeType::Link, NodeType::Image, NodeType::Span, NodeType::InlineFootnote, NodeType::InlineExtension,
-    ];
-
-    /**
      * The fields the writer does not spell as text.
      *
      * @var array<string, true>
@@ -112,11 +95,6 @@ final class WriteSession
     private const PUNCTUATION = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
 
     /**
-     * @var string
-     */
-    private const PLAIN_CHARACTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ';
-
-    /**
      * The source while `formatWithDiagnostics` writes the tree of its parse, which a read-back can match field for
      * field; a supplied tree may lack fields a parse adds, so its read-back is no proof of a misread.
      */
@@ -126,7 +104,7 @@ final class WriteSession
      * The tree of a write with a loss and the print its escaped local write reads back as, which stands in for the
      * tree's own print in the checks of that write.
      *
-     * @var array{\MarkupCarve\Carve\Ast\Node|array<string, mixed>, string}|null
+     * @var array{\MarkupCarve\Carve\Ast\Node, string}|null
      */
     private ?array $lossTarget = null;
 
@@ -153,7 +131,7 @@ final class WriteSession
      * `trimmedPrint()` of the last trees of the outer write, newest first: the steps after the rounds compare with the
      * print the rounds compared with, and whether nothing was trimmed. Null outside `writeWithDiagnostics()`.
      *
-     * @var array<int, array{\MarkupCarve\Carve\Ast\Node|array<string, mixed>, array<string, mixed>, string, bool}>|null
+     * @var array<int, array{\MarkupCarve\Carve\Ast\Node, array<string, mixed>, string, bool}>|null
      */
     private ?array $trimmedPrints = null;
 

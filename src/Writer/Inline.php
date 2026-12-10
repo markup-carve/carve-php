@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -130,7 +131,7 @@ final class Inline
     /**
      * The node written before the one being written in its list past braced comments, null at the start of the list.
      */
-    private mixed $before = null;
+    private ?Node $before = null;
 
     /**
      * The character written before the node being written past braced comments, -1 at the start of a line.

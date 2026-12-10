@@ -18,7 +18,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 final class SpanMarksWalk
 {
     /**
-     * @var array<string, array<array{0: \MarkupCarve\Carve\Ast\Node|array<DecodedValue>, 1: string}>>
+     * @var array<string, array<array{0: \MarkupCarve\Carve\Ast\Node, 1: string}>>
      */
     public array $rows = [];
 
@@ -38,7 +38,7 @@ final class SpanMarksWalk
     /**
      * The cells of the row being walked, with the marks added.
      *
-     * @var array<array{0: \MarkupCarve\Carve\Ast\Node|array<DecodedValue>, 1: string}>
+     * @var array<array{0: \MarkupCarve\Carve\Ast\Node, 1: string}>
      */
     private array $out = [];
 
@@ -49,11 +49,11 @@ final class SpanMarksWalk
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return bool
      */
-    public function implicit(Node|array $node): bool
+    public function implicit(Node $node): bool
     {
         $read = $this->read;
         foreach ($read->childList($node) as $group) {
@@ -70,12 +70,12 @@ final class SpanMarksWalk
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return void
      */
-    public function table(Node|array $node, string $path): void
+    public function table(Node $node, string $path): void
     {
         foreach ($this->read->childList($node) as $g => $group) {
             if ($this->read->is($group, NodeType::Comment)) {
@@ -86,12 +86,12 @@ final class SpanMarksWalk
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $group
+     * @param \MarkupCarve\Carve\Ast\Node $group
      * @param string $path
      *
      * @return void
      */
-    private function group(Node|array $group, string $path): void
+    private function group(Node $group, string $path): void
     {
         $this->pending = [];
         foreach ($this->read->childList($group) as $r => $row) {
@@ -113,13 +113,13 @@ final class SpanMarksWalk
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $row
+     * @param \MarkupCarve\Carve\Ast\Node $row
      * @param string $path
      *
-     * @return array<array{0: \MarkupCarve\Carve\Ast\Node|array<DecodedValue>, 1: string}>|null The cells with the
+     * @return array<array{0: \MarkupCarve\Carve\Ast\Node, 1: string}>|null The cells with the
      *   marks added, or null when none was added.
      */
-    private function row(Node|array $row, string $path): ?array
+    private function row(Node $row, string $path): ?array
     {
         $read = $this->read;
         $this->out = [];
@@ -157,7 +157,7 @@ final class SpanMarksWalk
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $cells
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $cells
      * @param int $n
      * @param int $colspan
      * @param string $at The path of the cell.
@@ -178,7 +178,7 @@ final class SpanMarksWalk
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $cells
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $cells
      * @param int $at
      * @param int $colspan
      *
@@ -195,11 +195,11 @@ final class SpanMarksWalk
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $next
+     * @param \MarkupCarve\Carve\Ast\Node|null $next
      *
      * @return bool Whether a mark was added.
      */
-    private function takePending(Node|array|null $next): bool
+    private function takePending(?Node $next): bool
     {
         $added = false;
         // A `^` the tree holds at the column is the mark of its row, so none is added.

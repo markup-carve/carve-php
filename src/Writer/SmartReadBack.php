@@ -33,7 +33,7 @@ final class SmartReadBack
      * number and the indent of a line; a leaf that does not read back as one such leaf is not judged.
      *
      * @param \MarkupCarve\Carve\Writer\State $w
-     * @param array<mixed> $inlines
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $inlines
      * @param string $text
      * @param string $path The path of the leaf.
      * @param string $host `paragraph`, `heading`, `definition_term`, `caption` for the paragraph of a caption, `line` for
@@ -66,7 +66,7 @@ final class SmartReadBack
     /**
      * Reads `source`, the written leaf, back and reports the children that do not read back as themselves.
      *
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $source
      * @param string $path The path of the leaf.
      * @param string $type The type of the leaf.
@@ -99,7 +99,7 @@ final class SmartReadBack
      * The definitions elsewhere in the document that the nodes of the leaf use, so they read back as those nodes. The
      * scanner reads link keys and abbreviations only.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param array<string, true> $linkKeys
      * @param array<string, string> $abbreviations
      *
@@ -108,9 +108,6 @@ final class SmartReadBack
     private function definitionsOf(array $nodes, array &$linkKeys, array &$abbreviations): void
     {
         foreach ($nodes as $node) {
-            if (!$node instanceof AstNode && !is_array($node)) {
-                continue;
-            }
             $key = $this->read->string($node, 'key');
             if ($key !== null) {
                 $folded = Chars::fold($key);
@@ -177,23 +174,13 @@ final class SmartReadBack
     }
 
     /**
-     * @param array<int, array<DecodedValue>|\MarkupCarve\Carve\Ast\Node>|null $list
+     * @param array<int, \MarkupCarve\Carve\Ast\Node>|null $list
      *
      * @return array<\MarkupCarve\Carve\Ast\Node>|null
      */
     private function nodesOnly(?array $list): ?array
     {
-        if ($list === null) {
-            return null;
-        }
-        $nodes = [];
-        foreach ($list as $node) {
-            if ($node instanceof AstNode) {
-                $nodes[] = $node;
-            }
-        }
-
-        return $nodes;
+        return $list === null ? null : array_values($list);
     }
 
     /**
@@ -209,7 +196,7 @@ final class SmartReadBack
         }
         $children = $this->read->childList($node);
 
-        return count($children) === 1 && $children[0] instanceof AstNode ? $children[0] : null;
+        return count($children) === 1 ? $children[0] : null;
     }
 
     /**
@@ -229,7 +216,7 @@ final class SmartReadBack
         $j = 0;
         $offset = 0;
         foreach ($expected as $i => $e) {
-            if (!$e instanceof AstNode && !is_array($e)) {
+            if (!$e instanceof AstNode) {
                 continue;
             }
             $type = $this->read->kind($e);
@@ -268,7 +255,7 @@ final class SmartReadBack
     /**
      * Returns false where the lists cannot be compared further.
      *
-     * @param array<mixed> $e
+     * @param \MarkupCarve\Carve\Ast\Node $e
      * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param \MarkupCarve\Carve\Ast\Node|null $a
      * @param string $at The path of `e`.
@@ -276,7 +263,7 @@ final class SmartReadBack
      *
      * @return bool
      */
-    private function compareNode(AstNode|array $e, ?NodeType $type, ?AstNode $a, string $at, State $w): bool
+    private function compareNode(AstNode $e, ?NodeType $type, ?AstNode $a, string $at, State $w): bool
     {
         // C2-A-068: a bare line break reads as a hard break only inside its hard-break container.
         if ($a !== null && $type === NodeType::HardBreak && $a->type() === NodeType::SoftBreak) {
@@ -307,14 +294,14 @@ final class SmartReadBack
     /**
      * Text reads back as the next characters of the read text, which may hold several text nodes of the tree.
      *
-     * @param array<mixed> $e
+     * @param \MarkupCarve\Carve\Ast\Node $e
      * @param array<\MarkupCarve\Carve\Ast\Node> $read
      * @param int $j The read node, moved past the text when it is used up.
      * @param int $offset The bytes of that node already matched.
      *
      * @return bool
      */
-    private function compareText(AstNode|array $e, array $read, int &$j, int &$offset): bool
+    private function compareText(AstNode $e, array $read, int &$j, int &$offset): bool
     {
         $value = $this->read->value($e);
         if ($value === '') {
@@ -339,14 +326,14 @@ final class SmartReadBack
      * Whether the read text at `j` holds only the start of the rest of `e` and a node of another type than text and
      * smart punctuation follows it.
      *
-     * @param array<mixed> $e
+     * @param \MarkupCarve\Carve\Ast\Node $e
      * @param array<\MarkupCarve\Carve\Ast\Node> $read
      * @param int $j
      * @param int $offset
      *
      * @return bool
      */
-    private function cutByOtherNode(AstNode|array $e, array $read, int $j, int $offset): bool
+    private function cutByOtherNode(AstNode $e, array $read, int $j, int $offset): bool
     {
         $a = $read[$j] ?? null;
         $after = $read[$j + 1] ?? null;
@@ -363,17 +350,15 @@ final class SmartReadBack
     /**
      * The first field, in the order of the node, in which the two differ. Positions are no content (C2-A-188).
      *
-     * @param array<mixed> $e
+     * @param \MarkupCarve\Carve\Ast\Node $e
      * @param \MarkupCarve\Carve\Ast\Node $read
      *
      * @return string|null
      */
-    private function differingField(AstNode|array $e, AstNode $read): ?string
+    private function differingField(AstNode $e, AstNode $read): ?string
     {
         $input = new ReadonlyInput(kinds: true, positions: false, nodeIds: false);
-        if ($e instanceof AstNode) {
-            $e = $input->fields($e);
-        }
+        $e = $input->fields($e);
         $a = $input->fields($read);
         foreach ($e as $name => $value) {
             if ($name !== 'type' && $name !== 'pos' && (!array_key_exists($name, $a) || $a[$name] !== $value)) {

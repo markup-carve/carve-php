@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\SourcePatch;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Generated\Options;
-use MarkupCarve\Carve\Import\ReferenceForms;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\CarveLayoutError;
 use MarkupCarve\Carve\Layout\LayoutErrorReason;
@@ -40,6 +40,7 @@ final class SourcePlanner
      * @param string $bytes
      * @param array<array-key, Json> $base The encoded snapshot tree.
      * @param array<array-key, Json> $target The encoded target tree.
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $targetTree The target tree `$target` encodes.
      * @param array<string, Json> $layout
      * @param \MarkupCarve\Carve\Generated\Options $options `extensions` for the writer.
      * @param \MarkupCarve\Carve\SourcePatch\TreeIdentity $identity
@@ -50,6 +51,7 @@ final class SourcePlanner
         private readonly string $bytes,
         private readonly array $base,
         private readonly array $target,
+        private readonly Document $targetTree,
         private readonly array $layout,
         private readonly Options $options,
         private readonly TreeIdentity $identity,
@@ -145,9 +147,8 @@ final class SourcePlanner
      */
     private function written(int $index): string
     {
-        $isolated = ['children' => [$this->targetChildren[$index]]] + $this->target;
-        unset($isolated['srcByteLength'], $isolated['pos']);
-        $result = Engine::writeWithDiagnostics(ReferenceForms::checkedBlocks([$isolated])[0], null, $this->options);
+        $isolated = $this->targetTree->withChildren([$this->targetTree->children[$index]])->withSrcByteLength(null)->withPos(null);
+        $result = Writer::writeWithDiagnostics($isolated, null, (new OptionsConverter($this->options))->toFormatArray());
         $refused = Writer::refusing($result->diagnostics);
         if ($refused !== []) {
             throw new CarveWriteError($result->diagnostics);

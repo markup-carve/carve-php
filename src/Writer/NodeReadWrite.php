@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Ast\Value\Position;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use ReflectionClass;
 use ReflectionNamedType;
@@ -34,25 +33,14 @@ trait NodeReadWrite
      * The fields that hold a node or a list, by name in the order the decoded form keys them: declared fields first,
      * `children` last. Scalars and value objects are left out.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
-     *
-     * @return array<string, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>>
+     * @return array<string, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> A node, or a list of nodes.
      */
-    public function fieldValues(Node|array $node): array
+    public function fieldValues(Node $node): array
     {
         $out = [];
-        if ($node instanceof Node) {
-            foreach ($this->nodeFields($node) as $name) {
-                $value = $node->{$name};
-                if ($value instanceof Node || is_array($value)) {
-                    $out[$name] = $value;
-                }
-            }
-
-            return $out;
-        }
-        foreach ($node as $name => $value) {
-            if (is_string($name) && ($value instanceof Node || is_array($value))) {
+        foreach ($this->nodeFields($node) as $name) {
+            $value = $node->{$name};
+            if ($value instanceof Node || is_array($value)) {
                 $out[$name] = $value;
             }
         }
@@ -152,13 +140,13 @@ trait NodeReadWrite
     }
 
     /**
-     * One step of a path: the field `$part` of a node, or the entry `$part` of a list. Null where it holds no node or
-     * list.
+     * One step of a path: the field `$part` of a node, or the entry `$part` of a list of nodes. Null where it holds no
+     * node or list.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $value
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $value A node or a list.
      * @param string $part
      *
-     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null
+     * @return \MarkupCarve\Carve\Ast\Node|array<mixed>|null
      */
     public function step(Node|array $value, string $part): Node|array|null
     {
@@ -168,23 +156,12 @@ trait NodeReadWrite
     }
 
     /**
-     * The start and end offset of a node's position: a readonly `Position`, or the read-back form
-     * `startOffset << 32 | endOffset` (`TreeEncoder::offsets()`).
-     *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
+     * The start and end offset of a node's position.
      *
      * @return array{int, int}|null
      */
-    public function offsets(Node|array|null $node): ?array
+    public function offsets(?Node $node): ?array
     {
-        if (is_array($node)) {
-            $pos = $node['pos'] ?? null;
-            if (is_array($pos) && is_int($pos['startOffset'] ?? null) && is_int($pos['endOffset'] ?? null)) {
-                return [$pos['startOffset'], $pos['endOffset']];
-            }
-
-            return TreeEncoder::offsets($pos);
-        }
         $pos = $node !== null && property_exists($node, 'pos') ? $node->pos : null;
 
         return $pos instanceof Position ? [$pos->startOffset, $pos->endOffset] : null;
@@ -216,57 +193,28 @@ trait NodeReadWrite
     /**
      * The named block lists of an extension's `slots`, empty where it has none.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
-     *
-     * @return array<string, array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>>>
+     * @return array<string, array<int, \MarkupCarve\Carve\Ast\Node>>
      */
-    public function slots(Node|array $node): array
+    public function slots(Node $node): array
     {
-        if ($node instanceof Node) {
-            $slots = property_exists($node, 'slots') ? $node->slots : null;
+        $slots = property_exists($node, 'slots') ? $node->slots : null;
 
-            return $slots instanceof NodeSlots ? $slots->items : [];
-        }
-        $out = [];
-        foreach (is_array($node['slots'] ?? null) ? $node['slots'] : [] as $name => $blocks) {
-            $list = [];
-            foreach (is_array($blocks) ? $blocks : [] as $at => $block) {
-                if ($block instanceof Node || is_array($block)) {
-                    $list[(int)$at] = $block;
-                }
-            }
-            $out[(string)$name] = $list;
-        }
-
-        return $out;
+        return $slots instanceof NodeSlots ? $slots->items : [];
     }
 
     /**
      * A copy of an extension with `$slots`.
      *
-     * @phpstan-return (
-     *     $node is array<string, DecodedValue>
-     *     ? array<string, DecodedValue>
-     *     : ($node is array ? array<DecodedValue> : \MarkupCarve\Carve\Ast\Node)
-     * )
-     *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
-     * @param array<string, array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>>> $slots
-     *
-     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<string, array<int, \MarkupCarve\Carve\Ast\Node>> $slots
      */
-    public function withSlots(Node|array $node, array $slots): Node|array
+    public function withSlots(Node $node, array $slots): Node
     {
-        if (is_array($node)) {
-            return $this->with($node, ['slots' => $slots]);
-        }
         $items = [];
         foreach ($slots as $name => $blocks) {
             $items[$name] = [];
-            foreach ($this->readonlyFields(array_values($blocks)) as $block) {
-                if ($block instanceof Node) {
-                    $items[$name][] = $block;
-                }
+            foreach ($blocks as $block) {
+                $items[$name][] = $block;
             }
         }
 
@@ -274,18 +222,12 @@ trait NodeReadWrite
     }
 
     /**
-     * `TreeEquality::equal()` of two nodes of the same form; a readonly node is read without its ids (C2-A-228).
-     *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $a
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $b
+     * `TreeEquality::equal()` of two nodes, each read without its ids (C2-A-228).
      */
-    public function equal(Node|array $a, Node|array $b): bool
+    public function equal(Node $a, Node $b): bool
     {
         $arrays = new ReadonlyInput(kinds: true, nodeIds: false);
 
-        return TreeEquality::equal(
-            $a instanceof Node ? $arrays->subtree($a) : $a,
-            $b instanceof Node ? $arrays->subtree($b) : $b,
-        );
+        return TreeEquality::equal($arrays->subtree($a), $arrays->subtree($b));
     }
 }

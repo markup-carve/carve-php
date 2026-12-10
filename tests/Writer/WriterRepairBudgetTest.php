@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\RepairRefused;
@@ -15,7 +17,7 @@ final class WriterRepairBudgetTest extends TestCase
     public function testRepeatedRepairStateRefusesItsGroup(): void
     {
         $state = new State([], false, false);
-        $state->beginRepairGroup(['type' => 'paragraph']);
+        $state->beginRepairGroup(new Paragraph([]));
         $state->chargeRepair('/children/0/children/0', 'first-line', '# a' . "\n");
 
         try {
@@ -33,7 +35,7 @@ final class WriterRepairBudgetTest extends TestCase
     public function testCharacterLimitRefusesOnlyAfterItsFloor(): void
     {
         $state = new State([], false, false);
-        $state->beginRepairGroup(['type' => 'paragraph']);
+        $state->beginRepairGroup(new Paragraph([]));
         $state->chargeRepair('/children/0/children/0', 'first-line', str_repeat('a', 24_000_000));
 
         $this->expectException(RepairRefused::class);
@@ -43,7 +45,7 @@ final class WriterRepairBudgetTest extends TestCase
     public function testTheGroupSizeRaisesTheFloor(): void
     {
         $state = new State([], false, false);
-        $state->beginRepairGroup(['type' => 'paragraph', 'value' => str_repeat('a', 10_000)]);
+        $state->beginRepairGroup(new Paragraph([new Text(str_repeat('a', 10_000))]));
         $state->chargeRepair('/children/0/children/0', 'first-line', str_repeat('b', 24_000_001));
 
         self::assertSame([], $state->losses);
@@ -53,13 +55,13 @@ final class WriterRepairBudgetTest extends TestCase
     {
         $state = new State([], false, false);
         $state->beginRepairDocument([['type' => 'paragraph'], ['type' => 'paragraph'], ['type' => 'paragraph']]);
-        $state->beginRepairGroup(['type' => 'paragraph']);
+        $state->beginRepairGroup(new Paragraph([]));
         $state->chargeRepair('/children/0/children/0', 'first-line', str_repeat('a', 12_000_000));
         $state->endRepairGroup();
-        $state->beginRepairGroup(['type' => 'paragraph']);
+        $state->beginRepairGroup(new Paragraph([]));
         $state->chargeRepair('/children/1/children/0', 'first-line', str_repeat('b', 12_000_000));
         $state->endRepairGroup();
-        $state->beginRepairGroup(['type' => 'paragraph']);
+        $state->beginRepairGroup(new Paragraph([]));
 
         $this->expectException(RepairRefused::class);
         $state->chargeRepair('/children/2/children/0', 'first-line', 'c');
@@ -69,7 +71,7 @@ final class WriterRepairBudgetTest extends TestCase
     {
         $state = new State([], false, false);
         $state->beginRepairDocument([['type' => 'paragraph', 'value' => str_repeat('a', 10_000)], ['type' => 'paragraph']]);
-        $state->beginRepairGroup(['type' => 'paragraph']);
+        $state->beginRepairGroup(new Paragraph([]));
         $state->chargeRepair('/children/1/children/0', 'first-line', str_repeat('b', 24_000_001));
 
         self::assertSame([], $state->losses);

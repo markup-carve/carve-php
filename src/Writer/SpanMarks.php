@@ -18,7 +18,7 @@ use MarkupCarve\Carve\Ast\Node;
 final class SpanMarks
 {
     /**
-     * @param array<string, array<array{0: \MarkupCarve\Carve\Ast\Node|array<DecodedValue>, 1: string}>> $rows The cells
+     * @param array<string, array<array{0: \MarkupCarve\Carve\Ast\Node, 1: string}>> $rows The cells
      *   of each changed row, by row path.
      * @param array<string> $unspelled The paths of the cells whose row span has no spelling.
      */
@@ -28,12 +28,12 @@ final class SpanMarks
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return self|null
      */
-    public static function of(NodeRead $read, Node|array $node, string $path): ?self
+    public static function of(NodeRead $read, Node $node, string $path): ?self
     {
         $walk = new SpanMarksWalk($read);
         if (!$walk->implicit($node)) {

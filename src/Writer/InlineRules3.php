@@ -33,11 +33,11 @@ trait InlineRules3
     ];
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return string|null
      */
-    private function simpleSpanSpelling(Node|array $node): ?string
+    private function simpleSpanSpelling(Node $node): ?string
     {
         $type = $this->read->kind($node);
         if (!in_array($type, self::KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE, true)) {
@@ -54,7 +54,7 @@ trait InlineRules3
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
      *
      * @return bool
@@ -64,8 +64,8 @@ trait InlineRules3
         $prior = $nodes[$at - 2] ?? null;
         $break = $nodes[$at - 1] ?? null;
 
-        return ($break instanceof Node || is_array($break)) && $this->read->is($break, NodeType::SoftBreak)
-            && ($prior instanceof Node || is_array($prior)) && $this->read->is($prior, NodeType::Comment)
+        return ($break instanceof Node) && $this->read->is($break, NodeType::SoftBreak)
+            && ($prior instanceof Node) && $this->read->is($prior, NodeType::Comment)
             && $this->read->string($prior, 'form') === 'line';
     }
 
@@ -73,7 +73,7 @@ trait InlineRules3
      * Writes the node at `$at` of a list. C2-W-069: a text that ends in `{` before emphasis or strong reads the first
      * character of the form the node takes, so it is written again once the node comes out braced.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
@@ -96,14 +96,11 @@ trait InlineRules3
         ?int $first = null,
     ): string {
         $node = $nodes[$at];
-        if (!$node instanceof Node && !is_array($node)) {
-            return '';
-        }
         $following = $nodes[$at + 1] ?? null;
         $followingType = Kinds::of($following);
         $c->beforeSoftBreak = $followingType === NodeType::SoftBreak;
         $c->beforeHardBreak = $followingType === NodeType::HardBreak;
-        $after = ($following instanceof Node || is_array($following)) ? $first ?? $this->first($following, $c) : $next;
+        $after = ($following instanceof Node) ? $first ?? $this->first($following, $c) : $next;
         // C2-W-069, left to right: of two glued spans of one kind, the later one takes the braced form. An empty span
         // writes nothing, so nothing glues to it.
         $type = $this->read->kind($node);
@@ -111,7 +108,7 @@ trait InlineRules3
             $c->lineTail = $this->followingLineTail($following);
         }
         if (
-            isset(self::PAIRED[$type->value ?? '']) && $followingType === $type && ($following instanceof Node || is_array($following))
+            isset(self::PAIRED[$type->value ?? '']) && $followingType === $type && ($following instanceof Node)
             && $this->read->childList($following) !== []
         ) {
             $after = 0x7B;
@@ -140,7 +137,7 @@ trait InlineRules3
     /**
      * The text before a part that came out braced is written again with `{` behind it.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      * @param int $at
      * @param string $out
@@ -159,7 +156,7 @@ trait InlineRules3
             }
         }
         $prior = $nodes[$at - 1] ?? null;
-        if (!$prior instanceof Node && !is_array($prior)) {
+        if (!$prior instanceof Node) {
             return $out;
         }
         $again = $this->node($prior, $path . '/' . ($at - 1), $text, 0x7B, $nodes[$at - 2] ?? null);
@@ -182,7 +179,7 @@ trait InlineRules3
     /**
      * C2-I-114: the dots each node starts the spelling with, counting those of the nodes behind it when it is all dots.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      *
      * @return array<int, int>
      */
@@ -231,7 +228,7 @@ trait InlineRules3
      */
     private function spelledDots(mixed $node): ?string
     {
-        if (!$node instanceof Node && !is_array($node)) {
+        if (!$node instanceof Node) {
             return null;
         }
         if ($this->read->is($node, NodeType::Text)) {
@@ -250,14 +247,14 @@ trait InlineRules3
      */
     private function isBracedComment(mixed $node): bool
     {
-        return ($node instanceof Node || is_array($node)) && $this->read->is($node, NodeType::Comment)
+        return $node instanceof Node && $this->read->is($node, NodeType::Comment)
             && $this->read->string($node, 'form') === 'braced';
     }
 
     /**
      * Whether a text node follows the node at `$at` in `$nodes`, past braced comments.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
      */
     private function textFollows(array $nodes, int $at): bool
@@ -267,14 +264,14 @@ trait InlineRules3
             $k++;
         }
 
-        return (($nodes[$k] ?? null) instanceof Node || is_array($nodes[$k] ?? null))
+        return ($nodes[$k] ?? null) instanceof Node
             && $this->read->is($nodes[$k], NodeType::Text);
     }
 
     /**
      * The first character written behind the node at `$at` past braced comments, `$next` at the end of the list.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
@@ -285,7 +282,7 @@ trait InlineRules3
     {
         $count = count($nodes);
         for ($k = $at + 1; $k < $count; $k++) {
-            if (($nodes[$k] instanceof Node || is_array($nodes[$k])) && !$this->isBracedComment($nodes[$k])) {
+            if (!$this->isBracedComment($nodes[$k])) {
                 return $this->first($nodes[$k], $c);
             }
         }
@@ -296,7 +293,7 @@ trait InlineRules3
     /**
      * C2-W-093: the content of a node flattened as the leaf is, where a text of it holds a `/` or a `*`.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      * @param int $next The first character written behind the content.
      *
@@ -304,7 +301,7 @@ trait InlineRules3
      *     flat: string,
      *     at: array<string, int>,
      *     types: array<int, \MarkupCarve\Carve\Ast\NodeType|null>,
-     *     nodes: array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>>,
+     *     nodes: array<int, \MarkupCarve\Carve\Ast\Node>,
      *     next: int
      * }|null
      */
@@ -314,7 +311,7 @@ trait InlineRules3
         $marks = false;
         foreach ($nodes as $node) {
             if (
-                (($node instanceof Node || is_array($node)) && $this->read->is($node, NodeType::Text))
+                ($this->read->is($node, NodeType::Text))
                 && strpbrk($this->read->value($node), '/*') !== false
             ) {
                 $marks = true;
@@ -331,9 +328,9 @@ trait InlineRules3
         $held = [];
         $marks = false;
         foreach ($nodes as $k => $node) {
-            $type = $this->read->kind($node instanceof Node || is_array($node) ? $node : null);
+            $type = $this->read->kind($node);
             if ($type === NodeType::Text) {
-                $value = $this->read->str($node instanceof Node || is_array($node) ? $node : null, 'value');
+                $value = $this->read->str($node, 'value');
                 $marks = $marks || strpbrk($value, '/*') !== false;
                 $at[$path . '/' . $k] = strlen($flat);
                 $flat .= $value;
@@ -341,7 +338,7 @@ trait InlineRules3
                 $flat .= "\n";
             } else {
                 $types[strlen($flat)] = $type;
-                $held[strlen($flat)] = $node instanceof Node || is_array($node) ? $node : [];
+                $held[strlen($flat)] = $node;
                 $flat .= "\0";
             }
         }
@@ -353,7 +350,7 @@ trait InlineRules3
      * The leaf whose backtick plan the texts of `$nodes` read: these nodes, or inside a bracket the leaf around it,
      * whose verbatim nodes the bracketed text cannot plan without (C2-W-088).
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      *
@@ -374,7 +371,7 @@ trait InlineRules3
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      *
@@ -383,25 +380,24 @@ trait InlineRules3
     private function flatten(array $nodes, string $path, Context $c): void
     {
         foreach ($nodes as $at => $node) {
-            $typed = $node instanceof Node || is_array($node);
-            $type = $this->read->kind($typed ? $node : null);
+            $type = $this->read->kind($node);
             if ($type === NodeType::Text) {
                 $c->flatAt[$path . '/' . $at] = strlen((string)$c->flat);
-                $c->flat .= $this->read->str($typed ? $node : null, 'value');
+                $c->flat .= $this->read->str($node, 'value');
             } elseif ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
                 $c->flat .= "\n";
             } else {
                 $c->flatTypes[strlen((string)$c->flat)] = $type;
                 $offset = strlen((string)$c->flat);
-                $c->flatFirst[$offset] = $typed ? $this->first($node, $c) : -1;
-                $atom = $typed && !$this->read->has($node, 'attrs') ? $this->atom($node) : null;
+                $c->flatFirst[$offset] = $this->first($node, $c);
+                $atom = !$this->read->has($node, 'attrs') ? $this->atom($node) : null;
                 if ($atom !== null) {
                     $c->flatAtoms[$offset] = $atom;
                 }
-                if ($atom === null && $typed) {
+                if ($atom === null) {
                     $c->flatNodes[$offset] = $node;
                 }
-                $c->flatBraces[$offset] = $atom === null && (!$typed || $this->read->has($node, 'attrs')
+                $c->flatBraces[$offset] = $atom === null && ($this->read->has($node, 'attrs')
                     || in_array($type, self::KINDS_SPAN_RAW_INLINE_COMMENT_CRITIC_COMMENT, true)
                     || !isset(self::FIRST[$type->value ?? '']));
                 $c->flat .= "\0";
@@ -412,17 +408,15 @@ trait InlineRules3
     /**
      * Every string a node holds, its own fields and those of its descendants, each closed by `\0`.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return string
      */
-    public static function strings(Node|array $node): string
+    public static function strings(Node $node): string
     {
-        if ($node instanceof Node) {
-            $node = (new ReadonlyInput(kinds: true, nodeIds: false))->subtree($node);
-        }
+        $fields = (new ReadonlyInput(kinds: true, nodeIds: false))->subtree($node);
         $out = '';
-        array_walk_recursive($node, function (mixed $v) use (&$out): void {
+        array_walk_recursive($fields, function (mixed $v) use (&$out): void {
             if (is_string($v)) {
                 $out .= $v . "\0";
             }
@@ -435,12 +429,12 @@ trait InlineRules3
      * The text a node holds outside brackets and outside nodes of `$mark`, each text closed by `\0`: where its closers of
      * `$mark` are written bare (C2-I-055).
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $mark
      *
      * @return string
      */
-    public static function openText(Node|array $node, string $mark): string
+    public static function openText(Node $node, string $mark): string
     {
         $read = new NodeRead();
         $type = $read->kind($node);
@@ -463,16 +457,13 @@ trait InlineRules3
      * The open texts (`openText()`) of `$nodes`, or null where one of them is a pair of `$mark`, whose bare spelling may
      * hold a closer of that mark (C2-I-057).
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $mark
      */
     public static function laterOpenText(array $nodes, string $mark): ?string
     {
         $out = '';
         foreach ($nodes as $node) {
-            if (!$node instanceof Node && !is_array($node)) {
-                continue;
-            }
             if (self::spellsBareMark($node, $mark)) {
                 return null;
             }
@@ -485,10 +476,10 @@ trait InlineRules3
     /**
      * Whether `$node` is or holds, outside brackets, an emphasis or strong of `$mark`.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $mark
      */
-    private static function spellsBareMark(Node|array $node, string $mark): bool
+    private static function spellsBareMark(Node $node, string $mark): bool
     {
         $read = new NodeRead();
         $type = $read->kind($node);
@@ -547,7 +538,7 @@ trait InlineRules3
     /**
      * C2-W-112: code spans with nothing between them are written as one span; each span behind the first is reported.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
@@ -558,8 +549,8 @@ trait InlineRules3
     {
         $value = '';
         $end = $at;
-        $last = [];
-        while (($span = $nodes[$end] ?? null) instanceof Node || is_array($span)) {
+        $last = null;
+        while (($span = $nodes[$end] ?? null) instanceof Node) {
             if (!$this->read->is($span, NodeType::Code)) {
                 break;
             }
@@ -573,7 +564,7 @@ trait InlineRules3
                 break;
             }
         }
-        $out = $this->w->text->codeSpan($value) . BraceBlock::of($last, ['pipes' => $c->inCell]);
+        $out = $this->w->text->codeSpan($value) . ($last === null ? '' : BraceBlock::of($last, ['pipes' => $c->inCell]));
         $this->moved($c, $out);
 
         return [$out, $end - 1];

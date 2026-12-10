@@ -97,7 +97,7 @@ final class BraceBlock
     /**
      * C2-W-048: the brace block of `$node`, or the empty string when there is nothing to write.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param array{mark?: string, preKeys?: array<array{0: string, 1: string}>,
      *     keys?: array<array{0: string, 1: string}>, keysAfterAttrs?: bool, skipClasses?: array<int>,
      *     skipKeys?: array<string>, pipes?: bool} $extra
@@ -105,7 +105,7 @@ final class BraceBlock
      *
      * @return string
      */
-    public static function of(Node|array $node, array $extra = [], ?NodeRead $read = null): string
+    public static function of(Node $node, array $extra = [], ?NodeRead $read = null): string
     {
         $read ??= new NodeRead();
         $lang = $read->lang($node);
@@ -126,7 +126,7 @@ final class BraceBlock
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string|null $lang
      * @param array{mark?: string, preKeys?: array<array{0: string, 1: string}>,
      *     keys?: array<array{0: string, 1: string}>, keysAfterAttrs?: bool, skipClasses?: array<int>,
@@ -134,7 +134,7 @@ final class BraceBlock
      *
      * @return array<string>
      */
-    private static function parts(NodeRead $read, Node|array $node, ?string $lang, array $extra): array
+    private static function parts(NodeRead $read, Node $node, ?string $lang, array $extra): array
     {
         $pipes = $extra['pipes'] ?? false;
         $parts = self::idPart($read->attrId($node), $pipes);

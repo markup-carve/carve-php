@@ -116,9 +116,6 @@ trait TextFormatRules5
     protected static function blockStarts(AstNode $node, int $length, array &$starts, NodeRead $read): void
     {
         foreach ($read->childList($node) as $child) {
-            if (!$child instanceof AstNode) {
-                continue;
-            }
             $start = $read->pos($child)?->startOffset;
             if ($start === null || $start >= $length) {
                 continue;
@@ -197,13 +194,13 @@ trait TextFormatRules5
     /**
      * The spelling of a node on its line without its brace block, as `nodeOnLine()` reads it.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param int $first
      *
      * @return string|null
      */
-    protected function nodeSpelling(AstNode|array $node, ?NodeType $type, int $first): ?string
+    protected function nodeSpelling(AstNode $node, ?NodeType $type, int $first): ?string
     {
         if ($type !== null && in_array($type, self::TICK_ATOMS, true)) {
             return $type === NodeType::RawInline ? null : $this->verbatimSpelling($node, $type);
@@ -238,11 +235,11 @@ trait TextFormatRules5
      * Whether the node spells a backtick on its first line: in a text, a verbatim node, an alt, the key of a
      * reference, the destination of an inline link or an attribute value. Null where a break comes first.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return bool|null
      */
-    protected function tickOnLine(AstNode|array $node): ?bool
+    protected function tickOnLine(AstNode $node): ?bool
     {
         $type = $this->read->kind($node);
         if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
@@ -268,11 +265,11 @@ trait TextFormatRules5
     /**
      * The `tickOnLine()` of the string fields a node spells before its content ends.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return bool|null
      */
-    protected function tickInFields(AstNode|array $node): ?bool
+    protected function tickInFields(AstNode $node): ?bool
     {
         $target = $this->read->string($node, $this->read->has($node, 'refForm') ? 'key' : 'href');
         foreach ([$this->read->string($node, 'value'), $this->read->alt($node), $target] as $field) {
@@ -304,12 +301,12 @@ trait TextFormatRules5
     /**
      * The spelling of a code span, math or literal node; null for a raw node, whose format follows the span.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Ast\NodeType $type
      *
      * @return string|null
      */
-    protected function verbatimSpelling(AstNode|array $node, NodeType $type): ?string
+    protected function verbatimSpelling(AstNode $node, NodeType $type): ?string
     {
         $code = $this->read->string($node, 'value');
         if ($code === null) {
@@ -328,11 +325,11 @@ trait TextFormatRules5
      * The text a paired or braced span holds, a break as a line feed and other markup as `x`; null where a verbatim
      * node or another node that holds a backtick stands in it.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return string|null
      */
-    protected function spanText(AstNode|array $node): ?string
+    protected function spanText(AstNode $node): ?string
     {
         $flat = '';
         $owners = [];
@@ -386,7 +383,7 @@ trait TextFormatRules5
             $type = $ch === "\0" ? $c->flatTypes[$k] ?? null : null;
             $node = $c->flatNodes[$k] ?? null;
             $display = $type === NodeType::Math
-                && (($node instanceof Math ? $node->display : (is_array($node) && ($node['display'] ?? false) === true))
+                && (($node instanceof Math && $node->display)
                     || str_starts_with($c->flatAtoms[$k] ?? '', '$$'));
             if (!$display && !in_array($type, self::KINDS_IMAGE_COMMENT_SOFT_BREAK_HARD_BREAK, true)) {
                 return false;
@@ -409,7 +406,7 @@ trait TextFormatRules5
     /**
      * `attributeLinesBeforeComment()` for the inline nodes of a leaf.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      */
     public static function attributeLinesAboveComment(array $nodes): bool
     {
@@ -419,7 +416,6 @@ trait TextFormatRules5
         $count = count($nodes);
         for ($at = 0; $at < $count; $at++) {
             $node = $nodes[$at];
-            $node = $node instanceof AstNode || is_array($node) ? $node : null;
             $type = $read->kind($node);
             $value = $type === NodeType::Text ? $read->string($node, 'value') : null;
             if ($value !== null) {
@@ -444,7 +440,7 @@ trait TextFormatRules5
     /**
      * Whether the leaf nodes from `$at` on are line comments, each at the start of a line.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
      */
     protected static function onlyLineComments(array $nodes, int $at): bool
@@ -452,7 +448,7 @@ trait TextFormatRules5
         $read = new NodeRead();
         $count = count($nodes);
         for ($start = true; $at < $count; $at++) {
-            $node = $nodes[$at] instanceof AstNode || is_array($nodes[$at]) ? $nodes[$at] : null;
+            $node = $nodes[$at];
             $type = $read->kind($node);
             if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
                 $start = true;

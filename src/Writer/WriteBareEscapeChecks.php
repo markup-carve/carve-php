@@ -54,11 +54,11 @@ trait WriteBareEscapeChecks
      * The conservative form the rounds could not improve on, else the report of `unrepaired()`.
      *
      * @param \MarkupCarve\Carve\Writer\WriteResult|null $fallback
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param array<string, mixed> $options
      */
-    private function unrepairedOr(?WriteResult $fallback, Node|array $tree, WriteResult $result, array $options): WriteResult
+    private function unrepairedOr(?WriteResult $fallback, Node $tree, WriteResult $result, array $options): WriteResult
     {
         return $fallback ?? $this->unrepaired($tree, $result, $options);
     }
@@ -69,14 +69,14 @@ trait WriteBareEscapeChecks
      *
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param bool $risk
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param string $treePrint
      * @param array<string, mixed> $options
      */
     private function conservativeFallback(
         WriteResult $result,
         bool $risk,
-        Node|array $tree,
+        Node $tree,
         string $treePrint,
         array $options,
     ): ?WriteResult {
@@ -108,7 +108,7 @@ trait WriteBareEscapeChecks
      * The local write with every undecided bracket escaped: the brackets alone first, since a sigil glued to a node
      * mostly forms nothing with it, and every opener where that does not read back.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string $treePrint
@@ -120,7 +120,7 @@ trait WriteBareEscapeChecks
      *     array<string, array<int, true>>
      * }
      */
-    private function conservativeWrite(Node|array $tree, ?Layout $layout, array $options, string $treePrint): array
+    private function conservativeWrite(Node $tree, ?Layout $layout, array $options, string $treePrint): array
     {
         $local = $this->localWrite($tree, $layout, $options, true, true);
         if ($local[0]->diagnostics !== [] || !$this->readsBack($local[0]->source, $treePrint, $options)) {
@@ -135,14 +135,14 @@ trait WriteBareEscapeChecks
      *
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param string|null $parsed
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
     private function uncheckedPruned(
         WriteResult $result,
         ?string $parsed,
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
     ): WriteResult {
@@ -249,14 +249,14 @@ trait WriteBareEscapeChecks
 
                 continue;
             }
-            $read = $this->leafBlocks($this->compare->tree($read));
+            $read = $this->leafBlocks($this->compare->withForms($read));
             if (count($read) !== count($prints)) {
                 return $source;
             }
             $decided = [];
             $byLeaf = $this->pendingByLeaf($leaves, $sorted, $pending);
             foreach ($read as $index => $leaf) {
-                if (TreeEquality::fingerprint($leaf) === $prints[$index]) {
+                if (TreeEquality::fingerprint($this->compare->form($leaf)) === $prints[$index]) {
                     continue;
                 }
                 $inside = $byLeaf[$index] ?? [];
@@ -482,8 +482,8 @@ trait WriteBareEscapeChecks
             fn (array $m): string => Text::isPunct($m[1]) ? $m[1] : $m[0],
             $source,
         );
-        $bareLeaves = $this->leafBlocks($this->compare->tree($this->compare->read($bare, $options)));
-        $leaves = $this->leafBlocks($this->compare->tree($this->compare->read($source, $options)));
+        $bareLeaves = $this->leafBlocks($this->compare->read($bare, $options));
+        $leaves = $this->leafBlocks($this->compare->withForms($this->compare->read($source, $options)));
         $found = [];
         $prints = [];
         foreach ($leaves as $index => $leaf) {
@@ -491,24 +491,21 @@ trait WriteBareEscapeChecks
             $other = $bareLeaves[$index] ?? null;
             $reported = count($bareLeaves) !== count($leaves) || $other === null || $this->moreBracketNodes($other, $leaf, $bare);
             $found[] = [$range[0], $range[1], $reported];
-            $prints[] = TreeEquality::fingerprint($leaf);
+            $prints[] = TreeEquality::fingerprint($this->compare->form($leaf));
         }
 
         return [$found, $prints];
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node A read-back or one of its nodes.
      *
-     * @return array<array<mixed>>
+     * @return array<\MarkupCarve\Carve\Ast\Node>
      */
-    private function leafBlocks(Node|array $node): array
+    private function leafBlocks(Node $node): array
     {
         $leaves = [];
         foreach ($this->nodeRead->childList($node) as $child) {
-            if (!is_array($child)) {
-                continue;
-            }
             if (isset(TreeNode::INLINE_PARENTS[$this->nodeRead->kind($child)->value ?? ''])) {
                 $leaves[] = $child;
             } else {
@@ -522,11 +519,11 @@ trait WriteBareEscapeChecks
     /**
      * Whether `$bare` holds more nodes of a type that opens on a bracket of `$text` (`[`, `^[`, `![`) than `$tree`.
      *
-     * @param array<mixed> $bare
-     * @param array<mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $bare
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param string $text
      */
-    private function moreBracketNodes(array $bare, Node|array $tree, string $text): bool
+    private function moreBracketNodes(Node $bare, Node $tree, string $text): bool
     {
         $counts = [];
         foreach ($this->descendants($bare) as $node) {
@@ -551,11 +548,11 @@ trait WriteBareEscapeChecks
     /**
      * The nodes below `$root` that are not text.
      *
-     * @param array<mixed> $root
+     * @param \MarkupCarve\Carve\Ast\Node $root
      *
-     * @return array<\MarkupCarve\Carve\Ast\Node|array<mixed>>
+     * @return array<\MarkupCarve\Carve\Ast\Node>
      */
-    private function descendants(Node|array $root): array
+    private function descendants(Node $root): array
     {
         $found = [];
         $pending = $this->nodeRead->childList($root);

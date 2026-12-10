@@ -47,7 +47,7 @@ final class CodeAcrossCloser
         $list = array_values($nodes);
         $keys = array_keys($nodes);
         foreach ($list as $i => $node) {
-            if ($node instanceof Node || is_array($node)) {
+            if ($node instanceof Node) {
                 $this->addNode($node, $this->sibling($list, $i - 1), $this->sibling($list, $i + 1), $keys[$i]);
             }
         }
@@ -64,7 +64,7 @@ final class CodeAcrossCloser
     {
         $bracketed = [];
         foreach ($nodes as $k => $node) {
-            if (($node instanceof Node || is_array($node)) && $this->read->isAny($node, self::BRACKETED) && $this->holdsTick($node)) {
+            if ($node instanceof Node && $this->read->isAny($node, self::BRACKETED) && $this->holdsTick($node)) {
                 $bracketed[] = $k;
             }
         }
@@ -148,12 +148,12 @@ final class CodeAcrossCloser
     /**
      * Adds the runs of `$node`, between the siblings `$before` and `$after` of its list.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $before
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $after
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param \MarkupCarve\Carve\Ast\Node|null $before
+     * @param \MarkupCarve\Carve\Ast\Node|null $after
      * @param string|int $sibling
      */
-    private function addNode(Node|array $node, Node|array|null $before, Node|array|null $after, string|int $sibling): void
+    private function addNode(Node $node, ?Node $before, ?Node $after, string|int $sibling): void
     {
         $type = $this->read->kind($node);
         $value = $this->read->string($node, 'value');
@@ -189,19 +189,19 @@ final class CodeAcrossCloser
      * @param array<DecodedValue> $list
      * @param int $i
      *
-     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null
+     * @return \MarkupCarve\Carve\Ast\Node|null
      */
-    private function sibling(array $list, int $i): Node|array|null
+    private function sibling(array $list, int $i): ?Node
     {
         $node = $list[$i] ?? null;
 
-        return $node instanceof Node || is_array($node) ? $node : null;
+        return $node instanceof Node ? $node : null;
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
+     * @param \MarkupCarve\Carve\Ast\Node|null $node
      */
-    private function isCode(Node|array|null $node): bool
+    private function isCode(?Node $node): bool
     {
         return $this->read->isAny($node, self::CODE);
     }
@@ -209,9 +209,9 @@ final class CodeAcrossCloser
     /**
      * Whether a text below `$node` holds a backtick.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private function holdsTick(Node|array $node): bool
+    private function holdsTick(Node $node): bool
     {
         if ($this->read->is($node, NodeType::Text)) {
             return str_contains($this->read->string($node, 'value') ?? '', '`');

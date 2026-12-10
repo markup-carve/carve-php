@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use LogicException;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Node as AstNode;
@@ -124,32 +125,30 @@ final class TreeGroupWriter implements GroupWriter
     /**
      * A lone paragraph with no field beside its content starts the source without a marked write.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      */
-    private function plainGroup(AstNode|array $tree, array $group): bool
+    private function plainGroup(AstNode $tree, array $group): bool
     {
         if (count($group) !== 1 || $group[0]->kind !== NodeType::Paragraph) {
             return false;
         }
-        $roots = (new NodeRead())->childList($tree);
-        $first = $roots[0] ?? null;
-        $fields = $first instanceof AstNode ? (new ReadonlyInput())->fields($first) : $first;
+        $first = (new NodeRead())->childList($tree)[0] ?? null;
 
-        return is_array($fields) && array_diff(array_keys($fields), ['type', 'pos', 'id', 'children']) === [];
+        return $first !== null && array_diff(array_keys((new ReadonlyInput())->fields($first)), ['type', 'pos', 'id', 'children']) === [];
     }
 
     /**
      * The bare write of a lone paragraph group, kept for `marked()` where it took no branch of a group write.
      *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param array<string, array<int, true>> $escapes
      * @param array<int, int> $map
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
-    private function bare(WriterState $w, AstNode|array $tree, array $escapes, array $map, ?Layout $layout, array $options): string
+    private function bare(WriterState $w, AstNode $tree, array $escapes, array $map, ?Layout $layout, array $options): string
     {
         $state = $this->writer->text->writeState();
         $source = $this->writer->bareSource($tree, $layout, $options, $escapes);
@@ -299,13 +298,14 @@ final class TreeGroupWriter implements GroupWriter
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      *
-     * @return array{\MarkupCarve\Carve\Ast\Node|array<string, mixed>, array<string, array<int, true>>, array<string, bool>}
+     * @throws \LogicException For a group node that is no read-back view.
+     *
+     * @return array{\MarkupCarve\Carve\Ast\Generated\Document, array<string, array<int, true>>, array<string, bool>}
      */
     private function document(WriterState $w, array $group): array
     {
         $roots = [];
         $children = [];
-        $readonly = true;
         $forms = [];
         foreach ($group as $at => $node) {
             $roots[$node->path] = "/children/{$at}";
@@ -313,21 +313,10 @@ final class TreeGroupWriter implements GroupWriter
         foreach ($group as $at => $node) {
             $child = $node->readonly();
             if (!$child instanceof BlockContent) {
-                $readonly = false;
-
-                break;
+                throw new LogicException('A group block has no readonly node: ' . $node->path);
             }
             $children[] = $child;
             $w->treeGroupState()->markReadonlyForms($node, "/children/{$at}", [], $forms);
-        }
-        if (!$readonly) {
-            $children = [];
-            $forms = [];
-            foreach ($group as $node) {
-                $array = $node->toArray();
-                $w->treeGroupState()->markForms($node, $array, [], true);
-                $children[] = $array;
-            }
         }
         $escapes = [];
         foreach ($w->escapes as $id => $offsets) {
@@ -340,9 +329,7 @@ final class TreeGroupWriter implements GroupWriter
             }
         }
 
-        $tree = $readonly ? new Document($children, '3.0') : ['type' => NodeType::Document, 'children' => $children];
-
-        return [$tree, $escapes, $forms];
+        return [new Document($children, '3.0'), $escapes, $forms];
     }
 
     /**

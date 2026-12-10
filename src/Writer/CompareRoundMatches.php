@@ -17,8 +17,8 @@ use MarkupCarve\Carve\Ast\NodeType;
 trait CompareRoundMatches
 {
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $have
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $have
      * @param int $aj
      * @param string|null $last
      * @param int $vi
@@ -26,10 +26,10 @@ trait CompareRoundMatches
      * @param int $i
      * @param \MarkupCarve\Carve\Ast\NodeType|null $owner
      * @param string $path
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $want The expected siblings.
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $want The expected siblings.
      */
     private function matchText(
-        Node|array $node,
+        Node $node,
         array $have,
         string $path,
         ?NodeType $owner,
@@ -68,7 +68,7 @@ trait CompareRoundMatches
 
     /**
      * @param string $value
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $other
+     * @param \MarkupCarve\Carve\Ast\Node $other
      * @param string $path
      * @param int $i
      * @param int $j
@@ -77,7 +77,7 @@ trait CompareRoundMatches
      */
     private function matchConstruct(
         string $value,
-        Node|array $other,
+        Node $other,
         string $path,
         int &$i,
         int &$j,
@@ -121,11 +121,11 @@ trait CompareRoundMatches
      * the bracket of `![` and `^[`, and on its first character where that one takes none (carve-js `escapeOpener`).
      *
      * @param string $value
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $other
+     * @param \MarkupCarve\Carve\Ast\Node $other
      * @param string $path
      * @param int $at
      */
-    private function askOpener(string $value, Node|array $other, string $path, int $at): void
+    private function askOpener(string $value, Node $other, string $path, int $at): void
     {
         $type = $this->read->kind($other);
         $shifted = $at + strspn($value, " \t", $at) + match ($type) {
@@ -150,11 +150,11 @@ trait CompareRoundMatches
      * to the later rounds, as before.
      *
      * @param string $value
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $other
+     * @param \MarkupCarve\Carve\Ast\Node $other
      * @param string $path
      * @param int $at
      */
-    private function constructOpener(string $value, Node|array $other, string $path, int $at): void
+    private function constructOpener(string $value, Node $other, string $path, int $at): void
     {
         $type = $this->read->kind($other);
         if ($type === NodeType::InlineFootnote || $type === NodeType::SmartPunctuation) {
@@ -173,7 +173,7 @@ trait CompareRoundMatches
 
     /**
      * @param string $value
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $other
+     * @param \MarkupCarve\Carve\Ast\Node $other
      * @param int $aj
      * @param \MarkupCarve\Carve\Ast\NodeType|null $owner
      * @param string|null $last
@@ -185,7 +185,7 @@ trait CompareRoundMatches
      */
     private function matchPlain(
         string $value,
-        Node|array $other,
+        Node $other,
         string $path,
         int &$i,
         int &$j,
@@ -276,11 +276,11 @@ trait CompareRoundMatches
      * The last brace of the content's last text that reads as a braced opener, with its mark behind it (carve-js
      * `escapeOpeningBrace`).
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $mark
      */
-    private function askOpeningBrace(Node|array $node, string $path, string $mark): bool
+    private function askOpeningBrace(Node $node, string $path, string $mark): bool
     {
         $last = $this->lastText($node, $path);
         if ($last === null) {
@@ -303,11 +303,11 @@ trait CompareRoundMatches
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $mark
      * @param string $path
      */
-    private function askMark(Node|array $node, string $path, string $mark): bool
+    private function askMark(Node $node, string $path, string $mark): bool
     {
         if ($this->read->is($node, NodeType::Text)) {
             $value = $this->read->value($node);
@@ -329,12 +329,12 @@ trait CompareRoundMatches
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return array{string, string}|null
      */
-    private function lastText(Node|array $node, string $path): ?array
+    private function lastText(Node $node, string $path): ?array
     {
         if ($this->read->is($node, NodeType::Text)) {
             return [$path, $this->read->value($node)];
@@ -396,7 +396,7 @@ trait CompareRoundMatches
             if ($node === null) {
                 return false;
             }
-            if ($this->read->is($node, NodeType::TableCell)) {
+            if ($node instanceof Node && $this->read->is($node, NodeType::TableCell)) {
                 return true;
             }
         }
@@ -405,9 +405,9 @@ trait CompareRoundMatches
     }
 
     /**
-     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null
+     * @return \MarkupCarve\Carve\Ast\Node|null
      */
-    private function textAt(string $path): Node|array|null
+    private function textAt(string $path): ?Node
     {
         $node = $this->root;
         foreach (explode('/', trim($path, '/')) as $part) {
@@ -417,7 +417,7 @@ trait CompareRoundMatches
             }
         }
 
-        return $node;
+        return $node instanceof Node ? $node : null;
     }
 
     /**
@@ -445,9 +445,9 @@ trait CompareRoundMatches
      * Whether the parsed node spans other bytes than the written spelling of the expected node at `$path`, on one line.
      *
      * @param string $path
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $other
+     * @param \MarkupCarve\Carve\Ast\Node $other
      */
-    private function extentDiffers(string $path, Node|array $other): bool
+    private function extentDiffers(string $path, Node $other): bool
     {
         $packed = RepairTrace::packPath($path);
         $start = $this->nodeStarts[$packed] ?? null;

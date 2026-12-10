@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
-use MarkupCarve\Carve\Writer\Kinds;
 use MarkupCarve\Carve\Writer\NodeRead;
 use MarkupCarve\Carve\Writer\SpanMarks;
 
@@ -156,17 +155,7 @@ final class ListTableImport
      */
     private static function slotRows(array $grid, HtmlNode $node, ImportContext $context): array
     {
-        // The marks are placed on cells without their blocks, so they reach neither the blocks nor a nested table.
-        $shallow = [];
-        foreach ($grid as $group) {
-            $rows = [];
-            foreach ($group['rows'] as $cells) {
-                $bare = array_map(static fn (array $cell): array => ['children' => []] + $cell, $cells);
-                $rows[] = ['type' => 'table_row', 'children' => $bare];
-            }
-            $shallow[] = ['type' => $group['type'], 'children' => $rows];
-        }
-        $marks = SpanMarks::of(new NodeRead(), (new Kinds())->tree(['type' => 'table', 'children' => $shallow]), '');
+        $marks = SpanMarks::of(new NodeRead(), (new SpanMarkTable())->table($grid), '');
         foreach ($marks->unspelled ?? [] as $ignored) {
             $context->report($node, 'import-structure-repaired', 'A row span that no span mark of a list table can spell dropped');
         }
@@ -196,7 +185,7 @@ final class ListTableImport
      * holds no mark of its own.
      *
      * @param array<array{type: string, rows: array<array<array<string, mixed>>>}> $grid
-     * @param array{0: \MarkupCarve\Carve\Ast\Node|array<mixed>, 1: string} $entry
+     * @param array{0: \MarkupCarve\Carve\Ast\Node, 1: string} $entry
      *
      * @return array{0: array<string, mixed>, 1: string|null}
      */

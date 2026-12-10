@@ -14,7 +14,7 @@ use MarkupCarve\Carve\Layout\SourceFormat;
  *
  * @internal
  *
- * @phpstan-type TableRows array<\MarkupCarve\Carve\Ast\Node|array<mixed>>
+ * @phpstan-type TableRows array<\MarkupCarve\Carve\Ast\Node>
  */
 final class TableShape
 {
@@ -38,13 +38,13 @@ final class TableShape
      * C2-W-066: the table is written in a delimited form. `$format` is its recorded `sourceFormat`, null where none
      * is recorded.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Layout\SourceFormat|null $format
      * @param bool $spans The table needs span marks, which have no delimited form.
      *
      * @return bool
      */
-    public function writesDelimited(Node|array $node, ?SourceFormat $format, bool $spans): bool
+    public function writesDelimited(Node $node, ?SourceFormat $format, bool $spans): bool
     {
         $rows = array_sum($this->rowCounts($this->groups($node)));
         $wanted = ($format !== null && $format !== SourceFormat::Pipe) || ($format === null && $this->pipeCannotSpell($node));
@@ -55,11 +55,11 @@ final class TableShape
     /**
      * Every row group in source order; a table may hold several bodies (C2-W-136).
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
-     * @return array<array{0: \MarkupCarve\Carve\Ast\NodeType, 1: array<\MarkupCarve\Carve\Ast\Node|array<mixed>>}>
+     * @return array<array{0: \MarkupCarve\Carve\Ast\NodeType, 1: array<\MarkupCarve\Carve\Ast\Node>}>
      */
-    public function groups(Node|array $node): array
+    public function groups(Node $node): array
     {
         $groups = [];
         foreach ($this->read->childList($node) as $group) {
@@ -76,11 +76,11 @@ final class TableShape
     /**
      * The rows of a row group.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $group
+     * @param \MarkupCarve\Carve\Ast\Node $group
      *
-     * @return array<\MarkupCarve\Carve\Ast\Node|array<mixed>>
+     * @return array<\MarkupCarve\Carve\Ast\Node>
      */
-    public function rowsOf(Node|array $group): array
+    public function rowsOf(Node $group): array
     {
         $rows = [];
         foreach ($this->read->childList($group) as $row) {
@@ -95,7 +95,7 @@ final class TableShape
     /**
      * The rows of each kind of group, by the value of the group kind.
      *
-     * @param array<array{0: \MarkupCarve\Carve\Ast\NodeType, 1: array<\MarkupCarve\Carve\Ast\Node|array<mixed>>}> $groups
+     * @param array<array{0: \MarkupCarve\Carve\Ast\NodeType, 1: array<\MarkupCarve\Carve\Ast\Node>}> $groups
      *
      * @return array<string, int>
      */
@@ -113,7 +113,7 @@ final class TableShape
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Ast\Node|array<mixed>> $rows
+     * @param array<\MarkupCarve\Carve\Ast\Node> $rows
      * @param bool $marksAreHeaders A row of span marks alone counts as a header row.
      */
     public function leadingHeaderRows(array $rows, bool $marksAreHeaders = false): int
@@ -136,10 +136,10 @@ final class TableShape
      * C2-W-136: a row of header cells and marks; a span mark has no header mark of its own, so it neither makes nor
      * breaks a header row.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $row
+     * @param \MarkupCarve\Carve\Ast\Node $row
      * @param bool $marksAreHeaders A row of span marks alone counts as a header row.
      */
-    public function headerRow(Node|array $row, bool $marksAreHeaders): bool
+    public function headerRow(Node $row, bool $marksAreHeaders): bool
     {
         $header = false;
         foreach ($this->read->childList($row) as $cell) {
@@ -159,11 +159,11 @@ final class TableShape
     /**
      * C2-W-136: record the data rows and leading header rows of each body.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return array<\MarkupCarve\Carve\Writer\TableBodyRows>
      */
-    public function bodyFacts(Node|array $node): array
+    public function bodyFacts(Node $node): array
     {
         $facts = [];
         foreach ($this->read->childList($node) as $body) {
@@ -181,12 +181,12 @@ final class TableShape
     /**
      * The value of a table key that `attrs` keeps (C2-B-227), or null.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $key
      *
      * @return string|null
      */
-    public function keptKey(Node|array $node, string $key): ?string
+    public function keptKey(Node $node, string $key): ?string
     {
         foreach ($this->read->keyValues($node) as [$name, $value]) {
             if ($name === $key) {
@@ -198,11 +198,11 @@ final class TableShape
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return bool
      */
-    public function keepsBodyKey(Node|array $node): bool
+    public function keepsBodyKey(Node $node): bool
     {
         foreach (self::BODY_KEYS as $key) {
             if ($this->keptKey($node, $key) !== null) {
@@ -216,11 +216,11 @@ final class TableShape
     /**
      * C2-W-136: beside a kept body key, more than one body, an empty body or a `rowHeadColumns` has no spelling.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return bool
      */
-    public function bodyKeysUnspellable(Node|array $node): bool
+    public function bodyKeysUnspellable(Node $node): bool
     {
         if (!$this->keepsBodyKey($node)) {
             return false;
@@ -237,7 +237,7 @@ final class TableShape
      * C2-B-178, C2-B-187: the head that the written rows give without `header-rows`, where `$bodyHeaders` drops the
      * header marks of each body's leading header rows and `$foot` is the foot an empty `body-rows` ends the head above.
      *
-     * @param array<array{0: \MarkupCarve\Carve\Ast\NodeType, 1: array<\MarkupCarve\Carve\Ast\Node|array<mixed>>}> $groups
+     * @param array<array{0: \MarkupCarve\Carve\Ast\NodeType, 1: array<\MarkupCarve\Carve\Ast\Node>}> $groups
      * @param bool $bodyHeaders
      * @param int $foot
      *
@@ -268,7 +268,7 @@ final class TableShape
     }
 
     /**
-     * @param array<array{0: \MarkupCarve\Carve\Ast\NodeType, 1: array<\MarkupCarve\Carve\Ast\Node|array<mixed>>}> $groups
+     * @param array<array{0: \MarkupCarve\Carve\Ast\NodeType, 1: array<\MarkupCarve\Carve\Ast\Node>}> $groups
      *
      * @return bool
      */
@@ -291,13 +291,13 @@ final class TableShape
      * C2-B-187, C2-B-230: the written keys hold an empty `body-rows` that takes effect, so it ends the head above the
      * foot. Made keys stand where `attrs` keeps no body key (C2-W-136).
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param bool $kept The body keys of `attrs` are written.
      * @param array<array{0: string, 1: string}> $made
      *
      * @return bool
      */
-    public function writesNoBody(Node|array $node, bool $kept, array $made): bool
+    public function writesNoBody(Node $node, bool $kept, array $made): bool
     {
         $written = [];
         foreach (self::BODY_KEYS as $key) {
@@ -315,11 +315,11 @@ final class TableShape
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $cell
+     * @param \MarkupCarve\Carve\Ast\Node $cell
      *
      * @return string|null
      */
-    public function plainCell(Node|array $cell): ?string
+    public function plainCell(Node $cell): ?string
     {
         if (
             $this->read->span($cell) !== null || $this->read->has($cell, 'attrs') || $this->read->align($cell) !== null
@@ -349,11 +349,11 @@ final class TableShape
     /**
      * C2-W-005: a cell text with a line break or with whitespace at an end needs the delimited form.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return bool
      */
-    public function pipeCannotSpell(Node|array $node): bool
+    public function pipeCannotSpell(Node $node): bool
     {
         foreach ($this->groups($node) as [, $rows]) {
             foreach ($rows as $row) {
@@ -372,11 +372,11 @@ final class TableShape
     /**
      * C2-W-066: a delimited table needs cells of plain text, its head as its first rows and no spans.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return bool
      */
-    public function allowsDelimited(Node|array $node): bool
+    public function allowsDelimited(Node $node): bool
     {
         foreach ($this->read->childList($node) as $group) {
             if ($this->read->has($group, 'attrs')) {
@@ -407,9 +407,9 @@ final class TableShape
      * Without a mark or a count there is no span to compare and no tree copy is
      * needed. Plain wide tables otherwise duplicate every cell in JSON form.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $table
+     * @param \MarkupCarve\Carve\Ast\Node $table
      */
-    public function hasSpanFields(Node|array $table): bool
+    public function hasSpanFields(Node $table): bool
     {
         foreach ($this->read->childList($table) as $group) {
             foreach ($this->read->childList($group) as $row) {
@@ -462,11 +462,11 @@ final class TableShape
     /**
      * The columns a parse of the written rows counts: the cells of the widest row, with the marks `$spans` adds.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\SpanMarks $spans
      */
-    public function writtenWidth(Node|array $node, string $path, SpanMarks $spans): int
+    public function writtenWidth(Node $node, string $path, SpanMarks $spans): int
     {
         $width = 0;
         foreach ($this->read->childList($node) as $g => $group) {

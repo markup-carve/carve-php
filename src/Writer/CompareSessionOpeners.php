@@ -22,11 +22,11 @@ trait CompareSessionOpeners
      * C2-W-125, case one, C2-W-088: the brace that ends the content of a braced node reads with the node's closing mark
      * as a braced opener, so the node reads on. That is a repair of the tree's own node, which reports no kind.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param string $path
      * @param int $offset
      */
-    private function readsIntoCloser(Node|array $tree, string $path, int $offset): bool
+    private function readsIntoCloser(Node $tree, string $path, int $offset): bool
     {
         $cut = strrpos($path, '/children/');
         if ($cut === false) {
@@ -38,7 +38,7 @@ trait CompareSessionOpeners
                 $owner = $this->read->step($owner, $key);
             }
         }
-        if (!$this->read->isAny($owner, self::CLOSING_MARK_NODES)) {
+        if (!$owner instanceof Node || !$this->read->isAny($owner, self::CLOSING_MARK_NODES)) {
             return false;
         }
         $children = $this->read->childList($owner);
