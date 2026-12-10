@@ -37,5 +37,3 @@ writer-corpus-roundtrip: the gate counts a reported field or structure loss as a
 node-rules-a/semantic-attribute-outside-span: the inline expectation pins a candidate 12 lint message or finding (carve-php#7167).
 node-rules-b/unresolved-reference-link: the inline expectation pins a candidate 12 lint message or finding (carve-php#7167).
 node-rules-b/unresolved-reference-link/image: the inline expectation pins a candidate 12 lint message or finding (carve-php#7167).
-lint-rules/deprecated-continuation-marker#2: typed-api reports an empty path where 0.2.0 and carve-js report the node path (carve-php#7166).
-lint-rules/deprecated-continuation-marker#3: typed-api reports an empty path where 0.2.0 and carve-js report the node path (carve-php#7166).

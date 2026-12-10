@@ -101,7 +101,7 @@ final class PlusRules
                 $items ??= $this->itemRanges($c);
                 $message = $this->inside($items, $at) ? 1 : 0;
             }
-            $c->report('deprecated-continuation-marker', $at, $at + 1, '', [], $message);
+            $c->report('deprecated-continuation-marker', $at, $at + 1, $c->lines[$line]->path, [], $message);
         }
     }
 
