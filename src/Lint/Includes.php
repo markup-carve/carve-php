@@ -12,10 +12,8 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\IncludeSite;
 use MarkupCarve\Carve\Diagnostics\OffsetRange;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Include\Selection;
 use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\ParseResult;
@@ -121,22 +119,8 @@ final class Includes
         $engineOptions = ['includes' => $config] + array_intersect_key($this->options, ['extensions' => true, 'headingIds' => true]);
         $opts = Options::from($engineOptions, ['parse', 'resolve']);
         $parse = new TypedParse($opts);
-        if ($parse->takes($source) || $parse->takesClaimed()) {
-            return $parse->parse($source, true);
-        }
-        $parsed = Engine::parseWithDiagnostics($source, $engineOptions);
 
-        return new ParseResult(
-            TypedSources::typed(
-                $parsed->tree,
-                $source,
-                !str_contains($source, "\0") && mb_check_encoding($source, 'UTF-8') ? $opts->headingIds : null,
-                str_contains($source, '{$') || str_contains($source, '{{'),
-                $opts->extensions === [] ? null : array_keys($opts->rendered),
-            ),
-            $parsed->diagnostics,
-            $parsed->suppressedDiagnostics,
-        );
+        return $parse->parse($source, true);
     }
 
     /**

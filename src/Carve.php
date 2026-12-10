@@ -38,7 +38,6 @@ use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Layout\Layout;
-use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\Layout\LayoutReader;
 use MarkupCarve\Carve\Layout\TreeSlots;
 use MarkupCarve\Carve\Merge\MergeResult;
@@ -123,17 +122,8 @@ final class Carve
             claimPositions: true,
             slotCopies: SlotCopies::Unresolved,
         );
-        if ($positions && ($parse->takesLayout($source) || $parse->takesClaimed())) {
-            return $parse->withLayout($source);
-        }
-        $parsed = Engine::parseWithLayout($source, $options ?? []);
 
-        return new LayoutResult(
-            TypedSources::typed($parsed->tree, $positions ? $source : null),
-            (new LayoutDecoder())->layout($parsed->layout),
-            $parsed->diagnostics,
-            $parsed->suppressedDiagnostics,
-        );
+        return $parse->withLayout($source, $positions);
     }
 
     /**
@@ -701,31 +691,13 @@ final class Carve
 
     private static function typedParse(string $source, ?TypedOptions $options, bool $positions): ParseResult
     {
-        // The default options are read only here, so one engine form serves every call without options.
+        // The default options are read only here, so one converted form serves every call without options.
         $opts = $options === null
             ? self::$defaultParseOptions ??= (new OptionsConverter(TypedOptions::defaults()))->toInternalFor(['parse', 'resolve'])
             : (new OptionsConverter($options))->toInternalFor(['parse', 'resolve']);
         $parse = new TypedParse($opts, claimPositions: true, slotCopies: SlotCopies::Unresolved);
-        if ($parse->takes($source) || $parse->takesClaimed()) {
-            return $parse->parse($source, $positions);
-        }
-        $parsed = Engine::parseWithDiagnostics($source, $options ?? []);
-        // Expanded includes are all the readonly renderer needs the engine parse for; it writes them itself.
-        $readable = !str_contains($source, "\0") && mb_check_encoding($source, 'UTF-8');
 
-        return new ParseResult(
-            TypedSources::typed(
-                $parsed->tree,
-                $positions ? $source : null,
-                $readable ? $opts->headingIds : null,
-                // A definition reads `{$` and a use `{{`; a definition only an included file holds leaves its uses
-                // to the engine path.
-                str_contains($source, '{$') || str_contains($source, '{{'),
-                $opts->extensions === [] ? null : array_keys($opts->rendered),
-            ),
-            $parsed->diagnostics,
-            $parsed->suppressedDiagnostics,
-        );
+        return $parse->parse($source, $positions);
     }
 
     /**

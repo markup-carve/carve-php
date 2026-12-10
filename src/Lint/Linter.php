@@ -23,7 +23,6 @@ use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Generated\Option\Platform;
 use MarkupCarve\Carve\Generated\Option\RuleState;
@@ -31,8 +30,6 @@ use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
-use MarkupCarve\Carve\Json\TypedSources;
-use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\LayoutResult;
 use MarkupCarve\Carve\OptionErrorReason;
 use MarkupCarve\Carve\Options;
@@ -139,8 +136,7 @@ final class Linter
     }
 
     /**
-     * The typed parse with positions and the source-layout record; a source the typed parse does not take goes through
-     * the engine parse, as in `Carve::parseWithLayout()`.
+     * The typed parse with positions and the source-layout record.
      *
      * @param string $source
      * @param array<string, mixed> $options
@@ -153,20 +149,8 @@ final class Linter
             claimPositions: true,
             slotCopies: SlotCopies::Resolved,
         );
-        if ($parse->takesLayout($source) || $parse->takesClaimed()) {
-            return $parse->withLayout($source);
-        }
-        $parsed = Engine::parseWithLayout($source, $parseOptions);
-        $typed = TypedSources::typed($parsed->tree, $source);
-        $plusEvents = new PlusEventStore();
-        $plusEvents->remember($typed, $plusEvents->of($parsed->tree));
 
-        return new LayoutResult(
-            $typed,
-            (new LayoutDecoder())->layout($parsed->layout),
-            $parsed->diagnostics,
-            $parsed->suppressedDiagnostics,
-        );
+        return $parse->withLayout($source);
     }
 
     /**

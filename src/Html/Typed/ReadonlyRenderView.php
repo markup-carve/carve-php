@@ -220,7 +220,7 @@ final class ReadonlyRenderView
             slotCopies: SlotCopies::View,
         );
         // The view resolves heading keys with the render's quote glyphs, which the typed parse does not read.
-        if (!$parse->takes($source) && !$parse->takesClaimed() || (new ClaimScan($opts->extensions))->setsQuotes()) {
+        if ((new ClaimScan($opts->extensions))->setsQuotes()) {
             return null;
         }
         $tree = $parse->parse($source, true)->tree;
