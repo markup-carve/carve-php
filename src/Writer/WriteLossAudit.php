@@ -323,9 +323,8 @@ trait WriteLossAudit
      *
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param array<string, scalar|array<array-key, scalar|null>|null> $options
      */
-    private function withUnspelledTextLanguage(WriteResult $written, Node $tree, array $options): WriteResult
+    private function withUnspelledTextLanguage(WriteResult $written, Node $tree): WriteResult
     {
         $candidates = [];
         foreach ($written->diagnostics as $at => $entry) {
@@ -338,7 +337,7 @@ trait WriteLossAudit
         if ($candidates === []) {
             return $written;
         }
-        $read = $this->compare->unpositioned($written->source, $options);
+        $read = $this->compare->unpositioned($written->source);
         $diagnostics = $written->diagnostics;
         foreach ($candidates as $at => $node) {
             $entry = $diagnostics[$at];
