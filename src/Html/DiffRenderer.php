@@ -784,8 +784,18 @@ final class DiffRenderer
     private function listDiff(array $old, array $next, string $html): string
     {
         $out = [];
+        $marker = $next['marker'] ?? [];
+        $ordinal = ($marker['kind'] ?? null) === 'ordered' ? (int)($marker['start'] ?? 1) : null;
+        $removed = false;
         foreach (self::align($old['children'] ?? [], $next['children'] ?? []) as $step) {
-            $out[] = $this->listItemStep($step, $old, $next);
+            $item = $this->listItemStep($step, $old, $next);
+            $removed = $removed || $step['kind'] === 'old';
+            if ($ordinal !== null && isset($step['next'])) {
+                // C2-H-219: a deleted `<li>` still takes a number, so a later live item states its after-list ordinal.
+                $item = $removed ? preg_replace('/^<li\b(?![^>]*\bvalue=)/', '<li value="' . $ordinal . '"', $item, 1) ?? $item : $item;
+                $ordinal++;
+            }
+            $out[] = $item;
         }
         $first = strpos($html, '<li');
         $end = strrpos($html, '</li>');

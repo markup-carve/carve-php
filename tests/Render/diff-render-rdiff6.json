@@ -44,6 +44,28 @@
       "expected": {
         "html": "<del class=\"carve-diff\">\n  <img src=\"u\" alt=\"a\">\n</del>\n<ins class=\"carve-diff\">\n  <img src=\"v\" alt=\"a\">\n</ins>"
       }
+    },
+    {
+      "id": "RD6-05",
+      "summary": "a kept ordered-list item after a deleted item states its live ordinal",
+      "ticket": "carve#7995",
+      "before": "1. A\n2. B\n",
+      "after": "1. B\n",
+      "options": {},
+      "expected": {
+        "html": "<ol>\n  <li><del class=\"carve-diff\">A</del></li>\n  <li value=\"1\">B</li>\n</ol>"
+      }
+    },
+    {
+      "id": "RD6-06",
+      "summary": "kept and inserted items after a deleted item count from the list start",
+      "ticket": "carve#7995",
+      "before": "3. A\n4. B\n5. C\n",
+      "after": "3. B\n4. X\n5. C\n",
+      "options": {},
+      "expected": {
+        "html": "<ol start=\"3\">\n  <li><del class=\"carve-diff\">A</del></li>\n  <li value=\"3\">B</li>\n  <li value=\"4\"><ins class=\"carve-diff\">X</ins></li>\n  <li value=\"5\">C</li>\n</ol>"
+      }
     }
   ]
 }
