@@ -90,6 +90,32 @@ final class SnippetCopyLossLocation7214Test extends TestCase
         self::assertNull(self::losses($readonly->diagnostics)[1][0]);
     }
 
+    public function testReorderedCopyDoesNotHideOrdinaryReferenceLocation(): void
+    {
+        $source = "Ordinary [^n]\n\n{\$x}: a [^n]\n\n{{ \$x }}\n\n[^n]: Note\n";
+        $options = new Options(roundtrip: true, profile: RenderProfile::Comment);
+        $edit = new DocumentTransform('reorder', static function (Document $view): Document {
+            $blocks = $view->children;
+            $ordinary = $blocks[0] ?? null;
+            $copy = $blocks[2] ?? null;
+            self::assertInstanceOf(Paragraph::class, $ordinary);
+            self::assertInstanceOf(Paragraph::class, $copy);
+            $ref = $ordinary->children[1] ?? null;
+            self::assertInstanceOf(FootnoteRef::class, $ref);
+            $blocks[0] = $copy;
+            $blocks[2] = $ordinary->withChildren([...$ordinary->children, $ref->withKey('other')]);
+
+            return $view->withChildren($blocks);
+        });
+
+        $readonly = (new ReadonlyTransforms())->of($source, [$edit], $options, null);
+        $engine = Engine::renderWithDocumentTransforms($source, [$edit], $options);
+
+        self::assertNotNull($readonly);
+        self::assertSame($engine->html, $readonly->html);
+        self::assertSame(self::losses($engine->diagnostics), self::losses($readonly->diagnostics));
+    }
+
     /**
      * @param list<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      *

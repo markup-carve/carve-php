@@ -186,12 +186,41 @@ final class TypedViewCopies
             if (count($oldChildren) !== count($newChildren)) {
                 continue;
             }
-            foreach ($oldChildren as $at => $child) {
-                $pending[] = [$child, $newChildren[$at]];
-            }
+            array_push($pending, ...$this->pairedChildren($oldChildren, $newChildren));
         }
 
         return $inside;
+    }
+
+    /**
+     * Match nodes a transform kept by identity before matching its rewritten nodes in their remaining order.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\Node> $before
+     * @param list<\MarkupCarve\Carve\Ast\Node> $after
+     *
+     * @return list<array{\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Ast\Node}>
+     */
+    private function pairedChildren(array $before, array $after): array
+    {
+        $pairs = [];
+        $used = [];
+        $unmatched = [];
+        foreach ($before as $old) {
+            $at = array_search($old, $after, true);
+            if ($at === false) {
+                $unmatched[] = $old;
+
+                continue;
+            }
+            $used[$at] = true;
+            $pairs[] = [$old, $after[$at]];
+        }
+        $remaining = array_values(array_filter($after, static fn (Node $node, int $at): bool => !isset($used[$at]), ARRAY_FILTER_USE_BOTH));
+        foreach ($unmatched as $at => $old) {
+            $pairs[] = [$old, $remaining[$at]];
+        }
+
+        return $pairs;
     }
 
     /**
