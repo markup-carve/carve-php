@@ -119,7 +119,7 @@ final class TreeGroupWriter implements GroupWriter
         foreach ($group as $at => $node) {
             self::paragraphs($node, "/children/{$at}", $paragraphs);
         }
-        $w->treeGroupState()->notePlaces($paragraphs, $candidate['ranges'], $lineStarts);
+        $w->treeGroupState()->notePlaces($paragraphs, $candidate['ranges'], $lineStarts, $candidate['compactNodes'] ?? '');
     }
 
     /**
@@ -385,7 +385,11 @@ final class TreeGroupWriter implements GroupWriter
      */
     private function groupOptions(WriterState $w, array $group, array $forms): array
     {
-        $options = $forms === [] ? $this->options : [...$this->options, '__checkForms' => $forms];
+        // C2-W-005: a group write starts on its own first line; the passes decide the blank line (`blankFirst`).
+        $options = [...$this->options, '__group' => true];
+        if ($forms !== []) {
+            $options['__checkForms'] = $forms;
+        }
         if ($w->caseEightLinks === []) {
             return $options;
         }

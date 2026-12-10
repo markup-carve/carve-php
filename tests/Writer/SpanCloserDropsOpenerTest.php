@@ -19,18 +19,6 @@ use PHPUnit\Framework\TestCase;
 final class SpanCloserDropsOpenerTest extends TestCase
 {
     /**
-     * The `write()` form of a supplied tree, which keeps the local layers until carve-php#7210, where it differs
-     * from the carve-js form that `format()` writes.
-     *
-     * @var array<string, string>
-     */
-    private const SUPPLIED_TREE_WRITE = [
-        'braced strong opening with a brace and its mark' => '.{*\\{*b*}\\**}x*z',
-        'mark and letter behind a braced strong' => '{*\\{*b*}\\*a}',
-        'slash and letter behind a braced emphasis in an emphasis' => '{/{/\\{/b/}\\/a}/}',
-    ];
-
-    /**
      * @return array<string, array{string, string}>
      */
     public static function provideCanonical(): array
@@ -83,7 +71,7 @@ final class SpanCloserDropsOpenerTest extends TestCase
         self::assertSame($expected . "\n", $result->source);
         self::assertSame([], $result->diagnostics);
         $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame((self::SUPPLIED_TREE_WRITE[$this->dataName()] ?? $expected) . "\n", Carve::write(Opts::doc($tree)));
+        self::assertSame($expected . "\n", Carve::write(Opts::doc($tree)));
         self::assertSame(Carve::render($source), Carve::render($expected));
     }
 

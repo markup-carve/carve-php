@@ -16,7 +16,7 @@ use PHPUnit\Framework\TestCase;
 final class WriterEscapePlacementTest extends TestCase
 {
     /**
-     * @return array<string, array{string, string}>
+     * @return array<string, array{0: string, 1: string, 2?: string}>
      */
     public static function provideCanonical(): array
     {
@@ -65,15 +65,16 @@ final class WriterEscapePlacementTest extends TestCase
             // #5735: a run of two slashes is text (C2-I-049), so no escape splits it.
             'slash run before an emphasis holding code' => ['{//}/`x`/', '{//}/`x`/'],
             'slash run before an emphasis holding a link' => ['{//}/[x](u)/', '{//}/[x](u)/'],
-            // #5757: C2-W-146, a bare equals pair in a literal attribute block takes the backslash, then C2-W-088.
-            'equals pair in a literal attribute block' => ['a {x-y---=#i=} b', 'a {x-y-\\--\\=\\#i=} b'],
+            // #5757: C2-W-146, a bare equals pair in a literal attribute block takes the backslash, then C2-W-088. The
+            // tree write is the carve-js one; fmt keeps its form until carve-php#7219.
+            'equals pair in a literal attribute block' => ['a {x-y---=#i=} b', 'a {x-y-\\--\\=\\#i=} b', 'a {x-y---=#i=} b'],
             'equals pair in a block with a space keeps it' => ['a {x-y =#i=} b', 'a {x-y =#i=} b'],
             'key values in prose keep the braces' => ['the map {a=1, b=2} here', 'the map {a=1, b=2} here'],
         ];
     }
 
     #[DataProvider('provideCanonical')]
-    public function testFormatPlacesOnlyTheNeededBackslash(string $source, string $expected): void
+    public function testFormatPlacesOnlyTheNeededBackslash(string $source, string $expected, ?string $written = null): void
     {
         foreach ([[], ['normalize' => true]] as $options) {
             $result = Carve::formatWithDiagnostics($source, Opts::of($options));
@@ -81,7 +82,7 @@ final class WriterEscapePlacementTest extends TestCase
             self::assertSame([], $result->diagnostics);
         }
         $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame($expected . "\n", Carve::write(Opts::doc($tree)));
+        self::assertSame(($written ?? $expected) . "\n", Carve::write(Opts::doc($tree)));
         self::assertSame(Carve::render($source), Carve::render($expected));
     }
 }

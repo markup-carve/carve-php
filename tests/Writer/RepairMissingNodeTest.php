@@ -19,16 +19,6 @@ use PHPUnit\Framework\TestCase;
 final class RepairMissingNodeTest extends TestCase
 {
     /**
-     * The `write()` form of a supplied tree, which keeps the local layers until carve-php#7210, where it differs
-     * from the carve-js form that `format()` writes.
-     *
-     * @var array<string, string>
-     */
-    private const SUPPLIED_TREE_WRITE = [
-        'superscript behind a text' => '^}{,,}{^^\\{^^} {{,}{^',
-    ];
-
-    /**
      * @return array<string, array{string, string|null}>
      */
     public static function sources(): array
@@ -52,7 +42,7 @@ final class RepairMissingNodeTest extends TestCase
         $this->assertTrue(TreeEquality::equal($tree, (new ReadonlyInput())->tree(Carve::parse($formatted->source, null, false))));
         if ($expected !== null) {
             $this->assertSame($expected . "\n", $formatted->source);
-            $this->assertSame((self::SUPPLIED_TREE_WRITE[$this->dataName()] ?? $expected) . "\n", $written->source);
+            $this->assertSame($expected . "\n", $written->source);
         }
     }
 }

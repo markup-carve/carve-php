@@ -29,7 +29,7 @@ final class BacktickKindRoundsTest extends TestCase
             'a rest that still pairs' => [[$text('a `b`` c `d`')], "a \\`b\\`\\` c \\`d\\`\n"],
             'longer runs' => [[$text('``a` `b``')], "\\`\\`a\\` \\`b\\``\n"],
             'runs of a text and a strong span' => [[$text('```js '), $span('strong', 'b ```js')], "\\```js *b \\```js*\n"],
-            'a fence line and a later run' => [[$text('```js'), $break, $text('q ``')], "\\`\\``js\nq \\``\n"],
+            'a fence line and a later run' => [[$text('```js'), $break, $text('q ``')], "\\`\\``js\nq ``\n"],
             'a fence line whose rest pairs with nothing' => [[$text('````'), $break, $text('q ````')], "\\````\nq ````\n"],
             'a fence behind a list marker' => [[$text('- ```x'), $break, $text('c')], "\\- \\```x\nc\n"],
             'a fence behind an ordered marker' => [[$text('1. ```'), $break, $text('q ```')], "1\\. \\```\nq ```\n"],

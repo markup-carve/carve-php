@@ -16,6 +16,15 @@ use PHPUnit\Framework\TestCase;
 final class WriterReadbackTest extends TestCase
 {
     /**
+     * The `format()` bytes of a written source where they differ from the carve-js ones (carve-php#7219).
+     *
+     * @var array<string, string>
+     */
+    private const FORMATTED = [
+        'C2-I-035 an escaped quote opens no attribute value' => "hi {k=\\\"a :smile:\\\"}\n",
+    ];
+
+    /**
      * @return array<string, array{array<mixed>, string, array<string>}>
      */
     public static function trees(): array
@@ -137,7 +146,7 @@ final class WriterReadbackTest extends TestCase
             // C2-W-095: the quotes of text take a backslash, so no quoted value forms around the symbol.
             'C2-I-035 an escaped quote opens no attribute value' => [
                 $p($t('hi {k="a '), $smile, $t('"}')),
-                "hi {k=\\\"a :smile:\\\"}\n",
+                "hi \\{k=\\\"a :smile:\\\"}\n",
                 [],
             ],
             'C2-I-035 a smart quote opens an attribute value' => [
@@ -310,7 +319,7 @@ final class WriterReadbackTest extends TestCase
         $this->assertSame($source, $result->source);
         $this->assertSame($losses, array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics));
         if ($losses === []) {
-            $this->assertSame($source, Carve::format($source));
+            $this->assertSame(self::FORMATTED[$this->dataName()] ?? $source, Carve::format($source));
         }
     }
 }
