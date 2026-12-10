@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * carve-php#7150: a claimed extension node holds its body twice (fallback and slots, C2-X-032); lint resolves references
- * in the copies as render does and reports a finding of the shared source once.
+ * in the copies as render does, reports a finding of the shared source once, and keeps the plus forms of the parse.
  */
 final class ClaimedDivReferencesTest extends TestCase
 {
@@ -32,6 +32,11 @@ final class ClaimedDivReferencesTest extends TestCase
             'undefined link in a quoted div' => ["> ::: details\n> a [link][k]\n> :::\n", ['unresolved-reference-link@18']],
             'defined link in a nested div' => ["::: details\n:::: details\na [link][k]\n::::\n:::\n\n[k]: /out\n", []],
             'undefined link in a nested div' => ["::: details\n:::: details\na [link][k]\n::::\n:::\n", ['unresolved-reference-link@27']],
+            'refused plus in a claimed div' => ["::: details\n- +\n  b\n:::\n", ['plus-refused@14']],
+            'attaching plus in a claimed div' => [
+                "::: details\n- +\n:::\n",
+                ['unclosed-container-fence@0', 'plus-attach@12', 'unclosed-container-fence@16'],
+            ],
         ];
     }
 

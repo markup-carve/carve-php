@@ -152,7 +152,8 @@ final readonly class TypedParse
             $parser->parse($source);
             $doc = $sink->root;
             assert($doc !== null);
-            (new PlusEventStore())->remember($doc, $parser->plusEvents);
+            $plusEvents = $parser->plusEvents;
+            (new PlusEventStore())->remember($doc, $plusEvents);
             unset($parser);
             // A use reads `{{`, as an include does.
             $snippets = $sink->hasSnippetDefinition || str_contains($source, '{{');
@@ -163,6 +164,10 @@ final readonly class TypedParse
             if ($placed || $claimScope !== null && $this->slotCopies === SlotCopies::Unresolved) {
                 // A parse gives its tree as the engine parse does: the positions were for the claim transforms only.
                 $doc = (new Unplaced())->of($doc);
+            }
+            if ($claimed !== null) {
+                // The plus forms are source offsets, which the claimed tree keeps.
+                (new PlusEventStore())->remember($doc, $plusEvents);
             }
         } finally {
             if ($gc) {
