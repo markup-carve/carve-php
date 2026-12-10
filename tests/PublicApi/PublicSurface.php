@@ -321,6 +321,7 @@ final class PublicSurface
         'MarkupCarve\Carve\Extension\NodeExporter' => 'extension',
         'MarkupCarve\Carve\Extension\NodeRenderer' => 'extension',
         'MarkupCarve\Carve\Extension\RenderHost' => 'extension',
+        'MarkupCarve\Carve\Extension\AttributeMode' => 'extension',
         'MarkupCarve\Carve\Extension\TrustedRawRenderer' => 'extension',
         'MarkupCarve\Carve\Extension\QuoteGlyphs' => 'extension',
         'MarkupCarve\Carve\Extension\SemanticKey' => 'extension',

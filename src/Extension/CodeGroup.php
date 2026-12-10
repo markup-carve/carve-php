@@ -190,7 +190,7 @@ final class CodeGroup
         }
         $decorated = NodeAttributes::with($attrs, [$this->wrapperClass], $pairs, true);
 
-        return new Element('div', $host->attributes($node->withAttrs($decorated), true), $children);
+        return new Element('div', $host->attributes($node->withAttrs($decorated), AttributeMode::Block), $children);
     }
 
     /**
@@ -219,7 +219,7 @@ final class CodeGroup
         $text = count($content) === 1 && $first instanceof Paragraph
             ? $host->inlines($first->children) : $host->blocks($content);
 
-        return new Element('figure', $host->attributes(self::withoutSelected($panel['node']), true), [
+        return new Element('figure', $host->attributes(self::withoutSelected($panel['node']), AttributeMode::Block), [
             $html,
             new Element('figcaption', $host->attributes($caption), [$text]),
         ]);

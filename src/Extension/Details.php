@@ -121,7 +121,7 @@ final class Details
     {
         $attrs = $base === null ? $attrs : AuthorAttrs::withClass($attrs, $base);
 
-        return $host->attributes($node->withAttrs($attrs), true);
+        return $host->attributes($node->withAttrs($attrs), AttributeMode::Block);
     }
 
     /**

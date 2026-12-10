@@ -58,7 +58,7 @@ final class MathBlock
         $role = AuthorAttrs::value($attrs, 'role') === null ? [['role', 'math']] : [];
         $decorated = NodeAttributes::with($attrs, ['math', 'display'], $role);
 
-        return new Element('div', $host->attributes($node->withAttrs($decorated), true), [$body]);
+        return new Element('div', $host->attributes($node->withAttrs($decorated), AttributeMode::Block), [$body]);
     }
 
     /**

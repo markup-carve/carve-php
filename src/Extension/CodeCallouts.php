@@ -87,7 +87,7 @@ final class CodeCallouts
         $language = $node instanceof BlockExtension ? (new Props($node->props))->string('language') : null;
         $code = $language !== null ? [new Attribute('class', 'language-' . $language)] : [];
 
-        return new Element('pre', $host->attributes($node, true), [new Element('code', $code, $body)]);
+        return new Element('pre', $host->attributes($node, AttributeMode::Block), [new Element('code', $code, $body)]);
     }
 
     /**
@@ -108,7 +108,7 @@ final class CodeCallouts
             $first = $head->withValue((string)preg_replace(self::ITEM, '', $head->value));
             $items[] = new Element('li', [new Attribute('value', $m[1] ?? '')], [$host->inlines([$first, ...array_slice($line, 1)])]);
         }
-        $attributes = $host->attributes($node->withAttrs(AuthorAttrs::withClass($node->attrs, 'callouts')), true);
+        $attributes = $host->attributes($node->withAttrs(AuthorAttrs::withClass($node->attrs, 'callouts')), AttributeMode::Block);
 
         return new Element('ol', $attributes, $items);
     }

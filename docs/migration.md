@@ -450,7 +450,7 @@ C2-X-083), which the host checks and writes. The host escapes, filters and maps 
 | `render(...): string` returning HTML | `render(...): OutputNode`: `Element`, `Text`, `Fragment`, `Content` or `Raw` |
 | `($host->blocks)($nodes, $depth)`, `($host->inlines)($nodes)` returning HTML | `$host->blocks($nodes, $depth)`, `$host->inlines($nodes)` returning a `Content` node |
 | `($host->plainText)($nodes)` | `$host->plainText($nodes)` |
-| `$host->attributes($node, $block = true, $bare, $element): string` | `$host->attributes($node, block: true, bare: false, style: null): array<Attribute>`; `block` defaults to false |
+| `$host->attributes($node, $block = true, $bare, $element): string` | `$host->attributes($node, AttributeMode::Block, style: null): array<Attribute>`; the mode is `Inline` (the default), `Block` (adds `data-source-line`) or `Bare` (only that line) |
 | `($host->nextId)($prefix, $reserve)`, `($host->idTaken)($id)` | `$host->nextId($prefix, $writtenSuffixes)`: no id in use is the result followed by any suffix |
 | `RenderHost::escapeText()`, `escapeAttribute()`, `$host->attribute()` | removed: write `new Text($value)` and `new Attribute($name, $value)` |
 | `$host->label($key, $default)`, `$host->groupLabel` | `$host->labels[$key] ?? $default`; the tabs group label is `$host->labels['tabsGroup']` |
@@ -472,7 +472,7 @@ $renderer = static fn (BlockExtension $node, RenderHost $host): string
 // typed API
 $renderer = static fn (BlockExtension $node, RenderHost $host): OutputNode => new Element(
     'aside',
-    $host->attributes($node, block: true),
+    $host->attributes($node, AttributeMode::Block),
     [$host->blocks($node->children)],
 );
 ```

@@ -3308,8 +3308,14 @@ Class. C2-X-033: what an extension renderer receives beside its node. The engine
 - `blocks(array $nodes, int $depth = 0): Content`: A block child list the core renders at `$depth` with all of its checks.
 - `inlines(array $nodes): Content`: An inline child list the core renders with all of its checks.
 - `plainText(array $nodes): string`: The plain text of nodes as C2-H-143 reads it.
-- `attributes(Node $node, bool $block = false, bool $bare = false, ?string $style = null): array`: The attributes of an element for a node, in core writer order and filtered (C2-H-161, C2-H-162). `$block` appends the generated `data-source-line` of a positioned node under `sourceLines`; `$bare` gives only that line; `$style` is a generated style declaration merged with an authored `style`.
+- `attributes(Node $node, AttributeMode $mode = \MarkupCarve\Carve\Extension\AttributeMode::Inline, ?string $style = null): array`: The attributes of an element for a node, in core writer order and filtered (C2-H-161, C2-H-162). `$mode` adds the generated `data-source-line` of a block or gives only that line (C2-X-033); `$style` is a generated style declaration merged with an authored `style`.
 - `nextId(string $prefix, ?array $writtenSuffixes = null): string`: C2-X-044: a generated id `<prefix>-<n>` that no id in use takes. With `$writtenSuffixes`, no id in use is the returned id followed by any of them, and those ids are reserved too.
+
+### `MarkupCarve\Carve\Extension\AttributeMode`
+
+Enum. Which attributes `RenderHost::attributes()` gives (C2-X-033): `Inline` the authored ones, `Block` those plus the generated `data-source-line` of a positioned node under `sourceLines` (`block: true`), `Bare` only that line (`block: true, bare: true`), for a synthesized element such as a row.
+
+- `static cases(): array`
 
 ### `MarkupCarve\Carve\Extension\TrustedRawRenderer`
 

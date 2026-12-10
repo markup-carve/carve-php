@@ -159,13 +159,13 @@ final class FencedRender
         }
         $title = $node->source?->title;
         if ($title === null || AuthorAttrs::value($node->attrs, 'title') !== null) {
-            return $host->attributes(self::named($node, $cssClass, $label, false), true);
+            return $host->attributes(self::named($node, $cssClass, $label, false), AttributeMode::Block);
         }
 
         // The source title is plain text. Place it through the host, then fill its value without URL filtering.
         return array_map(
             static fn (Attribute $a): Attribute => $a->name === 'title' && $a->value === '' ? new Attribute('title', $title) : $a,
-            $host->attributes(self::named($node, $cssClass, $label, true), true),
+            $host->attributes(self::named($node, $cssClass, $label, true), AttributeMode::Block),
         );
     }
 
