@@ -28,6 +28,7 @@ use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyTransforms;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResponse;
+use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -320,6 +321,64 @@ final class ReadonlyTransformsTest extends TestCase
                 new Options(extensions: [...Standard::definitions('carve.tabs') ?? []]),
             ],
         ];
+    }
+
+    /**
+     * @return array<string, array{string, array<string, mixed>}>
+     */
+    public static function decodedExtensionTrees(): array
+    {
+        $defs = "\n*[HTML]: Hyper\n\n[k]: /url\n\n[^n]: The note.\n\n# Inner\n";
+
+        return [
+            'details, fallback walked' => [
+                "::: details \"T HTML\"\nuses HTML, [k] and x[^n]\n\n# Inner\n:::\n" . $defs,
+                ['extensions' => ['carve.details']],
+            ],
+            'details, slots walked' => [
+                "::: details \"T HTML\"\nuses HTML, [k] and x[^n]\n\n# Inner\n:::\n" . $defs,
+                ['extensions' => ['carve.details'], 'renderers' => ['carve.details' => 'standard']],
+            ],
+            'tabs in a quote' => [
+                "> ::: tabs\n> ::: tab \"One HTML\"\n> x[^n] HTML\n> :::\n> :::\n" . $defs,
+                ['extensions' => ['carve.tabs']],
+            ],
+            'list table' => ["::: list-table\n- - HTML\n  - [k] x[^n]\n:::\n" . $defs, ['extensions' => ['carve.listTable']]],
+        ];
+    }
+
+    /**
+     * C2-X-032: the render view of a decoded tree resolves the one view of each extension node the render walks; the
+     * other view keeps the results the tree holds, as the engine leaves them.
+     *
+     * @param string $source
+     * @param array<string, mixed> $map
+     */
+    #[DataProvider('decodedExtensionTrees')]
+    public function testADecodedExtensionTreeHandsOverTheEngineView(string $source, array $map): void
+    {
+        [$options, $host] = Opts::render($map);
+        $parse = Opts::of(['extensions' => $map['extensions']]);
+        $tree = static fn (): Document => Carve::decodeTree(Carve::encodeTree(Carve::parse($source, $parse)), $parse);
+        $seen = [];
+        $read = new DocumentTransform('read', static function (Document $view) use (&$seen): Document {
+            $seen[] = Carve::encodeTree($view);
+
+            return $view->withChildren([...$view->children, new Paragraph([new Text('After.')])]);
+        });
+
+        $result = (new ReadonlyTransforms())->of($tree(), [$read], $options, $host);
+        $readonlySeen = $seen;
+        $seen = [];
+        $expected = Engine::renderWithDocumentTransforms(TypedSources::input($tree()), [$read], $options ?? [], $host);
+        $view = Carve::renderView($tree(), $options, $host)->json();
+        $engineView = TreeEncoder::renderViewJson(Engine::renderView(TypedSources::input($tree()), $options ?? [], $host), null);
+
+        self::assertNotNull($result);
+        self::assertSame($seen, $readonlySeen);
+        self::assertSame($expected->html, $result->html);
+        self::assertSame(self::encoded($expected->diagnostics), self::encoded($result->diagnostics));
+        self::assertSame($engineView, $view);
     }
 
     /**
