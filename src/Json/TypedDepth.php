@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Json;
 
-use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeSlotOrder;
-use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Generated\Tables;
 use UnitEnum;
 
@@ -21,59 +21,6 @@ use UnitEnum;
 final class TypedDepth
 {
     /**
-     * @throws \MarkupCarve\Carve\Json\CarveTreeError ! The reader's check on a tree past the depth.
-     */
-    public function refuse(Document $doc): void
-    {
-        if (TypedSources::origin($doc) !== null || !$this->exceeds($doc)) {
-            return;
-        }
-        // The walk counts as the reader does; the reader's own check names the path of the first node past the bound.
-        TreeReader::checkTreeOf(TypedTree::toInternal($doc));
-    }
-
-    /**
-     * Whether every node of a host's tree can be walked in slot order (an undeclared extension slot cannot), with the
-     * refusal of `refuse()` on the same walk, for a caller that walks the tree anyway.
-     *
-     * @throws \MarkupCarve\Carve\Json\CarveTreeError ! The reader's check on a tree past the depth.
-     */
-    public function walkable(Document $doc): bool
-    {
-        $walker = new NodeWalker($doc);
-        $nodes = [$doc];
-        $levels = [0, 0];
-        try {
-            while ($nodes !== []) {
-                $node = array_pop($nodes);
-                $inlines = (int)array_pop($levels);
-                $blocks = (int)array_pop($levels);
-                if (!$this->counted($node, $blocks, $inlines)) {
-                    TreeReader::checkTreeOf(TypedTree::toInternal($doc));
-
-                    return true;
-                }
-                foreach ($walker->children($node) as $child) {
-                    $nodes[] = $child;
-                    $levels[] = $blocks;
-                    $levels[] = $inlines;
-                }
-            }
-        } catch (InvalidArgumentException) {
-            return false;
-        }
-
-        return true;
-    }
-
-    /**
-     * Node fields whose values hold no child nodes, besides those `TreeDepth` does not walk.
-     *
-     * @var array<string, true>
-     */
-    private const UNWALKED = TreeDepth::OPAQUE_FIELDS + ['attrs' => true, 'pos' => true, 'segments' => true];
-
-    /**
      * The depth rules of each node class seen.
      *
      * @var array<class-string, \MarkupCarve\Carve\Json\TypedDepthKind>
@@ -81,11 +28,51 @@ final class TypedDepth
     private array $kinds = [];
 
     /**
-     * Whether the tree is deeper than `TreeReader::checkTree()` takes, counted as it counts. A node's child slots
-     * (`NodeSlotOrder`) are searched through arrays and value objects, as `TreeDepth` searches a tree in array form.
+     * The declared slots of each extension name of the document walked.
+     *
+     * @var array<string, array<string>>
      */
-    private function exceeds(Document $doc): bool
+    private array $declaredSlots = [];
+
+    /**
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError ! The reader's check on a tree past the depth.
+     */
+    public function refuse(Document $doc): void
     {
+        if (TypedSources::origin($doc) === null) {
+            $this->walk($doc, false);
+        }
+    }
+
+    /**
+     * Whether the tree holds no extension slot its document leaves undeclared (`NodeWalker` cannot walk one), with the
+     * refusal of `refuse()` on the same walk, for a caller that needs both.
+     *
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError ! The reader's check on a tree past the depth.
+     */
+    public function walkable(Document $doc): bool
+    {
+        return $this->walk($doc, true);
+    }
+
+    /**
+     * Walks the child slots of every node (`NodeSlotOrder`), through arrays and value objects, counting levels as
+     * `TreeReader::checkTree()` counts them. Past the depth the reader's own check runs on the engine form, which names
+     * the path of the first node past the bound.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param bool $slots Stop at an undeclared extension slot.
+     *
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
+     *
+     * @return bool False at an undeclared extension slot.
+     */
+    private function walk(Document $doc, bool $slots): bool
+    {
+        $this->declaredSlots = [];
+        foreach ($doc->extensions ?? [] as $extension) {
+            $this->declaredSlots[$extension->name] = $extension->slots;
+        }
         // Parallel lists: each value, then the block and inline counts of the node that holds it.
         $values = [$doc];
         $levels = [0, 0];
@@ -94,30 +81,46 @@ final class TypedDepth
             $inlines = (int)array_pop($levels);
             $blocks = (int)array_pop($levels);
             if (!$value instanceof Node) {
-                foreach (is_array($value) ? $value : get_object_vars($value) as $key => $field) {
-                    if ((is_object($field) || is_array($field)) && !isset(self::UNWALKED[$key]) && !$field instanceof UnitEnum) {
-                        $values[] = $field;
-                        $levels[] = $blocks;
-                        $levels[] = $inlines;
-                    }
-                }
+                $this->push(is_array($value) ? $value : get_object_vars($value), $blocks, $inlines, $values, $levels);
 
                 continue;
             }
             if (!$this->counted($value, $blocks, $inlines)) {
+                TreeReader::checkTreeOf(TypedTree::toInternal($doc));
+
                 return true;
             }
-            foreach ($this->kinds[$value::class]->fields as $name) {
-                $field = $value->{$name} ?? null;
-                if ($field !== null && $field !== []) {
-                    $values[] = $field;
-                    $levels[] = $blocks;
-                    $levels[] = $inlines;
-                }
+            if ($slots && !$this->declared($value)) {
+                return false;
             }
+            $fields = [];
+            foreach ($this->kinds[$value::class]->fields as $name) {
+                $fields[] = $value->{$name} ?? null;
+            }
+            $this->push($fields, $blocks, $inlines, $values, $levels);
         }
 
-        return false;
+        return true;
+    }
+
+    /**
+     * Pushes the values that can hold nodes, with the counts of the node that holds them.
+     *
+     * @param array<mixed> $fields
+     * @param int $blocks
+     * @param int $inlines
+     * @param array<mixed> $values
+     * @param array<int> $levels
+     */
+    private function push(array $fields, int $blocks, int $inlines, array &$values, array &$levels): void
+    {
+        foreach ($fields as $field) {
+            if ((is_object($field) && !$field instanceof UnitEnum) || (is_array($field) && $field !== [])) {
+                $values[] = $field;
+                $levels[] = $blocks;
+                $levels[] = $inlines;
+            }
+        }
     }
 
     /**
@@ -141,6 +144,19 @@ final class TypedDepth
         }
 
         return true;
+    }
+
+    /**
+     * Whether an extension's slots are among those its document declares for its name, as `NodeWalker` requires.
+     */
+    private function declared(Node $node): bool
+    {
+        if (!$node instanceof BlockExtension && !$node instanceof InlineExtension) {
+            return true;
+        }
+        $declared = $this->declaredSlots[$node->name] ?? null;
+
+        return $declared === null || $node->slots === null || array_diff(array_keys($node->slots->items), $declared) === [];
     }
 
     private function kindOf(Node $node): TypedDepthKind
