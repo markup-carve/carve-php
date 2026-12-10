@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -50,8 +49,8 @@ final class TransparentCommentPairTest extends TestCase
         self::assertSame($expected, $result->source);
         self::assertSame($expected, Carve::format($expected));
         self::assertTrue(TreeEquality::equal(
-            json_decode(Engine::toJson($source), true, 512, JSON_THROW_ON_ERROR),
-            json_decode(Engine::toJson($expected), true, 512, JSON_THROW_ON_ERROR),
+            json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR),
+            json_decode(Carve::encodeTree(Carve::parse($expected)), true, 512, JSON_THROW_ON_ERROR),
         ));
         self::assertSame(Carve::render($source), Carve::render($expected));
     }

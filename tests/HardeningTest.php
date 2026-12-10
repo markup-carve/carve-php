@@ -6,9 +6,7 @@ namespace MarkupCarve\Carve\Test;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveInputError;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Html\Escape;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Test\Support\DocGenerator;
 use MarkupCarve\Carve\Test\Support\Linearity;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -22,7 +20,7 @@ final class HardeningTest extends TestCase
         for ($seed = 1; $seed <= 600; $seed++) {
             $source = (new DocGenerator($seed))->document();
             $html = Carve::render($source);
-            $json = Engine::toJson($source);
+            $json = Carve::encodeTree(Carve::parse($source));
             $this->assertTrue(mb_check_encoding($html, 'UTF-8'), (string)$seed);
             $this->assertNotNull(json_decode($json, true), (string)$seed);
         }
@@ -44,7 +42,7 @@ final class HardeningTest extends TestCase
                 $source = substr_replace($source, chr(mt_rand(0, 255)), $at, mt_rand(0, 2));
             }
             $html = Carve::render($source);
-            $json = Engine::toJson($source);
+            $json = Carve::encodeTree(Carve::parse($source));
             $this->assertTrue(mb_check_encoding($html, 'UTF-8'));
             $this->assertNotNull(json_decode($json, true));
         }
@@ -99,7 +97,7 @@ final class HardeningTest extends TestCase
             $trees = [];
             foreach ([1, 8] as $factor) {
                 $source = 'a' . str_repeat($unit, $factor) . $tail;
-                $trees[$factor] = (new TreeEncoder())->encode(Engine::parse($source), $source);
+                $trees[$factor] = Carve::parse($source);
             }
             $excess = Linearity::excess(
                 static fn () => Writer::writeWithDiagnostics($trees[1]),

@@ -10,7 +10,6 @@ use MarkupCarve\Carve\Ast\EditorSnapshot;
 use MarkupCarve\Carve\Ast\EditorToken;
 use MarkupCarve\Carve\Ast\EditorTokenRole;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -53,7 +52,7 @@ final class EditorSessionTest extends TestCase
         self::assertSame('😀 two', $after->source);
         self::assertSame(1, $after->revision);
         self::assertFalse($after->reusedPreviousTree);
-        self::assertSame(Engine::toJson('😀 two'), Carve::encodeTree($after->tree));
+        self::assertSame(Carve::encodeTree(Carve::parse('😀 two')), Carve::encodeTree($after->tree));
         self::assertContains('/children/0/children/0', $after->changedPaths ?? []);
     }
 
@@ -65,7 +64,7 @@ final class EditorSessionTest extends TestCase
             new EditorChange(0, 3, 'ONE'),
             new EditorChange(10, 15, 'four'),
         ]);
-        self::assertSame(Engine::toJson($after->source), Carve::encodeTree($after->tree));
+        self::assertSame(Carve::encodeTree(Carve::parse($after->source)), Carve::encodeTree($after->tree));
         $before = $session->snapshot();
         foreach ([[new EditorChange(2, 1, '')], [new EditorChange(0, 0, "\xff")]] as $changes) {
             try {
@@ -84,7 +83,7 @@ final class EditorSessionTest extends TestCase
         $after = $session->update([new EditorChange(7, 13, 'Edited')]);
         self::assertTrue($after->reusedPreviousTree);
         self::assertLessThan(strlen($after->source), $after->parsedSourceBytes);
-        self::assertSame(Engine::toJson($after->source), Carve::encodeTree($after->tree));
+        self::assertSame(Carve::encodeTree(Carve::parse($after->source)), Carve::encodeTree($after->tree));
         self::assertSame(Carve::parseWithLayout($after->source)->layout->toArray(), $after->layout->toArray());
     }
 
@@ -116,7 +115,7 @@ final class EditorSessionTest extends TestCase
      */
     private static function tree(string $source): array
     {
-        return json_decode(Engine::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+        return json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
     }
 
     /**
@@ -136,7 +135,7 @@ final class EditorSessionTest extends TestCase
             self::assertNotFalse($end);
             $after = $session->update([new EditorChange(7, $end, 'paragraph ' . $index)]);
             self::assertTrue($after->reusedPreviousTree);
-            self::assertSame(Engine::toJson($after->source), Carve::encodeTree($after->tree));
+            self::assertSame(Carve::encodeTree(Carve::parse($after->source)), Carve::encodeTree($after->tree));
             self::assertSame(Carve::parseWithLayout($after->source)->layout->toArray(), $after->layout->toArray());
         }
     }
@@ -153,7 +152,7 @@ final class EditorSessionTest extends TestCase
                 }
                 $session = Carve::createEditorSession($source);
                 $inserted = $session->update([new EditorChange($at, $at, 'x')]);
-                self::assertSame(Engine::toJson($inserted->source), Carve::encodeTree($inserted->tree));
+                self::assertSame(Carve::encodeTree(Carve::parse($inserted->source)), Carve::encodeTree($inserted->tree));
                 if ($at === $length) {
                     continue;
                 }
@@ -163,7 +162,7 @@ final class EditorSessionTest extends TestCase
                 }
                 $session = Carve::createEditorSession($source);
                 $deleted = $session->update([new EditorChange($at, $end, '')]);
-                self::assertSame(Engine::toJson($deleted->source), Carve::encodeTree($deleted->tree));
+                self::assertSame(Carve::encodeTree(Carve::parse($deleted->source)), Carve::encodeTree($deleted->tree));
             }
         }
     }

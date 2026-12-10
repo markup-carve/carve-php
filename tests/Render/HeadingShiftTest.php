@@ -5,20 +5,18 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Render;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Cli\Command;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\Navigation;
-use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Options;
-use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -119,11 +117,10 @@ final class HeadingShiftTest extends TestCase
     public function testInsertedHeadingCarriesFinalLevelMinusShift(): void
     {
         $result = Carve::renderWithDocumentTransforms("= A\n", [
-            new DocumentTransform('sample.add', new EngineViewTransform(static function (Node $view): Node {
-                $view->children[] = Engine::parse("=== B\n", ['headingIds' => 'off'])->children[0];
-
-                return $view;
-            })),
+            new DocumentTransform('sample.add', static fn (Document $view): Document => $view->withChildren([
+                ...$view->children,
+                Carve::parse("=== B\n", Opts::of(['headingIds' => 'off']))->children[0],
+            ])),
         ], ...Opts::render(['headingShift' => 1, 'roundtrip' => true, 'sections' => false, 'headingIds' => 'off']));
         self::assertSame('<h2 data-carve-source-level="1">A</h2>' . "\n" . '<h3 data-carve-source-level="2">B</h3>', $result->html);
     }
@@ -141,12 +138,11 @@ final class HeadingShiftTest extends TestCase
     public function testRendererShiftsACopyWithItsOwnFacts(): void
     {
         $source = "= A\n\nText[^n].\n\n[^n]: Note.\n";
-        $doc = Engine::parse($source);
-        $opts = Options::from(['headingShift' => 1]);
-        $facts = Resolver::resolve($doc, $source, $opts, true)->facts;
-        $html = HtmlRenderer::render($doc, $opts, $source, $facts);
+        $doc = Carve::parse($source);
+        $html = Carve::render($doc, ...Opts::render(['headingShift' => 1]));
         self::assertSame(Carve::render($source, ...Opts::render(['headingShift' => 1])), $html);
-        self::assertSame(1, $doc->children[0]->f['level']);
+        self::assertInstanceOf(Heading::class, $doc->children[0]);
+        self::assertSame(1, $doc->children[0]->level);
     }
 
     public function testCommandLineMarkdownShiftsAndPlainRefuses(): void

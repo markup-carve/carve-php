@@ -14,7 +14,6 @@ use MarkupCarve\Carve\CarveException;
 use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\CarveRenderError;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
@@ -77,7 +76,7 @@ final class PublicApiTest extends TestCase
         $this->assertSame($want, Carve::render(Opts::doc($tree), ...Opts::render(['headingIds' => 'lower', 'sections' => false])));
         $decoded = Carve::decodeTree(Carve::encodeTree($tree));
         $this->assertSame($want, Carve::render(Opts::doc($decoded), ...Opts::render(['headingIds' => 'lower', 'sections' => false])));
-        $array = json_decode(Engine::toJson("# T\n\n[T][]\n"), true);
+        $array = json_decode(Carve::encodeTree(Carve::parse("# T\n\n[T][]\n")), true);
         $this->assertIsArray($array);
         $this->assertSame($want, Carve::render(Opts::doc($array), ...Opts::render(['headingIds' => 'lower', 'sections' => false])));
     }
@@ -228,7 +227,7 @@ final class PublicApiTest extends TestCase
         $want = "<p data-source-line=\"1\">a</p>\n<p data-source-line=\"3\">b</p>";
         $this->assertSame($want, Carve::render(Carve::parseWithDiagnostics("a\n\nb\n")->tree, ...Opts::render(['sourceLines' => true])));
         $this->assertSame($want, Carve::render(Carve::parseWithLayout("a\n\nb\n")->tree, ...Opts::render(['sourceLines' => true])));
-        $this->assertSame(Engine::toJson("a\n"), Carve::encodeTree(Carve::parseWithDiagnostics("a\n")->tree));
+        $this->assertSame(Carve::encodeTree(Carve::parse("a\n")), Carve::encodeTree(Carve::parseWithDiagnostics("a\n")->tree));
     }
 
     public function testWriterRegistry(): void
@@ -301,11 +300,11 @@ final class PublicApiTest extends TestCase
             'bad tree' => [static fn () => Carve::render(Opts::doc(['type' => 'nope'])), CarveTreeError::class],
             'bad layout' => [static fn () => Carve::write(Carve::parse("a\n"), null, '{'), CarveLayoutError::class],
             'unspellable' => [
-                static fn () => Engine::write([
+                static fn () => Carve::write(Opts::document([
                     'type' => 'document',
                     'astVersion' => '3.0',
                     'children' => [['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'x', 'dir' => 'rtl']]]],
-                ]),
+                ])),
                 CarveWriteError::class,
             ],
         ];

@@ -1,0 +1,9 @@
+{
+    "testARunIsOneTemplateOfItsSource one run 0": "<template data-carve-abbreviations>*[HTML]: Hyper Text\n\n*[CSS]: Style Sheets</template>\n<p>Use <abbr title=\"Hyper Text\">HTML</abbr> and <abbr title=\"Style Sheets\">CSS</abbr>.</p>",
+    "testARunIsOneTemplateOfItsSource one run 1": "<template data-carve-abbreviations=\"\">*[HTML]: Hyper Text\n\n*[CSS]: Style Sheets</template>\n<p>Use <abbr title=\"Hyper Text\">HTML</abbr> and <abbr title=\"Style Sheets\">CSS</abbr>.</p>",
+    "testARunIsOneTemplateOfItsSource sections 0": "<section data-carve-generated-id id=\"One\">\n  <h1>One</h1>\n  <template data-carve-abbreviations>*[A]: Alpha</template>\n  <section data-carve-generated-id id=\"Two\">\n    <h2>Two</h2>\n    <p><abbr title=\"Alpha\">A</abbr>.</p>\n    <template data-carve-abbreviations>*[B]: Beta</template>\n  </section>\n</section>",
+    "testARunIsOneTemplateOfItsSource sections 1": "<section data-carve-generated-id=\"\" id=\"One\">\n  <h1>One</h1>\n  <template data-carve-abbreviations=\"\">*[A]: Alpha</template>\n  <section data-carve-generated-id=\"\" id=\"Two\">\n    <h2>Two</h2>\n    <p><abbr title=\"Alpha\">A</abbr>.</p>\n    <template data-carve-abbreviations=\"\">*[B]: Beta</template>\n  </section>\n</section>",
+    "testARunIsOneTemplateOfItsSource two runs 0": "<template data-carve-abbreviations>*[A]: Alpha</template>\n<p><abbr title=\"Alpha\">A</abbr> and <abbr title=\"Beta\">B</abbr>.</p>\n<template data-carve-abbreviations>{#b .x lang=de}\n*[B]: Beta</template>",
+    "testARunIsOneTemplateOfItsSource two runs 1": "<template data-carve-abbreviations=\"\">*[A]: Alpha</template>\n<p><abbr title=\"Alpha\">A</abbr> and <abbr title=\"Beta\">B</abbr>.</p>\n<template data-carve-abbreviations=\"\">{#b .x lang=de}\n*[B]: Beta</template>",
+    "testAnUnspellableDefinitionIsALoss  0": "<template data-carve-abbreviations>*[A]: Alpha</template>\n<p><abbr title=\"Alpha \">A</abbr>.</p>"
+}

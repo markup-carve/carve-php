@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -95,7 +94,7 @@ final class LineStartAndBracedMarkTest extends TestCase
         $result = Writer::writeWithDiagnostics($tree);
         self::assertSame($expected . "\n", $result->source);
         self::assertSame([], $result->diagnostics);
-        $read = json_decode(Engine::toJson($expected), true, 512, JSON_THROW_ON_ERROR);
+        $read = json_decode(Carve::encodeTree(Carve::parse($expected)), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame($expected . "\n", Carve::write(Opts::doc($read)));
     }
 }

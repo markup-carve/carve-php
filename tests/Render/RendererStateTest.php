@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Render;
 
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Html\HtmlRenderer;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class RendererStateTest extends TestCase
@@ -14,13 +13,12 @@ final class RendererStateTest extends TestCase
     public function testSourceLineIndexesBelongToEachRender(): void
     {
         $source = "# A\n\n- One\n- Two\n";
-        $document = Engine::parse($source);
-        $plain = Options::from([], ['parse', 'resolve', 'render']);
-        $lined = Options::from(['sourceLines' => true], ['parse', 'resolve', 'render']);
+        $document = Carve::parse($source);
+        $lined = Opts::of(['sourceLines' => true]);
 
-        [$first] = HtmlRenderer::renderWithLog($document, $lined, $source);
-        [$withoutLines] = HtmlRenderer::renderWithLog($document, $plain, $source);
-        [$again] = HtmlRenderer::renderWithLog($document, $lined, $source);
+        $first = Carve::render($document, $lined);
+        $withoutLines = Carve::render($document);
+        $again = Carve::render($document, $lined);
 
         self::assertSame($first, $again);
         self::assertStringContainsString('<li data-source-line="4">Two</li>', $again);

@@ -5,17 +5,14 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Tabs;
 use MarkupCarve\Carve\Extension\TabsMode;
-use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Layout\LayoutReader;
 use MarkupCarve\Carve\Layout\TreeSlots;
-use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -203,7 +200,7 @@ final class Candidate4Test extends TestCase
         $link = '{"type":"link","key":"k","namespace":"link","refForm":"full","tooltip":"X","children":[{"type":"text","value":"a"}]}';
         $definition = '{"type":"link_reference_definition","key":"k","namespace":"link","href":"/u","tooltip":"T"}';
         $json = sprintf(self::DOC, '', '{"type":"paragraph","children":[' . $link . ']},' . $definition);
-        $this->assertSame('<p><a href="/u" title="T">a</a></p>', HtmlRenderer::render(TreeReader::read($json), Options::from([])));
+        $this->assertSame('<p><a href="/u" title="T">a</a></p>', Carve::render(Carve::decodeTree($json)));
         $other = json_decode(str_replace('"tooltip":"X"', '"tooltip":"Y"', $json), true);
         $this->assertTrue(TreeEquality::equal(json_decode($json, true), $other));
         $direct = json_decode(str_replace('"key":"k","namespace":"link","refForm":"full",', '"href":"/v",', $json), true);
@@ -213,7 +210,7 @@ final class Candidate4Test extends TestCase
 
     public function testC2A162EqualitySkipsGeometryAndCoalescesText(): void
     {
-        $a = json_decode(Engine::toJson("a *b*\n\n[x][k]\n\n[k]: /u"), true);
+        $a = json_decode(Carve::encodeTree(Carve::parse("a *b*\n\n[x][k]\n\n[k]: /u")), true);
         $b = $a;
         $b['children'][0]['children'][0] = ['type' => 'text', 'value' => 'a'];
         array_splice($b['children'][0]['children'], 1, 0, [['type' => 'text', 'value' => ' ']]);
@@ -293,7 +290,7 @@ final class Candidate4Test extends TestCase
 
     public function testC2A058TabsTransformEmitsNoEmptyContainer(): void
     {
-        $json = Engine::toJson(":::: tabs\n::: tab \"A\"\nx\n:::\n::::\n", Opts::of(['extensions' => [Tabs::bundle()]]));
+        $json = Carve::encodeTree(Carve::parse(":::: tabs\n::: tab \"A\"\nx\n:::\n::::\n", Opts::of(['extensions' => [Tabs::bundle()]])));
         $this->assertStringNotContainsString('"props":{}', $json);
         $this->assertStringNotContainsString('"slots":{}', $json);
         $this->assertStringNotContainsString('"payload":[]', $json);
@@ -302,9 +299,10 @@ final class Candidate4Test extends TestCase
 
     public function testC2X040TabsClaimOnlyTabDivsWithATitle(): void
     {
-        $tree = json_decode(Engine::toJson(":::: tabs\n::: tab\nx\n:::\n::::\n", Opts::of(['extensions' => [Tabs::bundle()]])), true);
+        $options = Opts::of(['extensions' => [Tabs::bundle()]]);
+        $tree = json_decode(Carve::encodeTree(Carve::parse(":::: tabs\n::: tab\nx\n:::\n::::\n", $options)), true);
         $this->assertSame('div', $tree['children'][0]['type']);
-        $tree = json_decode(Engine::toJson("::: tab \"A\"\nx\n:::\n", Opts::of(['extensions' => [Tabs::bundle()]])), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse("::: tab \"A\"\nx\n:::\n", Opts::of(['extensions' => [Tabs::bundle()]]))), true);
         $this->assertSame('div', $tree['children'][0]['type'], 'C2-X-039: a tab div elsewhere stays a core div');
     }
 
@@ -319,14 +317,14 @@ final class Candidate4Test extends TestCase
         foreach ($paths as $path) {
             $this->assertStringNotContainsString('/fallback', $path);
         }
-        $tree = json_decode(Engine::toJson($source, Opts::of(['extensions' => [Tabs::bundle()]])), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source, Opts::of(['extensions' => [Tabs::bundle()]]))), true);
         $this->assertCount(count($paths), (new LayoutReader(new TreeSlots($result->tree)))->read($result->layout)?->nodes ?? []);
     }
 
     public function testC2X045TabsSourceBodyKeepsTheNestedTabDivs(): void
     {
         $source = ":::: tabs\n::: tab \"Install\"\nRun setup.\n:::\n\n::: tab \"Use\"\nOpen the app.\n:::\n::::\n";
-        $tree = json_decode(Engine::toJson($source, Opts::of(['extensions' => [Tabs::bundle()]])), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source, Opts::of(['extensions' => [Tabs::bundle()]]))), true);
         $tabs = $tree['children'][0];
         $this->assertEquals(
             ['form' => 'div', 'name' => 'tabs', 'body' => "::: tab \"Install\"\nRun setup.\n:::\n\n::: tab \"Use\"\nOpen the app.\n:::\n"],

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Extension;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\Navigation;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -136,7 +135,7 @@ final class TocPlacementBudgetTest extends TestCase
     public function testDoesNotTrustAnInflatedSourceByteCount(): void
     {
         /** @var array<string, mixed> $tree */
-        $tree = json_decode(Engine::toJson(self::source(300)), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse(self::source(300))), true);
         $tree['srcByteLength'] = 1_000_000_000;
         $json = (string)json_encode($tree);
         $html = Carve::render(Carve::decodeTree($json), ...Opts::render(self::options()));

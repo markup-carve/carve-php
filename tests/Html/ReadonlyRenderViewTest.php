@@ -5,14 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyRenderView;
-use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\EngineOracleOutputs;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -24,6 +22,8 @@ use Throwable;
  */
 final class ReadonlyRenderViewTest extends TestCase
 {
+    use EngineOracleOutputs;
+
     public function testClauseCasesMatchTheEngineView(): void
     {
         $taken = 0;
@@ -33,7 +33,7 @@ final class ReadonlyRenderViewTest extends TestCase
             }
             try {
                 $doc = Carve::parse($case['input']);
-                $expected = self::engineView($case['input'], null, null);
+                $expected = $this->engineOutput((string)$id);
             } catch (Throwable) {
                 continue;
             }
@@ -42,7 +42,7 @@ final class ReadonlyRenderViewTest extends TestCase
                 continue;
             }
             $taken++;
-            self::assertSame($expected, $json, (string)$id);
+            self::assertSame($expected, self::engineDigest($json), (string)$id);
         }
         self::assertGreaterThan(1000, $taken);
     }
@@ -56,7 +56,7 @@ final class ReadonlyRenderViewTest extends TestCase
         $json = (new ReadonlyRenderView())->of(Carve::parse($source), $options, $host);
 
         self::assertNotNull($json);
-        self::assertSame(self::engineView($source, $options, $host), $json);
+        self::assertSame($this->engineOutput(), $json);
         self::assertSame($json, Carve::renderView(Carve::parse($source), $options, $host)->json());
     }
 
@@ -79,8 +79,8 @@ final class ReadonlyRenderViewTest extends TestCase
     {
         $doc = Carve::parse($source);
 
-        self::assertSame(self::engineView($source, $options, null), (new ReadonlyRenderView())->of($doc, $options, null));
-        self::assertSame(self::engineView($source, $options, null), Carve::renderView($doc, $options)->json());
+        self::assertSame($this->engineOutput(), (new ReadonlyRenderView())->of($doc, $options, null));
+        self::assertSame($this->engineOutput(), Carve::renderView($doc, $options)->json());
     }
 
     /**
@@ -95,13 +95,6 @@ final class ReadonlyRenderViewTest extends TestCase
         $json = (new ReadonlyRenderView())->ofSource($source, $options, $host);
 
         self::assertNotNull($json);
-        self::assertSame(TreeEncoder::renderViewJson(Engine::renderView($source, $options ?? [], $host), $source), $json);
-    }
-
-    private static function engineView(string $source, ?Options $options, ?PhpRender $host): string
-    {
-        $doc = Carve::parse($source);
-
-        return TreeEncoder::renderViewJson(Engine::renderView(TypedSources::input($doc), $options ?? [], $host), $source);
+        self::assertSame($this->engineOutput(), $json);
     }
 }

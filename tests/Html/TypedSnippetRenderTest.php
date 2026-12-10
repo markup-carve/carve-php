@@ -6,13 +6,12 @@ namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
-use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Test\Support\EngineOracleOutputs;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -22,6 +21,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class TypedSnippetRenderTest extends TestCase
 {
+    use EngineOracleOutputs;
+
     /**
      * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Options|null}>
      */
@@ -74,10 +75,10 @@ final class TypedSnippetRenderTest extends TestCase
         $html = (new TypedHtmlRenderer($internal))->render($doc);
 
         self::assertNotNull($html);
-        self::assertSame(Engine::render(TypedSources::input($doc), $options ?? []), $html);
+        self::assertSame($this->engineOutput(), $html);
         self::assertSame($html, Carve::render($doc, $options));
         $host = new PhpRender(xhtml: true);
-        self::assertSame(Engine::render(TypedSources::input($doc), $options ?? [], $host), Carve::render($doc, $options, $host));
+        self::assertSame($this->engineOutput(), Carve::render($doc, $options, $host));
     }
 
     /**
@@ -99,7 +100,7 @@ final class TypedSnippetRenderTest extends TestCase
         $internal = (new OptionsConverter($options ?? new Options()))->toInternalFor(['parse', 'resolve', 'render']);
 
         self::assertNull((new TypedHtmlRenderer($internal))->render($doc));
-        self::assertSame(Engine::render(TypedSources::input($doc), $options ?? []), Carve::render($doc, $options));
+        self::assertSame($this->engineOutput(), Carve::render($doc, $options));
     }
 
     /**
@@ -112,11 +113,10 @@ final class TypedSnippetRenderTest extends TestCase
 
         $internal = (new OptionsConverter($strict))->toInternalFor(['parse', 'resolve', 'render']);
         self::assertNull((new TypedHtmlRenderer($internal))->render($doc));
-        $expected = Engine::renderWithDiagnostics(TypedSources::input($doc), []);
+        $expected = $this->engineOutput();
         $result = Carve::renderWithDiagnostics($doc);
         self::assertNotSame([], $result->diagnostics);
-        self::assertSame($expected->html, $result->html);
-        self::assertEquals($expected->diagnostics, $result->diagnostics);
+        self::assertSame($expected, $result->jsonSerialize());
     }
 
     /**
@@ -193,9 +193,7 @@ final class TypedSnippetRenderTest extends TestCase
         self::assertNotNull((new ReadonlyHtml())->ofSource($source, null, true));
         self::assertSame($html, $result->html);
         self::assertSame([$path], array_map(static fn (Diagnostic $d): string => $d->path, $result->diagnostics));
-        $expected = Engine::renderWithDiagnostics($source, []);
-        self::assertSame($expected->html, $result->html);
-        self::assertEquals($expected->diagnostics, $result->diagnostics);
+        self::assertSame($this->engineOutput(), $result->jsonSerialize());
     }
 
     /**
@@ -209,7 +207,7 @@ final class TypedSnippetRenderTest extends TestCase
 
         $html = Carve::render($doc);
 
-        self::assertSame(Engine::render(TypedSources::input($doc), []), $html);
+        self::assertSame($this->engineOutput(), self::engineDigest($html));
         self::assertStringEndsWith('<p>{{ $v }}</p>', $html);
     }
 
@@ -228,6 +226,9 @@ final class TypedSnippetRenderTest extends TestCase
 
         $internal = (new OptionsConverter(new Options()))->toInternalFor(['parse', 'resolve', 'render']);
         self::assertNull((new TypedHtmlRenderer($internal))->render($doc));
-        self::assertSame(Engine::render(TypedSources::input($doc), []), Carve::render($doc));
+        self::assertSame(
+            $this->engineOutput(),
+            self::engineDigest(Carve::render($doc)),
+        );
     }
 }

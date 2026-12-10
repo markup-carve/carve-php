@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve\Test\Block;
 
 use MarkupCarve\Carve\Block\ParseSession;
 use MarkupCarve\Carve\Block\TreeSink;
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
 final class ParseSessionIsolationTest extends TestCase
@@ -28,8 +28,8 @@ final class ParseSessionIsolationTest extends TestCase
         self::assertNotSame($openSession->findings, $closedSession->findings);
         self::assertSame(strlen($closed), $closedFrame->end);
         self::assertSame(0, $closedSession->findings->count());
-        $expected = Engine::toJson($closed);
-        Engine::toJson($open);
-        self::assertSame($expected, Engine::toJson($closed));
+        $expected = Carve::encodeTree(Carve::parse($closed));
+        Carve::encodeTree(Carve::parse($open));
+        self::assertSame($expected, Carve::encodeTree(Carve::parse($closed)));
     }
 }

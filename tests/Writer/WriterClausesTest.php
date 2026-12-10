@@ -5,13 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\Test\Support\Held;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Test\Support\WriterGate;
-use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\CarveWriteError;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -177,7 +176,7 @@ final class WriterClausesTest extends TestCase
             ];
             $result = Writer::writeBlocksWithDiagnostics([$paragraph]);
             $this->assertSame([], $result->codes(), $after);
-            $read = WriterTree::of(Engine::parse($result->source));
+            $read = (new ReadonlyInput())->tree(Carve::parse($result->source, null, false));
             $this->assertSame([$paragraph], $read['children'], $after);
         }
     }
@@ -209,7 +208,7 @@ final class WriterClausesTest extends TestCase
         ];
         $result = Writer::writeBlocksWithDiagnostics([$paragraph]);
         $this->assertSame([], $result->codes());
-        $read = WriterTree::of(Engine::parse($result->source));
+        $read = (new ReadonlyInput())->tree(Carve::parse($result->source, null, false));
         $this->assertSame([$paragraph], $read['children']);
     }
 
@@ -226,7 +225,7 @@ final class WriterClausesTest extends TestCase
         ];
         $result = Writer::writeBlocksWithDiagnostics([$paragraph]);
         $this->assertSame([], $result->codes());
-        $read = WriterTree::of(Engine::parse($result->source));
+        $read = (new ReadonlyInput())->tree(Carve::parse($result->source, null, false));
         $this->assertEquals([$paragraph], $read['children']);
     }
 
@@ -257,7 +256,7 @@ final class WriterClausesTest extends TestCase
         $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [$paragraph]];
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame([], $result->codes());
-        $read = WriterTree::of(Engine::parse($result->source));
+        $read = (new ReadonlyInput())->tree(Carve::parse($result->source, null, false));
         $this->assertSame($tree['children'], $read['children']);
         $this->assertSame($result->source, Carve::format($result->source));
     }
@@ -323,7 +322,7 @@ final class WriterClausesTest extends TestCase
     {
         // C2-W-134
         $this->expectException(CarveWriteError::class);
-        Engine::write(self::doc([
+        Carve::write(Opts::document(self::doc([
             [
 
                 'type' => 'paragraph',
@@ -332,7 +331,7 @@ final class WriterClausesTest extends TestCase
                     ['type' => 'code', 'value' => 'b'],
                 ],
             ],
-        ]));
+        ])));
     }
 
     public function testExtensionWithoutSourceFormWritesFallback(): void

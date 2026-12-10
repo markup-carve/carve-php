@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Test\Extension;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
@@ -17,6 +16,7 @@ use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\Output\Text;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Test\Support\EngineOracleOutputs;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -26,6 +26,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class TypedClaimHeadingIdTest extends TestCase
 {
+    use EngineOracleOutputs;
+
     /**
      * @return array<string, array{string, string}>
      */
@@ -46,7 +48,7 @@ final class TypedClaimHeadingIdTest extends TestCase
     {
         $calls = 0;
         $options = new Options(extensions: [$this->product($calls)]);
-        $engine = Engine::render($source, $options);
+        $engine = $this->engineOutput();
         $calls = 0;
 
         self::assertSame($engine, Carve::render($source, $options));

@@ -8,7 +8,6 @@ use Closure;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
@@ -53,9 +52,10 @@ final class HostIdsAndXhtmlTest extends TestCase
     }
 
     #[DataProvider('renders')]
-    public function testEnginePath(bool $xhtml, string $expected): void
+    public function testRenderWithDiagnostics(bool $xhtml, string $expected): void
     {
-        self::assertSame($expected, Engine::render(self::SOURCE, ['extensions' => self::definitions()], new PhpRender(xhtml: $xhtml)));
+        $options = new Options(extensions: self::definitions());
+        self::assertSame($expected, Carve::renderWithDiagnostics(self::SOURCE, $options, new PhpRender(xhtml: $xhtml))->html);
     }
 
     /**

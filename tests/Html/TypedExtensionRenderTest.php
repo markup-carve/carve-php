@@ -10,7 +10,6 @@ use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
@@ -25,7 +24,7 @@ use MarkupCarve\Carve\Generated\Option\Renderers;
 use MarkupCarve\Carve\Generated\Option\StandardRenderer;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
-use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Test\Support\EngineOracleOutputs;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -37,6 +36,8 @@ use RuntimeException;
  */
 final class TypedExtensionRenderTest extends TestCase
 {
+    use EngineOracleOutputs;
+
     /**
      * @return array<string, array{0: string, 1: string}>
      */
@@ -66,7 +67,7 @@ final class TypedExtensionRenderTest extends TestCase
         $html = (new ReadonlyHtml())->of($doc, $options, false);
 
         self::assertNotNull($html);
-        self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
+        self::assertSame($this->engineOutput(), $html);
     }
 
     /**
@@ -82,7 +83,7 @@ final class TypedExtensionRenderTest extends TestCase
         $doc = Carve::parse("::: details \"More\"\nBody ^[a note] here.\n:::\n", new Options(extensions: Opts::standard('carve.details')));
 
         self::assertNull((new ReadonlyHtml())->of($doc, $options, false));
-        self::assertSame(Engine::render(TypedSources::input($doc), $options), Carve::render($doc, $options));
+        self::assertSame($this->engineOutput(), Carve::render($doc, $options));
     }
 
     /**
@@ -99,7 +100,7 @@ final class TypedExtensionRenderTest extends TestCase
         $doc = Carve::parse($source, new Options(extensions: Opts::standard('carve.details')));
 
         self::assertNull((new ReadonlyHtml())->of($doc, $options, false));
-        self::assertSame(Engine::render(TypedSources::input($doc), $options), Carve::render($doc, $options));
+        self::assertSame($this->engineOutput(), Carve::render($doc, $options));
     }
 
     /**
@@ -126,7 +127,7 @@ final class TypedExtensionRenderTest extends TestCase
         $html = (new ReadonlyHtml())->of($doc, $options, false, $host);
 
         self::assertNotNull($html);
-        self::assertSame(Engine::render(TypedSources::input($doc), $options, $host), $html);
+        self::assertSame($this->engineOutput(), $html);
         self::assertStringContainsString('<figcaption>The <strong>cap</strong></figcaption>', $html);
     }
 
@@ -141,7 +142,7 @@ final class TypedExtensionRenderTest extends TestCase
         $doc = Carve::parse("{.k}\n```mermaid\ngraph TD\n```\n^ The cap\n", new Options(extensions: Opts::standard($name)));
         $html = Carve::render($doc, $options, $host);
 
-        self::assertSame(Engine::render(TypedSources::input($doc), $options, $host), $html);
+        self::assertSame($this->engineOutput(), $html);
         self::assertStringContainsString('<pre data-source-line="2">', $html);
     }
 
@@ -203,7 +204,7 @@ final class TypedExtensionRenderTest extends TestCase
         $doc = Carve::parse("{#shop-1}\nA :shop[x *y*]{.c} b.\n", $options);
         $html = (new ReadonlyHtml())->of($doc, $options, false);
 
-        self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
+        self::assertSame($this->engineOutput(), $html);
         self::assertSame('<p id="shop-1">A <b class="c" data-id="shop-2">x <strong>y</strong>|x y</b> b.</p>', $html);
     }
 
@@ -225,7 +226,7 @@ final class TypedExtensionRenderTest extends TestCase
         $doc = Carve::parse("::: card\nHello *world*\n\n- a\n- b\n:::\n", $options);
         $html = (new ReadonlyHtml())->of($doc, $options, false);
 
-        self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
+        self::assertSame($this->engineOutput(), $html);
         self::assertSame('<p>Hello worldab</p>', $html);
     }
 

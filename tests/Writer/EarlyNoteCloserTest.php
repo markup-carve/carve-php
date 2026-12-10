@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -99,7 +98,7 @@ final class EarlyNoteCloserTest extends TestCase
     #[DataProvider('canonical')]
     public function testOpenerSplitAcrossTextNodes(string $source): void
     {
-        $tree = json_decode(Engine::toJson($source), true, 4096, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 4096, JSON_THROW_ON_ERROR);
         self::assertTrue(self::split($tree), $source);
 
         $result = Carve::writeWithDiagnostics(Opts::doc($tree));

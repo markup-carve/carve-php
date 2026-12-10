@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Include;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Include\FileResolver;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -92,7 +91,7 @@ final class IncludeVectorsTest extends TestCase
                 $this->assertSame(self::replaceTmp($expected['dependencies'], $cleanup), self::dependencies($entry, $options));
             }
             if (isset($expected['positions'])) {
-                $tree = json_decode(Engine::toJson($entry, Opts::of($options)), true, 4096, JSON_THROW_ON_ERROR);
+                $tree = json_decode(Carve::encodeTree(Carve::parse($entry, Opts::of($options))), true, 4096, JSON_THROW_ON_ERROR);
                 $this->assertEquals($expected['positions'], self::positions($tree, $expected['positions']));
             }
             if (isset($expected['locations'])) {

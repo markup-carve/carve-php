@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
-use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Test\Support\EngineOracleOutputs;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -19,6 +18,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class TypedAbbreviationTemplateTest extends TestCase
 {
+    use EngineOracleOutputs;
+
     /**
      * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Options}>
      */
@@ -40,9 +41,9 @@ final class TypedAbbreviationTemplateTest extends TestCase
 
         self::assertNotNull($html);
         self::assertStringContainsString('<template data-carve-abbreviations>', $html);
-        self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
+        self::assertSame($this->engineOutput(), $html);
         $host = new PhpRender(xhtml: true);
-        self::assertSame(Engine::render(TypedSources::input($doc), $options, $host), Carve::render($doc, $options, $host));
+        self::assertSame($this->engineOutput(), Carve::render($doc, $options, $host));
     }
 
     /**
@@ -51,14 +52,14 @@ final class TypedAbbreviationTemplateTest extends TestCase
      */
     public function testAnUnspellableDefinitionIsALoss(): void
     {
-        $json = str_replace('"expansion":"Alpha"', '"expansion":"Alpha "', Engine::toJson("*[A]: Alpha\n\nA.\n"));
+        $json = str_replace('"expansion":"Alpha"', '"expansion":"Alpha "', Carve::encodeTree(Carve::parse("*[A]: Alpha\n\nA.\n")));
         $doc = Carve::decodeTree($json);
         $options = new Options(roundtrip: true);
 
         $html = (new TypedHtmlRenderer((new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])))->render($doc);
         $strict = new Options(roundtrip: true, strictLosses: true);
 
-        self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
+        self::assertSame($this->engineOutput(), $html);
         self::assertStringContainsString('*[A]: Alpha</template>', (string)$html);
         $internal = (new OptionsConverter($strict))->toInternalFor(['parse', 'resolve', 'render']);
         self::assertNull((new TypedHtmlRenderer($internal))->render($doc));

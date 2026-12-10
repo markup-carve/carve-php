@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Extension;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\ColorSwatch;
 use MarkupCarve\Carve\Extension\Details;
@@ -23,6 +23,7 @@ use MarkupCarve\Carve\Extension\SwatchPosition;
 use MarkupCarve\Carve\Extension\Transforms;
 use MarkupCarve\Carve\Extension\TrustedRawRenderer;
 use MarkupCarve\Carve\Extension\Wikilinks;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -38,7 +39,7 @@ final class BlocksInlineTest extends TestCase
      */
     private static function html(string $source, Bundle $bundle, array $options = []): string
     {
-        return Engine::render($source, ['extensions' => [$bundle]] + $options);
+        return Carve::render($source, Opts::of(['extensions' => [$bundle]] + $options));
     }
 
     /**
@@ -48,7 +49,7 @@ final class BlocksInlineTest extends TestCase
      */
     private static function transformed(string $source, Bundle $bundle, array $options = []): string
     {
-        return Engine::renderWithDocumentTransforms($source, $bundle->transforms(), $options)->html;
+        return Carve::renderWithDocumentTransforms($source, $bundle->transforms(), Opts::of($options))->html;
     }
 
     public function testExpectedOfTheIssue(): void
@@ -92,7 +93,7 @@ final class BlocksInlineTest extends TestCase
         $this->assertStringContainsString('<div class="other">', self::html("::: other\nx\n:::\n", Details::bundle()));
         $this->assertSame(
             "<div class=\"details\">\n  <p class=\"admonition-title\">T</p>\n  <p>x</p>\n</div>",
-            Engine::render("::: details \"T\"\nx\n:::\n"),
+            Carve::render("::: details \"T\"\nx\n:::\n"),
         );
     }
 
@@ -176,13 +177,13 @@ final class BlocksInlineTest extends TestCase
     {
         $source = "::: details \"T\"\nx\n:::\n";
         $options = ['extensions' => [Details::bundle()]];
-        $node = json_decode(Engine::encodeTree(Engine::parse($source, $options)), true)['children'][0];
+        $node = json_decode(Carve::encodeTree(Carve::parse($source, Opts::of($options))), true)['children'][0];
         $this->assertSame('block_extension', $node['type']);
         $this->assertSame('carve.details', $node['name']);
         $this->assertEquals(['form' => 'div', 'name' => 'details', 'body' => "x\n", 'title' => 'T'], $node['source']);
-        $this->assertSame($source, Engine::write(Engine::parse($source, $options), null, $options));
-        $only = ['extensions' => [Details::bundle()->withoutRenderers()]];
-        $result = Engine::renderWithDiagnostics(Engine::parse($source, $only), $only);
+        $this->assertSame($source, Carve::write(Carve::parse($source, Opts::of($options)), Opts::of($options)));
+        $only = Opts::of(['extensions' => [Details::bundle()->withoutRenderers()]]);
+        $result = Carve::renderWithDiagnostics(Carve::parse($source, $only), $only);
         $this->assertSame("<p><strong>T</strong></p>\n<p>x</p>", $result->html);
         $this->assertContains('extension-fallback-rendered', $result->codes());
     }
@@ -195,7 +196,7 @@ final class BlocksInlineTest extends TestCase
         ];
         foreach ($cases as [$sourceName, $extensionName, $bundle]) {
             $source = "::: {$sourceName} \"More\"\nHidden.\n:::\n";
-            $tree = json_decode(Engine::encodeTree(Engine::parse($source, ['extensions' => [$bundle]])), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($source, Opts::of(['extensions' => [$bundle]]))), true);
             $node = $tree['children'][0];
 
             self::assertSame($extensionName, $node['name']);
@@ -213,15 +214,16 @@ final class BlocksInlineTest extends TestCase
             ['spoiler', Spoiler::bundle()],
         ];
         foreach ($cases as [$sourceName, $bundle]) {
-            $options = ['extensions' => [$bundle]];
-            $tree = Engine::parse("::: {$sourceName} \"More\"\nHidden.\n:::\n", $options);
-            $node = $tree->children[0];
-            $slots = $node->f['slots'];
+            $options = Opts::of(['extensions' => [$bundle]]);
+            $tree = json_decode(Carve::encodeTree(Carve::parse("::: {$sourceName} \"More\"\nHidden.\n:::\n", $options)), true);
+            $slots = $tree['children'][0]['slots'];
             $slots['summary'] = $slots['title'];
             unset($slots['title']);
-            $node->f['slots'] = $slots;
+            $tree['children'][0]['slots'] = $slots;
+            $tree['extensions'][0]['slots'] = ['summary', 'body'];
+            $doc = Carve::decodeTree((string)json_encode($tree), $options);
 
-            self::assertStringContainsString('<summary>More</summary>', Engine::render($tree, $options));
+            self::assertStringContainsString('<summary>More</summary>', Carve::render($doc, $options));
         }
     }
 
@@ -231,7 +233,7 @@ final class BlocksInlineTest extends TestCase
     public function testFallbackMessageForARegisteredExtension(): void
     {
         $messages = static function (string $source, ExtensionDefinition|Bundle $definition): array {
-            $result = Engine::renderWithDiagnostics($source, ['extensions' => [$definition->withoutRenderers()]]);
+            $result = Carve::renderWithDiagnostics($source, Opts::of(['extensions' => [$definition->withoutRenderers()]]));
 
             return array_map(static fn ($d): string => $d->code . ': ' . $d->message, $result->diagnostics);
         };
@@ -264,8 +266,8 @@ final class BlocksInlineTest extends TestCase
             "<section class=\"spoiler spoiler-revealed\">\n  <h3 class=\"spoiler-title\">E</h3>\n  <p>x</p>\n</section>",
             self::html("::: spoiler \"E\"\nx\n:::\n", Spoiler::bundle(), ['mode' => 'static']),
         );
-        $this->assertSame('<p><span class="ext-spoiler">x</span></p>', Engine::render(':spoiler[x]'));
-        $this->assertSame("<div class=\"spoiler\">\n  <p>x</p>\n</div>", Engine::render("::: spoiler\nx\n:::\n"));
+        $this->assertSame('<p><span class="ext-spoiler">x</span></p>', Carve::render(':spoiler[x]'));
+        $this->assertSame("<div class=\"spoiler\">\n  <p>x</p>\n</div>", Carve::render("::: spoiler\nx\n:::\n"));
     }
 
     public function testSemanticSpan(): void
@@ -275,10 +277,10 @@ final class BlocksInlineTest extends TestCase
             self::html('[x]{samp} [y]{var} [z]{cite} [w]{dfn=term}', SemanticSpan::bundle()),
         );
         $this->assertSame('<p><kbd><samp>x</samp></kbd></p>', self::html('[x]{kbd samp}', SemanticSpan::bundle()));
-        $this->assertSame('<p><span samp="">x</span></p>', Engine::render('[x]{samp}'));
+        $this->assertSame('<p><span samp="">x</span></p>', Carve::render('[x]{samp}'));
         $codes = static fn (string $source, array $options = []): array => array_map(
             static fn ($d): string => $d->code,
-            Engine::lint($source, $options),
+            Carve::lint($source, Opts::of($options)),
         );
         $options = ['extensions' => [SemanticSpan::bundle()]];
         $this->assertSame(['semantic-attribute-outside-span'], $codes("{samp}\nOutput text.\n", $options));
@@ -314,12 +316,12 @@ final class BlocksInlineTest extends TestCase
             self::html('[a]{cite="https://example.org/a" dfn=term q}', $bundle),
         );
         $this->assertSame('<p><q><cite>a</cite></q></p>', self::html('[a]{q cite=""}', $bundle));
-        $this->assertSame('<p><span q="">a</span></p>', Engine::render('[a]{q}'));
+        $this->assertSame('<p><span q="">a</span></p>', Carve::render('[a]{q}'));
 
         $options = ['extensions' => [$bundle]];
         $codes = static fn (string $source): array => array_map(
             static fn ($diagnostic): string => $diagnostic->code,
-            Engine::lint($source, $options),
+            Carve::lint($source, Opts::of($options)),
         );
         $this->assertNotContains('semantic-attribute-value-ignored', $codes("[a]{q cite=source}\n"));
         $this->assertContains('semantic-attribute-value-ignored', $codes("[a]{cite=source}\n"));
@@ -333,8 +335,8 @@ final class BlocksInlineTest extends TestCase
         ]);
         $options = ['extensions' => [$definition]];
         $source = "[x]{q cite=source}\n";
-        $this->assertSame('<p><cite><q>x</q></cite></p>', Engine::render($source, $options));
-        $codes = array_map(static fn ($diagnostic): string => $diagnostic->code, Engine::lint($source, $options));
+        $this->assertSame('<p><cite><q>x</q></cite></p>', Carve::render($source, Opts::of($options)));
+        $codes = array_map(static fn ($diagnostic): string => $diagnostic->code, Carve::lint($source, Opts::of($options)));
         $this->assertContains('semantic-attribute-value-ignored', $codes);
     }
 
@@ -366,8 +368,8 @@ final class BlocksInlineTest extends TestCase
             . '<a href="#only" class="wikilink" data-wikilink="">#only</a></p>',
             self::html(':wiki[a *b* `c`#x| y ] :wiki[#only]', Wikilinks::bundle()),
         );
-        $this->assertSame('<p><span class="ext-wiki">P</span></p>', Engine::render(':wiki[P]'));
-        $node = json_decode(Engine::encodeTree(Engine::parse(':wiki[P]', ['extensions' => [Wikilinks::bundle()]])), true);
+        $this->assertSame('<p><span class="ext-wiki">P</span></p>', Carve::render(':wiki[P]'));
+        $node = json_decode(Carve::encodeTree(Carve::parse(':wiki[P]', Opts::of(['extensions' => [Wikilinks::bundle()]]))), true);
         $this->assertSame('inline_extension', $node['children'][0]['children'][0]['type']);
         $this->assertSame('carve.wiki', $node['children'][0]['children'][0]['name']);
     }
@@ -445,28 +447,28 @@ final class BlocksInlineTest extends TestCase
             '<p>a (two <strong>b</strong>) c</p>',
             self::transformed("a^[two *b*] c\n", Transforms::inlineFootnotesToParentheses()),
         );
-        $tree = Engine::parse("a^[n]\n");
-        $before = Engine::encodeTree($tree);
-        Engine::renderWithDocumentTransforms($tree, Transforms::inlineFootnotesToParentheses()->transforms());
-        $this->assertSame($before, Engine::encodeTree($tree));
+        $tree = Carve::parse("a^[n]\n");
+        $before = Carve::encodeTree($tree);
+        Carve::renderWithDocumentTransforms($tree, Transforms::inlineFootnotesToParentheses()->transforms());
+        $this->assertSame($before, Carve::encodeTree($tree));
         $this->expectException(InvalidArgumentException::class);
         Transforms::tabNormalize(-1);
     }
 
     public function testAHostReplacesABundledRenderer(): void
     {
-        $this->assertSame('<x>', Engine::render("::: details\nx\n:::\n", [
+        $this->assertSame('<x>', Carve::render("::: details\nx\n:::\n", Opts::of([
             'extensions' => [Details::bundle()],
             // carve#7839 ruling B: a renderer returns structured output; raw HTML needs trustedRaw.
             'renderers' => ['carve.details' => new TrustedRawRenderer(static fn (): OutputNode => new Raw('<x>'))],
-        ]));
+        ])));
     }
 
     public function testInvalidSemanticKeysAreRefused(): void
     {
         $this->expectException(CarveOptionError::class);
         $this->expectExceptionMessageMatches('/semantic keys/');
-        Engine::render('a', ['extensions' => [new ExtensionDefinition('a.b', '1', semanticKeys: [new SemanticKey('samp')])]]);
+        Carve::render('a', Opts::of(['extensions' => [new ExtensionDefinition('a.b', '1', semanticKeys: [new SemanticKey('samp')])]]));
     }
 
     public function testAuthoredValueWithADeniedSchemeIsWrittenEmpty(): void

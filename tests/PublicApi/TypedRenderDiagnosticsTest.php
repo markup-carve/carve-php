@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
@@ -66,7 +65,7 @@ final class TypedRenderDiagnosticsTest extends TestCase
         $source = "= Heading\n\nText.\n";
         $typed = new Options(headingShift: 0);
 
-        self::assertSame(Engine::toJson($source, Opts::of([])), Engine::toJson($source, Options::defaults()));
+        self::assertSame(Carve::encodeTree(Carve::parse($source)), Carve::encodeTree(Carve::parse($source, Opts::of(Options::defaults()))));
         self::assertSame(
             DependencyArrays::of(Carve::includeDependencies($source, Opts::of([]))),
             DependencyArrays::of(Carve::includeDependencies($source, Options::defaults())),

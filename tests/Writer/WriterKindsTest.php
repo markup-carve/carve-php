@@ -6,10 +6,10 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
-use MarkupCarve\Carve\Test\Support\WriterTree;
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\Kinds;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use PHPUnit\Framework\TestCase;
 
 final class WriterKindsTest extends TestCase
@@ -34,7 +34,7 @@ Some *strong* and /em/ text with [a link](u).
 
     public function testWriterTreeHoldsKindsAsCases(): void
     {
-        $tree = WriterTree::of(Engine::parse(self::SOURCE), kinds: true);
+        $tree = (new ReadonlyInput(kinds: true))->tree(Carve::parse(self::SOURCE, null, false));
 
         $this->assertSame(NodeType::Document, $tree['type']);
         $this->assertSame([], $this->stringKinds($tree));
@@ -42,7 +42,7 @@ Some *strong* and /em/ text with [a link](u).
 
     public function testDecodedTreesKeepStringKinds(): void
     {
-        $tree = WriterTree::of(Engine::parse(self::SOURCE));
+        $tree = (new ReadonlyInput())->tree(Carve::parse(self::SOURCE, null, false));
 
         $this->assertSame('document', $tree['type']);
         $this->assertNotSame([], $this->stringKinds($tree));
@@ -50,12 +50,12 @@ Some *strong* and /em/ text with [a link](u).
 
     public function testBothFormsShareFingerprintAndEquality(): void
     {
-        $cases = WriterTree::of(Engine::parse(self::SOURCE), kinds: true);
-        $strings = WriterTree::of(Engine::parse(self::SOURCE));
+        $cases = (new ReadonlyInput(kinds: true))->tree(Carve::parse(self::SOURCE, null, false));
+        $strings = (new ReadonlyInput())->tree(Carve::parse(self::SOURCE, null, false));
 
         $this->assertSame(TreeEquality::fingerprint($strings), TreeEquality::fingerprint($cases));
         $this->assertTrue(TreeEquality::equal($strings, $cases));
-        $this->assertTrue(TreeEquality::same($cases, WriterTree::of(Engine::parse(self::SOURCE), kinds: true)));
+        $this->assertTrue(TreeEquality::same($cases, (new ReadonlyInput(kinds: true))->tree(Carve::parse(self::SOURCE, null, false))));
         $this->assertTrue(TreeEquality::same($strings, $cases));
         $this->assertTrue(TreeEquality::same($cases, $strings));
     }
@@ -83,7 +83,7 @@ Some *strong* and /em/ text with [a link](u).
         $json = json_decode(Carve::encodeTree($parsed), true);
         $this->assertIsArray($json);
 
-        $this->assertSame(Carve::write($parsed), Engine::write($json));
+        $this->assertSame(Carve::write($parsed), Carve::write(Opts::document($json)));
         $this->assertSame(Carve::format(self::SOURCE), Carve::write($parsed));
     }
 
