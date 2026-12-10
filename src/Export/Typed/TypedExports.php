@@ -13,7 +13,6 @@ use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
-use MarkupCarve\Carve\Json\TypedDepth;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
 
@@ -40,7 +39,6 @@ final class TypedExports
         $origin = TypedSources::origin($tree);
         $o = Options::from($selected);
         $this->checkLength($origin?->source, $o);
-        (new TypedDepth())->refuse($tree);
         try {
             $view = $origin === null ? new TypedResolvedView($tree, $o, TypedSources::resolvedHeadingIds($tree)) : null;
             $doc = $view->document ?? $tree;
@@ -74,7 +72,6 @@ final class TypedExports
         $o = Options::from($selected);
         $origin = TypedSources::origin($tree);
         $this->checkLength($origin?->source, $o);
-        (new TypedDepth())->refuse($tree);
 
         return (new TypedMarkdownExport($o))->export($tree, $origin);
     }

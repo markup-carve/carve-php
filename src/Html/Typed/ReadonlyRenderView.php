@@ -81,8 +81,6 @@ final class ReadonlyRenderView
         $carriers = !$origins && $opts->roundtrip;
         $origin = TypedSources::origin($input);
         if ($origin === null) {
-            (new TypedDepth())->refuse($input);
-
             return $this->unparsed($input, $opts, $origins, $carriers);
         }
         if ($origin->headingIds === null) {
@@ -135,7 +133,6 @@ final class ReadonlyRenderView
         if ($this->tooLong($origin?->source, $opts)) {
             throw new CarveInputError($opts->profile, (int)Profile::maxLength($opts->profile));
         }
-        (new TypedDepth())->refuse($input);
 
         return $this->resolvedAgain($input, $opts, null);
     }
@@ -195,9 +192,10 @@ final class ReadonlyRenderView
     private function scan(Document $doc): bool
     {
         $uses = false;
-        foreach ((new NodeWalker($doc))->walk() as $node) {
+        // C2-A-171: the walk refuses a host's tree past the depth, as the engine path does.
+        (new TypedDepth())->visit($doc, static function (Node $node) use (&$uses): void {
             $uses = $uses || $node instanceof SnippetUse;
-        }
+        });
 
         return $uses;
     }
