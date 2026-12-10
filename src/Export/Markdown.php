@@ -250,6 +250,8 @@ final class Markdown
      */
     private bool $htmlBoundary = false;
 
+    private bool $starSeparated = false;
+
     /**
      * The current emphasis contains exactly one strong child, so their stars may form one run.
      */
@@ -408,7 +410,7 @@ final class Markdown
                     if ($type === 'text') {
                         $written = $this->verse ? $this->verseText($node, !$inside && $out === '') : $this->inline($node);
                     } else {
-                        $written = $this->inline($node);
+                        $written = $this->inlineAt($list, $at);
                         if ($type === 'hard_break') {
                             $lastBreak = $written === "\\\n" ? strlen($out) : $lastBreak;
                         } elseif ($out !== '' && ($out[-1] === '*' || $out[-1] === '~') && isset(self::MARK_DELIMITERS[$type])) {
@@ -438,6 +440,49 @@ final class Markdown
 
             return $lastBreak < 0 ? $out : MarkdownSyntax::terminalBreak($out, $lastBreak);
         });
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $list
+     * @param int $at
+     */
+    private function inlineAt(array $list, int $at): string
+    {
+        $node = $list[$at];
+        if ($this->open === [] || ($node->type !== 'emphasis' && $node->type !== 'strong')) {
+            return $this->inline($node);
+        }
+        $previous = $this->starSeparated;
+        $this->starSeparated = $this->separatedByText($list, $at, $node);
+        try {
+            return $this->inline($node);
+        } finally {
+            $this->starSeparated = $previous;
+        }
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $list
+     * @param \MarkupCarve\Carve\Node $node
+     * @param int $at
+     */
+    private function separatedByText(array $list, int $at, Node $node): bool
+    {
+        $before = $list[$at - 1] ?? null;
+        $after = $list[$at + 1] ?? null;
+        $children = $node->children ?? [];
+        $first = $children[0] ?? null;
+        $last = $children[count($children) - 1] ?? null;
+        if ($before?->type !== 'text' || $after?->type !== 'text' || $first?->type !== 'text' || $last?->type !== 'text') {
+            return false;
+        }
+
+        return MarkdownSyntax::separatedStarText(
+            Exporter::str($before->f['value'] ?? ''),
+            Exporter::str($after->f['value'] ?? ''),
+            Exporter::str($first->f['value'] ?? ''),
+            Exporter::str($last->f['value'] ?? ''),
+        );
     }
 
     /**
@@ -875,8 +920,8 @@ final class Markdown
     private function delimitedNode(Node $node, string $delimiter, string $tag, array $base = []): string
     {
         $clashes = $this->open !== [] && ($delimiter === '*' || $delimiter === '**'
-            ? (in_array('*', $this->open, true) && !($delimiter === '**' && $this->combinedStrong))
-                || (in_array('**', $this->open, true) && !($delimiter === '*' && $this->htmlBoundary))
+            ? (in_array('*', $this->open, true) && !($delimiter === '**' && ($this->combinedStrong || $this->starSeparated)))
+                || (in_array('**', $this->open, true) && !($delimiter === '*' && ($this->htmlBoundary || $this->starSeparated)))
             : in_array($delimiter, $this->open, true));
         if (MarkdownSyntax::hasAttributes($node->attrs()) || $clashes) {
             return $node->type === 'delete' ? $this->element($tag, $node, $base) : $this->htmlMark($tag, $node, $base);
