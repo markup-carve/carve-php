@@ -259,8 +259,15 @@ final class TypedDegrade
         if ($this->profile->reportedSilently($node) || !$this->r->visible($node)) {
             return null;
         }
+        // The render already charged this text where it wrote it.
+        $this->inline->spans->uncharged = true;
+        try {
+            $parts = $this->lineParts($node);
+        } finally {
+            $this->inline->spans->uncharged = false;
+        }
         $out = [];
-        foreach ($this->lineParts($node) as $lines) {
+        foreach ($parts as $lines) {
             $children = [];
             foreach ($lines as $line) {
                 if ($children !== []) {

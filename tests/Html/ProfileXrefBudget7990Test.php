@@ -79,4 +79,22 @@ final class ProfileXrefBudget7990Test extends TestCase
         $codes = array_map(static fn (Diagnostic $entry): string => $entry->code, $result->diagnostics);
         $this->assertCount($reports, array_keys($codes, 'derived-text-budget', true));
     }
+
+    public function testDiffComparesDegradedBlocksWithoutChargingThemAgain(): void
+    {
+        $before = Carve::parse("{#h}\n= ABC\n\nx\n");
+        $after = Carve::parse("{#h}\n= ABC\n\n| a |\n^ </#h> </#h>\n");
+        Expander::$testLimits = ['derivedTextBytes' => 6];
+        try {
+            $html = Carve::renderDiff($before, $after, new Options(profile: RenderProfile::Comment));
+        } finally {
+            Expander::$testLimits = null;
+        }
+
+        $this->assertSame(
+            "<p># ABC</p>\n<p><del class=\"carve-diff\">x</del><ins class=\"carve-diff\">a</ins></p>\n"
+            . "<ins class=\"carve-diff\">\n  <p>ABC ABC</p>\n</ins>",
+            $html,
+        );
+    }
 }
