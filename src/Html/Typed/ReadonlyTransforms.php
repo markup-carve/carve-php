@@ -184,6 +184,8 @@ final class ReadonlyTransforms
 
         $expansion = $this->holdsUses($parsed->tree) ? $this->expansionLosses($views->expansion, $view, $view, $parsed->tree) : [];
 
+        $ownLines = $this->ownLinesOf($ownLines, $view, $parsed->tree);
+
         return $expansion === null ? null : $this->changed($final, $view, $entries, $suppressed, $source, $ownLines, $expansion);
     }
 
@@ -221,13 +223,14 @@ final class ReadonlyTransforms
         }
 
         $origin = TypedSources::origin($doc);
-        // Under `sourceLines` a captioned block of a parse starts on its own line, which only the parse's own nodes keep.
         $expansion = $uses ? $this->expansionLosses($views->expansion, $views->encoded, $view, $doc) : [];
-        if ($expansion === null || ($this->opts->sourceLines && $origin !== null && $view !== $doc)) {
+        if ($expansion === null) {
             return null;
         }
 
-        return $this->changed($final, $view, $entries, $suppressed, $origin?->source, $origin?->ownLines, $expansion);
+        $ownLines = $this->ownLinesOf($origin?->ownLines, $view, $doc);
+
+        return $this->changed($final, $view, $entries, $suppressed, $origin?->source, $ownLines, $expansion);
     }
 
     /**
@@ -429,7 +432,7 @@ final class ReadonlyTransforms
         $origin = TypedSources::origin($doc);
         if (
             $origin?->headingIds === null || $origin->headingIds !== $this->opts->headingIds || $origin->includes
-            || $origin->snippets || ($origin->source !== null && $this->tooLong($origin->source))
+            || ($origin->snippets && $this->holdsUses($doc)) || ($origin->source !== null && $this->tooLong($origin->source))
             // C2-H-208: the view of a shifted render holds the shifted headings.
             || $this->opts->headingShift !== 0
             // C2-X-032: the parse resolved the fallback of a node whose slots the render resolves.
@@ -439,6 +442,15 @@ final class ReadonlyTransforms
         }
 
         return $doc;
+    }
+
+    /**
+     * Under `sourceLines` a captioned block of a parse starts on its own line (C2-H-062); a view that copied the parse's
+     * nodes finds them by their offsets.
+     */
+    private function ownLinesOf(?OwnLines $ownLines, Document $view, Document $parsed): ?OwnLines
+    {
+        return $ownLines === null || $view === $parsed || !$this->opts->sourceLines ? $ownLines : $ownLines->along($view);
     }
 
     private function holdsUses(Document $doc): bool

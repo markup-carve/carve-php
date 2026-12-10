@@ -51,7 +51,7 @@ final class ChangedViewFamiliesTest extends TestCase
             'captioned block under sourceLines and a shift, parsed' => [$captioned, ['sourceLines' => true, 'headingShift' => 1], 'parsed'],
             'captioned block under sourceLines and a shift, source' => [$captioned, ['sourceLines' => true, 'headingShift' => 1], 'source'],
             'captioned block under sourceLines in a claimed extension, parsed' => [
-                ":::: tabs\n::: tab \"A\"\n{.c}\n```\nx\n```\n^ Cap.\n:::\n::::\n",
+                ":::: tabs\n::: tab \"A\"\n{.c}\nText.\n^ Cap.\n:::\n::::\n",
                 [...$tabs, 'sourceLines' => true],
                 'parsed',
             ],
@@ -64,7 +64,9 @@ final class ChangedViewFamiliesTest extends TestCase
     }
 
     /**
+     * @param string $source
      * @param array<string, mixed> $map
+     * @param string $form
      */
     #[DataProvider('views')]
     public function testAChangedViewRendersOnReadonlyNodesAsTheEngineRendersIt(string $source, array $map, string $form): void
