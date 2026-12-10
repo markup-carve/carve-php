@@ -1659,7 +1659,7 @@ final class DataModel
             $block->type,
             ['div', 'directive', 'admonition', 'figure_group', 'line_block'],
             true,
-        ) && isset($layout[$block->path])));
+        ) && is_string($block->path) && isset($layout[$block->path])));
         self::orderBlocks($colonBlocks, 'opener_start', false);
         foreach ($colonBlocks as $block) {
             if (

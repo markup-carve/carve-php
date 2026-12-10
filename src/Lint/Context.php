@@ -302,15 +302,11 @@ final class Context
     }
 
     /**
-     * C2-L-022: the `rawRef` of the reference at a path; a fallback copy of a claimed node, which the source layout
+     * C2-L-022: the `rawRef` of the layout entry at a span. A fallback copy of a claimed node, which the source layout
      * does not record, reads the entry of the copy at the same span.
      */
-    public function rawRef(string $path, int $start, int $end): ?string
+    public function rawRefAt(int $start, int $end): ?string
     {
-        $raw = $this->layoutEntries[$path]['rawRef'] ?? null;
-        if (is_string($raw)) {
-            return $raw;
-        }
         if ($this->rawRefsBySpan === null) {
             $this->rawRefsBySpan = [];
             foreach ($this->layoutEntries as $entry) {
