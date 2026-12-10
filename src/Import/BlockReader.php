@@ -529,9 +529,9 @@ final class BlockReader
         $parts = $this->titled($node);
         $rest = $parts['rest'];
         unset($parts['rest']);
-        $mapped = $this->withoutGeneratedName(Attrs::of($node, $this->context, [], true));
+        $mapped = $this->withoutGeneratedName($node, Attrs::of($node, $this->context, [], true));
         $kind = J::classes(J::attrs($mapped))[0] ?? '';
-        if ((Tables::DIV_NAME_KINDS[$kind] ?? null) === 'directive') {
+        if (in_array($kind, $node->classes(), true) && (Tables::DIV_NAME_KINDS[$kind] ?? null) === 'directive') {
             return ['type' => 'directive', 'kind' => $kind] + $parts + ['children' => $this->flow($rest, $node)]
                 + Attrs::withoutClasses($mapped, [$kind]);
         }
@@ -543,14 +543,16 @@ final class BlockReader
      * C2-M-101: the `aria-label` of a tabs or code group that equals its `labels` string is the renderer's, not an
      * attribute (carve-js#5827).
      *
+     * @param \MarkupCarve\Carve\Import\HtmlNode $node
      * @param array<string, mixed> $mapped
      *
      * @return array<string, mixed>
      */
-    private function withoutGeneratedName(array $mapped): array
+    private function withoutGeneratedName(HtmlNode $node, array $mapped): array
     {
         $attrs = J::attrs($mapped);
-        $key = self::GROUP_LABEL_KEYS[J::classes($attrs)[0] ?? ''] ?? null;
+        $first = J::classes($attrs)[0] ?? '';
+        $key = in_array($first, $node->classes(), true) ? (self::GROUP_LABEL_KEYS[$first] ?? null) : null;
         if ($key === null) {
             return $mapped;
         }

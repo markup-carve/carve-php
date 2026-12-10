@@ -44,6 +44,7 @@ use MarkupCarve\Carve\Ast\Node\Underline;
 use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Export\MarkdownSyntax;
+use MarkupCarve\Carve\Export\SeparatedStarText;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 
 /**
@@ -54,6 +55,8 @@ use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
  */
 final class TypedMarkdownInlines
 {
+    use SeparatedStarText;
+
     /**
      * Above 0 while the children of an inline node are written.
      */
@@ -77,6 +80,8 @@ final class TypedMarkdownInlines
     public int $singleLine = 0;
 
     private bool $htmlBoundary = false;
+
+    private bool $starSeparated = false;
 
     private bool $combinedStrong = false;
 
@@ -159,7 +164,8 @@ final class TypedMarkdownInlines
             if ($break && $this->nodes->skippedBreak($list, $at, $inside)) {
                 continue;
             }
-            $written = $this->verse && $node instanceof Text ? $this->verseText($node, !$inside && $out === '') : $this->inline($node);
+            $written = $this->verse && $node instanceof Text
+                ? $this->verseText($node, !$inside && $out === '') : $this->inlineAt($list, $at);
             if ($node instanceof HardBreak) {
                 $lastBreak = $written === "\\\n" ? strlen($out) : $lastBreak;
             } elseif ($out !== '' && ($out[-1] === '*' || $out[-1] === '~') && $this->nodes->delimiter($node) !== null) {
@@ -176,6 +182,43 @@ final class TypedMarkdownInlines
         }
 
         return [$out, $lastBreak];
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $list
+     * @param int $at
+     */
+    private function inlineAt(array $list, int $at): string
+    {
+        $node = $list[$at];
+        if ($this->open === [] || (!$node instanceof Emphasis && !$node instanceof Strong)) {
+            return $this->inline($node);
+        }
+        $previous = $this->starSeparated;
+        $this->starSeparated = $this->separatedByText($list, $at, $node->children);
+        try {
+            return $this->inline($node);
+        } finally {
+            $this->starSeparated = $previous;
+        }
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $list
+     * @param int $at
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $children
+     */
+    private function separatedByText(array $list, int $at, array $children): bool
+    {
+        $before = $list[$at - 1] ?? null;
+        $after = $list[$at + 1] ?? null;
+        $first = $children[0] ?? null;
+        $last = $children[count($children) - 1] ?? null;
+        if (!$before instanceof Text || !$after instanceof Text || !$first instanceof Text || !$last instanceof Text) {
+            return false;
+        }
+
+        return $this->separatedStarText($before->value, $after->value, $first->value, $last->value);
     }
 
     /**
@@ -608,8 +651,8 @@ final class TypedMarkdownInlines
             return in_array($delimiter, $this->open, true);
         }
 
-        return (in_array('*', $this->open, true) && !($delimiter === '**' && $this->combinedStrong))
-            || (in_array('**', $this->open, true) && !($delimiter === '*' && $this->htmlBoundary));
+        return (in_array('*', $this->open, true) && !($delimiter === '**' && ($this->combinedStrong || $this->starSeparated)))
+            || (in_array('**', $this->open, true) && !($delimiter === '*' && ($this->htmlBoundary || $this->starSeparated)));
     }
 
     /**
