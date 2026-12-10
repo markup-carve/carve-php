@@ -283,7 +283,7 @@ final class HtmlImporter
      * loss, kept or only counted past `maxLosses`, refuses and returns no tree or source (carve#7720).
      *
      * @param \MarkupCarve\Carve\Import\ImportResult $result
-     * @param array{strictLosses?: bool} $options
+     * @param array<string, mixed> $options
      *
      * @throws \MarkupCarve\Carve\CarveRenderError
      *

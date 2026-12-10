@@ -56,4 +56,28 @@ final class AlignmentClasses6666Test extends TestCase
         $this->expectException(CarveOptionError::class);
         new PhpImport(from: ImportFormat::Gfm, alignmentClasses: ['center' => 'text-center']);
     }
+
+    public function testAHostClassNameMayUseCarveQuotedClassSyntax(): void
+    {
+        $source = Carve::importDocument(
+            '<p style="text-align:center">x</p>',
+            new Options(),
+            new PhpImport(alignmentClasses: ['center' => 'sm:text-center']),
+        )->source;
+
+        self::assertSame("{class=\"sm:text-center\"}\nx\n", $source);
+    }
+
+    public function testTheLastAlignmentDeclarationControlsTheClass(): void
+    {
+        $host = new PhpImport(alignmentClasses: ['left' => 'text-left']);
+        $source = Carve::importDocument(
+            '<p style="text-align:left; text-align:justify">x</p>',
+            new Options(),
+            $host,
+        )->source;
+
+        self::assertStringNotContainsString('text-left', $source);
+        self::assertStringContainsString('text-align:left; text-align:justify', $source);
+    }
 }

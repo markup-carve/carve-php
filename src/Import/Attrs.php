@@ -123,9 +123,7 @@ final class Attrs
                     continue;
                 }
                 $value = strtolower(trim($parts[1]));
-                if (isset($context->alignmentClasses[$value])) {
-                    $alignmentClass = $context->alignmentClasses[$value];
-                }
+                $alignmentClass = $context->alignmentClasses[$value] ?? null;
             }
         }
         if ($alignmentClass !== null) {
@@ -238,7 +236,7 @@ final class Attrs
     /**
      * @param array<array{0: string, 1: string}> $entries
      *
-     * @return array<string, mixed>|null
+     * @return array{id?: string, classes?: list<string>, keyValues?: list<array{string, string}>}|null
      */
     public static function attrsOf(array $entries): ?array
     {

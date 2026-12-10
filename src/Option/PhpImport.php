@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Option;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\OptionsConverter;
+use MarkupCarve\Carve\Import\HtmlAlignmentClasses;
 use MarkupCarve\Carve\Import\PublishedHeadingIds;
 use MarkupCarve\Carve\OptionErrorReason;
 use MarkupCarve\Carve\Options;
@@ -46,14 +47,8 @@ final readonly class PhpImport
             if ($from !== ImportFormat::Html) {
                 throw new CarveOptionError('alignmentClasses', 'HTML only', OptionErrorReason::UnreadOption);
             }
-            foreach ($alignmentClasses as $alignment => $class) {
-                if (
-                    !is_string($alignment) || !in_array(strtolower($alignment), ['left', 'center', 'right'], true)
-                    || !is_string($class) || preg_match('/^[A-Za-z_][A-Za-z0-9_-]*$/D', $class) !== 1
-                ) {
-                    throw new CarveOptionError('alignmentClasses', 'expected left, center or right mapped to one class name');
-                }
-            }
+            $input = ['alignmentClasses' => $alignmentClasses];
+            (new HtmlAlignmentClasses())->take($input);
         }
         if ($preserveHeadingIds !== null) {
             PublishedHeadingIds::read($preserveHeadingIds);

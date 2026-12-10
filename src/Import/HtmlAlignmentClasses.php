@@ -31,7 +31,7 @@ final class HtmlAlignmentClasses
         foreach ($classes as $alignment => $class) {
             if (
                 !is_string($alignment) || !in_array(strtolower($alignment), ['left', 'center', 'right'], true)
-                || !is_string($class) || preg_match('/^[A-Za-z_][A-Za-z0-9_-]*$/D', $class) !== 1
+                || !is_string($class) || preg_match('/^[^\s]+$/uD', $class) !== 1
             ) {
                 throw new CarveOptionError('alignmentClasses', 'expected left, center or right mapped to one class name');
             }
