@@ -129,7 +129,7 @@ trait TypedChildren
 
     /**
      * C2-X-032: the attributes and child nodes of a view node; an extension node no renderer claims is walked through
-     * its fallback.
+     * its fallback, its label or its content and slots.
      *
      * @param object $node
      * @param bool $claimed An extension is registered, so an extension node may be claimed.
@@ -140,18 +140,15 @@ trait TypedChildren
      */
     private function viewChildrenOf(object $node, bool $claimed): array
     {
-        if (($node instanceof BlockExtension || $node instanceof InlineExtension) && $this->extensionView !== null) {
+        $extension = $node instanceof BlockExtension || $node instanceof InlineExtension || $node instanceof LeafExtension;
+        if ($extension && $this->extensionView !== null) {
             return $this->extensionChildren($node);
         }
-        if ($node instanceof BlockExtension || $node instanceof InlineExtension) {
-            if ($claimed || $node->fallback === null) {
-                throw new UnsupportedNode();
-            }
-
-            return [$node->attrs, $node->fallback];
+        if ($extension && $claimed) {
+            throw new UnsupportedNode();
         }
 
-        return $this->childrenOf($node);
+        return $extension ? $this->unclaimedChildren($node, new UnsupportedNode()) : $this->childrenOf($node);
     }
 
     /**
