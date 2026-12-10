@@ -28,7 +28,7 @@ return function (): array {
     $functions['f2eb6d6a221659e5'] = function (stdClass $record) : mixed {
         $a = $this->field('node.href', $record);
         $b = 1;
-        return is_string($a) ? self::slice($a, self::integer($b), self::integer((self::truthy(self::compareValue('ge', $this->generatedRuleCache['inline broken-fragment-link']['f5b44d775c65994f']($record), 0)) ? $this->generatedRuleCache['inline broken-fragment-link']['f5b44d775c65994f']($record) : self::lengthValue($this->field('node.href', $record))))) : "";
+        return is_string($a) ? self::slice($a, self::integer($b), self::integer((self::truthy(self::compareValue('ge', $this->generatedRuleCache['inline broken-fragment-link']['f5b44d775c65994f']($record), 0)) ? $this->generatedRuleCache['inline broken-fragment-link']['f5b44d775c65994f']($record) : $this->fieldLength('node.href', $record)))) : "";
     };
     $functions['e28136d7574f4716'] = function (stdClass $record) : mixed {
         return $this->variable('fragment', $record);

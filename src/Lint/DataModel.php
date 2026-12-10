@@ -901,7 +901,7 @@ final class DataModel
      */
     public static function field(AstNode $node, string $name): mixed
     {
-        return property_exists($node, $name) ? $node->{$name} : null;
+        return $node->{$name} ?? null;
     }
 
     /**

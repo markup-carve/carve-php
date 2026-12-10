@@ -18,7 +18,7 @@ return function (): array {
 )), true)) === false) {
             return false;
         }
-        if (self::truthy((self::truthy((self::truthy((($this->variable('head_start', $record)) !== ($record->start ?? null))) && self::truthy(((self::lengthValue($this->field('node.children', $record))) !== (self::lengthValue($this->variable('head_cells', $record))))))) || self::truthy((self::truthy((!self::truthy($this->field('node.pos', $record) !== null))) && self::truthy(self::compareValue('ge', $this->variable('first_formed', $record), 0)))))) === false) {
+        if (self::truthy((self::truthy((self::truthy((($this->variable('head_start', $record)) !== ($record->start ?? null))) && self::truthy((($this->fieldLength('node.children', $record)) !== (self::lengthValue($this->variable('head_cells', $record))))))) || self::truthy((self::truthy((!self::truthy($this->field('node.pos', $record) !== null))) && self::truthy(self::compareValue('ge', $this->variable('first_formed', $record), 0)))))) === false) {
             return false;
         }
         return true;
