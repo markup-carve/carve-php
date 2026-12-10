@@ -43,7 +43,7 @@ final class BlankLines
     /**
      * Reports the soft breaks of every holder under `nodes`.
      *
-     * @param array<mixed> $nodes The values of a list field; only its nodes are read.
+     * @param array<DecodedValue> $nodes The values of a list field; only its nodes are read.
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\State $w
      *
@@ -57,7 +57,7 @@ final class BlankLines
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<DecodedValue> $nodes
      */
     private function list(array $nodes): void
     {

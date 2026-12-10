@@ -13,6 +13,8 @@ use MarkupCarve\Carve\Json\TreeDepth;
  * is a container (a list, `slots`), walked as `TreeDepth` walks it. Paths are kept as a step stack and spelled only
  * for a loss.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
  * @internal
  */
 final class FieldLossScan
@@ -46,7 +48,7 @@ final class FieldLossScan
     }
 
     /**
-     * @param array<mixed> $children The document's children.
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children The document's children.
      */
     public function scan(array $children): void
     {
@@ -55,7 +57,7 @@ final class FieldLossScan
     }
 
     /**
-     * @param array<mixed> $nodes Nodes, or lists and maps of them.
+     * @param array<DecodedValue> $nodes Nodes, or lists and maps of them.
      */
     private function list(array $nodes): void
     {

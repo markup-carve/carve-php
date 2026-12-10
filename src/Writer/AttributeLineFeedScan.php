@@ -16,6 +16,8 @@ use MarkupCarve\Carve\Diagnostics\Severity;
  * C2-W-050, C2-W-011: one walk of a tree for attribute values with a line feed, nodes with a `fallback` and decorative
  * images. Paths are kept as a step stack and spelled only for a finding.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
  * @internal
  */
 final class AttributeLineFeedScan
@@ -92,7 +94,7 @@ final class AttributeLineFeedScan
     }
 
     /**
-     * @param array<mixed> $value A list or map of nodes.
+     * @param array<DecodedValue> $value A list or map of nodes.
      */
     private function list(array $value): void
     {
