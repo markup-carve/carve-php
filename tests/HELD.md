@@ -1,4 +1,3 @@
-import-html-39: libxml reads `<wbr>` as a container, so the legacy parser builds another tree (carve-php#7168).
 import-roundtrip/generated: the HTML import round trip still renders other HTML (carve-php#7168).
 import-roundtrip/html-37: the HTML import round trip still renders other HTML (carve-php#7168).
 import-roundtrip/html-71: the HTML import round trip still renders other HTML (carve-php#7168).
@@ -8,7 +7,6 @@ import-roundtrip/html-74: the HTML import round trip still renders other HTML (c
 import-roundtrip/html-78: the HTML import round trip still renders other HTML (carve-php#7168).
 import-roundtrip/html-80: the HTML import round trip still renders other HTML (carve-php#7168).
 import-roundtrip/html-83: the HTML import round trip still renders other HTML (carve-php#7168).
-import-roundtrip/syntax-blocks-272: the HTML import round trip still renders other HTML (carve-php#7168).
 import-roundtrip/syntax-blocks-273: the HTML import round trip still renders other HTML (carve-php#7168).
 import-roundtrip/syntax-blocks-277: the HTML import round trip still renders other HTML (carve-php#7168).
 import-roundtrip/syntax-inline-126: the HTML import round trip still renders other HTML (carve-php#7168).
