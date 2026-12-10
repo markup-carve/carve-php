@@ -14,9 +14,9 @@ A host can build a readonly document from blocks without supplying an AST versio
 defaults to the engine's current version and still validates a version supplied explicitly:
 
 ```php
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Text;
 
 $document = new Document([new Paragraph([new Text('Hello')])]);
 ```

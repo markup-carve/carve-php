@@ -6,9 +6,9 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\AstVersion;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Text;
 use PHPUnit\Framework\TestCase;
 
 final class DocumentVersionDefaultTest extends TestCase
