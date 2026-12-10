@@ -138,7 +138,7 @@ final readonly class DiffMarkup
      */
     public function liveOrdinal(string $item, int $ordinal): string
     {
-        return preg_replace('/^<li\b(?![^>]*\bvalue=)/', '<li value="' . $ordinal . '"', $item, 1) ?? $item;
+        return preg_replace('/^<li\b(?![^>]*\svalue=)/', '<li value="' . $ordinal . '"', $item, 1) ?? $item;
     }
 
     /**

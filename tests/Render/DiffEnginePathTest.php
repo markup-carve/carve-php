@@ -39,4 +39,22 @@ final class DiffEnginePathTest extends TestCase
             Engine::renderDiff(TypedSources::internal(Carve::parse($before)), TypedSources::internal(Carve::parse($after)), []),
         );
     }
+
+    /**
+     * carve#7995: a `data-value` attribute of a live item is not its ordinal, so the item still states one.
+     */
+    public function testADataValueAttributeIsNotTheLiveOrdinal(): void
+    {
+        $tree = json_decode(Carve::encodeTree(Carve::parse("1. B\n")), true, 512, JSON_THROW_ON_ERROR);
+        $tree['children'][0]['children'][0]['attrs'] = ['keyValues' => [['data-value', 'x']]];
+        $after = Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR));
+        $before = Carve::parse("1. A\n2. B\n");
+        $item = '<li value="1" data-value="x"><ins class="carve-diff">B</ins></li>';
+
+        self::assertStringContainsString($item, Carve::renderDiff($before, $after));
+        self::assertStringContainsString(
+            $item,
+            Engine::renderDiff(TypedSources::internal($before), TypedSources::internal($after), []),
+        );
+    }
 }
