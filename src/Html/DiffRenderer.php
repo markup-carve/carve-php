@@ -937,7 +937,13 @@ final class DiffRenderer
                 fn (string $row): string => $this->markup->indent($row, 2),
                 $rows,
             )) . "\n  </" . $tag . '>';
-            $html = $b !== null ? (preg_replace('~<' . $tag . '\\b[^>]*>.*?</' . $tag . '>~s', $replacement, $html, 1) ?? $html)
+            // A callback: the rows are text, and `$1` in a cell is not a backreference.
+            $html = $b !== null ? (preg_replace_callback(
+                '~<' . $tag . '\\b[^>]*>.*?</' . $tag . '>~s',
+                static fn (): string => $replacement,
+                $html,
+                1,
+            ) ?? $html)
                 : $this->insertTableGroup($html, $type, $replacement);
         }
 

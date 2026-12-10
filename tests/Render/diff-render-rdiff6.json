@@ -187,6 +187,17 @@
       "expected": {
         "html": "<ol start=\"3\">\n  <li><del class=\"carve-diff\">[x][a]</del><ins class=\"carve-diff\"><a href=\"/z\">x</a></ins></li>\n  <li>\n    <img src=\"u\" alt=\"a\">\n  </li>\n</ol>"
       }
+    },
+    {
+      "id": "RD6-18",
+      "summary": "a changed cell whose text holds a dollar and digit keeps it",
+      "ticket": "DR-016",
+      "before": "|= Price |\n| $5 |\n",
+      "after": "|= Price |\n| $6 and $1 |\n",
+      "options": {},
+      "expected": {
+        "html": "<table>\n  <thead>\n    <tr><th scope=\"col\">Price</th></tr>\n  </thead>\n  <tbody>\n    <tr><td>$<del class=\"carve-diff\">5</del><ins class=\"carve-diff\">6 and $1</ins></td></tr>\n  </tbody>\n</table>"
+      }
     }
   ]
 }
