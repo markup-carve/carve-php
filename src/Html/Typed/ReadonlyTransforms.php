@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\NodeWalker;
@@ -237,6 +240,10 @@ final class ReadonlyTransforms
      */
     private function applied(Document $view, array $all): ?array
     {
+        // C2-N-053: a scoped transform looks a key up in the file of its use (EXT-153), which a scope of its own changes.
+        if ($this->scoped($all) && $this->holdsOwnScope($view)) {
+            return null;
+        }
         $this->replayed = $all;
         try {
             return $this->apply($view, $all);
@@ -266,7 +273,7 @@ final class ReadonlyTransforms
         ?OwnLines $ownLines,
         array $expansion = [],
     ): ?RenderResult {
-        if ($this->opts->includeResolver !== null || $this->holdsRefusedKinds($final->children)) {
+        if ($this->holdsRefusedKinds($final->children)) {
             return null;
         }
         try {
@@ -275,7 +282,7 @@ final class ReadonlyTransforms
             return null;
         }
         $shifted = $this->opts->headingShift === 0 ? null : $view;
-        $out = (new TypedHtmlRenderer($this->opts, true, $shifted))->renderLogged($final, false, true, $ownLines, false, $resolution);
+        $out = (new TypedHtmlRenderer($this->opts, true, $shifted))->renderLogged($final, true, true, $ownLines, false, $resolution);
         if ($out === null) {
             return null;
         }
@@ -595,7 +602,52 @@ final class ReadonlyTransforms
     {
         return $node instanceof SnippetUse
             || ($node instanceof SnippetDefinition && ($this->authored === null || !isset($this->authored[$node])))
-            || ($node instanceof IncludeNode && $node->children !== null);
+            || ($node instanceof IncludeNode && $node->children !== null && $this->definesOwn($node->children));
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $all
+     */
+    private function scoped(array $all): bool
+    {
+        foreach ($all as $transform) {
+            if ($transform->transform instanceof ScopedViewTransform) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function holdsOwnScope(Document $view): bool
+    {
+        if (TypedSources::origin($view)?->includes === false) {
+            return false;
+        }
+        foreach ((new NodeWalker($view))->walk() as $node) {
+            if ($node instanceof IncludeNode && $node->children !== null && $this->definesOwn($node->children)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * C2-N-053: an expanded include whose blocks define a key resolves its uses in a scope of its own, which only the
+     * engine path keeps.
+     *
+     * @param array<object> $children
+     */
+    private function definesOwn(array $children): bool
+    {
+        foreach ($children as $child) {
+            if ($child instanceof LinkReferenceDefinition || $child instanceof Footnote || $child instanceof AbbreviationDef) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
