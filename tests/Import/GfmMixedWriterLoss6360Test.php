@@ -34,7 +34,7 @@ MARKDOWN;
         $result = Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
 
         self::assertStringContainsString("| A | See \\[Page]\\[]. |\n", $result->source);
-        self::assertStringContainsString("| B | a -\\--\\--\\--\\--\\-- b |\n", $result->source);
+        self::assertStringContainsString("| B | a -\\--\\-\\--\\--\\--\\- b |\n", $result->source);
         self::assertSame(
             [
                 ['structure-unspellable', '/children/2/children/1/children/0/children/3/children/0/children/1'],
