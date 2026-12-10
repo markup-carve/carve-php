@@ -1,0 +1,734 @@
+{
+    " . q\n   | x |\n\n%% x\n ---toml\n": {
+        "astVersion": "3.0",
+        "children": [
+            {
+                "children": [
+                    {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "q"
+                                    }
+                                ],
+                                "type": "paragraph"
+                            },
+                            {
+                                "children": [
+                                    {
+                                        "children": [
+                                            {
+                                                "children": [
+                                                    {
+                                                        "children": [
+                                                            {
+                                                                "children": [
+                                                                    {
+                                                                        "type": "text",
+                                                                        "value": "x"
+                                                                    }
+                                                                ],
+                                                                "type": "cell_paragraph"
+                                                            }
+                                                        ],
+                                                        "header": false,
+                                                        "type": "table_cell"
+                                                    }
+                                                ],
+                                                "type": "table_row"
+                                            }
+                                        ],
+                                        "type": "table_body"
+                                    }
+                                ],
+                                "columns": [
+                                    {
+                                        "type": "table_column"
+                                    }
+                                ],
+                                "type": "table"
+                            },
+                            {
+                                "form": "line",
+                                "type": "comment",
+                                "value": "x"
+                            }
+                        ],
+                        "type": "list_item"
+                    }
+                ],
+                "marker": {
+                    "delimiter": ".",
+                    "kind": "ordered",
+                    "style": "1"
+                },
+                "spacing": "tight",
+                "type": "list"
+            },
+            {
+                "children": [
+                    {
+                        "glyph": "—",
+                        "kind": "em_dash",
+                        "source": "---",
+                        "type": "smart_punctuation"
+                    },
+                    {
+                        "type": "text",
+                        "value": "toml"
+                    }
+                ],
+                "type": "paragraph"
+            }
+        ],
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "type": "document"
+    },
+    " :: t\n : q\n   | x |\n\n %% x\n ---toml\n": {
+        "astVersion": "3.0",
+        "children": [
+            {
+                "children": [
+                    {
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "t"
+                            }
+                        ],
+                        "type": "definition_term"
+                    },
+                    {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "q"
+                                    }
+                                ],
+                                "type": "paragraph"
+                            },
+                            {
+                                "children": [
+                                    {
+                                        "children": [
+                                            {
+                                                "children": [
+                                                    {
+                                                        "children": [
+                                                            {
+                                                                "children": [
+                                                                    {
+                                                                        "type": "text",
+                                                                        "value": "x"
+                                                                    }
+                                                                ],
+                                                                "type": "cell_paragraph"
+                                                            }
+                                                        ],
+                                                        "header": false,
+                                                        "type": "table_cell"
+                                                    }
+                                                ],
+                                                "type": "table_row"
+                                            }
+                                        ],
+                                        "type": "table_body"
+                                    }
+                                ],
+                                "columns": [
+                                    {
+                                        "type": "table_column"
+                                    }
+                                ],
+                                "type": "table"
+                            },
+                            {
+                                "form": "line",
+                                "type": "comment",
+                                "value": "x"
+                            }
+                        ],
+                        "type": "definition_description"
+                    }
+                ],
+                "type": "definition_list"
+            },
+            {
+                "children": [
+                    {
+                        "glyph": "—",
+                        "kind": "em_dash",
+                        "source": "---",
+                        "type": "smart_punctuation"
+                    },
+                    {
+                        "type": "text",
+                        "value": "toml"
+                    }
+                ],
+                "type": "paragraph"
+            }
+        ],
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "type": "document"
+    },
+    " - a\n   - q\n     | x |\n\n %% x\n ---toml\n": {
+        "astVersion": "3.0",
+        "children": [
+            {
+                "children": [
+                    {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "a"
+                                    }
+                                ],
+                                "type": "paragraph"
+                            },
+                            {
+                                "children": [
+                                    {
+                                        "children": [
+                                            {
+                                                "children": [
+                                                    {
+                                                        "type": "text",
+                                                        "value": "q"
+                                                    }
+                                                ],
+                                                "type": "paragraph"
+                                            },
+                                            {
+                                                "children": [
+                                                    {
+                                                        "children": [
+                                                            {
+                                                                "children": [
+                                                                    {
+                                                                        "children": [
+                                                                            {
+                                                                                "children": [
+                                                                                    {
+                                                                                        "type": "text",
+                                                                                        "value": "x"
+                                                                                    }
+                                                                                ],
+                                                                                "type": "cell_paragraph"
+                                                                            }
+                                                                        ],
+                                                                        "header": false,
+                                                                        "type": "table_cell"
+                                                                    }
+                                                                ],
+                                                                "type": "table_row"
+                                                            }
+                                                        ],
+                                                        "type": "table_body"
+                                                    }
+                                                ],
+                                                "columns": [
+                                                    {
+                                                        "type": "table_column"
+                                                    }
+                                                ],
+                                                "type": "table"
+                                            },
+                                            {
+                                                "form": "line",
+                                                "type": "comment",
+                                                "value": "x"
+                                            }
+                                        ],
+                                        "type": "list_item"
+                                    }
+                                ],
+                                "marker": {
+                                    "char": "-",
+                                    "kind": "bullet"
+                                },
+                                "spacing": "tight",
+                                "type": "list"
+                            }
+                        ],
+                        "type": "list_item"
+                    }
+                ],
+                "marker": {
+                    "char": "-",
+                    "kind": "bullet"
+                },
+                "spacing": "tight",
+                "type": "list"
+            },
+            {
+                "children": [
+                    {
+                        "glyph": "—",
+                        "kind": "em_dash",
+                        "source": "---",
+                        "type": "smart_punctuation"
+                    },
+                    {
+                        "type": "text",
+                        "value": "toml"
+                    }
+                ],
+                "type": "paragraph"
+            }
+        ],
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "type": "document"
+    },
+    " - q\n   | x |\n   %% x\n\n   %% y\n ---toml\n": {
+        "astVersion": "3.0",
+        "children": [
+            {
+                "children": [
+                    {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "q"
+                                    }
+                                ],
+                                "type": "paragraph"
+                            },
+                            {
+                                "children": [
+                                    {
+                                        "children": [
+                                            {
+                                                "children": [
+                                                    {
+                                                        "children": [
+                                                            {
+                                                                "children": [
+                                                                    {
+                                                                        "type": "text",
+                                                                        "value": "x"
+                                                                    }
+                                                                ],
+                                                                "type": "cell_paragraph"
+                                                            }
+                                                        ],
+                                                        "header": false,
+                                                        "type": "table_cell"
+                                                    }
+                                                ],
+                                                "type": "table_row"
+                                            }
+                                        ],
+                                        "type": "table_body"
+                                    },
+                                    {
+                                        "form": "line",
+                                        "type": "comment",
+                                        "value": "x"
+                                    }
+                                ],
+                                "columns": [
+                                    {
+                                        "type": "table_column"
+                                    }
+                                ],
+                                "type": "table"
+                            },
+                            {
+                                "form": "line",
+                                "type": "comment",
+                                "value": "y"
+                            }
+                        ],
+                        "type": "list_item"
+                    }
+                ],
+                "marker": {
+                    "char": "-",
+                    "kind": "bullet"
+                },
+                "spacing": "tight",
+                "type": "list"
+            },
+            {
+                "children": [
+                    {
+                        "glyph": "—",
+                        "kind": "em_dash",
+                        "source": "---",
+                        "type": "smart_punctuation"
+                    },
+                    {
+                        "type": "text",
+                        "value": "toml"
+                    }
+                ],
+                "type": "paragraph"
+            }
+        ],
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "type": "document"
+    },
+    "- | x |\n  %% x\n---toml\n": {
+        "astVersion": "3.0",
+        "children": [
+            {
+                "children": [
+                    {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "children": [
+                                            {
+                                                "children": [
+                                                    {
+                                                        "children": [
+                                                            {
+                                                                "children": [
+                                                                    {
+                                                                        "type": "text",
+                                                                        "value": "x"
+                                                                    }
+                                                                ],
+                                                                "type": "cell_paragraph"
+                                                            }
+                                                        ],
+                                                        "header": false,
+                                                        "type": "table_cell"
+                                                    }
+                                                ],
+                                                "type": "table_row"
+                                            }
+                                        ],
+                                        "type": "table_body"
+                                    },
+                                    {
+                                        "form": "line",
+                                        "type": "comment",
+                                        "value": "x"
+                                    }
+                                ],
+                                "columns": [
+                                    {
+                                        "type": "table_column"
+                                    }
+                                ],
+                                "type": "table"
+                            }
+                        ],
+                        "type": "list_item"
+                    }
+                ],
+                "marker": {
+                    "char": "-",
+                    "kind": "bullet"
+                },
+                "spacing": "tight",
+                "type": "list"
+            },
+            {
+                "children": [
+                    {
+                        "glyph": "—",
+                        "kind": "em_dash",
+                        "source": "---",
+                        "type": "smart_punctuation"
+                    },
+                    {
+                        "type": "text",
+                        "value": "toml"
+                    }
+                ],
+                "type": "paragraph"
+            }
+        ],
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "type": "document"
+    },
+    "- q\n\n  ```\n  c\n  ```\n  %% x\n---toml\n": {
+        "astVersion": "3.0",
+        "children": [
+            {
+                "children": [
+                    {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "q"
+                                    }
+                                ],
+                                "type": "paragraph"
+                            },
+                            {
+                                "type": "code_block",
+                                "value": "c\n"
+                            },
+                            {
+                                "form": "line",
+                                "type": "comment",
+                                "value": "x"
+                            }
+                        ],
+                        "type": "list_item"
+                    }
+                ],
+                "marker": {
+                    "char": "-",
+                    "kind": "bullet"
+                },
+                "spacing": "tight",
+                "type": "list"
+            },
+            {
+                "children": [
+                    {
+                        "glyph": "—",
+                        "kind": "em_dash",
+                        "source": "---",
+                        "type": "smart_punctuation"
+                    },
+                    {
+                        "type": "text",
+                        "value": "toml"
+                    }
+                ],
+                "type": "paragraph"
+            }
+        ],
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "type": "document"
+    },
+    "- q\n  | x |\n  ^ cap\n---toml\n": {
+        "astVersion": "3.0",
+        "children": [
+            {
+                "children": [
+                    {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "q"
+                                    }
+                                ],
+                                "type": "paragraph"
+                            },
+                            {
+                                "caption": {
+                                    "children": [
+                                        {
+                                            "children": [
+                                                {
+                                                    "type": "text",
+                                                    "value": "cap"
+                                                }
+                                            ],
+                                            "type": "paragraph"
+                                        }
+                                    ],
+                                    "type": "caption"
+                                },
+                                "children": [
+                                    {
+                                        "children": [
+                                            {
+                                                "children": [
+                                                    {
+                                                        "children": [
+                                                            {
+                                                                "children": [
+                                                                    {
+                                                                        "type": "text",
+                                                                        "value": "x"
+                                                                    }
+                                                                ],
+                                                                "type": "cell_paragraph"
+                                                            }
+                                                        ],
+                                                        "header": false,
+                                                        "type": "table_cell"
+                                                    }
+                                                ],
+                                                "type": "table_row"
+                                            }
+                                        ],
+                                        "type": "table_body"
+                                    }
+                                ],
+                                "columns": [
+                                    {
+                                        "type": "table_column"
+                                    }
+                                ],
+                                "type": "table"
+                            }
+                        ],
+                        "type": "list_item"
+                    }
+                ],
+                "marker": {
+                    "char": "-",
+                    "kind": "bullet"
+                },
+                "spacing": "tight",
+                "type": "list"
+            },
+            {
+                "children": [
+                    {
+                        "glyph": "—",
+                        "kind": "em_dash",
+                        "source": "---",
+                        "type": "smart_punctuation"
+                    },
+                    {
+                        "type": "text",
+                        "value": "toml"
+                    }
+                ],
+                "type": "paragraph"
+            }
+        ],
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "type": "document"
+    },
+    "- q\n  | x |\n  ^ cap\n  %% x\n---yaml\n": {
+        "astVersion": "3.0",
+        "children": [
+            {
+                "children": [
+                    {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "q"
+                                    }
+                                ],
+                                "type": "paragraph"
+                            },
+                            {
+                                "caption": {
+                                    "children": [
+                                        {
+                                            "children": [
+                                                {
+                                                    "type": "text",
+                                                    "value": "cap"
+                                                },
+                                                {
+                                                    "type": "soft_break"
+                                                },
+                                                {
+                                                    "form": "line",
+                                                    "type": "comment",
+                                                    "value": "x"
+                                                }
+                                            ],
+                                            "type": "paragraph"
+                                        }
+                                    ],
+                                    "type": "caption"
+                                },
+                                "children": [
+                                    {
+                                        "children": [
+                                            {
+                                                "children": [
+                                                    {
+                                                        "children": [
+                                                            {
+                                                                "children": [
+                                                                    {
+                                                                        "type": "text",
+                                                                        "value": "x"
+                                                                    }
+                                                                ],
+                                                                "type": "cell_paragraph"
+                                                            }
+                                                        ],
+                                                        "header": false,
+                                                        "type": "table_cell"
+                                                    }
+                                                ],
+                                                "type": "table_row"
+                                            }
+                                        ],
+                                        "type": "table_body"
+                                    }
+                                ],
+                                "columns": [
+                                    {
+                                        "type": "table_column"
+                                    }
+                                ],
+                                "type": "table"
+                            }
+                        ],
+                        "type": "list_item"
+                    }
+                ],
+                "marker": {
+                    "char": "-",
+                    "kind": "bullet"
+                },
+                "spacing": "tight",
+                "type": "list"
+            },
+            {
+                "children": [
+                    {
+                        "glyph": "—",
+                        "kind": "em_dash",
+                        "source": "---",
+                        "type": "smart_punctuation"
+                    },
+                    {
+                        "type": "text",
+                        "value": "yaml"
+                    }
+                ],
+                "type": "paragraph"
+            }
+        ],
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "type": "document"
+    }
+}

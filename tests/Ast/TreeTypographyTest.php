@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Ast;
 
-use MarkupCarve\Carve\Ast\TreeTypography;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveEngine;
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeEquality;
-use MarkupCarve\Carve\Json\TreeReader;
-use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\OptionErrorReason;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -47,15 +46,15 @@ final class TreeTypographyTest extends TestCase
 
     public function testGermanLocaleLeavesCallerTreeUntouched(): void
     {
-        $input = Engine::decodeTree((string)json_encode(self::tree('"Hallo" -- sagte er...')));
-        $before = Engine::encodeTree($input);
+        $input = Carve::decodeTree((string)json_encode(self::tree('"Hallo" -- sagte er...')));
+        $before = Carve::encodeTree($input);
         $output = self::typography($input, ['locale' => 'de']);
         self::assertSame('„Hallo“ – sagte er…', self::text($output));
-        self::assertSame($before, Engine::encodeTree($input));
+        self::assertSame($before, Carve::encodeTree($input));
         self::assertNotSame($input, $output);
         self::assertSame(self::json($output), self::json(self::typography($output, ['locale' => 'de'])));
-        self::assertSame("„Hallo“ – sagte er…\n", Engine::write($output));
-        self::assertSame('<p>„Hallo“ – sagte er…</p>', Engine::render($output, ['smartTypography' => false]));
+        self::assertSame("„Hallo“ – sagte er…\n", Carve::write($output));
+        self::assertSame('<p>„Hallo“ – sagte er…</p>', Carve::render($output, Opts::of(['smartTypography' => false])));
     }
 
     public function testTypedFacadeLeavesCallerTreeUntouched(): void
@@ -72,11 +71,11 @@ final class TreeTypographyTest extends TestCase
 
     public function testParsedTreeKeepsItsSource(): void
     {
-        $parsed = Engine::parse("\\\"Hallo\\\" \\-\\- sagte er\\.\\.\\.\n");
-        $before = Engine::encodeTree($parsed);
+        $parsed = Carve::parse("\\\"Hallo\\\" \\-\\- sagte er\\.\\.\\.\n");
+        $before = Carve::encodeTree($parsed);
         $output = self::typography($parsed, ['locale' => 'de']);
         self::assertSame('„Hallo“ – sagte er…', self::text($output));
-        self::assertSame($before, Engine::encodeTree($parsed));
+        self::assertSame($before, Carve::encodeTree($parsed));
     }
 
     /**
@@ -121,7 +120,7 @@ final class TreeTypographyTest extends TestCase
         $copy = $input;
         $output = self::typography($input);
         self::assertSame($copy, $input);
-        $values = array_map(static fn (Node $node): string => $node->f['value'], $output->children[0]->children ?? []);
+        $values = array_map(static fn (Text $node): string => $node->value, $output->children[0]->children ?? []);
         self::assertSame($expected, is_string($expected) ? implode('', $values) : $values);
         self::assertSame(self::json($output), self::json(self::typography($output)));
     }
@@ -136,7 +135,7 @@ final class TreeTypographyTest extends TestCase
                     ['type' => 'text', 'value' => substr($value, 0, $split)],
                     ['type' => 'text', 'value' => substr($value, $split)],
                 ]));
-                $joined = implode('', array_map(static fn (Node $node): string => $node->f['value'], $output->children[0]->children ?? []));
+                $joined = implode('', array_map(static fn (Text $node): string => $node->value, $output->children[0]->children ?? []));
                 self::assertSame($expected, $joined, $value . ' split at ' . $split);
             }
         }
@@ -167,19 +166,19 @@ final class TreeTypographyTest extends TestCase
         $nbsp = self::typography(self::paragraph([
             ['type' => 'text', 'value' => 'Hello'], ['type' => 'non_breaking_space'], ['type' => 'text', 'value' => '"world"'],
         ]));
-        self::assertSame('“world”', $nbsp->children[0]->children[2]->f['value'] ?? null);
+        self::assertSame('“world”', $nbsp->children[0]->children[2]->value ?? null);
 
         $code = self::typography(self::paragraph([
             ['type' => 'code', 'value' => 'x'], ['type' => 'text', 'value' => '"done'], ['type' => 'text', 'value' => "'9"],
         ]));
-        self::assertSame(['”done', '’9'], [$code->children[0]->children[1]->f['value'], $code->children[0]->children[2]->f['value']]);
+        self::assertSame(['”done', '’9'], [$code->children[0]->children[1]->value, $code->children[0]->children[2]->value]);
 
         $smart = self::typography(self::paragraph([
             ['type' => 'smart_punctuation', 'kind' => 'left_double_quote', 'source' => '"', 'glyph' => '“'],
             ['type' => 'text', 'value' => '"abc'],
         ]), ['locale' => 'de']);
-        self::assertSame('“', $smart->children[0]->children[0]->f['glyph']);
-        self::assertSame('„abc', $smart->children[0]->children[1]->f['value']);
+        self::assertSame('“', $smart->children[0]->children[0]->glyph);
+        self::assertSame('„abc', $smart->children[0]->children[1]->value);
     }
 
     public function testOnlyBracedCommentsAreTransparent(): void
@@ -190,14 +189,14 @@ final class TreeTypographyTest extends TestCase
             ...$comments,
             ['type' => 'text', 'value' => '"b'],
         ]));
-        self::assertSame('”b', $output->children[0]->children[1001]->f['value']);
+        self::assertSame('”b', $output->children[0]->children[1001]->value);
         foreach (['braced' => '“word', 'line' => '”word', 'block' => '”word'] as $form => $expected) {
             $output = self::typography(self::paragraph([
                 ['type' => 'text', 'value' => ' '],
                 ['type' => 'comment', 'form' => $form, 'value' => 'c'],
                 ['type' => 'text', 'value' => '"word'],
             ]));
-            self::assertSame($expected, $output->children[0]->children[2]->f['value'], $form);
+            self::assertSame($expected, $output->children[0]->children[2]->value, $form);
         }
     }
 
@@ -284,20 +283,20 @@ final class TreeTypographyTest extends TestCase
             $output = self::typography($input, ['locale' => $locale]);
             self::assertSame($copy, $input);
             self::assertSame(self::json($output), self::json(self::typography($output, ['locale' => $locale])));
-            $reparsed = json_decode(Engine::encodeTree(Engine::parse(Engine::write($output))), true);
-            self::assertTrue(TreeEquality::equal($reparsed, json_decode(Engine::encodeTree($output), true)), $value);
+            $reparsed = json_decode(Carve::encodeTree(Carve::parse(Carve::write($output))), true);
+            self::assertTrue(TreeEquality::equal($reparsed, json_decode(Carve::encodeTree($output), true)), $value);
         }
     }
 
     /**
      * The staged transform on an engine tree: the tree as `smartTypographyTree()` reads it, transformed in a copy.
      *
-     * @param \MarkupCarve\Carve\Node|array<string, mixed> $document
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|array<string, mixed> $document
      * @param array<string, mixed> $options `locale` and `extensions`.
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
      */
-    private static function typography(Node|array $document, array $options = []): Node
+    private static function typography(Document|array $document, array $options = []): Document
     {
         foreach (array_diff(array_keys($options), ['locale', 'extensions']) as $name) {
             throw new CarveOptionError($name, 'unknown option', OptionErrorReason::UnknownOption);
@@ -307,13 +306,12 @@ final class TreeTypographyTest extends TestCase
             throw new CarveOptionError('locale', 'expected a string');
         }
         unset($options['locale']);
-        $json = $document instanceof Node
-            ? Engine::encodeTree($document)
-            : (string)json_encode($document, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        $copy = TreeReader::read($json, Engine::readerOptions($options));
-        (new TreeTypography($locale))->apply($copy);
+        $typed = Opts::of($options);
+        $tree = $document instanceof Document
+            ? $document
+            : Carve::decodeTree((string)json_encode($document, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $typed);
 
-        return $copy;
+        return Carve::smartTypographyTree($tree, $locale, $typed);
     }
 
     /**
@@ -334,17 +332,17 @@ final class TreeTypographyTest extends TestCase
         return ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
     }
 
-    private static function text(Node $document): string
+    private static function text(Document $document): string
     {
-        return $document->children[0]->children[0]->f['value'] ?? '';
+        return $document->children[0]->children[0]->value ?? '';
     }
 
     /**
      * The canonical JSON of a tree without positions.
      */
-    private static function json(Node $tree): string
+    private static function json(Document $tree): string
     {
-        return self::canonical(json_decode(Engine::encodeTree($tree), true));
+        return self::canonical(json_decode(Carve::encodeTree($tree), true));
     }
 
     /**

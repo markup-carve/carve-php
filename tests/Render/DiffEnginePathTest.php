@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TypedSources;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -36,7 +34,7 @@ final class DiffEnginePathTest extends TestCase
     {
         self::assertSame(
             $html,
-            Engine::renderDiff(TypedSources::internal(Carve::parse($before)), TypedSources::internal(Carve::parse($after)), []),
+            Carve::renderDiff(Carve::parse($before), Carve::parse($after)),
         );
     }
 
@@ -54,7 +52,7 @@ final class DiffEnginePathTest extends TestCase
         self::assertStringContainsString($item, Carve::renderDiff($before, $after));
         self::assertStringContainsString(
             $item,
-            Engine::renderDiff(TypedSources::internal($before), TypedSources::internal($after), []),
+            Carve::renderDiff($before, $after),
         );
     }
 }

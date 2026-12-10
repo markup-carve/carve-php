@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
-use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -39,13 +38,13 @@ final class TypedSnippetPlacesTest extends TestCase
     #[DataProvider('documents')]
     public function testTheReadonlyRendererWritesTheEnginesBytes(string $source): void
     {
-        foreach ([new Options(), new Options(sections: false), new Options(idPrefix: 'p-', sourceLines: true)] as $options) {
+        foreach ([new Options(), new Options(sections: false), new Options(idPrefix: 'p-', sourceLines: true)] as $i => $options) {
             $doc = Carve::parse($source);
 
             $html = (new TypedHtmlRenderer((new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])))->render($doc);
 
             self::assertNotNull($html);
-            self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
+            self::assertSame(EngineOracleFixture::load('TypedSnippetPlacesTest/html')[$i . ':' . $source], $html);
         }
     }
 
@@ -66,6 +65,9 @@ final class TypedSnippetPlacesTest extends TestCase
 
         $internal = (new OptionsConverter(new Options()))->toInternalFor(['parse', 'resolve', 'render']);
         self::assertNull((new TypedHtmlRenderer($internal))->render($doc));
-        self::assertSame(Engine::render(TypedSources::input($doc)), Carve::render($doc));
+        self::assertSame(
+            EngineOracleFixture::load('TypedSnippetPlacesTest/html')['cross-reference'],
+            Carve::render($doc),
+        );
     }
 }

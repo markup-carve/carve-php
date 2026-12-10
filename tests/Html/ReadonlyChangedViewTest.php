@@ -9,15 +9,14 @@ use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveInputError;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\Navigation;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Html\Typed\ReadonlyTransforms;
-use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\RenderResult;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -88,8 +87,8 @@ final class ReadonlyChangedViewTest extends TestCase
         };
         $readonly = (new ReadonlyTransforms())->of($input, [self::append()], $options, null);
         self::assertNotNull($readonly);
-        $engine = Engine::renderWithDocumentTransforms(TypedSources::input($input), [self::append()], $options ?? []);
-        self::assertSame(self::encoded($engine), self::encoded($readonly));
+        $engine = EngineOracleFixture::load('ReadonlyChangedViewTest/results')[$this->dataName()];
+        self::assertSame($engine, self::encoded($readonly));
         self::assertStringContainsString('<p>After.</p>', $readonly->html);
     }
 
@@ -107,7 +106,7 @@ final class ReadonlyChangedViewTest extends TestCase
         };
         $readonly = (new ReadonlyTransforms())->of($doc, [new DocumentTransform('read', $read)], null, null);
         self::assertNotNull($readonly);
-        Engine::renderWithDocumentTransforms(TypedSources::input($doc), [new DocumentTransform('read', $read)]);
+        $seen[] = EngineOracleFixture::load('ReadonlyChangedViewTest/views')['snippet'];
         self::assertCount(2, $seen);
         self::assertSame($seen[1], $seen[0]);
         self::assertStringNotContainsString('"origin"', $seen[0]);

@@ -8,11 +8,11 @@ use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use MarkupCarve\Carve\Writer\ReadbackParse;
 use PHPUnit\Framework\TestCase;
 
@@ -31,8 +31,7 @@ final class ReadbackClaimPositionsTest extends TestCase
         $source = "Intro.\n\n::: item\nx *y*\n:::\n\n> ::: item\n> z\n> :::\n";
         $extensions = [$this->definition()];
 
-        Engine::parse($source, ['extensions' => $extensions], false);
-        $engineSeen = $this->taken();
+        $engineSeen = EngineOracleFixture::load('ReadbackClaimPositionsTest/seen')[$source];
         (new ReadbackParse($extensions))->tree($source);
 
         self::assertSame($engineSeen, $this->taken());

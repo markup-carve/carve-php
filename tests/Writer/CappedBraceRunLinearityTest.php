@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\TestCase;
 
@@ -20,7 +20,7 @@ final class CappedBraceRunLinearityTest extends TestCase
         $this->assertSame(56, substr_count($source, '[r]{}\\{=x}'));
         $this->assertSame(200, substr_count($source, '[r]{}{=x}'));
         $this->assertStringEndsWith("[r]{}\\{=x} [r]{}{=x}\n", $source);
-        $this->assertSame(256, preg_match_all('/"type":\s*"span"/', Engine::toJson($source)));
+        $this->assertSame(256, preg_match_all('/"type":\s*"span"/', Carve::encodeTree(Carve::parse($source))));
     }
 
     public function testBelowTheCapNoBraceIsEscaped(): void

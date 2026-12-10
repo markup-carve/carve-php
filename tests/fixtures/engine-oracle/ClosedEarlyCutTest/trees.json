@@ -1,0 +1,45 @@
+{
+    "{^^\\{^{\\{^\\{\\^^}{^{^\\{^\\^}^}^}^^}^}": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 36,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "superscript",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "^{^{{^{^"
+                            }
+                        ]
+                    },
+                    {
+                        "type": "superscript",
+                        "children": [
+                            {
+                                "type": "superscript",
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "{^^}"
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "type": "text",
+                        "value": "^^}^}"
+                    }
+                ]
+            }
+        ]
+    }
+}

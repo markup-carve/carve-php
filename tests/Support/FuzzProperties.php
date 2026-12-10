@@ -6,10 +6,9 @@ namespace MarkupCarve\Carve\Test\Support;
 
 use Closure;
 use ErrorException;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveException;
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Node;
 use Throwable;
 
 /**
@@ -89,12 +88,12 @@ final class FuzzProperties
         $formatOptions = array_intersect_key($renderOptions, array_flip(['extensions']));
         $lintOptions = $parseOptions;
         // Results are dropped as soon as they are compared: memory_limit applies to one operation, not to the sum.
-        $parsed = $this->run('parse', static fn (): bool => Carve::parse($source, Opts::of($parseOptions)) instanceof Node);
+        $parsed = $this->run('parse', static fn (): bool => Carve::parse($source, Opts::of($parseOptions)) instanceof Document);
         $html = $this->run('html', static fn (): string => Carve::render($source, ...Opts::render($renderOptions)));
         if ($parsed === null || !is_string($html)) {
             return $this->finds;
         }
-        $json = $this->run('json', static fn (): string => Engine::toJson($source, Opts::of($parseOptions)));
+        $json = $this->run('json', static fn (): string => Carve::encodeTree(Carve::parse($source, Opts::of($parseOptions))));
         if (is_string($json)) {
             // The tree repeats data such as an abbreviation's expansion on every use, so its size sets the budget here.
             $treeSize = max($this->size, intdiv(strlen($json), self::TREE_BYTES_PER_BYTE));

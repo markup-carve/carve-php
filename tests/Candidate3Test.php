@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeReader;
@@ -64,14 +63,14 @@ final class Candidate3Test extends TestCase
         $this->assertSame(1, substr_count($html, '<li id="fn'));
         $this->assertSame(1, substr_count($html, 'id="q"'));
         $this->assertStringContainsString('Listing 1: x<a id="fnref1"', $html);
-        $tree = json_decode(Engine::toJson($source, Opts::of($options)), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source, Opts::of($options))), true, 512, JSON_THROW_ON_ERROR);
         $this->assertArrayNotHasKey('number', $tree['children'][0]['caption']['children'][0]['children'][3]);
         $this->assertSame(1, $tree['children'][0]['children'][0]['caption']['children'][0]['children'][3]['number']);
     }
 
     public function testC2A135RendererResolvesASuppliedTreeAgain(): void
     {
-        $tree = json_decode(Engine::toJson("# Title\n\na[^n] [t][zz]\n\n[^n]: x\n"), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::encodeTree(Carve::parse("# Title\n\na[^n] [t][zz]\n\n[^n]: x\n")), true, 512, JSON_THROW_ON_ERROR);
         $tree['children'][0]['generatedId'] = 'custom';
         $tree['children'][1]['children'][1]['number'] = 5;
         $tree['children'][1]['children'][3]['href'] = '/stale';

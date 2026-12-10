@@ -7,12 +7,10 @@ namespace MarkupCarve\Carve\Test\Html;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveRenderError;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Options;
-use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\ReadonlyDiff;
-use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -30,7 +28,7 @@ final class UnparsedRenderDiffTest extends TestCase
         $html = (new ReadonlyDiff())->of($before, $after, $options);
 
         self::assertNotNull($html);
-        self::assertSame(self::engineDiff($before, $after, $options), $html);
+        self::assertSame(EngineOracleFixture::load('UnparsedRenderDiffTest/diffs')['decoded'], $html);
         self::assertSame($html, Carve::renderDiff($before, $after, $options));
     }
 
@@ -76,14 +74,5 @@ final class UnparsedRenderDiffTest extends TestCase
     private static function decoded(string $source): Document
     {
         return Carve::decodeTree(Carve::encodeTree(Carve::parse($source)));
-    }
-
-    private static function engineDiff(Document $before, Document $after, Options $options): string
-    {
-        return Engine::renderDiff(
-            TypedSources::internal($before),
-            TypedSources::internal($after),
-            (new OptionsConverter($options))->toSelectedArray(),
-        );
     }
 }

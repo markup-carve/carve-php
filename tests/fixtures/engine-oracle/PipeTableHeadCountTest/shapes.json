@@ -1,0 +1,507 @@
+{
+    "{header-rows=2 footer-rows=1 body-rows=0}\n|= a |\n|= b |\n|= c |\n": {
+        "astVersion": "3.0",
+        "children": [
+            {
+                "children": [
+                    {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "children": [
+                                            {
+                                                "children": [
+                                                    {
+                                                        "type": "text",
+                                                        "value": "a"
+                                                    }
+                                                ],
+                                                "type": "cell_paragraph"
+                                            }
+                                        ],
+                                        "header": true,
+                                        "type": "table_cell"
+                                    }
+                                ],
+                                "type": "table_row"
+                            },
+                            {
+                                "children": [
+                                    {
+                                        "children": [
+                                            {
+                                                "children": [
+                                                    {
+                                                        "type": "text",
+                                                        "value": "b"
+                                                    }
+                                                ],
+                                                "type": "cell_paragraph"
+                                            }
+                                        ],
+                                        "header": true,
+                                        "type": "table_cell"
+                                    }
+                                ],
+                                "type": "table_row"
+                            }
+                        ],
+                        "type": "table_head"
+                    },
+                    {
+                        "children": [],
+                        "type": "table_body"
+                    },
+                    {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "children": [
+                                            {
+                                                "children": [
+                                                    {
+                                                        "type": "text",
+                                                        "value": "c"
+                                                    }
+                                                ],
+                                                "type": "cell_paragraph"
+                                            }
+                                        ],
+                                        "header": true,
+                                        "type": "table_cell"
+                                    }
+                                ],
+                                "type": "table_row"
+                            }
+                        ],
+                        "type": "table_foot"
+                    }
+                ],
+                "columns": [
+                    {
+                        "type": "table_column"
+                    }
+                ],
+                "type": "table"
+            }
+        ],
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "type": "document"
+    },
+    "{header-rows=0 body-rows=x}\n|= a |\n|= b |\n| 1 |\n": {
+        "astVersion": "3.0",
+        "children": [
+            {
+                "attrs": {
+                    "keyValues": [
+                        [
+                            "body-rows",
+                            "x"
+                        ]
+                    ]
+                },
+                "children": [
+                    {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "children": [
+                                            {
+                                                "children": [
+                                                    {
+                                                        "type": "text",
+                                                        "value": "a"
+                                                    }
+                                                ],
+                                                "type": "cell_paragraph"
+                                            }
+                                        ],
+                                        "header": true,
+                                        "type": "table_cell"
+                                    }
+                                ],
+                                "type": "table_row"
+                            },
+                            {
+                                "children": [
+                                    {
+                                        "children": [
+                                            {
+                                                "children": [
+                                                    {
+                                                        "type": "text",
+                                                        "value": "b"
+                                                    }
+                                                ],
+                                                "type": "cell_paragraph"
+                                            }
+                                        ],
+                                        "header": true,
+                                        "type": "table_cell"
+                                    }
+                                ],
+                                "type": "table_row"
+                            },
+                            {
+                                "children": [
+                                    {
+                                        "children": [
+                                            {
+                                                "children": [
+                                                    {
+                                                        "type": "text",
+                                                        "value": "1"
+                                                    }
+                                                ],
+                                                "type": "cell_paragraph"
+                                            }
+                                        ],
+                                        "header": false,
+                                        "type": "table_cell"
+                                    }
+                                ],
+                                "type": "table_row"
+                            }
+                        ],
+                        "type": "table_body"
+                    }
+                ],
+                "columns": [
+                    {
+                        "type": "table_column"
+                    }
+                ],
+                "type": "table"
+            }
+        ],
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "type": "document"
+    },
+    "{header-rows=1 body-rows=x}\n| a |\n|= b |\n": {
+        "astVersion": "3.0",
+        "children": [
+            {
+                "attrs": {
+                    "keyValues": [
+                        [
+                            "body-rows",
+                            "x"
+                        ]
+                    ]
+                },
+                "children": [
+                    {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "children": [
+                                            {
+                                                "children": [
+                                                    {
+                                                        "type": "text",
+                                                        "value": "a"
+                                                    }
+                                                ],
+                                                "type": "cell_paragraph"
+                                            }
+                                        ],
+                                        "header": false,
+                                        "type": "table_cell"
+                                    }
+                                ],
+                                "type": "table_row"
+                            }
+                        ],
+                        "type": "table_head"
+                    },
+                    {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "children": [
+                                            {
+                                                "children": [
+                                                    {
+                                                        "type": "text",
+                                                        "value": "b"
+                                                    }
+                                                ],
+                                                "type": "cell_paragraph"
+                                            }
+                                        ],
+                                        "header": true,
+                                        "type": "table_cell"
+                                    }
+                                ],
+                                "type": "table_row"
+                            }
+                        ],
+                        "type": "table_body"
+                    }
+                ],
+                "columns": [
+                    {
+                        "type": "table_column"
+                    }
+                ],
+                "type": "table"
+            }
+        ],
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "type": "document"
+    },
+    "{header-rows=1 footer-rows=1 body-rows body-header-rows=1}\n|= a |\n|= b |\n|= c | d |\n": {
+        "astVersion": "3.0",
+        "children": [
+            {
+                "attrs": {
+                    "keyValues": [
+                        [
+                            "body-rows",
+                            ""
+                        ],
+                        [
+                            "body-header-rows",
+                            "1"
+                        ]
+                    ]
+                },
+                "children": [
+                    {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "children": [
+                                            {
+                                                "children": [
+                                                    {
+                                                        "type": "text",
+                                                        "value": "a"
+                                                    }
+                                                ],
+                                                "type": "cell_paragraph"
+                                            }
+                                        ],
+                                        "header": true,
+                                        "type": "table_cell"
+                                    }
+                                ],
+                                "type": "table_row"
+                            }
+                        ],
+                        "type": "table_head"
+                    },
+                    {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "children": [
+                                            {
+                                                "children": [
+                                                    {
+                                                        "type": "text",
+                                                        "value": "b"
+                                                    }
+                                                ],
+                                                "type": "cell_paragraph"
+                                            }
+                                        ],
+                                        "header": true,
+                                        "type": "table_cell"
+                                    }
+                                ],
+                                "type": "table_row"
+                            }
+                        ],
+                        "type": "table_body"
+                    },
+                    {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "children": [
+                                            {
+                                                "children": [
+                                                    {
+                                                        "type": "text",
+                                                        "value": "c"
+                                                    }
+                                                ],
+                                                "type": "cell_paragraph"
+                                            }
+                                        ],
+                                        "header": true,
+                                        "type": "table_cell"
+                                    },
+                                    {
+                                        "children": [
+                                            {
+                                                "children": [
+                                                    {
+                                                        "type": "text",
+                                                        "value": "d"
+                                                    }
+                                                ],
+                                                "type": "cell_paragraph"
+                                            }
+                                        ],
+                                        "header": false,
+                                        "type": "table_cell"
+                                    }
+                                ],
+                                "type": "table_row"
+                            }
+                        ],
+                        "type": "table_foot"
+                    }
+                ],
+                "columns": [
+                    {
+                        "type": "table_column"
+                    },
+                    {
+                        "type": "table_column"
+                    }
+                ],
+                "type": "table"
+            }
+        ],
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "type": "document"
+    },
+    "{header-rows=1 body-rows=1 body-header-rows=1 footer-rows=1}\n|= h |\n|= a |\n| 1 |\n|= f |\n": {
+        "astVersion": "3.0",
+        "children": [
+            {
+                "children": [
+                    {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "children": [
+                                            {
+                                                "children": [
+                                                    {
+                                                        "type": "text",
+                                                        "value": "h"
+                                                    }
+                                                ],
+                                                "type": "cell_paragraph"
+                                            }
+                                        ],
+                                        "header": true,
+                                        "type": "table_cell"
+                                    }
+                                ],
+                                "type": "table_row"
+                            }
+                        ],
+                        "type": "table_head"
+                    },
+                    {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "children": [
+                                            {
+                                                "children": [
+                                                    {
+                                                        "type": "text",
+                                                        "value": "a"
+                                                    }
+                                                ],
+                                                "type": "cell_paragraph"
+                                            }
+                                        ],
+                                        "header": true,
+                                        "type": "table_cell"
+                                    }
+                                ],
+                                "type": "table_row"
+                            },
+                            {
+                                "children": [
+                                    {
+                                        "children": [
+                                            {
+                                                "children": [
+                                                    {
+                                                        "type": "text",
+                                                        "value": "1"
+                                                    }
+                                                ],
+                                                "type": "cell_paragraph"
+                                            }
+                                        ],
+                                        "header": false,
+                                        "type": "table_cell"
+                                    }
+                                ],
+                                "type": "table_row"
+                            }
+                        ],
+                        "type": "table_body"
+                    },
+                    {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "children": [
+                                            {
+                                                "children": [
+                                                    {
+                                                        "type": "text",
+                                                        "value": "f"
+                                                    }
+                                                ],
+                                                "type": "cell_paragraph"
+                                            }
+                                        ],
+                                        "header": true,
+                                        "type": "table_cell"
+                                    }
+                                ],
+                                "type": "table_row"
+                            }
+                        ],
+                        "type": "table_foot"
+                    }
+                ],
+                "columns": [
+                    {
+                        "type": "table_column"
+                    }
+                ],
+                "type": "table"
+            }
+        ],
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "type": "document"
+    }
+}

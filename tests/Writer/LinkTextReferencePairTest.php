@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
-use MarkupCarve\Carve\Test\Support\WriterTree;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -40,8 +40,8 @@ final class LinkTextReferencePairTest extends TestCase
 
         self::assertSame($expected, $source);
         self::assertTrue(TreeEquality::equal(
-            WriterTree::of(Engine::parse($input)),
-            WriterTree::of(Engine::parse($source)),
+            EngineOracleFixture::load('LinkTextReferencePairTest/trees')[$input],
+            (new ReadonlyInput())->tree(Carve::parse($source, null, false)),
         ));
     }
 }

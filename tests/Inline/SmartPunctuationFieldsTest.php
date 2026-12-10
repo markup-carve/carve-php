@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Inline;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind;
+use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -15,26 +16,26 @@ final class SmartPunctuationFieldsTest extends TestCase
 {
     public function testSharedFieldsStayPerNode(): void
     {
-        $doc = Engine::parse("a -- b -- c\n");
-        $nodes = $doc->children[0]->children ?? [];
+        $doc = Carve::parse("a -- b -- c\n");
+        $nodes = $doc->children[0]->children;
         $first = $nodes[1];
         $second = $nodes[3];
-        self::assertSame(['kind' => 'en_dash', 'glyph' => '–', 'source' => '--'], $first->f);
-        self::assertSame($first->f, $second->f);
+        self::assertSame([SmartPunctuationKind::EnDash, '–', '--'], [$first->kind, $first->glyph, $first->source]);
+        self::assertSame([$first->kind, $first->glyph, $first->source], [$second->kind, $second->glyph, $second->source]);
 
-        $first->f['glyph'] = '-';
-        self::assertSame('–', $second->f['glyph']);
-        self::assertSame('–', Engine::parse("x -- y\n")->children[0]->children[1]->f['glyph'] ?? null);
+        $first = $first->withGlyph('-');
+        self::assertSame('–', $second->glyph);
+        self::assertSame('–', Carve::parse("x -- y\n")->children[0]->children[1]->glyph);
     }
 
     public function testARunOfDashesTakesNoArrayPerNode(): void
     {
         $source = str_repeat('a -- ', 10000);
         $before = memory_get_usage();
-        $doc = Engine::parse($source);
+        $doc = Carve::parse($source);
 
         // 15.7 MB before the fix, 11.5 MB after.
         self::assertLessThan(13 * 1024 * 1024, memory_get_usage() - $before);
-        self::assertCount(20000, $doc->children[0]->children ?? []);
+        self::assertCount(20000, $doc->children[0]->children);
     }
 }

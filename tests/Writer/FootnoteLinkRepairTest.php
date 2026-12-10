@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
-use MarkupCarve\Carve\Test\Support\WriterTree;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use PHPUnit\Framework\TestCase;
 
 final class FootnoteLinkRepairTest extends TestCase
@@ -21,8 +21,8 @@ final class FootnoteLinkRepairTest extends TestCase
 
         $this->assertSame([], $result->diagnostics);
         $this->assertSame($expected, $result->source);
-        $tree = WriterTree::of(Engine::parse($source));
-        $read = WriterTree::of(Engine::parse($result->source));
+        $tree = EngineOracleFixture::load('FootnoteLinkRepairTest/trees')[$source];
+        $read = (new ReadonlyInput())->tree(Carve::parse($result->source, null, false));
         $this->assertTrue(TreeEquality::equal($tree, $read));
     }
 }

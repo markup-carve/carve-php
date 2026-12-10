@@ -1,0 +1,340 @@
+{
+    "x(/u)\\/\\\n": {
+        "astVersion": "3.0",
+        "children": [
+            {
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "x(/u)/"
+                    },
+                    {
+                        "type": "hard_break"
+                    }
+                ],
+                "type": "paragraph"
+            }
+        ],
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "type": "document"
+    },
+    "x(*u)\\*\\\nfoo": {
+        "astVersion": "3.0",
+        "children": [
+            {
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "x(*u)*"
+                    },
+                    {
+                        "type": "hard_break"
+                    },
+                    {
+                        "type": "text",
+                        "value": "foo"
+                    }
+                ],
+                "type": "paragraph"
+            }
+        ],
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "type": "document"
+    },
+    "> - x(/u)\\/\\\n>   y": {
+        "astVersion": "3.0",
+        "children": [
+            {
+                "children": [
+                    {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "children": [
+                                            {
+                                                "type": "text",
+                                                "value": "x(/u)/"
+                                            },
+                                            {
+                                                "type": "hard_break"
+                                            },
+                                            {
+                                                "type": "text",
+                                                "value": "y"
+                                            }
+                                        ],
+                                        "type": "paragraph"
+                                    }
+                                ],
+                                "type": "list_item"
+                            }
+                        ],
+                        "marker": {
+                            "char": "-",
+                            "kind": "bullet"
+                        },
+                        "spacing": "tight",
+                        "type": "list"
+                    }
+                ],
+                "type": "block_quote"
+            }
+        ],
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "type": "document"
+    },
+    "{.hardbreaks}\n:::\nx(*u)\\*\\\nfoo\n:::\n": {
+        "astVersion": "3.0",
+        "children": [
+            {
+                "attrs": {
+                    "classes": [
+                        "hardbreaks"
+                    ]
+                },
+                "children": [
+                    {
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "x(*u)*"
+                            },
+                            {
+                                "type": "hard_break"
+                            },
+                            {
+                                "type": "text",
+                                "value": "foo"
+                            }
+                        ],
+                        "type": "paragraph"
+                    }
+                ],
+                "type": "div"
+            }
+        ],
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "type": "document"
+    },
+    "::: \\\nx(/u)\\/\nfoo\n:::\n": {
+        "astVersion": "3.0",
+        "children": [
+            {
+                "attrs": {
+                    "classes": [
+                        "hardbreaks"
+                    ]
+                },
+                "children": [
+                    {
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "x(/u)/"
+                            },
+                            {
+                                "type": "hard_break"
+                            },
+                            {
+                                "type": "text",
+                                "value": "foo"
+                            }
+                        ],
+                        "type": "paragraph"
+                    }
+                ],
+                "type": "div"
+            }
+        ],
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "type": "document"
+    },
+    "x \\/u\\/\\\nb\n": {
+        "astVersion": "3.0",
+        "children": [
+            {
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "x /u/"
+                    },
+                    {
+                        "type": "hard_break"
+                    },
+                    {
+                        "type": "text",
+                        "value": "b"
+                    }
+                ],
+                "type": "paragraph"
+            }
+        ],
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "type": "document"
+    },
+    "x \\*u\\*\\\nb\n": {
+        "astVersion": "3.0",
+        "children": [
+            {
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "x *u*"
+                    },
+                    {
+                        "type": "hard_break"
+                    },
+                    {
+                        "type": "text",
+                        "value": "b"
+                    }
+                ],
+                "type": "paragraph"
+            }
+        ],
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "type": "document"
+    },
+    "x(/u) \\/\\\nfoo/\n": {
+        "astVersion": "3.0",
+        "children": [
+            {
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "x("
+                    },
+                    {
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "u) /"
+                            },
+                            {
+                                "type": "hard_break"
+                            },
+                            {
+                                "type": "text",
+                                "value": "foo"
+                            }
+                        ],
+                        "type": "emphasis"
+                    }
+                ],
+                "type": "paragraph"
+            }
+        ],
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "type": "document"
+    },
+    "> a *b \\*\\\n> foo*\n": {
+        "astVersion": "3.0",
+        "children": [
+            {
+                "children": [
+                    {
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "a "
+                            },
+                            {
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "b *"
+                                    },
+                                    {
+                                        "type": "hard_break"
+                                    },
+                                    {
+                                        "type": "text",
+                                        "value": "foo"
+                                    }
+                                ],
+                                "type": "strong"
+                            }
+                        ],
+                        "type": "paragraph"
+                    }
+                ],
+                "type": "block_quote"
+            }
+        ],
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "type": "document"
+    },
+    "::: \\\na /b \\/\nfoo/\n:::\n": {
+        "astVersion": "3.0",
+        "children": [
+            {
+                "attrs": {
+                    "classes": [
+                        "hardbreaks"
+                    ]
+                },
+                "children": [
+                    {
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "a "
+                            },
+                            {
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "b /"
+                                    },
+                                    {
+                                        "type": "hard_break"
+                                    },
+                                    {
+                                        "type": "text",
+                                        "value": "foo"
+                                    }
+                                ],
+                                "type": "emphasis"
+                            }
+                        ],
+                        "type": "paragraph"
+                    }
+                ],
+                "type": "div"
+            }
+        ],
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "type": "document"
+    }
+}

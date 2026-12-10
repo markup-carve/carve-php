@@ -6,14 +6,13 @@ namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Spoiler;
 use MarkupCarve\Carve\Generated\Option\Includes;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Include\IncludeFailure;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResponse;
-use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -148,9 +147,11 @@ final class SnippetReferenceLink6963Test extends TestCase
                 ? new IncludeResponse($files[$request->path], $request->path) : new IncludeResponse(failure: IncludeFailure::NotFound),
         ));
         $typed = Carve::parse($source, $options);
-        $engine = Engine::parseWithDiagnostics($source, $options);
 
-        self::assertSame(Carve::encodeTree(TypedSources::typed($engine->tree, $source)), Carve::encodeTree($typed));
+        self::assertSame(
+            EngineOracleFixture::load('SnippetReferenceLink6963Test/parse')[$this->dataName()],
+            Carve::encodeTree($typed),
+        );
         self::assertStringContainsString('"href":"', Carve::encodeTree($typed));
     }
 
@@ -161,7 +162,7 @@ final class SnippetReferenceLink6963Test extends TestCase
     {
         $source = "{\$s}: :spoiler[[x][r]]\n\n[r]: /r\n\n{{ \$s }}\n";
         $options = Opts::of(['extensions' => [Spoiler::bundle()]]);
-        foreach ([Engine::toJson($source, $options), Carve::encodeTree(Carve::parse($source, $options))] as $json) {
+        foreach ([Carve::encodeTree(Carve::parse($source, $options)), Carve::encodeTree(Carve::parse($source, $options))] as $json) {
             $tree = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
             self::assertIsArray($tree);
 

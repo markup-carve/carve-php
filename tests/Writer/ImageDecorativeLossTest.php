@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
 final class ImageDecorativeLossTest extends TestCase
@@ -14,7 +15,7 @@ final class ImageDecorativeLossTest extends TestCase
      */
     public function testSuppliedDecorativeFalseIsReportedAtItsPath(): void
     {
-        $result = Engine::writeWithDiagnostics(self::tree(['alt' => 'a', 'decorative' => false]));
+        $result = Carve::writeWithDiagnostics(self::tree(['alt' => 'a', 'decorative' => false]));
         $this->assertSame("![a](x.png)\n", $result->source);
         $this->assertSame(['field-unspellable'], array_map(static fn ($d): string => $d->code, $result->diagnostics));
         $this->assertSame('/children/0/children/0/decorative', $result->diagnostics[0]->path);
@@ -23,18 +24,18 @@ final class ImageDecorativeLossTest extends TestCase
 
     public function testDecorativeImageWritesEmptyBracketsWithNoReport(): void
     {
-        $result = Engine::writeWithDiagnostics(self::tree(['decorative' => true]));
+        $result = Carve::writeWithDiagnostics(self::tree(['decorative' => true]));
         $this->assertSame(["![](x.png)\n", []], [$result->source, $result->diagnostics]);
-        $this->assertSame("![](x.png)\n", Engine::write(self::tree(['decorative' => true])));
+        $this->assertSame("![](x.png)\n", Carve::write(self::tree(['decorative' => true])));
     }
 
     public function testUnknownAltIsReportedAtTheImageAndWriteReturnsTheSource(): void
     {
-        $result = Engine::writeWithDiagnostics(self::tree([]));
+        $result = Carve::writeWithDiagnostics(self::tree([]));
         $this->assertSame("![](x.png)\n", $result->source);
         $this->assertSame(['image-alt-unknown'], array_map(static fn ($d): string => $d->code, $result->diagnostics));
         $this->assertSame('/children/0/children/0', $result->diagnostics[0]->path);
-        $this->assertSame("![](x.png)\n", Engine::write(self::tree([])));
+        $this->assertSame("![](x.png)\n", Carve::write(self::tree([])));
     }
 
     public function testDecorativeImageInsideEmphasisAndListReadsBack(): void
@@ -66,18 +67,18 @@ final class ImageDecorativeLossTest extends TestCase
                 ],
             ],
         ];
-        $result = Engine::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR)));
         $this->assertSame(["- a /![](x.png)/\n", []], [$result->source, $result->diagnostics]);
     }
 
     /**
      * @param array<string, mixed> $fields
      *
-     * @return array<string, mixed>
+     * @return \MarkupCarve\Carve\Ast\Generated\Document
      */
-    private static function tree(array $fields): array
+    private static function tree(array $fields): Document
     {
-        return [
+        return Carve::decodeTree(json_encode([
             'type' => 'document',
             'astVersion' => '3.0',
             'children' => [
@@ -87,6 +88,6 @@ final class ImageDecorativeLossTest extends TestCase
                     'children' => [['type' => 'image', 'src' => 'x.png'] + $fields],
                 ],
             ],
-        ];
+        ], JSON_THROW_ON_ERROR));
     }
 }

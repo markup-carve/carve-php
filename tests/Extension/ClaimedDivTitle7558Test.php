@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Extension;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\FencedRender;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -74,7 +73,7 @@ final class ClaimedDivTitle7558Test extends TestCase
      */
     public function testWritesTheFallbackWhereTheRecordedTitleIsNotCanonical(): void
     {
-        $tree = json_decode(Engine::toJson("::: details \"T\"\nx\n:::\n", Opts::of(self::OPTIONS)), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse("::: details \"T\"\nx\n:::\n", Opts::of(self::OPTIONS))), true);
         foreach (['a "b"', 'a "b" [c]', 'a" [b] "', "a\nb", '{*b*}', ' x ', 'a" [b', 'a\\\\" [b', 'a\\'] as $title) {
             $tree['children'][0]['source']['title'] = $title;
             foreach ([[], self::OPTIONS] as $options) {
@@ -93,6 +92,6 @@ final class ClaimedDivTitle7558Test extends TestCase
      */
     private static function node(string $source, array $options = self::OPTIONS): array
     {
-        return json_decode(Engine::toJson($source, Opts::of($options)), true)['children'][0];
+        return json_decode(Carve::encodeTree(Carve::parse($source, Opts::of($options))), true)['children'][0];
     }
 }

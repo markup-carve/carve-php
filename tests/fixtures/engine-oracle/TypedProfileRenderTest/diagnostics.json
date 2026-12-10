@@ -1,0 +1,45 @@
+{
+    "snippet-span": {
+        "html": "<p>a X</p>",
+        "diagnostics": [
+            {
+                "code": "profile-construct-degraded",
+                "severity": "warning",
+                "channel": "render-loss",
+                "message": "Degraded a construct the profile \"comment\" does not allow: span.",
+                "path": "/children/1/children/1",
+                "range": {
+                    "startOffset": 14,
+                    "endOffset": 22
+                }
+            }
+        ]
+    },
+    "degraded-node": {
+        "html": "<p>It’s # here.</p>\n<p># Title</p>",
+        "diagnostics": [
+            {
+                "code": "profile-construct-degraded",
+                "severity": "warning",
+                "channel": "render-loss",
+                "message": "Degraded a construct the profile \"comment\" does not allow: smart_punctuation.",
+                "path": "/children/0/children/1",
+                "range": {
+                    "startOffset": 2,
+                    "endOffset": 3
+                }
+            },
+            {
+                "code": "profile-construct-degraded",
+                "severity": "warning",
+                "channel": "render-loss",
+                "message": "Degraded a construct the profile \"comment\" does not allow: heading.",
+                "path": "/children/1",
+                "range": {
+                    "startOffset": 14,
+                    "endOffset": 21
+                }
+            }
+        ]
+    }
+}

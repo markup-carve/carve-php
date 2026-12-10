@@ -14,7 +14,6 @@ use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\DocumentTransform;
@@ -28,8 +27,8 @@ use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyTransforms;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResponse;
-use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\RenderResult;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -48,7 +47,7 @@ final class ReadonlyTransformsTest extends TestCase
 
         self::assertNotNull($result);
         self::assertSame(
-            Engine::renderWithDocumentTransforms("# A\n\nText.\n", [$append])->html,
+            EngineOracleFixture::load('ReadonlyTransformsTest/renders')['append'],
             $result->html,
         );
     }
@@ -92,9 +91,9 @@ final class ReadonlyTransformsTest extends TestCase
         $result = Carve::renderWithDocumentTransforms("Hello [x][].\n", [$failing, $define, $note]);
 
         self::assertSame(3, $calls);
-        $expected = Engine::renderWithDocumentTransforms("Hello [x][].\n", [$failing, $define, $note]);
-        self::assertSame($expected->html, $result->html);
-        self::assertSame($expected->codes(), $result->codes());
+        $expected = EngineOracleFixture::load('ReadonlyTransformsTest/renders')['fallback after a failing transform'];
+        self::assertSame($expected['html'], $result->html);
+        self::assertSame($expected['codes'], $result->codes());
         self::assertStringContainsString('<a href="/x">x</a>', $result->html);
     }
 
@@ -112,7 +111,10 @@ final class ReadonlyTransformsTest extends TestCase
         $result = Carve::renderWithDocumentTransforms("Hello [x][].\n", [], $options);
 
         self::assertSame(1, $calls);
-        self::assertSame(Engine::renderWithDocumentTransforms("Hello [x][].\n", [], $options)->html, $result->html);
+        self::assertSame(
+            EngineOracleFixture::load('ReadonlyTransformsTest/renders')['registered transform'],
+            $result->html,
+        );
     }
 
     /**
@@ -133,13 +135,14 @@ final class ReadonlyTransformsTest extends TestCase
         $result = (new ReadonlyTransforms())->of($source, [$failing, $read], $options, null);
         $readonlySeen = $seen;
         $seen = [];
-        $expected = Engine::renderWithDocumentTransforms($source, [$failing, $read], $options ?? []);
+        $expected = EngineOracleFixture::load('ReadonlyTransformsTest/renders')['render view ' . $this->dataName()];
+        $seen = $expected['seen'];
 
         self::assertNotNull($result);
         self::assertSame($seen, $readonlySeen);
-        self::assertSame($expected->html, $result->html);
-        self::assertSame(self::encoded($expected->diagnostics), self::encoded($result->diagnostics));
-        self::assertSame($expected->suppressedDiagnostics, $result->suppressedDiagnostics);
+        self::assertSame($expected['html'], $result->html);
+        self::assertSame($expected['diagnostics'], self::encoded($result->diagnostics));
+        self::assertSame($expected['suppressedDiagnostics'], $result->suppressedDiagnostics);
     }
 
     /**
@@ -165,11 +168,11 @@ final class ReadonlyTransformsTest extends TestCase
         $result = Carve::renderWithDocumentTransforms("= A\n\nSee :product[x].\n", [$noop], $options);
         $typed = $calls;
         $calls = 0;
-        $expected = Engine::renderWithDocumentTransforms("= A\n\nSee :product[x].\n", [$noop], $options);
+        [$expected, $calls] = EngineOracleFixture::load('ReadonlyTransformsTest/renders')['host claim on the engine path'];
 
         self::assertSame(1, $typed);
         self::assertSame($calls, $typed);
-        self::assertSame($expected->html, $result->html);
+        self::assertSame($expected, $result->html);
     }
 
     /**
@@ -194,11 +197,11 @@ final class ReadonlyTransformsTest extends TestCase
         $result = Carve::renderWithDocumentTransforms("A\n\n{{ x.crv }}\n", [$append], $options);
         $typed = $calls;
         $calls = 0;
-        $expected = Engine::renderWithDocumentTransforms("A\n\n{{ x.crv }}\n", [$append], $options);
+        [$expected, $calls] = EngineOracleFixture::load('ReadonlyTransformsTest/renders')['include resolver on the engine path'];
 
         self::assertSame(1, $typed);
         self::assertSame($calls, $typed);
-        self::assertSame($expected->html, $result->html);
+        self::assertSame($expected, $result->html);
     }
 
     /**
@@ -238,12 +241,13 @@ final class ReadonlyTransformsTest extends TestCase
         $result = (new ReadonlyTransforms())->of($tree(), [$read], $options, null);
         $readonlySeen = $seen;
         $seen = [];
-        $expected = Engine::renderWithDocumentTransforms(TypedSources::input($tree()), [$read], $options ?? []);
+        $expected = EngineOracleFixture::load('ReadonlyTransformsTest/renders')['resolved again ' . $this->dataName()];
+        $seen = $expected['seen'];
 
         self::assertNotNull($result);
         self::assertSame($seen, $readonlySeen);
-        self::assertSame($expected->html, $result->html);
-        self::assertSame(self::encoded($expected->diagnostics), self::encoded($result->diagnostics));
+        self::assertSame($expected['html'], $result->html);
+        self::assertSame($expected['diagnostics'], self::encoded($result->diagnostics));
     }
 
     /**
@@ -263,10 +267,11 @@ final class ReadonlyTransformsTest extends TestCase
         $options = new Options(headingShift: 1);
 
         $result = Carve::renderWithDocumentTransforms($doc, [$bump], $options);
-        $expected = Engine::renderWithDocumentTransforms(TypedSources::input($doc), [$bump], $options);
+        [$expected, $levels] = EngineOracleFixture::load('ReadonlyTransformsTest/renders')['heading shift'];
 
+        self::assertIsString($expected);
         self::assertSame([2, 2], $levels);
-        self::assertSame($expected->html, $result->html);
+        self::assertSame($expected, $result->html);
     }
 
     /**
@@ -278,21 +283,21 @@ final class ReadonlyTransformsTest extends TestCase
         [$options, $host] = Opts::render(['extensions' => ['carve.cite'], 'renderers' => ['carve.cite' => 'standard']]);
 
         $result = (new ReadonlyTransforms())->of($source, [], $options, $host);
-        $expected = Engine::renderWithDocumentTransforms($source, [], $options ?? [], $host);
+        $expected = EngineOracleFixture::load('ReadonlyTransformsTest/renders')['standard citations'];
 
         self::assertNotNull($result);
-        self::assertSame($expected->html, $result->html);
+        self::assertSame($expected, $result->html);
         self::assertStringContainsString('<li id="ref-roe">Roe.</li>', $result->html);
     }
 
     public function testWithoutATransformAParseEntryKeepsItsPath(): void
     {
         $result = (new ReadonlyTransforms())->of("::: |#\n", [], null, null);
-        $expected = Engine::renderWithDocumentTransforms("::: |#\n", []);
+        $expected = EngineOracleFixture::load('ReadonlyTransformsTest/renders')['parse entry without a transform'];
 
         self::assertNotNull($result);
         self::assertSame('/children/0', $result->diagnostics[0]->path);
-        self::assertSame(self::encoded($expected->diagnostics), self::encoded($result->diagnostics));
+        self::assertSame($expected, self::encoded($result->diagnostics));
     }
 
     /**
@@ -370,14 +375,15 @@ final class ReadonlyTransformsTest extends TestCase
         $result = (new ReadonlyTransforms())->of($tree(), [$read], $options, $host);
         $readonlySeen = $seen;
         $seen = [];
-        $expected = Engine::renderWithDocumentTransforms(TypedSources::input($tree()), [$read], $options ?? [], $host);
+        $expected = EngineOracleFixture::load('ReadonlyTransformsTest/renders')['decoded extension tree ' . $this->dataName()];
+        $seen = $expected['seen'];
         $view = Carve::renderView($tree(), $options, $host)->json();
-        $engineView = TreeEncoder::renderViewJson(Engine::renderView(TypedSources::input($tree()), $options ?? [], $host), null);
+        $engineView = EngineOracleFixture::load('ReadonlyTransformsTest/renders')['decoded extension view ' . $this->dataName()];
 
         self::assertNotNull($result);
         self::assertSame($seen, $readonlySeen);
-        self::assertSame($expected->html, $result->html);
-        self::assertSame(self::encoded($expected->diagnostics), self::encoded($result->diagnostics));
+        self::assertSame($expected['html'], $result->html);
+        self::assertSame($expected['diagnostics'], self::encoded($result->diagnostics));
         self::assertSame($engineView, $view);
     }
 
@@ -416,15 +422,15 @@ final class ReadonlyTransformsTest extends TestCase
             ),
         ];
         $inputs = [$source, Carve::parse($source), Carve::decodeTree(Carve::encodeTree(Carve::parse($source)))];
-        foreach ($transforms as $transform) {
-            foreach ($inputs as $input) {
+        foreach ($transforms as $t => $transform) {
+            foreach ($inputs as $i => $input) {
                 $result = (new ReadonlyTransforms())->of($input, [$transform], null, null);
-                $engineInput = is_string($input) ? $input : TypedSources::input($input);
-                $expected = Engine::renderWithDocumentTransforms($engineInput, [$transform]);
+                $key = 'snippet view ' . $this->dataName() . ' ' . $t . ' ' . $i;
+                $expected = EngineOracleFixture::load('ReadonlyTransformsTest/renders')[$key];
 
                 self::assertNotNull($result);
-                self::assertSame($expected->html, $result->html);
-                self::assertSame(self::encoded($expected->diagnostics), self::encoded($result->diagnostics));
+                self::assertSame($expected['html'], $result->html);
+                self::assertSame($expected['diagnostics'], self::encoded($result->diagnostics));
             }
         }
     }
@@ -451,16 +457,32 @@ final class ReadonlyTransformsTest extends TestCase
         $source = "Intro [k].\n\n{{ a.crv }}\n\n[k]: /url\n\n*[HTML]: Hyper\n\n[^n]: Note.\n";
 
         $result = (new ReadonlyTransforms())->of($source, [$append], $options, null);
-        $expected = Engine::renderWithDocumentTransforms($source, [$append], $options);
+        $expected = EngineOracleFixture::load('ReadonlyTransformsTest/renders')['expanded include'];
         $own = (new ReadonlyTransforms())->of("{{ b.crv }}\n", [$append], $options, null);
 
         self::assertNotNull($result);
-        self::assertSame($expected->html, $result->html);
-        self::assertSame(self::encoded($expected->diagnostics), self::encoded($result->diagnostics));
+        self::assertSame($expected['html'], $result->html);
+        self::assertSame($expected['diagnostics'], self::encoded($result->diagnostics));
         self::assertStringContainsString('<a href="/url">k</a>', $result->html);
         self::assertNotNull($own);
-        self::assertSame(Engine::renderWithDocumentTransforms("{{ b.crv }}\n", [$append], $options)->html, $own->html);
+        self::assertSame(
+            EngineOracleFixture::load('ReadonlyTransformsTest/own-include')['b.crv'],
+            $own->html,
+        );
         self::assertStringContainsString('<a href="/own">k</a>', $own->html);
+    }
+
+    /**
+     * @return array{html: string, codes: array<string>, diagnostics: array<string>, suppressedDiagnostics: int}
+     */
+    private static function recorded(RenderResult $result): array
+    {
+        return [
+            'html' => $result->html,
+            'codes' => $result->codes(),
+            'diagnostics' => self::encoded($result->diagnostics),
+            'suppressedDiagnostics' => $result->suppressedDiagnostics,
+        ];
     }
 
     /**

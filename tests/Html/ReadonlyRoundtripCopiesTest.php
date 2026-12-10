@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
-use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -50,8 +49,8 @@ final class ReadonlyRoundtripCopiesTest extends TestCase
         $html = new ReadonlyHtml();
         $readonly = is_string($input) ? $html->ofSource($input, $options, true) : $html->result($input, $options);
         self::assertNotNull($readonly);
-        $engine = Engine::renderWithDiagnostics(is_string($input) ? $input : TypedSources::input($input), $options);
-        self::assertSame($engine->html, $readonly->html);
+        $engine = EngineOracleFixture::load('ReadonlyRoundtripCopiesTest/html')[$this->dataName()];
+        self::assertSame($engine, $readonly->html);
         self::assertStringContainsString('data-carve-snippet="2:', $readonly->html);
     }
 }

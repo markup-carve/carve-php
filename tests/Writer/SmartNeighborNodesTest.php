@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Test\Support\WriterTree;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
+use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -124,7 +124,7 @@ final class SmartNeighborNodesTest extends TestCase
     #[DataProvider('definedCases')]
     public function testANodeDefinedElsewhereReadsBack(string $source, int $block, int $at): void
     {
-        $tree = TreeEncoder::decoded(Engine::parse($source));
+        $tree = (new ReadonlyInput())->tree(Carve::parse($source, null, false));
         $this->assertSame([], Writer::writeWithDiagnostics($tree)->diagnostics);
         // An en dash before an em dash is written the same and reads back as an em dash and an en dash.
         $leaf = &$tree['children'][$block]['children'];
@@ -168,7 +168,7 @@ final class SmartNeighborNodesTest extends TestCase
     #[DataProvider('leafCases')]
     public function testARunInAnyLeafIsJudged(string $source, array $paths): void
     {
-        $tree = TreeEncoder::decoded(Engine::parse($source));
+        $tree = (new ReadonlyInput())->tree(Carve::parse($source, null, false));
         $this->assertSame([], Writer::writeWithDiagnostics($tree)->diagnostics);
         // An en dash before an em dash is written the same and reads back as an em dash and an en dash.
         self::swapDashes($tree);
@@ -185,7 +185,7 @@ final class SmartNeighborNodesTest extends TestCase
     public function testARunBesideAnInlineExtensionIsJudged(): void
     {
         $source = ":wiki[Page] x-----y\n";
-        $tree = TreeEncoder::decoded(Engine::parse($source, ['extensions' => ['carve.wiki']]));
+        $tree = (new ReadonlyInput())->tree(Carve::parse($source, Opts::of(['extensions' => ['carve.wiki']]), false));
         $this->assertSame([], Writer::writeWithDiagnostics($tree)->diagnostics);
         self::swapDashes($tree);
         $result = Writer::writeWithDiagnostics($tree);
@@ -202,11 +202,11 @@ final class SmartNeighborNodesTest extends TestCase
     public function testARunInAWrappedCellIsJudged(): void
     {
         $source = "| x |\n+ -----y |\n";
-        $read = Engine::parseWithLayout($source);
-        $tree = TreeEncoder::decoded($read->tree);
-        $this->assertSame([], Writer::writeWithDiagnostics($tree, WriterTree::layout($read->layout))->diagnostics);
+        $read = Carve::parseWithLayout($source, null, false);
+        $tree = (new ReadonlyInput())->tree($read->tree);
+        $this->assertSame([], Writer::writeWithDiagnostics($tree, $read->layout)->diagnostics);
         self::swapDashes($tree);
-        $result = Writer::writeWithDiagnostics($tree, WriterTree::layout($read->layout));
+        $result = Writer::writeWithDiagnostics($tree, $read->layout);
         $this->assertSame($source, $result->source);
         $this->assertCount(2, $result->diagnostics);
     }
@@ -239,7 +239,10 @@ final class SmartNeighborNodesTest extends TestCase
         $result = Carve::formatWithDiagnostics($source);
         $this->assertSame([], $result->diagnostics);
         $this->assertSame($written, $result->source);
-        $this->assertSame(self::shape($source), self::shape($written));
+        $this->assertSame(
+            EngineOracleFixture::load('SmartNeighborNodesTest/shapes')[$source],
+            self::shape($written),
+        );
     }
 
     /**
@@ -251,7 +254,14 @@ final class SmartNeighborNodesTest extends TestCase
      */
     private static function shape(string $source): string
     {
-        $tree = TreeEncoder::decoded(Engine::parse($source));
+        return self::shapeOf((new ReadonlyInput())->tree(Carve::parse($source, null, false)));
+    }
+
+    /**
+     * @param array<string, mixed> $tree
+     */
+    private static function shapeOf(array $tree): string
+    {
         unset($tree['srcByteLength']);
         self::dropPositions($tree);
 
@@ -266,6 +276,9 @@ final class SmartNeighborNodesTest extends TestCase
     private static function dropPositions(array &$node): void
     {
         unset($node['pos']);
+        if (!array_is_list($node)) {
+            ksort($node);
+        }
         foreach ($node as &$value) {
             if (is_array($value)) {
                 self::dropPositions($value);

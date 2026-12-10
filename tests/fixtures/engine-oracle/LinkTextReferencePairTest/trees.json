@@ -1,0 +1,268 @@
+{
+    "[x]: /u\n\n[a \\[x\\] b](u)\n": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 24,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "link_reference_definition",
+                "href": "/u",
+                "key": "x",
+                "namespace": "link"
+            },
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "link",
+                        "href": "u",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "a [x] b"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "[X]: /u\n\n[a \\[x\\] b](u)\n": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 24,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "link_reference_definition",
+                "href": "/u",
+                "key": "X",
+                "namespace": "link"
+            },
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "link",
+                        "href": "u",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "a [x] b"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "[a \\[x\\](v) b](u)\n": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 18,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "link",
+                        "href": "u",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "a [x](v) b"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "[a \\[x\\]{.c} b](u)\n": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 19,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "link",
+                        "href": "u",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "a [x]{.c} b"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "[^x]: note\n\n[a \\[^x\\] b](u)\n": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 28,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "footnote",
+                "key": "x",
+                "namespace": "footnote",
+                "children": [
+                    {
+                        "type": "paragraph",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "note"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "link",
+                        "href": "u",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "a [^x] b"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "[x]: /u\n\n[a \\[x\\] b]{.c}\n": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 25,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "link_reference_definition",
+                "href": "/u",
+                "key": "x",
+                "namespace": "link"
+            },
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "span",
+                        "attrs": {
+                            "classes": [
+                                "c"
+                            ]
+                        },
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "a [x] b"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "[a \\[x\\] b](u)\n": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 15,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "link",
+                        "href": "u",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "a [x] b"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "a ^[b [^1] c]\n\n[^1]: note\n": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 26,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "a "
+                    },
+                    {
+                        "type": "inline_footnote",
+                        "number": 1,
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "b [^1] c"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "type": "footnote",
+                "key": "1",
+                "namespace": "footnote",
+                "children": [
+                    {
+                        "type": "paragraph",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "note"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+}

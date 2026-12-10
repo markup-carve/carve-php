@@ -1,0 +1,5 @@
+{
+    "source": "<p>A <span class=\"spoiler\">s <a href=\"/url\">k</a></span> word.</p>",
+    "parse": "<p>A <span class=\"spoiler\">s <a href=\"/url\">k</a></span> word.</p>",
+    "decoded": "<p>A <span class=\"spoiler\">s <a href=\"/url\">k</a></span> word.</p>"
+}

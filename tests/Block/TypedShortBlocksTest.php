@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Block;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -80,16 +79,18 @@ final class TypedShortBlocksTest extends TestCase
     #[DataProvider('sources')]
     public function testTypedParseMatchesTheEngineParse(string $source): void
     {
-        $engine = TypedSources::typed(Engine::parseWithDiagnostics($source)->tree, $source);
+        // Below PHP 8.3 mbstring counts the columns of an invalid UTF-8 run differently; the engine was recorded on both.
+        $old = PHP_VERSION_ID < 80300 ? EngineOracleFixture::load('TypedShortBlocksTest/trees-php82') : [];
+        $engine = $old[$this->dataName()] ?? EngineOracleFixture::load('TypedShortBlocksTest/trees')[$this->dataName()];
 
-        self::assertSame(Carve::encodeTree($engine), Carve::encodeTree(Carve::parse($source)));
+        self::assertSame($engine, Carve::encodeTree(Carve::parse($source)));
     }
 
     #[DataProvider('sources')]
     public function testTypedParseWithoutPositionsMatchesTheEngineParse(string $source): void
     {
-        $engine = TypedSources::typed(Engine::parseWithDiagnostics($source)->tree, null);
+        $engine = EngineOracleFixture::load('TypedShortBlocksTest/trees-without-positions')[$this->dataName()];
 
-        self::assertSame(Carve::encodeTree($engine), Carve::encodeTree(Carve::parse($source, positions: false)));
+        self::assertSame($engine, Carve::encodeTree(Carve::parse($source, positions: false)));
     }
 }

@@ -5,14 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
-use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -107,10 +106,13 @@ final class TypedProfileRenderTest extends TestCase
         $html = (new TypedHtmlRenderer((new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])))->render($doc);
 
         self::assertNotNull($html);
-        self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
+        self::assertSame(EngineOracleFixture::load('TypedProfileRenderTest/html')[$profile->value . '|' . $source], $html);
         self::assertSame($html, Carve::render($doc, $options));
         $host = new PhpRender(xhtml: true);
-        self::assertSame(Engine::render(TypedSources::input($doc), $options, $host), Carve::render($doc, $options, $host));
+        self::assertSame(
+            EngineOracleFixture::load('TypedProfileRenderTest/html')['xhtml|' . $profile->value . '|' . $source],
+            Carve::render($doc, $options, $host),
+        );
     }
 
     public function testCommentLinksCarryTheProfileRelWords(): void
@@ -142,8 +144,11 @@ final class TypedProfileRenderTest extends TestCase
         $options = new Options(profile: $profile);
 
         $html = (new TypedHtmlRenderer((new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])))->render($doc);
-        self::assertSame(Engine::render(TypedSources::input($doc), $options), $html);
-        self::assertSame(Engine::render(TypedSources::input($doc), $options), Carve::render($doc, $options));
+        self::assertSame(EngineOracleFixture::load('TypedProfileRenderTest/html')[$profile->value . '|' . $source], $html);
+        self::assertSame(
+            EngineOracleFixture::load('TypedProfileRenderTest/html')[$profile->value . '|' . $source],
+            Carve::render($doc, $options),
+        );
     }
 
     /**
@@ -156,12 +161,12 @@ final class TypedProfileRenderTest extends TestCase
         $options = new Options(profile: RenderProfile::Comment);
 
         self::assertNotNull((new ReadonlyHtml())->ofSource($source, $options, true));
-        $expected = Engine::renderWithDiagnostics($source, $options);
+        $expected = EngineOracleFixture::load('TypedProfileRenderTest/diagnostics')['snippet-span'];
         $result = Carve::renderWithDiagnostics($source, $options);
         self::assertSame('<p>a X</p>', $result->html);
         self::assertSame('/children/1/children/1', $result->diagnostics[0]->path ?? null);
-        self::assertSame($expected->html, $result->html);
-        self::assertEquals($expected->diagnostics, $result->diagnostics);
+        self::assertSame($expected['html'], $result->html);
+        self::assertEquals($expected['diagnostics'], self::plain($result->diagnostics));
     }
 
     /**
@@ -175,10 +180,20 @@ final class TypedProfileRenderTest extends TestCase
         $internal = (new OptionsConverter($strict))->toInternalFor(['parse', 'resolve', 'render']);
         self::assertNull((new TypedHtmlRenderer($internal))->render($doc));
         $options = new Options(profile: RenderProfile::Comment);
-        $expected = Engine::renderWithDiagnostics(TypedSources::input($doc), $options);
+        $expected = EngineOracleFixture::load('TypedProfileRenderTest/diagnostics')['degraded-node'];
         $result = Carve::renderWithDiagnostics($doc, $options);
         self::assertNotSame([], $result->diagnostics);
-        self::assertSame($expected->html, $result->html);
-        self::assertEquals($expected->diagnostics, $result->diagnostics);
+        self::assertSame($expected['html'], $result->html);
+        self::assertEquals($expected['diagnostics'], self::plain($result->diagnostics));
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     *
+     * @return array<mixed>
+     */
+    private static function plain(array $diagnostics): array
+    {
+        return json_decode((string)json_encode($diagnostics, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
     }
 }

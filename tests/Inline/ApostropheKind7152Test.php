@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Inline;
 
+use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\QuoteGlyphs;
 use MarkupCarve\Carve\Extension\SmartQuotes;
-use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -26,16 +26,11 @@ final class ApostropheKind7152Test extends TestCase
     private static function kinds(string $source): array
     {
         $out = [];
-        $walk = static function (Node $node) use (&$walk, &$out): void {
-            $kind = $node->f['kind'] ?? null;
-            if ($node->type === 'smart_punctuation' && ($node->f['source'] ?? null) === "'" && is_string($kind)) {
-                $out[] = $kind;
+        foreach ((new NodeWalker(Carve::parse($source)))->filter(SmartPunctuation::class) as $node) {
+            if ($node instanceof SmartPunctuation && $node->source === "'") {
+                $out[] = $node->kind->value;
             }
-            foreach ($node->children ?? [] as $child) {
-                $walk($child);
-            }
-        };
-        $walk(Engine::parse($source));
+        }
 
         return $out;
     }

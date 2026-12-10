@@ -1,0 +1,58 @@
+{
+    " . q\n\n%% x\n ---toml\n": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 20,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "list",
+                "marker": {
+                    "kind": "ordered",
+                    "style": "1",
+                    "delimiter": "."
+                },
+                "spacing": "tight",
+                "children": [
+                    {
+                        "type": "list_item",
+                        "children": [
+                            {
+                                "type": "paragraph",
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "q"
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "comment",
+                                "form": "line",
+                                "value": "x"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "smart_punctuation",
+                        "kind": "em_dash",
+                        "source": "---",
+                        "glyph": "—"
+                    },
+                    {
+                        "type": "text",
+                        "value": "toml"
+                    }
+                ]
+            }
+        ]
+    }
+}

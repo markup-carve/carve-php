@@ -1,0 +1,850 @@
+{
+    "append": "<section id=\"A\">\n  <h1>A</h1>\n  <p>Text.</p>\n  <p>After.</p>\n</section>",
+    "fallback after a failing transform": {
+        "html": "<p>Hello <a href=\"/x\">x</a>.</p>",
+        "codes": [
+            "extension-transform-failed",
+            "extension-transform-failed"
+        ],
+        "diagnostics": [
+            "{\"code\":\"extension-transform-failed\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Document transform failed: failing.\",\"path\":\"\"}",
+            "{\"code\":\"extension-transform-failed\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Document transform failed: note.\",\"path\":\"\"}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "registered transform": "<p>Hello <a href=\"/x\">x</a>.</p>",
+    "render view a parse entry": {
+        "html": "<div class=\"line-block\">\n\n</div>",
+        "codes": [
+            "fence-title-syntax",
+            "unclosed-container-fence",
+            "extension-transform-failed"
+        ],
+        "diagnostics": [
+            "{\"code\":\"fence-title-syntax\",\"severity\":\"warning\",\"channel\":\"parse\",\"message\":\"These further words are not read as a title, label or attributes. The block opens without them. Use \\\"::: |\\\" for the same block with only valid opener parts; put attributes on their own line above it.\",\"range\":{\"startOffset\":5,\"endOffset\":6}}",
+            "{\"code\":\"unclosed-container-fence\",\"severity\":\"error\",\"channel\":\"parse\",\"message\":\"This 3-colon line block has no closer; it runs to the end of its container. Add a bare fence of 3 colons to close it.\",\"range\":{\"startOffset\":0,\"endOffset\":6}}",
+            "{\"code\":\"extension-transform-failed\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Document transform failed: failing.\",\"path\":\"\"}"
+        ],
+        "suppressedDiagnostics": 0,
+        "seen": [
+            "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[],\"pos\":{\"endColumn\":7,\"endLine\":1,\"endOffset\":6,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"line_block\"}],\"srcByteLength\":7,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}"
+        ]
+    },
+    "render view a heading shift": {
+        "html": "<section id=\"A\">\n  <h2>A</h2>\n  <section id=\"B\">\n    <h3>B</h3>\n  </section>\n</section>",
+        "codes": [
+            "extension-transform-failed"
+        ],
+        "diagnostics": [
+            "{\"code\":\"extension-transform-failed\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Document transform failed: failing.\",\"path\":\"\"}"
+        ],
+        "suppressedDiagnostics": 0,
+        "seen": [
+            "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"pos\":{\"endColumn\":4,\"endLine\":1,\"endOffset\":3,\"startColumn\":3,\"startLine\":1,\"startOffset\":2},\"type\":\"text\",\"value\":\"A\"}],\"generatedId\":\"A\",\"level\":2,\"pos\":{\"endColumn\":4,\"endLine\":1,\"endOffset\":3,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"heading\"},{\"children\":[{\"pos\":{\"endColumn\":5,\"endLine\":3,\"endOffset\":9,\"startColumn\":4,\"startLine\":3,\"startOffset\":8},\"type\":\"text\",\"value\":\"B\"}],\"generatedId\":\"B\",\"level\":3,\"pos\":{\"endColumn\":5,\"endLine\":3,\"endOffset\":9,\"startColumn\":1,\"startLine\":3,\"startOffset\":5},\"type\":\"heading\"}],\"srcByteLength\":10,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}"
+        ]
+    },
+    "render view a profile without headings": {
+        "html": "<p># A</p>\n<blockquote>\n  <blockquote><p>x</p></blockquote>\n</blockquote>",
+        "codes": [
+            "extension-transform-failed",
+            "profile-construct-degraded"
+        ],
+        "diagnostics": [
+            "{\"code\":\"extension-transform-failed\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Document transform failed: failing.\",\"path\":\"\"}",
+            "{\"code\":\"profile-construct-degraded\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Degraded a construct the profile \\\"comment\\\" does not allow: heading.\",\"path\":\"\\/children\\/0\",\"range\":{\"startOffset\":0,\"endOffset\":3}}"
+        ],
+        "suppressedDiagnostics": 0,
+        "seen": [
+            "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"pos\":{\"endColumn\":4,\"endLine\":1,\"endOffset\":3,\"startColumn\":3,\"startLine\":1,\"startOffset\":2},\"type\":\"text\",\"value\":\"A\"}],\"generatedId\":\"A\",\"level\":1,\"pos\":{\"endColumn\":4,\"endLine\":1,\"endOffset\":3,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"heading\"},{\"children\":[{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":6,\"endLine\":3,\"endOffset\":10,\"startColumn\":5,\"startLine\":3,\"startOffset\":9},\"type\":\"text\",\"value\":\"x\"}],\"pos\":{\"endColumn\":6,\"endLine\":3,\"endOffset\":10,\"startColumn\":5,\"startLine\":3,\"startOffset\":9},\"type\":\"paragraph\"}],\"pos\":{\"endColumn\":6,\"endLine\":3,\"endOffset\":10,\"startColumn\":3,\"startLine\":3,\"startOffset\":7},\"type\":\"block_quote\"}],\"pos\":{\"endColumn\":6,\"endLine\":3,\"endOffset\":10,\"startColumn\":1,\"startLine\":3,\"startOffset\":5},\"type\":\"block_quote\"}],\"srcByteLength\":11,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}"
+        ]
+    },
+    "render view a snippet use": {
+        "html": "<p>X and {{ $w }}</p>",
+        "codes": [
+            "extension-transform-failed",
+            "snippet-unresolved"
+        ],
+        "diagnostics": [
+            "{\"code\":\"extension-transform-failed\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Document transform failed: failing.\",\"path\":\"\"}",
+            "{\"code\":\"snippet-unresolved\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"No snippet is named \\\"$w\\\". Wrote the use as text.\",\"path\":\"\\/children\\/1\\/children\\/2\",\"range\":{\"startOffset\":22,\"endOffset\":30}}"
+        ],
+        "suppressedDiagnostics": 0,
+        "seen": [
+            "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":1,\"endOffset\":7,\"startColumn\":7,\"startLine\":1,\"startOffset\":6},\"type\":\"text\",\"value\":\"X\"}],\"name\":\"v\",\"pos\":{\"endColumn\":8,\"endLine\":1,\"endOffset\":7,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"snippet_definition\"},{\"children\":[{\"type\":\"text\",\"value\":\"X\"},{\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":22,\"startColumn\":9,\"startLine\":3,\"startOffset\":17},\"type\":\"text\",\"value\":\" and \"},{\"pos\":{\"endColumn\":22,\"endLine\":3,\"endOffset\":30,\"startColumn\":14,\"startLine\":3,\"startOffset\":22},\"type\":\"text\",\"value\":\"{{ $w }}\"}],\"pos\":{\"endColumn\":22,\"endLine\":3,\"endOffset\":30,\"startColumn\":1,\"startLine\":3,\"startOffset\":9},\"type\":\"paragraph\"}],\"srcByteLength\":31,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}"
+        ]
+    },
+    "render view a snippet use in a heading": {
+        "html": "<section id=\"Upgrade-2-4-0\">\n  <h1>Upgrade 2.4.0</h1>\n  <p>See [[<span class=\"tag\"><strong>#Upgrade-2-4-0</strong></span>]].</p>\n</section>",
+        "codes": [
+            "extension-transform-failed"
+        ],
+        "diagnostics": [
+            "{\"code\":\"extension-transform-failed\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Document transform failed: failing.\",\"path\":\"\"}"
+        ],
+        "suppressedDiagnostics": 0,
+        "seen": [
+            "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"pos\":{\"endColumn\":12,\"endLine\":1,\"endOffset\":11,\"startColumn\":7,\"startLine\":1,\"startOffset\":6},\"type\":\"text\",\"value\":\"2.4.0\"}],\"name\":\"v\",\"pos\":{\"endColumn\":12,\"endLine\":1,\"endOffset\":11,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"snippet_definition\"},{\"children\":[{\"pos\":{\"endColumn\":11,\"endLine\":3,\"endOffset\":23,\"startColumn\":3,\"startLine\":3,\"startOffset\":15},\"type\":\"text\",\"value\":\"Upgrade \"},{\"type\":\"text\",\"value\":\"2.4.0\"}],\"generatedId\":\"Upgrade-2-4-0\",\"level\":1,\"pos\":{\"endColumn\":19,\"endLine\":3,\"endOffset\":31,\"startColumn\":1,\"startLine\":3,\"startOffset\":13},\"type\":\"heading\"},{\"children\":[{\"pos\":{\"endColumn\":7,\"endLine\":5,\"endOffset\":39,\"startColumn\":1,\"startLine\":5,\"startOffset\":33},\"type\":\"text\",\"value\":\"See [[\"},{\"name\":\"Upgrade-2-4-0\",\"pos\":{\"endColumn\":21,\"endLine\":5,\"endOffset\":53,\"startColumn\":7,\"startLine\":5,\"startOffset\":39},\"type\":\"tag\"},{\"pos\":{\"endColumn\":24,\"endLine\":5,\"endOffset\":56,\"startColumn\":21,\"startLine\":5,\"startOffset\":53},\"type\":\"text\",\"value\":\"]].\"}],\"pos\":{\"endColumn\":24,\"endLine\":5,\"endOffset\":56,\"startColumn\":1,\"startLine\":5,\"startOffset\":33},\"type\":\"paragraph\"}],\"srcByteLength\":57,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}"
+        ]
+    },
+    "render view a snippet copy with a note": {
+        "html": "<p><a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a> and <a id=\"fnref1-2\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a>.</p>\n<section role=\"doc-endnotes\" aria-label=\"Footnotes\">\n  <hr>\n  <ol>\n    <li id=\"fn1\">\n      <p>Note<a href=\"#fnref1\" role=\"doc-backlink\" aria-label=\"Back to reference 1\">↩<sup>1</sup></a> <a href=\"#fnref1-2\" role=\"doc-backlink\" aria-label=\"Back to reference 2\">↩<sup>2</sup></a></p>\n    </li>\n  </ol>\n</section>",
+        "codes": [
+            "extension-transform-failed"
+        ],
+        "diagnostics": [
+            "{\"code\":\"extension-transform-failed\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Document transform failed: failing.\",\"path\":\"\"}"
+        ],
+        "suppressedDiagnostics": 0,
+        "seen": [
+            "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":11,\"endLine\":1,\"endOffset\":10,\"startColumn\":7,\"startLine\":1,\"startOffset\":6},\"type\":\"footnote_ref\"}],\"name\":\"s\",\"pos\":{\"endColumn\":11,\"endLine\":1,\"endOffset\":10,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"snippet_definition\"},{\"children\":[{\"key\":\"n\",\"namespace\":\"footnote\",\"number\":1,\"type\":\"footnote_ref\"},{\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":25,\"startColumn\":9,\"startLine\":3,\"startOffset\":20},\"type\":\"text\",\"value\":\" and \"},{\"key\":\"n\",\"namespace\":\"footnote\",\"number\":1,\"type\":\"footnote_ref\"},{\"pos\":{\"endColumn\":23,\"endLine\":3,\"endOffset\":34,\"startColumn\":22,\"startLine\":3,\"startOffset\":33},\"type\":\"text\",\"value\":\".\"}],\"pos\":{\"endColumn\":23,\"endLine\":3,\"endOffset\":34,\"startColumn\":1,\"startLine\":3,\"startOffset\":12},\"type\":\"paragraph\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":11,\"endLine\":5,\"endOffset\":46,\"startColumn\":7,\"startLine\":5,\"startOffset\":42},\"type\":\"text\",\"value\":\"Note\"}],\"pos\":{\"endColumn\":11,\"endLine\":5,\"endOffset\":46,\"startColumn\":7,\"startLine\":5,\"startOffset\":42},\"type\":\"paragraph\"}],\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":11,\"endLine\":5,\"endOffset\":46,\"startColumn\":1,\"startLine\":5,\"startOffset\":36},\"type\":\"footnote\"}],\"srcByteLength\":47,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}"
+        ]
+    },
+    "render view a snippet copy under roundtrip": {
+        "html": "<template data-carve-snippets>{$v}: X</template>\n<p>A <span data-carve-snippet=\"1:inline:$v\">X</span></p>",
+        "codes": [
+            "extension-transform-failed"
+        ],
+        "diagnostics": [
+            "{\"code\":\"extension-transform-failed\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Document transform failed: failing.\",\"path\":\"\"}"
+        ],
+        "suppressedDiagnostics": 0,
+        "seen": [
+            "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":1,\"endOffset\":7,\"startColumn\":7,\"startLine\":1,\"startOffset\":6},\"type\":\"text\",\"value\":\"X\"}],\"name\":\"v\",\"pos\":{\"endColumn\":8,\"endLine\":1,\"endOffset\":7,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"snippet_definition\"},{\"children\":[{\"pos\":{\"endColumn\":3,\"endLine\":3,\"endOffset\":11,\"startColumn\":1,\"startLine\":3,\"startOffset\":9},\"type\":\"text\",\"value\":\"A \"},{\"children\":[{\"type\":\"text\",\"value\":\"X\"}],\"type\":\"span\"}],\"pos\":{\"endColumn\":11,\"endLine\":3,\"endOffset\":19,\"startColumn\":1,\"startLine\":3,\"startOffset\":9},\"type\":\"paragraph\"}],\"srcByteLength\":20,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}"
+        ]
+    },
+    "render view a one-element snippet copy under roundtrip": {
+        "html": "<template data-carve-snippets>{$v}: *X*</template>\n<p>A <strong data-carve-snippet=\"1:inline:$v\">X</strong> <a href=\"/u\"><strong data-carve-snippet=\"2:inline:$v\">X</strong></a></p>",
+        "codes": [
+            "extension-transform-failed"
+        ],
+        "diagnostics": [
+            "{\"code\":\"extension-transform-failed\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Document transform failed: failing.\",\"path\":\"\"}"
+        ],
+        "suppressedDiagnostics": 0,
+        "seen": [
+            "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":9,\"endLine\":1,\"endOffset\":8,\"startColumn\":8,\"startLine\":1,\"startOffset\":7},\"type\":\"text\",\"value\":\"X\"}],\"pos\":{\"endColumn\":10,\"endLine\":1,\"endOffset\":9,\"startColumn\":7,\"startLine\":1,\"startOffset\":6},\"type\":\"strong\"}],\"name\":\"v\",\"pos\":{\"endColumn\":10,\"endLine\":1,\"endOffset\":9,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"snippet_definition\"},{\"children\":[{\"pos\":{\"endColumn\":3,\"endLine\":3,\"endOffset\":13,\"startColumn\":1,\"startLine\":3,\"startOffset\":11},\"type\":\"text\",\"value\":\"A \"},{\"children\":[{\"type\":\"text\",\"value\":\"X\"}],\"type\":\"strong\"},{\"pos\":{\"endColumn\":12,\"endLine\":3,\"endOffset\":22,\"startColumn\":11,\"startLine\":3,\"startOffset\":21},\"type\":\"text\",\"value\":\" \"},{\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"X\"}],\"type\":\"strong\"}],\"href\":\"/u\",\"pos\":{\"endColumn\":26,\"endLine\":3,\"endOffset\":36,\"startColumn\":12,\"startLine\":3,\"startOffset\":22},\"type\":\"link\"}],\"pos\":{\"endColumn\":26,\"endLine\":3,\"endOffset\":36,\"startColumn\":1,\"startLine\":3,\"startOffset\":11},\"type\":\"paragraph\"}],\"srcByteLength\":37,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}"
+        ]
+    },
+    "render view a shifted snippet heading": {
+        "html": "<section id=\"A-B\">\n  <h2>A B</h2>\n</section>",
+        "codes": [
+            "extension-transform-failed"
+        ],
+        "diagnostics": [
+            "{\"code\":\"extension-transform-failed\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Document transform failed: failing.\",\"path\":\"\"}"
+        ],
+        "suppressedDiagnostics": 0,
+        "seen": [
+            "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":1,\"endOffset\":7,\"startColumn\":7,\"startLine\":1,\"startOffset\":6},\"type\":\"text\",\"value\":\"B\"}],\"name\":\"v\",\"pos\":{\"endColumn\":8,\"endLine\":1,\"endOffset\":7,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"snippet_definition\"},{\"children\":[{\"pos\":{\"endColumn\":5,\"endLine\":3,\"endOffset\":13,\"startColumn\":3,\"startLine\":3,\"startOffset\":11},\"type\":\"text\",\"value\":\"A \"},{\"type\":\"text\",\"value\":\"B\"}],\"generatedId\":\"A-B\",\"level\":2,\"pos\":{\"endColumn\":13,\"endLine\":3,\"endOffset\":21,\"startColumn\":1,\"startLine\":3,\"startOffset\":9},\"type\":\"heading\"}],\"srcByteLength\":22,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}"
+        ]
+    },
+    "render view an include": {
+        "html": "<p>Before.</p>\n<section id=\"Included\">\n  <h1>Included</h1>\n  <p>One <a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a>.</p>\n</section>\n<section role=\"doc-endnotes\" aria-label=\"Footnotes\">\n  <hr>\n  <ol>\n    <li id=\"fn1\">\n      <p>Note.<a href=\"#fnref1\" role=\"doc-backlink\" aria-label=\"Back to reference\">↩</a></p>\n    </li>\n  </ol>\n</section>",
+        "codes": [
+            "extension-transform-failed"
+        ],
+        "diagnostics": [
+            "{\"code\":\"extension-transform-failed\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Document transform failed: failing.\",\"path\":\"\"}"
+        ],
+        "suppressedDiagnostics": 0,
+        "seen": [
+            "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":1,\"endOffset\":7,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"text\",\"value\":\"Before.\"}],\"pos\":{\"endColumn\":8,\"endLine\":1,\"endOffset\":7,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"paragraph\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":11,\"endLine\":1,\"endOffset\":10,\"file\":\"p.crv\",\"startColumn\":3,\"startLine\":1,\"startOffset\":2},\"type\":\"text\",\"value\":\"Included\"}],\"generatedId\":\"Included\",\"level\":1,\"pos\":{\"endColumn\":11,\"endLine\":1,\"endOffset\":10,\"file\":\"p.crv\",\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"heading\"},{\"children\":[{\"pos\":{\"endColumn\":5,\"endLine\":3,\"endOffset\":16,\"file\":\"p.crv\",\"startColumn\":1,\"startLine\":3,\"startOffset\":12},\"type\":\"text\",\"value\":\"One \"},{\"key\":\"n\",\"namespace\":\"footnote\",\"number\":1,\"pos\":{\"endColumn\":9,\"endLine\":3,\"endOffset\":20,\"file\":\"p.crv\",\"startColumn\":5,\"startLine\":3,\"startOffset\":16},\"type\":\"footnote_ref\"},{\"pos\":{\"endColumn\":10,\"endLine\":3,\"endOffset\":21,\"file\":\"p.crv\",\"startColumn\":9,\"startLine\":3,\"startOffset\":20},\"type\":\"text\",\"value\":\".\"}],\"pos\":{\"endColumn\":10,\"endLine\":3,\"endOffset\":21,\"file\":\"p.crv\",\"startColumn\":1,\"startLine\":3,\"startOffset\":12},\"type\":\"paragraph\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":12,\"endLine\":5,\"endOffset\":34,\"file\":\"p.crv\",\"startColumn\":7,\"startLine\":5,\"startOffset\":29},\"type\":\"text\",\"value\":\"Note.\"}],\"pos\":{\"endColumn\":12,\"endLine\":5,\"endOffset\":34,\"file\":\"p.crv\",\"startColumn\":7,\"startLine\":5,\"startOffset\":29},\"type\":\"paragraph\"}],\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":12,\"endLine\":5,\"endOffset\":34,\"file\":\"p.crv\",\"startColumn\":1,\"startLine\":5,\"startOffset\":23},\"type\":\"footnote\"}],\"file\":\"p.crv\",\"path\":\"p.crv\",\"pos\":{\"endColumn\":12,\"endLine\":3,\"endOffset\":20,\"startColumn\":1,\"startLine\":3,\"startOffset\":9},\"type\":\"include\"}],\"srcByteLength\":21,\"stages\":[\"includeExpansion\",\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}"
+        ]
+    },
+    "render view a claimed extension": {
+        "html": "<p><strong>A</strong></p>\n<p>Body.</p>",
+        "codes": [
+            "extension-transform-failed",
+            "extension-fallback-rendered"
+        ],
+        "diagnostics": [
+            "{\"code\":\"extension-transform-failed\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Document transform failed: failing.\",\"path\":\"\"}",
+            "{\"code\":\"extension-fallback-rendered\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Rendered the fallback of the extension \\\"carve.tabs\\\", which has no matching renderer\",\"path\":\"\\/children\\/0\",\"range\":{\"startOffset\":0,\"endOffset\":36}}"
+        ],
+        "suppressedDiagnostics": 0,
+        "seen": [
+            "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[],\"fallback\":[{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":11,\"endLine\":2,\"endOffset\":20,\"startColumn\":10,\"startLine\":2,\"startOffset\":19},\"type\":\"text\",\"value\":\"A\"}],\"type\":\"strong\"}],\"type\":\"paragraph\"},{\"children\":[{\"pos\":{\"endColumn\":6,\"endLine\":3,\"endOffset\":27,\"startColumn\":1,\"startLine\":3,\"startOffset\":22},\"type\":\"text\",\"value\":\"Body.\"}],\"pos\":{\"endColumn\":6,\"endLine\":3,\"endOffset\":27,\"startColumn\":1,\"startLine\":3,\"startOffset\":22},\"type\":\"paragraph\"}],\"name\":\"carve.tabs\",\"pos\":{\"endColumn\":5,\"endLine\":5,\"endOffset\":36,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"slots\":{\"tabs\":[{\"children\":[],\"fallback\":[{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":11,\"endLine\":2,\"endOffset\":20,\"startColumn\":10,\"startLine\":2,\"startOffset\":19},\"type\":\"text\",\"value\":\"A\"}],\"type\":\"strong\"}],\"type\":\"paragraph\"},{\"children\":[{\"pos\":{\"endColumn\":6,\"endLine\":3,\"endOffset\":27,\"startColumn\":1,\"startLine\":3,\"startOffset\":22},\"type\":\"text\",\"value\":\"Body.\"}],\"pos\":{\"endColumn\":6,\"endLine\":3,\"endOffset\":27,\"startColumn\":1,\"startLine\":3,\"startOffset\":22},\"type\":\"paragraph\"}],\"name\":\"carve.tab\",\"pos\":{\"endColumn\":4,\"endLine\":4,\"endOffset\":31,\"startColumn\":1,\"startLine\":2,\"startOffset\":10},\"slots\":{\"body\":[{\"children\":[{\"pos\":{\"endColumn\":6,\"endLine\":3,\"endOffset\":27,\"startColumn\":1,\"startLine\":3,\"startOffset\":22},\"type\":\"text\",\"value\":\"Body.\"}],\"pos\":{\"endColumn\":6,\"endLine\":3,\"endOffset\":27,\"startColumn\":1,\"startLine\":3,\"startOffset\":22},\"type\":\"paragraph\"}],\"title\":[{\"pos\":{\"endColumn\":11,\"endLine\":2,\"endOffset\":20,\"startColumn\":10,\"startLine\":2,\"startOffset\":19},\"type\":\"text\",\"value\":\"A\"}]},\"source\":{\"body\":\"Body.\\n\",\"form\":\"div\",\"name\":\"tab\",\"title\":\"A\"},\"type\":\"block_extension\",\"version\":\"1\"}]},\"source\":{\"body\":\"::: tab \\\"A\\\"\\nBody.\\n:::\\n\",\"form\":\"div\",\"name\":\"tabs\"},\"type\":\"block_extension\",\"version\":\"1\"}],\"extensions\":[{\"name\":\"carve.tab\",\"required\":false,\"slots\":[\"title\",\"body\"],\"version\":\"1\"},{\"name\":\"carve.tabs\",\"required\":false,\"slots\":[\"tabs\"],\"version\":\"1\"}],\"srcByteLength\":37,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}"
+        ]
+    },
+    "host claim on the engine path": [
+        "<section id=\"A\">\n  <h2>A</h2>\n  <p>See x.</p>\n</section>",
+        1
+    ],
+    "include resolver on the engine path": [
+        "<p>A</p>\n<p>Included.</p>\n<p>After.</p>",
+        1
+    ],
+    "resolved again a decoded tree": {
+        "html": "<section id=\"Intro\">\n  <h1>Intro</h1>\n  <p>See <a href=\"#intro\"></a> and :a:<a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a>.</p>\n</section>\n<section role=\"doc-endnotes\" aria-label=\"Footnotes\">\n  <hr>\n  <ol>\n    <li id=\"fn1\">\n      <p>Note.<a href=\"#fnref1\" role=\"doc-backlink\" aria-label=\"Back to reference\">↩</a></p>\n    </li>\n  </ol>\n</section>",
+        "codes": [],
+        "diagnostics": [],
+        "suppressedDiagnostics": 0,
+        "seen": [
+            "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":1,\"endOffset\":7,\"startColumn\":3,\"startLine\":1,\"startOffset\":2},\"type\":\"text\",\"value\":\"Intro\"}],\"generatedId\":\"Intro\",\"level\":1,\"pos\":{\"endColumn\":8,\"endLine\":1,\"endOffset\":7,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"heading\"},{\"children\":[{\"pos\":{\"endColumn\":5,\"endLine\":3,\"endOffset\":13,\"startColumn\":1,\"startLine\":3,\"startOffset\":9},\"type\":\"text\",\"value\":\"See \"},{\"children\":[],\"href\":\"#intro\",\"pos\":{\"endColumn\":15,\"endLine\":3,\"endOffset\":23,\"startColumn\":5,\"startLine\":3,\"startOffset\":13},\"type\":\"link\"},{\"pos\":{\"endColumn\":20,\"endLine\":3,\"endOffset\":28,\"startColumn\":15,\"startLine\":3,\"startOffset\":23},\"type\":\"text\",\"value\":\" and \"},{\"name\":\"a\",\"pos\":{\"endColumn\":23,\"endLine\":3,\"endOffset\":31,\"startColumn\":20,\"startLine\":3,\"startOffset\":28},\"type\":\"symbol\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"number\":1,\"pos\":{\"endColumn\":27,\"endLine\":3,\"endOffset\":35,\"startColumn\":23,\"startLine\":3,\"startOffset\":31},\"type\":\"footnote_ref\"},{\"pos\":{\"endColumn\":28,\"endLine\":3,\"endOffset\":36,\"startColumn\":27,\"startLine\":3,\"startOffset\":35},\"type\":\"text\",\"value\":\".\"}],\"pos\":{\"endColumn\":28,\"endLine\":3,\"endOffset\":36,\"startColumn\":1,\"startLine\":3,\"startOffset\":9},\"type\":\"paragraph\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":12,\"endLine\":5,\"endOffset\":49,\"startColumn\":7,\"startLine\":5,\"startOffset\":44},\"type\":\"text\",\"value\":\"Note.\"}],\"pos\":{\"endColumn\":12,\"endLine\":5,\"endOffset\":49,\"startColumn\":7,\"startLine\":5,\"startOffset\":44},\"type\":\"paragraph\"}],\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":12,\"endLine\":5,\"endOffset\":49,\"startColumn\":1,\"startLine\":5,\"startOffset\":38},\"type\":\"footnote\"}],\"srcByteLength\":50,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}"
+        ]
+    },
+    "resolved again a parse with other heading ids": {
+        "html": "<section id=\"intro\">\n  <h1>Intro</h1>\n  <p>See <a href=\"#intro\"></a> and :a:<a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a>.</p>\n</section>\n<section role=\"doc-endnotes\" aria-label=\"Footnotes\">\n  <hr>\n  <ol>\n    <li id=\"fn1\">\n      <p>Note.<a href=\"#fnref1\" role=\"doc-backlink\" aria-label=\"Back to reference\">↩</a></p>\n    </li>\n  </ol>\n</section>",
+        "codes": [],
+        "diagnostics": [],
+        "suppressedDiagnostics": 0,
+        "seen": [
+            "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":1,\"endOffset\":7,\"startColumn\":3,\"startLine\":1,\"startOffset\":2},\"type\":\"text\",\"value\":\"Intro\"}],\"generatedId\":\"intro\",\"level\":1,\"pos\":{\"endColumn\":8,\"endLine\":1,\"endOffset\":7,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"heading\"},{\"children\":[{\"pos\":{\"endColumn\":5,\"endLine\":3,\"endOffset\":13,\"startColumn\":1,\"startLine\":3,\"startOffset\":9},\"type\":\"text\",\"value\":\"See \"},{\"children\":[],\"href\":\"#intro\",\"pos\":{\"endColumn\":15,\"endLine\":3,\"endOffset\":23,\"startColumn\":5,\"startLine\":3,\"startOffset\":13},\"type\":\"link\"},{\"pos\":{\"endColumn\":20,\"endLine\":3,\"endOffset\":28,\"startColumn\":15,\"startLine\":3,\"startOffset\":23},\"type\":\"text\",\"value\":\" and \"},{\"name\":\"a\",\"pos\":{\"endColumn\":23,\"endLine\":3,\"endOffset\":31,\"startColumn\":20,\"startLine\":3,\"startOffset\":28},\"type\":\"symbol\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"number\":1,\"pos\":{\"endColumn\":27,\"endLine\":3,\"endOffset\":35,\"startColumn\":23,\"startLine\":3,\"startOffset\":31},\"type\":\"footnote_ref\"},{\"pos\":{\"endColumn\":28,\"endLine\":3,\"endOffset\":36,\"startColumn\":27,\"startLine\":3,\"startOffset\":35},\"type\":\"text\",\"value\":\".\"}],\"pos\":{\"endColumn\":28,\"endLine\":3,\"endOffset\":36,\"startColumn\":1,\"startLine\":3,\"startOffset\":9},\"type\":\"paragraph\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":12,\"endLine\":5,\"endOffset\":49,\"startColumn\":7,\"startLine\":5,\"startOffset\":44},\"type\":\"text\",\"value\":\"Note.\"}],\"pos\":{\"endColumn\":12,\"endLine\":5,\"endOffset\":49,\"startColumn\":7,\"startLine\":5,\"startOffset\":44},\"type\":\"paragraph\"}],\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":12,\"endLine\":5,\"endOffset\":49,\"startColumn\":1,\"startLine\":5,\"startOffset\":38},\"type\":\"footnote\"}],\"srcByteLength\":50,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}"
+        ]
+    },
+    "resolved again a parse with symbols": {
+        "html": "<section id=\"Intro\">\n  <h1>Intro</h1>\n  <p>See <a href=\"#intro\"></a> and A<a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a>.</p>\n</section>\n<section role=\"doc-endnotes\" aria-label=\"Footnotes\">\n  <hr>\n  <ol>\n    <li id=\"fn1\">\n      <p>Note.<a href=\"#fnref1\" role=\"doc-backlink\" aria-label=\"Back to reference\">↩</a></p>\n    </li>\n  </ol>\n</section>",
+        "codes": [],
+        "diagnostics": [],
+        "suppressedDiagnostics": 0,
+        "seen": [
+            "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":1,\"endOffset\":7,\"startColumn\":3,\"startLine\":1,\"startOffset\":2},\"type\":\"text\",\"value\":\"Intro\"}],\"generatedId\":\"Intro\",\"level\":1,\"pos\":{\"endColumn\":8,\"endLine\":1,\"endOffset\":7,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"heading\"},{\"children\":[{\"pos\":{\"endColumn\":5,\"endLine\":3,\"endOffset\":13,\"startColumn\":1,\"startLine\":3,\"startOffset\":9},\"type\":\"text\",\"value\":\"See \"},{\"children\":[],\"href\":\"#intro\",\"pos\":{\"endColumn\":15,\"endLine\":3,\"endOffset\":23,\"startColumn\":5,\"startLine\":3,\"startOffset\":13},\"type\":\"link\"},{\"pos\":{\"endColumn\":20,\"endLine\":3,\"endOffset\":28,\"startColumn\":15,\"startLine\":3,\"startOffset\":23},\"type\":\"text\",\"value\":\" and \"},{\"name\":\"a\",\"pos\":{\"endColumn\":23,\"endLine\":3,\"endOffset\":31,\"startColumn\":20,\"startLine\":3,\"startOffset\":28},\"type\":\"symbol\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"number\":1,\"pos\":{\"endColumn\":27,\"endLine\":3,\"endOffset\":35,\"startColumn\":23,\"startLine\":3,\"startOffset\":31},\"type\":\"footnote_ref\"},{\"pos\":{\"endColumn\":28,\"endLine\":3,\"endOffset\":36,\"startColumn\":27,\"startLine\":3,\"startOffset\":35},\"type\":\"text\",\"value\":\".\"}],\"pos\":{\"endColumn\":28,\"endLine\":3,\"endOffset\":36,\"startColumn\":1,\"startLine\":3,\"startOffset\":9},\"type\":\"paragraph\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":12,\"endLine\":5,\"endOffset\":49,\"startColumn\":7,\"startLine\":5,\"startOffset\":44},\"type\":\"text\",\"value\":\"Note.\"}],\"pos\":{\"endColumn\":12,\"endLine\":5,\"endOffset\":49,\"startColumn\":7,\"startLine\":5,\"startOffset\":44},\"type\":\"paragraph\"}],\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":12,\"endLine\":5,\"endOffset\":49,\"startColumn\":1,\"startLine\":5,\"startOffset\":38},\"type\":\"footnote\"}],\"srcByteLength\":50,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}"
+        ]
+    },
+    "heading shift": [
+        "<section id=\"A\">\n  <h3>A</h3>\n  <p>Text.</p>\n</section>",
+        [
+            2,
+            2
+        ]
+    ],
+    "standard citations": "<p>See [<a href=\"#ref-doe\" data-cite-key=\"doe\">1</a>] and<a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a>.</p>\n<div class=\"references\">\n  <ol class=\"references\">\n    <li id=\"ref-doe\">Doe.</li>\n    <li id=\"ref-roe\">Roe.</li>\n  </ol>\n</div>\n<section role=\"doc-endnotes\" aria-label=\"Footnotes\">\n  <hr>\n  <ol>\n    <li id=\"fn1\">\n      <p>a note [<a href=\"#ref-roe\" data-cite-key=\"roe\">2</a>]<a href=\"#fnref1\" role=\"doc-backlink\" aria-label=\"Back to reference\">↩</a></p>\n    </li>\n  </ol>\n</section>",
+    "parse entry without a transform": [
+        "{\"code\":\"fence-title-syntax\",\"severity\":\"warning\",\"channel\":\"parse\",\"message\":\"These further words are not read as a title, label or attributes. The block opens without them. Use \\\"::: |\\\" for the same block with only valid opener parts; put attributes on their own line above it.\",\"path\":\"\\/children\\/0\",\"range\":{\"startOffset\":5,\"endOffset\":6}}",
+        "{\"code\":\"unclosed-container-fence\",\"severity\":\"error\",\"channel\":\"parse\",\"message\":\"This 3-colon line block has no closer; it runs to the end of its container. Add a bare fence of 3 colons to close it.\",\"path\":\"\\/children\\/0\",\"range\":{\"startOffset\":0,\"endOffset\":6}}"
+    ],
+    "decoded extension tree details, fallback walked": {
+        "html": "<p><strong>T <abbr title=\"Hyper\">HTML</abbr></strong></p>\n<p>uses <abbr title=\"Hyper\">HTML</abbr>, <a href=\"/url\">k</a> and x<a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a></p>\n<h1 id=\"Inner\">Inner</h1>\n<section id=\"Inner-2\">\n  <h1>Inner</h1>\n  <p>After.</p>\n</section>\n<section role=\"doc-endnotes\" aria-label=\"Footnotes\">\n  <hr>\n  <ol>\n    <li id=\"fn1\">\n      <p>The note.<a href=\"#fnref1\" role=\"doc-backlink\" aria-label=\"Back to reference\">↩</a></p>\n    </li>\n  </ol>\n</section>",
+        "codes": [
+            "extension-fallback-rendered"
+        ],
+        "diagnostics": [
+            "{\"code\":\"extension-fallback-rendered\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Rendered the fallback of the extension \\\"carve.details\\\", which has no matching renderer\",\"path\":\"\\/children\\/0\",\"range\":{\"startOffset\":0,\"endOffset\":58}}"
+        ],
+        "suppressedDiagnostics": 0,
+        "seen": [
+            "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[],\"fallback\":[{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":16,\"endLine\":1,\"endOffset\":15,\"startColumn\":14,\"startLine\":1,\"startOffset\":13},\"type\":\"text\",\"value\":\"T \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":20,\"endLine\":1,\"endOffset\":19,\"startColumn\":16,\"startLine\":1,\"startOffset\":15},\"type\":\"abbreviation\"}],\"type\":\"strong\"}],\"type\":\"paragraph\"},{\"children\":[{\"pos\":{\"endColumn\":6,\"endLine\":2,\"endOffset\":26,\"startColumn\":1,\"startLine\":2,\"startOffset\":21},\"type\":\"text\",\"value\":\"uses \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":10,\"endLine\":2,\"endOffset\":30,\"startColumn\":6,\"startLine\":2,\"startOffset\":26},\"type\":\"abbreviation\"},{\"pos\":{\"endColumn\":12,\"endLine\":2,\"endOffset\":32,\"startColumn\":10,\"startLine\":2,\"startOffset\":30},\"type\":\"text\",\"value\":\", \"},{\"children\":[{\"pos\":{\"endColumn\":14,\"endLine\":2,\"endOffset\":34,\"startColumn\":13,\"startLine\":2,\"startOffset\":33},\"type\":\"text\",\"value\":\"k\"}],\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"pos\":{\"endColumn\":15,\"endLine\":2,\"endOffset\":35,\"startColumn\":12,\"startLine\":2,\"startOffset\":32},\"refForm\":\"shortcut\",\"type\":\"link\"},{\"pos\":{\"endColumn\":21,\"endLine\":2,\"endOffset\":41,\"startColumn\":15,\"startLine\":2,\"startOffset\":35},\"type\":\"text\",\"value\":\" and x\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"number\":1,\"pos\":{\"endColumn\":25,\"endLine\":2,\"endOffset\":45,\"startColumn\":21,\"startLine\":2,\"startOffset\":41},\"type\":\"footnote_ref\"}],\"pos\":{\"endColumn\":25,\"endLine\":2,\"endOffset\":45,\"startColumn\":1,\"startLine\":2,\"startOffset\":21},\"type\":\"paragraph\"},{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":4,\"endOffset\":54,\"startColumn\":3,\"startLine\":4,\"startOffset\":49},\"type\":\"text\",\"value\":\"Inner\"}],\"generatedId\":\"Inner\",\"level\":1,\"pos\":{\"endColumn\":8,\"endLine\":4,\"endOffset\":54,\"startColumn\":1,\"startLine\":4,\"startOffset\":47},\"type\":\"heading\"}],\"name\":\"carve.details\",\"pos\":{\"endColumn\":4,\"endLine\":5,\"endOffset\":58,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"slots\":{\"body\":[{\"children\":[{\"pos\":{\"endColumn\":6,\"endLine\":2,\"endOffset\":26,\"startColumn\":1,\"startLine\":2,\"startOffset\":21},\"type\":\"text\",\"value\":\"uses \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":10,\"endLine\":2,\"endOffset\":30,\"startColumn\":6,\"startLine\":2,\"startOffset\":26},\"type\":\"abbreviation\"},{\"pos\":{\"endColumn\":12,\"endLine\":2,\"endOffset\":32,\"startColumn\":10,\"startLine\":2,\"startOffset\":30},\"type\":\"text\",\"value\":\", \"},{\"children\":[{\"pos\":{\"endColumn\":14,\"endLine\":2,\"endOffset\":34,\"startColumn\":13,\"startLine\":2,\"startOffset\":33},\"type\":\"text\",\"value\":\"k\"}],\"key\":\"k\",\"namespace\":\"link\",\"pos\":{\"endColumn\":15,\"endLine\":2,\"endOffset\":35,\"startColumn\":12,\"startLine\":2,\"startOffset\":32},\"refForm\":\"shortcut\",\"type\":\"link\"},{\"pos\":{\"endColumn\":21,\"endLine\":2,\"endOffset\":41,\"startColumn\":15,\"startLine\":2,\"startOffset\":35},\"type\":\"text\",\"value\":\" and x\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":25,\"endLine\":2,\"endOffset\":45,\"startColumn\":21,\"startLine\":2,\"startOffset\":41},\"type\":\"footnote_ref\"}],\"pos\":{\"endColumn\":25,\"endLine\":2,\"endOffset\":45,\"startColumn\":1,\"startLine\":2,\"startOffset\":21},\"type\":\"paragraph\"},{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":4,\"endOffset\":54,\"startColumn\":3,\"startLine\":4,\"startOffset\":49},\"type\":\"text\",\"value\":\"Inner\"}],\"level\":1,\"pos\":{\"endColumn\":8,\"endLine\":4,\"endOffset\":54,\"startColumn\":1,\"startLine\":4,\"startOffset\":47},\"type\":\"heading\"}],\"title\":[{\"pos\":{\"endColumn\":16,\"endLine\":1,\"endOffset\":15,\"startColumn\":14,\"startLine\":1,\"startOffset\":13},\"type\":\"text\",\"value\":\"T \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":20,\"endLine\":1,\"endOffset\":19,\"startColumn\":16,\"startLine\":1,\"startOffset\":15},\"type\":\"abbreviation\"}]},\"source\":{\"body\":\"uses HTML, [k] and x[^n]\\n\\n= Inner\\n\",\"form\":\"div\",\"name\":\"details\",\"title\":\"T HTML\"},\"type\":\"block_extension\",\"version\":\"1\"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":15,\"endLine\":7,\"endOffset\":74,\"startColumn\":1,\"startLine\":7,\"startOffset\":60},\"type\":\"abbreviation_def\"},{\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"pos\":{\"endColumn\":10,\"endLine\":9,\"endOffset\":85,\"startColumn\":1,\"startLine\":9,\"startOffset\":76},\"type\":\"link_reference_definition\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":16,\"endLine\":11,\"endOffset\":102,\"startColumn\":7,\"startLine\":11,\"startOffset\":93},\"type\":\"text\",\"value\":\"The note.\"}],\"pos\":{\"endColumn\":16,\"endLine\":11,\"endOffset\":102,\"startColumn\":7,\"startLine\":11,\"startOffset\":93},\"type\":\"paragraph\"}],\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":16,\"endLine\":11,\"endOffset\":102,\"startColumn\":1,\"startLine\":11,\"startOffset\":87},\"type\":\"footnote\"},{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":13,\"endOffset\":111,\"startColumn\":3,\"startLine\":13,\"startOffset\":106},\"type\":\"text\",\"value\":\"Inner\"}],\"generatedId\":\"Inner-2\",\"level\":1,\"pos\":{\"endColumn\":8,\"endLine\":13,\"endOffset\":111,\"startColumn\":1,\"startLine\":13,\"startOffset\":104},\"type\":\"heading\"}],\"extensions\":[{\"name\":\"carve.details\",\"required\":false,\"slots\":[\"title\",\"body\"],\"version\":\"1\"}],\"srcByteLength\":112,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}"
+        ]
+    },
+    "decoded extension view details, fallback walked": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[],\"fallback\":[{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":16,\"endLine\":1,\"endOffset\":15,\"startColumn\":14,\"startLine\":1,\"startOffset\":13},\"type\":\"text\",\"value\":\"T \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":20,\"endLine\":1,\"endOffset\":19,\"startColumn\":16,\"startLine\":1,\"startOffset\":15},\"type\":\"abbreviation\"}],\"type\":\"strong\"}],\"type\":\"paragraph\"},{\"children\":[{\"pos\":{\"endColumn\":6,\"endLine\":2,\"endOffset\":26,\"startColumn\":1,\"startLine\":2,\"startOffset\":21},\"type\":\"text\",\"value\":\"uses \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":10,\"endLine\":2,\"endOffset\":30,\"startColumn\":6,\"startLine\":2,\"startOffset\":26},\"type\":\"abbreviation\"},{\"pos\":{\"endColumn\":12,\"endLine\":2,\"endOffset\":32,\"startColumn\":10,\"startLine\":2,\"startOffset\":30},\"type\":\"text\",\"value\":\", \"},{\"children\":[{\"pos\":{\"endColumn\":14,\"endLine\":2,\"endOffset\":34,\"startColumn\":13,\"startLine\":2,\"startOffset\":33},\"type\":\"text\",\"value\":\"k\"}],\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"pos\":{\"endColumn\":15,\"endLine\":2,\"endOffset\":35,\"startColumn\":12,\"startLine\":2,\"startOffset\":32},\"refForm\":\"shortcut\",\"type\":\"link\"},{\"pos\":{\"endColumn\":21,\"endLine\":2,\"endOffset\":41,\"startColumn\":15,\"startLine\":2,\"startOffset\":35},\"type\":\"text\",\"value\":\" and x\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"number\":1,\"pos\":{\"endColumn\":25,\"endLine\":2,\"endOffset\":45,\"startColumn\":21,\"startLine\":2,\"startOffset\":41},\"type\":\"footnote_ref\"}],\"pos\":{\"endColumn\":25,\"endLine\":2,\"endOffset\":45,\"startColumn\":1,\"startLine\":2,\"startOffset\":21},\"type\":\"paragraph\"},{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":4,\"endOffset\":54,\"startColumn\":3,\"startLine\":4,\"startOffset\":49},\"type\":\"text\",\"value\":\"Inner\"}],\"generatedId\":\"Inner\",\"level\":1,\"pos\":{\"endColumn\":8,\"endLine\":4,\"endOffset\":54,\"startColumn\":1,\"startLine\":4,\"startOffset\":47},\"type\":\"heading\"}],\"name\":\"carve.details\",\"pos\":{\"endColumn\":4,\"endLine\":5,\"endOffset\":58,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"slots\":{\"body\":[{\"children\":[{\"pos\":{\"endColumn\":6,\"endLine\":2,\"endOffset\":26,\"startColumn\":1,\"startLine\":2,\"startOffset\":21},\"type\":\"text\",\"value\":\"uses \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":10,\"endLine\":2,\"endOffset\":30,\"startColumn\":6,\"startLine\":2,\"startOffset\":26},\"type\":\"abbreviation\"},{\"pos\":{\"endColumn\":12,\"endLine\":2,\"endOffset\":32,\"startColumn\":10,\"startLine\":2,\"startOffset\":30},\"type\":\"text\",\"value\":\", \"},{\"children\":[{\"pos\":{\"endColumn\":14,\"endLine\":2,\"endOffset\":34,\"startColumn\":13,\"startLine\":2,\"startOffset\":33},\"type\":\"text\",\"value\":\"k\"}],\"key\":\"k\",\"namespace\":\"link\",\"pos\":{\"endColumn\":15,\"endLine\":2,\"endOffset\":35,\"startColumn\":12,\"startLine\":2,\"startOffset\":32},\"refForm\":\"shortcut\",\"type\":\"link\"},{\"pos\":{\"endColumn\":21,\"endLine\":2,\"endOffset\":41,\"startColumn\":15,\"startLine\":2,\"startOffset\":35},\"type\":\"text\",\"value\":\" and x\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":25,\"endLine\":2,\"endOffset\":45,\"startColumn\":21,\"startLine\":2,\"startOffset\":41},\"type\":\"footnote_ref\"}],\"pos\":{\"endColumn\":25,\"endLine\":2,\"endOffset\":45,\"startColumn\":1,\"startLine\":2,\"startOffset\":21},\"type\":\"paragraph\"},{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":4,\"endOffset\":54,\"startColumn\":3,\"startLine\":4,\"startOffset\":49},\"type\":\"text\",\"value\":\"Inner\"}],\"level\":1,\"pos\":{\"endColumn\":8,\"endLine\":4,\"endOffset\":54,\"startColumn\":1,\"startLine\":4,\"startOffset\":47},\"type\":\"heading\"}],\"title\":[{\"pos\":{\"endColumn\":16,\"endLine\":1,\"endOffset\":15,\"startColumn\":14,\"startLine\":1,\"startOffset\":13},\"type\":\"text\",\"value\":\"T \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":20,\"endLine\":1,\"endOffset\":19,\"startColumn\":16,\"startLine\":1,\"startOffset\":15},\"type\":\"abbreviation\"}]},\"source\":{\"body\":\"uses HTML, [k] and x[^n]\\n\\n= Inner\\n\",\"form\":\"div\",\"name\":\"details\",\"title\":\"T HTML\"},\"type\":\"block_extension\",\"version\":\"1\"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":15,\"endLine\":7,\"endOffset\":74,\"startColumn\":1,\"startLine\":7,\"startOffset\":60},\"type\":\"abbreviation_def\"},{\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"pos\":{\"endColumn\":10,\"endLine\":9,\"endOffset\":85,\"startColumn\":1,\"startLine\":9,\"startOffset\":76},\"type\":\"link_reference_definition\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":16,\"endLine\":11,\"endOffset\":102,\"startColumn\":7,\"startLine\":11,\"startOffset\":93},\"type\":\"text\",\"value\":\"The note.\"}],\"pos\":{\"endColumn\":16,\"endLine\":11,\"endOffset\":102,\"startColumn\":7,\"startLine\":11,\"startOffset\":93},\"type\":\"paragraph\"}],\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":16,\"endLine\":11,\"endOffset\":102,\"startColumn\":1,\"startLine\":11,\"startOffset\":87},\"type\":\"footnote\"},{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":13,\"endOffset\":111,\"startColumn\":3,\"startLine\":13,\"startOffset\":106},\"type\":\"text\",\"value\":\"Inner\"}],\"generatedId\":\"Inner-2\",\"level\":1,\"pos\":{\"endColumn\":8,\"endLine\":13,\"endOffset\":111,\"startColumn\":1,\"startLine\":13,\"startOffset\":104},\"type\":\"heading\"}],\"extensions\":[{\"name\":\"carve.details\",\"required\":false,\"slots\":[\"title\",\"body\"],\"version\":\"1\"}],\"srcByteLength\":112,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+    "decoded extension tree details, slots walked": {
+        "html": "<details>\n  <summary>T <abbr title=\"Hyper\">HTML</abbr></summary>\n  <p>uses <abbr title=\"Hyper\">HTML</abbr>, <a href=\"/url\">k</a> and x<a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a></p>\n  <h1 id=\"Inner\">Inner</h1>\n</details>\n<section id=\"Inner-2\">\n  <h1>Inner</h1>\n  <p>After.</p>\n</section>\n<section role=\"doc-endnotes\" aria-label=\"Footnotes\">\n  <hr>\n  <ol>\n    <li id=\"fn1\">\n      <p>The note.<a href=\"#fnref1\" role=\"doc-backlink\" aria-label=\"Back to reference\">↩</a></p>\n    </li>\n  </ol>\n</section>",
+        "codes": [],
+        "diagnostics": [],
+        "suppressedDiagnostics": 0,
+        "seen": [
+            "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[],\"fallback\":[{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":16,\"endLine\":1,\"endOffset\":15,\"startColumn\":14,\"startLine\":1,\"startOffset\":13},\"type\":\"text\",\"value\":\"T \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":20,\"endLine\":1,\"endOffset\":19,\"startColumn\":16,\"startLine\":1,\"startOffset\":15},\"type\":\"abbreviation\"}],\"type\":\"strong\"}],\"type\":\"paragraph\"},{\"children\":[{\"pos\":{\"endColumn\":6,\"endLine\":2,\"endOffset\":26,\"startColumn\":1,\"startLine\":2,\"startOffset\":21},\"type\":\"text\",\"value\":\"uses \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":10,\"endLine\":2,\"endOffset\":30,\"startColumn\":6,\"startLine\":2,\"startOffset\":26},\"type\":\"abbreviation\"},{\"pos\":{\"endColumn\":12,\"endLine\":2,\"endOffset\":32,\"startColumn\":10,\"startLine\":2,\"startOffset\":30},\"type\":\"text\",\"value\":\", \"},{\"children\":[{\"pos\":{\"endColumn\":14,\"endLine\":2,\"endOffset\":34,\"startColumn\":13,\"startLine\":2,\"startOffset\":33},\"type\":\"text\",\"value\":\"k\"}],\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"pos\":{\"endColumn\":15,\"endLine\":2,\"endOffset\":35,\"startColumn\":12,\"startLine\":2,\"startOffset\":32},\"refForm\":\"shortcut\",\"type\":\"link\"},{\"pos\":{\"endColumn\":21,\"endLine\":2,\"endOffset\":41,\"startColumn\":15,\"startLine\":2,\"startOffset\":35},\"type\":\"text\",\"value\":\" and x\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"number\":1,\"pos\":{\"endColumn\":25,\"endLine\":2,\"endOffset\":45,\"startColumn\":21,\"startLine\":2,\"startOffset\":41},\"type\":\"footnote_ref\"}],\"pos\":{\"endColumn\":25,\"endLine\":2,\"endOffset\":45,\"startColumn\":1,\"startLine\":2,\"startOffset\":21},\"type\":\"paragraph\"},{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":4,\"endOffset\":54,\"startColumn\":3,\"startLine\":4,\"startOffset\":49},\"type\":\"text\",\"value\":\"Inner\"}],\"generatedId\":\"Inner\",\"level\":1,\"pos\":{\"endColumn\":8,\"endLine\":4,\"endOffset\":54,\"startColumn\":1,\"startLine\":4,\"startOffset\":47},\"type\":\"heading\"}],\"name\":\"carve.details\",\"pos\":{\"endColumn\":4,\"endLine\":5,\"endOffset\":58,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"slots\":{\"body\":[{\"children\":[{\"pos\":{\"endColumn\":6,\"endLine\":2,\"endOffset\":26,\"startColumn\":1,\"startLine\":2,\"startOffset\":21},\"type\":\"text\",\"value\":\"uses \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":10,\"endLine\":2,\"endOffset\":30,\"startColumn\":6,\"startLine\":2,\"startOffset\":26},\"type\":\"abbreviation\"},{\"pos\":{\"endColumn\":12,\"endLine\":2,\"endOffset\":32,\"startColumn\":10,\"startLine\":2,\"startOffset\":30},\"type\":\"text\",\"value\":\", \"},{\"children\":[{\"pos\":{\"endColumn\":14,\"endLine\":2,\"endOffset\":34,\"startColumn\":13,\"startLine\":2,\"startOffset\":33},\"type\":\"text\",\"value\":\"k\"}],\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"pos\":{\"endColumn\":15,\"endLine\":2,\"endOffset\":35,\"startColumn\":12,\"startLine\":2,\"startOffset\":32},\"refForm\":\"shortcut\",\"type\":\"link\"},{\"pos\":{\"endColumn\":21,\"endLine\":2,\"endOffset\":41,\"startColumn\":15,\"startLine\":2,\"startOffset\":35},\"type\":\"text\",\"value\":\" and x\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"number\":1,\"pos\":{\"endColumn\":25,\"endLine\":2,\"endOffset\":45,\"startColumn\":21,\"startLine\":2,\"startOffset\":41},\"type\":\"footnote_ref\"}],\"pos\":{\"endColumn\":25,\"endLine\":2,\"endOffset\":45,\"startColumn\":1,\"startLine\":2,\"startOffset\":21},\"type\":\"paragraph\"},{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":4,\"endOffset\":54,\"startColumn\":3,\"startLine\":4,\"startOffset\":49},\"type\":\"text\",\"value\":\"Inner\"}],\"generatedId\":\"Inner\",\"level\":1,\"pos\":{\"endColumn\":8,\"endLine\":4,\"endOffset\":54,\"startColumn\":1,\"startLine\":4,\"startOffset\":47},\"type\":\"heading\"}],\"title\":[{\"pos\":{\"endColumn\":16,\"endLine\":1,\"endOffset\":15,\"startColumn\":14,\"startLine\":1,\"startOffset\":13},\"type\":\"text\",\"value\":\"T \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":20,\"endLine\":1,\"endOffset\":19,\"startColumn\":16,\"startLine\":1,\"startOffset\":15},\"type\":\"abbreviation\"}]},\"source\":{\"body\":\"uses HTML, [k] and x[^n]\\n\\n= Inner\\n\",\"form\":\"div\",\"name\":\"details\",\"title\":\"T HTML\"},\"type\":\"block_extension\",\"version\":\"1\"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":15,\"endLine\":7,\"endOffset\":74,\"startColumn\":1,\"startLine\":7,\"startOffset\":60},\"type\":\"abbreviation_def\"},{\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"pos\":{\"endColumn\":10,\"endLine\":9,\"endOffset\":85,\"startColumn\":1,\"startLine\":9,\"startOffset\":76},\"type\":\"link_reference_definition\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":16,\"endLine\":11,\"endOffset\":102,\"startColumn\":7,\"startLine\":11,\"startOffset\":93},\"type\":\"text\",\"value\":\"The note.\"}],\"pos\":{\"endColumn\":16,\"endLine\":11,\"endOffset\":102,\"startColumn\":7,\"startLine\":11,\"startOffset\":93},\"type\":\"paragraph\"}],\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":16,\"endLine\":11,\"endOffset\":102,\"startColumn\":1,\"startLine\":11,\"startOffset\":87},\"type\":\"footnote\"},{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":13,\"endOffset\":111,\"startColumn\":3,\"startLine\":13,\"startOffset\":106},\"type\":\"text\",\"value\":\"Inner\"}],\"generatedId\":\"Inner-2\",\"level\":1,\"pos\":{\"endColumn\":8,\"endLine\":13,\"endOffset\":111,\"startColumn\":1,\"startLine\":13,\"startOffset\":104},\"type\":\"heading\"}],\"extensions\":[{\"name\":\"carve.details\",\"required\":false,\"slots\":[\"title\",\"body\"],\"version\":\"1\"}],\"srcByteLength\":112,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}"
+        ]
+    },
+    "decoded extension view details, slots walked": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[],\"fallback\":[{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":16,\"endLine\":1,\"endOffset\":15,\"startColumn\":14,\"startLine\":1,\"startOffset\":13},\"type\":\"text\",\"value\":\"T \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":20,\"endLine\":1,\"endOffset\":19,\"startColumn\":16,\"startLine\":1,\"startOffset\":15},\"type\":\"abbreviation\"}],\"type\":\"strong\"}],\"type\":\"paragraph\"},{\"children\":[{\"pos\":{\"endColumn\":6,\"endLine\":2,\"endOffset\":26,\"startColumn\":1,\"startLine\":2,\"startOffset\":21},\"type\":\"text\",\"value\":\"uses \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":10,\"endLine\":2,\"endOffset\":30,\"startColumn\":6,\"startLine\":2,\"startOffset\":26},\"type\":\"abbreviation\"},{\"pos\":{\"endColumn\":12,\"endLine\":2,\"endOffset\":32,\"startColumn\":10,\"startLine\":2,\"startOffset\":30},\"type\":\"text\",\"value\":\", \"},{\"children\":[{\"pos\":{\"endColumn\":14,\"endLine\":2,\"endOffset\":34,\"startColumn\":13,\"startLine\":2,\"startOffset\":33},\"type\":\"text\",\"value\":\"k\"}],\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"pos\":{\"endColumn\":15,\"endLine\":2,\"endOffset\":35,\"startColumn\":12,\"startLine\":2,\"startOffset\":32},\"refForm\":\"shortcut\",\"type\":\"link\"},{\"pos\":{\"endColumn\":21,\"endLine\":2,\"endOffset\":41,\"startColumn\":15,\"startLine\":2,\"startOffset\":35},\"type\":\"text\",\"value\":\" and x\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"number\":1,\"pos\":{\"endColumn\":25,\"endLine\":2,\"endOffset\":45,\"startColumn\":21,\"startLine\":2,\"startOffset\":41},\"type\":\"footnote_ref\"}],\"pos\":{\"endColumn\":25,\"endLine\":2,\"endOffset\":45,\"startColumn\":1,\"startLine\":2,\"startOffset\":21},\"type\":\"paragraph\"},{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":4,\"endOffset\":54,\"startColumn\":3,\"startLine\":4,\"startOffset\":49},\"type\":\"text\",\"value\":\"Inner\"}],\"generatedId\":\"Inner\",\"level\":1,\"pos\":{\"endColumn\":8,\"endLine\":4,\"endOffset\":54,\"startColumn\":1,\"startLine\":4,\"startOffset\":47},\"type\":\"heading\"}],\"name\":\"carve.details\",\"pos\":{\"endColumn\":4,\"endLine\":5,\"endOffset\":58,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"slots\":{\"body\":[{\"children\":[{\"pos\":{\"endColumn\":6,\"endLine\":2,\"endOffset\":26,\"startColumn\":1,\"startLine\":2,\"startOffset\":21},\"type\":\"text\",\"value\":\"uses \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":10,\"endLine\":2,\"endOffset\":30,\"startColumn\":6,\"startLine\":2,\"startOffset\":26},\"type\":\"abbreviation\"},{\"pos\":{\"endColumn\":12,\"endLine\":2,\"endOffset\":32,\"startColumn\":10,\"startLine\":2,\"startOffset\":30},\"type\":\"text\",\"value\":\", \"},{\"children\":[{\"pos\":{\"endColumn\":14,\"endLine\":2,\"endOffset\":34,\"startColumn\":13,\"startLine\":2,\"startOffset\":33},\"type\":\"text\",\"value\":\"k\"}],\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"pos\":{\"endColumn\":15,\"endLine\":2,\"endOffset\":35,\"startColumn\":12,\"startLine\":2,\"startOffset\":32},\"refForm\":\"shortcut\",\"type\":\"link\"},{\"pos\":{\"endColumn\":21,\"endLine\":2,\"endOffset\":41,\"startColumn\":15,\"startLine\":2,\"startOffset\":35},\"type\":\"text\",\"value\":\" and x\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"number\":1,\"pos\":{\"endColumn\":25,\"endLine\":2,\"endOffset\":45,\"startColumn\":21,\"startLine\":2,\"startOffset\":41},\"type\":\"footnote_ref\"}],\"pos\":{\"endColumn\":25,\"endLine\":2,\"endOffset\":45,\"startColumn\":1,\"startLine\":2,\"startOffset\":21},\"type\":\"paragraph\"},{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":4,\"endOffset\":54,\"startColumn\":3,\"startLine\":4,\"startOffset\":49},\"type\":\"text\",\"value\":\"Inner\"}],\"generatedId\":\"Inner\",\"level\":1,\"pos\":{\"endColumn\":8,\"endLine\":4,\"endOffset\":54,\"startColumn\":1,\"startLine\":4,\"startOffset\":47},\"type\":\"heading\"}],\"title\":[{\"pos\":{\"endColumn\":16,\"endLine\":1,\"endOffset\":15,\"startColumn\":14,\"startLine\":1,\"startOffset\":13},\"type\":\"text\",\"value\":\"T \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":20,\"endLine\":1,\"endOffset\":19,\"startColumn\":16,\"startLine\":1,\"startOffset\":15},\"type\":\"abbreviation\"}]},\"source\":{\"body\":\"uses HTML, [k] and x[^n]\\n\\n= Inner\\n\",\"form\":\"div\",\"name\":\"details\",\"title\":\"T HTML\"},\"type\":\"block_extension\",\"version\":\"1\"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":15,\"endLine\":7,\"endOffset\":74,\"startColumn\":1,\"startLine\":7,\"startOffset\":60},\"type\":\"abbreviation_def\"},{\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"pos\":{\"endColumn\":10,\"endLine\":9,\"endOffset\":85,\"startColumn\":1,\"startLine\":9,\"startOffset\":76},\"type\":\"link_reference_definition\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":16,\"endLine\":11,\"endOffset\":102,\"startColumn\":7,\"startLine\":11,\"startOffset\":93},\"type\":\"text\",\"value\":\"The note.\"}],\"pos\":{\"endColumn\":16,\"endLine\":11,\"endOffset\":102,\"startColumn\":7,\"startLine\":11,\"startOffset\":93},\"type\":\"paragraph\"}],\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":16,\"endLine\":11,\"endOffset\":102,\"startColumn\":1,\"startLine\":11,\"startOffset\":87},\"type\":\"footnote\"},{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":13,\"endOffset\":111,\"startColumn\":3,\"startLine\":13,\"startOffset\":106},\"type\":\"text\",\"value\":\"Inner\"}],\"generatedId\":\"Inner-2\",\"level\":1,\"pos\":{\"endColumn\":8,\"endLine\":13,\"endOffset\":111,\"startColumn\":1,\"startLine\":13,\"startOffset\":104},\"type\":\"heading\"}],\"extensions\":[{\"name\":\"carve.details\",\"required\":false,\"slots\":[\"title\",\"body\"],\"version\":\"1\"}],\"srcByteLength\":112,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+    "decoded extension tree tabs in a quote": {
+        "html": "<blockquote>\n  <p><strong>One <abbr title=\"Hyper\">HTML</abbr></strong></p>\n  <p>x<a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a> <abbr title=\"Hyper\">HTML</abbr></p>\n</blockquote>\n<section id=\"Inner\">\n  <h1>Inner</h1>\n  <p>After.</p>\n</section>\n<section role=\"doc-endnotes\" aria-label=\"Footnotes\">\n  <hr>\n  <ol>\n    <li id=\"fn1\">\n      <p>The note.<a href=\"#fnref1\" role=\"doc-backlink\" aria-label=\"Back to reference\">↩</a></p>\n    </li>\n  </ol>\n</section>",
+        "codes": [
+            "extension-fallback-rendered"
+        ],
+        "diagnostics": [
+            "{\"code\":\"extension-fallback-rendered\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Rendered the fallback of the extension \\\"carve.tabs\\\", which has no matching renderer\",\"path\":\"\\/children\\/0\\/children\\/0\",\"range\":{\"startOffset\":2,\"endOffset\":56}}"
+        ],
+        "suppressedDiagnostics": 0,
+        "seen": [
+            "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"children\":[],\"fallback\":[{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":16,\"endLine\":2,\"endOffset\":26,\"startColumn\":12,\"startLine\":2,\"startOffset\":22},\"type\":\"text\",\"value\":\"One \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":20,\"endLine\":2,\"endOffset\":30,\"startColumn\":16,\"startLine\":2,\"startOffset\":26},\"type\":\"abbreviation\"}],\"type\":\"strong\"}],\"type\":\"paragraph\"},{\"children\":[{\"pos\":{\"endColumn\":4,\"endLine\":3,\"endOffset\":35,\"startColumn\":3,\"startLine\":3,\"startOffset\":34},\"type\":\"text\",\"value\":\"x\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"number\":1,\"pos\":{\"endColumn\":8,\"endLine\":3,\"endOffset\":39,\"startColumn\":4,\"startLine\":3,\"startOffset\":35},\"type\":\"footnote_ref\"},{\"pos\":{\"endColumn\":9,\"endLine\":3,\"endOffset\":40,\"startColumn\":8,\"startLine\":3,\"startOffset\":39},\"type\":\"text\",\"value\":\" \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":13,\"endLine\":3,\"endOffset\":44,\"startColumn\":9,\"startLine\":3,\"startOffset\":40},\"type\":\"abbreviation\"}],\"pos\":{\"endColumn\":13,\"endLine\":3,\"endOffset\":44,\"startColumn\":3,\"startLine\":3,\"startOffset\":34},\"type\":\"paragraph\"}],\"name\":\"carve.tabs\",\"pos\":{\"endColumn\":6,\"endLine\":5,\"endOffset\":56,\"startColumn\":3,\"startLine\":1,\"startOffset\":2},\"slots\":{\"tabs\":[{\"children\":[],\"fallback\":[{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":16,\"endLine\":2,\"endOffset\":26,\"startColumn\":12,\"startLine\":2,\"startOffset\":22},\"type\":\"text\",\"value\":\"One \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":20,\"endLine\":2,\"endOffset\":30,\"startColumn\":16,\"startLine\":2,\"startOffset\":26},\"type\":\"abbreviation\"}],\"type\":\"strong\"}],\"type\":\"paragraph\"},{\"children\":[{\"pos\":{\"endColumn\":4,\"endLine\":3,\"endOffset\":35,\"startColumn\":3,\"startLine\":3,\"startOffset\":34},\"type\":\"text\",\"value\":\"x\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":8,\"endLine\":3,\"endOffset\":39,\"startColumn\":4,\"startLine\":3,\"startOffset\":35},\"type\":\"footnote_ref\"},{\"pos\":{\"endColumn\":9,\"endLine\":3,\"endOffset\":40,\"startColumn\":8,\"startLine\":3,\"startOffset\":39},\"type\":\"text\",\"value\":\" \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":13,\"endLine\":3,\"endOffset\":44,\"startColumn\":9,\"startLine\":3,\"startOffset\":40},\"type\":\"abbreviation\"}],\"pos\":{\"endColumn\":13,\"endLine\":3,\"endOffset\":44,\"startColumn\":3,\"startLine\":3,\"startOffset\":34},\"type\":\"paragraph\"}],\"name\":\"carve.tab\",\"pos\":{\"endColumn\":6,\"endLine\":4,\"endOffset\":50,\"startColumn\":3,\"startLine\":2,\"startOffset\":13},\"slots\":{\"body\":[{\"children\":[{\"pos\":{\"endColumn\":4,\"endLine\":3,\"endOffset\":35,\"startColumn\":3,\"startLine\":3,\"startOffset\":34},\"type\":\"text\",\"value\":\"x\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":8,\"endLine\":3,\"endOffset\":39,\"startColumn\":4,\"startLine\":3,\"startOffset\":35},\"type\":\"footnote_ref\"},{\"pos\":{\"endColumn\":9,\"endLine\":3,\"endOffset\":40,\"startColumn\":8,\"startLine\":3,\"startOffset\":39},\"type\":\"text\",\"value\":\" \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":13,\"endLine\":3,\"endOffset\":44,\"startColumn\":9,\"startLine\":3,\"startOffset\":40},\"type\":\"abbreviation\"}],\"pos\":{\"endColumn\":13,\"endLine\":3,\"endOffset\":44,\"startColumn\":3,\"startLine\":3,\"startOffset\":34},\"type\":\"paragraph\"}],\"title\":[{\"pos\":{\"endColumn\":16,\"endLine\":2,\"endOffset\":26,\"startColumn\":12,\"startLine\":2,\"startOffset\":22},\"type\":\"text\",\"value\":\"One \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":20,\"endLine\":2,\"endOffset\":30,\"startColumn\":16,\"startLine\":2,\"startOffset\":26},\"type\":\"abbreviation\"}]},\"source\":{\"body\":\"x[^n] HTML\\n\",\"form\":\"div\",\"name\":\"tab\",\"title\":\"One HTML\"},\"type\":\"block_extension\",\"version\":\"1\"}]},\"source\":{\"body\":\"::: tab \\\"One HTML\\\"\\nx[^n] HTML\\n:::\\n\",\"form\":\"div\",\"name\":\"tabs\"},\"type\":\"block_extension\",\"version\":\"1\"}],\"pos\":{\"endColumn\":6,\"endLine\":5,\"endOffset\":56,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"block_quote\"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":15,\"endLine\":7,\"endOffset\":72,\"startColumn\":1,\"startLine\":7,\"startOffset\":58},\"type\":\"abbreviation_def\"},{\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"pos\":{\"endColumn\":10,\"endLine\":9,\"endOffset\":83,\"startColumn\":1,\"startLine\":9,\"startOffset\":74},\"type\":\"link_reference_definition\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":16,\"endLine\":11,\"endOffset\":100,\"startColumn\":7,\"startLine\":11,\"startOffset\":91},\"type\":\"text\",\"value\":\"The note.\"}],\"pos\":{\"endColumn\":16,\"endLine\":11,\"endOffset\":100,\"startColumn\":7,\"startLine\":11,\"startOffset\":91},\"type\":\"paragraph\"}],\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":16,\"endLine\":11,\"endOffset\":100,\"startColumn\":1,\"startLine\":11,\"startOffset\":85},\"type\":\"footnote\"},{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":13,\"endOffset\":109,\"startColumn\":3,\"startLine\":13,\"startOffset\":104},\"type\":\"text\",\"value\":\"Inner\"}],\"generatedId\":\"Inner\",\"level\":1,\"pos\":{\"endColumn\":8,\"endLine\":13,\"endOffset\":109,\"startColumn\":1,\"startLine\":13,\"startOffset\":102},\"type\":\"heading\"}],\"extensions\":[{\"name\":\"carve.tab\",\"required\":false,\"slots\":[\"title\",\"body\"],\"version\":\"1\"},{\"name\":\"carve.tabs\",\"required\":false,\"slots\":[\"tabs\"],\"version\":\"1\"}],\"srcByteLength\":110,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}"
+        ]
+    },
+    "decoded extension view tabs in a quote": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"children\":[],\"fallback\":[{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":16,\"endLine\":2,\"endOffset\":26,\"startColumn\":12,\"startLine\":2,\"startOffset\":22},\"type\":\"text\",\"value\":\"One \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":20,\"endLine\":2,\"endOffset\":30,\"startColumn\":16,\"startLine\":2,\"startOffset\":26},\"type\":\"abbreviation\"}],\"type\":\"strong\"}],\"type\":\"paragraph\"},{\"children\":[{\"pos\":{\"endColumn\":4,\"endLine\":3,\"endOffset\":35,\"startColumn\":3,\"startLine\":3,\"startOffset\":34},\"type\":\"text\",\"value\":\"x\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"number\":1,\"pos\":{\"endColumn\":8,\"endLine\":3,\"endOffset\":39,\"startColumn\":4,\"startLine\":3,\"startOffset\":35},\"type\":\"footnote_ref\"},{\"pos\":{\"endColumn\":9,\"endLine\":3,\"endOffset\":40,\"startColumn\":8,\"startLine\":3,\"startOffset\":39},\"type\":\"text\",\"value\":\" \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":13,\"endLine\":3,\"endOffset\":44,\"startColumn\":9,\"startLine\":3,\"startOffset\":40},\"type\":\"abbreviation\"}],\"pos\":{\"endColumn\":13,\"endLine\":3,\"endOffset\":44,\"startColumn\":3,\"startLine\":3,\"startOffset\":34},\"type\":\"paragraph\"}],\"name\":\"carve.tabs\",\"pos\":{\"endColumn\":6,\"endLine\":5,\"endOffset\":56,\"startColumn\":3,\"startLine\":1,\"startOffset\":2},\"slots\":{\"tabs\":[{\"children\":[],\"fallback\":[{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":16,\"endLine\":2,\"endOffset\":26,\"startColumn\":12,\"startLine\":2,\"startOffset\":22},\"type\":\"text\",\"value\":\"One \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":20,\"endLine\":2,\"endOffset\":30,\"startColumn\":16,\"startLine\":2,\"startOffset\":26},\"type\":\"abbreviation\"}],\"type\":\"strong\"}],\"type\":\"paragraph\"},{\"children\":[{\"pos\":{\"endColumn\":4,\"endLine\":3,\"endOffset\":35,\"startColumn\":3,\"startLine\":3,\"startOffset\":34},\"type\":\"text\",\"value\":\"x\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":8,\"endLine\":3,\"endOffset\":39,\"startColumn\":4,\"startLine\":3,\"startOffset\":35},\"type\":\"footnote_ref\"},{\"pos\":{\"endColumn\":9,\"endLine\":3,\"endOffset\":40,\"startColumn\":8,\"startLine\":3,\"startOffset\":39},\"type\":\"text\",\"value\":\" \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":13,\"endLine\":3,\"endOffset\":44,\"startColumn\":9,\"startLine\":3,\"startOffset\":40},\"type\":\"abbreviation\"}],\"pos\":{\"endColumn\":13,\"endLine\":3,\"endOffset\":44,\"startColumn\":3,\"startLine\":3,\"startOffset\":34},\"type\":\"paragraph\"}],\"name\":\"carve.tab\",\"pos\":{\"endColumn\":6,\"endLine\":4,\"endOffset\":50,\"startColumn\":3,\"startLine\":2,\"startOffset\":13},\"slots\":{\"body\":[{\"children\":[{\"pos\":{\"endColumn\":4,\"endLine\":3,\"endOffset\":35,\"startColumn\":3,\"startLine\":3,\"startOffset\":34},\"type\":\"text\",\"value\":\"x\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":8,\"endLine\":3,\"endOffset\":39,\"startColumn\":4,\"startLine\":3,\"startOffset\":35},\"type\":\"footnote_ref\"},{\"pos\":{\"endColumn\":9,\"endLine\":3,\"endOffset\":40,\"startColumn\":8,\"startLine\":3,\"startOffset\":39},\"type\":\"text\",\"value\":\" \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":13,\"endLine\":3,\"endOffset\":44,\"startColumn\":9,\"startLine\":3,\"startOffset\":40},\"type\":\"abbreviation\"}],\"pos\":{\"endColumn\":13,\"endLine\":3,\"endOffset\":44,\"startColumn\":3,\"startLine\":3,\"startOffset\":34},\"type\":\"paragraph\"}],\"title\":[{\"pos\":{\"endColumn\":16,\"endLine\":2,\"endOffset\":26,\"startColumn\":12,\"startLine\":2,\"startOffset\":22},\"type\":\"text\",\"value\":\"One \"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":20,\"endLine\":2,\"endOffset\":30,\"startColumn\":16,\"startLine\":2,\"startOffset\":26},\"type\":\"abbreviation\"}]},\"source\":{\"body\":\"x[^n] HTML\\n\",\"form\":\"div\",\"name\":\"tab\",\"title\":\"One HTML\"},\"type\":\"block_extension\",\"version\":\"1\"}]},\"source\":{\"body\":\"::: tab \\\"One HTML\\\"\\nx[^n] HTML\\n:::\\n\",\"form\":\"div\",\"name\":\"tabs\"},\"type\":\"block_extension\",\"version\":\"1\"}],\"pos\":{\"endColumn\":6,\"endLine\":5,\"endOffset\":56,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"block_quote\"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":15,\"endLine\":7,\"endOffset\":72,\"startColumn\":1,\"startLine\":7,\"startOffset\":58},\"type\":\"abbreviation_def\"},{\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"pos\":{\"endColumn\":10,\"endLine\":9,\"endOffset\":83,\"startColumn\":1,\"startLine\":9,\"startOffset\":74},\"type\":\"link_reference_definition\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":16,\"endLine\":11,\"endOffset\":100,\"startColumn\":7,\"startLine\":11,\"startOffset\":91},\"type\":\"text\",\"value\":\"The note.\"}],\"pos\":{\"endColumn\":16,\"endLine\":11,\"endOffset\":100,\"startColumn\":7,\"startLine\":11,\"startOffset\":91},\"type\":\"paragraph\"}],\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":16,\"endLine\":11,\"endOffset\":100,\"startColumn\":1,\"startLine\":11,\"startOffset\":85},\"type\":\"footnote\"},{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":13,\"endOffset\":109,\"startColumn\":3,\"startLine\":13,\"startOffset\":104},\"type\":\"text\",\"value\":\"Inner\"}],\"generatedId\":\"Inner\",\"level\":1,\"pos\":{\"endColumn\":8,\"endLine\":13,\"endOffset\":109,\"startColumn\":1,\"startLine\":13,\"startOffset\":102},\"type\":\"heading\"}],\"extensions\":[{\"name\":\"carve.tab\",\"required\":false,\"slots\":[\"title\",\"body\"],\"version\":\"1\"},{\"name\":\"carve.tabs\",\"required\":false,\"slots\":[\"tabs\"],\"version\":\"1\"}],\"srcByteLength\":110,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+    "decoded extension tree list table": {
+        "html": "<ul>\n  <li>\n    <ul>\n      <li><abbr title=\"Hyper\">HTML</abbr></li>\n      <li><a href=\"/url\">k</a> x<a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a></li>\n    </ul>\n  </li>\n</ul>\n<section id=\"Inner\">\n  <h1>Inner</h1>\n  <p>After.</p>\n</section>\n<section role=\"doc-endnotes\" aria-label=\"Footnotes\">\n  <hr>\n  <ol>\n    <li id=\"fn1\">\n      <p>The note.<a href=\"#fnref1\" role=\"doc-backlink\" aria-label=\"Back to reference\">↩</a></p>\n    </li>\n  </ol>\n</section>",
+        "codes": [
+            "extension-fallback-rendered"
+        ],
+        "diagnostics": [
+            "{\"code\":\"extension-fallback-rendered\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Rendered the fallback of the extension \\\"carve.listTable\\\", which has no matching renderer\",\"path\":\"\\/children\\/0\",\"range\":{\"startOffset\":0,\"endOffset\":41}}"
+        ],
+        "suppressedDiagnostics": 0,
+        "seen": [
+            "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[],\"fallback\":[{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":9,\"endLine\":2,\"endOffset\":23,\"startColumn\":5,\"startLine\":2,\"startOffset\":19},\"type\":\"abbreviation\"}],\"pos\":{\"endColumn\":9,\"endLine\":2,\"endOffset\":23,\"startColumn\":5,\"startLine\":2,\"startOffset\":19},\"type\":\"paragraph\"}],\"pos\":{\"endColumn\":9,\"endLine\":2,\"endOffset\":23,\"startColumn\":3,\"startLine\":2,\"startOffset\":17},\"type\":\"list_item\"},{\"children\":[{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":7,\"endLine\":3,\"endOffset\":30,\"startColumn\":6,\"startLine\":3,\"startOffset\":29},\"type\":\"text\",\"value\":\"k\"}],\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"pos\":{\"endColumn\":8,\"endLine\":3,\"endOffset\":31,\"startColumn\":5,\"startLine\":3,\"startOffset\":28},\"refForm\":\"shortcut\",\"type\":\"link\"},{\"pos\":{\"endColumn\":10,\"endLine\":3,\"endOffset\":33,\"startColumn\":8,\"startLine\":3,\"startOffset\":31},\"type\":\"text\",\"value\":\" x\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"number\":1,\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":10,\"startLine\":3,\"startOffset\":33},\"type\":\"footnote_ref\"}],\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":5,\"startLine\":3,\"startOffset\":28},\"type\":\"paragraph\"}],\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":3,\"startLine\":3,\"startOffset\":26},\"type\":\"list_item\"}],\"marker\":{\"char\":\"-\",\"kind\":\"bullet\"},\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":3,\"startLine\":2,\"startOffset\":17},\"spacing\":\"tight\",\"type\":\"list\"}],\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":1,\"startLine\":2,\"startOffset\":15},\"type\":\"list_item\"}],\"marker\":{\"char\":\"-\",\"kind\":\"bullet\"},\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":1,\"startLine\":2,\"startOffset\":15},\"spacing\":\"tight\",\"type\":\"list\"}],\"name\":\"carve.listTable\",\"pos\":{\"endColumn\":4,\"endLine\":4,\"endOffset\":41,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"slots\":{\"caption\":[],\"rows\":[{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":9,\"endLine\":2,\"endOffset\":23,\"startColumn\":5,\"startLine\":2,\"startOffset\":19},\"type\":\"abbreviation\"}],\"pos\":{\"endColumn\":9,\"endLine\":2,\"endOffset\":23,\"startColumn\":5,\"startLine\":2,\"startOffset\":19},\"type\":\"paragraph\"}],\"pos\":{\"endColumn\":9,\"endLine\":2,\"endOffset\":23,\"startColumn\":3,\"startLine\":2,\"startOffset\":17},\"type\":\"list_item\"},{\"children\":[{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":7,\"endLine\":3,\"endOffset\":30,\"startColumn\":6,\"startLine\":3,\"startOffset\":29},\"type\":\"text\",\"value\":\"k\"}],\"key\":\"k\",\"namespace\":\"link\",\"pos\":{\"endColumn\":8,\"endLine\":3,\"endOffset\":31,\"startColumn\":5,\"startLine\":3,\"startOffset\":28},\"refForm\":\"shortcut\",\"type\":\"link\"},{\"pos\":{\"endColumn\":10,\"endLine\":3,\"endOffset\":33,\"startColumn\":8,\"startLine\":3,\"startOffset\":31},\"type\":\"text\",\"value\":\" x\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":10,\"startLine\":3,\"startOffset\":33},\"type\":\"footnote_ref\"}],\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":5,\"startLine\":3,\"startOffset\":28},\"type\":\"paragraph\"}],\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":3,\"startLine\":3,\"startOffset\":26},\"type\":\"list_item\"}],\"marker\":{\"char\":\"-\",\"kind\":\"bullet\"},\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":3,\"startLine\":2,\"startOffset\":17},\"spacing\":\"tight\",\"type\":\"list\"}],\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":1,\"startLine\":2,\"startOffset\":15},\"type\":\"list_item\"}],\"marker\":{\"char\":\"-\",\"kind\":\"bullet\"},\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":1,\"startLine\":2,\"startOffset\":15},\"spacing\":\"tight\",\"type\":\"list\"}]},\"source\":{\"body\":\"- - HTML\\n  - [k] x[^n]\\n\",\"form\":\"div\",\"name\":\"list-table\"},\"type\":\"block_extension\",\"version\":\"1\"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":15,\"endLine\":6,\"endOffset\":57,\"startColumn\":1,\"startLine\":6,\"startOffset\":43},\"type\":\"abbreviation_def\"},{\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"pos\":{\"endColumn\":10,\"endLine\":8,\"endOffset\":68,\"startColumn\":1,\"startLine\":8,\"startOffset\":59},\"type\":\"link_reference_definition\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":16,\"endLine\":10,\"endOffset\":85,\"startColumn\":7,\"startLine\":10,\"startOffset\":76},\"type\":\"text\",\"value\":\"The note.\"}],\"pos\":{\"endColumn\":16,\"endLine\":10,\"endOffset\":85,\"startColumn\":7,\"startLine\":10,\"startOffset\":76},\"type\":\"paragraph\"}],\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":16,\"endLine\":10,\"endOffset\":85,\"startColumn\":1,\"startLine\":10,\"startOffset\":70},\"type\":\"footnote\"},{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":12,\"endOffset\":94,\"startColumn\":3,\"startLine\":12,\"startOffset\":89},\"type\":\"text\",\"value\":\"Inner\"}],\"generatedId\":\"Inner\",\"level\":1,\"pos\":{\"endColumn\":8,\"endLine\":12,\"endOffset\":94,\"startColumn\":1,\"startLine\":12,\"startOffset\":87},\"type\":\"heading\"}],\"extensions\":[{\"name\":\"carve.listTable\",\"required\":false,\"slots\":[\"rows\",\"caption\"],\"version\":\"1\"}],\"srcByteLength\":95,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}"
+        ]
+    },
+    "decoded extension view list table": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[],\"fallback\":[{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":9,\"endLine\":2,\"endOffset\":23,\"startColumn\":5,\"startLine\":2,\"startOffset\":19},\"type\":\"abbreviation\"}],\"pos\":{\"endColumn\":9,\"endLine\":2,\"endOffset\":23,\"startColumn\":5,\"startLine\":2,\"startOffset\":19},\"type\":\"paragraph\"}],\"pos\":{\"endColumn\":9,\"endLine\":2,\"endOffset\":23,\"startColumn\":3,\"startLine\":2,\"startOffset\":17},\"type\":\"list_item\"},{\"children\":[{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":7,\"endLine\":3,\"endOffset\":30,\"startColumn\":6,\"startLine\":3,\"startOffset\":29},\"type\":\"text\",\"value\":\"k\"}],\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"pos\":{\"endColumn\":8,\"endLine\":3,\"endOffset\":31,\"startColumn\":5,\"startLine\":3,\"startOffset\":28},\"refForm\":\"shortcut\",\"type\":\"link\"},{\"pos\":{\"endColumn\":10,\"endLine\":3,\"endOffset\":33,\"startColumn\":8,\"startLine\":3,\"startOffset\":31},\"type\":\"text\",\"value\":\" x\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"number\":1,\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":10,\"startLine\":3,\"startOffset\":33},\"type\":\"footnote_ref\"}],\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":5,\"startLine\":3,\"startOffset\":28},\"type\":\"paragraph\"}],\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":3,\"startLine\":3,\"startOffset\":26},\"type\":\"list_item\"}],\"marker\":{\"char\":\"-\",\"kind\":\"bullet\"},\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":3,\"startLine\":2,\"startOffset\":17},\"spacing\":\"tight\",\"type\":\"list\"}],\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":1,\"startLine\":2,\"startOffset\":15},\"type\":\"list_item\"}],\"marker\":{\"char\":\"-\",\"kind\":\"bullet\"},\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":1,\"startLine\":2,\"startOffset\":15},\"spacing\":\"tight\",\"type\":\"list\"}],\"name\":\"carve.listTable\",\"pos\":{\"endColumn\":4,\"endLine\":4,\"endOffset\":41,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"slots\":{\"caption\":[],\"rows\":[{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":9,\"endLine\":2,\"endOffset\":23,\"startColumn\":5,\"startLine\":2,\"startOffset\":19},\"type\":\"abbreviation\"}],\"pos\":{\"endColumn\":9,\"endLine\":2,\"endOffset\":23,\"startColumn\":5,\"startLine\":2,\"startOffset\":19},\"type\":\"paragraph\"}],\"pos\":{\"endColumn\":9,\"endLine\":2,\"endOffset\":23,\"startColumn\":3,\"startLine\":2,\"startOffset\":17},\"type\":\"list_item\"},{\"children\":[{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":7,\"endLine\":3,\"endOffset\":30,\"startColumn\":6,\"startLine\":3,\"startOffset\":29},\"type\":\"text\",\"value\":\"k\"}],\"key\":\"k\",\"namespace\":\"link\",\"pos\":{\"endColumn\":8,\"endLine\":3,\"endOffset\":31,\"startColumn\":5,\"startLine\":3,\"startOffset\":28},\"refForm\":\"shortcut\",\"type\":\"link\"},{\"pos\":{\"endColumn\":10,\"endLine\":3,\"endOffset\":33,\"startColumn\":8,\"startLine\":3,\"startOffset\":31},\"type\":\"text\",\"value\":\" x\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":10,\"startLine\":3,\"startOffset\":33},\"type\":\"footnote_ref\"}],\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":5,\"startLine\":3,\"startOffset\":28},\"type\":\"paragraph\"}],\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":3,\"startLine\":3,\"startOffset\":26},\"type\":\"list_item\"}],\"marker\":{\"char\":\"-\",\"kind\":\"bullet\"},\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":3,\"startLine\":2,\"startOffset\":17},\"spacing\":\"tight\",\"type\":\"list\"}],\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":1,\"startLine\":2,\"startOffset\":15},\"type\":\"list_item\"}],\"marker\":{\"char\":\"-\",\"kind\":\"bullet\"},\"pos\":{\"endColumn\":14,\"endLine\":3,\"endOffset\":37,\"startColumn\":1,\"startLine\":2,\"startOffset\":15},\"spacing\":\"tight\",\"type\":\"list\"}]},\"source\":{\"body\":\"- - HTML\\n  - [k] x[^n]\\n\",\"form\":\"div\",\"name\":\"list-table\"},\"type\":\"block_extension\",\"version\":\"1\"},{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":15,\"endLine\":6,\"endOffset\":57,\"startColumn\":1,\"startLine\":6,\"startOffset\":43},\"type\":\"abbreviation_def\"},{\"href\":\"/url\",\"key\":\"k\",\"namespace\":\"link\",\"pos\":{\"endColumn\":10,\"endLine\":8,\"endOffset\":68,\"startColumn\":1,\"startLine\":8,\"startOffset\":59},\"type\":\"link_reference_definition\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":16,\"endLine\":10,\"endOffset\":85,\"startColumn\":7,\"startLine\":10,\"startOffset\":76},\"type\":\"text\",\"value\":\"The note.\"}],\"pos\":{\"endColumn\":16,\"endLine\":10,\"endOffset\":85,\"startColumn\":7,\"startLine\":10,\"startOffset\":76},\"type\":\"paragraph\"}],\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":16,\"endLine\":10,\"endOffset\":85,\"startColumn\":1,\"startLine\":10,\"startOffset\":70},\"type\":\"footnote\"},{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":12,\"endOffset\":94,\"startColumn\":3,\"startLine\":12,\"startOffset\":89},\"type\":\"text\",\"value\":\"Inner\"}],\"generatedId\":\"Inner\",\"level\":1,\"pos\":{\"endColumn\":8,\"endLine\":12,\"endOffset\":94,\"startColumn\":1,\"startLine\":12,\"startOffset\":87},\"type\":\"heading\"}],\"extensions\":[{\"name\":\"carve.listTable\",\"required\":false,\"slots\":[\"rows\",\"caption\"],\"version\":\"1\"}],\"srcByteLength\":95,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+    "snippet view an unresolved inline use 0 0": {
+        "html": "<p>a {{ $missing }} b</p>\n<p>After.</p>",
+        "codes": [
+            "snippet-unresolved"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-unresolved\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"No snippet is named \\\"$missing\\\". Wrote the use as text.\",\"path\":\"\\/children\\/0\\/children\\/1\",\"range\":{\"startOffset\":2,\"endOffset\":16}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view an unresolved inline use 0 1": {
+        "html": "<p>a {{ $missing }} b</p>\n<p>After.</p>",
+        "codes": [
+            "snippet-unresolved"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-unresolved\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"No snippet is named \\\"$missing\\\". Wrote the use as text.\",\"path\":\"\\/children\\/0\\/children\\/1\",\"range\":{\"startOffset\":2,\"endOffset\":16}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view an unresolved inline use 0 2": {
+        "html": "<p>a {{ $missing }} b</p>\n<p>After.</p>",
+        "codes": [
+            "snippet-unresolved"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-unresolved\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"No snippet is named \\\"$missing\\\". Wrote the use as text.\",\"path\":\"\\/children\\/0\\/children\\/1\",\"range\":{\"startOffset\":2,\"endOffset\":16}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view an unresolved inline use 1 0": {
+        "html": "<p>a {{ $missing }} b</p>",
+        "codes": [
+            "snippet-unresolved"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-unresolved\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"No snippet is named \\\"$missing\\\". Wrote the use as text.\",\"path\":\"\\/children\\/0\\/children\\/1\",\"range\":{\"startOffset\":2,\"endOffset\":16}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view an unresolved inline use 1 1": {
+        "html": "<p>a {{ $missing }} b</p>",
+        "codes": [
+            "snippet-unresolved"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-unresolved\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"No snippet is named \\\"$missing\\\". Wrote the use as text.\",\"path\":\"\\/children\\/0\\/children\\/1\",\"range\":{\"startOffset\":2,\"endOffset\":16}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view an unresolved inline use 1 2": {
+        "html": "<p>a {{ $missing }} b</p>",
+        "codes": [
+            "snippet-unresolved"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-unresolved\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"No snippet is named \\\"$missing\\\". Wrote the use as text.\",\"path\":\"\\/children\\/0\\/children\\/1\",\"range\":{\"startOffset\":2,\"endOffset\":16}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view an unresolved inline use 2 0": {
+        "html": "",
+        "codes": [
+            "snippet-unresolved"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-unresolved\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"No snippet is named \\\"$missing\\\". Wrote the use as text.\",\"range\":{\"startOffset\":2,\"endOffset\":16}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view an unresolved inline use 2 1": {
+        "html": "",
+        "codes": [
+            "snippet-unresolved"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-unresolved\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"No snippet is named \\\"$missing\\\". Wrote the use as text.\",\"range\":{\"startOffset\":2,\"endOffset\":16}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view an unresolved inline use 2 2": {
+        "html": "",
+        "codes": [
+            "snippet-unresolved"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-unresolved\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"No snippet is named \\\"$missing\\\". Wrote the use as text.\",\"range\":{\"startOffset\":2,\"endOffset\":16}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view an unresolved block use 0 0": {
+        "html": "<p>X and</p>\n<p>{{ $w }}</p>\n<p>After.</p>",
+        "codes": [
+            "snippet-unresolved"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-unresolved\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"No snippet is named \\\"$w\\\". Wrote the use as text.\",\"path\":\"\\/children\\/2\",\"range\":{\"startOffset\":23,\"endOffset\":31}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view an unresolved block use 0 1": {
+        "html": "<p>X and</p>\n<p>{{ $w }}</p>\n<p>After.</p>",
+        "codes": [
+            "snippet-unresolved"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-unresolved\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"No snippet is named \\\"$w\\\". Wrote the use as text.\",\"path\":\"\\/children\\/2\",\"range\":{\"startOffset\":23,\"endOffset\":31}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view an unresolved block use 0 2": {
+        "html": "<p>X and</p>\n<p>{{ $w }}</p>\n<p>After.</p>",
+        "codes": [
+            "snippet-unresolved"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-unresolved\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"No snippet is named \\\"$w\\\". Wrote the use as text.\",\"path\":\"\\/children\\/2\",\"range\":{\"startOffset\":23,\"endOffset\":31}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view an unresolved block use 1 0": {
+        "html": "<p>{{ $w }}</p>\n<p>X and</p>",
+        "codes": [
+            "snippet-unresolved"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-unresolved\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"No snippet is named \\\"$w\\\". Wrote the use as text.\",\"path\":\"\\/children\\/0\",\"range\":{\"startOffset\":23,\"endOffset\":31}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view an unresolved block use 1 1": {
+        "html": "<p>{{ $w }}</p>\n<p>X and</p>",
+        "codes": [
+            "snippet-unresolved"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-unresolved\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"No snippet is named \\\"$w\\\". Wrote the use as text.\",\"path\":\"\\/children\\/0\",\"range\":{\"startOffset\":23,\"endOffset\":31}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view an unresolved block use 1 2": {
+        "html": "<p>{{ $w }}</p>\n<p>X and</p>",
+        "codes": [
+            "snippet-unresolved"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-unresolved\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"No snippet is named \\\"$w\\\". Wrote the use as text.\",\"path\":\"\\/children\\/0\",\"range\":{\"startOffset\":23,\"endOffset\":31}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view an unresolved block use 2 0": {
+        "html": "<p>X and</p>\n<p>{{ $w }}</p>",
+        "codes": [
+            "snippet-unresolved"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-unresolved\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"No snippet is named \\\"$w\\\". Wrote the use as text.\",\"path\":\"\\/children\\/1\",\"range\":{\"startOffset\":23,\"endOffset\":31}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view an unresolved block use 2 1": {
+        "html": "<p>X and</p>\n<p>{{ $w }}</p>",
+        "codes": [
+            "snippet-unresolved"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-unresolved\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"No snippet is named \\\"$w\\\". Wrote the use as text.\",\"path\":\"\\/children\\/1\",\"range\":{\"startOffset\":23,\"endOffset\":31}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view an unresolved block use 2 2": {
+        "html": "<p>X and</p>\n<p>{{ $w }}</p>",
+        "codes": [
+            "snippet-unresolved"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-unresolved\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"No snippet is named \\\"$w\\\". Wrote the use as text.\",\"path\":\"\\/children\\/1\",\"range\":{\"startOffset\":23,\"endOffset\":31}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a cycle inside a copy 0 0": {
+        "html": "<p>x {{ $a }}</p>\n<p>After.</p>",
+        "codes": [
+            "snippet-cycle"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-cycle\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Snippet \\\"$a\\\" was not expanded: it would use itself. Wrote it as text.\",\"range\":{\"startOffset\":8,\"endOffset\":16}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a cycle inside a copy 0 1": {
+        "html": "<p>x {{ $a }}</p>\n<p>After.</p>",
+        "codes": [
+            "snippet-cycle"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-cycle\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Snippet \\\"$a\\\" was not expanded: it would use itself. Wrote it as text.\",\"range\":{\"startOffset\":8,\"endOffset\":16}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a cycle inside a copy 0 2": {
+        "html": "<p>x {{ $a }}</p>\n<p>After.</p>",
+        "codes": [
+            "snippet-cycle"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-cycle\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Snippet \\\"$a\\\" was not expanded: it would use itself. Wrote it as text.\",\"range\":{\"startOffset\":8,\"endOffset\":16}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a cycle inside a copy 1 0": {
+        "html": "<p>x {{ $a }}</p>",
+        "codes": [
+            "snippet-cycle"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-cycle\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Snippet \\\"$a\\\" was not expanded: it would use itself. Wrote it as text.\",\"range\":{\"startOffset\":8,\"endOffset\":16}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a cycle inside a copy 1 1": {
+        "html": "<p>x {{ $a }}</p>",
+        "codes": [
+            "snippet-cycle"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-cycle\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Snippet \\\"$a\\\" was not expanded: it would use itself. Wrote it as text.\",\"range\":{\"startOffset\":8,\"endOffset\":16}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a cycle inside a copy 1 2": {
+        "html": "<p>x {{ $a }}</p>",
+        "codes": [
+            "snippet-cycle"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-cycle\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Snippet \\\"$a\\\" was not expanded: it would use itself. Wrote it as text.\",\"range\":{\"startOffset\":8,\"endOffset\":16}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a cycle inside a copy 2 0": {
+        "html": "<p>x {{ $a }}</p>",
+        "codes": [
+            "snippet-cycle"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-cycle\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Snippet \\\"$a\\\" was not expanded: it would use itself. Wrote it as text.\",\"range\":{\"startOffset\":8,\"endOffset\":16}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a cycle inside a copy 2 1": {
+        "html": "<p>x {{ $a }}</p>",
+        "codes": [
+            "snippet-cycle"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-cycle\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Snippet \\\"$a\\\" was not expanded: it would use itself. Wrote it as text.\",\"range\":{\"startOffset\":8,\"endOffset\":16}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a cycle inside a copy 2 2": {
+        "html": "<p>x {{ $a }}</p>",
+        "codes": [
+            "snippet-cycle"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-cycle\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Snippet \\\"$a\\\" was not expanded: it would use itself. Wrote it as text.\",\"range\":{\"startOffset\":8,\"endOffset\":16}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a loss beside a copy 0 0": {
+        "html": "<p>x <strong>a</strong> <code>b</code> c <a href=\"\">y</a></p>\n<p>After.</p>",
+        "codes": [
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/1\\/children\\/3\\/href\",\"range\":{\"startOffset\":32,\"endOffset\":44}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a loss beside a copy 0 1": {
+        "html": "<p>x <strong>a</strong> <code>b</code> c <a href=\"\">y</a></p>\n<p>After.</p>",
+        "codes": [
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/1\\/children\\/3\\/href\",\"range\":{\"startOffset\":32,\"endOffset\":44}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a loss beside a copy 0 2": {
+        "html": "<p>x <strong>a</strong> <code>b</code> c <a href=\"\">y</a></p>\n<p>After.</p>",
+        "codes": [
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/1\\/children\\/3\\/href\",\"range\":{\"startOffset\":28,\"endOffset\":45}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a loss beside a copy 1 0": {
+        "html": "<p>x <strong>a</strong> <code>b</code> c <a href=\"\">y</a></p>",
+        "codes": [
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/0\\/children\\/3\\/href\",\"range\":{\"startOffset\":32,\"endOffset\":44}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a loss beside a copy 1 1": {
+        "html": "<p>x <strong>a</strong> <code>b</code> c <a href=\"\">y</a></p>",
+        "codes": [
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/0\\/children\\/3\\/href\",\"range\":{\"startOffset\":32,\"endOffset\":44}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a loss beside a copy 1 2": {
+        "html": "<p>x <strong>a</strong> <code>b</code> c <a href=\"\">y</a></p>",
+        "codes": [
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/0\\/children\\/3\\/href\",\"range\":{\"startOffset\":28,\"endOffset\":45}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a loss beside a copy 2 0": {
+        "html": "<p>x <strong>a</strong> <code>b</code> c <a href=\"\">y</a></p>",
+        "codes": [
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/0\\/children\\/3\\/href\",\"range\":{\"startOffset\":32,\"endOffset\":44}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a loss beside a copy 2 1": {
+        "html": "<p>x <strong>a</strong> <code>b</code> c <a href=\"\">y</a></p>",
+        "codes": [
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/0\\/children\\/3\\/href\",\"range\":{\"startOffset\":32,\"endOffset\":44}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a loss beside a copy 2 2": {
+        "html": "<p>x <strong>a</strong> <code>b</code> c <a href=\"\">y</a></p>",
+        "codes": [
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/0\\/children\\/3\\/href\",\"range\":{\"startOffset\":28,\"endOffset\":45}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a loss inside a copy 0 0": {
+        "html": "<p>x <a href=\"\">y</a> and <a href=\"\">y</a></p>\n<p>After.</p>",
+        "codes": [
+            "destination-denied",
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/0\\/children\\/0\\/href\",\"range\":{\"startOffset\":10,\"endOffset\":22}}",
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/0\\/children\\/0\\/href\",\"range\":{\"startOffset\":10,\"endOffset\":22}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a loss inside a copy 0 1": {
+        "html": "<p>x <a href=\"\">y</a> and <a href=\"\">y</a></p>\n<p>After.</p>",
+        "codes": [
+            "destination-denied",
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/0\\/children\\/0\\/href\",\"range\":{\"startOffset\":10,\"endOffset\":22}}",
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/0\\/children\\/0\\/href\",\"range\":{\"startOffset\":10,\"endOffset\":22}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a loss inside a copy 0 2": {
+        "html": "<p>x <a href=\"\">y</a> and <a href=\"\">y</a></p>\n<p>After.</p>",
+        "codes": [
+            "destination-denied",
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/0\\/children\\/0\\/href\",\"range\":{\"startOffset\":6,\"endOffset\":23}}",
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/0\\/children\\/0\\/href\",\"range\":{\"startOffset\":6,\"endOffset\":23}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a loss inside a copy 1 0": {
+        "html": "<p>x <a href=\"\">y</a> and <a href=\"\">y</a></p>",
+        "codes": [
+            "destination-denied",
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/1\\/children\\/0\\/href\",\"range\":{\"startOffset\":10,\"endOffset\":22}}",
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/1\\/children\\/0\\/href\",\"range\":{\"startOffset\":10,\"endOffset\":22}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a loss inside a copy 1 1": {
+        "html": "<p>x <a href=\"\">y</a> and <a href=\"\">y</a></p>",
+        "codes": [
+            "destination-denied",
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/1\\/children\\/0\\/href\",\"range\":{\"startOffset\":10,\"endOffset\":22}}",
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/1\\/children\\/0\\/href\",\"range\":{\"startOffset\":10,\"endOffset\":22}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a loss inside a copy 1 2": {
+        "html": "<p>x <a href=\"\">y</a> and <a href=\"\">y</a></p>",
+        "codes": [
+            "destination-denied",
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/1\\/children\\/0\\/href\",\"range\":{\"startOffset\":6,\"endOffset\":23}}",
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/1\\/children\\/0\\/href\",\"range\":{\"startOffset\":6,\"endOffset\":23}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a loss inside a copy 2 0": {
+        "html": "<p>x <a href=\"\">y</a> and <a href=\"\">y</a></p>",
+        "codes": [
+            "destination-denied",
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"range\":{\"startOffset\":10,\"endOffset\":22}}",
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"range\":{\"startOffset\":10,\"endOffset\":22}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a loss inside a copy 2 1": {
+        "html": "<p>x <a href=\"\">y</a> and <a href=\"\">y</a></p>",
+        "codes": [
+            "destination-denied",
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"range\":{\"startOffset\":10,\"endOffset\":22}}",
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"range\":{\"startOffset\":10,\"endOffset\":22}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a loss inside a copy 2 2": {
+        "html": "<p>x <a href=\"\">y</a> and <a href=\"\">y</a></p>",
+        "codes": [
+            "destination-denied",
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"range\":{\"startOffset\":6,\"endOffset\":23}}",
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"range\":{\"startOffset\":6,\"endOffset\":23}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a cycle and a loss after it 0 0": {
+        "html": "<p>x {{ $a }}</p>\n<p>end <a href=\"\">z</a></p>\n<p>After.</p>",
+        "codes": [
+            "snippet-cycle",
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-cycle\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Snippet \\\"$a\\\" was not expanded: it would use itself. Wrote it as text.\",\"range\":{\"startOffset\":8,\"endOffset\":16}}",
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/2\\/children\\/1\\/href\",\"range\":{\"startOffset\":36,\"endOffset\":48}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a cycle and a loss after it 0 1": {
+        "html": "<p>x {{ $a }}</p>\n<p>end <a href=\"\">z</a></p>\n<p>After.</p>",
+        "codes": [
+            "snippet-cycle",
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-cycle\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Snippet \\\"$a\\\" was not expanded: it would use itself. Wrote it as text.\",\"range\":{\"startOffset\":8,\"endOffset\":16}}",
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/2\\/children\\/1\\/href\",\"range\":{\"startOffset\":36,\"endOffset\":48}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a cycle and a loss after it 0 2": {
+        "html": "<p>x {{ $a }}</p>\n<p>end <a href=\"\">z</a></p>\n<p>After.</p>",
+        "codes": [
+            "snippet-cycle",
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-cycle\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Snippet \\\"$a\\\" was not expanded: it would use itself. Wrote it as text.\",\"range\":{\"startOffset\":8,\"endOffset\":16}}",
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/2\\/children\\/1\\/href\",\"range\":{\"startOffset\":32,\"endOffset\":49}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a cycle and a loss after it 1 0": {
+        "html": "<p>end <a href=\"\">z</a></p>\n<p>x {{ $a }}</p>",
+        "codes": [
+            "snippet-cycle",
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-cycle\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Snippet \\\"$a\\\" was not expanded: it would use itself. Wrote it as text.\",\"range\":{\"startOffset\":8,\"endOffset\":16}}",
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/0\\/children\\/1\\/href\",\"range\":{\"startOffset\":36,\"endOffset\":48}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a cycle and a loss after it 1 1": {
+        "html": "<p>end <a href=\"\">z</a></p>\n<p>x {{ $a }}</p>",
+        "codes": [
+            "snippet-cycle",
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-cycle\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Snippet \\\"$a\\\" was not expanded: it would use itself. Wrote it as text.\",\"range\":{\"startOffset\":8,\"endOffset\":16}}",
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/0\\/children\\/1\\/href\",\"range\":{\"startOffset\":36,\"endOffset\":48}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a cycle and a loss after it 1 2": {
+        "html": "<p>end <a href=\"\">z</a></p>\n<p>x {{ $a }}</p>",
+        "codes": [
+            "snippet-cycle",
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-cycle\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Snippet \\\"$a\\\" was not expanded: it would use itself. Wrote it as text.\",\"range\":{\"startOffset\":8,\"endOffset\":16}}",
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/0\\/children\\/1\\/href\",\"range\":{\"startOffset\":32,\"endOffset\":49}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a cycle and a loss after it 2 0": {
+        "html": "<p>x {{ $a }}</p>\n<p>end <a href=\"\">z</a></p>",
+        "codes": [
+            "snippet-cycle",
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-cycle\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Snippet \\\"$a\\\" was not expanded: it would use itself. Wrote it as text.\",\"range\":{\"startOffset\":8,\"endOffset\":16}}",
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/1\\/children\\/1\\/href\",\"range\":{\"startOffset\":36,\"endOffset\":48}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a cycle and a loss after it 2 1": {
+        "html": "<p>x {{ $a }}</p>\n<p>end <a href=\"\">z</a></p>",
+        "codes": [
+            "snippet-cycle",
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-cycle\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Snippet \\\"$a\\\" was not expanded: it would use itself. Wrote it as text.\",\"range\":{\"startOffset\":8,\"endOffset\":16}}",
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/1\\/children\\/1\\/href\",\"range\":{\"startOffset\":36,\"endOffset\":48}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "snippet view a cycle and a loss after it 2 2": {
+        "html": "<p>x {{ $a }}</p>\n<p>end <a href=\"\">z</a></p>",
+        "codes": [
+            "snippet-cycle",
+            "destination-denied"
+        ],
+        "diagnostics": [
+            "{\"code\":\"snippet-cycle\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Snippet \\\"$a\\\" was not expanded: it would use itself. Wrote it as text.\",\"range\":{\"startOffset\":8,\"endOffset\":16}}",
+            "{\"code\":\"destination-denied\",\"severity\":\"error\",\"channel\":\"render-loss\",\"message\":\"Blanked a denied destination scheme\",\"path\":\"\\/children\\/1\\/children\\/1\\/href\",\"range\":{\"startOffset\":32,\"endOffset\":49}}"
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "expanded include": {
+        "html": "<p>Intro <a href=\"/url\">k</a>.</p>\n<p>Hello <strong>x</strong> and <a href=\"/url\">k</a> and <abbr title=\"Hyper\">HTML</abbr><a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a>.</p>\n<section id=\"Inside\">\n  <h1>Inside</h1>\n  <p>After.</p>\n</section>\n<section role=\"doc-endnotes\" aria-label=\"Footnotes\">\n  <hr>\n  <ol>\n    <li id=\"fn1\">\n      <p>Note.<a href=\"#fnref1\" role=\"doc-backlink\" aria-label=\"Back to reference\">↩</a></p>\n    </li>\n  </ol>\n</section>",
+        "codes": [],
+        "diagnostics": [],
+        "suppressedDiagnostics": 0
+    }
+}

@@ -1,0 +1,222 @@
+{
+    "[^]^\\^[^n]": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 11,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "[^]^^"
+                    },
+                    {
+                        "type": "footnote_ref",
+                        "key": "n",
+                        "namespace": "footnote"
+                    }
+                ]
+            }
+        ]
+    },
+    "\\^[^n][^]": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 10,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "^"
+                    },
+                    {
+                        "type": "footnote_ref",
+                        "key": "n",
+                        "namespace": "footnote"
+                    },
+                    {
+                        "type": "text",
+                        "value": "[^]"
+                    }
+                ]
+            }
+        ]
+    },
+    "^\\^[^n]^^([^]": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 14,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "^^"
+                    },
+                    {
+                        "type": "footnote_ref",
+                        "key": "n",
+                        "namespace": "footnote"
+                    },
+                    {
+                        "type": "text",
+                        "value": "^^([^]"
+                    }
+                ]
+            }
+        ]
+    },
+    "^)\\^[^n][^n](\\^": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 16,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "^)^"
+                    },
+                    {
+                        "type": "footnote_ref",
+                        "key": "n",
+                        "namespace": "footnote"
+                    },
+                    {
+                        "type": "footnote_ref",
+                        "key": "n",
+                        "namespace": "footnote"
+                    },
+                    {
+                        "type": "text",
+                        "value": "(^"
+                    }
+                ]
+            }
+        ]
+    },
+    "[^n]^[\\[^^[^n]!^[": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 18,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "footnote_ref",
+                        "key": "n",
+                        "namespace": "footnote"
+                    },
+                    {
+                        "type": "text",
+                        "value": "^[[^"
+                    },
+                    {
+                        "type": "inline_footnote",
+                        "number": 1,
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "^n"
+                            }
+                        ]
+                    },
+                    {
+                        "type": "text",
+                        "value": "!^["
+                    }
+                ]
+            }
+        ]
+    },
+    "^^[\\[](^^": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 10,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "^"
+                    },
+                    {
+                        "type": "inline_footnote",
+                        "number": 1,
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "["
+                            }
+                        ]
+                    },
+                    {
+                        "type": "text",
+                        "value": "(^^"
+                    }
+                ]
+            }
+        ]
+    },
+    "^[\\[](z)": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 9,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "inline_footnote",
+                        "number": 1,
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "["
+                            }
+                        ]
+                    },
+                    {
+                        "type": "text",
+                        "value": "(z)"
+                    }
+                ]
+            }
+        ]
+    }
+}

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -57,12 +57,12 @@ final class ReadonlySnippetReferenceTest extends TestCase
     {
         [$options, $host] = Opts::render(Corpus::caseOptions($case));
         $result = (new ReadonlyHtml())->ofSource($source, $options, true, $host);
-        $engine = Engine::renderWithDiagnostics($source, $options ?? [], $host);
+        $engine = EngineOracleFixture::load('ReadonlySnippetReferenceTest/render')[$this->dataName()];
 
         $this->assertNotNull($result);
-        $this->assertSame($engine->html, $result->html);
+        $this->assertSame($engine['html'], $result->html);
         $this->assertSame(
-            array_map(static fn ($entry): string => (string)json_encode($entry), $engine->diagnostics),
+            $engine['diagnostics'],
             array_map(static fn ($entry): string => (string)json_encode($entry), $result->diagnostics),
         );
     }

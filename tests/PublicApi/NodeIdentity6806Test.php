@@ -8,7 +8,6 @@ use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\EditorChange;
 use MarkupCarve\Carve\Ast\EditorSnapshot;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Spoiler;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -21,7 +20,7 @@ final class NodeIdentity6806Test extends TestCase
      */
     private static function tree(string $source = "First.\n\nSecond."): array
     {
-        return json_decode(Engine::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+        return json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
     }
 
     /**
@@ -302,7 +301,7 @@ final class NodeIdentity6806Test extends TestCase
     {
         $source = ':spoiler[secret]';
         $options = ['extensions' => [Spoiler::bundle()]];
-        $tree = json_decode(Engine::toJson($source, Opts::of($options)), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source, Opts::of($options))), true, 512, JSON_THROW_ON_ERROR);
         $tree['children'][0]['children'][0]['fallback'][0]['id'] = 'secret';
         $snapshot = Carve::createEditorSession($source, Opts::of($options), Opts::document($tree))->snapshot();
         $fallback = self::ast($snapshot)['children'][0]['children'][0]['fallback'][0] ?? null;

@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Test\Conformance;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Test\Support\ImportTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -409,7 +408,7 @@ final class SlotKindsCoverageTest extends TestCase
      */
     private static function parse(string $source): array
     {
-        return json_decode(Engine::toJson($source), true, 4096, JSON_THROW_ON_ERROR);
+        return json_decode(Carve::encodeTree(Carve::parse($source)), true, 4096, JSON_THROW_ON_ERROR);
     }
 
     /**

@@ -6,8 +6,9 @@ namespace MarkupCarve\Carve\Test\Extension;
 
 use MarkupCarve\Carve\Ast\Generated\Strong;
 use MarkupCarve\Carve\Ast\Generated\Text;
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\TitleInlines;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -25,7 +26,7 @@ final class EngineHostCopiesTest extends TestCase
         self::assertSame(
             "<details id=\"d\" class=\"x\" lang=\"de\" dir=\"rtl\" data-k=\"v\">\n  <summary>Sum</summary>\n  <p>Body.</p>\n"
             . "</details>\n<details class=\"spoiler y\">\n  <summary>Hide</summary>\n  <p>Secret.</p>\n</details>",
-            Engine::renderWithDocumentTransforms($source, [], $options)->html,
+            Carve::renderWithDocumentTransforms($source, [], Opts::of($options))->html,
         );
     }
 

@@ -1,0 +1,221 @@
+{
+    "= A\n\npara one[^n] and [t][r]\n\nplain words\n\n= A\n\n1. x\n[t](u)\n_u_\n[r]: /u\n[t][r]\n\\#\n\nmore[^m] plain\n\n[^n]: note\n\n[^m]: other\n\n[r]: /v\n": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 132,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "heading",
+                "level": 1,
+                "generatedId": "A",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "A"
+                    }
+                ]
+            },
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "para one"
+                    },
+                    {
+                        "type": "footnote_ref",
+                        "key": "n",
+                        "namespace": "footnote",
+                        "number": 1
+                    },
+                    {
+                        "type": "text",
+                        "value": " and "
+                    },
+                    {
+                        "type": "link",
+                        "href": "/v",
+                        "key": "r",
+                        "namespace": "link",
+                        "refForm": "full",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "t"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "plain words"
+                    }
+                ]
+            },
+            {
+                "type": "heading",
+                "level": 1,
+                "generatedId": "A-2",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "A"
+                    }
+                ]
+            },
+            {
+                "type": "list",
+                "marker": {
+                    "kind": "ordered",
+                    "style": "1",
+                    "delimiter": "."
+                },
+                "spacing": "tight",
+                "children": [
+                    {
+                        "type": "list_item",
+                        "children": [
+                            {
+                                "type": "paragraph",
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "x"
+                                    },
+                                    {
+                                        "type": "soft_break"
+                                    },
+                                    {
+                                        "type": "link",
+                                        "href": "u",
+                                        "children": [
+                                            {
+                                                "type": "text",
+                                                "value": "t"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "type": "soft_break"
+                                    },
+                                    {
+                                        "type": "text",
+                                        "value": "_u_"
+                                    },
+                                    {
+                                        "type": "soft_break"
+                                    },
+                                    {
+                                        "type": "link",
+                                        "href": "/v",
+                                        "key": "r",
+                                        "namespace": "link",
+                                        "refForm": "shortcut",
+                                        "children": [
+                                            {
+                                                "type": "text",
+                                                "value": "r"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "type": "text",
+                                        "value": ": /u"
+                                    },
+                                    {
+                                        "type": "soft_break"
+                                    },
+                                    {
+                                        "type": "link",
+                                        "href": "/v",
+                                        "key": "r",
+                                        "namespace": "link",
+                                        "refForm": "full",
+                                        "children": [
+                                            {
+                                                "type": "text",
+                                                "value": "t"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "type": "soft_break"
+                                    },
+                                    {
+                                        "type": "text",
+                                        "value": "#"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "more"
+                    },
+                    {
+                        "type": "footnote_ref",
+                        "key": "m",
+                        "namespace": "footnote",
+                        "number": 2
+                    },
+                    {
+                        "type": "text",
+                        "value": " plain"
+                    }
+                ]
+            },
+            {
+                "type": "footnote",
+                "key": "n",
+                "namespace": "footnote",
+                "children": [
+                    {
+                        "type": "paragraph",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "note"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "type": "footnote",
+                "key": "m",
+                "namespace": "footnote",
+                "children": [
+                    {
+                        "type": "paragraph",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "other"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "type": "link_reference_definition",
+                "href": "/v",
+                "key": "r",
+                "namespace": "link"
+            }
+        ]
+    }
+}

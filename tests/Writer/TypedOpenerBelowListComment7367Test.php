@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -62,16 +62,19 @@ final class TypedOpenerBelowListComment7367Test extends TestCase
         $result = Carve::formatWithDiagnostics($source);
         self::assertSame($expected, $result->source);
         self::assertSame([], $result->codes());
-        self::assertSame(self::shape($source), self::shape($expected));
+        self::assertSame(
+            EngineOracleFixture::load('TypedOpenerBelowListComment7367Test/shapes')[$source],
+            self::shape(Carve::encodeTree(Carve::parse($expected))),
+        );
         self::assertSame($expected, Carve::format($expected));
     }
 
     /**
      * @return mixed
      */
-    private static function shape(string $source): mixed
+    private static function shape(string $json): mixed
     {
-        return self::strip(json_decode(Engine::toJson($source), true));
+        return self::strip(json_decode($json, true));
     }
 
     private static function strip(mixed $value): mixed

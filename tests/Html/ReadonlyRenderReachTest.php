@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -109,7 +109,10 @@ final class ReadonlyRenderReachTest extends TestCase
         $this->assertSame([], $result->diagnostics);
         $this->assertSame($html, (new ReadonlyHtml())->ofSource($source, null, true)?->html);
         $comment = new Options(profile: RenderProfile::Comment);
-        $this->assertEquals(Engine::renderWithDiagnostics($source, $comment), (new ReadonlyHtml())->result($tree, $comment));
+        $this->assertSame(
+            EngineOracleFixture::load('ReadonlyRenderReachTest/results')[$source],
+            json_decode(json_encode((new ReadonlyHtml())->result($tree, $comment), JSON_THROW_ON_ERROR), true),
+        );
         $this->assertNull((new ReadonlyHtml())->ofSource($source . "\n{{ \$u }}\n", null, true));
     }
 
@@ -124,7 +127,10 @@ final class ReadonlyRenderReachTest extends TestCase
         $result = (new ReadonlyHtml())->ofSource($source, $options, true);
 
         $this->assertNotNull($result);
-        $this->assertEquals(Engine::renderWithDiagnostics($source, $options), $result);
+        $this->assertSame(
+            EngineOracleFixture::load('ReadonlyRenderReachTest/results')[$source],
+            json_decode(json_encode($result, JSON_THROW_ON_ERROR), true),
+        );
         $this->assertSame(
             ['/children/0/children/1', '/children/1/children/2', '/children/0/children/1'],
             array_map(static fn ($entry): string => $entry->path, array_slice($result->diagnostics, 0, 3)),
@@ -140,7 +146,10 @@ final class ReadonlyRenderReachTest extends TestCase
         $result = (new ReadonlyHtml())->ofSource($source, null, true);
 
         $this->assertNotNull($result);
-        $this->assertEquals(Engine::renderWithDiagnostics($source, []), $result);
+        $this->assertSame(
+            EngineOracleFixture::load('ReadonlyRenderReachTest/results')[$source],
+            json_decode(json_encode($result, JSON_THROW_ON_ERROR), true),
+        );
         $this->assertSame(17, $result->diagnostics[0]->range?->startOffset);
     }
 
