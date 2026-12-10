@@ -122,7 +122,12 @@ final class DepthCapStack
             $value = $opener->node->value ?? '';
             $isBracket = $value[$opener->at] === '[';
             if ($mark === '[' ? $isBracket : !$isBracket && ($value[$opener->at + 1] ?? '') === $mark) {
-                array_splice($this->open, $k, 1);
+                // `array_splice()` reindexes the whole stack; the innermost opener, the usual one, pops in constant time.
+                if ($k === count($this->open) - 1) {
+                    array_pop($this->open);
+                } else {
+                    array_splice($this->open, $k, 1);
+                }
 
                 return;
             }
