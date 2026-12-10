@@ -107,7 +107,9 @@ final class TypedViewCopies
             $node = $loss->at === null ? null : $authored[$loss->at] ?? $rebuilt[$loss->at] ?? null;
 
             // An edited node inside a copy stands for no authored node. The engine cannot give it a path or range.
-            if ($node === null && $loss->at !== null && isset($inCopy[$loss->at]) && $loss->at->pos === null) {
+            $at = $loss->at;
+            $pos = $at !== null && property_exists($at, 'pos') ? $at->pos : null;
+            if ($node === null && $at !== null && isset($inCopy[spl_object_id($at)]) && $pos === null) {
                 return $loss->locatedAt(new Text(''));
             }
 
@@ -156,11 +158,11 @@ final class TypedViewCopies
      * The nodes still inside a copy after a transform rewrote its containers. Pairing stops where the transform
      * changed the shape, so unrelated inserted nodes never inherit an authored location.
      *
-     * @return \WeakMap<\MarkupCarve\Carve\Ast\Node, true>
+     * @return array<int, true>
      */
-    private function copiedNodes(Document $doc): WeakMap
+    private function copiedNodes(Document $doc): array
     {
-        $inside = new WeakMap();
+        $inside = [];
         if ($this->view === null) {
             return $inside;
         }
@@ -173,7 +175,7 @@ final class TypedViewCopies
             }
             $copy = $copy || ($this->authored[$before] ?? null) instanceof SnippetUse;
             if ($copy) {
-                $inside[$after] = true;
+                $inside[spl_object_id($after)] = true;
             }
             $oldChildren = $walker->children($before);
             $newChildren = $walker->children($after);
