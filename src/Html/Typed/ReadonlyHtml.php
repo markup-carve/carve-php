@@ -147,8 +147,6 @@ final class ReadonlyHtml
     ): ?RenderResult {
         $origin = TypedSources::origin($input);
         if ($origin === null) {
-            (new TypedDepth())->refuse($input);
-
             return $this->unparsed($input, $opts, $diagnostics, $entries, $suppressed, $transformsRun);
         }
         $this->refuseTooLong($origin->source, $opts);
@@ -245,7 +243,7 @@ final class ReadonlyHtml
             return null;
         }
         try {
-            if (!$this->walks($input)) {
+            if (!(new TypedDepth())->walkable($input)) {
                 return null;
             }
             $resolution = (new TypedViewResolver($opts))->resolve($input);
@@ -272,22 +270,6 @@ final class ReadonlyHtml
         if ($max !== null && $source !== null && strlen($source) > $max) {
             throw new CarveInputError($opts->profile, $max);
         }
-    }
-
-    /**
-     * Whether every node of a host's tree can be walked.
-     */
-    private function walks(Document $doc): bool
-    {
-        try {
-            foreach ((new NodeWalker($doc))->walk() as $node) {
-                // Each node is visited once.
-            }
-        } catch (InvalidArgumentException) {
-            return false;
-        }
-
-        return true;
     }
 
     /**

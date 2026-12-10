@@ -35,7 +35,6 @@ use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Include\IncludeReplay;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeReader;
-use MarkupCarve\Carve\Json\TypedDepth;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\ParseResult;
@@ -201,7 +200,6 @@ final class ReadonlyTransforms
      */
     private function ofTree(Document $doc, array $all, ?TypedOptions $options, ?PhpRender $host): ?RenderResult
     {
-        (new TypedDepth())->refuse($doc);
         $view = $this->unchanged($doc);
         // A tree the render resolves again gets the render view, whose copies name no origin in the view a transform
         // gets.
