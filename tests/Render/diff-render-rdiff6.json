@@ -66,6 +66,28 @@
       "expected": {
         "html": "<ol start=\"3\">\n  <li><del class=\"carve-diff\">A</del></li>\n  <li value=\"3\">B</li>\n  <li value=\"4\"><ins class=\"carve-diff\">X</ins></li>\n  <li value=\"5\">C</li>\n</ol>"
       }
+    },
+    {
+      "id": "RD6-07",
+      "summary": "a changed item of a loose list keeps its p",
+      "ticket": "carve-php#7106",
+      "before": "- a\n\n- b\n",
+      "after": "- a\n\n- c\n",
+      "options": {},
+      "expected": {
+        "html": "<ul>\n  <li><p>a</p></li>\n  <li><p><del class=\"carve-diff\">b</del><ins class=\"carve-diff\">c</ins></p></li>\n</ul>"
+      }
+    },
+    {
+      "id": "RD6-08",
+      "summary": "a changed task item of a loose list keeps its p after the checkbox",
+      "ticket": "carve-php#7106",
+      "before": "- [ ] a\n\n- [ ] b\n",
+      "after": "- [ ] a\n\n- [ ] c\n",
+      "options": {},
+      "expected": {
+        "html": "<ul class=\"task-list\">\n  <li class=\"task\" style=\"list-style: none\"><input type=\"checkbox\" disabled aria-label=\"a\"> <p>a</p></li>\n  <li class=\"task\" style=\"list-style: none\"><input type=\"checkbox\" disabled aria-label=\"c\"> <p><del class=\"carve-diff\">b</del><ins class=\"carve-diff\">c</ins></p></li>\n</ul>"
+      }
     }
   ]
 }
