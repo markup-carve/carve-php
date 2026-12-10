@@ -300,8 +300,14 @@ trait WriteAuthoredReferences
     ): string {
         $slice = $this->authoredSlice($authored, $block[0], $block[1]);
         // A heading keeps its written marker; only its content is taken as authored (carve#7701).
-        $heading = Kinds::name($this->nodeAt($writtenRead, $path)) === 'heading';
-        if (!$heading && ($block[0] === 0 || $authored[$block[0] - 1] === "\n") && preg_match('/\n[ \t>]/', $slice) !== 1) {
+        $written = $this->nodeAt($writtenRead, $path);
+        $heading = Kinds::name($written) === 'heading';
+        // A block whose written attribute lines read as its text takes only its content as authored (carve-php#7130).
+        $swallowed = str_starts_with($slice, '{') && $written !== null && ($this->inlineRange($written)[0] ?? null) === $span[0];
+        if (
+            !$heading && !$swallowed && ($block[0] === 0 || $authored[$block[0] - 1] === "\n")
+            && preg_match('/\n[ \t>]/', $slice) !== 1
+        ) {
             return $slice;
         }
         $authoredRead ??= $this->compare->tree($this->compare->read($authored, $options));
@@ -311,7 +317,8 @@ trait WriteAuthoredReferences
             $this->nodeAt($authoredRead, $path),
             $source,
             $span,
-            $this->nodeAt($writtenRead, $path),
+            $written,
+            $block[0],
         )
             ?? $slice;
     }
@@ -322,6 +329,7 @@ trait WriteAuthoredReferences
      * @param string $source
      * @param array{int, int} $span
      * @param array<mixed>|null $writtenLeaf
+     * @param int $start Where the authored block starts.
      */
     private function authoredContentBlock(
         string $authored,
@@ -329,6 +337,7 @@ trait WriteAuthoredReferences
         string $source,
         array $span,
         Node|array|null $writtenLeaf,
+        int $start,
     ): ?string {
         $content = $authoredLeaf === null ? null : $this->authoredContent($authored, $authoredLeaf);
         $range = $writtenLeaf === null || $this->nodeRead->kind($writtenLeaf) !== $this->nodeRead->kind($authoredLeaf)
@@ -336,12 +345,23 @@ trait WriteAuthoredReferences
         if ($content === null || $range === null || $range[0] < $span[0] || $range[1] > $span[1]) {
             return null;
         }
-        $prefix = str_contains($content, "\n") ? $this->firstPrefix($source, $writtenLeaf) : '';
+        // The written read took the attribute lines above the content as its text (carve-php#7130).
+        $swallowed = $range[0] === $span[0] && ($this->inlineRange($authoredLeaf)[0] ?? $start) > $start;
+        $prefix = $swallowed || str_contains($content, "\n") ? $this->firstPrefix($source, $writtenLeaf) : '';
         if ($prefix === null) {
             return null;
         }
+        $from = $range[0];
+        if ($swallowed) {
+            // Those lines keep their written spelling; only the content lines are taken as authored (carve-js
+            // `authoredLeaves`).
+            $from = $this->writtenContentStart($source, $range, substr_count($content, "\n") + 1, $prefix);
+            if ($from === null) {
+                return null;
+            }
+        }
 
-        return substr($source, $span[0], $range[0] - $span[0]) . str_replace("\n", "\n" . $prefix, $content)
+        return substr($source, $span[0], $from - $span[0]) . str_replace("\n", "\n" . $prefix, $content)
             . substr($source, $range[1], $span[1] - $range[1]);
     }
 
@@ -451,6 +471,29 @@ trait WriteAuthoredReferences
         }
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Where the last `$lines` lines of the written range start, behind their container prefix; null where the range
+     * holds no line above them.
+     *
+     * @param string $source
+     * @param array{int, int} $range
+     * @param int $lines
+     * @param string $prefix
+     */
+    private function writtenContentStart(string $source, array $range, int $lines, string $prefix): ?int
+    {
+        $breaks = substr_count($source, "\n", $range[0], $range[1] - $range[0]);
+        if ($breaks < $lines) {
+            return null;
+        }
+        $at = $range[0];
+        for ($i = $breaks - $lines + 1; $i > 0; $i--) {
+            $at = (int)strpos($source, "\n", $at) + 1;
+        }
+
+        return str_starts_with(substr($source, $at), $prefix) ? $at + strlen($prefix) : null;
     }
 
     /**
