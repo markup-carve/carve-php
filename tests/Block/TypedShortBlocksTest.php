@@ -79,7 +79,9 @@ final class TypedShortBlocksTest extends TestCase
     #[DataProvider('sources')]
     public function testTypedParseMatchesTheEngineParse(string $source): void
     {
-        $engine = EngineOracleFixture::load('TypedShortBlocksTest/trees')[$this->dataName()];
+        // Below PHP 8.3 mbstring counts the columns of an invalid UTF-8 run differently; the engine was recorded on both.
+        $old = PHP_VERSION_ID < 80300 ? EngineOracleFixture::load('TypedShortBlocksTest/trees-php82') : [];
+        $engine = $old[$this->dataName()] ?? EngineOracleFixture::load('TypedShortBlocksTest/trees')[$this->dataName()];
 
         self::assertSame($engine, Carve::encodeTree(Carve::parse($source)));
     }
