@@ -10,7 +10,6 @@ use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Json\ViewCheck;
-use MarkupCarve\Carve\Node;
 use UnexpectedValueException;
 
 /**
@@ -47,6 +46,7 @@ final readonly class EngineViewTransform implements ViewTransform
     public function checked(Document $view, array $readerOptions): Document
     {
         $internal = TypedTree::toInternal($view);
+        $originals = $internal->children ?? [];
         $before = Extensions::copy($internal);
         $changed = ($this->engine)($internal);
         if (Extensions::same($changed, $before)) {
@@ -61,48 +61,8 @@ final readonly class EngineViewTransform implements ViewTransform
             throw new UnexpectedValueException('document transform did not return a document');
         }
 
-        return $result->withChildren($this->kept($changed->children ?? [], $before->children ?? [], $view->children, $result->children));
-    }
+        $kept = new KeptBlocks($originals, $before->children ?? [], $view->children);
 
-    /**
-     * @param array<\MarkupCarve\Carve\Node> $changed
-     * @param array<\MarkupCarve\Carve\Node> $before
-     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $viewChildren
-     * @param array<int, \MarkupCarve\Carve\Ast\BlockContent> $read
-     *
-     * @return array<int, \MarkupCarve\Carve\Ast\BlockContent>
-     */
-    private function kept(array $changed, array $before, array $viewChildren, array $read): array
-    {
-        if (count($before) !== count($viewChildren)) {
-            return $read;
-        }
-        foreach ($changed as $i => $child) {
-            $at = $this->equalAt($child, $i, $before);
-            if ($at !== null) {
-                $read[$i] = $viewChildren[$at];
-            }
-        }
-
-        return $read;
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Node $child
-     * @param int $i
-     * @param array<\MarkupCarve\Carve\Node> $before
-     */
-    private function equalAt(Node $child, int $i, array $before): ?int
-    {
-        if (isset($before[$i]) && Extensions::same($child, $before[$i])) {
-            return $i;
-        }
-        foreach ($before as $at => $node) {
-            if ($at !== $i && Extensions::same($child, $node)) {
-                return $at;
-            }
-        }
-
-        return null;
+        return $result->withChildren($kept->in($changed->children ?? [], $result->children));
     }
 }
