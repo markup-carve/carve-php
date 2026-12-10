@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeEquality;
-use MarkupCarve\Carve\Test\Support\WriterTree;
+use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -47,12 +48,11 @@ final class MultilineCodeSpanFenceLineTest extends TestCase
 
     public function testAFenceOpenerStillRefusesTheSpan(): void
     {
-        $tree = Engine::parse("- `a b`\n");
-        $span = $tree->children[0]->children[0]->children[0]->children[0] ?? null;
-        self::assertNotNull($span);
-        $span->f['value'] = "a\n```\nb";
+        $tree = json_decode(Carve::encodeTree(Carve::parse("- `a b`\n")), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('code', $tree['children'][0]['children'][0]['children'][0]['children'][0]['type'] ?? null);
+        $tree['children'][0]['children'][0]['children'][0]['children'][0]['value'] = "a\n```\nb";
 
-        $codes = array_map(fn ($d): string => $d->code, Engine::writeWithDiagnostics($tree)->diagnostics);
+        $codes = array_map(fn ($d): string => $d->code, Carve::writeWithDiagnostics(Opts::document($tree))->diagnostics);
 
         self::assertContains('field-unspellable', $codes);
     }
@@ -89,6 +89,6 @@ final class MultilineCodeSpanFenceLineTest extends TestCase
      */
     private static function tree(string $source): array
     {
-        return WriterTree::of(Engine::parse($source));
+        return (new ReadonlyInput())->tree(Carve::parse($source, null, false));
     }
 }

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Json;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Test\Support\WriterTree;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -17,7 +17,7 @@ final class TreeEncoderOffsetsTest extends TestCase
     public function testOffsetsReadBackEachNodeSpan(): void
     {
         $source = "a {^b *c*^} d\n\n> [e](f)\n";
-        $tree = WriterTree::withOffsets(Engine::parse($source), $source);
+        $tree = (new ReadonlyInput(readBack: true))->tree(Carve::parse($source));
         $spans = [];
         $walk = static function (array $node) use (&$walk, &$spans, $source): void {
             if (isset($node['pos'])) {

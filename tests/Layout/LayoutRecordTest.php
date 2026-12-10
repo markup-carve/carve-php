@@ -5,15 +5,17 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Layout;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutNode;
 use MarkupCarve\Carve\Layout\LayoutReader;
+use MarkupCarve\Carve\Test\Support\EngineOracleOutputs;
 use PHPUnit\Framework\TestCase;
 use stdClass;
 
 final class LayoutRecordTest extends TestCase
 {
+    use EngineOracleOutputs;
+
     public function testAnEmptyOptionSpellingStaysAnObject(): void
     {
         $record = Carve::parseWithLayout("{{ a.crv }}\n")->layout->toArray();
@@ -38,7 +40,7 @@ final class LayoutRecordTest extends TestCase
         $source = "- a\n\n  b\n\n> q\n";
 
         self::assertSame(
-            json_encode(Engine::parseWithLayout($source)->layout),
+            $this->engineOutput(),
             json_encode(Carve::parseWithLayout($source)->layout),
         );
     }

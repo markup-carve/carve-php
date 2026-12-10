@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Inline;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -14,7 +15,7 @@ final class UnclosedNoteDepthCapTest extends TestCase
 {
     public function testUnclosedNotesKeepLaterStrongOpenersPastTheCapAsText(): void
     {
-        $html = Engine::render(str_repeat("[a ^[b *c*\n", 150));
+        $html = Carve::render(str_repeat("[a ^[b *c*\n", 150));
         $lines = explode("\n", $html);
 
         $this->assertSame(99, substr_count($html, '<strong>c</strong>'));
@@ -28,11 +29,11 @@ final class UnclosedNoteDepthCapTest extends TestCase
      */
     public function testUnclosedNotesKeepBoundingTheirStarsPastTheCap(): void
     {
-        $html = Engine::render(str_repeat('^[*', 101) . 'x*');
+        $html = Carve::render(str_repeat('^[*', 101) . 'x*');
 
         $this->assertSame('<p>' . str_repeat('^[<strong>^[</strong>', 50) . '^[*x*</p>', trim($html));
-        $this->assertSame(50, substr_count(Engine::render(str_repeat('^[*', 100) . 'x*'), '<strong>'));
-        $this->assertSame(51, substr_count(Engine::render(str_repeat('^[*', 103) . 'x*'), '<strong>'));
+        $this->assertSame(50, substr_count(Carve::render(str_repeat('^[*', 100) . 'x*'), '<strong>'));
+        $this->assertSame(51, substr_count(Carve::render(str_repeat('^[*', 103) . 'x*'), '<strong>'));
     }
 
     /**
@@ -40,7 +41,7 @@ final class UnclosedNoteDepthCapTest extends TestCase
      */
     public function testNoteClosingPastTheCapFormsAfterStarOpeners(): void
     {
-        $html = Engine::render(str_repeat('^[*', 101) . 'x*]]');
+        $html = Carve::render(str_repeat('^[*', 101) . 'x*]]');
         $paragraph = str_repeat('^[<strong>^[</strong>', 49);
         $note = '<li id="fn1">' . "\n" . '      <p><strong>^[</strong>^[*x*]<a href="#fnref1"';
 
@@ -51,7 +52,7 @@ final class UnclosedNoteDepthCapTest extends TestCase
 
     public function testNoteClosingPastTheCapFormsBehindEmptyCaretLabels(): void
     {
-        $html = Engine::render(str_repeat('^[^[*[^]', 100) . 'x*]]');
+        $html = Carve::render(str_repeat('^[^[*[^]', 100) . 'x*]]');
         $paragraph = '<p>^[^[' . str_repeat('<strong>[^]^[^[</strong>[^]^[^[', 48) . '*[^]^[';
         $note = '<li id="fn1">' . "\n" . '      <p><strong>[^]^[^[</strong>[^]^[^[*[^]x*]<a href="#fnref1"';
 
@@ -65,7 +66,7 @@ final class UnclosedNoteDepthCapTest extends TestCase
      */
     public function testCaretPairOfATextNoteInsideAClosingNoteIsABracket(): void
     {
-        $html = Engine::render(str_repeat('^[', 199) . '*[^[^[*[^]^[^[*[^]^[*^[***]^[^[*[^][^[*[^]x*]');
+        $html = Carve::render(str_repeat('^[', 199) . '*[^[^[*[^]^[^[*[^]^[*^[***]^[^[*[^][^[*[^]x*]');
         $note = '<p><strong>[^[^[</strong>[^]^[^[*[^]^[*^[***]^[^[*[^][^[*[^]x*<a href="#fnref1"';
 
         $this->assertStringStartsWith('<p>' . str_repeat('^[', 198) . '<a id="fnref1"', $html);
@@ -78,7 +79,7 @@ final class UnclosedNoteDepthCapTest extends TestCase
      */
     public function testLaterNoteAfterUnclosedOpenersFormsPastTheCap(): void
     {
-        $html = Engine::render(str_repeat('^[^[[^[[]]^[] a ', 67));
+        $html = Carve::render(str_repeat('^[^[[^[[]]^[] a ', 67));
 
         $this->assertSame(67, substr_count($html, 'role="doc-noteref"'));
         $unit = '^[^[[^[[]]<a id="fnref1" href="#fn1" role="doc-noteref"><sup>1</sup></a> a ';
@@ -89,15 +90,14 @@ final class UnclosedNoteDepthCapTest extends TestCase
     public function testUnclosedNotesKeepTheNearestPushedLinkBracketAt199Lines(): void
     {
         $source = str_repeat("\\[^[\\`[`[[^]\\[]][]\\[\n", 199);
-        $paragraph = Engine::parse($source)->children[0] ?? null;
-        $this->assertNotNull($paragraph);
+        $paragraph = Carve::parse($source)->children[0] ?? null;
+        $this->assertInstanceOf(Paragraph::class, $paragraph);
         $children = $paragraph->children;
-        $this->assertNotNull($children);
 
         $this->assertCount(394, $children);
-        $this->assertSame('link', $children[392]->type);
-        $this->assertSame(4122, $children[392]->start);
-        $this->assertSame('text', $children[393]->type);
+        $this->assertSame('link', $children[392]->type()->value);
+        $this->assertSame(4122, $children[392]->pos?->startOffset);
+        $this->assertSame('text', $children[393]->type()->value);
     }
 
     public function testNoteRefusedAtTheCapLeavesRoomForALaterLink(): void
@@ -105,20 +105,19 @@ final class UnclosedNoteDepthCapTest extends TestCase
         $source = '^[a ' . str_repeat('{*', 199) . '^[b ' . str_repeat('*}', 199)
             . str_repeat('{*', 198) . '[x](u)';
 
-        $this->assertStringEndsWith('<a href="u">x</a></p>', Engine::render($source));
+        $this->assertStringEndsWith('<a href="u">x</a></p>', Carve::render($source));
     }
 
     public function testAllCaretProbeDoesNotLetACappedBracketTakeTheNoteCloser(): void
     {
         $source = '^[a ' . str_repeat('{*', 197) . '^[b ' . str_repeat('*}', 197)
             . str_repeat('{*', 197) . '[a](u)';
-        $paragraph = Engine::parse($source)->children[0] ?? null;
-        $this->assertNotNull($paragraph);
+        $paragraph = Carve::parse($source)->children[0] ?? null;
+        $this->assertInstanceOf(Paragraph::class, $paragraph);
         $children = $paragraph->children;
-        $this->assertNotNull($children);
 
-        $this->assertSame('inline_footnote', $children[1]->type);
-        $this->assertSame(398, $children[1]->start);
+        $this->assertSame('inline_footnote', $children[1]->type()->value);
+        $this->assertSame(398, $children[1]->pos?->startOffset);
     }
 
     /**
@@ -127,14 +126,14 @@ final class UnclosedNoteDepthCapTest extends TestCase
      */
     public function testBracedCloserReadAsABareOpenerAtTheCapIsText(): void
     {
-        $this->assertSame('<p>' . str_repeat('[', 198) . '{*[ *}</p>', trim(Engine::render(str_repeat('[', 198) . '{*[ *}')));
+        $this->assertSame('<p>' . str_repeat('[', 198) . '{*[ *}</p>', trim(Carve::render(str_repeat('[', 198) . '{*[ *}')));
         $this->assertSame(
             '<p>' . str_repeat('^[', 198) . '{*[/ *}</p>',
-            trim(Engine::render(str_repeat('^[', 198) . '{*[/ *}')),
+            trim(Carve::render(str_repeat('^[', 198) . '{*[/ *}')),
         );
         $this->assertSame(
             '<p>' . str_repeat('[', 197) . '<strong>[ </strong></p>',
-            trim(Engine::render(str_repeat('[', 197) . '{*[ *}')),
+            trim(Carve::render(str_repeat('[', 197) . '{*[ *}')),
         );
     }
 
@@ -144,7 +143,7 @@ final class UnclosedNoteDepthCapTest extends TestCase
      */
     public function testSecondNoteBehindANoteAtTheCapStaysText(): void
     {
-        $html = Engine::render(str_repeat('[', 198) . '*^[[^1]^[[^1]');
+        $html = Carve::render(str_repeat('[', 198) . '*^[[^1]^[[^1]');
 
         $this->assertStringStartsWith(
             '<p>' . str_repeat('[', 198) . '*<a id="fnref1" href="#fn1" role="doc-noteref"><sup>1</sup></a>^[[^1]</p>',

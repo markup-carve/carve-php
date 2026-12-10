@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -55,7 +55,7 @@ final class NestedPairEdgeMarkTest extends TestCase
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame([], $result->codes());
         $this->assertSame($expected, $result->source);
-        $back = json_decode(Engine::toJson($result->source), true);
+        $back = json_decode(Carve::encodeTree(Carve::parse($result->source)), true);
         $this->assertIsArray($back);
         $this->assertEquals($tree['children'], self::strip($back)['children']);
     }

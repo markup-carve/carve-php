@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -103,8 +102,8 @@ final class LintControlLinesTest extends TestCase
                         $source = $wrap($before . self::CONTROL . "\n" . $blank . $target) . "\n";
                         $formatted = Carve::format($source);
                         self::assertTrue(TreeEquality::equal(
-                            TreeEncoder::decoded(Engine::parse($formatted)),
-                            TreeEncoder::decoded(Engine::parse($source)),
+                            (new ReadonlyInput())->tree(Carve::parse($formatted, null, false)),
+                            (new ReadonlyInput())->tree(Carve::parse($source, null, false)),
                         ), $source);
                         self::assertSame($formatted, Carve::format($formatted), $source);
                         self::assertSame(self::findings($source), self::findings($formatted), $source);

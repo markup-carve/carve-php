@@ -8,12 +8,11 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
-use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Layout\LayoutDecoder;
+use MarkupCarve\Carve\Test\Support\EngineOracleOutputs;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -24,6 +23,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class TypedParseRegistrationsTest extends TestCase
 {
+    use EngineOracleOutputs;
+
     /**
      * @return array<string, array{0: string, 1: array<string>}>
      */
@@ -64,8 +65,8 @@ final class TypedParseRegistrationsTest extends TestCase
         self::assertTrue($parse->takes($source) || $parse->takesClaimed());
         $typed = Carve::encodeTree($parse->parse($source, true)->tree);
         self::assertSame($typed, Carve::encodeTree(Carve::parse($source, $options)));
-        self::assertSame(Carve::encodeTree(TypedSources::typed(Engine::parse($source, $options), $source)), $typed);
-        self::assertSame(Engine::render($source, $options), Carve::render(Carve::parse($source, $options), $options));
+        self::assertSame($this->engineOutput(), $typed);
+        self::assertSame($this->engineOutput(), Carve::render(Carve::parse($source, $options), $options));
     }
 
     /**
@@ -75,11 +76,11 @@ final class TypedParseRegistrationsTest extends TestCase
     {
         $source = "Use :term[cache] here.\n\n::: glossary\ncache\n: A store.\n:::\n";
         $options = new Options(extensions: Opts::standard('carve.glossary'));
-        $engine = Engine::parseWithLayout($source, $options);
+        $engine = $this->engineOutput();
         $typed = Carve::parseWithLayout($source, $options);
 
-        self::assertSame(Carve::encodeTree(TypedSources::typed($engine->tree, $source)), Carve::encodeTree($typed->tree));
-        self::assertEquals((new LayoutDecoder())->layout($engine->layout), $typed->layout);
+        self::assertSame($engine['tree'], Carve::encodeTree($typed->tree));
+        self::assertEquals((new LayoutDecoder())->layout($engine['layout']), $typed->layout);
     }
 
     public function testATreeWithoutPositionsHasNoneInAClaimedCaptionedFence(): void

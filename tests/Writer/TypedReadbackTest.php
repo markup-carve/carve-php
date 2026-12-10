@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TreeEquality;
-use MarkupCarve\Carve\Test\Support\WriterTree;
+use MarkupCarve\Carve\Test\Support\EngineOracleOutputs;
 use MarkupCarve\Carve\Writer\CompareSession;
 use MarkupCarve\Carve\Writer\ReadbackScope;
 use MarkupCarve\Carve\Writer\RepairPlanner;
@@ -20,6 +20,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class TypedReadbackTest extends TestCase
 {
+    use EngineOracleOutputs;
+
     /**
      * @return array<string, array{string}>
      */
@@ -43,7 +45,7 @@ final class TypedReadbackTest extends TestCase
     public function testTheArrayFormIsTheEngineReadBack(string $source): void
     {
         $compare = new CompareSession(new TextWriteContext());
-        $engine = WriterTree::withOffsets(Engine::parse($source), $source, kinds: true);
+        $engine = self::kinds($this->engineOutput());
 
         $this->assertTrue(TreeEquality::same($engine, $compare->tree($compare->read($source))));
     }
@@ -53,7 +55,7 @@ final class TypedReadbackTest extends TestCase
     {
         $compare = new CompareSession(new TextWriteContext());
         $read = $compare->read($source);
-        $engine = WriterTree::withOffsets(Engine::parse($source), $source, kinds: true);
+        $engine = self::kinds($this->engineOutput());
 
         $this->assertSame(TreeEquality::fingerprint($engine), $compare->print($read));
         $this->assertSame(
@@ -68,7 +70,7 @@ final class TypedReadbackTest extends TestCase
         $source = "[x][k] and HTML\n";
         $scope = new ReadbackScope(['k' => true], ['HTML' => 'Hyper Text'], false);
         $compare = new CompareSession(new TextWriteContext());
-        $engine = WriterTree::withOffsets(Engine::parseInScope($source, [], $scope), $source, kinds: true);
+        $engine = self::kinds($this->engineOutput());
         $read = $compare->read($source, scope: $scope);
 
         $this->assertTrue(TreeEquality::same($engine, $compare->tree($read)));
@@ -83,5 +85,25 @@ final class TypedReadbackTest extends TestCase
             $this->assertSame($read, $compare->read("a *b*\n"));
             $this->assertSame($compare->tree($read), $compare->tree($compare->read("a *b*\n")));
         });
+    }
+
+    /**
+     * The stored read-back with its kinds as `NodeType` cases again, as `ReadonlyInput(kinds: true)` writes them.
+     *
+     * @param array<mixed> $tree
+     *
+     * @return array<mixed>
+     */
+    private static function kinds(array $tree): array
+    {
+        foreach ($tree as $key => $value) {
+            if ($key === 'type' && is_string($value)) {
+                $tree[$key] = NodeType::from($value);
+            } elseif (is_array($value)) {
+                $tree[$key] = self::kinds($value);
+            }
+        }
+
+        return $tree;
     }
 }

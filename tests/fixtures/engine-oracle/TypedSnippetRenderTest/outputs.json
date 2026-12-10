@@ -1,0 +1,82 @@
+{
+    "testABlockUsePaysForItsOwnWrapper  0": "c31a33054018a1b111d668569877e877b483b5aaf056f51170fbdd4a8166b47d",
+    "testALossAfterACopyIsReportedFromReadonlyNodes a loss after a copy of several nodes keeps its authored index (CC-3338) 0": {
+        "html": "<p>x <strong>a</strong> <code>b</code> c <a href=\"\">y</a></p>",
+        "diagnostics": [
+            {
+                "code": "destination-denied",
+                "severity": "error",
+                "channel": "render-loss",
+                "message": "Blanked a denied destination scheme",
+                "path": "/children/1/children/3/href",
+                "range": {
+                    "startOffset": 32,
+                    "endOffset": 44
+                }
+            }
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "testALossAfterACopyIsReportedFromReadonlyNodes a loss inside the copy is at the definition (CC-3337) 0": {
+        "html": "<p c=\"\"><span></span></p>",
+        "diagnostics": [
+            {
+                "code": "carrier-attribute-dropped",
+                "severity": "warning",
+                "channel": "render-loss",
+                "message": "Dropped the authored attribute data-carve-raw: the name is reserved for roundtrip import",
+                "path": "/children/0/children/0",
+                "range": {
+                    "startOffset": 12,
+                    "endOffset": 28
+                }
+            }
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "testARefusedUseIsTheEnginePathsLoss  0": {
+        "html": "<p>A {{ $missing }}.</p>",
+        "diagnostics": [
+            {
+                "code": "snippet-unresolved",
+                "severity": "warning",
+                "channel": "render-loss",
+                "message": "No snippet is named \"$missing\". Wrote the use as text.",
+                "path": "/children/0/children/1",
+                "range": {
+                    "startOffset": 2,
+                    "endOffset": 16
+                }
+            }
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "testATaskLabelPastTheBudgetTakesTheEnginePath  0": "8d5a192f31eb2a4a8399de2f566f67fb4e6d511933ad59a7844d95010ee77eaf",
+    "testAUseWritesTheEngineCopy a block use among the document blocks 0": "<p data-source-line=\"3\">block _body_</p>",
+    "testAUseWritesTheEngineCopy a block use among the document blocks 1": "<p data-source-line=\"3\">block _body_</p>",
+    "testAUseWritesTheEngineCopy a block use in a list item is laid out as its copy 0": "<ul>\n  <li>x</li>\n</ul>",
+    "testAUseWritesTheEngineCopy a block use in a list item is laid out as its copy 1": "<ul>\n  <li>x</li>\n</ul>",
+    "testAUseWritesTheEngineCopy a copy drops authored ids 0": "<p><span class=\"c\">s</span> and <a href=\"u\">l</a> and <span class=\"c\">s</span> and <a href=\"u\">l</a></p>",
+    "testAUseWritesTheEngineCopy a copy drops authored ids 1": "<p><span class=\"c\">s</span> and <a href=\"u\">l</a> and <span class=\"c\">s</span> and <a href=\"u\">l</a></p>",
+    "testAUseWritesTheEngineCopy a cycle and an unresolved use write their spelling 0": "<p>loop {{ $a }} {{ $zz }}</p>",
+    "testAUseWritesTheEngineCopy a cycle and an unresolved use write their spelling 1": "<p>loop {{ $a }} {{ $zz }}</p>",
+    "testAUseWritesTheEngineCopy a definition alone writes nothing 0": "<p>Text.</p>",
+    "testAUseWritesTheEngineCopy a definition alone writes nothing 1": "<p>Text.</p>",
+    "testAUseWritesTheEngineCopy a definition with attributes is a span 0": "<p>A <span class=\"ver\" data-k=\"v\">x</span>.</p>",
+    "testAUseWritesTheEngineCopy a definition with attributes is a span 1": "<p>A <span class=\"ver\" data-k=\"v\">x</span>.</p>",
+    "testAUseWritesTheEngineCopy a reference in a definition 0": "<p>x <a href=\"/ref\">ref</a></p>",
+    "testAUseWritesTheEngineCopy a reference in a definition 1": "<p>x <a href=\"/ref\">ref</a></p>",
+    "testAUseWritesTheEngineCopy a task item names its box with the copy 0": "<ul class=\"task-list\">\n  <li class=\"task\" style=\"list-style: none\"><input type=\"checkbox\" disabled aria-label=\"task X “q”\"> task <strong>X</strong> “q”</li>\n  <li data-task-state=\"x\" class=\"task\" style=\"list-style: none\"><input type=\"checkbox\" checked disabled aria-label=\"X “q” and {{ $zz }}\"> <strong>X</strong> “q” and {{ $zz }}</li>\n</ul>",
+    "testAUseWritesTheEngineCopy a task item names its box with the copy 1": "<ul class=\"task-list\">\n  <li class=\"task\" style=\"list-style: none\"><input type=\"checkbox\" disabled aria-label=\"task X “q”\" /> task <strong>X</strong> “q”</li>\n  <li data-task-state=\"x\" class=\"task\" style=\"list-style: none\"><input type=\"checkbox\" checked disabled aria-label=\"X “q” and {{ $zz }}\" /> <strong>X</strong> “q” and {{ $zz }}</li>\n</ul>",
+    "testAUseWritesTheEngineCopy an inline use 0": "<p>Release <strong>2.4</strong> “final”.</p>",
+    "testAUseWritesTheEngineCopy an inline use 1": "<p>Release <strong>2.4</strong> “final”.</p>",
+    "testAUseWritesTheEngineCopy nested uses 0": "<p>x A B</p>",
+    "testAUseWritesTheEngineCopy nested uses 1": "<p>x A B</p>",
+    "testAUseWritesTheEngineCopy roundtrip 0": "<template data-carve-snippets>{$v}: x</template>\n<p>a <span data-carve-snippet=\"1:inline:$v\">x</span></p>",
+    "testAUseWritesTheEngineCopy roundtrip 1": "<template data-carve-snippets=\"\">{$v}: x</template>\n<p>a <span data-carve-snippet=\"1:inline:$v\">x</span></p>",
+    "testAUseWritesTheEngineCopy roundtrip on one element, a block use and a nested use 0": "<template data-carve-snippets>{$v}: *x* {{ $w }}\n\n{$w}: [l](/u)</template>\n<p>a <a href=\"/u\" data-carve-snippet=\"1:inline:$w\">l</a></p>\n<p data-carve-snippet=\"2:block:$v\"><strong>x</strong> <a href=\"/u\" data-carve-snippet=\"3:inline:$w\">l</a></p>",
+    "testAUseWritesTheEngineCopy roundtrip on one element, a block use and a nested use 1": "<template data-carve-snippets=\"\">{$v}: *x* {{ $w }}\n\n{$w}: [l](/u)</template>\n<p>a <a href=\"/u\" data-carve-snippet=\"1:inline:$w\">l</a></p>\n<p data-carve-snippet=\"2:block:$v\"><strong>x</strong> <a href=\"/u\" data-carve-snippet=\"3:inline:$w\">l</a></p>",
+    "testAUseWritesTheEngineCopy uses in a list, a quote and a div 0": "<ul>\n  <li>one V</li>\n  <li>two</li>\n</ul>\n<blockquote><p>q V</p></blockquote>\n<aside class=\"admonition note\" aria-label=\"Note\">\n  <p>n V</p>\n</aside>",
+    "testAUseWritesTheEngineCopy uses in a list, a quote and a div 1": "<ul>\n  <li>one V</li>\n  <li>two</li>\n</ul>\n<blockquote><p>q V</p></blockquote>\n<aside class=\"admonition note\" aria-label=\"Note\">\n  <p>n V</p>\n</aside>",
+    "testWhatAParseCannotStandForTakesTheEnginePath a use in a caption 0": "<table>\n  <caption>Upgrade 2.4</caption>\n  <tbody>\n    <tr><td>a</td></tr>\n  </tbody>\n</table>"
+}

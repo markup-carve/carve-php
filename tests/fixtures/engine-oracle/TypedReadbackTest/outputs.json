@@ -1,0 +1,1272 @@
+{
+    "testAScopedReadTakesTheLinkKeysAndAbbreviationsOfItsDocument  0": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 16,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "link",
+                        "key": "k",
+                        "namespace": "link",
+                        "refForm": "full",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "x",
+                                "pos": 4294967298
+                            }
+                        ],
+                        "pos": 6
+                    },
+                    {
+                        "type": "text",
+                        "value": " and ",
+                        "pos": 25769803787
+                    },
+                    {
+                        "type": "abbreviation",
+                        "key": "HTML",
+                        "namespace": "abbr",
+                        "pos": 47244640271
+                    }
+                ],
+                "pos": 15
+            }
+        ]
+    },
+    "testTheArrayFormIsTheEngineReadBack attributes 0": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 45,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "heading",
+                "level": 1,
+                "attrs": {
+                    "id": "id",
+                    "classes": [
+                        "cls"
+                    ],
+                    "keyValues": [
+                        [
+                            "k",
+                            "v"
+                        ]
+                    ]
+                },
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "Heading",
+                        "pos": 73014444056
+                    }
+                ],
+                "pos": 24
+            },
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "A ",
+                        "pos": 111669149724
+                    },
+                    {
+                        "type": "span",
+                        "attrs": {
+                            "classes": [
+                                "x"
+                            ]
+                        },
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "span",
+                                "pos": 124554051617
+                            }
+                        ],
+                        "pos": 120259084326
+                    },
+                    {
+                        "type": "text",
+                        "value": " here.",
+                        "pos": 163208757292
+                    }
+                ],
+                "pos": 111669149740
+            }
+        ]
+    },
+    "testTheArrayFormIsTheEngineReadBack captioned figure 0": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 26,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "caption": {
+                    "type": "caption",
+                    "children": [
+                        {
+                            "type": "paragraph",
+                            "children": [
+                                {
+                                    "type": "text",
+                                    "value": "The caption",
+                                    "pos": 60129542169
+                                }
+                            ],
+                            "pos": 60129542169
+                        }
+                    ],
+                    "pos": 51539607577
+                },
+                "role": "image",
+                "children": [
+                    {
+                        "type": "image",
+                        "src": "a.png",
+                        "alt": "a",
+                        "pos": 11
+                    }
+                ],
+                "pos": 25
+            }
+        ]
+    },
+    "testTheArrayFormIsTheEngineReadBack empty 0": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 0,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": []
+    },
+    "testTheArrayFormIsTheEngineReadBack footnotes 0": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 32,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "Text",
+                        "pos": 4
+                    },
+                    {
+                        "type": "footnote_ref",
+                        "key": "n",
+                        "namespace": "footnote",
+                        "number": 1,
+                        "pos": 17179869192
+                    },
+                    {
+                        "type": "text",
+                        "value": " here.",
+                        "pos": 34359738382
+                    }
+                ],
+                "pos": 14
+            },
+            {
+                "type": "footnote",
+                "key": "n",
+                "namespace": "footnote",
+                "children": [
+                    {
+                        "type": "paragraph",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "The note.",
+                                "pos": 94489280543
+                            }
+                        ],
+                        "pos": 94489280543
+                    }
+                ],
+                "pos": 68719476767
+            }
+        ]
+    },
+    "testTheArrayFormIsTheEngineReadBack math and raw 0": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 43,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "math",
+                        "display": false,
+                        "value": "a + b",
+                        "pos": 8
+                    },
+                    {
+                        "type": "text",
+                        "value": " and ",
+                        "pos": 34359738381
+                    },
+                    {
+                        "type": "math",
+                        "display": true,
+                        "value": "c",
+                        "pos": 55834574866
+                    }
+                ],
+                "pos": 18
+            },
+            {
+                "type": "raw_block",
+                "format": "html",
+                "value": "<b>x</b>\n",
+                "pos": 85899345962
+            }
+        ]
+    },
+    "testTheArrayFormIsTheEngineReadBack nested containers 0": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 37,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "block_quote",
+                "children": [
+                    {
+                        "type": "list",
+                        "marker": {
+                            "kind": "bullet",
+                            "char": "-"
+                        },
+                        "spacing": "tight",
+                        "children": [
+                            {
+                                "type": "list_item",
+                                "children": [
+                                    {
+                                        "type": "paragraph",
+                                        "children": [
+                                            {
+                                                "type": "text",
+                                                "value": "a",
+                                                "pos": 17179869189
+                                            }
+                                        ],
+                                        "pos": 17179869189
+                                    },
+                                    {
+                                        "type": "list",
+                                        "marker": {
+                                            "kind": "bullet",
+                                            "char": "-"
+                                        },
+                                        "spacing": "tight",
+                                        "children": [
+                                            {
+                                                "type": "list_item",
+                                                "children": [
+                                                    {
+                                                        "type": "paragraph",
+                                                        "children": [
+                                                            {
+                                                                "type": "text",
+                                                                "value": "b",
+                                                                "pos": 51539607565
+                                                            }
+                                                        ],
+                                                        "pos": 51539607565
+                                                    }
+                                                ],
+                                                "pos": 42949672973
+                                            }
+                                        ],
+                                        "pos": 42949672973
+                                    }
+                                ],
+                                "pos": 8589934605
+                            }
+                        ],
+                        "pos": 8589934605
+                    },
+                    {
+                        "type": "admonition",
+                        "kind": "note",
+                        "children": [
+                            {
+                                "type": "paragraph",
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "c",
+                                        "pos": 124554051614
+                                    }
+                                ],
+                                "pos": 124554051614
+                            }
+                        ],
+                        "pos": 77309411364
+                    }
+                ],
+                "pos": 36
+            }
+        ]
+    },
+    "testTheArrayFormIsTheEngineReadBack paragraph 0": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 59,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "Some ",
+                        "pos": 5
+                    },
+                    {
+                        "type": "strong",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "strong",
+                                "pos": 25769803788
+                            }
+                        ],
+                        "pos": 21474836493
+                    },
+                    {
+                        "type": "text",
+                        "value": " and _emphasis_ with ",
+                        "pos": 55834574882
+                    },
+                    {
+                        "type": "link",
+                        "href": "/u",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "a link",
+                                "pos": 150323855401
+                            }
+                        ],
+                        "pos": 146028888110
+                    },
+                    {
+                        "type": "text",
+                        "value": " and ",
+                        "pos": 197568495667
+                    },
+                    {
+                        "type": "code",
+                        "value": "code",
+                        "pos": 219043332153
+                    },
+                    {
+                        "type": "text",
+                        "value": ".",
+                        "pos": 244813135930
+                    }
+                ],
+                "pos": 58
+            }
+        ]
+    },
+    "testTheArrayFormIsTheEngineReadBack references 0": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 46,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "link",
+                        "href": "/u",
+                        "key": "k",
+                        "namespace": "link",
+                        "refForm": "full",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "x",
+                                "pos": 4294967298
+                            }
+                        ],
+                        "pos": 6
+                    },
+                    {
+                        "type": "text",
+                        "value": " and ",
+                        "pos": 25769803787
+                    },
+                    {
+                        "type": "abbreviation",
+                        "key": "HTML",
+                        "namespace": "abbr",
+                        "expansion": "Hyper Text",
+                        "pos": 47244640271
+                    }
+                ],
+                "pos": 15
+            },
+            {
+                "type": "link_reference_definition",
+                "href": "/u",
+                "key": "k",
+                "namespace": "link",
+                "pos": 73014444056
+            },
+            {
+                "type": "abbreviation_def",
+                "expansion": "Hyper Text",
+                "key": "HTML",
+                "namespace": "abbr",
+                "pos": 111669149741
+            }
+        ]
+    },
+    "testTheArrayFormIsTheEngineReadBack smart punctuation 0": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 30,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "smart_punctuation",
+                        "kind": "left_double_quote",
+                        "source": "\"",
+                        "glyph": "“",
+                        "pos": 1
+                    },
+                    {
+                        "type": "text",
+                        "value": "Quoted",
+                        "pos": 4294967303
+                    },
+                    {
+                        "type": "smart_punctuation",
+                        "kind": "right_double_quote",
+                        "source": "\"",
+                        "glyph": "”",
+                        "pos": 30064771080
+                    },
+                    {
+                        "type": "text",
+                        "value": " ",
+                        "pos": 34359738377
+                    },
+                    {
+                        "type": "smart_punctuation",
+                        "kind": "en_dash",
+                        "source": "--",
+                        "glyph": "–",
+                        "pos": 38654705675
+                    },
+                    {
+                        "type": "text",
+                        "value": " and ",
+                        "pos": 47244640272
+                    },
+                    {
+                        "type": "smart_punctuation",
+                        "kind": "em_dash",
+                        "source": "---",
+                        "glyph": "—",
+                        "pos": 68719476755
+                    },
+                    {
+                        "type": "text",
+                        "value": " dashes",
+                        "pos": 81604378650
+                    },
+                    {
+                        "type": "smart_punctuation",
+                        "kind": "ellipsis",
+                        "source": "...",
+                        "glyph": "…",
+                        "pos": 111669149725
+                    }
+                ],
+                "pos": 29
+            }
+        ]
+    },
+    "testTheArrayFormIsTheEngineReadBack spanned table 0": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 20,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "table",
+                "columns": [
+                    {
+                        "type": "table_column"
+                    },
+                    {
+                        "type": "table_column"
+                    }
+                ],
+                "children": [
+                    {
+                        "type": "table_body",
+                        "children": [
+                            {
+                                "type": "table_row",
+                                "children": [
+                                    {
+                                        "type": "table_cell",
+                                        "header": false,
+                                        "children": [
+                                            {
+                                                "type": "cell_paragraph",
+                                                "children": [
+                                                    {
+                                                        "type": "text",
+                                                        "value": "a",
+                                                        "pos": 8589934595
+                                                    }
+                                                ],
+                                                "pos": 8589934595
+                                            }
+                                        ],
+                                        "pos": 4294967300
+                                    },
+                                    {
+                                        "type": "table_cell",
+                                        "header": false,
+                                        "children": [
+                                            {
+                                                "type": "cell_paragraph",
+                                                "children": [
+                                                    {
+                                                        "type": "text",
+                                                        "value": "b",
+                                                        "pos": 25769803783
+                                                    }
+                                                ],
+                                                "pos": 25769803783
+                                            }
+                                        ],
+                                        "pos": 21474836488
+                                    }
+                                ],
+                                "pos": 9
+                            },
+                            {
+                                "type": "table_row",
+                                "children": [
+                                    {
+                                        "type": "table_cell",
+                                        "header": false,
+                                        "children": [
+                                            {
+                                                "type": "cell_paragraph",
+                                                "children": [
+                                                    {
+                                                        "type": "smart_punctuation",
+                                                        "kind": "en_dash",
+                                                        "source": "--",
+                                                        "glyph": "–",
+                                                        "pos": 47244640269
+                                                    }
+                                                ],
+                                                "pos": 47244640269
+                                            }
+                                        ],
+                                        "pos": 47244640270
+                                    },
+                                    {
+                                        "type": "table_cell",
+                                        "header": false,
+                                        "children": [
+                                            {
+                                                "type": "cell_paragraph",
+                                                "children": [
+                                                    {
+                                                        "type": "text",
+                                                        "value": "c",
+                                                        "pos": 68719476753
+                                                    }
+                                                ],
+                                                "pos": 68719476753
+                                            }
+                                        ],
+                                        "pos": 64424509458
+                                    }
+                                ],
+                                "pos": 42949672979
+                            }
+                        ],
+                        "pos": 19
+                    }
+                ],
+                "pos": 19
+            }
+        ]
+    },
+    "testThePrintsAreThoseOfTheEngineReadBack attributes 0": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 45,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "heading",
+                "level": 1,
+                "attrs": {
+                    "id": "id",
+                    "classes": [
+                        "cls"
+                    ],
+                    "keyValues": [
+                        [
+                            "k",
+                            "v"
+                        ]
+                    ]
+                },
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "Heading",
+                        "pos": 73014444056
+                    }
+                ],
+                "pos": 24
+            },
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "A ",
+                        "pos": 111669149724
+                    },
+                    {
+                        "type": "span",
+                        "attrs": {
+                            "classes": [
+                                "x"
+                            ]
+                        },
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "span",
+                                "pos": 124554051617
+                            }
+                        ],
+                        "pos": 120259084326
+                    },
+                    {
+                        "type": "text",
+                        "value": " here.",
+                        "pos": 163208757292
+                    }
+                ],
+                "pos": 111669149740
+            }
+        ]
+    },
+    "testThePrintsAreThoseOfTheEngineReadBack captioned figure 0": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 26,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "caption": {
+                    "type": "caption",
+                    "children": [
+                        {
+                            "type": "paragraph",
+                            "children": [
+                                {
+                                    "type": "text",
+                                    "value": "The caption",
+                                    "pos": 60129542169
+                                }
+                            ],
+                            "pos": 60129542169
+                        }
+                    ],
+                    "pos": 51539607577
+                },
+                "role": "image",
+                "children": [
+                    {
+                        "type": "image",
+                        "src": "a.png",
+                        "alt": "a",
+                        "pos": 11
+                    }
+                ],
+                "pos": 25
+            }
+        ]
+    },
+    "testThePrintsAreThoseOfTheEngineReadBack empty 0": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 0,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": []
+    },
+    "testThePrintsAreThoseOfTheEngineReadBack footnotes 0": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 32,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "Text",
+                        "pos": 4
+                    },
+                    {
+                        "type": "footnote_ref",
+                        "key": "n",
+                        "namespace": "footnote",
+                        "number": 1,
+                        "pos": 17179869192
+                    },
+                    {
+                        "type": "text",
+                        "value": " here.",
+                        "pos": 34359738382
+                    }
+                ],
+                "pos": 14
+            },
+            {
+                "type": "footnote",
+                "key": "n",
+                "namespace": "footnote",
+                "children": [
+                    {
+                        "type": "paragraph",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "The note.",
+                                "pos": 94489280543
+                            }
+                        ],
+                        "pos": 94489280543
+                    }
+                ],
+                "pos": 68719476767
+            }
+        ]
+    },
+    "testThePrintsAreThoseOfTheEngineReadBack math and raw 0": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 43,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "math",
+                        "display": false,
+                        "value": "a + b",
+                        "pos": 8
+                    },
+                    {
+                        "type": "text",
+                        "value": " and ",
+                        "pos": 34359738381
+                    },
+                    {
+                        "type": "math",
+                        "display": true,
+                        "value": "c",
+                        "pos": 55834574866
+                    }
+                ],
+                "pos": 18
+            },
+            {
+                "type": "raw_block",
+                "format": "html",
+                "value": "<b>x</b>\n",
+                "pos": 85899345962
+            }
+        ]
+    },
+    "testThePrintsAreThoseOfTheEngineReadBack nested containers 0": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 37,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "block_quote",
+                "children": [
+                    {
+                        "type": "list",
+                        "marker": {
+                            "kind": "bullet",
+                            "char": "-"
+                        },
+                        "spacing": "tight",
+                        "children": [
+                            {
+                                "type": "list_item",
+                                "children": [
+                                    {
+                                        "type": "paragraph",
+                                        "children": [
+                                            {
+                                                "type": "text",
+                                                "value": "a",
+                                                "pos": 17179869189
+                                            }
+                                        ],
+                                        "pos": 17179869189
+                                    },
+                                    {
+                                        "type": "list",
+                                        "marker": {
+                                            "kind": "bullet",
+                                            "char": "-"
+                                        },
+                                        "spacing": "tight",
+                                        "children": [
+                                            {
+                                                "type": "list_item",
+                                                "children": [
+                                                    {
+                                                        "type": "paragraph",
+                                                        "children": [
+                                                            {
+                                                                "type": "text",
+                                                                "value": "b",
+                                                                "pos": 51539607565
+                                                            }
+                                                        ],
+                                                        "pos": 51539607565
+                                                    }
+                                                ],
+                                                "pos": 42949672973
+                                            }
+                                        ],
+                                        "pos": 42949672973
+                                    }
+                                ],
+                                "pos": 8589934605
+                            }
+                        ],
+                        "pos": 8589934605
+                    },
+                    {
+                        "type": "admonition",
+                        "kind": "note",
+                        "children": [
+                            {
+                                "type": "paragraph",
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "c",
+                                        "pos": 124554051614
+                                    }
+                                ],
+                                "pos": 124554051614
+                            }
+                        ],
+                        "pos": 77309411364
+                    }
+                ],
+                "pos": 36
+            }
+        ]
+    },
+    "testThePrintsAreThoseOfTheEngineReadBack paragraph 0": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 59,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "Some ",
+                        "pos": 5
+                    },
+                    {
+                        "type": "strong",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "strong",
+                                "pos": 25769803788
+                            }
+                        ],
+                        "pos": 21474836493
+                    },
+                    {
+                        "type": "text",
+                        "value": " and _emphasis_ with ",
+                        "pos": 55834574882
+                    },
+                    {
+                        "type": "link",
+                        "href": "/u",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "a link",
+                                "pos": 150323855401
+                            }
+                        ],
+                        "pos": 146028888110
+                    },
+                    {
+                        "type": "text",
+                        "value": " and ",
+                        "pos": 197568495667
+                    },
+                    {
+                        "type": "code",
+                        "value": "code",
+                        "pos": 219043332153
+                    },
+                    {
+                        "type": "text",
+                        "value": ".",
+                        "pos": 244813135930
+                    }
+                ],
+                "pos": 58
+            }
+        ]
+    },
+    "testThePrintsAreThoseOfTheEngineReadBack references 0": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 46,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "link",
+                        "href": "/u",
+                        "key": "k",
+                        "namespace": "link",
+                        "refForm": "full",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "x",
+                                "pos": 4294967298
+                            }
+                        ],
+                        "pos": 6
+                    },
+                    {
+                        "type": "text",
+                        "value": " and ",
+                        "pos": 25769803787
+                    },
+                    {
+                        "type": "abbreviation",
+                        "key": "HTML",
+                        "namespace": "abbr",
+                        "expansion": "Hyper Text",
+                        "pos": 47244640271
+                    }
+                ],
+                "pos": 15
+            },
+            {
+                "type": "link_reference_definition",
+                "href": "/u",
+                "key": "k",
+                "namespace": "link",
+                "pos": 73014444056
+            },
+            {
+                "type": "abbreviation_def",
+                "expansion": "Hyper Text",
+                "key": "HTML",
+                "namespace": "abbr",
+                "pos": 111669149741
+            }
+        ]
+    },
+    "testThePrintsAreThoseOfTheEngineReadBack smart punctuation 0": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 30,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "smart_punctuation",
+                        "kind": "left_double_quote",
+                        "source": "\"",
+                        "glyph": "“",
+                        "pos": 1
+                    },
+                    {
+                        "type": "text",
+                        "value": "Quoted",
+                        "pos": 4294967303
+                    },
+                    {
+                        "type": "smart_punctuation",
+                        "kind": "right_double_quote",
+                        "source": "\"",
+                        "glyph": "”",
+                        "pos": 30064771080
+                    },
+                    {
+                        "type": "text",
+                        "value": " ",
+                        "pos": 34359738377
+                    },
+                    {
+                        "type": "smart_punctuation",
+                        "kind": "en_dash",
+                        "source": "--",
+                        "glyph": "–",
+                        "pos": 38654705675
+                    },
+                    {
+                        "type": "text",
+                        "value": " and ",
+                        "pos": 47244640272
+                    },
+                    {
+                        "type": "smart_punctuation",
+                        "kind": "em_dash",
+                        "source": "---",
+                        "glyph": "—",
+                        "pos": 68719476755
+                    },
+                    {
+                        "type": "text",
+                        "value": " dashes",
+                        "pos": 81604378650
+                    },
+                    {
+                        "type": "smart_punctuation",
+                        "kind": "ellipsis",
+                        "source": "...",
+                        "glyph": "…",
+                        "pos": 111669149725
+                    }
+                ],
+                "pos": 29
+            }
+        ]
+    },
+    "testThePrintsAreThoseOfTheEngineReadBack spanned table 0": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 20,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "table",
+                "columns": [
+                    {
+                        "type": "table_column"
+                    },
+                    {
+                        "type": "table_column"
+                    }
+                ],
+                "children": [
+                    {
+                        "type": "table_body",
+                        "children": [
+                            {
+                                "type": "table_row",
+                                "children": [
+                                    {
+                                        "type": "table_cell",
+                                        "header": false,
+                                        "children": [
+                                            {
+                                                "type": "cell_paragraph",
+                                                "children": [
+                                                    {
+                                                        "type": "text",
+                                                        "value": "a",
+                                                        "pos": 8589934595
+                                                    }
+                                                ],
+                                                "pos": 8589934595
+                                            }
+                                        ],
+                                        "pos": 4294967300
+                                    },
+                                    {
+                                        "type": "table_cell",
+                                        "header": false,
+                                        "children": [
+                                            {
+                                                "type": "cell_paragraph",
+                                                "children": [
+                                                    {
+                                                        "type": "text",
+                                                        "value": "b",
+                                                        "pos": 25769803783
+                                                    }
+                                                ],
+                                                "pos": 25769803783
+                                            }
+                                        ],
+                                        "pos": 21474836488
+                                    }
+                                ],
+                                "pos": 9
+                            },
+                            {
+                                "type": "table_row",
+                                "children": [
+                                    {
+                                        "type": "table_cell",
+                                        "header": false,
+                                        "children": [
+                                            {
+                                                "type": "cell_paragraph",
+                                                "children": [
+                                                    {
+                                                        "type": "smart_punctuation",
+                                                        "kind": "en_dash",
+                                                        "source": "--",
+                                                        "glyph": "–",
+                                                        "pos": 47244640269
+                                                    }
+                                                ],
+                                                "pos": 47244640269
+                                            }
+                                        ],
+                                        "pos": 47244640270
+                                    },
+                                    {
+                                        "type": "table_cell",
+                                        "header": false,
+                                        "children": [
+                                            {
+                                                "type": "cell_paragraph",
+                                                "children": [
+                                                    {
+                                                        "type": "text",
+                                                        "value": "c",
+                                                        "pos": 68719476753
+                                                    }
+                                                ],
+                                                "pos": 68719476753
+                                            }
+                                        ],
+                                        "pos": 64424509458
+                                    }
+                                ],
+                                "pos": 42949672979
+                            }
+                        ],
+                        "pos": 19
+                    }
+                ],
+                "pos": 19
+            }
+        ]
+    }
+}

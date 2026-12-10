@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Block;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -49,7 +48,7 @@ final class LineBlockCommentContainerExitTest extends TestCase
 
     public function testLazyCommentLineIsBodyText(): void
     {
-        $json = Engine::toJson("> ::: |\n> x\n> %%%\n%% c\n");
+        $json = Carve::encodeTree(Carve::parse("> ::: |\n> x\n> %%%\n%% c\n"));
 
         self::assertStringContainsString('"type":"comment","value":"%% c"', $json);
     }

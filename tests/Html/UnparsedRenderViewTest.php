@@ -4,19 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Html;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\Includes;
-use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyRenderView;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResponse;
-use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\EngineOracleOutputs;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -28,6 +24,8 @@ use Throwable;
  */
 final class UnparsedRenderViewTest extends TestCase
 {
+    use EngineOracleOutputs;
+
     /**
      * The clause cases whose source holds a use written as its spelling: the engine drops the position of that text
      * in a tree without a source, carve-js keeps it (see testASpelledUseKeepsItsPosition).
@@ -52,7 +50,7 @@ final class UnparsedRenderViewTest extends TestCase
             }
             try {
                 $doc = Carve::decodeTree(Carve::encodeTree(Carve::parse($case['input'])));
-                $expected = self::engineView($doc, null);
+                $expected = $this->engineOutput((string)$id);
             } catch (Throwable) {
                 continue;
             }
@@ -61,7 +59,7 @@ final class UnparsedRenderViewTest extends TestCase
                 continue;
             }
             $taken++;
-            self::assertSame($expected, $json, (string)$id);
+            self::assertSame($expected, self::engineDigest($json), (string)$id);
         }
         self::assertGreaterThan(2000, $taken);
     }
@@ -89,7 +87,7 @@ final class UnparsedRenderViewTest extends TestCase
         $json = (new ReadonlyRenderView())->of($doc, $options, null);
 
         self::assertNotNull($json);
-        self::assertSame(self::engineView($doc, $options), $json);
+        self::assertSame($this->engineOutput(), $json);
         self::assertSame($json, Carve::renderView($doc, $options)->json());
     }
 
@@ -101,7 +99,7 @@ final class UnparsedRenderViewTest extends TestCase
         $json = (new ReadonlyRenderView())->of($doc, $options, null);
 
         self::assertNotNull($json);
-        self::assertSame(self::engineView($doc, $options), $json);
+        self::assertSame($this->engineOutput(), $json);
     }
 
     /**
@@ -135,12 +133,12 @@ final class UnparsedRenderViewTest extends TestCase
     public function testExtensionsKeepTheReadonlyView(string $source, array $map, bool $decoded): void
     {
         [$options, $host] = Opts::render($map);
-        $engine = TreeEncoder::renderViewJson(Engine::renderView($source, $options ?? [], $host), $source);
+        $engine = $this->engineOutput();
 
         self::assertSame($engine, (new ReadonlyRenderView())->ofSource($source, $options, $host));
         $doc = Carve::decodeTree(Carve::encodeTree(Carve::parse($source, Opts::of(Corpus::parseOptions($map)))));
         $json = (new ReadonlyRenderView())->of($doc, $options, $host);
-        self::assertSame($decoded ? self::engineView($doc, $options, $host) : null, $json);
+        self::assertSame($decoded ? $this->engineOutput() : null, $json);
     }
 
     /**
@@ -151,7 +149,7 @@ final class UnparsedRenderViewTest extends TestCase
     {
         $source = ":::: tabs\n::: tab \"One\"\n# In a tab\n:::\n::::\n";
         [$options, $host] = Opts::render(['extensions' => ['carve.tabs']]);
-        $engine = TreeEncoder::renderViewJson(Engine::renderView($source, $options ?? [], $host), $source);
+        $engine = $this->engineOutput();
 
         self::assertSame($engine, (new ReadonlyRenderView())->ofSource($source, $options, $host));
         self::assertSame($engine, Carve::renderView($source, $options, $host)->json());
@@ -198,15 +196,7 @@ final class UnparsedRenderViewTest extends TestCase
         ));
         $doc = Carve::decodeTree(Carve::encodeTree(Carve::parse("{{ inc.crv }}\n\n[y][a]\n", $options)));
 
-        self::assertSame(self::engineView($doc, null), (new ReadonlyRenderView())->of($doc, null, null));
-        self::assertSame(self::engineView($doc, null), Carve::renderView($doc)->json());
-    }
-
-    private static function engineView(Document $doc, ?Options $options, ?PhpRender $host = null): string
-    {
-        return TreeEncoder::renderViewJson(
-            Engine::renderView(TypedSources::input($doc), $options ?? [], $host),
-            TypedSources::origin($doc)?->source,
-        );
+        self::assertSame($this->engineOutput(), (new ReadonlyRenderView())->of($doc, null, null));
+        self::assertSame($this->engineOutput(), Carve::renderView($doc)->json());
     }
 }

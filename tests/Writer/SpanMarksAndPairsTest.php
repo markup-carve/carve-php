@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -115,7 +114,7 @@ final class SpanMarksAndPairsTest extends TestCase
 
     public function testOnlyTheCountsWithoutMarksTakeThemInATableThatHoldsMarks(): void
     {
-        $tree = TreeEncoder::decoded(Engine::parse("| a | < | b |\n| c | d | e |\n| f | g | h |\n| i | j |\n"));
+        $tree = (new ReadonlyInput())->tree(Carve::parse("| a | < | b |\n| c | d | e |\n| f | g | h |\n| i | j |\n", null, false));
         $rows = &$tree['children'][0]['children'][0]['children'];
         $rows[1]['children'] = [$rows[1]['children'][0] + ['colspan' => 2], $rows[1]['children'][2]];
         $rows[2]['children'][1] += ['rowspan' => 2];

@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Export;
 
 use League\CommonMark\CommonMarkConverter;
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Emphasis;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Strong;
+use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -51,7 +54,7 @@ final class MarkdownInlineRunsPortTest extends TestCase
     #[DataProvider('hardBreakRows')]
     public function testHardBreakAtTheEndOfInlineContentIsBr(string $source, string $expected): void
     {
-        self::assertSame($expected, Engine::writeTo('markdown', Engine::parse($source)));
+        self::assertSame($expected, Carve::writeTo('markdown', Carve::parse($source)));
     }
 
     public function testStoredTreesKeepTheirTerminalHardBreak(): void
@@ -62,9 +65,8 @@ final class MarkdownInlineRunsPortTest extends TestCase
         $rows = json_decode((string)file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
         self::assertCount(68, $rows);
         foreach ($rows as $row) {
-            $document = Engine::migrateTree($row['document'])['document'];
-            $tree = $document instanceof Node ? $document : Engine::decodeTree((string)json_encode($document));
-            self::assertSame($row['markdown'], Engine::writeTo('markdown', $tree), $row['template'] . '/' . $row['name']);
+            $tree = Carve::migrateTree((string)json_encode($row['document']))->tree;
+            self::assertSame($row['markdown'], Carve::writeTo('markdown', $tree), $row['template'] . '/' . $row['name']);
         }
     }
 
@@ -105,7 +107,7 @@ final class MarkdownInlineRunsPortTest extends TestCase
     #[DataProvider('adjacentRunRows')]
     public function testTheRightOfTwoTouchingRunsTakesItsElement(string $source, string $expected): void
     {
-        self::assertSame($expected, Engine::writeTo('markdown', Engine::parse($source)));
+        self::assertSame($expected, Carve::writeTo('markdown', Carve::parse($source)));
     }
 
     /**
@@ -128,13 +130,13 @@ final class MarkdownInlineRunsPortTest extends TestCase
     #[DataProvider('lineBlockRows')]
     public function testLineBlockSpacingKeepsItsColumns(string $source, string $expected): void
     {
-        self::assertSame($expected, Engine::writeTo('markdown', Engine::parse($source)));
+        self::assertSame($expected, Carve::writeTo('markdown', Carve::parse($source)));
     }
 
     public function testInvisibleInlineBeforeLineBlockTextKeepsLeadingSpace(): void
     {
         $source = "::: |\n{%x%} y\n:::";
-        self::assertSame("\u{00A0}y\n", Engine::writeTo('markdown', Engine::parse($source)));
+        self::assertSame("\u{00A0}y\n", Carve::writeTo('markdown', Carve::parse($source)));
     }
 
     public function testLineBlockNoBreakSpacesMatchTheHtmlRender(): void
@@ -146,8 +148,8 @@ final class MarkdownInlineRunsPortTest extends TestCase
             foreach ($pads as $gap) {
                 foreach ($words as $word) {
                     $source = "::: |\n" . $lead . $word . $gap . $word . "\n:::";
-                    $html = substr_count(Engine::render($source), '&nbsp;');
-                    self::assertSame($html, substr_count(Engine::writeTo('markdown', Engine::parse($source)), "\u{00A0}"), $source);
+                    $html = substr_count(Carve::render($source), '&nbsp;');
+                    self::assertSame($html, substr_count(Carve::writeTo('markdown', Carve::parse($source)), "\u{00A0}"), $source);
                     $checked++;
                 }
             }
@@ -158,11 +160,11 @@ final class MarkdownInlineRunsPortTest extends TestCase
     public function testNestedMarksKeepTheSourceHierarchy(): void
     {
         // 0.1.18 tests/TestCase/Renderer/MarkdownNestedEmphasisTest.php::testMarkdownPreservesNestedEmphasis (carve#7048).
-        $tree = Engine::parse('{*{/{/x/}/}*}');
-        $markdown = Engine::writeTo('markdown', $tree);
+        $tree = Carve::parse('{*{/{/x/}/}*}');
+        $markdown = Carve::writeTo('markdown', $tree);
 
         self::assertSame("**<em>*x*</em>**\n", $markdown);
-        self::assertSame(self::sourceMarks($tree->children[0]->children ?? []), self::markTree($markdown));
+        self::assertSame(self::sourceMarks(self::inlines($tree)), self::markTree($markdown));
     }
 
     public function testNestedMarkHierarchyAcrossNearbyShapes(): void
@@ -180,10 +182,10 @@ final class MarkdownInlineRunsPortTest extends TestCase
                     $source = ($mask % 2 === 0 ? 'a ' : '') . implode('', array_map(fn (string $m): string => '{' . $m, $chain))
                         . $word . $mask . implode('', array_map(fn (string $m): string => $m . '}', array_reverse($chain)))
                         . ($mask % 3 === 0 ? ' z' : '');
-                    $tree = Engine::parse($source);
+                    $tree = Carve::parse($source);
                     self::assertSame(
-                        self::sourceMarks($tree->children[0]->children ?? []),
-                        self::markTree(Engine::writeTo('markdown', $tree)),
+                        self::sourceMarks(self::inlines($tree)),
+                        self::markTree(Carve::writeTo('markdown', $tree)),
                         $source,
                     );
                     $variants++;
@@ -196,13 +198,17 @@ final class MarkdownInlineRunsPortTest extends TestCase
     public function testCodeBlockInATableCellExportsItsText(): void
     {
         // carve-js 0.1.17 test/a-block-cell-contributes-content-not-spelling.test.ts (carve-js#5814).
-        $tree = Engine::parse("|= H |\n| x |");
-        $cell = self::bodyCell($tree);
-        $code = new Node('code_block', []);
-        $code->f = ['value' => "first\nsecond\n", 'syntax' => 'js'];
-        $cell->children = [$code];
+        $tree = json_decode(Carve::encodeTree(Carve::parse("|= H |\n| x |")), true, 512, JSON_THROW_ON_ERROR);
+        foreach ($tree['children'][0]['children'] as $s => $section) {
+            if ($section['type'] === 'table_body') {
+                $tree['children'][0]['children'][$s]['children'][0]['children'][0]['children'] = [
+                    ['type' => 'code_block', 'value' => "first\nsecond\n", 'syntax' => 'js'],
+                ];
+            }
+        }
+        $tree = Carve::decodeTree((string)json_encode($tree));
 
-        self::assertSame("| H |\n| --- |\n| first second |\n", Engine::writeTo('markdown', $tree));
+        self::assertSame("| H |\n| --- |\n| first second |\n", Carve::writeTo('markdown', $tree));
     }
 
     /**
@@ -220,16 +226,16 @@ final class MarkdownInlineRunsPortTest extends TestCase
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Node> $nodes
+     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
      */
     private static function sourceMarks(array $nodes): string
     {
         $marks = [];
         foreach ($nodes as $node) {
-            if ($node->type === 'emphasis' || $node->type === 'strong') {
-                $name = $node->type === 'emphasis' ? 'emph' : 'strong';
+            if ($node instanceof Emphasis || $node instanceof Strong) {
+                $name = $node instanceof Emphasis ? 'emph' : 'strong';
                 $marks[] = '+' . $name;
-                $marks[] = self::sourceMarks($node->children ?? []);
+                $marks[] = self::sourceMarks($node->children);
                 $marks[] = '-' . $name;
             }
         }
@@ -237,14 +243,13 @@ final class MarkdownInlineRunsPortTest extends TestCase
         return implode(' ', array_filter($marks, fn (string $m): bool => $m !== ''));
     }
 
-    private static function bodyCell(Node $tree): Node
+    /**
+     * @return array<\MarkupCarve\Carve\Ast\Node>
+     */
+    private static function inlines(Document $tree): array
     {
-        foreach ($tree->children[0]->children ?? [] as $section) {
-            $row = $section->children[0] ?? null;
-            if ($section->type === 'table_body' && $row !== null && isset($row->children[0])) {
-                return $row->children[0];
-            }
-        }
-        self::fail('expected a table body');
+        $first = $tree->children[0] ?? null;
+
+        return $first instanceof Paragraph ? $first->children : [];
     }
 }

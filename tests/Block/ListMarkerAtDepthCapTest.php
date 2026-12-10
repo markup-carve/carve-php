@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Block;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -18,7 +17,7 @@ final class ListMarkerAtDepthCapTest extends TestCase
     {
         $source = '. ' . str_repeat('> - ', 66) . "x\n   - y\n";
         self::assertSame(67, $this->items($source));
-        self::assertStringContainsString('"value":"- y"', Engine::toJson($source));
+        self::assertStringContainsString('"value":"- y"', Carve::encodeTree(Carve::parse($source)));
     }
 
     public function testMarkerWithRoomForAListAndItsItemStillOpensThem(): void
@@ -42,6 +41,6 @@ final class ListMarkerAtDepthCapTest extends TestCase
 
     private function items(string $source): int
     {
-        return substr_count(Engine::toJson($source), '"type":"list_item"');
+        return substr_count(Carve::encodeTree(Carve::parse($source)), '"type":"list_item"');
     }
 }

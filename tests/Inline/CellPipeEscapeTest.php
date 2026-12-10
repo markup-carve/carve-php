@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Inline;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -42,7 +41,7 @@ final class CellPipeEscapeTest extends TestCase
 
     public function testCellReferenceKeyHoldsThePipe(): void
     {
-        $json = Engine::toJson("| [x][r\\|s] |\n\n[r|s]: /u\n");
+        $json = Carve::encodeTree(Carve::parse("| [x][r\\|s] |\n\n[r|s]: /u\n"));
 
         $this->assertStringContainsString('"key":"r|s","namespace":"link"', $json);
         $this->assertStringNotContainsString('r\\\\|s', $json);

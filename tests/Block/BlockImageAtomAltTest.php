@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Block;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -41,7 +40,7 @@ final class BlockImageAtomAltTest extends TestCase
     public function testCommentOnlyLinesBelowKeepTheRole(): void
     {
         $source = "![a](u)\n%% c\n";
-        $paragraph = json_decode(Engine::toJson($source), true, 512, JSON_THROW_ON_ERROR)['children'][0];
+        $paragraph = json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR)['children'][0];
 
         $this->assertSame('image', $paragraph['role']);
         $this->assertSame('<img src="u" alt="a">', Carve::render($source));

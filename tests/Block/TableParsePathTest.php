@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Block;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -16,7 +15,7 @@ final class TableParsePathTest extends TestCase
      */
     public function testColumnAlignmentReadsEveryHeadRow(): void
     {
-        $tree = json_decode(Engine::toJson("|= a |={>} b |\n|={<} c |= d |\n| 1 | 2 |\n| 3 | 4 |\n"), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse("|= a |={>} b |\n|={<} c |= d |\n| 1 | 2 |\n| 3 | 4 |\n")), true);
         $columns = $tree['children'][0]['columns'];
         self::assertSame(['left', 'right'], array_column($columns, 'resolvedAlign'));
     }

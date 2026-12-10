@@ -5,10 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Test\Support\Opts;
-use MarkupCarve\Carve\Test\Support\ReadonlyTree;
-use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\ReadbackRound;
 use MarkupCarve\Carve\Writer\RepairAlignment;
 use MarkupCarve\Carve\Writer\RepairPlanner;
@@ -34,10 +31,10 @@ final class ReadbackTraceTest extends TestCase
     public function testTracePreservesLiteralTableSpanMark(): void
     {
         $input = "|= Name |= Qty |\n| A | \\^ |\n";
-        $parsed = Engine::parseWithLayout($input);
-        $tree = ReadonlyTree::document(WriterTree::of($parsed->tree));
-        $marked = Writer::bareCandidate($tree, WriterTree::layout($parsed->layout));
-        $plain = Writer::bareCandidate($tree, WriterTree::layout($parsed->layout), [], [], false);
+        $parsed = Carve::parseWithLayout($input, null, false);
+        $tree = $parsed->tree;
+        $marked = Writer::bareCandidate($tree, $parsed->layout);
+        $plain = Writer::bareCandidate($tree, $parsed->layout, [], [], false);
         self::assertSame($plain['source'], $marked['source']);
         self::assertSame($input, $marked['source']);
     }
@@ -45,10 +42,10 @@ final class ReadbackTraceTest extends TestCase
     public function testTraceDoesNotChangeAParagraphLineMarker(): void
     {
         $input = "/a/ [x] /b/\n\n| a \\|\n";
-        $parsed = Engine::parseWithLayout($input);
-        $tree = ReadonlyTree::document(WriterTree::of($parsed->tree));
-        $marked = Writer::bareCandidate($tree, WriterTree::layout($parsed->layout));
-        $plain = Writer::bareCandidate($tree, WriterTree::layout($parsed->layout), [], [], false);
+        $parsed = Carve::parseWithLayout($input, null, false);
+        $tree = $parsed->tree;
+        $marked = Writer::bareCandidate($tree, $parsed->layout);
+        $plain = Writer::bareCandidate($tree, $parsed->layout, [], [], false);
         self::assertSame($plain['source'], $marked['source']);
         self::assertSame("/a/ [x] /b/\n\n\\| a |\n", $marked['source']);
         self::assertArrayHasKey((int)strpos($marked['source'], '| a'), $marked['text']);
@@ -222,9 +219,9 @@ final class ReadbackTraceTest extends TestCase
             if (($case['id'] ?? '') !== 'CC-1568') {
                 continue;
             }
-            $parsed = Engine::parseWithLayout($case['input']);
-            $tree = ReadonlyTree::document(WriterTree::of($parsed->tree));
-            $source = (new RepairPlanner($tree, WriterTree::layout($parsed->layout)))->repair();
+            $parsed = Carve::parseWithLayout($case['input'], null, false);
+            $tree = $parsed->tree;
+            $source = (new RepairPlanner($tree, $parsed->layout))->repair();
             self::assertNotSame($case['expected']['carve'], $source, 'CC-1568 now passes: remove the pin lag');
 
             return;
@@ -279,17 +276,17 @@ final class ReadbackTraceTest extends TestCase
     #[DataProvider('cases')]
     public function testOneReadbackReportsOuterUnexpectedOpener(string $input, int $remainingSpans): void
     {
-        $parsed = Engine::parseWithLayout($input);
-        $tree = ReadonlyTree::document(WriterTree::of($parsed->tree));
-        $candidate = Writer::bareCandidate($tree, WriterTree::layout($parsed->layout));
-        $unmarked = Writer::bareCandidate($tree, WriterTree::layout($parsed->layout), [], [], false);
+        $parsed = Carve::parseWithLayout($input, null, false);
+        $tree = $parsed->tree;
+        $candidate = Writer::bareCandidate($tree, $parsed->layout);
+        $unmarked = Writer::bareCandidate($tree, $parsed->layout, [], [], false);
         self::assertSame($unmarked['source'], $candidate['source']);
 
         $first = ReadbackRound::inspect($candidate, $tree);
         self::assertSame(1, array_sum(array_map('count', $first['openers'])));
         self::assertFalse($first['equal']);
 
-        $repaired = Writer::bareCandidate($tree, WriterTree::layout($parsed->layout), [], $first['openers']);
+        $repaired = Writer::bareCandidate($tree, $parsed->layout, [], $first['openers']);
         $second = ReadbackRound::inspect($repaired, $tree);
         self::assertSame(1, array_sum(array_map('count', $second['openers'])));
         self::assertCount($remainingSpans, $second['moved']);

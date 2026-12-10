@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -62,7 +64,9 @@ final class RubyPairBracket7170Test extends TestCase
      */
     private static function paths(array $tree): array
     {
-        return array_map(static fn ($d): string => $d->code . ' ' . $d->path, Engine::writeWithDiagnostics($tree)->diagnostics);
+        $diagnostics = Carve::writeWithDiagnostics(Opts::document($tree))->diagnostics;
+
+        return array_map(static fn ($d): string => $d->code . ' ' . $d->path, $diagnostics);
     }
 
     /**
@@ -73,18 +77,18 @@ final class RubyPairBracket7170Test extends TestCase
      */
     private function assertOwnerReadsBack(array $tree, string $owner): void
     {
-        $read = Engine::parse(Engine::writeWithDiagnostics($tree)->source)->children[0] ?? null;
-        $this->assertSame('paragraph', $read?->type);
+        $read = Carve::parse(Carve::writeWithDiagnostics(Opts::document($tree))->source)->children[0] ?? null;
+        $this->assertInstanceOf(Paragraph::class, $read);
         $this->assertSame(
             [$owner],
-            array_map(static fn ($n): string => $n->type, $read->children ?? []),
+            array_map(static fn ($n): string => $n->type()->value, $read->children),
         );
     }
 
     public function testTicketTree(): void
     {
         $tree = self::doc(self::link(self::ruby([[self::text('a]b')], [self::text('x')]])));
-        $this->assertSame("[a\\]b(x)](/u)\n", Engine::writeWithDiagnostics($tree)->source);
+        $this->assertSame("[a\\]b(x)](/u)\n", Carve::writeWithDiagnostics(Opts::document($tree))->source);
         $this->assertSame(['structure-unspellable /children/0/children/0/children/0'], self::paths($tree));
         $this->assertOwnerReadsBack($tree, 'link');
     }
@@ -139,7 +143,7 @@ final class RubyPairBracket7170Test extends TestCase
     #[DataProvider('owners')]
     public function testKeepsTheOwner(array $tree, string $expected, string $owner): void
     {
-        $this->assertSame($expected, Engine::writeWithDiagnostics($tree)->source);
+        $this->assertSame($expected, Carve::writeWithDiagnostics(Opts::document($tree))->source);
         $this->assertCount(1, self::paths($tree));
         $this->assertOwnerReadsBack($tree, $owner);
     }
@@ -147,6 +151,6 @@ final class RubyPairBracket7170Test extends TestCase
     public function testPairTextOutsideABracketIsUnchanged(): void
     {
         $tree = self::doc(self::ruby([[self::text('a]b')], [self::text('x')]]));
-        $this->assertSame("a]b(x)\n", Engine::writeWithDiagnostics($tree)->source);
+        $this->assertSame("a]b(x)\n", Carve::writeWithDiagnostics(Opts::document($tree))->source);
     }
 }

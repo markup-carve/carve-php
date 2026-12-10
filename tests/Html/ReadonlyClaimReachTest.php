@@ -8,14 +8,13 @@ use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
-use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Test\Support\EngineOracleOutputs;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -26,6 +25,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class ReadonlyClaimReachTest extends TestCase
 {
+    use EngineOracleOutputs;
+
     /**
      * @return array<string, array{0: string, 1: array<string, mixed>}>
      */
@@ -69,15 +70,15 @@ final class ReadonlyClaimReachTest extends TestCase
     {
         [$options, $host] = Opts::render($map);
         $result = (new ReadonlyHtml())->ofSource($source, $options, true, $host);
-        $engine = Engine::renderWithDiagnostics($source, $options, $host);
+        $engine = $this->engineOutput();
 
         $this->assertNotNull($result);
-        $this->assertSame($engine->html, $result->html);
+        $this->assertSame($engine['html'], $result->html);
         $this->assertSame(
-            array_map(static fn ($entry): string => (string)json_encode($entry), $engine->diagnostics),
+            $engine['diagnostics'],
             array_map(static fn ($entry): string => (string)json_encode($entry), $result->diagnostics),
         );
-        $this->assertSame($engine->html, (new ReadonlyHtml())->ofSource($source, $options, false, $host)?->html);
+        $this->assertSame($engine['html'], (new ReadonlyHtml())->ofSource($source, $options, false, $host)?->html);
     }
 
     /**
@@ -90,9 +91,9 @@ final class ReadonlyClaimReachTest extends TestCase
             . "[k]: https://k.example \"Tip\"\n\n[^1]: foot\n";
         $options = Opts::render(['extensions' => ['carve.tabs']])[0];
         $tree = Carve::parse($source, $options);
-        $engine = TypedSources::typed(Engine::parseWithDiagnostics($source, $options)->tree, $source);
+        $engine = $this->engineOutput();
 
-        $this->assertSame(Carve::encodeTree($engine), Carve::encodeTree($tree));
+        $this->assertSame($engine, Carve::encodeTree($tree));
         $slots = json_decode(Carve::encodeTree($tree), true)['children'][0]['slots'] ?? null;
         $this->assertStringNotContainsString('"generatedId"', (string)json_encode($slots));
     }
@@ -123,9 +124,9 @@ final class ReadonlyClaimReachTest extends TestCase
         $source = "See :note[x [^1]].\n\n[^1]: foot\n";
         $options = new Options(extensions: [$definition]);
         $tree = Carve::parse($source, $options);
-        $engine = TypedSources::typed(Engine::parseWithDiagnostics($source, $options)->tree, $source);
+        $engine = $this->engineOutput();
 
-        $this->assertSame(Carve::encodeTree($engine), Carve::encodeTree($tree));
+        $this->assertSame($engine, Carve::encodeTree($tree));
         $this->assertStringContainsString('"number":99', Carve::encodeTree($tree));
     }
 }
