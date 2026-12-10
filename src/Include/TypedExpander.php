@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Include;
 
+use Closure;
 use LogicException;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
@@ -227,9 +228,7 @@ final class TypedExpander
 
     /**
      * C2-N-025 to C2-N-028: the blocks of the named section of the whole file, then every definition of the file
-     * outside them. Shapes whose blocks would appear twice, or whose file reports findings, take the engine parse.
-     *
-     * @throws \MarkupCarve\Carve\Include\TypedIncludeFallback
+     * outside them. The file's findings count whether or not the section holds their blocks.
      */
     private function section(
         TypedExpansion $expansion,
@@ -243,30 +242,51 @@ final class TypedExpander
         $document = $this->wholeFile($file, $inner, $abbreviations, $linkKeys, false);
         $this->abbreviations[$file->id] = $document->ownAbbreviations + $abbreviations;
         $this->linkKeys[$file->id] = $document->ownLinkKeys + $linkKeys;
-        if ($document->findings->holdsFindings()) {
-            throw new TypedIncludeFallback('section of a file with findings');
-        }
-        $resolved = $this->wholeFile($file, $inner, $abbreviations, $linkKeys, true)->root;
+        $whole = $this->wholeFile($file, $inner, $abbreviations, $linkKeys, true);
+        $resolved = $whole->root;
         $lookup = new TypedSectionLookup();
         $path = $resolved === null ? null : $lookup->heading($resolved, $section);
         $heading = $path !== null;
         $path ??= $resolved === null ? null : $lookup->block($resolved, $section);
+        $selected = $path === null ? [] : $this->sectionBlocks($document->open->children ?? [], $path, $heading);
+        $this->findings->adoptSection($document->findings, $whole->findings, $this->within($selected));
         if ($path === null) {
             return false;
         }
-        $selected = $this->sectionBlocks($document->open->children ?? [], $path, $heading);
         $children = [...$selected, ...$this->sectionDefinitions($document->open->children ?? [], $selected)];
         foreach ($children as $child) {
             if ($child instanceof TypedFrameBuilder) {
                 $child->leaves = $document->leaves();
             }
-            $this->scopeDefinition($inner->scope, $child);
+            $this->scopeDefinition($inner->scope, $child, $document);
         }
         $expansion->children = $children;
         $this->findings->adoptIds(new TypedIdSpan($document->findings, PHP_INT_MIN, PHP_INT_MAX, true));
         $this->register($document);
 
         return true;
+    }
+
+    /**
+     * Whether a frame's block is one of the selected blocks or inside one.
+     *
+     * @param list<\MarkupCarve\Carve\Block\TypedFrameBuilder|\MarkupCarve\Carve\Ast\Node> $selected
+     *
+     * @return \Closure(\MarkupCarve\Carve\Block\Frame): bool
+     */
+    private function within(array $selected): Closure
+    {
+        $held = [];
+        $stack = $selected;
+        while ($stack !== []) {
+            $item = array_pop($stack);
+            $held[spl_object_id($item)] = true;
+            if ($item instanceof TypedFrameBuilder) {
+                array_push($stack, ...$item->children);
+            }
+        }
+
+        return static fn (Frame $frame): bool => is_object($frame->handle) && isset($held[spl_object_id($frame->handle)]);
     }
 
     /**
@@ -295,7 +315,7 @@ final class TypedExpander
      * @param list<int> $path
      * @param bool $heading A heading selects itself and the blocks up to the next heading of its level or above.
      *
-     * @throws \MarkupCarve\Carve\Include\TypedIncludeFallback
+     * @throws \LogicException The open and the resolved parse of one file hold the same body lists.
      *
      * @return list<\MarkupCarve\Carve\Block\TypedFrameBuilder|\MarkupCarve\Carve\Ast\Node>
      */
@@ -305,16 +325,16 @@ final class TypedExpander
         foreach ($path as $step) {
             $item = $list[$step] ?? null;
             if (!$item instanceof TypedFrameBuilder) {
-                throw new TypedIncludeFallback('section path');
+                throw new LogicException('A section path leaves the open tree of its file');
             }
             $list = $item->children;
         }
-        $target = $list[$index] ?? throw new TypedIncludeFallback('section path');
+        $target = $list[$index] ?? throw new LogicException('A section path leaves the open tree of its file');
         if (!$heading) {
             return [$target];
         }
         if (!$target instanceof TypedFrameBuilder || $target->kind !== Frame::HEADING) {
-            throw new TypedIncludeFallback('section path');
+            throw new LogicException('A section path leaves the open tree of its file');
         }
         $out = [$target];
         for ($at = $index + 1; isset($list[$at]); $at++) {
@@ -332,7 +352,8 @@ final class TypedExpander
     }
 
     /**
-     * Every definition of the file outside the selected blocks, in document order.
+     * Every definition of the file outside the selected blocks, in document order. Definitions open only at the top
+     * level (C2-B-081, C2-B-084, C2-B-236).
      *
      * @param list<\MarkupCarve\Carve\Block\TypedFrameBuilder|\MarkupCarve\Carve\Ast\Node> $items
      * @param list<\MarkupCarve\Carve\Block\TypedFrameBuilder|\MarkupCarve\Carve\Ast\Node> $selected
@@ -341,36 +362,14 @@ final class TypedExpander
      */
     private function sectionDefinitions(array $items, array $selected): array
     {
-        $taken = [];
-        foreach ($selected as $item) {
-            $taken[spl_object_id($item)] = true;
-        }
         $out = [];
-        $this->collectDefinitions($items, false, $taken, $out);
+        foreach ($items as $item) {
+            if ($this->isDefinition($item) && !in_array($item, $selected, true)) {
+                $out[] = $item;
+            }
+        }
 
         return $out;
-    }
-
-    /**
-     * @param list<\MarkupCarve\Carve\Block\TypedFrameBuilder|\MarkupCarve\Carve\Ast\Node> $items
-     * @param bool $inside Inside a selected block or a definition, where the engine took a definition twice.
-     * @param array<int, true> $taken The selected blocks, by object id.
-     * @param list<\MarkupCarve\Carve\Block\TypedFrameBuilder|\MarkupCarve\Carve\Ast\Node> $out
-     *
-     * @throws \MarkupCarve\Carve\Include\TypedIncludeFallback
-     */
-    private function collectDefinitions(array $items, bool $inside, array $taken, array &$out): void
-    {
-        foreach ($items as $item) {
-            $definition = $this->isDefinition($item);
-            $selected = isset($taken[spl_object_id($item)]);
-            if ($definition && !$selected) {
-                $inside ? throw new TypedIncludeFallback('definition inside the section') : $out[] = $item;
-            }
-            if ($item instanceof TypedFrameBuilder) {
-                $this->collectDefinitions($item->children, $inside || $definition || $selected, $taken, $out);
-            }
-        }
     }
 
     private function isDefinition(TypedFrameBuilder|Node $item): bool
@@ -383,21 +382,26 @@ final class TypedExpander
     }
 
     /**
-     * C2-N-053: the definitions among an include's children make its scope; a repeated key stays on the engine.
-     *
-     * @throws \MarkupCarve\Carve\Include\TypedIncludeFallback
+     * C2-N-053: the definitions among an include's children make its scope; the first of a key in tree order counts.
      */
-    private function scopeDefinition(TypedDefinitions $scope, TypedFrameBuilder|Node $child): void
+    private function scopeDefinition(TypedDefinitions $scope, TypedFrameBuilder|Node $child, TypedTreeSink $parse): void
     {
         if ($child instanceof LinkReferenceDefinition) {
-            $scope->ownsLink($child->key) ? throw new TypedIncludeFallback('repeated key') : $scope->addLink($child);
+            $scope->ownsLink($child->key) ? $this->repeated($parse, $parse->frameOf($child)) : $scope->addLink($child);
         }
         if ($child instanceof AbbreviationDef) {
-            $scope->ownsAbbreviation($child->key) ? throw new TypedIncludeFallback('repeated key') : $scope->addAbbreviation($child);
+            $scope->ownsAbbreviation($child->key) ? $this->repeated($parse, $parse->frameOf($child)) : $scope->addAbbreviation($child);
         }
         if ($child instanceof TypedFrameBuilder && $child->kind === Frame::FOOTNOTE) {
             $key = Utf8::repairIfNeeded($child->frame()->value);
-            $scope->ownsFootnote($key) ? throw new TypedIncludeFallback('repeated key') : $scope->addFootnote($key, $child);
+            $scope->ownsFootnote($key) ? $this->repeated($parse, $child->frame()) : $scope->addFootnote($key, $child);
+        }
+    }
+
+    private function repeated(TypedTreeSink $parse, ?Frame $frame): void
+    {
+        if ($frame !== null) {
+            $this->findings->repeatedDefinition($parse->findings, $frame);
         }
     }
 
@@ -444,98 +448,28 @@ final class TypedExpander
     }
 
     /**
-     * C2-N-020: selected blocks inherit the top-level definitions from outside the selected lines.
-     *
-     * @throws \MarkupCarve\Carve\Include\TypedIncludeFallback
+     * C2-N-020: selected blocks inherit the top-level definitions from outside the selected lines, after their own.
      */
     private function outsideDefinitions(TypedExpansion $expansion, TypedTreeSink $whole, int $offset, int $length): void
     {
-        $scope = $expansion->scope;
         foreach ($whole->open->children ?? [] as $child) {
-            if ($child instanceof TypedFrameBuilder && $child->kind === Frame::FOOTNOTE) {
-                $start = $child->frame()->start;
-                $key = Utf8::repairIfNeeded($child->frame()->value);
-                if ($start >= $offset && $start < $offset + $length) {
-                    continue;
-                }
-                if ($scope->ownsFootnote($key)) {
-                    throw new TypedIncludeFallback('outside definition repeats a key');
-                }
+            $start = match (true) {
+                $child instanceof TypedFrameBuilder && ($child->kind === Frame::FOOTNOTE || $child->kind === Frame::SNIPPET_DEF)
+                => $child->frame()->start,
+                $child instanceof LinkReferenceDefinition || $child instanceof AbbreviationDef => $whole->frameOf($child)->start ?? -1,
+                default => null,
+            };
+            if ($start === null || $start < 0 || ($start >= $offset && $start < $offset + $length)) {
+                continue;
+            }
+            $frame = $child instanceof TypedFrameBuilder ? $child->frame() : $whole->frameOf($child);
+            if ($child instanceof TypedFrameBuilder) {
                 $child->leaves = $whole->leaves();
-                $scope->addFootnote($key, $child);
-                $expansion->children[] = $child;
-                $this->findings->adoptIds(new TypedIdSpan($whole->findings, $child->frame()->start, $child->frame()->end));
-            } elseif ($child instanceof LinkReferenceDefinition || $child instanceof AbbreviationDef) {
-                $this->outsideDefinition($expansion, $whole, $child, $offset, $length);
-            } elseif ($child instanceof TypedFrameBuilder && $child->kind === Frame::SNIPPET_DEF) {
-                $this->outsideSnippet($expansion, $whole, $child, $offset, $length);
-            } elseif ($child instanceof TypedFrameBuilder && $this->holdsDefinition($child)) {
-                throw new TypedIncludeFallback('nested definition outside the selection');
             }
+            $this->scopeDefinition($expansion->scope, $child, $whole);
+            $expansion->children[] = $child;
+            $this->findings->adoptIds(new TypedIdSpan($whole->findings, $start, $frame->end ?? $start));
         }
-    }
-
-    private function outsideDefinition(
-        TypedExpansion $expansion,
-        TypedTreeSink $whole,
-        LinkReferenceDefinition|AbbreviationDef $definition,
-        int $offset,
-        int $length,
-    ): void {
-        $frame = $whole->frameOf($definition);
-        $start = $frame->start ?? -1;
-        if ($frame === null || ($start >= $offset && $start < $offset + $length)) {
-            return;
-        }
-        $scope = $expansion->scope;
-        if ($definition instanceof LinkReferenceDefinition) {
-            if ($scope->ownsLink($definition->key)) {
-                throw new TypedIncludeFallback('outside definition repeats a key');
-            }
-            $scope->addLink($definition);
-        } else {
-            if ($scope->ownsAbbreviation($definition->key)) {
-                throw new TypedIncludeFallback('outside definition repeats a key');
-            }
-            $scope->addAbbreviation($definition);
-        }
-        $expansion->children[] = $definition;
-        $this->findings->adoptIds(new TypedIdSpan($whole->findings, $frame->start, $frame->end));
-    }
-
-    private function outsideSnippet(
-        TypedExpansion $expansion,
-        TypedTreeSink $whole,
-        TypedFrameBuilder $definition,
-        int $offset,
-        int $length,
-    ): void {
-        $start = $definition->frame()->start;
-        if ($start >= $offset && $start < $offset + $length) {
-            return;
-        }
-        $definition->leaves = $whole->leaves();
-        $expansion->children[] = $definition;
-        $this->findings->adoptIds(new TypedIdSpan($whole->findings, $start, $definition->frame()->end));
-    }
-
-    private function holdsDefinition(TypedFrameBuilder $builder): bool
-    {
-        $stack = $builder->children;
-        while ($stack !== []) {
-            $item = array_pop($stack);
-            if ($item instanceof LinkReferenceDefinition || $item instanceof AbbreviationDef) {
-                return true;
-            }
-            if ($item instanceof TypedFrameBuilder) {
-                if ($item->kind === Frame::FOOTNOTE || $item->kind === Frame::SNIPPET_DEF) {
-                    return true;
-                }
-                array_push($stack, ...$item->children);
-            }
-        }
-
-        return false;
     }
 
     /**

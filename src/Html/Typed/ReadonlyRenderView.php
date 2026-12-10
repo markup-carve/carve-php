@@ -33,7 +33,6 @@ use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Profile;
-use MarkupCarve\Carve\Include\TypedIncludeFallback;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
@@ -212,7 +211,7 @@ final class ReadonlyRenderView
         }
         try {
             $tree = $parse->parse($source, true)->tree;
-        } catch (TypedIncludeFallback|TypedClaimFallback) {
+        } catch (TypedClaimFallback) {
             return null;
         }
 

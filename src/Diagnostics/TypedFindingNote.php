@@ -13,6 +13,15 @@ use MarkupCarve\Carve\Block\Frame;
  */
 final readonly class TypedFindingNote
 {
+    /**
+     * @param \MarkupCarve\Carve\Block\Frame $frame
+     * @param \MarkupCarve\Carve\Diagnostics\DiagnosticCode $code
+     * @param int $from
+     * @param string|null $message
+     * @param \MarkupCarve\Carve\Diagnostics\ByteRange|null $range
+     * @param \MarkupCarve\Carve\Diagnostics\TypedFindingOrigin|null $origin
+     * @param bool $detached The block is not in the tree (a section include left it out): the finding has no path.
+     */
     public function __construct(
         public Frame $frame,
         public DiagnosticCode $code,
@@ -20,6 +29,7 @@ final readonly class TypedFindingNote
         public ?string $message = null,
         public ?ByteRange $range = null,
         public ?TypedFindingOrigin $origin = null,
+        public bool $detached = false,
     ) {
     }
 }

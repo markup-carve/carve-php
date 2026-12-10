@@ -69,9 +69,8 @@ final class IncludedClaimsTest extends TestCase
         self::assertSame([], $result->diagnostics);
     }
 
-    public function testALayoutWhoseIncludeTheTypedParseRefusesTakesTheEngineParse(): void
+    public function testALayoutOfASectionOfAFileWithFindingsTakesTheTypedParse(): void
     {
-        // A section of a file with findings is still read by the engine parse (`TypedIncludeFallback`).
         $options = self::options(['a.crv' => "# Intro {#intro}\n\n[k]: /a\n\n[k]: /b\n\nsee [x][k]\n"]);
         $result = Carve::parseWithLayout("{{ a.crv #intro }}\n", $options);
 

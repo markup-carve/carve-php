@@ -47,7 +47,6 @@ use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\CoreLayout;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderLoss;
-use MarkupCarve\Carve\Include\TypedIncludeFallback;
 use MarkupCarve\Carve\Json\ParseOrigin;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
@@ -370,8 +369,6 @@ final class ReadonlyHtml
         } catch (TypedClaimFallback $fallback) {
             $this->claimReplay = $fallback->replay;
 
-            return null;
-        } catch (TypedIncludeFallback) {
             return null;
         }
         $doc = $parsed->tree;
