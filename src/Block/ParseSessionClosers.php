@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Block;
 
+use function array_slice;
+use function count;
+use function strlen;
+
 /**
  * Operations of one parse session.
  *

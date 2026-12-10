@@ -8,6 +8,13 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
+use function array_slice;
+use function count;
+use function in_array;
+use function is_array;
+use function is_int;
+use function is_string;
+use function strlen;
 
 /**
  * Runs the inline pass over every leaf the block pass left with content line spans (C2-I-001).

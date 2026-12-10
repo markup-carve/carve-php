@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension\View;
 
 use MarkupCarve\Carve\Ast\Generated\ListNode;
+use function count;
 
 /**
  * The nested list of a table of contents: a deeper entry nests under the entry before it; a shallower one closes the

@@ -27,6 +27,7 @@ use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Include\TypedExpansion;
+use function count;
 
 /**
  * Children accumulated while a block frame is open. The public node is made at close.

@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Resolve;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Node;
+use function count;
+use function is_int;
 
 /**
  * The cell grid of a table: every row of every group in order, and the column each cell starts in.

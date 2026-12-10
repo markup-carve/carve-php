@@ -8,6 +8,10 @@ use Closure;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Value\IncludeNodeOptions;
 use MarkupCarve\Carve\Generated\Option\Includes;
+use function is_array;
+use function is_bool;
+use function is_int;
+use function is_string;
 
 /**
  * Connects a typed host resolver with the expanders, which pass requests and answers as arrays.

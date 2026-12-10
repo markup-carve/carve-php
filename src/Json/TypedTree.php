@@ -18,6 +18,13 @@ use ReflectionClass;
 use stdClass;
 use TypeError;
 use ValueError;
+use function array_key_exists;
+use function count;
+use function in_array;
+use function is_array;
+use function is_float;
+use function is_int;
+use function is_string;
 
 /**
  * The codec between the readonly tree and its AST JSON shape (ast-schema.json). Each generated class is read once

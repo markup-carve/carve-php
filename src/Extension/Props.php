@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Extension;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Resolve\PlainText;
 use stdClass;
+use function is_array;
+use function is_string;
 
 /**
  * Reads the members of an extension node's `props`.

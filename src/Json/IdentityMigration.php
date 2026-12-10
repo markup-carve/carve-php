@@ -6,6 +6,9 @@ namespace MarkupCarve\Carve\Json;
 
 use MarkupCarve\Carve\Diagnostics\Channel;
 use stdClass;
+use function array_key_exists;
+use function is_array;
+use function is_string;
 
 /**
  * C2-A-229: contract 2 node identity in the `carve.identity` data namespace becomes the core `id` field.

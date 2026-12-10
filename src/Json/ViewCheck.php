@@ -8,6 +8,14 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
 use stdClass;
+use function array_key_exists;
+use function count;
+use function in_array;
+use function is_array;
+use function is_bool;
+use function is_int;
+use function is_object;
+use function is_string;
 
 /**
  * A shortcut for `TreeReader::checkTreeOf()` on a tree of nodes: the schema checks compiled into closures that read

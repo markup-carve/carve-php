@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Json;
 use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
+use function is_array;
 
 /**
  * Gives the engine form of a typed parse the own lines of its captioned blocks (C2-H-062), which the engine parse

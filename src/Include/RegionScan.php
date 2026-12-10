@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Include;
 
+use function is_array;
+
 /**
  * C2-N-041: the markers of one file read in order, for one wanted region.
  *

@@ -52,6 +52,9 @@ use MarkupCarve\Carve\Writer\ReadbackScope;
 use MarkupCarve\Carve\Writer\Writer;
 use Throwable;
 use UnexpectedValueException;
+use function is_array;
+use function is_string;
+use function strlen;
 
 /**
  * Operations extracted from the facade without changing their call contract.

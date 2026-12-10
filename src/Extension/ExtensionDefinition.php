@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Extension;
 
 use Closure;
 use MarkupCarve\Carve\CarveOptionError;
+use function in_array;
 
 /**
  * The registration of an extension (C2-X-001, C2-X-002, C2-X-033): its qualified name and version, the slots in the

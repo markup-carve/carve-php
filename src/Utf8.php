@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
+use function ord;
+use function strlen;
+
 /**
  * C2-B-218: UTF-8 decoding by maximal subparts while positions keep the original byte offsets.
  *

@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Json\TreeReader;
 use stdClass;
+use function is_array;
+use function is_string;
 
 /**
  * C2-T-054: the resolved render view of a document. `tree()` is the view as a `Document`; `json()` is the view as

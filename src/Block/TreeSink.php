@@ -8,6 +8,9 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\ParseMessages;
 use MarkupCarve\Carve\Node;
+use function array_slice;
+use function count;
+use function strlen;
 
 /**
  * The direct shape: the block pass builds the tree nodes as it goes.

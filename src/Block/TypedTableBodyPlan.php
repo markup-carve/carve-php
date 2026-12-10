@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Block;
 
 use MarkupCarve\Carve\Attrs;
+use function count;
+use function is_int;
 
 /**
  * Validated body-section declarations for a pipe table while its rows are still open.

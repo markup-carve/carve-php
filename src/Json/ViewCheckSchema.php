@@ -7,6 +7,13 @@ namespace MarkupCarve\Carve\Json;
 use Closure;
 use MarkupCarve\Carve\Node;
 use stdClass;
+use function array_key_exists;
+use function count;
+use function in_array;
+use function is_array;
+use function is_bool;
+use function is_int;
+use function is_string;
 
 /**
  * A cohesive part of the view check.

@@ -59,6 +59,7 @@ use MarkupCarve\Carve\SourcePatch\SourceSnapshot;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Writer;
 use MarkupCarve\Carve\Writer\WriteResult;
+use function is_string;
 
 /**
  * The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, lint, format and write, HTML import, tree

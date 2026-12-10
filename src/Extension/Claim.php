@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use function array_slice;
 
 /**
  * What a matcher receives for the core node it claims (C2-X-007, C2-X-009, C2-X-011).

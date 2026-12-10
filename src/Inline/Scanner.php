@@ -10,6 +10,12 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Snippet\Syntax;
 use MarkupCarve\Carve\Utf8;
+use function array_slice;
+use function count;
+use function in_array;
+use function is_int;
+use function ord;
+use function strlen;
 
 /**
  * The first two steps of the scan (C2-I-004): atoms and the bracket stack. The result is a token list

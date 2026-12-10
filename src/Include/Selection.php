@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Include;
 
+use function count;
+use function is_array;
+use function is_string;
+use function strlen;
+
 /**
  * Internal engine type.
  *

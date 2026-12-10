@@ -10,6 +10,13 @@ use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\Walk;
+use function count;
+use function is_array;
+use function is_bool;
+use function is_int;
+use function is_object;
+use function is_string;
+use function strlen;
 
 /**
  * C2-N-090 to C2-N-096: the snippet registry and the one expansion pass over the render's own tree, after includes and

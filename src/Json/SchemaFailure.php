@@ -6,6 +6,10 @@ namespace MarkupCarve\Carve\Json;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use stdClass;
+use function array_key_exists;
+use function is_array;
+use function is_bool;
+use function is_string;
 
 /**
  * The reason code of the first AST schema failure (C2-T-080): the schema check reports a pointer and a keyword, and

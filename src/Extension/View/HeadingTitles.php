@@ -20,6 +20,7 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\Node;
 use SplObjectStorage;
+use function count;
 
 /**
  * The heading texts one navigation transform reads before it edits the headings, and the references it freezes so

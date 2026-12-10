@@ -6,6 +6,10 @@ namespace MarkupCarve\Carve\Extension\View;
 
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Text;
+use function is_array;
+use function is_float;
+use function is_int;
+use function is_string;
 
 /**
  * One entry a citation key resolves to (C2-X-058): the blocks of its description, or of a CSL-JSON item, and the

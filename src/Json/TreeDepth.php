@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use MarkupCarve\Carve\Generated\Tables;
+use function is_array;
+use function is_string;
 
 /**
  * The depth test of `TreeReader::read()` (C2-A-171) on a tree in array form, apart from the reader: an import checks

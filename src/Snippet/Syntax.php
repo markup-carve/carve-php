@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Snippet;
 
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
+use function strlen;
 
 /**
  * The two shapes of named snippets: the definition marker `{$name}:` (C2-B-236) and the use `{{ $name }}`

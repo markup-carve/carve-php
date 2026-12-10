@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Layout;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\PlusEventStore;
 use MarkupCarve\Carve\Node;
+use function is_array;
+use function strlen;
 
 /**
  * Builds the source-layout record (source-layout.md) of an engine tree: the ranges, the blank lines of C2-L-047 and the

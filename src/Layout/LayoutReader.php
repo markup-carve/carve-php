@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Layout;
 
 use JsonException;
 use stdClass;
+use function is_string;
 
 /**
  * The reader of a source-layout sidecar (C2-L-058), as `write` and `writeWithDiagnostics` run it before they write

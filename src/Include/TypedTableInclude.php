@@ -21,6 +21,11 @@ use MarkupCarve\Carve\Block\TypedInlineFactory;
 use MarkupCarve\Carve\Block\TypedPositions;
 use MarkupCarve\Carve\Block\TypedTableFactory;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
+use function array_slice;
+use function count;
+use function is_array;
+use function is_string;
+use function strlen;
 
 /**
  * The table a delimited include builds on the typed parse (C2-N-031 to C2-N-034): the records of the whole file

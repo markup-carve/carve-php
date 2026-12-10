@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Extension\Output\Text as OutputText;
 use MarkupCarve\Carve\Extension\View\CitationEntry;
 use MarkupCarve\Carve\Extension\View\CitationsTransform;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
+use function in_array;
 
 /**
  * `:cite[key]` (`carve.cite`, C2-X-058) resolved against the entries of a `bibliography` or `references`

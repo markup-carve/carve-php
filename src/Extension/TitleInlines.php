@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Extension;
 
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Text as TextNode;
+use function count;
 
 /**
  * A title slot without the whitespace at its two ends, as the standard renderers write it.

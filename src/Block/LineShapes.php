@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Block;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
+use function strlen;
 
 /**
  * Line shapes of line-shapes.json that one line decides alone (C2-B-001). Each test reads the

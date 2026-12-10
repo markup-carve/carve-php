@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use function in_array;
 
 /**
  * Internal: reads and edits of the authored attributes a standard extension writes on its own element; the host writes

@@ -28,6 +28,10 @@ use MarkupCarve\Carve\Resolve\TypedResolver;
 use MarkupCarve\Carve\Utf8;
 use MarkupCarve\Carve\Writer\ReadbackScope;
 use SplObjectStorage;
+use function array_slice;
+use function count;
+use function in_array;
+use function strlen;
 
 /**
  * Direct readonly construction from block callbacks. Unsupported frame kinds are deliberately

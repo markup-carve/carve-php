@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Block;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Node;
 use WeakMap;
+use function is_array;
 
 /**
  * The plus forms a parse recorded on a document: on a node tree in its layout, on a readonly document beside it.

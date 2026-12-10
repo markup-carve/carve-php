@@ -15,6 +15,9 @@ use MarkupCarve\Carve\Block\TypedLeafFactory;
 use MarkupCarve\Carve\Inline\InlineBuilder;
 use MarkupCarve\Carve\Inline\Scanner;
 use MarkupCarve\Carve\Utf8;
+use function array_slice;
+use function count;
+use function is_array;
 
 /**
  * Pairs every inline content of the open tree in document order (title, children, caption) and collects the ids

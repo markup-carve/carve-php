@@ -15,6 +15,14 @@ use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Walk;
 use MarkupCarve\Carve\Snippet\Placement;
 use MarkupCarve\Carve\Writer\ExtensionSource;
+use function array_slice;
+use function count;
+use function in_array;
+use function is_array;
+use function is_int;
+use function is_object;
+use function is_string;
+use function strlen;
 
 /**
  * C2-X-005: the pass that claims core nodes after the core parse and replaces each with the node its transform gives.

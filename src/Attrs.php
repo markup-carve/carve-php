@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Inline\InlineBuilder;
+use function count;
+use function in_array;
 
 /**
  * The `attrs` value of a node (C2-A-032) plus the language part, which becomes the node's `lang`

@@ -14,6 +14,8 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeSlotOrder;
 use MarkupCarve\Carve\Generated\Tables;
 use UnitEnum;
+use function is_array;
+use function is_object;
 
 /**
  * C2-A-171 on the readonly render and export paths: a tree with no parse behind it (a host's tree) nested past the

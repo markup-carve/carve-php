@@ -7,6 +7,10 @@ namespace MarkupCarve\Carve\Block;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Node;
+use function count;
+use function in_array;
+use function is_string;
+use function strlen;
 
 /**
  * Makes the tree node of an open or closed block frame.

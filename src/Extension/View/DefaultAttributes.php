@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\ChildSlot;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Extension\ViewTransform;
+use function in_array;
 
 /**
  * `Transforms::defaultAttributes()`: default attributes per node type, merged under the authored ones.

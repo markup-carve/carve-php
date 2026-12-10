@@ -9,6 +9,11 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Options;
+use function count;
+use function is_array;
+use function is_string;
+use function ord;
+use function strlen;
 
 /**
  * Source-authoritative UTF-8 editor state. Edit ranges are byte offsets. Host node ids (C2-A-227) follow uniquely

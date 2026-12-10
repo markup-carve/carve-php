@@ -6,6 +6,9 @@ namespace MarkupCarve\Carve\Block;
 
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use function chr;
+use function count;
+use function strlen;
 
 /**
  * Readonly positions of one source while the typed parse closes its nodes.

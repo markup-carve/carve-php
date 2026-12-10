@@ -8,6 +8,9 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\SnippetDefinitionAttrs;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
+use function is_array;
+use function is_object;
+use function is_string;
 
 /**
  * The nodes of a readonly tree by RFC 6901 path, in structural walk order. Map members are visited in canonical

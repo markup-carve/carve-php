@@ -7,6 +7,10 @@ namespace MarkupCarve\Carve\Json;
 use JsonException;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use stdClass;
+use function is_array;
+use function is_float;
+use function is_int;
+use function is_string;
 
 /**
  * Reads the JSON text of an annotation-range sidecar (C2-T-005) into `AnnotationRanges`, checked against the

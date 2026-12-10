@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Preservation\TableTarget;
 use MarkupCarve\Carve\ReversiblePatch\ReversiblePatcher;
 use MarkupCarve\Carve\ReversiblePatch\TreeChangeSummary;
 use stdClass;
+use function in_array;
 
 /**
  * The tree merge, reversible patch, source patch and table preservation calls of `Carve` (C2-T-063 to C2-T-075) on

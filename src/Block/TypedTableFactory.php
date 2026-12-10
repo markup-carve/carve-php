@@ -26,6 +26,9 @@ use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Inline\Scanner;
 use MarkupCarve\Carve\Layout\LayoutFacts;
 use MarkupCarve\Carve\Utf8;
+use function array_slice;
+use function count;
+use function strlen;
 
 /**
  * Finalizes ordinary pipe rows directly from the block parser's row records.

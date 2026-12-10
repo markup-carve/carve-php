@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Include;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Node;
+use function count;
+use function in_array;
 
 /**
  * Internal engine type.

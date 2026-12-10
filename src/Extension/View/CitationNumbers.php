@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension\View;
 
+use function count;
+
 /**
  * The numbers and generated ids of the cited keys (C2-X-058): the keys a directive defines take the first numbers in
  * source order, a cited pool entry the next one.

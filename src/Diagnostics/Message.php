@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Diagnostics;
 
 use MarkupCarve\Carve\Generated\Tables;
+use function is_array;
 
 /**
  * The catalog text of a code (`lint-rules.json`) with its `${name}` slots filled.

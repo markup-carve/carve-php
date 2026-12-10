@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Extension;
 
 use MarkupCarve\Carve\Ast\Node;
 use WeakMap;
+use function count;
 
 /**
  * Where the claim pass put the nodes of the parsed tree: each claimed node's extension node, and the copy a claim's

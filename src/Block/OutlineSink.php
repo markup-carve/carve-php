@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Block;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use function array_slice;
+use function count;
 
 /**
  * The block pass as an outline: block types, offsets and children, placed as the tree sinks place them, with no node

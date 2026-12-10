@@ -24,6 +24,7 @@ use MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatch;
 use MarkupCarve\Carve\SourcePatch\SourcePatchResult;
 use MarkupCarve\Carve\SourcePatch\SourceSnapshot;
 use MarkupCarve\Carve\Writer\WriteResult;
+use function array_key_exists;
 
 /**
  * An engine with reusable, validated options: every call of `Carve` (C2-T-005) that reads options, without the options

@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Layout;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use function array_slice;
+use function is_array;
+use function is_string;
 
 /**
  * `DeclaredSlots` of a tree decoded to arrays, for the engine call.

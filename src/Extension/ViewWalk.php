@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Extension;
 
 use Closure;
 use MarkupCarve\Carve\Node;
+use function is_array;
 
 /**
  * Internal: visits every child list of a render view, each list before the nodes in it, and never a fallback.

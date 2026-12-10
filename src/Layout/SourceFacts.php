@@ -7,6 +7,9 @@ namespace MarkupCarve\Carve\Layout;
 use Closure;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Lint\Layout as LintLayout;
+use function is_array;
+use function is_int;
+use function strlen;
 
 /**
  * The layout facts a record measures from the source bytes of one node, whichever tree form holds the node, and the

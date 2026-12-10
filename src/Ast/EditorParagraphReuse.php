@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Layout\Layout;
+use function count;
+use function strlen;
 
 /**
  * Reparses only the edited paragraph of a document of plain single-line paragraphs and shifts the ones behind it.

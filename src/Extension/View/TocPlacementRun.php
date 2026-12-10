@@ -7,6 +7,9 @@ namespace MarkupCarve\Carve\Extension\View;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
+use function count;
+use function is_array;
+use function strlen;
 
 /**
  * The placements of one view: the list of each heading window, what it costs, and the budget left

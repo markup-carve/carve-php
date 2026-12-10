@@ -10,6 +10,8 @@ use LogicException;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use function is_array;
+use function is_object;
 
 /**
  * Visits a readonly tree in the pinned schema's structural slot order.
