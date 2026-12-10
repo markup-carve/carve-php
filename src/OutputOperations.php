@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
+use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\CoreLayout;
@@ -414,7 +415,7 @@ trait OutputOperations
         if ($options instanceof TypedOptions && $host !== null && $host->from === ImportFormat::Bbcode) {
             // C2-T-076: a BBCode import has only the options the caller chose.
             (new OptionsConverter($options))->assertFor(['import']);
-            $options = (new OptionsConverter($options))->toSelectedArray() + $host->toArray();
+            $options = (new OptionsConverter($options))->toSelectedArray() + (new OptionArrays())->phpImport($host);
         }
         $options = $options instanceof TypedOptions ? (new OptionsConverter($options))->toDocumentImportArray($host) : $options;
         $from = $options['from'] ?? ImportFormat::Html->value;

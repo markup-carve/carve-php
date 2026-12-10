@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Preservation;
 
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
+use MarkupCarve\Carve\Generated\OptionArrays;
 
 /**
  * The switches of a table preservation run that are no render option (C2-T-074, C2-T-075).
@@ -39,7 +40,7 @@ final readonly class TablePreservationOptions
     public function toArray(): array
     {
         $out = ['maxDiagnostics' => $this->maxDiagnostics, 'strictPreservation' => $this->strictPreservation];
-        $out += $this->render?->toArray() ?? [];
+        $out += $this->render === null ? [] : (new OptionArrays())->phpRender($this->render);
         if ($this->useColors !== null) {
             $out['useColors'] = $this->useColors;
         }

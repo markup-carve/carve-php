@@ -149,7 +149,7 @@ final readonly class OptionsConverter
      */
     public function toDocumentImportArray(?PhpImport $host): array
     {
-        return array_merge($this->toHtmlImportArray(), $host?->toArray() ?? []);
+        return array_merge($this->toHtmlImportArray(), $host === null ? [] : (new OptionArrays())->phpImport($host));
     }
 
     /**
@@ -247,7 +247,7 @@ final readonly class OptionsConverter
             'platforms' => array_map(static fn (Platform $platform): string => $platform->value, $o->platforms),
             'profile' => $o->profile->value,
             'rawHtml' => $o->rawHtml,
-            'renderers' => $o->renderers->toArray(),
+            'renderers' => (new OptionArrays())->renderers($o->renderers),
             'roundtrip' => $o->roundtrip,
             'rules' => array_map(static fn (RuleState $state): string => $state->value, $o->rules),
             'sections' => $o->sections,
@@ -257,15 +257,15 @@ final readonly class OptionsConverter
             'strictLosses' => $o->strictLosses,
             'symbols' => $o->symbols,
             'upgrade' => $o->upgrade,
-            'urlPolicy' => $o->urlPolicy->toArray(),
+            'urlPolicy' => (new OptionArrays())->urlPolicy($o->urlPolicy),
             'xrefDisplay' => $o->xrefDisplay,
             'idPrefix' => $o->idPrefix,
         ];
         if ($o->includes !== null) {
-            $input['includes'] = $o->includes->toArray();
+            $input['includes'] = (new OptionArrays())->includes($o->includes);
         }
         if ($o->social !== null) {
-            $input['social'] = $o->social->toArray();
+            $input['social'] = (new OptionArrays())->social($o->social);
         }
 
         return $input;

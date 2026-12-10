@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Generated\Option;
 
 use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Import\PublishedHeadingIds;
@@ -47,29 +48,10 @@ final readonly class PhpImport
         }
     }
 
-    /**
-     * @internal Host-only switches passed to the importer boundary.
-     *
-     * @return array{from: string, preserveHeadingIds?: list<string>, math?: bool,
-     *     highlight?: bool, fencedDivs?: bool, attributes?: bool, inlineFootnotes?: bool, abbreviations?: bool}
-     */
-    public function toArray(): array
-    {
-        $out = ['from' => $this->from->value];
-        foreach (['preserveHeadingIds', 'math', 'highlight', 'fencedDivs', 'attributes',
-            'inlineFootnotes', 'abbreviations'] as $name) {
-            if ($this->{$name} !== null) {
-                $out[$name] = $this->{$name};
-            }
-        }
-
-        return $out;
-    }
-
     /** @internal The default typed GFM request can use the direct table reader. */
     public function usesSimpleGfm(Options $options): bool
     {
-        return $this->toArray() === ['from' => 'gfm'] && (new OptionsConverter($options))->isUnselected();
+        return (new OptionArrays())->phpImport($this) === ['from' => 'gfm'] && (new OptionsConverter($options))->isUnselected();
     }
 
     /** @internal A host companion belongs to the typed options entry path. */

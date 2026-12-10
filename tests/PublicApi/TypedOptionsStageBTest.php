@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Option\Social;
 use MarkupCarve\Carve\Generated\Option\StandardRenderer;
 use MarkupCarve\Carve\Generated\Option\UrlPolicy;
+use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
@@ -79,7 +80,7 @@ final class TypedOptionsStageBTest extends TestCase
         self::assertSame(2, (new OptionsConverter($edited))->toInternal()->headingShift);
         self::assertTrue((new OptionsConverter($edited))->toInternal()->rawHtml);
         self::assertSame(Tables::OPTIONS['labels']['default'], $defaults->labels);
-        self::assertSame(Tables::OPTIONS['urlPolicy']['default'], $defaults->urlPolicy->toArray());
+        self::assertSame(Tables::OPTIONS['urlPolicy']['default'], (new OptionArrays())->urlPolicy($defaults->urlPolicy));
         $htmlImport = new Options(maxNodes: 25);
         self::assertSame(25, (new OptionsConverter($htmlImport))->toHtmlImportArray()['maxNodes']);
         try {
@@ -133,10 +134,10 @@ final class TypedOptionsStageBTest extends TestCase
         $arrayContext = new Social(resolveMention: static fn (): null => null, context: new JsonValue('{"tenant":1}'));
         $nullContext = new Social(resolveMention: static fn (): null => null, context: new JsonValue('null'));
 
-        self::assertSame('{"tenant":1}', $arrayContext->toArray()['context']->json);
-        self::assertTrue(array_key_exists('context', $nullContext->toArray()));
-        self::assertTrue($nullContext->toArray()['context']->isNull());
-        self::assertFalse(array_key_exists('context', (new Social())->toArray()));
+        self::assertSame('{"tenant":1}', (new OptionArrays())->social($arrayContext)['context']->json);
+        self::assertTrue(array_key_exists('context', (new OptionArrays())->social($nullContext)));
+        self::assertTrue((new OptionArrays())->social($nullContext)['context']->isNull());
+        self::assertFalse(array_key_exists('context', (new OptionArrays())->social(new Social())));
         self::assertTrue((new OptionsConverter(new Options(social: $nullContext)))->toInternal()->socialHasContext);
     }
 
@@ -149,7 +150,7 @@ final class TypedOptionsStageBTest extends TestCase
     public function testRendererAndPhpImportCompanionsValidateTheirOwnFields(): void
     {
         $renderers = new Renderers(['carve.tabs' => new StandardRenderer(mode: 'aria')]);
-        self::assertSame(['carve.tabs' => ['standard' => ['mode' => 'aria']]], $renderers->toArray());
+        self::assertSame(['carve.tabs' => ['standard' => ['mode' => 'aria']]], (new OptionArrays())->renderers($renderers));
         self::assertSame(ImportFormat::Markdown, (new PhpImport(
             from: ImportFormat::Markdown,
             preserveHeadingIds: ['published-id'],

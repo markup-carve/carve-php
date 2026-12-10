@@ -26,6 +26,7 @@ use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\Typed\TypedResolvedView;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\UrlPolicy as TypedUrlPolicy;
+use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Html\UrlPolicy;
@@ -80,7 +81,7 @@ final class ProseMirrorRenderer
      */
     public function __construct(?array $mapping = null, ?TypedUrlPolicy $urlPolicy = null)
     {
-        $this->options = Options::from($urlPolicy === null ? [] : ['urlPolicy' => $urlPolicy->toArray()]);
+        $this->options = Options::from($urlPolicy === null ? [] : ['urlPolicy' => (new OptionArrays())->urlPolicy($urlPolicy)]);
         $this->mapping = Kit::mapping($mapping);
         $this->json = new TreeJson();
         $this->kinds = new NodeKinds();

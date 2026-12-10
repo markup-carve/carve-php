@@ -27,6 +27,7 @@ use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Generated\Option\Platform;
 use MarkupCarve\Carve\Generated\Option\RuleState;
+use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
@@ -183,7 +184,7 @@ final class Linter
             'headingIds' => $options->headingIds->value,
         ];
         if ($options->includes !== null) {
-            $lintOptions['includes'] = $options->includes->toArray();
+            $lintOptions['includes'] = (new OptionArrays())->includes($options->includes);
         }
 
         return $lintOptions;
