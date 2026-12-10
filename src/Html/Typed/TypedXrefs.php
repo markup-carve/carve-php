@@ -8,12 +8,32 @@ use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\Caption;
 use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
+use MarkupCarve\Carve\Ast\Generated\CellParagraph;
+use MarkupCarve\Carve\Ast\Generated\CitationDefinition;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Generated\Delete;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Emphasis;
 use MarkupCarve\Carve\Ast\Generated\FigureGroup;
 use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\Highlight;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\Insert;
+use MarkupCarve\Carve\Ast\Generated\LeafExtension;
+use MarkupCarve\Carve\Ast\Generated\Line;
+use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\SmallCaps;
+use MarkupCarve\Carve\Ast\Generated\Span;
+use MarkupCarve\Carve\Ast\Generated\Strike;
+use MarkupCarve\Carve\Ast\Generated\Strong;
+use MarkupCarve\Carve\Ast\Generated\Subscript;
+use MarkupCarve\Carve\Ast\Generated\Superscript;
 use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\Underline;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Resolver;
@@ -70,7 +90,8 @@ final class TypedXrefs
         ?TypedResolution $resolution = null,
         ?TypedExtensionView $extensionView = null,
     ) {
-        $this->extensionView = $extensionView;
+        // `ClaimedFence::caption()` names a claimed fence's caption with no extension registered too.
+        $this->extensionView = $extensionView ?? new TypedExtensionView([]);
         $this->resolution = $resolution ?? new TypedResolution();
         $this->labels = new TypedPlainText(false, $o->smartTypography ? $o->quotes : null, $o->symbols, $this->resolution);
         $this->unscanned = $doc;
@@ -209,7 +230,7 @@ final class TypedXrefs
     {
         foreach ($caption->children as $block) {
             $before = [];
-            foreach ($block instanceof Paragraph || $block instanceof Heading ? $block->children : [] as $inline) {
+            foreach ($this->inlinesOf($block) as $inline) {
                 if ($inline instanceof CaptionNumber) {
                     $number = $this->resolution->captionNumber($inline);
 
@@ -225,19 +246,15 @@ final class TypedXrefs
     /**
      * RenderState::captionTitle(): the caption text after its number, the punctuation after the number dropped, with the
      * blocks before and after it.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function title(Caption $caption): string
     {
-        $blocks = [];
-        foreach ($caption->children as $block) {
-            $blocks[] = $block instanceof Paragraph ? $block : throw new UnsupportedNode();
-        }
+        $blocks = $caption->children;
         foreach ($blocks as $at => $block) {
-            foreach ($block->children as $i => $inline) {
+            $inlines = $this->holdsInlines($block) ? $this->inlinesOf($block) : [];
+            foreach ($inlines as $i => $inline) {
                 if ($inline instanceof CaptionNumber) {
-                    $tail = $this->written->of(array_slice($block->children, $i + 1));
+                    $tail = $this->written->of(array_slice($inlines, $i + 1));
                     $tail = preg_replace('/^\s*(?:(?![@#])[\p{Pd}\p{Po}])+\s*|^\s+/u', '', $tail) ?? $tail;
                     $parts = [$this->blocksText(array_slice($blocks, 0, $at)), $tail, $this->blocksText(array_slice($blocks, $at + 1))];
 
@@ -250,11 +267,58 @@ final class TypedXrefs
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Ast\Generated\Paragraph> $blocks
+     * RenderState::captionBlocksText(): the written text of each node that holds inlines, in document order.
+     *
+     * @param array<object> $blocks
      */
     private function blocksText(array $blocks): string
     {
-        return implode(' ', array_map(fn (Paragraph $block): string => $this->written->of($block->children), $blocks));
+        $parts = [];
+        $pending = array_reverse($blocks);
+        while (($block = array_pop($pending)) !== null) {
+            if ($this->holdsInlines($block)) {
+                $parts[] = $this->written->of($this->inlinesOf($block));
+
+                continue;
+            }
+            array_push($pending, ...array_reverse($this->kids($block)));
+        }
+
+        return implode(' ', $parts);
+    }
+
+    /**
+     * `Node::INLINE_PARENTS`: the kinds whose children are inlines.
+     */
+    private function holdsInlines(object $node): bool
+    {
+        return $node instanceof Paragraph || $node instanceof Heading || $node instanceof DefinitionTerm
+            || $node instanceof CellParagraph || $node instanceof Line || $node instanceof CitationDefinition
+            || $node instanceof Emphasis || $node instanceof Strong || $node instanceof Underline || $node instanceof Strike
+            || $node instanceof Highlight || $node instanceof Superscript || $node instanceof Subscript
+            || $node instanceof Insert || $node instanceof Delete || $node instanceof Span || $node instanceof Link
+            || $node instanceof InlineFootnote || $node instanceof InlineExtension || $node instanceof LeafExtension
+            || $node instanceof SmallCaps;
+    }
+
+    /**
+     * The `children` list of a node, as the engine walk reads it.
+     *
+     * @return array<object>
+     */
+    private function kids(object $node): array
+    {
+        $children = get_object_vars($node)['children'] ?? null;
+
+        return is_array($children) ? array_values(array_filter($children, is_object(...))) : [];
+    }
+
+    /**
+     * @return array<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    private function inlinesOf(object $node): array
+    {
+        return array_values(array_filter($this->kids($node), static fn (object $kid): bool => $kid instanceof InlineContent));
     }
 
     private function letter(int $index): string
