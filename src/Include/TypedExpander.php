@@ -89,8 +89,19 @@ final class TypedExpander
      */
     public array $sinks = [];
 
-    public function __construct(private Options $options, private bool $positions, private HeadingIds $headingIds)
-    {
+    /**
+     * @param \MarkupCarve\Carve\Options $options
+     * @param bool $positions
+     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds $headingIds
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes The quote glyphs of the render
+     *   the parse runs in, which heading ids resolve with.
+     */
+    public function __construct(
+        private Options $options,
+        private bool $positions,
+        private HeadingIds $headingIds,
+        private ?array $quotes = null,
+    ) {
         $this->frames = new SplObjectStorage();
         $this->messages = new TypedIncludeMessages($options->includeDepth, $options->includeBytes);
     }
@@ -503,6 +514,7 @@ final class TypedExpander
             true,
             included: $included,
             symbols: $this->options->symbols,
+            quotes: $this->quotes,
         );
         (new BlockParser($sink))->parse($source, $fileStart);
         $this->sinks[] = $sink;
