@@ -6,15 +6,16 @@ namespace MarkupCarve\Carve\Extension;
 
 use BackedEnum;
 use Closure;
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\Output\Attribute;
 use MarkupCarve\Carve\Extension\Output\Element;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\Output\Text;
+use MarkupCarve\Carve\OptionErrorReason;
 use ReflectionFunction;
 use ReflectionNamedType;
 use ReflectionParameter;
@@ -134,11 +135,11 @@ enum Name: string
     /**
      * @param array<mixed, mixed> $options
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     private function bind(array $options): Bundle
     {
-        [$class, $method] = self::FACTORIES[$this->value] ?? throw new InvalidArgumentException(
+        [$class, $method] = self::FACTORIES[$this->value] ?? throw $this->refused(
             sprintf('Carve extension "%s" has no single factory.', $this->value),
         );
         $factory = $class::$method(...);
@@ -154,23 +155,21 @@ enum Name: string
         }
         foreach ($parameters as $name => $parameter) {
             if (!$parameter->isOptional() && !array_key_exists($name, $arguments)) {
-                throw new InvalidArgumentException(sprintf(
-                    'Carve extension "%s" needs the option "%s".',
-                    $this->value,
-                    strtolower((string)preg_replace('/[A-Z]/', '_$0', $name)),
-                ));
+                $key = strtolower((string)preg_replace('/[A-Z]/', '_$0', $name));
+
+                throw $this->refused(sprintf('Carve extension "%s" needs the option "%s".', $this->value, $key), $key);
             }
         }
         $extension = $factory(...$arguments);
         if (!$extension instanceof Bundle) {
-            throw new InvalidArgumentException(sprintf('Carve extension "%s" returned no bundle.', $this->value));
+            throw $this->refused(sprintf('Carve extension "%s" returned no bundle.', $this->value));
         }
 
         return $extension;
     }
 
     /**
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     private function checkOption(string|int $key, mixed $value, ?ReflectionParameter $parameter): void
     {
@@ -186,23 +185,21 @@ enum Name: string
         };
         // A closure option is code, which a configuration file cannot hold.
         if ($parameter === null || in_array(Closure::class, $typeNames, true)) {
-            throw new InvalidArgumentException(sprintf(
-                'Unknown Carve extension option "%s" for "%s".',
+            throw $this->refused(
+                sprintf('Unknown Carve extension option "%s" for "%s".', (string)$key, $this->value),
                 (string)$key,
-                $this->value,
-            ));
+                OptionErrorReason::UnknownOption,
+            );
         }
         if ($value === null && $kind !== null && !$kind->allowsNull()) {
-            throw new InvalidArgumentException(sprintf('Carve extension option "%s" must not be null.', $key));
+            throw $this->refused(sprintf('Carve extension option "%s" must not be null.', $key), (string)$key);
         }
         $matching = array_filter($typeNames, static fn (string $typeName): bool => self::matches($value, $typeName));
         if ($value !== null && $matching === []) {
-            throw new InvalidArgumentException(sprintf(
-                'Carve extension option "%s" for "%s" must be %s.',
-                $key,
-                $this->value,
-                (string)$kind,
-            ));
+            throw $this->refused(
+                sprintf('Carve extension option "%s" for "%s" must be %s.', $key, $this->value, (string)$kind),
+                (string)$key,
+            );
         }
     }
 
@@ -239,30 +236,47 @@ enum Name: string
      * @param array<mixed, mixed> $options
      * @param list<string> $accepted
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
-    private static function acceptKeys(array $options, array $accepted): void
+    private function acceptKeys(array $options, array $accepted): void
     {
         foreach (array_keys($options) as $key) {
             if (!is_string($key) || !in_array($key, $accepted, true)) {
-                throw new InvalidArgumentException(sprintf('Unknown Carve extension option "%s".', (string)$key));
+                throw $this->refused(
+                    sprintf('Unknown Carve extension option "%s".', (string)$key),
+                    (string)$key,
+                    OptionErrorReason::UnknownOption,
+                );
             }
         }
     }
 
     /**
+     * C2-T-080: a refused option is a `CarveOptionError` named after the extension, pointing at the key below it.
+     */
+    private function refused(
+        string $detail,
+        ?string $key = null,
+        OptionErrorReason $reason = OptionErrorReason::InvalidValue,
+    ): CarveOptionError {
+        $below = $key === null ? '' : '/' . str_replace(['~', '/'], ['~0', '~1'], $key);
+
+        return new CarveOptionError($this->value, $detail, $reason, $below);
+    }
+
+    /**
      * @param array<mixed, mixed> $options
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return \MarkupCarve\Carve\Extension\Bundle
      */
     private function tabs(array $options): Bundle
     {
-        self::acceptKeys($options, ['mode']);
+        $this->acceptKeys($options, ['mode']);
         $mode = is_string($options['mode'] ?? null) ? TabsMode::tryFrom($options['mode']) : null;
         if ($mode === null && ($options['mode'] ?? null) !== null) {
-            throw new InvalidArgumentException('Carve tabs mode must be css or aria.');
+            throw $this->refused('Carve tabs mode must be css or aria.', 'mode');
         }
 
         return Tabs::bundle($mode ?? TabsMode::Css);
@@ -271,19 +285,19 @@ enum Name: string
     /**
      * @param array<mixed, mixed> $options
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return \MarkupCarve\Carve\Extension\Bundle
      */
     private function imgFence(array $options): Bundle
     {
-        self::acceptKeys($options, ['language']);
+        $this->acceptKeys($options, ['language']);
         $languages = $options['language'] ?? ['img', 'image'];
         if (is_string($languages)) {
             $languages = [$languages];
         }
         if (!is_array($languages) || $languages === [] || array_filter($languages, 'is_string') !== $languages) {
-            throw new InvalidArgumentException('img_fence language must be a fence name or a list of them.');
+            throw $this->refused('img_fence language must be a fence name or a list of them.', 'language');
         }
 
         // ImgFence::definition() carries no renderer; the bundle only knows the default languages.
@@ -298,21 +312,24 @@ enum Name: string
     /**
      * @param array<mixed, mixed> $options
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return \MarkupCarve\Carve\Extension\Bundle
      */
     private function wikilinks(array $options): Bundle
     {
-        self::acceptKeys($options, ['url_template', 'css_class', 'new_window']);
+        $this->acceptKeys($options, ['url_template', 'css_class', 'new_window']);
         $template = $options['url_template'] ?? null;
         if ($template !== null && !is_string($template)) {
-            throw new InvalidArgumentException('Wikilinks url_template must be a string.');
+            throw $this->refused('Wikilinks url_template must be a string.', 'url_template');
         }
         $class = $options['css_class'] ?? 'wikilink';
         $newWindow = $options['new_window'] ?? false;
         if (!is_string($class) || !is_bool($newWindow)) {
-            throw new InvalidArgumentException('Wikilinks css_class must be a string and new_window a boolean.');
+            throw $this->refused(
+                'Wikilinks css_class must be a string and new_window a boolean.',
+                is_string($class) ? 'new_window' : 'css_class',
+            );
         }
         $url = $template === null ? null : static fn (string $page): string => str_replace(
             '{page}',
@@ -326,16 +343,16 @@ enum Name: string
     /**
      * @param array<mixed, mixed> $options
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return \MarkupCarve\Carve\Extension\Bundle
      */
     private function plantuml(array $options): Bundle
     {
-        self::acceptKeys($options, ['css_class']);
+        $this->acceptKeys($options, ['css_class']);
         $class = $options['css_class'] ?? 'plantuml';
         if (!is_string($class) || !preg_match('/^[a-zA-Z_][a-zA-Z0-9_-]*$/', $class)) {
-            throw new InvalidArgumentException('Carve plantuml css_class must be one CSS class name.');
+            throw $this->refused('Carve plantuml css_class must be one CSS class name.', 'css_class');
         }
 
         return new Bundle([self::plantumlFence('plantuml', $class), self::plantumlFence('puml', $class)]);

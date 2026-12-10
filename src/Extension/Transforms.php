@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use InvalidArgumentException;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\View\DefaultAttributes;
 use MarkupCarve\Carve\Extension\View\InlineFootnotesToParentheses;
 use MarkupCarve\Carve\Extension\View\TabNormalize;
@@ -31,12 +31,12 @@ final class Transforms
     /**
      * Replaces each tab in code blocks and code spans with `$width` spaces.
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     public static function tabNormalize(int $width = 2): Bundle
     {
         if ($width < 0 || $width > 16) {
-            throw new InvalidArgumentException('tab width must be an integer from 0 to 16');
+            throw new CarveOptionError('tab_normalize', 'tab width must be an integer from 0 to 16', below: '/width');
         }
 
         return new Bundle([], [new DocumentTransform('carve.tabNormalize', new TabNormalize(str_repeat(' ', $width)))]);

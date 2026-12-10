@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use InvalidArgumentException;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\View\Autolinks;
 use MarkupCarve\Carve\Extension\View\CrossReferenceForm;
 use MarkupCarve\Carve\Extension\View\ExternalLinks;
@@ -109,7 +109,7 @@ final class Navigation
      * @param bool $nofollow Adds `nofollow` to `rel`.
      * @param array<mixed> $internalHosts Host names whose links stay as written, compared without case.
      *
-     * @throws \InvalidArgumentException An internal host that is no string.
+     * @throws \MarkupCarve\Carve\CarveOptionError An internal host that is no string.
      *
      * @return \MarkupCarve\Carve\Extension\Bundle
      */
@@ -120,7 +120,11 @@ final class Navigation
         array $internalHosts = [],
     ): Bundle {
         if (!array_is_list($internalHosts) || array_filter($internalHosts, 'is_string') !== $internalHosts) {
-            throw new InvalidArgumentException('External link internal_hosts must be a list of host names.');
+            throw new CarveOptionError(
+                'external_links',
+                'External link internal_hosts must be a list of host names.',
+                below: '/internal_hosts',
+            );
         }
         $hosts = array_fill_keys(array_map('strtolower', $internalHosts), true);
         $rels = array_values(array_filter(preg_split('/\s+/u', $rel) ?: [], static fn (string $p): bool => $p !== ''));
