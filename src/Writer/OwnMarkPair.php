@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Emphasis;
+use MarkupCarve\Carve\Ast\Generated\Strong;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\NodeType;
 
 /**
  * C2-W-125 case five: where the bare parse misses an emphasis or strong because a construct of another kind opens in
@@ -39,7 +41,7 @@ final class OwnMarkPair
                 if ($node === null) {
                     break;
                 }
-                if ($node instanceof Node && $this->read->isAny($node, [NodeType::Emphasis, NodeType::Strong])) {
+                if ($node instanceof Node && ($node instanceof Emphasis || $node instanceof Strong)) {
                     $ancestors[] = $node;
                     $own .= $this->mark($node);
                 }
@@ -80,7 +82,7 @@ final class OwnMarkPair
         foreach ($pairs as $pair) {
             $mark = $this->mark($pair);
             foreach ($this->read->childList($pair) as $child) {
-                if ($this->read->is($child, NodeType::Text) && str_contains($this->read->value($child), $mark)) {
+                if ($child instanceof ReadonlyText && str_contains($this->read->value($child), $mark)) {
                     return true;
                 }
             }
@@ -94,6 +96,6 @@ final class OwnMarkPair
      */
     private function mark(Node $pair): string
     {
-        return $this->read->is($pair, NodeType::Strong) ? '*' : '/';
+        return $pair instanceof Strong ? '*' : '/';
     }
 }

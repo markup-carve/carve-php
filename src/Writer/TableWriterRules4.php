@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\SourceFormat;
@@ -85,7 +86,7 @@ trait TableWriterRules4
                 return [];
             }
             $target = $this->nodeAt($cell, $path, $wrap->path);
-            if ($target !== null && !$this->w->read->is($target, NodeType::Text)) {
+            if ($target !== null && !$target instanceof ReadonlyText) {
                 // C2-L-021: a wrap at the start of a node other than text, which stands first in the cell's content or
                 // behind text that ends in the joining space.
                 if ($wrap->offset !== 0 || isset($starts[$wrap->path]) || !$this->startsFragment($cell, $path, $wrap->path)) {
@@ -152,7 +153,7 @@ trait TableWriterRules4
         }
         $before = $this->w->read->childList($this->w->read->childList($cell)[0] ?? null)[$index - 1] ?? null;
 
-        return $this->w->read->is($before, NodeType::Text) && str_ends_with($this->w->read->value($before), ' ');
+        return $before instanceof ReadonlyText && str_ends_with($this->w->read->value($before), ' ');
     }
 
     /**

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use Closure;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
+use MarkupCarve\Carve\Ast\Generated\Code;
 use MarkupCarve\Carve\Ast\Generated\Mention;
 use MarkupCarve\Carve\Ast\Generated\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
@@ -149,7 +150,7 @@ trait InlineRules4
             } while (
                 $type === NodeType::Code && !$closed
                 && ($nodes[$end] ?? null) instanceof Node
-                && $this->read->is($nodes[$end], NodeType::Code)
+                && $nodes[$end] instanceof Code
             );
             $spans[] = ['width' => $this->fenceWidth($value), 'nodes' => $members, 'closed' => $closed];
             if ($closed) {

@@ -5,8 +5,14 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\HardBreak;
+use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\BlockOutline;
@@ -64,7 +70,7 @@ trait BlocksRules3
         }
         $only = array_shift($children);
         foreach ($children as $child) {
-            if (!$read->is($child, NodeType::Comment)) {
+            if (!$child instanceof Comment) {
                 return null;
             }
         }
@@ -109,12 +115,12 @@ trait BlocksRules3
             return null;
         }
         // C2-B-236: a snippet value keeps the blanks behind the marker's one space.
-        if ($mark !== '' && !$read->is($node, NodeType::SnippetDefinition)) {
+        if ($mark !== '' && !$node instanceof SnippetDefinition) {
             $this->loseLeadingBlank($children, $path, $this->w);
         }
         $lines = count($this->w->lines);
         $this->attributeLine($node, $path, $prefix);
-        if ($read->is($node, NodeType::Heading)) {
+        if ($node instanceof Heading) {
             // C2-B-154: behind a lead wider than the body column, a continuation still stands past the marker.
             $indent = str_repeat(' ', $this->leadColumns($prefix)) . $indent;
         }
@@ -141,7 +147,7 @@ trait BlocksRules3
             $text = $protected;
         }
         $text = $this->endContent($text, $children, $c);
-        if ($mark === '' && $read->is($node, NodeType::Paragraph) && $this->metadataLead($children, $path, $text)) {
+        if ($mark === '' && $node instanceof Paragraph && $this->metadataLead($children, $path, $text)) {
             $text = $this->metadataLeadText($node, $path, $text, count($this->w->lines) > $lines);
         }
         if ($this->w->takeSmartRun()) {
@@ -307,7 +313,7 @@ trait BlocksRules3
         $marker = ctype_alnum($text[0]);
         $read = new NodeRead();
         $first = $children[0] ?? null;
-        $leadText = ($first instanceof AstNode) && $read->is($first, NodeType::Text);
+        $leadText = ($first instanceof AstNode) && $first instanceof ReadonlyText;
         for ($i = 0, $n = strlen($text); $i < $n; $i++) {
             if ($i < $afterReference || !Text::isPunct($text[$i]) || ($i > 0 && $text[$i - 1] === '\\')) {
                 continue;
@@ -393,7 +399,7 @@ trait BlocksRules3
             $node = $read->childList($node)[0] ?? null;
         }
 
-        $isParagraph = $read->is($node, NodeType::Paragraph);
+        $isParagraph = $node instanceof Paragraph;
 
         if (!$isParagraph) {
             return false;
@@ -475,7 +481,7 @@ trait BlocksRules3
     {
         $last = end($children);
         if (
-            !$last instanceof AstNode || !$this->w->read->is($last, NodeType::HardBreak)
+            !$last instanceof AstNode || !$last instanceof HardBreak
             || !str_ends_with($text, "\n")
         ) {
             return $text;

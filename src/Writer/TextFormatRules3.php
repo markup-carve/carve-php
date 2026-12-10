@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
@@ -98,7 +100,7 @@ trait TextFormatRules3
             }
             $text = '';
             foreach ($this->read->childList($node) as $child) {
-                $value = $this->read->is($child, NodeType::Text) ? $this->read->string($child, 'value') : null;
+                $value = $child instanceof ReadonlyText ? $this->read->string($child, 'value') : null;
                 if ($value === null) {
                     continue 2;
                 }
@@ -164,7 +166,7 @@ trait TextFormatRules3
      */
     protected function openComment(Node $node): bool
     {
-        return $this->read->is($node, NodeType::Comment) && $this->read->string($node, 'form') === 'line';
+        return $node instanceof Comment && $this->read->string($node, 'form') === 'line';
     }
 
     /**
@@ -413,7 +415,7 @@ trait TextFormatRules3
     protected function openingCloser(Node $node): string
     {
         $lead = $this->read->childList($node)[0] ?? null;
-        $value = $this->read->is($lead, NodeType::Text) ? $this->read->string($lead, 'value') : null;
+        $value = $lead instanceof ReadonlyText ? $this->read->string($lead, 'value') : null;
         if ($value === null) {
             return '';
         }

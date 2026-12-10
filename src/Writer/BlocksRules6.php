@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\NodeType;
 
 /**
  * @internal
@@ -26,12 +27,12 @@ trait BlocksRules6
     {
         $read = $this->w->read;
         $first = $children[0] ?? null;
-        $value = ($first instanceof Node) && $read->is($first, NodeType::Text) ? $read->value($first) : '';
+        $value = ($first instanceof Node) && $first instanceof ReadonlyText ? $read->value($first) : '';
         if (strspn($value, " \t") === 0) {
             return;
         }
         $after = $children[1] ?? null;
-        $endsLine = $after === null || ($read->is($after, NodeType::SoftBreak));
+        $endsLine = $after === null || ($after instanceof SoftBreak);
         if (trim($value, " \t") !== '' || !$endsLine) {
             $w->lose($path . '/children/0', 'text', 'value');
         }
@@ -39,7 +40,7 @@ trait BlocksRules6
 
     private function blankText(mixed $node): bool
     {
-        return $node instanceof Node && $this->w->read->is($node, NodeType::Text)
+        return $node instanceof Node && $node instanceof ReadonlyText
             && array_diff($this->w->read->fieldNames($node), ['type', 'value', 'pos']) === []
             && $this->w->read->string($node, 'value') !== null && trim($this->w->read->value($node), " \t") === '';
     }

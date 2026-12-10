@@ -11,7 +11,6 @@ use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\DocumentData;
-use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
@@ -265,57 +264,6 @@ trait WriteLossAudit
                 $w->labels[$node->key] = true;
             }
             $this->collect($this->nodeRead->childList($node), $w);
-        }
-    }
-
-    /**
-     * C2-M-074, C2-W-117: reports each field of `UNSPELLED_FIELDS` and each `dir` a node carries, at any depth. An
-     * array without a `type` is a container (a list, `slots`), walked as `TreeDepth` walks it.
-     *
-     * @param array<mixed> $nodes Nodes, or lists and maps of them.
-     * @param string $path
-     * @param \MarkupCarve\Carve\Writer\State $w
-     *
-     * @return void
-     */
-    private function fieldLosses(array $nodes, string $path, State $w): void
-    {
-        foreach ($nodes as $at => $node) {
-            $here = $path . '/' . $at;
-            if ($node instanceof Node) {
-                $this->nodeFieldLosses($node, $here, $w);
-            } elseif (is_array($node)) {
-                $this->fieldLosses($node, $here, $w);
-            }
-        }
-    }
-
-    /**
-     * `fieldLosses()` of one readonly node at `$here`.
-     */
-    private function nodeFieldLosses(Node $node, string $here, State $w): void
-    {
-        $type = $node->type();
-        $unspelled = self::UNSPELLED_FIELDS[$type->value] ?? null;
-        foreach ($unspelled === null ? [] : $this->nodeRead->setFields($node, $unspelled) as $field) {
-            $w->lose($here, $type->value, $field);
-        }
-        $hostsDir = isset(Inline::NO_HOSTS[$type->value]) && (isset($node->attrs) || isset($node->lang));
-        if (isset($node->dir) && !$hostsDir) {
-            $w->lose($here, $type->value, 'dir');
-        }
-        foreach ($this->nodeRead->walkedValues($node) as $field => $value) {
-            if (isset(self::UNWALKED_FIELDS[$field])) {
-                continue;
-            }
-            if ($value instanceof NodeSlots) {
-                $value = $value->items;
-            }
-            if ($value instanceof Node) {
-                $this->nodeFieldLosses($value, $here . '/' . $field, $w);
-            } elseif (is_array($value)) {
-                $this->fieldLosses($value, $here . '/' . $field, $w);
-            }
         }
     }
 

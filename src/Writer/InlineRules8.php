@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
@@ -502,7 +503,7 @@ trait InlineRules8
         };
         if (
             $field === null || !$following instanceof Node
-            || !$this->read->is($following, NodeType::Text)
+            || !$following instanceof ReadonlyText
         ) {
             return;
         }

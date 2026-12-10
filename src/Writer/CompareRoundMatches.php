@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
+use MarkupCarve\Carve\Ast\Generated\TableCell;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
@@ -57,11 +60,11 @@ trait CompareRoundMatches
         if ($this->cut) {
             return false;
         }
-        if (!$this->read->is($other, NodeType::Text)) {
+        if (!$other instanceof ReadonlyText) {
             return $this->matchConstruct($value, $other, $path, $i, $j, $vi, $last !== null ? $owner : null);
         }
 
-        $textNext = $this->read->is($want[$i + 1] ?? null, NodeType::Text);
+        $textNext = ($want[$i + 1] ?? null) instanceof ReadonlyText;
 
         return $this->matchPlain($value, $other, $path, $i, $j, $vi, $aj, $last, $owner, $textNext);
     }
@@ -85,7 +88,7 @@ trait CompareRoundMatches
         ?NodeType $owner = null,
     ): bool {
         $at = $vi;
-        if (($value[$at] ?? '') === '{' && $this->read->is($other, NodeType::SmartPunctuation)) {
+        if (($value[$at] ?? '') === '{' && $other instanceof SmartPunctuation) {
             $at += 2;
         }
         $this->askOpener($value, $other, $path, $at);
@@ -309,7 +312,7 @@ trait CompareRoundMatches
      */
     private function askMark(Node $node, string $path, string $mark): bool
     {
-        if ($this->read->is($node, NodeType::Text)) {
+        if ($node instanceof ReadonlyText) {
             $value = $this->read->value($node);
             for ($at = strpos($value, $mark); $at !== false; $at = strpos($value, $mark, $at + 1)) {
                 if ($this->tryAsk($path, $at)) {
@@ -336,7 +339,7 @@ trait CompareRoundMatches
      */
     private function lastText(Node $node, string $path): ?array
     {
-        if ($this->read->is($node, NodeType::Text)) {
+        if ($node instanceof ReadonlyText) {
             return [$path, $this->read->value($node)];
         }
         foreach (array_reverse($this->read->childList($node), true) as $index => $child) {
@@ -396,7 +399,7 @@ trait CompareRoundMatches
             if ($node === null) {
                 return false;
             }
-            if ($node instanceof Node && $this->read->is($node, NodeType::TableCell)) {
+            if ($node instanceof Node && $node instanceof TableCell) {
                 return true;
             }
         }

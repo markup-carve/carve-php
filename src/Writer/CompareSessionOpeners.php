@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind;
 use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
@@ -44,7 +45,7 @@ trait CompareSessionOpeners
         $children = $this->read->childList($owner);
         $index = (int)substr($path, $cut + 10);
         $text = $children[$index] ?? null;
-        $value = $this->read->is($text, NodeType::Text) ? $this->read->value($text) : '';
+        $value = $text instanceof ReadonlyText ? $this->read->value($text) : '';
 
         return $index === count($children) - 1 && $offset === strlen($value) - 1 && $value[$offset] === '{';
     }

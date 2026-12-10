@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
@@ -96,7 +97,7 @@ final class LeafExtension
         $read = $this->w->read;
         foreach ($nodes as $at => $node) {
             $here = $path . '/' . $at;
-            if ($read->is($node, NodeType::Text)) {
+            if ($node instanceof ReadonlyText) {
                 $value = $read->str($node, 'value');
                 $n = strlen($value);
                 for ($i = strcspn($value, '[]'); $i < $n; $i += 1 + strcspn($value, '[]', $i + 1)) {

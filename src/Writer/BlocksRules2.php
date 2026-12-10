@@ -4,6 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\ListNode;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
+use MarkupCarve\Carve\Ast\Generated\SnippetUse;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
@@ -74,8 +81,8 @@ trait BlocksRules2
         $first = $children[0] ?? null;
         $next = $children[1] ?? null;
         if (
-            !$read->is($first, NodeType::SmartPunctuation) || $read->source($first) !== '---'
-            || !$read->is($next, NodeType::Text)
+            !$first instanceof SmartPunctuation || $read->source($first) !== '---'
+            || !$next instanceof ReadonlyText
         ) {
             return false;
         }
@@ -149,7 +156,7 @@ trait BlocksRules2
     private function commentBlankLines(Node $before, Node $node, bool $openFence = false): int
     {
         $read = $this->w->read;
-        if ($read->is($before, NodeType::CodeBlock) && $this->hasCaption($before) && $read->form($node) === 'line') {
+        if ($before instanceof CodeBlock && $this->hasCaption($before) && $read->form($node) === 'line') {
             return 0;
         }
         if ($this->isCommentLine($node) && $this->isOpenContainer($before)) {
@@ -220,9 +227,9 @@ trait BlocksRules2
         }
         $fallback = $read->nodes($node, 'fallback');
         if (
-            !$read->is($node, NodeType::BlockExtension) || $read->sourceForm($node) !== 'fence'
+            !$node instanceof BlockExtension || $read->sourceForm($node) !== 'fence'
             || $fallback === null || count($fallback) !== 1
-            || !$read->is($fallback[0], NodeType::CodeBlock)
+            || !$fallback[0] instanceof CodeBlock
         ) {
             return null;
         }
@@ -355,7 +362,7 @@ trait BlocksRules2
     private function isNestedList(Node $before, Node $node, int $at, string $path): bool
     {
         $read = $this->w->read;
-        if ($at !== 1 || !$read->is($node, NodeType::ListNode) || !$read->is($before, NodeType::Paragraph)) {
+        if ($at !== 1 || !$node instanceof ListNode || !$before instanceof Paragraph) {
             return false;
         }
         // C2-W-126, C2-B-015: only a bullet or a first marker with the value 1 opens a list below a paragraph.
@@ -569,7 +576,7 @@ trait BlocksRules2
         $children = $read->children($node);
         if (
             $children !== null && count($children) === 1
-                && $read->is($children[0], NodeType::SnippetUse)
+                && $children[0] instanceof SnippetUse
             && !$read->has($node, 'attrs') && !$read->has($node, 'caption')
         ) {
             $this->w->lose($path, 'paragraph', null);
@@ -629,7 +636,7 @@ trait BlocksRules2
     {
         $first = $children[0] ?? null;
         if (
-            (!$first instanceof Node) || !$this->w->read->is($first, NodeType::SmartPunctuation)
+            (!$first instanceof Node) || !$first instanceof SmartPunctuation
             || $this->w->read->source($first) !== '---' || preg_match('#^/children/\d+$#', $path) !== 1
         ) {
             return false;

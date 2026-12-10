@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\HardBreak;
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
@@ -42,7 +45,7 @@ final class FirstLine
     ): string {
         $newline = strpos($text, "\n");
         $first = $children[0] ?? null;
-        $textFirst = (new NodeRead())->is($first instanceof Node ? $first : null, NodeType::Text);
+        $textFirst = ($first instanceof Node ? $first : null) instanceof ReadonlyText;
         if ($newline === false) {
             return $lines || $textFirst ? Blocks::protectParagraphLead($text, $children, $head, $path, $idAbove, $context) : $text;
         }
@@ -161,7 +164,7 @@ final class FirstLine
      */
     private static function holdsLineBreak(NodeRead $read, Node|array $node): bool
     {
-        if ($node instanceof Node && $read->isAny($node, [NodeType::SoftBreak, NodeType::HardBreak])) {
+        if ($node instanceof Node && ($node instanceof SoftBreak || $node instanceof HardBreak)) {
             return true;
         }
         foreach ($read->fields($node) as $field => $value) {

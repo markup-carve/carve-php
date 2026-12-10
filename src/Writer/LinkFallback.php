@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\Ruby;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
@@ -47,7 +49,7 @@ final class LinkFallback
      */
     private function walk(Node $node, string $path, array &$out, array &$links): void
     {
-        if ($this->read->is($node, NodeType::Link)) {
+        if ($node instanceof Link) {
             $scan = ['open' => [], 'size' => 0, 'lone' => [], 'loneCount' => 0];
             $this->scan($this->written($node, $path), $scan);
             foreach ([...$scan['lone'], ...$scan['open']] as $place) {
@@ -146,7 +148,7 @@ final class LinkFallback
      */
     private function written(Node $node, string $path): array
     {
-        if (!$this->read->is($node, NodeType::Ruby)) {
+        if (!$node instanceof Ruby) {
             return self::listed($this->read->childList($node), $path . '/children/');
         }
         $nodes = [];

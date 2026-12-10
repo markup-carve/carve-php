@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Line;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\NodeType;
 
 /**
  * C2-W-021, C2-W-117, C2-W-151: a soft break of a paragraph, a heading or a line of a line block that ends a line
@@ -27,6 +29,11 @@ final class BlankLines
     private ?string $pending = null;
 
     /**
+     * @var array<int, string> The path steps of the node being read.
+     */
+    private array $steps = [];
+
+    /**
      * @param \MarkupCarve\Carve\Writer\State $w
      */
     private function __construct(private State $w)
@@ -36,7 +43,7 @@ final class BlankLines
     /**
      * Reports the soft breaks of every holder under `nodes`.
      *
-     * @param array<mixed> $nodes The values of a list field; only its nodes are read.
+     * @param array<DecodedValue> $nodes The values of a list field; only its nodes are read.
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\State $w
      *
@@ -44,37 +51,53 @@ final class BlankLines
      */
     public static function lose(array $nodes, string $path, State $w): void
     {
-        foreach ($nodes as $i => $node) {
-            if ($node instanceof Node) {
-                self::node($node, $path . '/' . $i, $w);
-            }
-        }
+        $scan = new self($w);
+        $scan->steps = [substr($path, 1)];
+        $scan->list($nodes);
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node $node
-     * @param string $path
-     * @param \MarkupCarve\Carve\Writer\State $w
-     *
-     * @return void
+     * @param array<DecodedValue> $nodes
      */
-    private static function node(Node $node, string $path, State $w): void
+    private function list(array $nodes): void
+    {
+        $depth = count($this->steps);
+        foreach ($nodes as $i => $node) {
+            if ($node instanceof Node) {
+                $this->steps[$depth] = (string)$i;
+                $this->node($node);
+            }
+        }
+        unset($this->steps[$depth]);
+    }
+
+    private function node(Node $node): void
     {
         $holder = $node instanceof Paragraph || $node instanceof Heading || $node instanceof Line;
         if ($holder) {
-            $scan = new self($w);
-            $scan->inlines($w->read->childList($node), $path . '/children');
-            if ($scan->blank && $scan->pending !== null) {
-                $w->lose($scan->pending, 'soft_break', null);
+            $this->blank = true;
+            $this->pending = null;
+            $this->inlines($this->w->read->childList($node), $this->path() . '/children');
+            if ($this->blank && $this->pending !== null) {
+                $this->w->lose($this->pending, 'soft_break', null);
             }
         }
-        foreach ($w->read->fieldValues($node) as $key => $value) {
+        $depth = count($this->steps);
+        foreach ($this->w->read->fieldValues($node) as $key => $value) {
             if ($value instanceof Node) {
-                self::node($value, $path . '/' . $key, $w);
+                $this->steps[$depth] = $key;
+                $this->node($value);
             } elseif (array_is_list($value) && (!$holder || $key !== 'children')) {
-                self::lose($value, $path . '/' . $key, $w);
+                $this->steps[$depth] = $key;
+                $this->list($value);
             }
         }
+        unset($this->steps[$depth]);
+    }
+
+    private function path(): string
+    {
+        return '/' . implode('/', $this->steps);
     }
 
     /**
@@ -85,27 +108,25 @@ final class BlankLines
      */
     private function inlines(array $nodes, string $path): void
     {
-        $read = $this->w->read;
         foreach ($nodes as $i => $node) {
-            $type = $node->type();
-            if ($type === NodeType::SoftBreak) {
+            if ($node instanceof SoftBreak) {
                 $at = $path . '/' . $i;
                 if ($this->blank) {
                     $this->w->lose($at, 'soft_break', null);
                 }
                 $this->blank = true;
                 $this->pending = $at;
-            } elseif ($type === NodeType::HardBreak) {
+            } elseif ($node instanceof HardBreak) {
                 $this->blank = true;
                 $this->pending = null;
-            } elseif ($type === NodeType::Text) {
-                if (trim($read->value($node), " \t") !== '') {
+            } elseif ($node instanceof Text) {
+                if (trim($node->value, " \t") !== '') {
                     $this->filled();
                 }
             } else {
                 // The markers of a container or an atom fill the line they stand on.
                 $this->filled();
-                $children = $read->children($node);
+                $children = $this->w->read->children($node);
                 if ($children !== null && array_is_list($children)) {
                     $this->inlines($children, $path . '/' . $i . '/children');
                     $this->filled();

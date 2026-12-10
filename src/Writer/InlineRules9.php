@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 
@@ -38,7 +40,7 @@ trait InlineRules9
         if ($source !== '"' && $source !== "'") {
             // C2-W-078: a run character beside the node can lengthen or change its run.
             $afterRun = isset(self::SMART_RUN[$this->visibleLast]) && $this->before !== null
-                && $this->read->is($this->before, NodeType::Text);
+                && $this->before instanceof ReadonlyText;
             if ($afterRun || isset(self::SMART_RUN[$this->visibleNext])) {
                 $this->w->smartRun = true;
             }
@@ -260,7 +262,7 @@ trait InlineRules9
         $ends = $bareBreaks ? self::KINDS_SOFT_BREAK_HARD_BREAK : self::KINDS_SOFT_BREAK;
         $children = array_values($this->read->childList($node));
         foreach ($children as $at => $child) {
-            if (!$this->read->is($child, NodeType::Comment) || $this->read->string($child, 'form') !== 'line') {
+            if (!$child instanceof Comment || $this->read->string($child, 'form') !== 'line') {
                 continue;
             }
             $after = $children[$at + 1] ?? null;

@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\TableBody;
+use MarkupCarve\Carve\Ast\Generated\TableHead;
+use MarkupCarve\Carve\Ast\Generated\TableRow;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\TableBuilder;
@@ -126,13 +130,13 @@ trait TableWriterRules2
         $kinds = '';
         $lead = null;
         foreach ($children as $r => $row) {
-            if ($this->w->read->is($row, NodeType::Comment)) {
+            if ($row instanceof Comment) {
                 $kinds .= 'c';
                 $lead ??= $rows === [] ? $r : null;
 
                 continue;
             }
-            if (!$this->w->read->is($row, NodeType::TableRow)) {
+            if (!$row instanceof TableRow) {
                 continue;
             }
             if ($this->w->lostAt("$path/children/$r")) {
@@ -259,7 +263,7 @@ trait TableWriterRules2
             }
         }
         foreach ($children as $g => $group) {
-            if ($this->w->read->is($group, NodeType::Comment)) {
+            if ($group instanceof Comment) {
                 $lines[] = $this->commentLine($group, $path . '/children/' . $g);
 
                 continue;
@@ -284,13 +288,13 @@ trait TableWriterRules2
         // C2-W-117: a pipe table has no spelling of the attributes of a head, a body or a foot.
         $this->loseGroupFields($group, $path);
         // C2-W-136: beside a body key that `attrs` keeps, no `body-header-rows` is made and the marks stay.
-        $bodies = $this->w->read->is($group, NodeType::TableBody) && !$this->keepsBodyKey;
+        $bodies = $group instanceof TableBody && !$this->keepsBodyKey;
         $bodyHeaders = $bodies ? $this->shape->leadingHeaderRows($items) : 0;
         $this->blocked = $this->blockedMarks($items, $path);
         $rowIndex = 0;
         $lastAt = count($items) - 1;
         foreach ($items as $at => $item) {
-            if ($this->w->read->is($item, NodeType::Comment)) {
+            if ($item instanceof Comment) {
                 // C2-W-135: a comment that ends the last group is kept in it by an empty continuation row, which
                 // stands for the empty continuation rows recorded below the last row.
                 if ($last && $at === $lastAt) {
@@ -303,7 +307,7 @@ trait TableWriterRules2
 
                 continue;
             }
-            $head = $this->w->read->is($group, NodeType::TableHead);
+            $head = $group instanceof TableHead;
             foreach ($this->row($item, $path . '/children/' . $at, $head, $rowIndex < $bodyHeaders) as $line) {
                 $lines[] = $line;
             }

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
@@ -25,43 +24,6 @@ trait WriteCheckInitialization
      * @var array<string>
      */
     private const NON_NODE_FIELDS = ['attrs', 'metadata', 'data', 'pos', 'segments'];
-
-    /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $value A node, or a list or map of nodes.
-     * @param string $path
-     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $losses
-     * @param array<string, true> $fallbackNodes
-     * @param bool $decorative
-     */
-    private function findAttributeSlotLineFeeds(
-        Node|array $value,
-        string $path,
-        array &$losses,
-        array &$fallbackNodes,
-        bool &$decorative,
-    ): void {
-        if ($value instanceof Node) {
-            $this->findAttributeLineFeeds($value, $path, $losses, $fallbackNodes, $decorative);
-
-            return;
-        }
-        foreach ($value as $at => $part) {
-            if (!$part instanceof Node && !is_array($part)) {
-                continue;
-            }
-            // A text leaf without attributes has no nested node or other field this scan can report.
-            if ($part instanceof ReadonlyText && $part->attrs === null) {
-                continue;
-            }
-            if ($part instanceof Node && $this->nodeRead->scalarOnly($part)) {
-                $decorative = $decorative || $this->nodeRead->bool($part, 'decorative') === true;
-
-                continue;
-            }
-            $step = is_int($at) ? (string)$at : str_replace(['~', '/'], ['~0', '~1'], $at);
-            $this->findAttributeSlotLineFeeds($part, $path . '/' . $step, $losses, $fallbackNodes, $decorative);
-        }
-    }
 
     /**
      * C2-W-011: a decorative image is written as `![](x)`, so the read-back to compare with holds its empty alt. Null
