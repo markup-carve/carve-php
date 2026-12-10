@@ -29,9 +29,22 @@ final class TypedResolution
      * @param \WeakMap<\MarkupCarve\Carve\Ast\Node, int|string|\MarkupCarve\Carve\Html\Typed\TypedReference>|null $results
      *   The results of a changed view; null reads those the parse wrote into the nodes.
      * @param bool $parseIds The `parseIds` option keeps the parse's heading ids.
+     * @param \WeakMap<object, true>|null $visited The nodes the resolver walked; null for all.
      */
-    public function __construct(private readonly ?WeakMap $results = null, private readonly bool $parseIds = false)
+    public function __construct(
+        private readonly ?WeakMap $results = null,
+        private readonly bool $parseIds = false,
+        private readonly ?WeakMap $visited = null,
+    ) {
+    }
+
+    /**
+     * Whether the resolve visited `$node`. The engine resolves the one view of an extension node it walks (C2-X-032)
+     * and leaves the results of the other as the tree holds them.
+     */
+    public function visited(Node $node): bool
     {
+        return $this->visited === null || isset($this->visited[$node]);
     }
 
     public function changed(): bool

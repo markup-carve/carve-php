@@ -76,6 +76,9 @@ final class TypedResultWriter
     private function resolved(Node $node): Node
     {
         $resolution = $this->resolution;
+        if (!$resolution->visited($node)) {
+            return $node;
+        }
 
         return match (true) {
             $node instanceof FootnoteRef, $node instanceof InlineFootnote => $this->note($node, $resolution->noteNumber($node)),

@@ -102,6 +102,13 @@ final class TypedViewResolver
     private WeakMap $seen;
 
     /**
+     * Every node but plain text the walk visits; the results of any other node stay as the tree holds them.
+     *
+     * @var \WeakMap<object, true>
+     */
+    private WeakMap $visited;
+
+    /**
      * The headings of each block of the document, in document order.
      *
      * @var \WeakMap<\MarkupCarve\Carve\Ast\BlockContent, list<\MarkupCarve\Carve\Ast\Generated\Heading>>
@@ -219,8 +226,9 @@ final class TypedViewResolver
         $this->results = new WeakMap();
         $this->noteNumbers = new WeakMap();
         $this->seen = new WeakMap();
+        $this->visited = new WeakMap();
         $this->headings = new WeakMap();
-        $this->resolution = new TypedResolution($this->results, $this->o->parseIds);
+        $this->resolution = new TypedResolution($this->results, $this->o->parseIds, $this->visited);
         $quotes = $this->o->smartTypography ? $this->o->quotes : null;
         // Results not derived yet read as unresolved, as the engine clears them before it resolves again.
         $this->plain = new TypedPlainText(false, $quotes, resolution: $this->resolution);
@@ -274,8 +282,11 @@ final class TypedViewResolver
             if ($attrs?->id !== null && !$node instanceof IncludeNode && !$this->inDefinition) {
                 $this->taken[$attrs->id] = true;
             }
-            if (!$node instanceof Text && $this->walker === null && !$this->inDefinition) {
-                $this->once($node);
+            if (!$node instanceof Text) {
+                $this->visited[$node] = true;
+                if ($this->walker === null && !$this->inDefinition) {
+                    $this->once($node);
+                }
             }
             if ($node instanceof Heading) {
                 $headings[] = $node;

@@ -187,10 +187,9 @@ final class ReadonlyTransforms
     {
         $view = $this->unchanged($doc);
         // A tree the render resolves again gets the render view, whose copies name no origin in the view a transform
-        // gets. The engine resolves the slot copies of a decoded tree's extension nodes, which the readonly view leaves.
-        $decodedExtensions = TypedSources::origin($doc) === null && $this->opts->extensions !== [];
+        // gets.
         $uses = $this->holdsUses($doc);
-        if ($view === null && !$decodedExtensions) {
+        if ($view === null) {
             $json = (new ReadonlyRenderView())->of($doc, $options, $host, !$uses);
             $view = $json === null ? null : (new RenderView($json))->tree();
         }
