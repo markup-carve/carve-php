@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
-use Closure;
 use MarkupCarve\Carve\Ast\EditorSession;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Generated\Option\OptionDefault;
@@ -160,16 +159,6 @@ final readonly class CarveEngine
     public function renderDiff(Document $before, Document $after): string
     {
         return Carve::renderDiff($before, $after, $this->options);
-    }
-
-    /**
-     * @param string $source
-     * @param \Closure(string): void $sink
-     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
-     */
-    public function tryRenderHtmlStreaming(string $source, Closure $sink, ?PhpRender $host = null): StreamOutcome
-    {
-        return Carve::tryRenderHtmlStreaming($source, $sink, $this->options, $host);
     }
 
     /**

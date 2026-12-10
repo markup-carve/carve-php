@@ -20,7 +20,6 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static renderWithDocumentTransforms(Document|string $input, array $transforms, ?Options $options = null, ?PhpRender $host = null): RenderResult`: C2-X-053 to C2-X-055: run named host passes on a copied resolved view before HTML rendering.
 - `static renderView(Document|string $input, ?Options $options = null, ?PhpRender $host = null): RenderView`: C2-T-054: the resolved render tree before document transforms or HTML.
 - `static renderDiff(Document $before, Document $after, ?Options $options = null): string`: C2-H-219: render the change between two document trees as an HTML fragment.
-- `static tryRenderHtmlStreaming(string $source, Closure $sink, ?Options $options = null, ?PhpRender $host = null): StreamOutcome`: Renders the complete document, then hands the HTML to `$sink` in one call. A refused render throws as `render()` does and never calls the sink, so this engine returns `StreamOutcome::Complete` only.
 - `static lint(PreparedLint|string $source, ?Options $options = null): array`: C2-W-103, C2-W-109: the lint findings of a source, with the catalog messages, byte ranges and tree paths. A prepared handle carries its own options.
 - `static prepareLint(string $source, ?Options $options = null): PreparedLint`: C2-T-005 `prepareLint`: one parse that `lint()` and the host's own tree reads share.
 - `static importDocument(string $input, ?Options $options = null, ?PhpImport $host = null): ImportResult`: C2-T-005 `importDocument`: the tree, the canonical source and the diagnostics of the input, read by the importer of the format the host companion names (HTML by default). HTML needs `ext-dom`.
@@ -79,7 +78,6 @@ Class. An engine with reusable, validated options: every call of `Carve` (C2-T-0
 - `renderWithDocumentTransforms(Document|string $input, array $transforms, ?PhpRender $host = null): RenderResult`
 - `renderView(Document|string $input, ?PhpRender $host = null): RenderView`
 - `renderDiff(Document $before, Document $after): string`
-- `tryRenderHtmlStreaming(string $source, Closure $sink, ?PhpRender $host = null): StreamOutcome`
 - `includeDependencies(Document|string $input, bool $ranges = false): array`
 - `mergeTree(Document $base, Document $ours, Document $theirs): MergeResult`
 - `createReversibleTreePatch(Document $before, Document $after): ReversibleTreePatch`
@@ -2436,16 +2434,6 @@ Class. C2-T-054: the resolved render view of a document. `tree()` is the view as
 
 - `json(): string`: The view as render-view-schema.json writes it, transient fields included.
 - `tree(): Document`: The view as a tree, without its transient fields; read on the first call.
-
-### `MarkupCarve\Carve\StreamOutcome`
-
-Enum. The result of `Carve::tryRenderHtmlStreaming()`, with the cases of carve-js `StreamOutcome` and carve-rs.
-
-Fields: `string $name`, `string $value`.
-
-- `static cases(): array`
-- `static from(string|int $value): static`
-- `static tryFrom(string|int $value): ?static`
 
 ### `MarkupCarve\Carve\Writer\WriteResult`
 

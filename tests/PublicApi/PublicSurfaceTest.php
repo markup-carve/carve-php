@@ -31,7 +31,7 @@ final class PublicSurfaceTest extends TestCase
             'renderWithDocumentTransforms', 'renderWithTablePreservation',
             'safeCodeFence', 'smartTypographyTree', 'sourceFingerprint', 'summarizeTreeChanges',
             'tableGrid',
-            'treeFingerprint', 'tryRenderHtmlStreaming',
+            'treeFingerprint',
             'validateTree', 'version', 'write', 'writeTo', 'writeWithDiagnostics', 'writers',
         ], $names);
     }
