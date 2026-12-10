@@ -154,7 +154,8 @@ final class HtmlImporter
         }
         $maxNodes = self::nodeLimit($options);
         $maxDepth = self::depthLimit($options);
-        $alignmentClasses = (new HtmlAlignmentClasses())->take($options);
+        $alignmentClasses = new HtmlAlignmentClasses();
+        $alignmentClasses->take($options);
         self::validateImportOptions($options);
         $opts = Options::from(array_intersect_key(
             $options,

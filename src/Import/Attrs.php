@@ -114,18 +114,8 @@ final class Attrs
     public static function of(HtmlNode $node, ImportContext $context, array $omit = [], bool $alignStyle = false): array
     {
         $entries = [];
-        $alignmentClass = null;
-        $style = $node->attr('style');
-        if ($context->alignmentClasses !== [] && $style !== null && !$node->isElement('td') && !$node->isElement('th')) {
-            foreach (explode(';', $style) as $declaration) {
-                $parts = explode(':', $declaration, 2);
-                if (count($parts) !== 2 || strtolower(trim($parts[0])) !== 'text-align') {
-                    continue;
-                }
-                $value = strtolower(trim($parts[1]));
-                $alignmentClass = $context->alignmentClasses[$value] ?? null;
-            }
-        }
+        $alignmentClass = $node->isElement('td') || $node->isElement('th')
+            ? null : $context->alignmentClasses?->forStyle($node->attr('style'));
         if ($alignmentClass !== null) {
             $omit[] = 'style';
         }

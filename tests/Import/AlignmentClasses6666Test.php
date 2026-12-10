@@ -80,4 +80,29 @@ final class AlignmentClasses6666Test extends TestCase
         self::assertStringNotContainsString('text-left', $source);
         self::assertStringContainsString('text-align:left; text-align:justify', $source);
     }
+
+    public function testImportantAlignmentTakesPriorityAndUnknownValuesKeepTheStyle(): void
+    {
+        $host = new PhpImport(alignmentClasses: ['left' => 'text-left', 'right' => 'text-right']);
+        $left = Carve::importDocument(
+            '<p style="text-align:left!important; text-align:right">x</p>',
+            new Options(),
+            $host,
+        )->source;
+        $right = Carve::importDocument(
+            '<p style="text-align:left; text-align:right !important">x</p>',
+            new Options(),
+            $host,
+        )->source;
+        $unmapped = Carve::importDocument(
+            '<p style="text-align:left; text-align:justify!important">x</p>',
+            new Options(),
+            $host,
+        )->source;
+
+        self::assertStringContainsString('.text-left', $left);
+        self::assertStringContainsString('.text-right', $right);
+        self::assertStringNotContainsString('.text-left', $unmapped);
+        self::assertStringContainsString('text-align:justify!important', $unmapped);
+    }
 }

@@ -95,10 +95,8 @@ final class ImportContext
 
     /**
      * The caller's CSS alignment values and their Carve classes.
-     *
-     * @var array<string, string>
      */
-    public array $alignmentClasses = [];
+    public ?HtmlAlignmentClasses $alignmentClasses = null;
 
     /**
      * CommonMark strips spaces and tabs at a block's edges, not U+000C; a GFM table cell strips it (carve#7076).
