@@ -162,8 +162,10 @@ trait WriteCheckInitialization
     }
 
     /**
-     * C2-W-088: every checked group goes through the Stage B passes, as in carve-js, except a supplied tree whose span
-     * counts C2-W-145 writes with marks: the passes compare the tree without those marks (carve-js adds them first).
+     * C2-W-088: a local form with escapes goes through the Stage B passes, as every checked group does in carve-js,
+     * except in a supplied tree whose span counts C2-W-145 writes with marks: the passes compare the tree without
+     * those marks (carve-js adds them first). A form whose only escapes are the C2-W-146 pair escapes is the bare form
+     * and its pair escapes, which is what the passes write too.
      */
     private function localLayers(?string $parsed, Node $tree): bool
     {
@@ -309,7 +311,7 @@ trait WriteCheckInitialization
         // punctuation in its strings takes no escape decision that could misread.
         // Without the source, a braced opener in the text of its span goes to the rounds as a parse's tree does, and any
         // other tree is read back (C2-W-002).
-        if ($unchecked && $this->localLayers($parsed, $tree) && $this->readsBackUnread($tree, $parsed, $result, $options)) {
+        if ($unchecked && ($localEscapes === [] || $pairsOnly || $this->localLayers($parsed, $tree)) && $this->readsBackUnread($tree, $parsed, $result, $options)) {
             $procedure = !$this->bareRepeats($tree, $localEscapes, $localOwn, $pairEscapes, $localSpelling, $pairsOnly)
                 ? $this->suppliedProcedure($tree, $layout, $options, $result, $localEscapes, $localOwn, $pairEscapes) : null;
 
