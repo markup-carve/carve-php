@@ -77,4 +77,34 @@ final class PlusAttachTest extends TestCase
         $codes = array_map(static fn ($d): string => $d->code, Carve::lint("```\n+\n```\n", Opts::of(['upgrade' => true])));
         $this->assertNotContains('deprecated-continuation-marker', $codes);
     }
+
+    /**
+     * C2-W-103: the finding carries the path of the block that reads the plus as text, as in carve-php 0.2.0.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function legacyPlusPaths(): array
+    {
+        return [
+            'lazy line of a quoted paragraph' => ["> q\n+\n", '/children/0/children/0'],
+            'paragraph after a list' => ["- a\n\n+\nb\n", '/children/1'],
+            'own paragraph' => ["+\n", '/children/0'],
+            'item body line' => ["- a\n  +\n", '/children/0/children/0/children/0'],
+            'item in a quote' => ["> - a\n>   +\n> b\n", '/children/0/children/0/children/0/children/0'],
+            'item marker line' => ["- +\n", '/children/0/children/0/children/0'],
+            'nested quote' => ["> > x\n> > +\n", '/children/0/children/0/children/0'],
+        ];
+    }
+
+    #[DataProvider('legacyPlusPaths')]
+    public function testUpgradeLintReportsThePathOfTheLegacyPlus(string $input, string $path): void
+    {
+        $paths = [];
+        foreach (Carve::lint($input, Opts::of(['upgrade' => true])) as $diagnostic) {
+            if ($diagnostic->code === 'deprecated-continuation-marker') {
+                $paths[] = $diagnostic->path;
+            }
+        }
+        $this->assertSame([$path], $paths);
+    }
 }
