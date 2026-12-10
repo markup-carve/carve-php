@@ -889,8 +889,9 @@ final class DiffRenderer
      * @param array<mixed> $group
      * @param array<mixed> $row
      * @param bool $deleted
+     * @param bool $oldLive
      */
-    private function rowHtml(array $table, array $group, array $row, bool $deleted): string
+    private function rowHtml(array $table, array $group, array $row, bool $deleted, bool $oldLive = false): string
     {
         $group['children'] = [$row];
         foreach ($table['children'] ?? [] as $i => $part) {
@@ -898,7 +899,7 @@ final class DiffRenderer
                 $table['children'][$i] = $group;
             }
         }
-        $html = $this->fragment($table, $deleted);
+        $html = $this->fragment($table, $deleted, $oldLive);
         $tag = match ($group['type']) {
             'table_head' => 'thead', 'table_foot' => 'tfoot', default => 'tbody',
         };
@@ -1000,10 +1001,12 @@ final class DiffRenderer
     {
         $before = isset($step['old']) ? $this->rowHtml($old, $a, $step['old'], true) : '';
         $after = isset($step['next']) ? $this->rowHtml($next, $b, $step['next'], false) : '';
-        if ($step['kind'] === 'same') {
+        // An equal row whose links now resolve elsewhere (a changed definition) is paired like any other row.
+        $live = $step['kind'] === 'same' ? $this->rowHtml($old, $a, $step['old'], false, true) : null;
+        if ($live !== null && $this->markup->inert($live) === $this->markup->inert($after)) {
             return $after;
         }
-        if ($step['kind'] === 'pair') {
+        if ($step['kind'] === 'same' || $step['kind'] === 'pair') {
             return $this->pairedRow($step['old'], $step['next'], $before, $after);
         }
         $kind = $step['kind'];

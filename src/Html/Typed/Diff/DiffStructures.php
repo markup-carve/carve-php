@@ -389,14 +389,20 @@ final readonly class DiffStructures
     /**
      * The `tr` of `$row` alone in `$group`, with every group of that kind in the table replaced by it.
      */
-    private function rowHtml(Table $table, TableHead|TableBody|TableFoot $group, Node $row, bool $deleted): string
+    private function rowHtml(
+        Table $table,
+        TableHead|TableBody|TableFoot $group,
+        Node $row,
+        bool $deleted,
+        bool $oldLive = false,
+    ): string
     {
         $only = $group->withChildren([$row]);
         $children = [];
         foreach ($table->children as $part) {
             $children[] = $part::class === $group::class ? $only : $part;
         }
-        $html = $this->diff->fragment($table->withChildren($children), $deleted);
+        $html = $this->diff->fragment($table->withChildren($children), $deleted, $oldLive);
         $section = strpos($html, '<' . self::GROUPS[$group::class]);
         $start = $section === false ? false : strpos($html, '<tr', $section);
         $end = $start === false ? false : strpos($html, '</tr>', $start);
@@ -413,10 +419,14 @@ final readonly class DiffStructures
     ): string {
         $before = $a !== null && $step->old instanceof Node ? $this->rowHtml($old, $a, $step->old, true) : '';
         $after = $b !== null && $step->next instanceof Node ? $this->rowHtml($next, $b, $step->next, false) : '';
-        if ($step->kind === DiffStepKind::Same) {
+        // An equal row whose links now resolve elsewhere (a changed definition) is paired like any other row.
+        if (
+            $step->kind === DiffStepKind::Same && $a !== null && $step->old instanceof Node
+            && $this->markup->inert($this->rowHtml($old, $a, $step->old, false, true)) === $this->markup->inert($after)
+        ) {
             return $after;
         }
-        if ($step->kind === DiffStepKind::Pair) {
+        if ($step->kind === DiffStepKind::Same || $step->kind === DiffStepKind::Pair) {
             return $this->pairedRow($this->diff->node($step->old), $this->diff->node($step->next), $before, $after);
         }
         $kind = $step->kind;

@@ -143,6 +143,28 @@
       "expected": {
         "html": "<ul class=\"task-list\">\n  <li class=\"task\" style=\"list-style: none\"><input type=\"checkbox\" disabled aria-label=\"a\"> a\n    <ins class=\"carve-diff\">\n      <ul>\n        <li>c</li>\n      </ul>\n    </ins>\n  </li>\n</ul>"
       }
+    },
+    {
+      "id": "RD6-14",
+      "summary": "an equal table row whose link definition changes diffs its cell",
+      "ticket": "carve-php#7102",
+      "before": "| `k` | [x][a] |\n\n[a]: /y\n",
+      "after": "| `k` | [x][a] |\n\n[a]: /z\n",
+      "options": {},
+      "expected": {
+        "html": "<table>\n  <tbody>\n    <tr><td><code>k</code></td><td><del class=\"carve-diff\"><a href=\"/y\">x</a></del><ins class=\"carve-diff\"><a href=\"/z\">x</a></ins></td></tr>\n  </tbody>\n</table>"
+      }
+    },
+    {
+      "id": "RD6-15",
+      "summary": "an equal table row whose link gains its definition diffs its cell",
+      "ticket": "carve-php#7102",
+      "before": "| [x][a] | b |\n",
+      "after": "| [x][a] | b |\n\n[a]: /z\n",
+      "options": {},
+      "expected": {
+        "html": "<table>\n  <tbody>\n    <tr><td><del class=\"carve-diff\">[x][a]</del><ins class=\"carve-diff\"><a href=\"/z\">x</a></ins></td><td>b</td></tr>\n  </tbody>\n</table>"
+      }
     }
   ]
 }
