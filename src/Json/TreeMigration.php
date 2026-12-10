@@ -15,6 +15,13 @@ use MarkupCarve\Carve\Layout\LayoutReader;
 use MarkupCarve\Carve\Layout\TreeSlots;
 use stdClass;
 use Throwable;
+use function count;
+use function in_array;
+use function is_array;
+use function is_int;
+use function is_scalar;
+use function is_string;
+use function strlen;
 
 /**
  * Internal engine type.

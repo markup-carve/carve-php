@@ -10,6 +10,12 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Snippet\Syntax;
 use MarkupCarve\Carve\Utf8;
+use function array_slice;
+use function count;
+use function in_array;
+use function is_int;
+use function ord;
+use function strlen;
 
 /**
  * The first two steps of the scan (C2-I-004): atoms and the bracket stack. The result is a token list
@@ -54,6 +60,16 @@ final class Scanner
      * @var int
      */
     public const CAP_DEPTH = 6;
+
+    /**
+     * `Tables::BARE_DELIMITERS` as node kinds, read once per plain pair.
+     *
+     * @var array<string, \MarkupCarve\Carve\Ast\NodeType>
+     */
+    public const BARE_KINDS = [
+        '/' => NodeType::Emphasis,
+        '*' => NodeType::Strong,
+    ];
 
     /**
      * Delimiter flags: the mark can open, can close, stands between word characters (C2-I-053), and as a braced closer
@@ -1286,7 +1302,7 @@ final class Scanner
         }
         $inner = new TokenList([[self::TEXT, substr($t, $i + 1, $j - $i - 1), $i + 1, $j, false]]);
 
-        return $this->emit([self::NODE, $this->node(NodeType::from(Tables::BARE_DELIMITERS[$m]), $i, $j + 1), $i, $j + 1, true, $inner]);
+        return $this->emit([self::NODE, $this->node(self::BARE_KINDS[$m], $i, $j + 1), $i, $j + 1, true, $inner]);
     }
 
     /**

@@ -8,6 +8,13 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
+use function chr;
+use function count;
+use function is_array;
+use function is_int;
+use function is_string;
+use function ord;
+use function strlen;
 
 /**
  * The last step of the scan, attachment (C2-I-009, C2-I-036), then smart typography (C2-I-104 to

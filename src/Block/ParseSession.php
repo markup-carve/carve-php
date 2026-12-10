@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Block;
 
 use MarkupCarve\Carve\Diagnostics\Findings;
+use function strlen;
 
 /**
  * The block pass (C2-B): one scan over the lines, a stack of open containers, one open leaf and

@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use stdClass;
+use function count;
+use function is_array;
+use function is_float;
+use function strlen;
 
 /**
  * C2-A-217: one decoded tree value written as JCS bytes.

@@ -19,6 +19,9 @@ use ReflectionNamedType;
 use ReflectionType;
 use ReflectionUnionType;
 use stdClass;
+use function in_array;
+use function is_array;
+use function is_object;
 
 /**
  * A cohesive part of the typed tree codec.

@@ -6,6 +6,10 @@ namespace MarkupCarve\Carve\Extension;
 
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\UrlPolicy;
+use function count;
+use function in_array;
+use function ord;
+use function strlen;
 
 /**
  * A cohesive part of the SVG sanitizer.

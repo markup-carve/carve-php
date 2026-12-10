@@ -16,6 +16,8 @@ use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\Output\Text;
 use MarkupCarve\Carve\Generated\Option\UrlPolicy as UrlPolicyOption;
 use MarkupCarve\Carve\Html\UrlPolicy;
+use function array_slice;
+use function in_array;
 
 /**
  * The standard `:wiki[Page#anchor|Display]` matcher (C2-X-057) with a link renderer.

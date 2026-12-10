@@ -12,6 +12,10 @@ use MarkupCarve\Carve\Ast\NodeSlotOrder;
 use MarkupCarve\Carve\Ast\Value\Position;
 use WeakMap;
 use WeakReference;
+use function count;
+use function is_array;
+use function is_int;
+use function is_object;
 
 /**
  * Finds RFC 6901 paths through the generated tree's declared structural slots.

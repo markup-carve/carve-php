@@ -9,6 +9,9 @@ use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
+use function is_array;
+use function is_int;
+use function is_string;
 
 /**
  * Internal engine type.

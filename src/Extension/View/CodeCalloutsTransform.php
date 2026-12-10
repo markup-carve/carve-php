@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Extension\CodeCallouts;
 use MarkupCarve\Carve\Extension\ViewTransform;
+use function count;
 
 /**
  * `CodeCallouts::bundle()`: a code block whose lines end in `<n>` becomes `carve.codeCallouts.code`, and a following

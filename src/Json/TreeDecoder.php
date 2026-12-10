@@ -7,6 +7,12 @@ namespace MarkupCarve\Carve\Json;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Node;
 use stdClass;
+use function count;
+use function is_array;
+use function is_float;
+use function is_int;
+use function is_string;
+use function strlen;
 
 /**
  * Turns the JSON form of a tree (ast-schema.json) back into Node objects. Byte offsets come from

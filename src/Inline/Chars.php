@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Inline;
 
 use MarkupCarve\Carve\Generated\Tables;
+use function count;
+use function ord;
+use function strlen;
 
 /**
  * Character classes of the inline chapter on UTF-8 bytes: word characters (general category L or N),

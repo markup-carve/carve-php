@@ -12,6 +12,8 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Block\PlusEventStore;
+use function is_array;
+use function strlen;
 
 /**
  * The source-layout record of a readonly tree from a typed parse, with the facts that parse recorded: the same record

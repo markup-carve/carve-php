@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Extension\Output\Element;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\Output\Raw;
 use MarkupCarve\Carve\Node;
+use function is_string;
 
 /**
  * The diagram fences (`carve.fencedRender.<word>`): the fence body goes to a client library as text, or

@@ -8,6 +8,9 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
+use function array_slice;
+use function is_array;
+use function is_object;
 
 /**
  * `DeclaredSlots` of a readonly tree. A pointer walks fields by their JSON names; a value object whose one field is

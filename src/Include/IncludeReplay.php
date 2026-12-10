@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Include;
 
 use Closure;
 use Throwable;
+use function is_array;
+use function is_string;
 
 /**
  * The include resolver answers of a typed parse that fell back, for the engine expansion that takes over, so a host

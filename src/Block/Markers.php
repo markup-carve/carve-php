@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Block;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
+use function ord;
+use function strlen;
 
 /**
  * List markers (C2-B-033 to C2-B-049, line-shapes.json bullet and ordered) and task boxes.

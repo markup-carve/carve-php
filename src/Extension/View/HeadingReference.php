@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Node;
 use SplObjectStorage;
+use function in_array;
 
 /**
  * `Navigation::headingReference()`: a class on each reference link a heading resolves (C2-H-083).

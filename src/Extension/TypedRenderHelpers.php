@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Extension\Output\Content;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
 use Throwable;
+use function is_string;
 
 /**
  * The host services of the engine render path: each readonly node a renderer hands back is the engine node it came

@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Extension\Output\Element;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\Output\Raw;
 use MarkupCarve\Carve\Extension\Output\Text;
+use function count;
 
 /**
  * `::: code-group` of code blocks as one switcher with a panel per block (`carve.codeGroup`).

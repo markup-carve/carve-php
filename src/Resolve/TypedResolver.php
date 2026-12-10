@@ -14,6 +14,8 @@ use MarkupCarve\Carve\Inline\InlineBuilder;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Utf8;
+use function count;
+use function strlen;
 
 /**
  * Resolution of the typed parse while its inline content is still paired but open: footnote numbers, heading ids,

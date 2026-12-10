@@ -10,6 +10,9 @@ use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Node;
 use SplObjectStorage;
+use function count;
+use function is_array;
+use function is_int;
 
 /**
  * The readonly form of an engine subtree for a host callback, and the way back: each readonly node maps to the engine

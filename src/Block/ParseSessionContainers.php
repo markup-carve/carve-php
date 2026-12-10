@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Block;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Utf8;
+use function count;
 
 /**
  * Operations of one parse session.

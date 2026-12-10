@@ -15,6 +15,8 @@ use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Option\SoftBreak;
 use MarkupCarve\Carve\Generated\Option\StandardRenderer;
 use MarkupCarve\Carve\Generated\Tables;
+use function in_array;
+use function is_bool;
 
 /**
  * Validated options of options.json (C2-H-137). Every option of the table is accepted, also the ones

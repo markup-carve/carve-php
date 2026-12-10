@@ -8,6 +8,11 @@ use HashContext;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Writer\Kinds;
+use function array_key_exists;
+use function count;
+use function is_array;
+use function is_string;
+use function strlen;
 
 /**
  * C2-A-161, C2-A-162: whether two trees, as decoded JSON arrays, are the same document.

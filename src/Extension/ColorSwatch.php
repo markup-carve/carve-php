@@ -32,6 +32,9 @@ use MarkupCarve\Carve\Extension\Output\Fragment;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\Output\Text as TextOut;
 use MarkupCarve\Carve\Lint\Support;
+use function array_slice;
+use function count;
+use function strlen;
 
 /**
  * `:color[value]` (`carve.colorSwatch`) with a swatch chip for a safe CSS color, and the fallback for any

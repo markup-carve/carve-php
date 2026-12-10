@@ -6,6 +6,10 @@ namespace MarkupCarve\Carve\Inline;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
+use function array_slice;
+use function count;
+use function is_int;
+use function is_string;
 
 /**
  * The delimiter stack (C2-I-008, C2-I-046 to C2-I-061) over one token list of the scanner. Bare and

@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use stdClass;
+use function count;
+use function is_array;
+use function is_string;
 
 /**
  * The row spans of one table row group and the counts authored beside span marks (C2-A-093).

@@ -21,6 +21,12 @@ use ReflectionNamedType;
 use ReflectionParameter;
 use ReflectionType;
 use ReflectionUnionType;
+use function array_key_exists;
+use function in_array;
+use function is_array;
+use function is_bool;
+use function is_int;
+use function is_string;
 
 /**
  * The configuration names of the extensions a host can switch on, as the framework adapters accept them.

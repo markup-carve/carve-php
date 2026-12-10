@@ -6,6 +6,9 @@ namespace MarkupCarve\Carve\Include;
 
 use Closure;
 use MarkupCarve\Carve\CarveOptionError;
+use function is_int;
+use function ord;
+use function strlen;
 
 final class FileResolver
 {

@@ -8,6 +8,13 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
+use function array_slice;
+use function count;
+use function in_array;
+use function is_array;
+use function is_int;
+use function is_string;
+use function strlen;
 
 /**
  * Runs the inline pass over every leaf the block pass left with content line spans (C2-I-001).
@@ -290,9 +297,7 @@ final class InlineRunner
 
             return [$closer === null ? $ctx->text($t, $start, $end) : $closer->text($t, $start, $end)];
         }
-        [$scanner, $tokens] = (new ImageNotePasses($content, $ctx, $depth, $mode))->scan();
-        // Handed over whole: `Delimiters::run()` frees each token as it reads it only while no list here holds it.
-        $items = Delimiters::run($scanner, array_splice($tokens, 0), $depth);
+        [$scanner, $items] = (new ImageNotePasses($content, $ctx, $depth, $mode))->scan();
 
         return (new Finisher($scanner, $ctx, $closer))->build($items, -1, true);
     }

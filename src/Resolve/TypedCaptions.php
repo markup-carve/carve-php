@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Block\TypedFrameBuilder;
 use MarkupCarve\Carve\Inline\InlineBuilder;
 use MarkupCarve\Carve\Utf8;
+use function in_array;
 
 /**
  * C2-H-149, C2-H-150, C2-H-170: caption numbers per sequence key in document order, a block before the blocks

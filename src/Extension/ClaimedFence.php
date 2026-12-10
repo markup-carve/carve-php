@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Extension;
 
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
+use function count;
+use function is_array;
 
 /**
  * Internal engine type.

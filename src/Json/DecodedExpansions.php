@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use stdClass;
+use function is_array;
+use function is_int;
+use function is_string;
+use function strlen;
 
 /**
  * The derived-text budget of a decoded tree: abbreviation expansions past eight times `srcByteLength` (at least

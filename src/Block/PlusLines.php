@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Block;
 
 use MarkupCarve\Carve\Attrs;
+use function count;
+use function in_array;
+use function strlen;
 
 /**
  * Column-0 plus attachment for the block parser (C2-B-240 to C2-B-253). A region line is read with the host's

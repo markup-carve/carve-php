@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node;
+use function is_array;
 
 /**
  * C2-N-083: the includes of a readonly tree in tree order, each with the file it was read from.

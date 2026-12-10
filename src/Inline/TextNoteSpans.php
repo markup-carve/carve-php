@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
+use function count;
+
 /**
  * C2-I-089: the spans of the notes that are text, to ask whether an offset lies inside one.
  *

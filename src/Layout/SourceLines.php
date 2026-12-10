@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Layout;
 
+use function count;
+use function strlen;
+
 /**
  * Line reading for the source-layout record: line bounds, quote prefixes (C2-B-003) and blank lines inside quotes
  * (C2-L-053).

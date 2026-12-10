@@ -8,6 +8,8 @@ use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Scanner;
+use function count;
+use function strlen;
 
 /**
  * C2-B-197: the block image line. Its shape is that of the inline image form on one line: the alt closes

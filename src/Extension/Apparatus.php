@@ -13,6 +13,8 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
+use function is_array;
+use function is_string;
 
 /**
  * Internal: the parts the reference apparatus extensions (glossary, index, citations) share: a matcher node, a document

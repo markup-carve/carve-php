@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Node;
 use WeakMap;
+use function is_string;
 
 /**
  * The source of each readonly tree `Carve::parse()` returned, so a later render or export of that tree keeps its

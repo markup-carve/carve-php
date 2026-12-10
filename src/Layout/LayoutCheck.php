@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Layout;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use function in_array;
+use function strlen;
 
 /**
  * The checks of C2-L-058 on a typed record: the encoding (C2-L-056), the paths, counts and ranges (C2-L-010,

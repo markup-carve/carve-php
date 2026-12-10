@@ -20,6 +20,13 @@ use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use Normalizer;
 use WeakMap;
+use function count;
+use function in_array;
+use function is_array;
+use function is_bool;
+use function is_int;
+use function is_string;
+use function strlen;
 
 /**
  * The resolve stage (C2-A-133): footnote numbers, heading ids, caption numbers, reference

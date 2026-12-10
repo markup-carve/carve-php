@@ -11,6 +11,11 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText as WrittenPlainText;
 use MarkupCarve\Carve\Inline\InlineBuilder;
 use MarkupCarve\Carve\Node;
+use function in_array;
+use function is_array;
+use function is_float;
+use function is_int;
+use function is_string;
 
 /**
  * The plain text of inline content (C2-H-143): the text heading slugs, cross-reference text, task

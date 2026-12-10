@@ -16,6 +16,8 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
+use function array_slice;
+use function count;
 
 /**
  * The generated list of cited entries (C2-X-058): numbered, or under author-date a bullet list sorted by author; each

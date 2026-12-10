@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Inline;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Node;
+use function is_string;
 
 /**
  * The link reference keys each file of a document defines; the inline pass of each included file sees its own.

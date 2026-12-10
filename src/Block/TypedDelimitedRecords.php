@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Block;
 
+use function strlen;
+
 /**
  * Reads CSV or TSV fence content into fields before readonly table rows close.
  *

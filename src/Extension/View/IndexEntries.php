@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension\View;
 
+use function count;
+
 /**
  * The index terms of one view by slug.
  *

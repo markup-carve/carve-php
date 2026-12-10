@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Resolve\Slug;
 use Normalizer;
+use function is_string;
 
 /**
  * `Glossary::bundle()`: each `::: glossary` description list becomes `carve.glossary` with ids on its terms, and each

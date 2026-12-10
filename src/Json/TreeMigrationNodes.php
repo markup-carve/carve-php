@@ -7,6 +7,11 @@ namespace MarkupCarve\Carve\Json;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
+use function count;
+use function in_array;
+use function is_array;
+use function is_int;
+use function is_string;
 
 /**
  * A cohesive part of the tree migration.

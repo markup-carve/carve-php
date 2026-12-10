@@ -29,6 +29,11 @@ use MarkupCarve\Carve\Resolve\TypedDefinitions;
 use MarkupCarve\Carve\Utf8;
 use SplObjectStorage;
 use Throwable;
+use function in_array;
+use function is_array;
+use function is_object;
+use function is_string;
+use function strlen;
 
 /**
  * Include expansion on the typed parse (C2-N-001 to C2-N-090): each directive's file is parsed by a typed sink that

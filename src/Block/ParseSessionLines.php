@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Block;
 
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
+use function count;
 
 /**
  * Operations of one parse session.

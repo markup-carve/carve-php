@@ -7,6 +7,11 @@ namespace MarkupCarve\Carve\Json;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Merge\SemanticTree;
 use stdClass;
+use function count;
+use function in_array;
+use function is_array;
+use function is_string;
+use function strlen;
 
 /**
  * A cohesive part of the tree reader.

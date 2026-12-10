@@ -9,6 +9,11 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Node;
+use function array_slice;
+use function count;
+use function is_array;
+use function is_string;
+use function strlen;
 
 /**
  * Internal engine type.
