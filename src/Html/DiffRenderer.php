@@ -18,7 +18,7 @@ use UnexpectedValueException;
 /**
  * @phpstan-type DiffNode array{
  *     type:string,children?:list<DiffNode>,caption?:DiffNode,value?:string,kind?:string,level?:int,span?:mixed,
- *     task?:array<string, string>,key?:string,name?:string,
+ *     task?:array<string, string>,key?:string,name?:string,marker?:array{kind:string,start?:int|null},
  * }
  * @phpstan-type Step array{kind:'same'|'pair',old:DiffNode,next:DiffNode}|array{kind:'old',old:DiffNode}|array{kind:'new',next:DiffNode}
  *
@@ -654,6 +654,7 @@ final class DiffRenderer
      * @phpstan-param Step $step
      *
      * @param array<mixed> $step
+     * @param bool $inner
      */
     private function blockStep(array $step, bool $inner = false): string
     {
@@ -788,12 +789,12 @@ final class DiffRenderer
     private function listDiff(array $old, array $next, string $html): string
     {
         $out = [];
-        $marker = $next['marker'] ?? [];
-        $ordinal = ($marker['kind'] ?? null) === 'ordered' ? (int)($marker['start'] ?? 1) : null;
+        $marker = $next['marker'] ?? null;
+        $ordinal = $marker !== null && $marker['kind'] === 'ordered' ? $marker['start'] ?? 1 : null;
         $removed = false;
         foreach (self::align($old['children'] ?? [], $next['children'] ?? []) as $step) {
             $item = $this->listItemStep($step, $old, $next);
-            $removed = $removed || $step['kind'] === 'old';
+            $removed = $removed || !isset($step['next']);
             if ($ordinal !== null && isset($step['next'])) {
                 // C2-H-219: a deleted `<li>` still takes a number, so a later live item states its after-list ordinal.
                 $item = $removed ? preg_replace('/^<li\b(?![^>]*\bvalue=)/', '<li value="' . $ordinal . '"', $item, 1) ?? $item : $item;
@@ -1013,7 +1014,7 @@ final class DiffRenderer
         if ($live !== null && $this->markup->inert($live) === $this->markup->inert($after)) {
             return $after;
         }
-        if ($step['kind'] === 'same' || $step['kind'] === 'pair') {
+        if (isset($step['old'], $step['next'])) {
             return $this->pairedRow($step['old'], $step['next'], $before, $after);
         }
         $kind = $step['kind'];

@@ -395,8 +395,7 @@ final readonly class DiffStructures
         Node $row,
         bool $deleted,
         bool $oldLive = false,
-    ): string
-    {
+    ): string {
         $only = $group->withChildren([$row]);
         $children = [];
         foreach ($table->children as $part) {
