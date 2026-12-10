@@ -65,7 +65,8 @@ final class TypedHtmlRendererTest extends TestCase
 
                 continue;
             }
-            if ($html === null) {
+            // A parse resolved without the renderers this render registers is resolved again (C2-A-135, carve#8009).
+            if ($html === null || (new ReadonlyHtml())->of($doc, $options, false) === null) {
                 continue;
             }
             $taken++;
