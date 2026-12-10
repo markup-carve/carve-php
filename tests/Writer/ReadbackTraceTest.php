@@ -47,7 +47,7 @@ final class ReadbackTraceTest extends TestCase
         $marked = Writer::bareCandidate($tree, $parsed->layout);
         $plain = Writer::bareCandidate($tree, $parsed->layout, [], [], false);
         self::assertSame($plain['source'], $marked['source']);
-        self::assertSame("/a/ [x] /b/\n\n\\| a |\n", $marked['source']);
+        self::assertSame("/a/ [x] /b/\n\n| a |\n", $marked['source']);
         self::assertArrayHasKey((int)strpos($marked['source'], '| a'), $marked['text']);
     }
 

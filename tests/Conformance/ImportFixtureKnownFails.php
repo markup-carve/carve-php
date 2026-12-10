@@ -197,7 +197,6 @@ final class ImportFixtureKnownFails
             'ticket-carve-rs-5390' => true,
         ],
         'gfm' => [
-            'test-gfm-0011984741' => true,
             'test-gfm-00987a4e56' => true,
             'test-gfm-029f6d3147' => true,
             'test-gfm-04296ca613' => true,

@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Writer;
 
 use Closure;
 use MarkupCarve\Carve\Layout\Layout;
-use WeakMap;
 
 /**
  * The canonical writer (`writer.md`): a tree, and optionally the layout sidecar returned with it (C2-W-001), to Carve
@@ -163,11 +162,6 @@ final class WriteSession
      * the check of a group with a loss.
      */
     private bool $lossReported = false;
-
-    /**
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, bool>|null Whether a supplied tree holds span counts (C2-W-145).
-     */
-    private ?WeakMap $spanCounts = null;
 
     /**
      * C2-W-134: `image-alt-unknown` is not among them.

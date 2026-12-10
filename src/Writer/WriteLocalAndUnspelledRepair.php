@@ -113,7 +113,7 @@ trait WriteLocalAndUnspelledRepair
             unset($bareCompared, $bare);
         }
         $noteRound = $noteSource && $localDecided !== [];
-        $local = $localEscapes === [] || $pairsOnly || $this->localLayers($parsed, $tree);
+        $local = $localEscapes === [] || $pairsOnly || $this->localLayers($parsed);
         if ($local && !$needsKindRound && !$noteRound && $this->takesLocalForm($unchecked, $undecided, $localDecided)) {
             $procedure = $parsed === null && $removed === []
                 ? $this->suppliedProcedure($tree, $layout, $options, $result, $localEscapes, $localOwn, $pairEscapes, $treePrint)
@@ -130,7 +130,7 @@ trait WriteLocalAndUnspelledRepair
                 return $this->withPrunedNoteCarets($result, $treePrint, $options, $parsed);
             }
         }
-        if ($undecided && $this->localLayers($parsed, $tree) && !$needsKindRound && !$noteRound) {
+        if ($undecided && $this->localLayers($parsed) && !$needsKindRound && !$noteRound) {
             // C2-W-088: a bracket the plan left bare stays bare where the form reads back; otherwise the rounds
             // below go on from the bare form, which is this local form where the plan placed no escape.
             if ($pairsOnly || $this->readsBack($result->source, $treePrint, $options, ($localEscapes ?? []) === [])) {

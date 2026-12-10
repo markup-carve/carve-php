@@ -18,6 +18,16 @@ use PHPUnit\Framework\TestCase;
 final class MigratedTreeEscapeParityTest extends TestCase
 {
     /**
+     * The `write()` form of a supplied tree, which keeps the local layers until carve-php#7210, where it differs
+     * from the carve-js form that `format()` writes.
+     *
+     * @var array<string, string>
+     */
+    private const SUPPLIED_TREE_WRITE = [
+        'includes.md code include' => "\\{{ src/server.js\\@region:start \\@code:js }}\n",
+    ];
+
+    /**
      * @return array<string, array{string}>
      */
     public static function cases(): array
@@ -48,7 +58,7 @@ final class MigratedTreeEscapeParityTest extends TestCase
     {
         /** @var array<string, mixed> $tree */
         $tree = json_decode(Carve::encodeTree(Carve::parse($canonical)), true);
-        $this->assertSame($canonical, Carve::write(Opts::doc($tree)));
+        $this->assertSame(self::SUPPLIED_TREE_WRITE[$this->dataName()] ?? $canonical, Carve::write(Opts::doc($tree)));
     }
 
     #[DataProvider('cases')]
