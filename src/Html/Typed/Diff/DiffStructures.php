@@ -421,7 +421,8 @@ final readonly class DiffStructures
         // An equal row whose links now resolve elsewhere (a changed definition) is paired like any other row.
         if (
             $step->kind === DiffStepKind::Same && $a !== null && $step->old instanceof Node
-            && $this->markup->inert($this->rowHtml($old, $a, $step->old, false, true)) === $this->markup->inert($after)
+            && ($this->markup->inert($before) === $this->markup->inert($after)
+                || $this->markup->inert($this->rowHtml($old, $a, $step->old, false, true)) === $this->markup->inert($after))
         ) {
             return $after;
         }

@@ -1010,8 +1010,11 @@ final class DiffRenderer
         $before = isset($step['old']) ? $this->rowHtml($old, $a, $step['old'], true) : '';
         $after = isset($step['next']) ? $this->rowHtml($next, $b, $step['next'], false) : '';
         // An equal row whose links now resolve elsewhere (a changed definition) is paired like any other row.
-        $live = $step['kind'] === 'same' ? $this->rowHtml($old, $a, $step['old'], false, true) : null;
-        if ($live !== null && $this->markup->inert($live) === $this->markup->inert($after)) {
+        $same = $step['kind'] === 'same';
+        if ($same && $this->markup->inert($before) === $this->markup->inert($after)) {
+            return $after;
+        }
+        if ($same && $this->markup->inert($this->rowHtml($old, $a, $step['old'], false, true)) === $this->markup->inert($after)) {
             return $after;
         }
         if (isset($step['old'], $step['next'])) {
