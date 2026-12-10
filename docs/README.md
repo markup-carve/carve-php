@@ -490,7 +490,7 @@ writes unprefixed ids. `Raw` HTML is written unchanged only for a definition bui
 renderer wrapped in `TrustedRawRenderer` (C2-X-086).
 
 A renderer receives a `RenderHost` with exactly the members of C2-X-033: `blocks($nodes, $depth)` and `inlines($nodes)`
-return a `Content` node, `plainText($nodes)` the plain text, `attributes($node, block: true)` the filtered authored
+return a `Content` node, `plainText($nodes)` the plain text, `attributes($node, AttributeMode::Block)` the filtered authored
 attributes of a node as `Attribute` pairs, `nextId($prefix, $writtenSuffixes)` a collision-free generated id, and the
 values `labels`, `profile`, `urlPolicy`, `mode`, `sourceLines`, `blockDepth` and `captioned`. The engine builds the
 host; a host never constructs one. In

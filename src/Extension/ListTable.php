@@ -195,7 +195,11 @@ final class ListTable
             array_push($children, ...self::group($table, $boundaries[$i], $boundaries[$i + 1], 'tbody', $host, $pad));
         }
         array_push($children, ...self::group($table, $bodyEnd, $count, 'tfoot', $host, $pad));
-        $element = new Element('table', $host->attributes($node->withAttrs(AuthorAttrs::without($attrs, $consumed)), true), $children);
+        $element = new Element(
+            'table',
+            $host->attributes($node->withAttrs(AuthorAttrs::without($attrs, $consumed)), AttributeMode::Block),
+            $children,
+        );
 
         return new Fragment([...self::label($node->props, $pad), $element]);
     }
@@ -347,7 +351,7 @@ final class ListTable
             $rows[] = self::row($table, $row, $host, $pad);
         }
         $rows[] = new TextOut("\n" . $pad . '  ');
-        $annotation = $host->attributes($table->rows[$start][0]->item, true, true);
+        $annotation = $host->attributes($table->rows[$start][0]->item, AttributeMode::Bare);
 
         return [new TextOut('  '), new Element($name, $annotation, [new TextOut("\n" . $pad), ...$rows]), new TextOut("\n" . $pad)];
     }
@@ -366,7 +370,7 @@ final class ListTable
             $content[] = new Element('td');
         }
 
-        return new Element('tr', $host->attributes($cells[0]->item, true, true), $content);
+        return new Element('tr', $host->attributes($cells[0]->item, AttributeMode::Bare), $content);
     }
 
     private static function cell(ListTableData $table, ListTableCell $cell, int $col, int $row, RenderHost $host, string $pad): ?Element

@@ -128,7 +128,7 @@ final readonly class TabsRenderer implements NodeRenderer
         }
         $decorated = NodeAttributes::with($attrs, ['tabs'], $pairs, true);
 
-        return new Element('div', $host->attributes($node->withAttrs($decorated), true), $children);
+        return new Element('div', $host->attributes($node->withAttrs($decorated), AttributeMode::Block), $children);
     }
 
     /**

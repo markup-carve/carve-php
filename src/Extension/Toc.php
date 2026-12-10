@@ -94,7 +94,7 @@ final class Toc
         }
         $list = $host->blocks($node->slots?->items['list'] ?? [], $host->blockDepth + 1);
         $close = new Text("\n" . str_repeat('  ', $host->blockDepth));
-        $attributes = $host->attributes($node, true);
+        $attributes = $host->attributes($node, AttributeMode::Block);
         if (self::flag($node, 'collapsible')) {
             $summary = (new Props($node->props))->string('summary') ?? 'Table of Contents';
             if (self::flag($node, 'open') && !self::has($attributes, 'open')) {
@@ -126,7 +126,7 @@ final class Toc
         $body = $slots['body'] ?? [];
         $list = $slots['list'] ?? [];
         [$head, $name] = self::placementHead($node, $slots['title'] ?? [], $host);
-        $attributes = $host->attributes($node, true);
+        $attributes = $host->attributes($node, AttributeMode::Block);
         if ($name !== null) {
             $attributes[] = $name;
         }

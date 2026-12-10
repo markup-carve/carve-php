@@ -130,7 +130,7 @@ final class ImgFence
         return new Element('img', [
             new Attribute('src', 'data:image/svg+xml,' . rawurlencode($svg)),
             new Attribute('alt', $alt),
-            ...$host->attributes($copy, true),
+            ...$host->attributes($copy, AttributeMode::Block),
         ]);
     }
 

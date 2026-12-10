@@ -6282,6 +6282,29 @@
         ],
         "properties": []
     },
+    "MarkupCarve\\Carve\\Extension\\AttributeMode": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [
+            "case Bare = \"Bare\"",
+            "case Block = \"Block\"",
+            "case Inline = \"Inline\""
+        ],
+        "methods": [
+            "static cases(): array"
+        ],
+        "properties": [
+            "readonly string $name"
+        ]
+    },
     "MarkupCarve\\Carve\\Extension\\Bundle": {
         "kind": "class",
         "modifiers": [
@@ -7078,7 +7101,7 @@
         "constants": [],
         "methods": [
             "__construct(MarkupCarve\\Carve\\Extension\\HostServices $services, array $labels, MarkupCarve\\Carve\\Generated\\Option\\RenderProfile $profile, MarkupCarve\\Carve\\Generated\\Option\\UrlPolicy $urlPolicy, MarkupCarve\\Carve\\Generated\\Option\\RenderMode $mode, bool $sourceLines, int $blockDepth, bool $captioned)",
-            "attributes(MarkupCarve\\Carve\\Ast\\Node $node, bool $block = false, bool $bare = false, ?string $style = NULL): array",
+            "attributes(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\AttributeMode $mode = MarkupCarve\\Carve\\Extension\\AttributeMode::Inline, ?string $style = NULL): array",
             "blocks(array $nodes, int $depth = 0): MarkupCarve\\Carve\\Extension\\Output\\Content",
             "inlines(array $nodes): MarkupCarve\\Carve\\Extension\\Output\\Content",
             "nextId(string $prefix, ?array $writtenSuffixes = NULL): string",

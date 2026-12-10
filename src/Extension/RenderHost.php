@@ -82,20 +82,19 @@ final readonly class RenderHost
     }
 
     /**
-     * The attributes of an element for a node, in core writer order and filtered (C2-H-161, C2-H-162). `$block` appends
-     * the generated `data-source-line` of a positioned node under `sourceLines`; `$bare` gives only that line; `$style`
-     * is a generated style declaration merged with an authored `style`.
+     * The attributes of an element for a node, in core writer order and filtered (C2-H-161, C2-H-162). `$mode` adds the
+     * generated `data-source-line` of a block or gives only that line (C2-X-033); `$style` is a generated style
+     * declaration merged with an authored `style`.
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
-     * @param bool $block
-     * @param bool $bare
+     * @param \MarkupCarve\Carve\Extension\AttributeMode $mode
      * @param string|null $style
      *
      * @return array<\MarkupCarve\Carve\Extension\Output\Attribute>
      */
-    public function attributes(Node $node, bool $block = false, bool $bare = false, ?string $style = null): array
+    public function attributes(Node $node, AttributeMode $mode = AttributeMode::Inline, ?string $style = null): array
     {
-        return $this->services->attributes($node, $block, $bare, $style);
+        return $this->services->attributes($node, $mode !== AttributeMode::Inline, $mode === AttributeMode::Bare, $style);
     }
 
     /**

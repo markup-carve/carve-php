@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\AttributeMode;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ClaimTransform;
@@ -104,7 +105,7 @@ final class CallbackInterfacesTest extends TestCase
             {
                 $fallback = $node instanceof InlineExtension ? $node->fallback ?? [] : [];
 
-                return new Element($this->element, $host->attributes($node, block: true), [$host->inlines($fallback)]);
+                return new Element($this->element, $host->attributes($node, AttributeMode::Block), [$host->inlines($fallback)]);
             }
         };
     }

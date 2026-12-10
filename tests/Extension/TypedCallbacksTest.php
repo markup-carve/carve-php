@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\ExportHost;
+use MarkupCarve\Carve\Extension\AttributeMode;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ClosureRenderer;
@@ -64,7 +65,7 @@ final class TypedCallbacksTest extends TestCase
             renderer: static function (InlineExtension $node, RenderHost $host) use (&$seen): OutputNode {
                 $seen[] = [$host->plainText($node->fallback ?? []), Carve::plainText($node->fallback ?? [])];
 
-                return new Element('b', $host->attributes($node, block: true), [$host->inlines($node->fallback ?? [])]);
+                return new Element('b', $host->attributes($node, AttributeMode::Block), [$host->inlines($node->fallback ?? [])]);
             },
         );
         $html = Carve::render(":product[SKU-#1 *b*]{#p}\n", new Options(extensions: [$definition]));
@@ -174,7 +175,7 @@ final class TypedCallbacksTest extends TestCase
             renderer: static function ($node, $host): OutputNode {
                 self::assertInstanceOf(InlineExtension::class, $node);
 
-                return new Element('i', $host->attributes($node, block: true), [$host->inlines($node->fallback ?? [])]);
+                return new Element('i', $host->attributes($node, AttributeMode::Block), [$host->inlines($node->fallback ?? [])]);
             },
         );
 
@@ -273,7 +274,7 @@ final class TypedCallbacksTest extends TestCase
 
                 'x.y' => static fn (InlineExtension $node, RenderHost $host): OutputNode => new Element(
                     'u',
-                    $host->attributes($node, block: true),
+                    $host->attributes($node, AttributeMode::Block),
                     [$host->inlines($node->fallback ?? [])],
                 ),
             ]),
