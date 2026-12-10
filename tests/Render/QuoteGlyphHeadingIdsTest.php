@@ -15,6 +15,9 @@ use PHPUnit\Framework\TestCase;
  */
 final class QuoteGlyphHeadingIdsTest extends TestCase
 {
+    /**
+     * @var string
+     */
     private const SOURCE = "# \"q\"\n\nSee [\"q\"][].\n";
 
     /**
