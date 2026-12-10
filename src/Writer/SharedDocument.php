@@ -64,6 +64,7 @@ final class SharedDocument
 
                 continue;
             }
+            assert(is_array($value) || is_object($value) || is_scalar($value));
             [$fields[$name], $part] = $this->value($value);
             $key .= "\2" . $name . "\2" . $part;
         }
