@@ -261,7 +261,17 @@ final class ReadonlyRenderView
      */
     public function expands(Document $tree, string $source): bool
     {
-        return (TypedSources::origin($tree)->snippets ?? true) && str_contains($source, '{{');
+        if (!(TypedSources::origin($tree)->snippets ?? true) || !str_contains($source, '{{')) {
+            return false;
+        }
+        // An include is spelled with `{{` too.
+        foreach ((new NodeWalker($tree))->walk() as $node) {
+            if ($node instanceof SnippetUse) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

@@ -430,6 +430,38 @@ final class ReadonlyTransformsTest extends TestCase
     }
 
     /**
+     * C2-N-053: a changed view holding an expanded include renders on readonly nodes when the include defines no key of
+     * its own; an include that does keeps a scope of its own, which the engine path resolves.
+     */
+    public function testAChangedViewOfAnExpandedIncludeRendersOnReadonlyNodes(): void
+    {
+        $files = [
+            'a.crv' => "Hello *x* and [k] and HTML[^n].\n\n# Inside\n",
+            'b.crv' => "Own [k].\n\n[k]: /own\n",
+        ];
+        $includes = new Includes(static fn (IncludeRequest $request): IncludeResponse => new IncludeResponse(
+            $files[$request->path],
+            $request->path,
+        ));
+        $options = new Options(includes: $includes, extensions: Opts::standard('carve.details'));
+        $append = new DocumentTransform('append', static fn (Document $view): Document => $view->withChildren([
+            ...$view->children,
+            new Paragraph([new Text('After.')]),
+        ]));
+        $source = "Intro [k].\n\n{{ a.crv }}\n\n[k]: /url\n\n*[HTML]: Hyper\n\n[^n]: Note.\n";
+
+        $result = (new ReadonlyTransforms())->of($source, [$append], $options, null);
+        $expected = Engine::renderWithDocumentTransforms($source, [$append], $options);
+        $own = (new ReadonlyTransforms())->of("{{ b.crv }}\n", [$append], $options, null);
+
+        self::assertNotNull($result);
+        self::assertSame($expected->html, $result->html);
+        self::assertSame(self::encoded($expected->diagnostics), self::encoded($result->diagnostics));
+        self::assertStringContainsString('<a href="/url">k</a>', $result->html);
+        self::assertNull($own);
+    }
+
+    /**
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      *
      * @return array<string>
