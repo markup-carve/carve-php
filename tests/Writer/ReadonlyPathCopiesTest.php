@@ -5,33 +5,24 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Diagnostics\Channel;
-use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Test\Support\CopyResults;
+use MarkupCarve\Carve\Test\Support\ReadonlyTree;
 use MarkupCarve\Carve\Writer\FlatSlots;
 use MarkupCarve\Carve\Writer\LineEndBlanks;
 use MarkupCarve\Carve\Writer\NodeRead;
-use MarkupCarve\Carve\Writer\ReadonlyInput;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Throwable;
 
 /**
- * The writer's tree edits copy a readonly tree as they copy the array form (#6658, stage W4): the flattened slots, the
+ * The writer's tree edits copy a readonly tree as they copied the former array form (#6658): the flattened slots, the
  * trimmed line ends and an edit of every node, for every tree the clause cases write.
  */
 final class ReadonlyPathCopiesTest extends TestCase
 {
-    /**
-     * The fields that hold value objects on a readonly node.
-     *
-     * @var array<string>
-     */
-    private const VALUE_FIELDS = ['attrs', 'metadata', 'data', 'pos', 'segments'];
-
     /**
      * @return array<string, array{string}>
      */
@@ -51,59 +42,25 @@ final class ReadonlyPathCopiesTest extends TestCase
     }
 
     #[DataProvider('trees')]
-    public function testFlatSlotsCopyBothForms(string $json): void
+    public function testFlatSlotsCopyAsTheArrayFormDid(string $json): void
     {
-        $document = Carve::decodeTree($json);
-        $read = new NodeRead();
-        $array = FlatSlots::of($read, self::arrays($document));
-        $readonly = FlatSlots::of($read, $document);
-
-        $this->assertSame($array === null, $readonly === null);
-        if ($array === null || $readonly === null) {
-            return;
-        }
-        $this->assertSame(self::array($array->children), self::array($readonly->children));
-        $lost = [new Diagnostic('write-loss', Severity::Warning, Channel::RenderLoss, 'lost', '/children/0/children/0')];
-        $this->assertEquals($array->losses([]), $readonly->losses([]));
-        $this->assertEquals($array->losses($lost), $readonly->losses($lost));
+        $this->assertSame($this->recorded(0), CopyResults::hash(CopyResults::flatSlots(Carve::decodeTree($json))));
     }
 
     #[DataProvider('trees')]
-    public function testLineEndBlanksCopyBothForms(string $json): void
+    public function testLineEndBlanksCopyAsTheArrayFormDid(string $json): void
     {
         $document = Carve::decodeTree($json);
-        $arrayRemoved = [];
-        $readonlyRemoved = [];
-        $array = LineEndBlanks::trimmed(self::arrays($document), [], $arrayRemoved);
-        $readonly = LineEndBlanks::trimmed($document, [], $readonlyRemoved);
+        $removed = [];
 
-        $this->assertInstanceOf(Document::class, $readonly);
-        $this->assertSame($array, self::arrays($readonly));
-        $this->assertSame($arrayRemoved, $readonlyRemoved);
+        $this->assertInstanceOf(Document::class, LineEndBlanks::trimmed($document, [], $removed));
+        $this->assertSame($this->recorded(1), CopyResults::hash(CopyResults::lineEnds($document)));
     }
 
     #[DataProvider('trees')]
-    public function testEachNodeEditCopiesBothForms(string $json): void
+    public function testEachNodeEditCopiesAsTheArrayFormDid(string $json): void
     {
-        $document = Carve::decodeTree($json);
-        $read = new NodeRead();
-        $edit = function (Node|array $node) use ($read, &$edit): Node|array|null {
-            $node = $read->is($node, NodeType::Text) ? $read->withValue($node, $read->value($node) . '!') : $node;
-            $pairs = $read->keyValues($node);
-            if ($pairs !== []) {
-                $node = $read->withKeyValues($node, array_map(static fn (array $pair): array => [$pair[0], $pair[1] . '!'], $pairs));
-            }
-
-            return $read->withEachNode($node, $edit, self::VALUE_FIELDS) ?? $node;
-        };
-        $array = $read->withEachNode(self::arrays($document), $edit, self::VALUE_FIELDS);
-        $readonly = $read->withEachNode($document, $edit, self::VALUE_FIELDS);
-
-        $this->assertSame($array === null, $readonly === null);
-        if ($array !== null && $readonly !== null) {
-            $this->assertInstanceOf(Document::class, $readonly);
-            $this->assertSame($array, self::arrays($readonly));
-        }
+        $this->assertSame($this->recorded(2), CopyResults::hash(CopyResults::eachNode(Carve::decodeTree($json))));
     }
 
     /**
@@ -124,13 +81,12 @@ final class ReadonlyPathCopiesTest extends TestCase
     }
 
     /**
-     * The loss of a block of a kind the writer does not know names that kind.
+     * A block of a kind no readonly node holds is refused before the writer flattens anything (#6658, ruling option 2).
      */
-    public function testLossOfAnUnknownKindNamesIt(): void
+    public function testAnUnknownKindIsRefused(): void
     {
         $paragraph = ['type' => NodeType::Paragraph, 'children' => [['type' => NodeType::Text, 'value' => 'x']]];
         $tree = [
-
             'type' => NodeType::Document,
             'children' => [
                 [
@@ -141,11 +97,8 @@ final class ReadonlyPathCopiesTest extends TestCase
             ],
         ];
 
-        $flat = FlatSlots::of(new NodeRead(), $tree);
-
-        $this->assertNotNull($flat);
-        $messages = array_map(static fn (Diagnostic $loss): string => $loss->message, $flat->losses([]));
-        $this->assertStringContainsString('mystery', implode("\n", $messages));
+        $this->expectException(CarveTreeError::class);
+        ReadonlyTree::document($tree);
     }
 
     public function testTheBuiltTreeIsFlattenedAndTrimmed(): void
@@ -212,29 +165,13 @@ final class ReadonlyPathCopiesTest extends TestCase
     }
 
     /**
-     * @return array<string, mixed>
+     * The hash `tests/fixtures/writer/tree-copies.json` holds at `$at` for the tree of this case.
      */
-    private static function arrays(Document $document): array
+    private function recorded(int $at): ?string
     {
-        return (new ReadonlyInput(kinds: true))->tree($document);
-    }
+        $recorded = json_decode((string)file_get_contents(dirname(__DIR__) . '/fixtures/writer/tree-copies.json'), true);
+        $hashes = is_array($recorded) ? $recorded[$this->dataName()] ?? null : null;
 
-    /**
-     * The array form of `$node`, the readonly nodes the writer makes inside an array tree included.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
-     *
-     * @return array<mixed>
-     */
-    private static function array(Node|array $node): array
-    {
-        if ($node instanceof Node) {
-            return (new ReadonlyInput(kinds: true))->subtree($node);
-        }
-
-        return array_map(
-            static fn (mixed $value): mixed => $value instanceof Node || is_array($value) ? self::array($value) : $value,
-            $node,
-        );
+        return is_array($hashes) && is_string($hashes[$at] ?? null) ? $hashes[$at] : null;
     }
 }

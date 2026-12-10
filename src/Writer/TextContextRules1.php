@@ -200,23 +200,6 @@ trait TextContextRules1
         $this->unrecorded = $this->unrecorded || array_diff_key($spelling, $escaped) !== [];
     }
 
-    /**
-     * Record the new hash escapes only after the expanded spelling survives the leaf read-back.
-     *
-     * @param \MarkupCarve\Carve\Writer\Context $c
-     * @param array<int, true> $added
-     */
-    public function recordExpandedHash(Context $c, array $added): void
-    {
-        if ($this->recorded === null) {
-            return;
-        }
-        foreach ($added as $i => $_) {
-            $this->recorded[$c->textPath][$i] = true;
-            $this->recordedDecided[$c->textPath][$i] = true;
-        }
-    }
-
     private function escapedText(string $value, Context $c, int $next): string
     {
         $n = strlen($value);
@@ -533,7 +516,7 @@ trait TextContextRules1
         $atoms = [];
         $tails = [];
         if (
-            $c->leafNodes === null || !$this->read->textHolds($c->leafNodes, '`')
+            $c->leafNodes === null || !$this->read->valuesHold($c->leafNodes, '`')
             || !$this->planNodes($c->leafNodes, $c->leafPath, $flat, $owners, true, $shielded, $atoms, $tails) || $owners === []
         ) {
             return null;

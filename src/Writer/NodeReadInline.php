@@ -22,12 +22,12 @@ trait NodeReadInline
     /**
      * A string field, empty where the node has none.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
+     * @param \MarkupCarve\Carve\Ast\Node|null $node
      * @param string $field
      */
-    public function str(Node|array|null $node, string $field): string
+    public function str(?Node $node, string $field): string
     {
-        return $this->stringOf($node instanceof Node ? $node->{$field} ?? null : $node[$field] ?? null) ?? '';
+        return $this->stringOf($node->{$field} ?? null) ?? '';
     }
 
     /**
@@ -47,86 +47,62 @@ trait NodeReadInline
 
     /**
      * Whether the node is a text with its value and no other field.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
      */
-    public function bareText(Node|array|null $node): bool
+    public function bareText(?Node $node): bool
     {
-        if ($node instanceof Node) {
-            return $node instanceof Text && $node->attrs === null && $node->data === null && $node->pos === null
-                && $node->segments === null && $node->metadata === null && $node->dir === null && $node->lang === null;
-        }
-
-        return $node !== null && count($node) === 2 && ($node['type'] ?? null) === NodeType::Text
-            && is_string($node['value'] ?? null);
+        return $node instanceof Text && $node->attrs === null && $node->data === null && $node->pos === null
+            && $node->segments === null && $node->metadata === null && $node->dir === null && $node->lang === null;
     }
 
     /**
      * The inline spelling `:name[body]` an inline extension was read from, null where it was not read inline.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
      */
-    public function inlineSourceText(Node|array|null $node): ?string
+    public function inlineSourceText(?Node $node): ?string
     {
-        if ($node instanceof Node) {
-            $source = $node instanceof InlineExtension ? $node->source : null;
+        $source = $node instanceof InlineExtension ? $node->source : null;
 
-            return $source !== null ? ':' . $source->name . '[' . $source->body . ']' : null;
-        }
-        $source = $node['source'] ?? null;
-        if (!is_array($source) || ($source['form'] ?? null) !== 'inline') {
-            return null;
-        }
-        $name = $source['name'] ?? null;
-        $body = $source['body'] ?? null;
-
-        return is_string($name) && is_string($body) ? ':' . $name . '[' . $body . ']' : null;
+        return $source !== null ? ':' . $source->name . '[' . $source->body . ']' : null;
     }
 
     /**
      * Whether a string of the node's attributes holds `$mark`.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null $node
+     * @param \MarkupCarve\Carve\Ast\Node|null $node
      * @param string $mark
      */
-    public function attrsHold(Node|array|null $node, string $mark): bool
+    public function attrsHold(?Node $node, string $mark): bool
     {
-        if ($node instanceof Node) {
-            $attrs = property_exists($node, 'attrs') ? $node->attrs : null;
-            if (!$attrs instanceof Attributes) {
-                return false;
-            }
-            $strings = [$attrs->id ?? '', ...$attrs->classes ?? []];
-            foreach ($attrs->keyValues ?? [] as [$key, $value]) {
-                $strings[] = $key;
-                $strings[] = $value;
-            }
-
-            return str_contains(implode("\0", $strings), $mark);
+        $attrs = $node->attrs ?? null;
+        if (!$attrs instanceof Attributes) {
+            return false;
         }
-        $attrs = $node['attrs'] ?? null;
+        $strings = [$attrs->id ?? '', ...$attrs->classes ?? []];
+        foreach ($attrs->keyValues ?? [] as [$key, $value]) {
+            $strings[] = $key;
+            $strings[] = $value;
+        }
 
-        return is_array($attrs) && $this->textHolds($attrs, $mark);
+        return str_contains(implode("\0", $strings), $mark);
     }
 
     /**
      * Whether one of the strings of a node, at any depth, holds `$mark`; an enum case holds its schema value. Value
      * objects of a readonly node are left out.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $mark
      * @param string|null $skip A field of `$node` itself left out.
      */
-    public function textHolds(Node|array $node, string $mark, ?string $skip = null): bool
+    public function textHolds(Node $node, string $mark, ?string $skip = null): bool
     {
-        foreach ($node instanceof Node ? (array)$node : $node as $key => $value) {
+        foreach ((array)$node as $key => $value) {
             if ($key === $skip || $value === null) {
                 continue;
             }
             if (
                 is_string($value) ? str_contains($value, $mark)
                 : ($value instanceof Node ? $this->textHolds($value, $mark)
-                : (is_array($value) ? $this->listHolds($value, $mark) : str_contains($this->stringOf($value) ?? '', $mark)))
+                : (is_array($value) ? $this->valuesHold($value, $mark) : str_contains($this->stringOf($value) ?? '', $mark)))
             ) {
                 return true;
             }
@@ -136,16 +112,18 @@ trait NodeReadInline
     }
 
     /**
+     * Whether one of the values, at any depth, holds `$mark`, as `textHolds()` reads the fields of a node.
+     *
      * @param array<DecodedValue> $list
      * @param string $mark
      */
-    private function listHolds(array $list, string $mark): bool
+    public function valuesHold(array $list, string $mark): bool
     {
         foreach ($list as $item) {
             if (
                 is_string($item) ? str_contains($item, $mark)
                 : ($item instanceof Node ? $this->textHolds($item, $mark)
-                : (is_array($item) ? $this->listHolds($item, $mark) : str_contains($this->stringOf($item) ?? '', $mark)))
+                : (is_array($item) ? $this->valuesHold($item, $mark) : str_contains($this->stringOf($item) ?? '', $mark)))
             ) {
                 return true;
             }

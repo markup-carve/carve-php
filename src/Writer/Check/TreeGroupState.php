@@ -288,9 +288,9 @@ final class TreeGroupState
      * reports the kinds of what it lets form (C2-W-088, carve#6656). True where the escapes of `w` changed.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      */
-    public function escapeLoneLinkBrackets(array $group, AstNode|array $tree): bool
+    public function escapeLoneLinkBrackets(array $group, AstNode $tree): bool
     {
         [$positions] = (new LinkFallback(new NodeRead()))->positions($tree);
         if ($positions === []) {

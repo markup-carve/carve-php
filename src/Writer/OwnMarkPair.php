@@ -26,10 +26,10 @@ final class OwnMarkPair
      * Whether the local write escaped a character of another kind in a text inside an emphasis or strong whose own
      * texts hold its mark. Only the ancestors of the escaped texts are read.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param array<string, array<int, true>> $escapes The local write's escapes by text path.
      */
-    public function atRisk(Node|array $tree, array $escapes): bool
+    public function atRisk(Node $tree, array $escapes): bool
     {
         foreach ($escapes as $path => $offsets) {
             $ancestors = [];
@@ -39,13 +39,14 @@ final class OwnMarkPair
                 if ($node === null) {
                     break;
                 }
-                if ($this->read->isAny($node, [NodeType::Emphasis, NodeType::Strong])) {
+                if ($node instanceof Node && $this->read->isAny($node, [NodeType::Emphasis, NodeType::Strong])) {
                     $ancestors[] = $node;
                     $own .= $this->mark($node);
                 }
                 $node = $this->read->step($node, $step);
             }
-            if ($ancestors !== [] && $this->otherKind($this->read->value($node), $offsets, $own) && $this->holdsOwnMark($ancestors)) {
+            $value = $node instanceof Node ? $this->read->value($node) : '';
+            if ($ancestors !== [] && $this->otherKind($value, $offsets, $own) && $this->holdsOwnMark($ancestors)) {
                 return true;
             }
         }
@@ -72,7 +73,7 @@ final class OwnMarkPair
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $pairs
+     * @param list<\MarkupCarve\Carve\Ast\Node> $pairs
      */
     private function holdsOwnMark(array $pairs): bool
     {
@@ -89,9 +90,9 @@ final class OwnMarkPair
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $pair
+     * @param \MarkupCarve\Carve\Ast\Node $pair
      */
-    private function mark(Node|array $pair): string
+    private function mark(Node $pair): string
     {
         return $this->read->is($pair, NodeType::Strong) ? '*' : '/';
     }

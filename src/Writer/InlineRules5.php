@@ -38,14 +38,14 @@ trait InlineRules5
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
      * @param mixed $before
      *
      * @return string
      */
-    private function text(Node|array $node, Context $c, int $next, mixed $before): string
+    private function text(Node $node, Context $c, int $next, mixed $before): string
     {
         $value = $this->read->value($node);
         if ($c->lineStart) {
@@ -97,7 +97,7 @@ trait InlineRules5
         $prefix = '';
         // C2-W-125 case six: a name character behind a mention or a tag would lengthen its name.
         if (
-            ($before instanceof Node || is_array($before)) && $this->read->isAny($before, self::KINDS_MENTION_TAG) && $value !== ''
+            $before instanceof Node && $this->read->isAny($before, self::KINDS_MENTION_TAG) && $value !== ''
             && str_contains('_-.', $value[0])
                 && self::lengthens($this->read->string($before, $this->read->is($before, NodeType::Tag) ? 'name' : 'target') ?? '', $value)
         ) {
@@ -108,7 +108,7 @@ trait InlineRules5
             $c->lineStart = false;
         }
         // C2-I-117: `+-` needs its exact run, so a `+` or `-` behind it takes the backslash.
-        $plusMinus = ($before instanceof Node || is_array($before)) && $this->read->is($before, NodeType::SmartPunctuation)
+        $plusMinus = $before instanceof Node && $this->read->is($before, NodeType::SmartPunctuation)
             && $this->read->string($before, 'source') === '+-';
         if ($plusMinus && $value !== '' && str_contains('+-', $value[0])) {
             $prefix .= '\\' . $value[0];
@@ -134,7 +134,7 @@ trait InlineRules5
      */
     private function tailCanFollow(mixed $before): bool
     {
-        if (!$before instanceof Node && !is_array($before)) {
+        if (!$before instanceof Node) {
             return true;
         }
 
@@ -181,7 +181,7 @@ trait InlineRules5
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
@@ -189,7 +189,7 @@ trait InlineRules5
      *
      * @return string
      */
-    private function children(Node|array $node, string $path, Context $c, int $next, string $slot = 'children'): string
+    private function children(Node $node, string $path, Context $c, int $next, string $slot = 'children'): string
     {
         $nodes = $this->read->nodes($node, $slot) ?? $this->read->childList($node);
         if ($slot === 'fallback' && $this->read->nodes($node, 'fallback') === null) {
@@ -200,7 +200,7 @@ trait InlineRules5
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
@@ -209,7 +209,7 @@ trait InlineRules5
      *
      * @return string|null
      */
-    private function own(Node|array $node, ?NodeType $type, string $path, Context $c, int $next, mixed $before): ?string
+    private function own(Node $node, ?NodeType $type, string $path, Context $c, int $next, mixed $before): ?string
     {
         if ($type === NodeType::Ruby) {
             return $this->ruby($node, $path, $c, $before);
@@ -234,7 +234,7 @@ trait InlineRules5
     /**
      * C2-W-116: the nodes whose one spelling is made of their fields.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
@@ -242,7 +242,7 @@ trait InlineRules5
      *
      * @return string|null
      */
-    private function spelledFromFields(Node|array $node, ?NodeType $type, string $path, Context $c, int $next): ?string
+    private function spelledFromFields(Node $node, ?NodeType $type, string $path, Context $c, int $next): ?string
     {
         if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
             $this->loseBreakInLine($type, $path, $c, $next);
@@ -266,7 +266,7 @@ trait InlineRules5
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
@@ -274,7 +274,7 @@ trait InlineRules5
      *
      * @return string|null
      */
-    private function spelledWithContent(Node|array $node, ?NodeType $type, string $path, Context $c, int $next): ?string
+    private function spelledWithContent(Node $node, ?NodeType $type, string $path, Context $c, int $next): ?string
     {
         return match ($type) {
             NodeType::Link => $this->link($node, $path, $c),
@@ -295,14 +295,14 @@ trait InlineRules5
     /**
      * C2-A-175: ruby has no spelling; it is each base with its annotation in parentheses.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param mixed $before
      *
      * @return string
      */
-    private function ruby(Node|array $node, string $path, Context $c, mixed $before): string
+    private function ruby(Node $node, string $path, Context $c, mixed $before): string
     {
         $this->w->lose($path, 'ruby', null);
         $out = '';
@@ -310,7 +310,7 @@ trait InlineRules5
         // Each base and annotation is written as content of its own. The first base shares the paired-mark boundary
         // with a paired node immediately before the ruby; a bracket around the ruby still reaches its text (C2-W-125).
         $c->inRuby = true;
-        $beforeType = $this->read->kind(($before instanceof Node || is_array($before)) ? $before : null);
+        $beforeType = $this->read->kind($before instanceof Node ? $before : null);
         foreach ($this->read->nodes($node, 'pairs') ?? [] as $k => $pair) {
             $base = $this->read->nodes($pair, 'base') ?? [];
             $annotation = $this->read->nodes($pair, 'annotation') ?? [];
@@ -318,7 +318,7 @@ trait InlineRules5
             if (
                 $k === 0 && $beforeType !== null && ($base[0] ?? null) !== null
                 && $beforeType === $this->read->kind($base[0])
-                && $this->read->childList(($before instanceof Node || is_array($before)) ? $before : null) !== []
+                && $this->read->childList($before instanceof Node ? $before : null) !== []
                 && isset(self::PAIRED[$beforeType->value])
             ) {
                 $c->last = ord(self::PAIRED[$beforeType->value]);
@@ -334,7 +334,7 @@ trait InlineRules5
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
@@ -342,7 +342,7 @@ trait InlineRules5
      *
      * @return string|null
      */
-    private function extensionOrCitation(Node|array $node, ?NodeType $type, string $path, Context $c, int $next): ?string
+    private function extensionOrCitation(Node $node, ?NodeType $type, string $path, Context $c, int $next): ?string
     {
         if ($type === NodeType::InlineExtension) {
             return $this->extension($node, $path, $c, $next);
@@ -352,24 +352,24 @@ trait InlineRules5
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $field
      * @param string $default
      *
      * @return string
      */
-    public static function strOr(Node|array $node, string $field, string $default): string
+    public static function strOr(Node $node, string $field, string $default): string
     {
         return (new NodeRead())->string($node, $field) ?? $default;
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $field
      *
      * @return string
      */
-    public static function str(Node|array $node, string $field): string
+    public static function str(Node $node, string $field): string
     {
         return (new NodeRead())->string($node, $field) ?? '';
     }
@@ -380,7 +380,7 @@ trait InlineRules5
      * is braced inside its own kind, for its content, or for its neighbors.
      *
      * @param mixed $form
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param \MarkupCarve\Carve\Ast\NodeType $type
      * @param bool $inside
      * @param string $inner
@@ -420,7 +420,7 @@ trait InlineRules5
     /**
      * C2-W-069, C2-W-070: emphasis and strong, bare where that reads back and braced otherwise.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Ast\NodeType $type
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
@@ -428,7 +428,7 @@ trait InlineRules5
      *
      * @return string
      */
-    private function paired(Node|array $node, NodeType $type, string $path, Context $c, int $next): string
+    private function paired(Node $node, NodeType $type, string $path, Context $c, int $next): string
     {
         $mark = (string)self::bareMark($type->value);
         // The attached attribute block immediately follows this closer; the next sibling follows the block.
@@ -463,7 +463,7 @@ trait InlineRules5
         $c->open = $open;
         $c->marks = $marks;
         $visibleInner = $this->w->repairTrace?->decode($inner)['source'] ?? $inner;
-        $form = is_array($node) ? ($node[self::BRACED_FORM] ?? null) : ($this->w->checkForms[$path] ?? null);
+        $form = $this->w->checkForms[$path] ?? null;
         $bare = $this->bareForm($form, $children, $type, isset($open[$type->value]), $visibleInner, [$prev, $next], $path, $c);
         if ($bare) {
             if ($this->w->plan !== null) {
@@ -484,7 +484,7 @@ trait InlineRules5
     /**
      * The facts the escape of `{` reads in the text children of a span, which have no place in the flattened leaf.
      *
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $path
      * @param string $mark
      * @param \MarkupCarve\Carve\Writer\Context $c
@@ -503,7 +503,7 @@ trait InlineRules5
     ): void {
         $last = count($children) - 1;
         foreach ($children as $k => $child) {
-            if (($child instanceof Node || is_array($child)) && $this->read->is($child, NodeType::Text)) {
+            if ($this->read->is($child, NodeType::Text)) {
                 $c->spanTexts[$path . '/' . $k] = [$mark, $k < $last, $k > 0, $braced, $next, array_slice($children, $k + 1)];
             }
         }
@@ -546,7 +546,7 @@ trait InlineRules5
      * C2-I-026, C2-W-069: a braced comment does not supply a flank for a bare pair mark. The source spelling of
      * the comment ends in `}`, which would otherwise hide whitespace or a mark on the visible child beside it.
      *
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $mark
      *
      * @return bool
@@ -560,18 +560,18 @@ trait InlineRules5
     /**
      * A visible child is the first one past any transparent comments at an edge of a paired span.
      *
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param bool $leading
      *
-     * @return \MarkupCarve\Carve\Ast\Node|array<mixed>|null
+     * @return \MarkupCarve\Carve\Ast\Node|null
      */
-    private function visibleChildPastComments(array $children, bool $leading): Node|array|null
+    private function visibleChildPastComments(array $children, bool $leading): ?Node
     {
         $count = count($children);
         for ($offset = 0; $offset < $count; $offset++) {
             $node = $children[$leading ? $offset : $count - $offset - 1];
             if (!$this->isBracedComment($node)) {
-                return $node instanceof Node || is_array($node) ? $node : null;
+                return $node;
             }
         }
 

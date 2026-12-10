@@ -230,9 +230,9 @@ final class State
     private const REPAIR_FACTOR = 1000;
 
     /**
-     * @var array<mixed>|null
+     * @var \MarkupCarve\Carve\Ast\Node|null
      */
-    private Node|array|null $repairGroup = null;
+    private ?Node $repairGroup = null;
 
     /**
      * @var array<mixed>|null
@@ -270,7 +270,7 @@ final class State
     /**
      * C2-W-133: one repair budget for the whole document, sized by its blocks.
      *
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      */
     public function beginRepairDocument(array $children): void
     {
@@ -283,9 +283,9 @@ final class State
      * C2-W-133: the outer block is the repair group, including any nested blocks. Every group draws on the
      * document budget.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    public function beginRepairGroup(Node|array $node): void
+    public function beginRepairGroup(Node $node): void
     {
         $this->repairGroup = $node;
         $this->repairStates = [];

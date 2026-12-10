@@ -75,7 +75,7 @@ final class LinkTickPlan
     private function linkOpeningRun(?array $nodes): int
     {
         foreach ($nodes ?? [] as $node) {
-            if (!$node instanceof Node && !is_array($node)) {
+            if (!$node instanceof Node) {
                 continue;
             }
             if ($this->read->is($node, NodeType::Link)) {
@@ -91,9 +91,9 @@ final class LinkTickPlan
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $link
+     * @param \MarkupCarve\Carve\Ast\Node $link
      */
-    private function linkTextRun(Node|array $link): int
+    private function linkTextRun(Node $link): int
     {
         $first = $this->read->childList($link)[0] ?? null;
 
@@ -106,7 +106,7 @@ final class LinkTickPlan
     private function tickBeforeLink(?array $nodes): bool
     {
         foreach ($nodes ?? [] as $node) {
-            if (!$node instanceof Node && !is_array($node)) {
+            if (!$node instanceof Node) {
                 continue;
             }
             if ($this->read->is($node, NodeType::Link)) {

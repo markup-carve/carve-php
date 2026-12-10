@@ -162,17 +162,13 @@ trait WriteCandidateAndSourceRules
     /**
      * Whether a string field of the tree that the writer spells holds ASCII punctuation.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      */
-    private function hasPunctuation(Node|array $tree): bool
+    private function hasPunctuation(Node $tree): bool
     {
         $pending = [$tree];
         while (($node = array_pop($pending)) !== null) {
             foreach ($this->nodeRead->fields($node) as $key => $value) {
-                // The `type` of an array node is its kind, which the writer does not spell as text.
-                if ($key === 'type' && is_array($node) && $this->nodeRead->kind($node) !== null) {
-                    continue;
-                }
                 if (is_object($value) || is_array($value)) {
                     $pending[] = $value;
                 } elseif (!isset(self::NO_SPELLING[$key]) && is_string($value) && strpbrk($value, self::PUNCTUATION) !== false) {
@@ -188,9 +184,9 @@ trait WriteCandidateAndSourceRules
      * Neighboring paired inlines can read each other's delimiters after their local writes.
      * Only those groups need a whole-group read-back on top of the local writer.
      *
-     * @param array<mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      */
-    private function hasRoundRisk(Node|array $tree): bool
+    private function hasRoundRisk(Node $tree): bool
     {
         return $this->nodeHasRoundRisk($tree, false, false);
     }
@@ -198,7 +194,7 @@ trait WriteCandidateAndSourceRules
     /**
      * The first round's bare result when a nested link's surrounding brackets need no repair.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string $treePrint
@@ -206,7 +202,7 @@ trait WriteCandidateAndSourceRules
      * @param array{string, bool|null}|null $known The bare form already written, and whether it reads back where known.
      */
     private function bareNestedLink(
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         string $treePrint,
@@ -226,9 +222,9 @@ trait WriteCandidateAndSourceRules
      * C2-I-051, C2-I-057: whether a text beside emphasis or strong holds a pair mark or a brace, which may pair with
      * the bare spelling of that span.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private function hasPairMarkRisk(Node|array $node): bool
+    private function hasPairMarkRisk(Node $node): bool
     {
         [$paired, $marked] = $this->pairMarkFacts($node);
 
@@ -236,38 +232,20 @@ trait WriteCandidateAndSourceRules
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return array{bool, bool} Whether the node holds emphasis or strong, and a text with `/`, `*` or `{`.
      */
-    private function pairMarkFacts(Node|array $node): array
+    private function pairMarkFacts(Node $node): array
     {
         if ($node instanceof ReadonlyText) {
             return [false, strpbrk($node->value, '/*{') !== false];
         }
-        if ($node instanceof Node) {
-            $paired = isset(self::PAIRED_CLOSERS[$node->type()->value]);
-            $marked = false;
-            /** @var array<int, \MarkupCarve\Carve\Ast\Node> $children */
-            $children = $node->children ?? [];
-            foreach ($children as $child) {
-                [$p, $m] = $this->pairMarkFacts($child);
-                $paired = $paired || $p;
-                $marked = $marked || $m;
-                if ($paired && $marked) {
-                    break;
-                }
-            }
-
-            return [$paired, $marked];
-        }
-        $type = $this->nodeRead->kind($node);
-        if ($type === NodeType::Text) {
-            return [false, strpbrk($this->nodeRead->value($node), '/*{') !== false];
-        }
-        $paired = isset(self::PAIRED_CLOSERS[$type->value ?? '']);
+        $paired = isset(self::PAIRED_CLOSERS[$node->type()->value]);
         $marked = false;
-        foreach ($this->nodeRead->childList($node) as $child) {
+        /** @var array<int, \MarkupCarve\Carve\Ast\Node> $children */
+        $children = $node->children ?? [];
+        foreach ($children as $child) {
             [$p, $m] = $this->pairMarkFacts($child);
             $paired = $paired || $p;
             $marked = $marked || $m;
@@ -284,15 +262,15 @@ trait WriteCandidateAndSourceRules
      * it, which the local write does not decide. Inside emphasis or strong, a braced opener of either pair mark may
      * also take a closer the bare form of the pair spells (C2-I-057).
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $closers The marks of the spans around the node.
      */
-    private function hasBracedCloserRisk(Node|array $node, string $closers = ''): bool
+    private function hasBracedCloserRisk(Node $node, string $closers = ''): bool
     {
         if ($closers !== '' && $node instanceof ReadonlyText) {
             return $this->bracedCloserInText($node->value, $closers);
         }
-        $type = $node instanceof Node ? $node->type() : $this->nodeRead->kind($node);
+        $type = $node->type();
         if ($closers !== '' && $type === NodeType::Text) {
             return $this->bracedCloserInText($this->nodeRead->value($node), $closers);
         }
@@ -305,8 +283,8 @@ trait WriteCandidateAndSourceRules
         } elseif (isset(self::PAIRED_CLOSERS[$name])) {
             $closers .= '/*';
         }
-        /** @var array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $children */
-        $children = $node instanceof Node ? $node->children ?? [] : $this->nodeRead->childList($node);
+        /** @var array<int, \MarkupCarve\Carve\Ast\Node> $children */
+        $children = $this->nodeRead->childList($node);
         foreach ($children as $child) {
             if ($this->hasBracedCloserRisk($child, $closers)) {
                 return true;
@@ -334,9 +312,9 @@ trait WriteCandidateAndSourceRules
      * C2-W-125, case nine: the braced spelling `{_` of a span whose text starts with key characters and `=` can read
      * as an attribute block (C2-I-043), which only the plan escapes.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private function opensAttributeKey(Node|array $node): bool
+    private function opensAttributeKey(Node $node): bool
     {
         if (!in_array($this->nodeRead->kind($node), self::KINDS_UNDERLINE_EMPHASIS, true)) {
             return false;
@@ -349,38 +327,13 @@ trait WriteCandidateAndSourceRules
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param bool $pairedBefore
      * @param bool $bracketedBefore
      */
-    private function nodeHasRoundRisk(Node|array $node, bool $pairedBefore, bool $bracketedBefore): bool
+    private function nodeHasRoundRisk(Node $node, bool $pairedBefore, bool $bracketedBefore): bool
     {
-        if ($node instanceof Node) {
-            return $this->readonlyRoundRisk($node, $pairedBefore, $bracketedBefore);
-        }
-        $children = $this->nodeRead->childList($node);
-        $paired = 0;
-        foreach ($children as $child) {
-            if (in_array($this->nodeRead->kind($child), self::PAIRED_INLINES, true)) {
-                $paired++;
-                if ($paired >= 2) {
-                    break;
-                }
-            }
-        }
-        $pairedHere = $pairedBefore || $paired >= 2;
-        $type = $this->nodeRead->kind($node);
-        $bracketed = $bracketedBefore || in_array($type, self::BRACKETED_INLINES, true);
-        if ($pairedHere && !$bracketed && $type === NodeType::Text && strpbrk($this->nodeRead->value($node), '[`<{$:') !== false) {
-            return true;
-        }
-        foreach ($children as $child) {
-            if ($this->nodeHasRoundRisk($child, $pairedHere, $bracketed)) {
-                return true;
-            }
-        }
-
-        return false;
+        return $this->readonlyRoundRisk($node, $pairedBefore, $bracketedBefore);
     }
 
     /**
@@ -416,12 +369,12 @@ trait WriteCandidateAndSourceRules
     /**
      * The source of `bareCandidate()`, without the marked write that maps its positions.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $escapes
      */
-    public function bareSource(Node|array $tree, ?Layout $layout, array $options, array $escapes): string
+    public function bareSource(Node $tree, ?Layout $layout, array $options, array $escapes): string
     {
         $active = $this->text->group->active();
         $write = function () use ($tree, $layout, $options, $escapes, $active): array {
@@ -480,12 +433,12 @@ trait WriteCandidateAndSourceRules
     }
 
     /**
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\RepairTrace|null $trace
      */
-    private function writeInternal(Node|array $tree, ?Layout $layout, array $options, ?RepairTrace $trace): WriteResult
+    private function writeInternal(Node $tree, ?Layout $layout, array $options, ?RepairTrace $trace): WriteResult
     {
         $w = new State(
             $this->facts($layout),
@@ -506,7 +459,7 @@ trait WriteCandidateAndSourceRules
         $w->labels = $this->linkKeys($options);
         $children = $this->nodeRead->childList($tree);
         $this->collect($children, $w);
-        if ($tree instanceof Document || is_array($tree)) {
+        if ($tree instanceof Document) {
             $this->rootLosses($tree, $w);
         }
         $this->fieldLosses($children, '/children', $w);
@@ -525,7 +478,7 @@ trait WriteCandidateAndSourceRules
         $joined = $source;
         $source = $this->keptAbove($source, $layout, $w);
         // C2-W-099: a first block that would read as another tree on line 1 stands below one blank line.
-        $first = $children[0] ?? [];
+        $first = $children[0] ?? null;
         $opener = LineShapes::frontmatter($source, 0, (int)strpos($source, "\n")) !== null;
         if ($opener && !$this->nodeRead->is($first, NodeType::Frontmatter)) {
             $source = "\n" . $source;
@@ -606,7 +559,7 @@ trait WriteCandidateAndSourceRules
      * C2-W-016, C2-W-117: the losses of blank lines and line-end carriage returns. A traced write reports none: only
      * its source is read.
      *
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param \MarkupCarve\Carve\Writer\State $w
      */
     private function lineLosses(array $children, State $w): void

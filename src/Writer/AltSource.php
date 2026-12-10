@@ -92,12 +92,12 @@ final class AltSource
      * edited since the layout was taken.
      *
      * @param string $raw
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Writer\AltReadbackCache|null $cache
      *
      * @return bool
      */
-    public static function spells(string $raw, AstNode|array $node, ?AltReadbackCache $cache = null): bool
+    public static function spells(string $raw, AstNode $node, ?AltReadbackCache $cache = null): bool
     {
         $read = new NodeRead();
         $key = $read->string($node, 'key');

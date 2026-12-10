@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Test\Support\ReadonlyTree;
 use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\ReadbackRound;
 use MarkupCarve\Carve\Writer\RepairAlignment;
@@ -34,7 +35,7 @@ final class ReadbackTraceTest extends TestCase
     {
         $input = "|= Name |= Qty |\n| A | \\^ |\n";
         $parsed = Engine::parseWithLayout($input);
-        $tree = WriterTree::of($parsed->tree);
+        $tree = ReadonlyTree::document(WriterTree::of($parsed->tree));
         $marked = Writer::bareCandidate($tree, WriterTree::layout($parsed->layout));
         $plain = Writer::bareCandidate($tree, WriterTree::layout($parsed->layout), [], [], false);
         self::assertSame($plain['source'], $marked['source']);
@@ -45,7 +46,7 @@ final class ReadbackTraceTest extends TestCase
     {
         $input = "/a/ [x] /b/\n\n| a \\|\n";
         $parsed = Engine::parseWithLayout($input);
-        $tree = WriterTree::of($parsed->tree);
+        $tree = ReadonlyTree::document(WriterTree::of($parsed->tree));
         $marked = Writer::bareCandidate($tree, WriterTree::layout($parsed->layout));
         $plain = Writer::bareCandidate($tree, WriterTree::layout($parsed->layout), [], [], false);
         self::assertSame($plain['source'], $marked['source']);
@@ -222,7 +223,7 @@ final class ReadbackTraceTest extends TestCase
                 continue;
             }
             $parsed = Engine::parseWithLayout($case['input']);
-            $tree = WriterTree::of($parsed->tree);
+            $tree = ReadonlyTree::document(WriterTree::of($parsed->tree));
             $source = (new RepairPlanner($tree, WriterTree::layout($parsed->layout)))->repair();
             self::assertNotSame($case['expected']['carve'], $source, 'CC-1568 now passes: remove the pin lag');
 
@@ -279,7 +280,7 @@ final class ReadbackTraceTest extends TestCase
     public function testOneReadbackReportsOuterUnexpectedOpener(string $input, int $remainingSpans): void
     {
         $parsed = Engine::parseWithLayout($input);
-        $tree = WriterTree::of($parsed->tree);
+        $tree = ReadonlyTree::document(WriterTree::of($parsed->tree));
         $candidate = Writer::bareCandidate($tree, WriterTree::layout($parsed->layout));
         $unmarked = Writer::bareCandidate($tree, WriterTree::layout($parsed->layout), [], [], false);
         self::assertSame($unmarked['source'], $candidate['source']);

@@ -4,18 +4,22 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer\PlannerTrace;
 
+use MarkupCarve\Carve\Ast\Generated\Code;
+use MarkupCarve\Carve\Test\Support\ReadonlyTree;
 use MarkupCarve\Carve\Writer\Check\Node;
 use MarkupCarve\Carve\Writer\Check\Spell;
 use MarkupCarve\Carve\Writer\Check\TreeSpell;
 use MarkupCarve\Carve\Writer\Check\WriterState;
 use MarkupCarve\Carve\Writer\Inline;
+use MarkupCarve\Carve\Writer\ReadbackPrint;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use PHPUnit\Framework\TestCase;
 
 final class ResyncSpellingTest extends TestCase
 {
     public function testCellCodeWithLineFeedKeepsTheOrdinarySpelling(): void
     {
-        $code = new Node('code', '', ['type' => 'code', 'value' => "a\nb"]);
+        $code = ReadonlyTree::writtenNode(new Code("a\nb"));
         $memo = new WriterState(new TreeSpell());
         $ordinary = new WriterState(new TreeSpell());
 
@@ -29,11 +33,13 @@ final class ResyncSpellingTest extends TestCase
     public function testCodeMemoUsesObjectIdentityAfterAnIdIsRecycled(): void
     {
         $writer = new WriterState(new TreeSpell());
-        $first = new Node('code', '', ['type' => 'code', 'value' => 'a']);
+        $prints = new ReadbackPrint(new ReadonlyInput(kinds: true, positions: false, nodeIds: false), written: true);
+        [$a, $b] = [new Code('a'), new Code('b')];
+        $first = Node::mirrorReadonly($a, $prints);
         $id = spl_object_id($first);
         self::assertSame('`a`', $writer->spell->inlineForResync($writer, $first, 0));
         unset($first);
-        $second = new Node('code', '', ['type' => 'code', 'value' => 'b']);
+        $second = Node::mirrorReadonly($b, $prints);
 
         self::assertSame($id, spl_object_id($second));
         self::assertSame('`b`', $writer->spell->inlineForResync($writer, $second, 0));

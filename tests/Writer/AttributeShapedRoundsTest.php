@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\ReadonlyTree;
 use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\ReadbackRound;
 use MarkupCarve\Carve\Writer\RepairPlanner;
@@ -34,7 +35,7 @@ final class AttributeShapedRoundsTest extends TestCase
     public function testAPlannerStartedFromTheFirstRoundRepairsAsAFreshOne(): void
     {
         $parsed = Engine::parseWithLayout(str_repeat(self::UNIT, 40));
-        $tree = WriterTree::of($parsed->tree);
+        $tree = ReadonlyTree::document(WriterTree::of($parsed->tree));
         $fresh = new RepairPlanner($tree, WriterTree::layout($parsed->layout));
         $started = new RepairPlanner($tree, WriterTree::layout($parsed->layout));
         $bare = Writer::bareCandidate($tree, WriterTree::layout($parsed->layout));
@@ -45,6 +46,6 @@ final class AttributeShapedRoundsTest extends TestCase
         self::assertNotNull($source);
         self::assertSame($source, $started->repair());
         self::assertSame($fresh->charactersRead(), $started->charactersRead());
-        self::assertTrue(TreeEquality::equal($tree, WriterTree::of(Engine::parse($source))));
+        self::assertTrue(TreeEquality::equal(WriterTree::of($parsed->tree), WriterTree::of(Engine::parse($source))));
     }
 }

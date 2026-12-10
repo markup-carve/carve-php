@@ -41,12 +41,12 @@ final class Lists
     /**
      * The marker of each item without the space behind it, and the start value for the attribute line (C2-B-045).
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return array{0: array<string>, 1: string|null}
      */
-    public function markers(Node|array $node, string $path): array
+    public function markers(Node $node, string $path): array
     {
         $read = $this->w->read;
         $count = count($read->childList($node));
@@ -66,7 +66,7 @@ final class Lists
     /**
      * C2-W-044: a decimal list, with the bare dot or with written numbers.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $delimiter
      * @param int $start
@@ -74,7 +74,7 @@ final class Lists
      *
      * @return array{0: array<string>, 1: string|null}
      */
-    private function decimal(Node|array $node, string $path, string $delimiter, int $start, int $count): array
+    private function decimal(Node $node, string $path, string $delimiter, int $start, int $count): array
     {
         if ($start > self::MAX_DECIMAL || $start < 0) {
             // C2-W-044, C2-B-219: neither a marker nor a start attribute holds it.
@@ -100,9 +100,9 @@ final class Lists
     /**
      * C2-W-044: a bare marker cannot precede text opening with ". " without an unplaced escape.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private function startsWithDotSpace(Node|array $node): bool
+    private function startsWithDotSpace(Node $node): bool
     {
         foreach ($this->w->read->childList($node) as $item) {
             if ($this->itemStartsWithDotSpace($item)) {
@@ -114,9 +114,9 @@ final class Lists
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $item
+     * @param \MarkupCarve\Carve\Ast\Node $item
      */
-    private function itemStartsWithDotSpace(Node|array $item): bool
+    private function itemStartsWithDotSpace(Node $item): bool
     {
         $read = $this->w->read;
         if ($read->isTask($item)) {
@@ -197,12 +197,12 @@ final class Lists
     /**
      * C2-B-049, C2-B-053: whether the list `b` directly after the list `a` would continue it.
      *
-     * @param array<mixed> $a
-     * @param array<mixed> $b
+     * @param \MarkupCarve\Carve\Ast\Node $a
+     * @param \MarkupCarve\Carve\Ast\Node $b
      *
      * @return bool
      */
-    public function sameKind(Node|array $a, Node|array $b): bool
+    public function sameKind(Node $a, Node $b): bool
     {
         $read = $this->w->read;
         $types = [$read->kind($a), $read->kind($b)];
@@ -224,12 +224,12 @@ final class Lists
     }
 
     /**
-     * @param array<mixed> $a
-     * @param array<mixed> $b
+     * @param \MarkupCarve\Carve\Ast\Node $a
+     * @param \MarkupCarve\Carve\Ast\Node $b
      *
      * @return bool
      */
-    private function sameOrderedKind(Node|array $a, Node|array $b): bool
+    private function sameOrderedKind(Node $a, Node $b): bool
     {
         $read = $this->w->read;
         $delimiter = $read->markerDelimiter($b) ?? '.';

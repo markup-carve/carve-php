@@ -168,7 +168,7 @@ trait WriteLossAudit
     /**
      * C2-W-134: the source alone; a loss throws.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree A readonly tree, or a decoded one.
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      *
@@ -251,7 +251,7 @@ trait WriteLossAudit
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param \MarkupCarve\Carve\Writer\State $w
      *
      * @return void
@@ -259,34 +259,12 @@ trait WriteLossAudit
     private function collect(array $nodes, State $w): void
     {
         foreach ($nodes as $node) {
-            if ($node instanceof Node) {
-                if ($node instanceof AbbreviationDef) {
-                    $w->abbreviations[$node->key] ??= $node->expansion;
-                } elseif ($node instanceof LinkReferenceDefinition) {
-                    $w->labels[$node->key] = true;
-                }
-                $children = $node->children ?? null;
-                if (is_array($children)) {
-                    $this->collect($children, $w);
-                }
-
-                continue;
+            if ($node instanceof AbbreviationDef) {
+                $w->abbreviations[$node->key] ??= $node->expansion;
+            } elseif ($node instanceof LinkReferenceDefinition) {
+                $w->labels[$node->key] = true;
             }
-            if (!is_array($node)) {
-                continue;
-            }
-            $type = $this->nodeRead->kind($node);
-            $key = $type === NodeType::AbbreviationDef || $type === NodeType::LinkReferenceDefinition
-                ? $this->nodeRead->string($node, 'key') : null;
-            if ($key !== null && $type === NodeType::AbbreviationDef) {
-                $w->abbreviations[$key] ??= $this->nodeRead->str($node, 'expansion');
-            } elseif ($key !== null) {
-                $w->labels[$key] = true;
-            }
-            $children = $this->nodeRead->children($node);
-            if ($children !== null) {
-                $this->collect($children, $w);
-            }
+            $this->collect($this->nodeRead->childList($node), $w);
         }
     }
 
@@ -294,7 +272,7 @@ trait WriteLossAudit
      * C2-M-074, C2-W-117: reports each field of `UNSPELLED_FIELDS` and each `dir` a node carries, at any depth. An
      * array without a `type` is a container (a list, `slots`), walked as `TreeDepth` walks it.
      *
-     * @param array<mixed> $nodes
+     * @param array<mixed> $nodes Nodes, or lists and maps of them.
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\State $w
      *
@@ -303,39 +281,11 @@ trait WriteLossAudit
     private function fieldLosses(array $nodes, string $path, State $w): void
     {
         foreach ($nodes as $at => $node) {
-            if (!$node instanceof Node && !is_array($node)) {
-                continue;
-            }
             $here = $path . '/' . $at;
             if ($node instanceof Node) {
                 $this->nodeFieldLosses($node, $here, $w);
-
-                continue;
-            }
-            $type = $this->nodeRead->kind($node);
-            if ($type === null) {
+            } elseif (is_array($node)) {
                 $this->fieldLosses($node, $here, $w);
-
-                continue;
-            }
-            foreach (self::UNSPELLED_FIELDS[$type->value] ?? [] as $field) {
-                if ($this->nodeRead->has($node, $field)) {
-                    $w->lose($here, $type->value, $field);
-                }
-            }
-            // C2-W-117: an atom that hosts no attribute block reports one of its fields (`Inline::loseAtomAttributes()`).
-            $hostsDir = isset(Inline::NO_HOSTS[$type->value])
-                && ($this->nodeRead->has($node, 'attrs') || $this->nodeRead->has($node, 'lang'));
-            if ($this->nodeRead->has($node, 'dir') && !$hostsDir) {
-                $w->lose($here, $type->value, 'dir');
-            }
-            foreach ($node as $field => $value) {
-                if ($value instanceof NodeSlots) {
-                    $value = $value->items;
-                }
-                if (($value instanceof Node || is_array($value)) && !isset(self::UNWALKED_FIELDS[$field])) {
-                    $this->fieldLosses([$field => $value], $here, $w);
-                }
             }
         }
     }
@@ -374,11 +324,11 @@ trait WriteLossAudit
      * its list a paragraph; each such block is reported too, at the node that did not read back.
      *
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
-    private function withUnreadLosses(WriteResult $written, Node|array $tree, ?Layout $layout, array $options): WriteResult
+    private function withUnreadLosses(WriteResult $written, Node $tree, ?Layout $layout, array $options): WriteResult
     {
         // The loss paths, true for a lost node, and every loss path with its ancestors.
         $lost = [];
@@ -406,8 +356,7 @@ trait WriteLossAudit
         if ((!$structure && !$multilineCode) || !$this->comparableShape($tree)) {
             return $written;
         }
-        $read = $this->compare->tree($this->compare->unpositioned($written->source, $options));
-        unset($read['srcByteLength'], $read['stages']);
+        $read = $this->compare->withForms($this->compare->unpositioned($written->source, $options));
         $w = new State($this->facts(null), false, false, $this->text, $this->compare);
         $expected = LineEndBlanks::trimmed($tree, $this->tableFormats($layout, $options));
         $this->unreadBlocks($expected, $read, '', $lost, $below, $w, !$structure);
@@ -422,13 +371,13 @@ trait WriteLossAudit
      * C2-W-075: losing an inner node does not excuse a different key on its enclosing collapsed reference.
      * The block comparison above deliberately skips fields below a structure loss, so compare these keys separately.
      *
-     * @param array<mixed> $expected
-     * @param array<mixed>|null $read
+     * @param \MarkupCarve\Carve\Ast\Node $expected
+     * @param \MarkupCarve\Carve\Ast\Node|null $read
      * @param string $path
      * @param array<string, bool> $lost
      * @param \MarkupCarve\Carve\Writer\State $w
      */
-    private function unreadReferenceKeys(Node|array $expected, ?array $read, string $path, array $lost, State $w): void
+    private function unreadReferenceKeys(Node $expected, ?Node $read, string $path, array $lost, State $w): void
     {
         if ($read === null || $this->nodeRead->kind($expected) !== $this->nodeRead->kind($read)) {
             return;
@@ -439,10 +388,10 @@ trait WriteLossAudit
         $this->unreadReferenceChildren($expected, $read, $path, $lost, $w);
         $caption = $this->nodeRead->node($expected, 'caption');
         $readCaption = $this->nodeRead->node($read, 'caption');
-        if ($caption instanceof Node || is_array($caption)) {
+        if ($caption instanceof Node) {
             $this->unreadReferenceKeys(
                 $caption,
-                is_array($readCaption) ? $readCaption : null,
+                $readCaption instanceof Node ? $readCaption : null,
                 $path . '/caption',
                 $lost,
                 $w,
@@ -451,13 +400,13 @@ trait WriteLossAudit
     }
 
     /**
-     * @param array<mixed> $expected
-     * @param array<mixed> $read
+     * @param \MarkupCarve\Carve\Ast\Node $expected
+     * @param \MarkupCarve\Carve\Ast\Node $read
      * @param string $path
      * @param array<string, bool> $lost
      * @param \MarkupCarve\Carve\Writer\State $w
      */
-    private function unreadReferenceChildren(Node|array $expected, array $read, string $path, array $lost, State $w): void
+    private function unreadReferenceChildren(Node $expected, Node $read, string $path, array $lost, State $w): void
     {
         $readChildren = $this->nodeRead->childList($read);
         $readAt = 0;
@@ -472,7 +421,7 @@ trait WriteLossAudit
                 continue;
             }
             $actual = $readChildren[$readAt++] ?? null;
-            $this->unreadReferenceKeys($child, is_array($actual) ? $actual : null, $path . '/children/' . $at, $lost, $w);
+            $this->unreadReferenceKeys($child, $actual instanceof Node ? $actual : null, $path . '/children/' . $at, $lost, $w);
             $previousText = $isText;
         }
     }
@@ -481,11 +430,11 @@ trait WriteLossAudit
      * A lost child shifts later read-back siblings. An empty text node with a lost value and a lost structure have no
      * matching read-back node, so neither consumes an index in the key comparison.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $child
+     * @param \MarkupCarve\Carve\Ast\Node $child
      * @param string $path
      * @param array<string, bool> $lost
      */
-    private function unreadReferenceChildWasOmitted(Node|array $child, string $path, array $lost): bool
+    private function unreadReferenceChildWasOmitted(Node $child, string $path, array $lost): bool
     {
         return ($lost[$path] ?? false)
             || ($this->nodeRead->is($child, NodeType::Text) && $this->nodeRead->string($child, 'value') === ''
@@ -493,10 +442,10 @@ trait WriteLossAudit
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $expected
-     * @param array<mixed> $read
+     * @param \MarkupCarve\Carve\Ast\Node $expected
+     * @param \MarkupCarve\Carve\Ast\Node $read
      */
-    private function referenceKeyChanged(Node|array $expected, array $read): bool
+    private function referenceKeyChanged(Node $expected, Node $read): bool
     {
         return $this->nodeRead->is($expected, NodeType::Link)
             && in_array($this->nodeRead->string($expected, 'refForm'), ['collapsed', 'shortcut'], true)
@@ -509,15 +458,15 @@ trait WriteLossAudit
      * The importer can skip the full supplied-tree readback. A collapsed key still needs the same check after writing.
      *
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param array<string, mixed> $options
      */
-    private function withReferenceKeyLosses(WriteResult $written, Node|array $tree, array $options): WriteResult
+    private function withReferenceKeyLosses(WriteResult $written, Node $tree, array $options): WriteResult
     {
         if (!$this->hasCollapsedReference($tree)) {
             return $written;
         }
-        $read = $this->compare->tree($this->compare->unpositioned($written->source, $options));
+        $read = $this->compare->withForms($this->compare->unpositioned($written->source, $options));
         $w = new State($this->facts(null), false, false, $this->text, $this->compare);
         $lost = [];
         foreach ($written->diagnostics as $entry) {
@@ -530,9 +479,9 @@ trait WriteLossAudit
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private function hasCollapsedReference(Node|array $node): bool
+    private function hasCollapsedReference(Node $node): bool
     {
         $refForm = $this->nodeRead->string($node, 'refForm');
         if ($this->nodeRead->is($node, NodeType::Link) && in_array($refForm, ['collapsed', 'shortcut'], true)) {
@@ -550,8 +499,8 @@ trait WriteLossAudit
     }
 
     /**
-     * @param array<mixed> $expected
-     * @param array<mixed>|null $read
+     * @param \MarkupCarve\Carve\Ast\Node $expected
+     * @param \MarkupCarve\Carve\Ast\Node|null $read A node of a read-back `CompareSession::withForms()` gave.
      * @param string $path
      * @param array<string, bool> $lost The loss paths, true for a lost node.
      * @param array<string, true> $below The loss paths and their ancestors.
@@ -559,8 +508,8 @@ trait WriteLossAudit
      * @param bool $detectExtra Whether a multiline code field loss can have split its block.
      */
     private function unreadBlocks(
-        Node|array $expected,
-        ?array $read,
+        Node $expected,
+        ?Node $read,
         string $path,
         array $lost,
         array $below,
@@ -575,7 +524,7 @@ trait WriteLossAudit
         $kept = $this->keptChildren($expected, $path, $lost);
         $pruned = $this->nodeRead->children($expected) === null ? $expected
             : $this->nodeRead->withChildren($expected, array_values($kept));
-        if ($read !== null && $this->nodeRead->equal($pruned, $read)) {
+        if ($read !== null && $this->readEqual($pruned, $read)) {
             return;
         }
         if ($read === null || !isset(self::UNREAD_CONTAINERS[$name]) || $this->nodeRead->kind($read) !== $type) {
@@ -587,11 +536,11 @@ trait WriteLossAudit
             return;
         }
         $readChildren = array_values($this->nodeRead->childList($read));
-        $prunedFields = $pruned instanceof Node
-            ? (new ReadonlyInput(kinds: true, positions: false, nodeIds: false))->fields($pruned) : $pruned;
-        unset($prunedFields['children'], $read['children']);
+        $prunedFields = (new ReadonlyInput(kinds: true, positions: false, nodeIds: false))->fields($pruned);
+        $readFields = $this->readForm($read);
+        unset($prunedFields['children'], $readFields['children']);
         // A field that reads back otherwise is that field's loss; the children are compared on.
-        foreach ($this->changedFields($prunedFields, $read) as $field) {
+        foreach ($this->changedFields($prunedFields, $readFields) as $field) {
             if (!isset($below[$path . '/' . $field])) {
                 $w->lose($path, $name, $field);
             }
@@ -607,13 +556,13 @@ trait WriteLossAudit
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param array<string, bool> $lost
      *
-     * @return array<string, \MarkupCarve\Carve\Ast\Node|array<mixed>> The children of `$node` that are not lost, by path.
+     * @return array<string, \MarkupCarve\Carve\Ast\Node> The children of `$node` that are not lost, by path.
      */
-    private function keptChildren(Node|array $node, string $path, array $lost): array
+    private function keptChildren(Node $node, string $path, array $lost): array
     {
         $kept = [];
         foreach ($this->nodeRead->childList($node) as $at => $child) {
@@ -648,7 +597,7 @@ trait WriteLossAudit
     /**
      * A block that reads back as several shifts the blocks behind it, so they are matched from the end.
      *
-     * @param array<string, \MarkupCarve\Carve\Ast\Node|array<mixed>> $kept The children that are not lost, by path.
+     * @param array<string, \MarkupCarve\Carve\Ast\Node> $kept The children that are not lost, by path.
      * @param array<mixed> $read
      * @param array<string, bool> $lost
      * @param array<string, true> $below
@@ -663,16 +612,16 @@ trait WriteLossAudit
         $m = count($read);
         $head = 0;
         while (
-            $head < $n && $head < $m && (is_array($read[$head]) || $read[$head] instanceof Node)
-            && $this->nodeRead->equal($children[$head], $read[$head])
+            $head < $n && $head < $m && $read[$head] instanceof Node
+            && $this->readEqual($children[$head], $read[$head])
         ) {
             $head++;
         }
         $tail = 0;
         while (
             $tail < $n - $head && $tail < $m - $head
-            && (is_array($read[$m - 1 - $tail]) || $read[$m - 1 - $tail] instanceof Node)
-            && $this->nodeRead->equal($children[$n - 1 - $tail], $read[$m - 1 - $tail])
+            && $read[$m - 1 - $tail] instanceof Node
+            && $this->readEqual($children[$n - 1 - $tail], $read[$m - 1 - $tail])
         ) {
             $tail++;
         }
@@ -680,7 +629,7 @@ trait WriteLossAudit
             $readChild = $i < $m - $tail ? $read[$i] ?? null : null;
             $this->unreadBlocks(
                 $children[$i],
-                is_array($readChild) ? $readChild : null,
+                $readChild instanceof Node ? $readChild : null,
                 (string)$paths[$i],
                 $lost,
                 $below,
@@ -691,33 +640,43 @@ trait WriteLossAudit
     }
 
     /**
-     * The tree without the root fields `rootLosses()` reports.
+     * Whether a supplied node reads back as the read-back node `$read`.
      *
-     * @phpstan-return ($tree is array ? array<string, mixed> : \MarkupCarve\Carve\Ast\Generated\Document)
-     *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|array<string, mixed> $tree
-     *
-     * @return \MarkupCarve\Carve\Ast\Generated\Document|array<string, mixed>
+     * @param \MarkupCarve\Carve\Ast\Node $expected
+     * @param \MarkupCarve\Carve\Ast\Node $read
      */
-    private function withoutRootFields(Document|array $tree): Document|array
+    private function readEqual(Node $expected, Node $read): bool
     {
-        if ($tree instanceof Document) {
-            $standard = ['carve.source', 'carve.style', 'carve.annotation', 'carve.identity'];
-            $items = array_intersect_key($tree->data === null ? [] : $tree->data->items, array_flip($standard));
+        $arrays = new ReadonlyInput(kinds: true, nodeIds: false);
 
-            return $tree->withMetadata(null)->withAttrs(null)->withDir(null)->withLang(null)
-                ->withData($items === [] ? null : new DocumentData($items));
-        }
-        unset($tree['metadata'], $tree['attrs'], $tree['lang'], $tree['dir']);
-        if (is_array($tree['data'] ?? null)) {
-            $standard = ['carve.source', 'carve.style', 'carve.annotation'];
-            $tree['data'] = array_intersect_key($tree['data'], array_flip($standard));
-            if ($tree['data'] === []) {
-                unset($tree['data']);
-            }
+        return TreeEquality::equal($arrays->subtree($expected), $this->readForm($read));
+    }
+
+    /**
+     * The array form of a read-back node, the root without the fields only a parse fills.
+     *
+     * @return array<string, mixed>
+     */
+    private function readForm(Node $read): array
+    {
+        $form = $this->compare->form($read);
+        if ($read instanceof Document) {
+            unset($form['srcByteLength'], $form['stages']);
         }
 
-        return $tree;
+        return $form;
+    }
+
+    /**
+     * The tree without the root fields `rootLosses()` reports.
+     */
+    private function withoutRootFields(Document $tree): Document
+    {
+        $standard = ['carve.source', 'carve.style', 'carve.annotation', 'carve.identity'];
+        $items = array_intersect_key($tree->data === null ? [] : $tree->data->items, array_flip($standard));
+
+        return $tree->withMetadata(null)->withAttrs(null)->withDir(null)->withLang(null)
+            ->withData($items === [] ? null : new DocumentData($items));
     }
 
     /**

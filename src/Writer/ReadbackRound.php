@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
+
 /**
  * Standalone read-back helpers for callers outside a writer session.
  *
@@ -28,13 +30,13 @@ final class ReadbackRound
     /**
      * @param array{source: string, text: array<int, int>, paths: array<int, string>,
      *     nodes: array<int, array{string, string, int, int}>} $candidate
-     * @param array<string, mixed> $expected
+     * @param \MarkupCarve\Carve\Ast\Node $expected
      * @param array<string, mixed> $options
      * @param string|null $expectedPrint
      *
      * @return array<string, mixed>
      */
-    public static function inspect(array $candidate, array $expected, array $options = [], ?string $expectedPrint = null): array
+    public static function inspect(array $candidate, Node $expected, array $options = [], ?string $expectedPrint = null): array
     {
         return (new CompareSession(new TextWriteContext()))->inspect($candidate, $expected, $options, $expectedPrint);
     }

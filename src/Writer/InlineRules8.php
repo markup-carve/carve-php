@@ -15,13 +15,13 @@ use MarkupCarve\Carve\Inline\Chars;
 trait InlineRules8
 {
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      *
      * @return string
      */
-    private function image(Node|array $node, string $path, Context $c): string
+    private function image(Node $node, string $path, Context $c): string
     {
         // C2-W-011: `decorative: true` alone writes as `![](x)` with no report; an unknown alt is reported at the image.
         $decorative = $this->read->has($node, 'decorative');
@@ -93,13 +93,13 @@ trait InlineRules8
     /**
      * C2-W-075, C2-W-084: the verbatim text of a reference, where the sidecar holds it.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      *
      * @return string|null
      */
-    private function rawReference(Node|array $node, string $path, Context $c): ?string
+    private function rawReference(Node $node, string $path, Context $c): ?string
     {
         if (!$this->read->has($node, 'key')) {
             return null;
@@ -128,14 +128,14 @@ trait InlineRules8
     /**
      * C2-W-073, C2-W-074, C2-W-075: the link tail, or the label of a reference.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $href
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param string $path
      *
      * @return string
      */
-    private function target(Node|array $node, string $href, Context $c, string $path): string
+    private function target(Node $node, string $href, Context $c, string $path): string
     {
         $key = $this->read->string($node, 'key');
         if ($key !== null) {
@@ -252,11 +252,11 @@ trait InlineRules8
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $mark
      * @param bool $words
      */
-    private function tailHoldsMark(Node|array $node, string $mark, bool $words): bool
+    private function tailHoldsMark(Node $node, string $mark, bool $words): bool
     {
         $tail = $this->textTail($node);
 
@@ -266,11 +266,11 @@ trait InlineRules8
     /**
      * C2-I-067: the tail of a link or image whose destination holds whitespace, which reads back as text.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return string|null
      */
-    private function textTail(Node|array $node): ?string
+    private function textTail(Node $node): ?string
     {
         $type = $this->read->kind($node);
         $href = match ($type) {
@@ -360,14 +360,14 @@ trait InlineRules8
      * C2-W-077, C2-W-117: a value that starts with a space and a backtick, or ends with a backtick and a space, has no
      * spelling.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param string $prefix
      *
      * @return string
      */
-    private function spanValue(Node|array $node, string $path, Context $c, string $prefix): string
+    private function spanValue(Node $node, string $path, Context $c, string $prefix): string
     {
         $kind = Kinds::name($node);
         $value = $this->cellValue($node, $path, $c, $this->read->value($node), true);
@@ -396,7 +396,7 @@ trait InlineRules8
     /**
      * C2-W-067: no form crosses a row of a pipe table, so a line feed in a cell is written as a space and reported.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param string $value
@@ -404,7 +404,7 @@ trait InlineRules8
      *
      * @return string
      */
-    private function cellValue(Node|array $node, string $path, Context $c, string $value, bool $span = false): string
+    private function cellValue(Node $node, string $path, Context $c, string $value, bool $span = false): string
     {
         if (!str_contains($value, "\n")) {
             return $value;
@@ -485,7 +485,7 @@ trait InlineRules8
      * C2-W-117: a tag or mention name that the following text lengthens takes that text's leading characters, so the
      * text's value has no spelling either. A text the name takes whole is reported at its owner by the read-back.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param string $path
      * @param int $at
@@ -493,7 +493,7 @@ trait InlineRules8
      *
      * @return void
      */
-    private function loseLengtheningText(Node|array $node, ?NodeType $type, string $path, int $at, mixed $following): void
+    private function loseLengtheningText(Node $node, ?NodeType $type, string $path, int $at, mixed $following): void
     {
         $field = match ($type) {
             NodeType::Tag => 'name',
@@ -501,7 +501,7 @@ trait InlineRules8
             default => null,
         };
         if (
-            $field === null || !($following instanceof Node || is_array($following))
+            $field === null || !$following instanceof Node
             || !$this->read->is($following, NodeType::Text)
         ) {
             return;

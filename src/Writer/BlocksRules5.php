@@ -29,7 +29,7 @@ trait BlocksRules5
     ];
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      * @param string $marker
@@ -37,7 +37,7 @@ trait BlocksRules5
      *
      * @return void
      */
-    private function listItem(Node|array $node, string $path, string $prefix, string $marker, bool $tight): void
+    private function listItem(Node $node, string $path, string $prefix, string $marker, bool $tight): void
     {
         $this->checkAttrs($node, $path);
         // C2-W-051: the attributes of an item are glued to its marker.
@@ -60,13 +60,13 @@ trait BlocksRules5
     /**
      * C2-W-060, C2-W-114: terms and descriptions with no blank line between them.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function definitionList(Node|array $node, string $path, string $prefix): void
+    private function definitionList(Node $node, string $path, string $prefix): void
     {
         $read = $this->w->read;
         $entries = $read->childList($node);
@@ -83,7 +83,7 @@ trait BlocksRules5
                 break;
             }
         }
-        if ((!$first instanceof Node && !is_array($first)) || !$read->is($first, NodeType::DefinitionTerm)) {
+        if ((!$first instanceof Node) || !$read->is($first, NodeType::DefinitionTerm)) {
             // C2-W-117: a list that opens with a description reads back as a paragraph.
             $this->w->lose($path, 'definition_list', null);
         }
@@ -100,18 +100,15 @@ trait BlocksRules5
     /**
      * The longest colon run among the fenced containers below `node`, or 0 (C2-W-039).
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return int
      */
-    private function runsBelow(Node|array $node, string $path): int
+    private function runsBelow(Node $node, string $path): int
     {
         if (isset($this->longestRunByPath[$path])) {
             return $this->longestRunByPath[$path];
-        }
-        if (is_array($node) && is_string($node['type'] ?? null)) {
-            $node = (new Kinds())->decoded($node);
         }
         $read = $this->w->read;
         $longest = 0;
@@ -131,11 +128,11 @@ trait BlocksRules5
     /**
      * The colon run of the source form of an extension node, or 0 where that form has none.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return int
      */
-    private function extensionRun(Node|array $node): int
+    private function extensionRun(Node $node): int
     {
         $read = $this->w->read;
         $body = $read->sourceBody($node);
@@ -150,12 +147,12 @@ trait BlocksRules5
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return bool
      */
-    private function hasColonRun(Node|array $node, string $path): bool
+    private function hasColonRun(Node $node, string $path): bool
     {
         $type = $this->w->read->kind($node);
         if ($type === NodeType::BlockQuote) {
@@ -168,7 +165,7 @@ trait BlocksRules5
     /**
      * A block between an opener and a closer of one colon run. C2-W-032: an empty body is one blank line.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      * @param string $opener
@@ -177,7 +174,7 @@ trait BlocksRules5
      *
      * @return void
      */
-    private function fenced(Node|array $node, string $path, string $prefix, string $opener, bool $blankWhenEmpty, Closure $write): void
+    private function fenced(Node $node, string $path, string $prefix, string $opener, bool $blankWhenEmpty, Closure $write): void
     {
         $run = str_repeat(':', max(3, $this->runsBelow($node, $path) + 1));
         $this->w->emit($prefix, $run . $opener);
@@ -206,13 +203,13 @@ trait BlocksRules5
     /**
      * C2-W-031, C2-W-082: a quote with `>` lines, or as a quote fence where the sidecar records that form.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function blockQuote(Node|array $node, string $path, string $prefix): void
+    private function blockQuote(Node $node, string $path, string $prefix): void
     {
         $this->attributeLine($node, $path, $prefix);
         $children = $this->w->read->childList($node);
@@ -234,12 +231,12 @@ trait BlocksRules5
     /**
      * C2-B-119: the quoted title of an opener is one line of inline content.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return string
      */
-    private function titleTail(Node|array $node, string $path): string
+    private function titleTail(Node $node, string $path): string
     {
         $title = null;
         $inlines = $this->w->read->nodes($node, 'title');
@@ -284,11 +281,11 @@ trait BlocksRules5
     /**
      * C2-W-039, C2-W-120: the name of a plain div is its first class, where that class can be a name.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return string|null
      */
-    private function divName(Node|array $node): ?string
+    private function divName(Node $node): ?string
     {
         $first = $this->w->read->classes($node)[0] ?? null;
         if ($first === null || !BraceBlock::isName($first)) {
@@ -314,12 +311,12 @@ trait BlocksRules5
     /**
      * C2-W-081: the opener of a hard-break block stands for the class, which it adds last (C2-A-068).
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return bool
      */
-    private function usesHardBreakOpener(Node|array $node, string $path): bool
+    private function usesHardBreakOpener(Node $node, string $path): bool
     {
         $classes = $this->w->read->classes($node);
         if (end($classes) !== 'hardbreaks' || $this->w->read->has($node, 'title') || $this->w->read->has($node, 'groupLabel')) {
@@ -332,11 +329,11 @@ trait BlocksRules5
     /**
      * C2-L-034: with no fact the opener is used only when every line break in the div is a hard break.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return bool
      */
-    private function softBreakBelow(Node|array $node): bool
+    private function softBreakBelow(Node $node): bool
     {
         foreach ($this->w->read->childList($node) as $child) {
             if ($this->w->read->is($child, NodeType::SoftBreak) || $this->softBreakBelow($child)) {
@@ -348,13 +345,13 @@ trait BlocksRules5
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function div(Node|array $node, string $path, string $prefix): void
+    private function div(Node $node, string $path, string $prefix): void
     {
         $classes = $this->w->read->classes($node);
         $children = $this->w->read->childList($node);
@@ -379,13 +376,13 @@ trait BlocksRules5
     /**
      * C2-W-039: an admonition and a directive are named by their kind.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function namedDiv(Node|array $node, string $path, string $prefix): void
+    private function namedDiv(Node $node, string $path, string $prefix): void
     {
         $this->attributeLine($node, $path, $prefix);
         $read = $this->w->read;
@@ -400,13 +397,13 @@ trait BlocksRules5
     /**
      * C2-W-059: the comments between a figure group and its caption stand between the closer and the caption line.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function figureGroup(Node|array $node, string $path, string $prefix): void
+    private function figureGroup(Node $node, string $path, string $prefix): void
     {
         if ($this->figureGroupDepth > 0) {
             $this->w->lose($path, 'figure_group', null);
@@ -440,7 +437,7 @@ trait BlocksRules5
     /**
      * C2-W-059, C2-A-082: a code block with a caption, the comments that follow it, then the caption.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
      * @param string $path
      * @param string $prefix
@@ -451,9 +448,6 @@ trait BlocksRules5
     {
         $read = $this->w->read;
         $node = $nodes[$at];
-        if (!$node instanceof Node && !is_array($node)) {
-            return $at;
-        }
         if ($read->is($node, NodeType::CodeBlock)) {
             $this->codeBlock($node, $path . '/' . $at, $prefix, false);
         } elseif (!$this->blockExtension($node, $path . '/' . $at, $prefix, false)) {
@@ -461,7 +455,7 @@ trait BlocksRules5
         }
         $last = $at;
         for (
-            $next = $nodes[$last + 1] ?? null; ($next instanceof Node || is_array($next)) && $read->is($next, NodeType::Comment)
+            $next = $nodes[$last + 1] ?? null; ($next instanceof Node) && $read->is($next, NodeType::Comment)
             && $read->form($next) === 'line'; $next = $nodes[$last + 1] ?? null
         ) {
             $last++;
@@ -475,13 +469,13 @@ trait BlocksRules5
     /**
      * C2-W-032, C2-W-080: one line of source per `line`; an empty line block has its closer below its opener.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function lineBlock(Node|array $node, string $path, string $prefix): void
+    private function lineBlock(Node $node, string $path, string $prefix): void
     {
         $this->attributeLine($node, $path, $prefix);
         $read = $this->w->read;
@@ -541,19 +535,19 @@ trait BlocksRules5
      * Takes the run of line comments that ends a line of a line block off its inlines, by path in source order: each is
      * a lazy line below the line (carve#6472). CC-327, C2-B-135: any other line comment of the line reads back as text.
      *
-     * @param array<mixed> $inlines
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $inlines
      * @param string $path
      *
-     * @return array<string, \MarkupCarve\Carve\Ast\Node|array<mixed>>
+     * @return array<string, \MarkupCarve\Carve\Ast\Node>
      */
     private function takeLazyComments(array &$inlines, string $path): array
     {
         $read = $this->w->read;
-        $isLine = static fn (mixed $node): bool => ($node instanceof Node || is_array($node)) && $read->is($node, NodeType::Comment)
+        $isLine = static fn (mixed $node): bool => $node instanceof Node && $read->is($node, NodeType::Comment)
             && $read->form($node) === 'line';
         $lazy = [];
         for ($last = end($inlines); $isLine($last); $last = end($inlines)) {
-            if (!$last instanceof Node && !is_array($last)) {
+            if (!$last instanceof Node) {
                 break;
             }
             $lazy[$path . (count($inlines) - 1)] = $last;
@@ -572,13 +566,13 @@ trait BlocksRules5
      * C2-B-024: a line comment at the end of a line of a stanza is a lazy comment-only line, which its containers do not
      * own. At the top level every line is owned, so it has no spelling there.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function lazyComment(Node|array $node, string $path, string $prefix): void
+    private function lazyComment(Node $node, string $path, string $prefix): void
     {
         if ($prefix === '') {
             $this->w->lose($path, 'comment', null);
@@ -598,7 +592,7 @@ trait BlocksRules5
     }
 
     /**
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      *
      * @return bool
      */

@@ -136,10 +136,10 @@ trait WriteAuthoredReferences
     /**
      * C2-W-117: the local write and the read-back can each find the same lost node.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      */
-    private function uniqueLosses(Node|array $tree, WriteResult $written): WriteResult
+    private function uniqueLosses(Node $tree, WriteResult $written): WriteResult
     {
         if (count($written->diagnostics) < 2) {
             return $written;
@@ -160,10 +160,10 @@ trait WriteAuthoredReferences
     /**
      * C2-W-022 applies to the returned document, including one whose only block disappeared.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      */
-    private function withFinalLineFeed(Node|array $tree, WriteResult $written): WriteResult
+    private function withFinalLineFeed(Node $tree, WriteResult $written): WriteResult
     {
         return $this->nodeRead->is($tree, NodeType::Document) && $written->source === ''
             ? new WriteResult("\n", $written->diagnostics) : $written;
@@ -174,14 +174,14 @@ trait WriteAuthoredReferences
      *
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      * @param array<string, array{string, bool}> $verbatim
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
     private function settledAfterRounds(
         WriteResult $written,
         array $verbatim,
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
     ): WriteResult {
@@ -200,11 +200,11 @@ trait WriteAuthoredReferences
      * without a sidecar `source` keeps the loss (C2-W-117). The fallback runs under `normalize` too (C2-W-127).
      *
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
-    private function withAuthoredBlock(WriteResult $written, Node|array $tree, ?Layout $layout, array $options): WriteResult
+    private function withAuthoredBlock(WriteResult $written, Node $tree, ?Layout $layout, array $options): WriteResult
     {
         $authored = $layout?->bytes();
         // Only the repair's own stop: a loss another clause reports (C2-W-016) stays.
@@ -213,7 +213,7 @@ trait WriteAuthoredReferences
         }
         $parsed = $this->compare->readWithLayout($written->source, $options);
         // The offsets give the line prefixes the written blocks spell; equality ignores them.
-        $read = $this->compare->tree($parsed->tree);
+        $read = $this->compare->withForms($parsed->tree);
         $from = $this->blockSpans($layout);
         $to = $this->blockSpans($parsed->layout);
         $print = $this->trimmedPrint($tree, $layout, $options);
@@ -225,7 +225,8 @@ trait WriteAuthoredReferences
                 continue;
             }
             $block = $this->authoredBlock($authored, $from[$path], $authoredRead, $options, $written->source, $to[$path], $read, $path);
-            if (!$this->nodeRead->equal($leaf, $this->nodeAt($read, $path) ?? [])) {
+            $readLeaf = $this->nodeAt($read, $path);
+            if (!$readLeaf instanceof Node || !$this->compare->readEquals($readLeaf, $leaf)) {
                 $failing[$path] = $block;
             } elseif ($block !== substr($written->source, $to[$path][0], $to[$path][1] - $to[$path][0])) {
                 $rest[$path] = $block;
@@ -281,21 +282,22 @@ trait WriteAuthoredReferences
      *
      * @param string $authored
      * @param array{int, int} $block The block in `$authored`.
-     * @param array<mixed>|null $authoredRead The read of `$authored` with offsets, taken when first needed.
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $authoredRead The read of `$authored` with offsets, taken
+     *   when first needed.
      * @param array<string, mixed> $options
      * @param string $source
      * @param array{int, int} $span The written block in `$source`.
-     * @param array<mixed> $writtenRead The read of `$source`, with offsets.
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $writtenRead The read of `$source`, with offsets.
      * @param string $path
      */
     private function authoredBlock(
         string $authored,
         array $block,
-        ?array &$authoredRead,
+        ?Document &$authoredRead,
         array $options,
         string $source,
         array $span,
-        array $writtenRead,
+        Document $writtenRead,
         string $path,
     ): string {
         $slice = $this->authoredSlice($authored, $block[0], $block[1]);
@@ -310,7 +312,7 @@ trait WriteAuthoredReferences
         ) {
             return $slice;
         }
-        $authoredRead ??= $this->compare->tree($this->compare->read($authored, $options));
+        $authoredRead ??= $this->compare->read($authored, $options);
 
         return $this->authoredContentBlock(
             $authored,
@@ -325,18 +327,18 @@ trait WriteAuthoredReferences
 
     /**
      * @param string $authored
-     * @param array<mixed>|null $authoredLeaf
+     * @param \MarkupCarve\Carve\Ast\Node|null $authoredLeaf
      * @param string $source
      * @param array{int, int} $span
-     * @param array<mixed>|null $writtenLeaf
+     * @param \MarkupCarve\Carve\Ast\Node|null $writtenLeaf
      * @param int $start Where the authored block starts.
      */
     private function authoredContentBlock(
         string $authored,
-        Node|array|null $authoredLeaf,
+        ?Node $authoredLeaf,
         string $source,
         array $span,
-        Node|array|null $writtenLeaf,
+        ?Node $writtenLeaf,
         int $start,
     ): ?string {
         $content = $authoredLeaf === null ? null : $this->authoredContent($authored, $authoredLeaf);
@@ -370,9 +372,9 @@ trait WriteAuthoredReferences
      * follows it, and a line no break shows without the quote markers the first line stands behind.
      *
      * @param string $authored
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $leaf
+     * @param \MarkupCarve\Carve\Ast\Node $leaf
      */
-    private function authoredContent(string $authored, Node|array $leaf): ?string
+    private function authoredContent(string $authored, Node $leaf): ?string
     {
         $range = $this->inlineRange($leaf);
         if ($range === null) {
@@ -431,9 +433,9 @@ trait WriteAuthoredReferences
      * its position is not known.
      *
      * @param string $source
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $leaf
+     * @param \MarkupCarve\Carve\Ast\Node $leaf
      */
-    private function firstPrefix(string $source, Node|array $leaf): ?string
+    private function firstPrefix(string $source, Node $leaf): ?string
     {
         $breaks = $this->lineBreaks($this->nodeRead->childList($leaf));
         if ($breaks === []) {
@@ -499,11 +501,11 @@ trait WriteAuthoredReferences
     /**
      * The bytes from the first inline node of `$leaf` to the end of its last.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $leaf
+     * @param \MarkupCarve\Carve\Ast\Node $leaf
      *
      * @return array{int, int}|null
      */
-    private function inlineRange(Node|array $leaf): ?array
+    private function inlineRange(Node $leaf): ?array
     {
         $children = array_values($this->nodeRead->childList($leaf));
         $head = $children[0] ?? null;
@@ -517,17 +519,14 @@ trait WriteAuthoredReferences
     /**
      * The soft and hard breaks below `$nodes`, in document order.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      *
-     * @return array<array<mixed>>
+     * @return array<\MarkupCarve\Carve\Ast\Node>
      */
     private function lineBreaks(array $nodes): array
     {
         $breaks = [];
         foreach ($nodes as $node) {
-            if (!is_array($node)) {
-                continue;
-            }
             $type = $this->nodeRead->kind($node);
             if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
                 $breaks[] = $node;
@@ -584,12 +583,12 @@ trait WriteAuthoredReferences
     /**
      * The leaf blocks of `$node` by path, in document order.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
-     * @return array<string, \MarkupCarve\Carve\Ast\Node|array<mixed>>
+     * @return array<string, \MarkupCarve\Carve\Ast\Node>
      */
-    private function leafPaths(Node|array $node, string $path): array
+    private function leafPaths(Node $node, string $path): array
     {
         $leaves = [];
         foreach ($this->nodeRead->childList($node) as $k => $child) {
@@ -605,12 +604,12 @@ trait WriteAuthoredReferences
     }
 
     /**
-     * @param array<mixed> $root
+     * @param \MarkupCarve\Carve\Ast\Node $root
      * @param string $path
      *
-     * @return \MarkupCarve\Carve\Ast\Node|array<mixed>|null
+     * @return \MarkupCarve\Carve\Ast\Node|null
      */
-    private function nodeAt(Node|array $root, string $path): Node|array|null
+    private function nodeAt(Node $root, string $path): ?Node
     {
         $node = $root;
         foreach (array_slice(explode('/', $path), 1) as $step) {
@@ -621,7 +620,7 @@ trait WriteAuthoredReferences
             $node = $next;
         }
 
-        return $node;
+        return $node instanceof Node ? $node : null;
     }
 
     /**
@@ -630,13 +629,13 @@ trait WriteAuthoredReferences
      *
      * The paths are those of the read-back, which holds no line-end blank (C2-W-151).
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      *
      * @return array<string, array{string, bool}>
      */
-    private function verbatimTexts(Node|array $tree, ?Layout $layout, array $options): array
+    private function verbatimTexts(Node $tree, ?Layout $layout, array $options): array
     {
         $facts = array_filter($this->facts($layout), fn (LayoutNode $entry): bool => $entry->rawRef !== null);
         // C2-W-127: `normalize` writes as if there were no sidecar.
@@ -661,7 +660,10 @@ trait WriteAuthoredReferences
                 if ($node === null) {
                     break;
                 }
-                $inCell = $inCell || $this->nodeRead->is($node, NodeType::TableCell);
+                $inCell = $inCell || ($node instanceof Node && $this->nodeRead->is($node, NodeType::TableCell));
+            }
+            if (!$node instanceof Node) {
+                continue;
             }
             $type = $this->nodeRead->kind($node);
             if (($type === NodeType::Link || $type === NodeType::Image) && $this->nodeRead->has($node, 'key')) {
@@ -692,14 +694,14 @@ trait WriteAuthoredReferences
      *
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      * @param array<string, array{string, bool}> $verbatim
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
     private function withVerbatimReferences(
         WriteResult $written,
         array $verbatim,
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
     ): WriteResult {
@@ -718,8 +720,8 @@ trait WriteAuthoredReferences
             return $this->alignedVerbatimReferences($written, $verbatim, $treePrint, $layout, $options) ?? $written;
         }
         $all = $this->spliced($source, $spans);
-        $read = $this->readTree($all, $options);
-        if (TreeEquality::fingerprint($read) === $treePrint) {
+        $read = $this->readDocument($all, $options);
+        if (TreeEquality::fingerprint($this->compare->tree($read)) === $treePrint) {
             return new WriteResult($all, []);
         }
         if (in_array(-1, array_column($spans, 3), true)) {

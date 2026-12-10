@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Html\Typed\TypedViewOrigin;
 use MarkupCarve\Carve\Html\Typed\TypedViewOverlay;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedSources;
+use WeakMap;
 
 /**
  * Reads a readonly tree in one pass into the arrays the writer walks, equal, key order included, to what the engine
@@ -51,6 +52,13 @@ final class ReadonlyInput
     ];
 
     private int $expansionBudget = 0;
+
+    /**
+     * The form of each node `treeForms()` converts, while it runs.
+     *
+     * @var \WeakMap<object, array<string, DecodedValue>>|null
+     */
+    private ?WeakMap $forms = null;
 
     /**
      * @param bool $jsonObjects Keep the objects of JSON payloads as objects, as the canonical JSON and a JSON tree need:
@@ -89,6 +97,24 @@ final class ReadonlyInput
         $this->begin($document);
 
         return $this->node($document);
+    }
+
+    /**
+     * `tree()`, with the form of each node it converts put in `$forms`.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $document
+     * @param \WeakMap<object, array<string, DecodedValue>> $forms
+     *
+     * @return array<string, DecodedValue>
+     */
+    public function treeForms(Document $document, WeakMap $forms): array
+    {
+        $this->forms = $forms;
+        try {
+            return $forms[$document] = $this->tree($document);
+        } finally {
+            $this->forms = null;
+        }
     }
 
     /**
@@ -276,6 +302,9 @@ final class ReadonlyInput
     private function child(Node $node): array
     {
         $out = $this->node($node);
+        if ($this->forms !== null) {
+            $this->forms[$node] = $out;
+        }
 
         return $out === self::EMPTY_CELL && $node instanceof TableCell ? self::EMPTY_CELL : $out;
     }
@@ -338,7 +367,12 @@ final class ReadonlyInput
             return is_array($value) ? $this->list($value) : $value;
         }
         if ($value instanceof Node) {
-            return $this->node($value);
+            $out = $this->node($value);
+            if ($this->forms !== null) {
+                $this->forms[$value] = $out;
+            }
+
+            return $out;
         }
         if ($value instanceof JsonValue) {
             return json_decode($value->json, !$this->jsonObjects, 4096, JSON_THROW_ON_ERROR);

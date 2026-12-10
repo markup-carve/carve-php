@@ -45,9 +45,9 @@ final class ClaimedBraceLines
     /**
      * Reports the line-start braces of each paragraph of `expected` whose claimed brace lines the read took.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $expected
+     * @param \MarkupCarve\Carve\Ast\Node $expected
      */
-    public function report(Node|array $expected): void
+    public function report(Node $expected): void
     {
         if ($this->attached !== [] && $this->ranges !== []) {
             $this->visit($expected, '');
@@ -55,10 +55,10 @@ final class ClaimedBraceLines
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      */
-    private function visit(Node|array $node, string $path): void
+    private function visit(Node $node, string $path): void
     {
         $children = $this->read->childList($node);
         if ($this->read->is($node, NodeType::Paragraph)) {
@@ -72,7 +72,7 @@ final class ClaimedBraceLines
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $path
      */
     private function paragraph(array $children, string $path): void
@@ -97,7 +97,7 @@ final class ClaimedBraceLines
     /**
      * The line kind `{`: the brace that starts each line of the leaf.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $path
      */
     private function lineBraces(array $children, string $path): void
@@ -115,7 +115,7 @@ final class ClaimedBraceLines
      * The leading lines of `children` whose bare form is a whole attribute block: the index of each line's first node
      * and whether that node is the whole line. Empty where no line below takes them (CC-3339).
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      *
      * @return array<int, array{int, bool}>
      */
@@ -147,10 +147,10 @@ final class ClaimedBraceLines
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $first
+     * @param \MarkupCarve\Carve\Ast\Node $first
      * @param string $line
      */
-    private function attributeLine(Node|array $first, string $line): bool
+    private function attributeLine(Node $first, string $line): bool
     {
         $text = rtrim($line, " \t");
 
@@ -159,9 +159,9 @@ final class ClaimedBraceLines
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private function isBreak(Node|array $node): bool
+    private function isBreak(Node $node): bool
     {
         return $this->read->isAny($node, [NodeType::SoftBreak, NodeType::HardBreak]);
     }
@@ -169,9 +169,9 @@ final class ClaimedBraceLines
     /**
      * The bare spelling of an inline that can stand in an attribute block, or null.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private function bare(Node|array $node): ?string
+    private function bare(Node $node): ?string
     {
         return match ($this->read->kind($node)) {
             NodeType::Text => $this->read->value($node),

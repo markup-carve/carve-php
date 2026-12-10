@@ -63,11 +63,11 @@ trait BlocksRules2
     /**
      * Whether the paragraph `node` starts with an em dash node of source `---` and a format name (C2-B-232).
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return bool
      */
-    private function opensWithTypedLead(Node|array $node): bool
+    private function opensWithTypedLead(Node $node): bool
     {
         $read = $this->w->read;
         $children = $read->childList($node);
@@ -86,10 +86,10 @@ trait BlocksRules2
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $before
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $after
+     * @param \MarkupCarve\Carve\Ast\Node $before
+     * @param \MarkupCarve\Carve\Ast\Node $after
      */
-    private function adjacentOrdered(Node|array $before, Node|array $after): bool
+    private function adjacentOrdered(Node $before, Node $after): bool
     {
         $read = $this->w->read;
 
@@ -100,13 +100,13 @@ trait BlocksRules2
     /**
      * C2-W-059: the blank lines before the comment `node`, which follows `before`.
      *
-     * @param array<mixed> $before
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $before
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return int
      */
-    private function blankLinesBeforeComment(Node|array $before, Node|array $node, string $path): int
+    private function blankLinesBeforeComment(Node $before, Node $node, string $path): int
     {
         if ($this->isReadIntoContainer($before, $node)) {
             $this->w->lose($path, 'comment', null);
@@ -118,12 +118,12 @@ trait BlocksRules2
     /**
      * C2-B-138: whether the comment `node` below `before` is read into the open container above, so it is lost.
      *
-     * @param array<mixed> $before
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $before
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return bool
      */
-    private function isReadIntoContainer(Node|array $before, Node|array $node): bool
+    private function isReadIntoContainer(Node $before, Node $node): bool
     {
         if (!$this->isCommentLine($node) || $this->isRegionMarker($node)) {
             return false;
@@ -140,13 +140,13 @@ trait BlocksRules2
     /**
      * C2-W-059: the blank lines before the comment `node`, which follows `before`, without reporting anything.
      *
-     * @param array<mixed> $before
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $before
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param bool $openFence Whether `node` is a fence written open (C2-W-123).
      *
      * @return int
      */
-    private function commentBlankLines(Node|array $before, Node|array $node, bool $openFence = false): int
+    private function commentBlankLines(Node $before, Node $node, bool $openFence = false): int
     {
         $read = $this->w->read;
         if ($read->is($before, NodeType::CodeBlock) && $this->hasCaption($before) && $read->form($node) === 'line') {
@@ -169,11 +169,11 @@ trait BlocksRules2
     /**
      * Whether a comment-only line directly below `node` would be read into it (C2-B-024, C2-A-086).
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return bool
      */
-    private function takesLineBelow(Node|array $node): bool
+    private function takesLineBelow(Node $node): bool
     {
         $read = $this->w->read;
         $type = $read->kind($node);
@@ -189,17 +189,17 @@ trait BlocksRules2
         $children = $read->childList($node);
         $last = end($children);
 
-        return ($last instanceof Node || is_array($last)) && $this->takesLineBelow($last);
+        return $last instanceof Node && $this->takesLineBelow($last);
     }
 
     /**
      * Whether a caption has content that can produce a caption line.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return bool
      */
-    private function hasCaption(Node|array $node): bool
+    private function hasCaption(Node $node): bool
     {
         $caption = $this->writtenCaption($node);
 
@@ -207,11 +207,11 @@ trait BlocksRules2
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
-     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null
+     * @return \MarkupCarve\Carve\Ast\Node|null
      */
-    private function writtenCaption(Node|array $node): Node|array|null
+    private function writtenCaption(Node $node): ?Node
     {
         $read = $this->w->read;
         $caption = $read->node($node, 'caption');
@@ -231,11 +231,11 @@ trait BlocksRules2
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return bool
      */
-    private function isOpenContainer(Node|array $node): bool
+    private function isOpenContainer(Node $node): bool
     {
         return $this->w->read->isAny($node, self::OPEN);
     }
@@ -243,9 +243,9 @@ trait BlocksRules2
     /**
      * A final fence below this container can stay open before a following comment (C2-W-123).
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private function holdsTerminalFence(Node|array $node): bool
+    private function holdsTerminalFence(Node $node): bool
     {
         return $this->isOpenContainer($node)
             || $this->w->read->isAny($node, self::KINDS_BLOCK_QUOTE_DIV_AND_4);
@@ -254,18 +254,18 @@ trait BlocksRules2
     /**
      * The fence that ends the open container `node`, or null.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
-     * @return \MarkupCarve\Carve\Ast\Node|array<mixed>|null
+     * @return \MarkupCarve\Carve\Ast\Node|null
      */
-    private function lastFence(Node|array $node): Node|array|null
+    private function lastFence(Node $node): ?Node
     {
         $read = $this->w->read;
         $at = $node;
         while ($this->holdsTerminalFence($at)) {
             $children = $read->childList($at);
             $last = end($children);
-            if (!$last instanceof Node && !is_array($last)) {
+            if (!$last instanceof Node) {
                 return null;
             }
             $at = $last;
@@ -279,13 +279,13 @@ trait BlocksRules2
     /**
      * C2-W-123: the fence an open container ends with is written open where a comment line follows the container.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
-     * @param array<mixed>|null $next
+     * @param \MarkupCarve\Carve\Ast\Node|null $next
      *
      * @return void
      */
-    private function markFenceBeforeComment(Node|array $node, string $path, Node|array|null $next): void
+    private function markFenceBeforeComment(Node $node, string $path, ?Node $next): void
     {
         if (
             $next === null || !$this->isCommentLine($next) || $this->isRegionMarker($next) || !$this->isOpenContainer($node)
@@ -301,7 +301,7 @@ trait BlocksRules2
             $children = $this->w->read->childList($at);
             $path .= '/children/' . (count($children) - 1);
             $last = end($children);
-            if (!$last instanceof Node && !is_array($last)) {
+            if (!$last instanceof Node) {
                 return;
             }
             $at = $last;
@@ -312,12 +312,12 @@ trait BlocksRules2
     /**
      * The attribute line of `node` written above a comment (C2-W-122, C2-W-129, C2-W-130).
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return string
      */
-    private function followingAttributes(Node|array $node, string $path): string
+    private function followingAttributes(Node $node, string $path): string
     {
         $type = $this->w->read->kind($node);
         if ($type === NodeType::ListNode) {
@@ -345,14 +345,14 @@ trait BlocksRules2
     /**
      * C2-W-018: whether `node`, the second block of a tight item, is a nested list directly below the first paragraph.
      *
-     * @param array<mixed> $before
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $before
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param int $at
      * @param string $path
      *
      * @return bool
      */
-    private function isNestedList(Node|array $before, Node|array $node, int $at, string $path): bool
+    private function isNestedList(Node $before, Node $node, int $at, string $path): bool
     {
         $read = $this->w->read;
         if ($at !== 1 || !$read->is($node, NodeType::ListNode) || !$read->is($before, NodeType::Paragraph)) {
@@ -367,13 +367,13 @@ trait BlocksRules2
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    public function block(Node|array $node, string $path, string $prefix): void
+    public function block(Node $node, string $path, string $prefix): void
     {
         $type = $this->w->read->kind($node);
         $this->w->starts[] = [count($this->w->lines), $path, $type->value ?? ''];
@@ -386,13 +386,13 @@ trait BlocksRules2
 
     /**
      * @param \MarkupCarve\Carve\Ast\NodeType $type
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function leafBlock(NodeType $type, Node|array $node, string $path, string $prefix): void
+    private function leafBlock(NodeType $type, Node $node, string $path, string $prefix): void
     {
         match ($type) {
             NodeType::Paragraph => $this->paragraph($node, $path, $prefix),
@@ -413,25 +413,25 @@ trait BlocksRules2
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $prefix
      *
      * @return void
      */
-    private function snippetUseLine(Node|array $node, string $prefix): void
+    private function snippetUseLine(Node $node, string $prefix): void
     {
         $this->w->emit($prefix, Syntax::spelling($this->w->read->name($node) ?? ''));
     }
 
     /**
      * @param \MarkupCarve\Carve\Ast\NodeType|null $type
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function containerBlock(?NodeType $type, Node|array $node, string $path, string $prefix): void
+    private function containerBlock(?NodeType $type, Node $node, string $path, string $prefix): void
     {
         match ($type) {
             NodeType::Footnote => $this->footnote($node, $path, $prefix),
@@ -452,14 +452,14 @@ trait BlocksRules2
     /**
      * C2-W-047: the attributes of a block, as one brace block on the line above it.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      * @param array{keys?: array<array{0: string, 1: string}>, skipClasses?: array<int>, skipKeys?: array<string>} $extra
      *
      * @return void
      */
-    private function attributeLine(Node|array $node, string $path, string $prefix, array $extra = []): void
+    private function attributeLine(Node $node, string $path, string $prefix, array $extra = []): void
     {
         if ($this->w->prewritten === $path) {
             $this->w->prewritten = null;
@@ -476,12 +476,12 @@ trait BlocksRules2
     /**
      * C2-W-117: a class that holds a space, a tab or a line break has no spelling; neither has `dir`.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return void
      */
-    public function checkAttrs(Node|array $node, string $path): void
+    public function checkAttrs(Node $node, string $path): void
     {
         $read = $this->w->read;
         $type = Kinds::name($node);
@@ -496,13 +496,13 @@ trait BlocksRules2
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function leafExtension(Node|array $node, string $path, string $prefix): void
+    private function leafExtension(Node $node, string $path, string $prefix): void
     {
         $this->checkAttrs($node, $path);
         $writer = new LeafExtension($this->w, $this->inline, fn (array $nodes): Context => $this->context($nodes, false, $prefix));
@@ -510,13 +510,13 @@ trait BlocksRules2
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $prefix
      * @param string $line
      *
      * @return void
      */
-    private function leafLine(Node|array $node, string $prefix, string $line): void
+    private function leafLine(Node $node, string $prefix, string $line): void
     {
         $block = BraceBlock::of($node);
         if ($block !== '') {
@@ -528,7 +528,7 @@ trait BlocksRules2
     /**
      * A context for the content of a text leaf.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param bool $lineStart
      * @param string $prefix
      *
@@ -556,13 +556,13 @@ trait BlocksRules2
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $prefix
      *
      * @return void
      */
-    private function paragraph(Node|array $node, string $path, string $prefix): void
+    private function paragraph(Node $node, string $path, string $prefix): void
     {
         // C2-W-159: a paragraph whose only child is an inline use reads as a block use, so it is written as one.
         $read = $this->w->read;
@@ -589,14 +589,14 @@ trait BlocksRules2
      * C2-W-154: the first line indented by one space; directly below a list, footnote or description that ends in a
      * closed block it stays at column 0. Below a footnote that ends in a block taking lazy lines it has no spelling.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $text
      * @param bool $attributes
      *
      * @return string
      */
-    private function metadataLeadText(Node|array $node, string $path, string $text, bool $attributes): string
+    private function metadataLeadText(Node $node, string $path, string $text, bool $attributes): string
     {
         $above = $this->above;
         if ($attributes || $above === null || !$this->isOpenContainer($above)) {
@@ -619,7 +619,7 @@ trait BlocksRules2
      * C2-W-154: a top-level paragraph whose first line would read as a typed opener (C2-B-232) and starts with an em
      * dash node, which no backslash keeps, is written with that line indented by one space.
      *
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $path
      * @param string $text
      *
@@ -629,7 +629,7 @@ trait BlocksRules2
     {
         $first = $children[0] ?? null;
         if (
-            (!$first instanceof Node && !is_array($first)) || !$this->w->read->is($first, NodeType::SmartPunctuation)
+            (!$first instanceof Node) || !$this->w->read->is($first, NodeType::SmartPunctuation)
             || $this->w->read->source($first) !== '---' || preg_match('#^/children/\d+$#', $path) !== 1
         ) {
             return false;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer\PlannerTrace;
 
+use MarkupCarve\Carve\Test\Support\ReadonlyTree;
 use MarkupCarve\Carve\Writer\Check\Attempt;
 use MarkupCarve\Carve\Writer\Check\Check;
 use MarkupCarve\Carve\Writer\Check\Compare;
@@ -11,7 +12,8 @@ use MarkupCarve\Carve\Writer\Check\Escape;
 use MarkupCarve\Carve\Writer\Check\Node;
 use MarkupCarve\Carve\Writer\Check\TreeSpell;
 use MarkupCarve\Carve\Writer\Check\WriterState;
-use MarkupCarve\Carve\Writer\ReadbackRound;
+use MarkupCarve\Carve\Writer\CompareSession;
+use MarkupCarve\Carve\Writer\TextWriteContext;
 use RuntimeException;
 
 /**
@@ -30,7 +32,7 @@ final class CompareReplay
      */
     public static function run(array $record, array|string $input): array
     {
-        $document = Node::mirror(is_string($input) ? ReadbackRound::read($input) : $input);
+        $document = ReadonlyTree::written(is_string($input) ? (new CompareSession(new TextWriteContext()))->read($input) : $input);
         $w = self::state($document, self::map($record['state'] ?? null));
         self::scope($w, $document);
         $group = array_map(static fn (mixed $path): Node => self::node($document, $path), self::list($record['group'] ?? null));

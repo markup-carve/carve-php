@@ -25,7 +25,7 @@ trait WriteGroupPasses
      *
      * @param array<int, \MarkupCarve\Carve\Writer\RepairPlanner> $passes
      * @param array{string, array<int, array{int, int, int, int, bool}>}|null $local The local write and its group ranges.
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string $treePrint
@@ -35,7 +35,7 @@ trait WriteGroupPasses
     private function groupPasses(
         array $passes,
         ?array $local,
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         string $treePrint,
@@ -83,11 +83,11 @@ trait WriteGroupPasses
      * forms: written with the verbatim reference texts, its escapes read back as the tree (carve-js `passSettled`).
      *
      * @param \MarkupCarve\Carve\Writer\RepairPlanner $pass
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param array<string, mixed> $options
      * @param string $treePrint
      */
-    private function passSettled(RepairPlanner $pass, Node|array $tree, array $options, string $treePrint): ?string
+    private function passSettled(RepairPlanner $pass, Node $tree, array $options, string $treePrint): ?string
     {
         if ($this->verbatimLayout === null) {
             return null;
@@ -100,13 +100,13 @@ trait WriteGroupPasses
     /**
      * `bareSource()` with the byte range of each top-level block group, null where the write records none.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $escapes
      * @param array<int, array{int, int, int, int, bool}>|null $ranges
      */
-    private function recordedBare(Node|array $tree, ?Layout $layout, array $options, array $escapes, ?array &$ranges): string
+    private function recordedBare(Node $tree, ?Layout $layout, array $options, array $escapes, ?array &$ranges): string
     {
         [$source, $records] = $this->recording(
             fn (): string => $this->bareSource($tree, $layout, $options, $escapes),
@@ -131,7 +131,7 @@ trait WriteGroupPasses
      * back; the rounds of the whole document decide there. With the join come the kept groups' ranges in it, each with
      * the source around it in its own document and the fingerprint of its blocks.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $seed
@@ -144,7 +144,7 @@ trait WriteGroupPasses
      * @return array{string, array<int, array{int, int, string, string, string}>}|null
      */
     private function scopedRepair(
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         array $seed,
@@ -193,8 +193,8 @@ trait WriteGroupPasses
     }
 
     /**
-     * @param array<string, mixed> $tree
-     * @param array<int, mixed> $children
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string $bare
@@ -205,7 +205,7 @@ trait WriteGroupPasses
      * @return array{string, array<int, array{int, int, string, string, string}>}|null
      */
     private function scopedJoined(
-        Node|array $tree,
+        Node $tree,
         array $children,
         ?Layout $layout,
         array $options,
@@ -256,24 +256,21 @@ trait WriteGroupPasses
     }
 
     /**
-     * @param array<string, mixed> $tree
-     * @param array<mixed> $children
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param array<string, string> $treeParts
      * @param array<string, string> $readParts
      * @param array<string, array<int, true>> $seed
      *
      * @return array<int, true>|null
      */
-    private function scopedKeep(Node|array $tree, array $children, array $treeParts, array $readParts, array $seed): ?array
+    private function scopedKeep(Node $tree, array $children, array $treeParts, array $readParts, array $seed): ?array
     {
         $keep = [];
         foreach ($children as $i => $child) {
-            if (!is_int($i)) {
-                continue;
-            }
             $path = '/children/' . $i;
             if (
-                !($child instanceof Node || is_array($child)) || !$this->plain($child)
+                !$this->plain($child)
                 || ($treeParts[$path] ?? null) !== ($readParts[$path] ?? '')
             ) {
                 $keep[$i] = true;
@@ -311,7 +308,7 @@ trait WriteGroupPasses
      * The rounds of one kept group written as a document of its own, from its bare form: its text, the source before
      * and after it there, and the fingerprint of the group; null where it writes otherwise alone or the rounds stop.
      *
-     * @param array<string, mixed> $sub
+     * @param \MarkupCarve\Carve\Ast\Node $sub
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $seed
@@ -319,7 +316,7 @@ trait WriteGroupPasses
      *
      * @return array{string, string, string, string}|null
      */
-    private function groupRepair(Node|array $sub, ?Layout $layout, array $options, array $seed, string $text): ?array
+    private function groupRepair(Node $sub, ?Layout $layout, array $options, array $seed, string $text): ?array
     {
         $bare = $this->recordedBare($sub, $layout, $options, $seed, $ranges);
         if ($ranges === null || count($ranges) !== 1 || substr($bare, $ranges[0][2], $ranges[0][3] - $ranges[0][2]) !== $text) {
@@ -360,7 +357,7 @@ trait WriteGroupPasses
      * escapes of C2-W-146. A backslash of the input or of the local heuristics has no part in that form (C2-W-091).
      * Null where the bare form does not read back, which the rounds below take on.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $own
@@ -369,7 +366,7 @@ trait WriteGroupPasses
      *   and fit of the form without escapes; null where `$own` is not empty.
      */
     private function procedureForm(
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         array $own,
@@ -397,7 +394,7 @@ trait WriteGroupPasses
     /**
      * The planner from a bare form that reads back, which adds only the pair escapes of C2-W-146.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $own
@@ -406,7 +403,7 @@ trait WriteGroupPasses
      * @param \MarkupCarve\Carve\Ast\Generated\Document $read The read-back of `$bare`, which holds.
      */
     private function pairRounds(
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         array $own,
@@ -430,7 +427,7 @@ trait WriteGroupPasses
      * escapes every form carries is taken where it reads back, with the pair escapes of C2-W-146. Null where it does
      * not read back, so the local form stands.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
@@ -440,7 +437,7 @@ trait WriteGroupPasses
      * @param string|null $wanted
      */
     private function suppliedProcedure(
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         WriteResult $result,
@@ -489,7 +486,7 @@ trait WriteGroupPasses
      * Whether the bare form `suppliedProcedure()` writes first spells the document as the local write did, so that the
      * local write stands: every backslash of the local write is one the bare form is written with.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param array<string, array<int, true>> $localEscapes
      * @param array<string, array<int, true>> $localOwn
      * @param array<string, array<int, true>> $pairEscapes
@@ -497,7 +494,7 @@ trait WriteGroupPasses
      * @param bool $pairsOnly
      */
     private function bareRepeats(
-        Node|array $tree,
+        Node $tree,
         array $localEscapes,
         array $localOwn,
         array $pairEscapes,
@@ -530,12 +527,12 @@ trait WriteGroupPasses
      * tree is supplied, holds no brace or pair mark that may pair with the bare spelling of a span, and reads back as
      * itself where C2-A-161 can compare it.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param string|null $parsed
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param array<string, mixed> $options
      */
-    private function readsBackUnread(Node|array $tree, ?string $parsed, WriteResult $result, array $options): bool
+    private function readsBackUnread(Node $tree, ?string $parsed, WriteResult $result, array $options): bool
     {
         if ($parsed === null && !$this->hasBracedCloserRisk($tree) && !$this->hasPairMarkRisk($tree)) {
             // No punctuation in a supplied tree's strings proves nothing: a shortcut link whose text is not its key misreads.
@@ -558,10 +555,10 @@ trait WriteGroupPasses
      * C2-W-088 that a form reading back as the tree can still lack. `$written` is a spelling of the tree; without a
      * brace in it no opener stands in a text.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param string $written
      */
-    private function procedureRisk(Node|array $tree, string $written): bool
+    private function procedureRisk(Node $tree, string $written): bool
     {
         return str_contains($written, '{') && $this->hasBracedCloserRisk($tree) && $this->hasPairMarkRisk($tree);
     }
@@ -634,11 +631,11 @@ trait WriteGroupPasses
     /**
      * Whether the escapes of the local write are of the kinds whose bare form the writer takes where it reads back.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param array<string, array<int, true>> $localEscapes
      * @param string $parsed
      */
-    private function mayTakeBare(Node|array $tree, array $localEscapes, string $parsed): bool
+    private function mayTakeBare(Node $tree, array $localEscapes, string $parsed): bool
     {
         return RepairPlanner::escapesOnly($this->nodeRead, $tree, $localEscapes, '{')
             || (!str_contains($parsed, '\\') && RepairPlanner::escapesOnly($this->nodeRead, $tree, $localEscapes, '{:!+#</*|['));
@@ -648,12 +645,12 @@ trait WriteGroupPasses
      * Whether every backslash of the local write is a C2-W-146 pair escape on a `_`, `~` or `=` that no brace opens,
      * the marks whose bare pairs are text (C2-I-043).
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param array<string, array<int, true>> $localEscapes
      * @param array<string, array<int, true>> $pairEscapes
      * @param string $written
      */
-    private function onlyPairEscapes(Node|array $tree, array $localEscapes, array $pairEscapes, string $written): bool
+    private function onlyPairEscapes(Node $tree, array $localEscapes, array $pairEscapes, string $written): bool
     {
         // Some backslashes are written outside the text escapes, as before the tail of a link.
         $count = array_sum(array_map('count', $localEscapes));

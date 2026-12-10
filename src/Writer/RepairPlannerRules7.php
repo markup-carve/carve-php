@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
  * @internal
@@ -19,11 +20,11 @@ trait RepairPlannerRules7
      * `escapeContentConstruct`).
      *
      * @param string $path
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return array<array{string, int}>
      */
-    private function contentConstruct(string $path, Node|array $node): array
+    private function contentConstruct(string $path, Node $node): array
     {
         $children = array_values($this->nodeRead->childList($node));
         $type = $this->nodeRead->kind($node);
@@ -60,7 +61,7 @@ trait RepairPlannerRules7
      * One variant of a content probe: null where its first parse is no single paragraph, which tells nothing.
      *
      * @param string $path
-     * @param array<mixed> $inlines
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $inlines
      * @param int $shift
      * @param array<int, true> $mapped The children of `path` that stand in the probe as themselves.
      *
@@ -70,10 +71,15 @@ trait RepairPlannerRules7
     {
         $prefix = $path . '/children/';
         $inside = '/children/0/children/';
+        // The probe keeps the print of its former array form, which its rounds and their caches are keyed by.
+        $paragraph = ['type' => NodeType::Paragraph, 'children' => $inlines];
+        $print = TreeEquality::fingerprint(['type' => NodeType::Document, 'children' => [$paragraph]]);
         $probe = new self(
             $this->nodeRead->document([$this->nodeRead->paragraph($inlines)]),
             null,
             $this->options,
+            [],
+            $print,
         );
         $probe->parent = $this;
         $probe->kindRounds = false;
@@ -99,7 +105,7 @@ trait RepairPlannerRules7
      * `probeRounds()`, run once per probe of the same content, escapes and write state: a leaf takes the same probe in
      * several rounds.
      *
-     * @param array<mixed> $inlines
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $inlines
      */
     private function rememberedRounds(array $inlines): bool
     {
@@ -283,10 +289,10 @@ trait RepairPlannerRules7
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param string $path
      */
-    public static function leafValue(NodeRead $nodeRead, Node|array $tree, string $path): ?string
+    public static function leafValue(NodeRead $nodeRead, Node $tree, string $path): ?string
     {
         $node = self::nodeAt($tree, $path);
 
@@ -294,12 +300,12 @@ trait RepairPlannerRules7
     }
 
     /**
-     * @param array<mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param string $path
      *
-     * @return \MarkupCarve\Carve\Ast\Node|array<mixed>|null
+     * @return \MarkupCarve\Carve\Ast\Node|null
      */
-    private static function nodeAt(Node|array $tree, string $path): Node|array|null
+    private static function nodeAt(Node $tree, string $path): ?Node
     {
         $node = $tree;
         $read = new NodeRead();
@@ -311,16 +317,16 @@ trait RepairPlannerRules7
             $node = $next;
         }
 
-        return $node;
+        return $node instanceof Node ? $node : null;
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed>|null $node
+     * @param \MarkupCarve\Carve\Ast\Node|null $node
      * @param string $path
      *
      * @return array{string, string}|null
      */
-    private function lastText(Node|array|null $node, string $path): ?array
+    private function lastText(?Node $node, string $path): ?array
     {
         if ($node === null) {
             return null;
@@ -360,13 +366,13 @@ trait RepairPlannerRules7
     }
 
     /**
-     * @param array<mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param string $path
      * @param array<string, array<int, true>> $escapes
      *
      * @return array{string, int}|null
      */
-    private function after(Node|array $tree, string $path, array $escapes): ?array
+    private function after(Node $tree, string $path, array $escapes): ?array
     {
         $node = self::nodeAt($tree, $path);
         $value = $this->nodeRead->string($node, 'value');
@@ -418,9 +424,9 @@ trait RepairPlannerRules7
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private function closer(Node|array $node): string
+    private function closer(Node $node): string
     {
         return match ($this->nodeRead->kind($node)) {
             NodeType::Superscript => '^', NodeType::Subscript => ',', NodeType::Emphasis => '/', NodeType::Strong => '*',
@@ -432,14 +438,14 @@ trait RepairPlannerRules7
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $mark
      * @param string $path
      * @param array<string, array<int, true>> $escapes
      *
      * @return array{string, int}|null
      */
-    private function firstMark(Node|array $node, string $path, string $mark, array $escapes): ?array
+    private function firstMark(Node $node, string $path, string $mark, array $escapes): ?array
     {
         if ($mark === '') {
             return null;
@@ -471,11 +477,11 @@ trait RepairPlannerRules7
      *     paths: array<int, string>,
      *     nodes: array<int, array{string, string, int, int}>
      * } $candidate
-     * @param array<mixed> $actual
+     * @param \MarkupCarve\Carve\Ast\Node $actual
      *
      * @return array{array<string, array{int, int}>, array<int, int>}
      */
-    private function acrossIndex(array $candidate, array $actual): array
+    private function acrossIndex(array $candidate, Node $actual): array
     {
         // Built once per round: every leaf's trial reads the same candidate and read-back.
         $spans = [];
@@ -510,7 +516,7 @@ trait RepairPlannerRules7
      *     paths: array<int, string>,
      *     nodes: array<int, array{string, string, int, int}>
      * } $candidate
-     * @param array<mixed> $actual
+     * @param \MarkupCarve\Carve\Ast\Node $actual
      * @param array{array<string, array{int, int}>, array<int, int>}|null $index `acrossIndex()`, built on first use.
      * @param string $path
      * @param array<string, array<int, true>> $escapes
@@ -519,7 +525,7 @@ trait RepairPlannerRules7
      */
     private function acrossCloser(
         array $candidate,
-        array $actual,
+        Node $actual,
         ?array &$index,
         string $path,
         array $escapes,
@@ -596,7 +602,7 @@ trait RepairPlannerRules7
             return [];
         }
         $compare = $this->writer->compare;
-        $read = $compare->tree($compare->positioned($source, $this->parseOptions()));
+        $read = $compare->positioned($source, $this->parseOptions());
 
         return $this->probeOpeners($candidate, $read, $path, $end, $first, $this->closer($node));
     }

@@ -49,7 +49,7 @@ final class PlanReason
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param \MarkupCarve\Carve\Writer\Plan $plan
      * @param string $path
      */

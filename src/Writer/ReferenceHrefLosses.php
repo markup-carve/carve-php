@@ -32,11 +32,11 @@ final class ReferenceHrefLosses
 {
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      * @param array<string, mixed> $options
      */
-    public static function apply(NodeRead $nodeRead, ReadonlyNode|array $tree, WriteResult $written, array $options): WriteResult
+    public static function apply(NodeRead $nodeRead, ReadonlyNode $tree, WriteResult $written, array $options): WriteResult
     {
         if (!str_contains($written->source, '[')) {
             return $written;
@@ -58,7 +58,7 @@ final class ReferenceHrefLosses
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      * @param array<string, mixed> $options
      * @param array<string, string> $definitions
@@ -68,7 +68,7 @@ final class ReferenceHrefLosses
      */
     private static function withLosses(
         NodeRead $nodeRead,
-        ReadonlyNode|array $tree,
+        ReadonlyNode $tree,
         WriteResult $written,
         array $options,
         array $definitions,
@@ -119,12 +119,12 @@ final class ReferenceHrefLosses
      * The common successful case needs only values, not every reference path or another parse.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node A node, or a list or map of nodes.
      * @param array<string, string> $definitions
      */
     private static function allLinksMatch(NodeRead $nodeRead, ReadonlyNode|array $node, array $definitions): bool
     {
-        $key = $nodeRead->is($node, NodeType::Link) ? $nodeRead->string($node, 'key') : null;
+        $key = $node instanceof ReadonlyNode && $nodeRead->is($node, NodeType::Link) ? $nodeRead->string($node, 'key') : null;
         $href = $key !== null ? $nodeRead->string($node, 'href') : null;
         if ($key !== null && $href !== null) {
             $key = Chars::fold($key);
@@ -167,22 +167,23 @@ final class ReferenceHrefLosses
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<mixed> $value
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $value A node, or a list or map of nodes.
      * @param string $path
      * @param list<array{string, string, string, string|null, int, int}> $links
      * @param bool $hasHeading
      */
     private static function scan(NodeRead $nodeRead, ReadonlyNode|array $value, string $path, array &$links, bool &$hasHeading): void
     {
-        $type = $nodeRead->kind($value);
-        if ($type === NodeType::Heading) {
-            $hasHeading = true;
-        } elseif ($type === NodeType::Link && $nodeRead->string($value, 'key') !== null && $nodeRead->string($value, 'href') !== null) {
-            [$start, $end] = $nodeRead->offsets($value) ?? [-1, -1];
-            $links[] = [
-                $path, $nodeRead->string($value, 'key'), $nodeRead->string($value, 'href'), $nodeRead->string($value, 'refForm'),
-                $start, $end,
-            ];
+        if ($value instanceof ReadonlyNode) {
+            $type = $nodeRead->kind($value);
+            $key = $nodeRead->string($value, 'key');
+            $href = $nodeRead->string($value, 'href');
+            if ($type === NodeType::Heading) {
+                $hasHeading = true;
+            } elseif ($type === NodeType::Link && $key !== null && $href !== null) {
+                [$start, $end] = $nodeRead->offsets($value) ?? [-1, -1];
+                $links[] = [$path, $key, $href, $nodeRead->string($value, 'refForm'), $start, $end];
+            }
         }
         foreach ($value instanceof ReadonlyNode ? $nodeRead->walkedFields($value) : $value as $field => $child) {
             if (
@@ -198,10 +199,10 @@ final class ReferenceHrefLosses
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      */
-    private static function definitionLoss(NodeRead $nodeRead, ReadonlyNode|array $tree, array $diagnostics): bool
+    private static function definitionLoss(NodeRead $nodeRead, ReadonlyNode $tree, array $diagnostics): bool
     {
         $children = $nodeRead->children($tree);
         if (!is_array($children)) {
@@ -224,11 +225,11 @@ final class ReferenceHrefLosses
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      *
      * @return array<string, string>
      */
-    private static function treeDefinitions(NodeRead $nodeRead, ReadonlyNode|array $tree): array
+    private static function treeDefinitions(NodeRead $nodeRead, ReadonlyNode $tree): array
     {
         $first = [];
         $children = $nodeRead->children($tree);
@@ -302,12 +303,12 @@ final class ReferenceHrefLosses
      * A plain heading with its current generated ID resolves without another parse of the written document.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      *
      * @return array<string, string>|null
      */
-    private static function simpleHeadings(NodeRead $nodeRead, ReadonlyNode|array $tree, WriteResult $written): ?array
+    private static function simpleHeadings(NodeRead $nodeRead, ReadonlyNode $tree, WriteResult $written): ?array
     {
         if (str_contains($written->source, '{') || $written->diagnostics !== []) {
             return null;
@@ -355,7 +356,7 @@ final class ReferenceHrefLosses
         $plain = '';
         foreach ($children as $child) {
             if (
-                (!$child instanceof ReadonlyNode && !is_array($child)) || !$nodeRead->is($child, NodeType::Text)
+                !$child instanceof ReadonlyNode || !$nodeRead->is($child, NodeType::Text)
                 || $nodeRead->string($child, 'value') === null
             ) {
                 return null;

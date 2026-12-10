@@ -22,14 +22,14 @@ trait TableWriterRules2
      * C2-W-002, C2-W-117: a group the written rows read back as another group, or not at all, is reported, so no
      * group is lost without a report (carve-js `reportUnread`).
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $attributeLine
      * @param array<string> $written
      *
      * @return void
      */
-    private function loseUnreadGroup(AstNode|array $node, string $path, string $attributeLine, array $written): void
+    private function loseUnreadGroup(AstNode $node, string $path, string $attributeLine, array $written): void
     {
         $groups = $this->writtenGroups($node, $path);
         if ($groups === null || $groups === [] || $this->shape->plainGroups($groups)) {
@@ -81,19 +81,19 @@ trait TableWriterRules2
      * The groups of the table with their rows, or null where a row with no cell (C2-W-057) is reported already: the
      * row it is written as moves the groups.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return array<array{
      *     0: \MarkupCarve\Carve\Ast\NodeType,
      *     1: int,
      *     2: int,
-     *     3: array<\MarkupCarve\Carve\Ast\Node|array<mixed>>,
+     *     3: array<\MarkupCarve\Carve\Ast\Node>,
      *     4: string,
      *     5: int|null
      * }>|null
      */
-    private function writtenGroups(AstNode|array $node, string $path): ?array
+    private function writtenGroups(AstNode $node, string $path): ?array
     {
         $groups = [];
         foreach ($this->w->read->childList($node) as $at => $group) {
@@ -115,10 +115,10 @@ trait TableWriterRules2
     /**
      * The rows of a group, its rows and comments in order (`r`, `c`), and the index of a comment before its first row.
      *
-     * @param array<int, array<mixed>|\MarkupCarve\Carve\Ast\Node> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $path
      *
-     * @return array{0: array<\MarkupCarve\Carve\Ast\Node|array<mixed>>, 1: string, 2: int|null}|null
+     * @return array{0: array<\MarkupCarve\Carve\Ast\Node>, 1: string, 2: int|null}|null
      */
     private function groupChildren(array $children, string $path): ?array
     {
@@ -176,12 +176,12 @@ trait TableWriterRules2
      * C2-A-093, C2-M-074: the span marks are the only spelling of a count, so a count they do not derive, as an
      * imported span has, is lost.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return void
      */
-    private function spanCounts(AstNode|array $node, string $path): void
+    private function spanCounts(AstNode $node, string $path): void
     {
         if ($this->spans !== null) {
             // C2-W-117: every written cell, mark or not, is one column, so a row span with no marks shortens the rows.
@@ -198,10 +198,8 @@ trait TableWriterRules2
             return;
         }
         $fields = [];
-        foreach ($node instanceof AstNode ? (new ReadonlyInput())->subtree($node) : $node as $key => $value) {
-            if (is_string($key)) {
-                $fields[$key] = $value;
-            }
+        foreach ((new ReadonlyInput())->subtree($node) as $key => $value) {
+            $fields[$key] = $value;
         }
         $table = TreeDecoder::fromArray(['type' => NodeType::Table] + $fields);
         if ($table === null) {
@@ -245,12 +243,12 @@ trait TableWriterRules2
     /**
      * The rows and comments of a pipe table, one entry per line.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return array<\MarkupCarve\Carve\Writer\TableLine|string>
      */
-    private function lines(AstNode|array $node, string $path): array
+    private function lines(AstNode $node, string $path): array
     {
         $lines = [];
         $children = $this->w->read->childList($node);
@@ -273,14 +271,14 @@ trait TableWriterRules2
     }
 
     /**
-     * @param array<mixed> $group
+     * @param \MarkupCarve\Carve\Ast\Node $group
      * @param string $path
      * @param bool $last
      * @param array<\MarkupCarve\Carve\Writer\TableLine|string> $lines
      *
      * @return void
      */
-    private function group(AstNode|array $group, string $path, bool $last, array &$lines): void
+    private function group(AstNode $group, string $path, bool $last, array &$lines): void
     {
         $items = $this->w->read->childList($group);
         // C2-W-117: a pipe table has no spelling of the attributes of a head, a body or a foot.
@@ -316,10 +314,10 @@ trait TableWriterRules2
     /**
      * A table group has no source spelling for its authored attributes, language or direction.
      *
-     * @param array<mixed> $group
+     * @param \MarkupCarve\Carve\Ast\Node $group
      * @param string $path
      */
-    private function loseGroupFields(AstNode|array $group, string $path): void
+    private function loseGroupFields(AstNode $group, string $path): void
     {
         foreach (['attrs', 'lang', 'dir'] as $field) {
             if ($this->w->read->has($group, $field)) {
@@ -350,12 +348,12 @@ trait TableWriterRules2
     /**
      * C2-W-135: a comment among the rows is a comment-only line, which reads back as a line comment (C2-W-117).
      *
-     * @param array<mixed> $comment
+     * @param \MarkupCarve\Carve\Ast\Node $comment
      * @param string $path
      *
      * @return string
      */
-    private function commentLine(AstNode|array $comment, string $path): string
+    private function commentLine(AstNode $comment, string $path): string
     {
         if (($this->w->read->form($comment) ?? 'line') !== 'line') {
             $this->w->lose($path, 'comment', 'form');
@@ -368,14 +366,14 @@ trait TableWriterRules2
     /**
      * The lines of one row: the row and its continuation rows (C2-W-067).
      *
-     * @param array<mixed> $row
+     * @param \MarkupCarve\Carve\Ast\Node $row
      * @param string $path
      * @param bool $head
      * @param bool $bodyHeader
      *
      * @return array<\MarkupCarve\Carve\Writer\TableLine>
      */
-    private function row(AstNode|array $row, string $path, bool $head, bool $bodyHeader): array
+    private function row(AstNode $row, string $path, bool $head, bool $bodyHeader): array
     {
         // C2-L-019: the recorded continuation rows include those with only empty fragments.
         $below = $this->w->entry($path)?->continuationLines;
@@ -426,7 +424,7 @@ trait TableWriterRules2
     /**
      * The first-line segment of each cell of a row, the fragments of the cells that continue, and the row's height.
      *
-     * @param array<mixed> $row
+     * @param \MarkupCarve\Carve\Ast\Node $row
      * @param string $path
      * @param bool $head
      * @param bool $bodyHeader
@@ -438,7 +436,7 @@ trait TableWriterRules2
      * @return array{array<string>, array<int, array<int, array<int, string>>>, int}
      */
     private function cellLines(
-        AstNode|array $row,
+        AstNode $row,
         string $path,
         bool $head,
         bool $bodyHeader,

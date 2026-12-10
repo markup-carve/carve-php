@@ -74,7 +74,7 @@ trait InlineRules4
      * and every other node of the run is lost. Only a table cell, whose pipes keep it from being read back on its own,
      * predicts the run here; other content is read back by `readBack`.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
      * @param string $path
      * @param \MarkupCarve\Carve\Ast\NodeType|null $type
@@ -86,7 +86,7 @@ trait InlineRules4
         $node = $nodes[$at] ?? null;
         if (
             ($type !== NodeType::Code && $type !== NodeType::Math)
-            || (!$node instanceof Node && !is_array($node)) || BraceBlock::of($node) !== ''
+            || (!$node instanceof Node) || BraceBlock::of($node) !== ''
         ) {
             return;
         }
@@ -124,7 +124,7 @@ trait InlineRules4
      * spans make one span, as `codeRun` writes them. Each has its fence width, its nodes and whether an attribute block
      * or a raw format ends it.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
      *
      * @return list<array{width: int, nodes: array<int, string>, closed: bool}>
@@ -133,7 +133,7 @@ trait InlineRules4
     {
         $spans = [];
         $end = $at;
-        while (($nodes[$end] ?? null) instanceof Node || is_array($nodes[$end] ?? null)) {
+        while (($nodes[$end] ?? null) instanceof Node) {
             $type = $this->read->kind($nodes[$end]);
             $allowed = $end === $at ? self::KINDS_CODE_MATH : self::KINDS_CODE_RAW_INLINE;
             if (!in_array($type, $allowed, true)) {
@@ -148,7 +148,7 @@ trait InlineRules4
                 $end++;
             } while (
                 $type === NodeType::Code && !$closed
-                && (($nodes[$end] ?? null) instanceof Node || is_array($nodes[$end] ?? null))
+                && ($nodes[$end] ?? null) instanceof Node
                 && $this->read->is($nodes[$end], NodeType::Code)
             );
             $spans[] = ['width' => $this->fenceWidth($value), 'nodes' => $members, 'closed' => $closed];
@@ -175,12 +175,12 @@ trait InlineRules4
     /**
      * The nominal first character of the written form of `$node`, for the tests of the text before it.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Writer\Context $c
      *
      * @return int
      */
-    public function first(Node|array $node, Context $c): int
+    public function first(Node $node, Context $c): int
     {
         $type = Kinds::of($node);
         if ($type === NodeType::Ruby) {
@@ -204,10 +204,10 @@ trait InlineRules4
      * A ruby has no opener in Carve. The text of its first base, or the first annotation parenthesis when that base
      * is empty, is the right neighbor of the node before it.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Writer\Context $c
      */
-    private function firstRuby(Node|array $node, Context $c): int
+    private function firstRuby(Node $node, Context $c): int
     {
         foreach ($this->read->nodes($node, 'pairs') ?? [] as $pair) {
             foreach ($this->read->nodes($pair, 'base') ?? [] as $child) {
@@ -246,13 +246,13 @@ trait InlineRules4
     /**
      * The whole spelling of an inline node that is one fixed token, or null.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return string|null
      */
-    private function atom(Node|array $node): ?string
+    private function atom(Node $node): ?string
     {
-        if ($node instanceof Node && !isset(self::ATOM_CLASSES[$node::class])) {
+        if (!isset(self::ATOM_CLASSES[$node::class])) {
             return null;
         }
         $type = $this->read->kind($node);
@@ -294,7 +294,7 @@ trait InlineRules4
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
@@ -302,7 +302,7 @@ trait InlineRules4
      *
      * @return string
      */
-    private function node(Node|array $node, string $path, Context $c, int $next, mixed $before): string
+    private function node(Node $node, string $path, Context $c, int $next, mixed $before): string
     {
         $type = $this->read->kind($node);
         if ($type === NodeType::Text) {
@@ -347,12 +347,12 @@ trait InlineRules4
      * C2-W-076: the attribute block glued to a host. C2-I-040: a span takes the block with no part. C2-I-036, C2-W-117:
      * an atom that hosts no attribute block leaves its attributes out.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      */
-    private function attributeBlock(Node|array $node, ?NodeType $type, string $path, Context $c): string
+    private function attributeBlock(Node $node, ?NodeType $type, string $path, Context $c): string
     {
         if (isset(self::NO_HOSTS[$type->value ?? ''])) {
             $this->loseAtomAttributes($this->w, $node, $path);
@@ -371,10 +371,10 @@ trait InlineRules4
      * C2-W-117: reports the attributes of an atom in NO_HOSTS, which every path that writes the atom leaves out.
      *
      * @param \MarkupCarve\Carve\Writer\State $w
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      */
-    public function loseAtomAttributes(State $w, Node|array $node, string $path): void
+    public function loseAtomAttributes(State $w, Node $node, string $path): void
     {
         $field = null;
         foreach (['attrs', 'lang', 'dir'] as $name) {
@@ -400,13 +400,13 @@ trait InlineRules4
     /**
      * C2-W-117: no parse gives an empty text, so content of only empty texts, or ending in a lone one, loses it.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $type
      *
      * @return void
      */
-    private function loseEmptyContent(Node|array $node, string $path, string $type): void
+    private function loseEmptyContent(Node $node, string $path, string $type): void
     {
         $children = array_values($this->read->childList($node));
         if ($children === []) {
@@ -435,7 +435,7 @@ trait InlineRules4
      * reads the answer of the level below instead of walking the nest again. A node is keyed by the length of its
      * path and its index, not by the path, which grows with the depth.
      *
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param int $length The length of the node's path.
      * @param string $key
      *
@@ -454,7 +454,7 @@ trait InlineRules4
             foreach ($nested as $k => $inner) {
                 // The path of a child is the node's path, `/children/` and its index.
                 $childLength = $length + 10 + strlen((string)$k);
-                if (!is_array($inner) || !$this->onlyEmptyAt($inner, $childLength, $childLength . '/' . $k)) {
+                if ($inner === null || !$this->onlyEmptyAt($inner, $childLength, $childLength . '/' . $k)) {
                     $only = false;
 
                     break;
@@ -470,7 +470,7 @@ trait InlineRules4
     /**
      * Each answer of `onlyEmptyAt()` is read once, by the level above; a kept one would hold its replaced content alive.
      *
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param int $length The length of the node's path.
      */
     private function forgetEmptyAt(array $children, int $length): void
@@ -488,9 +488,9 @@ trait InlineRules4
      * The flat test of `onlyEmptyText()`: null where a child writes something of its own, else the content of each
      * child that holds some, by key.
      *
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      *
-     * @return array<mixed>|null
+     * @return array<array-key, array<int, \MarkupCarve\Carve\Ast\Node>|null>|null A child without children holds null.
      */
     private function emptyNested(array $children): ?array
     {
@@ -499,9 +499,6 @@ trait InlineRules4
         }
         $nested = [];
         foreach ($children as $k => $child) {
-            if (!$child instanceof Node && !is_array($child)) {
-                return null;
-            }
             $type = $this->read->kind($child);
             if (
                 $type === NodeType::Text ? $this->read->value($child) !== '' : !isset(self::PAIRED[$type->value ?? ''])
@@ -535,7 +532,7 @@ trait InlineRules4
         // The flat test first, so a deep nest is not walked again at every level.
         $nested = [];
         foreach ($children as $k => $child) {
-            if (!$child instanceof Node && !is_array($child)) {
+            if (!$child instanceof Node) {
                 return false;
             }
             $type = $read->kind($child);
@@ -585,14 +582,14 @@ trait InlineRules4
     /**
      * C2-L-020: a cell text broken by continuation rows; the joining space before each fragment is the line break.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param array<int> $points
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
      *
      * @return string
      */
-    private function wrapped(Node|array $node, array $points, Context $c, int $next): string
+    private function wrapped(Node $node, array $points, Context $c, int $next): string
     {
         $value = $this->read->value($node);
         $out = '';
@@ -622,10 +619,10 @@ trait InlineRules4
     /**
      * A text node has no carrier for these fields. Check every node, even behind another loss.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      */
-    private function loseTextFields(Node|array $node, string $path): void
+    private function loseTextFields(Node $node, string $path): void
     {
         foreach (['dir', 'metadata'] as $field) {
             if ($this->read->has($node, $field)) {
@@ -663,7 +660,7 @@ trait InlineRules4
     {
         $read = new NodeRead();
 
-        return ($value[0] ?? '') === '`' && ($before instanceof Node || is_array($before)) && !$read->has($before, 'attrs')
+        return ($value[0] ?? '') === '`' && $before instanceof Node && !$read->has($before, 'attrs')
             && $read->isAny($before, self::KINDS_CODE_LITERAL_INLINE_MATH);
     }
 }

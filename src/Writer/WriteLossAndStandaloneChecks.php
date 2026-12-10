@@ -21,11 +21,11 @@ trait WriteLossAndStandaloneChecks
      * checks again against what the escaped local write reads back as: a loss leaves no read-back equal to the tree, so
      * without a target the undecided escapes would all stay bare (C2-W-088, C2-W-090).
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      */
-    private function writeLossChecked(Node|array $tree, ?Layout $layout, array $options): WriteResult
+    private function writeLossChecked(Node $tree, ?Layout $layout, array $options): WriteResult
     {
         $parsed = $this->parsedSource;
         $outer = $this->firstUndecided;
@@ -53,13 +53,13 @@ trait WriteLossAndStandaloneChecks
     }
 
     /**
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $lossy
      * @param string|null $parsed
      */
-    private function withLossTarget(Node|array $tree, ?Layout $layout, array $options, ?string $parsed, WriteResult $lossy): ?WriteResult
+    private function withLossTarget(Node $tree, ?Layout $layout, array $options, ?string $parsed, WriteResult $lossy): ?WriteResult
     {
         $escaped = $this->localWrite($tree, $layout, $options, true)[0]->source;
         $target = $this->compare->print($this->compare->unpositioned($escaped, $options));
@@ -82,7 +82,7 @@ trait WriteLossAndStandaloneChecks
     /**
      * The local write, and its group ranges where the check is the outer one and a group carries risk.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param bool $risk
@@ -97,7 +97,7 @@ trait WriteLossAndStandaloneChecks
      *     array<int, array{int, int, int, int, bool}>|null
      * }
      */
-    private function firstWrite(Node|array $tree, ?Layout $layout, array $options, bool $risk, bool $supplied = false): array
+    private function firstWrite(Node $tree, ?Layout $layout, array $options, bool $risk, bool $supplied = false): array
     {
         // A nested write (an extension's read-back) must not reset the flag of the outer write.
         $outer = $this->text->suppliedTree;
@@ -126,7 +126,7 @@ trait WriteLossAndStandaloneChecks
     /**
      * The local write where it reports a loss, else the result of the group check.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
@@ -137,7 +137,7 @@ trait WriteLossAndStandaloneChecks
      * @return \MarkupCarve\Carve\Writer\WriteResult|null
      */
     private function settled(
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         WriteResult $result,
@@ -160,7 +160,7 @@ trait WriteLossAndStandaloneChecks
      * C2-W-133 where the kinds of the bare form do not settle and every block is plain: each group is written as a
      * document of its own, as carve-js repairs group by group, and the join is read back once.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
@@ -170,7 +170,7 @@ trait WriteLossAndStandaloneChecks
      * @return \MarkupCarve\Carve\Writer\WriteResult|null
      */
     private function settledAlone(
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         WriteResult $result,
@@ -199,10 +199,10 @@ trait WriteLossAndStandaloneChecks
      * Whether the document has two or more top-level blocks and each is plain, so no block feeds the parse or resolve
      * stage of another.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param array<string, mixed> $options
      */
-    private function plainGroups(Node|array $tree, array $options): bool
+    private function plainGroups(Node $tree, array $options): bool
     {
         $children = $this->nodeRead->childList($tree);
         if (count($children) < 2 || isset($options['extensions'])) {
@@ -221,13 +221,13 @@ trait WriteLossAndStandaloneChecks
      * A parsed document of independent groups can keep their canonical forms without first writing the whole tree.
      * Each distinct group is checked by the same alone writer used after the local write, and the join reads back.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
      */
     private function canonicalRepeatedGroups(
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         ?string $parsed,
@@ -278,18 +278,17 @@ trait WriteLossAndStandaloneChecks
     /**
      * Groups that the parsed source separates and repeats often enough to profit from an alone write.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string|null $parsed
      *
-     * @return array{array<int, mixed>, array<int, string>, array<int, string>}|null
+     * @return array{array<int, \MarkupCarve\Carve\Ast\Node>, array<int, string>, array<int, string>}|null
      */
-    private function canonicalGroupInputs(Node|array $tree, ?Layout $layout, array $options, ?string $parsed): ?array
+    private function canonicalGroupInputs(Node $tree, ?Layout $layout, array $options, ?string $parsed): ?array
     {
         $children = array_values($this->nodeRead->childList($tree));
-        $fields = $tree instanceof Node
-            ? array_filter($this->nodeRead->fields($tree), static fn ($value): bool => $value !== null) : $tree;
+        $fields = array_filter($this->nodeRead->fields($tree), static fn ($value): bool => $value !== null);
         if (
             $parsed === null || $layout === null || $this->inGroups || $this->lossTarget !== null
             || array_diff(array_keys($fields), ['type', 'astVersion', 'children', 'srcByteLength', 'stages']) !== []
@@ -382,7 +381,7 @@ trait WriteLossAndStandaloneChecks
      * and resolve stage read beside them. The other groups keep their local write, and the joined form is read back
      * once; null where a risky group writes otherwise alone or the join does not read back.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string $source The local write.
@@ -393,7 +392,7 @@ trait WriteLossAndStandaloneChecks
      * @return \MarkupCarve\Carve\Writer\WriteResult|null
      */
     private function checkedGroups(
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         string $source,
@@ -457,7 +456,7 @@ trait WriteLossAndStandaloneChecks
      * with the same blocks, sidecar facts and local write take the same form, which is written once. Returns the
      * joined source, unread, or null where a block may feed another group or a group writes otherwise alone.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string $source The local write.
@@ -467,7 +466,7 @@ trait WriteLossAndStandaloneChecks
      * @param bool $parsed Whether the tree is the parse of its sidecar source, so each group is the parse of its slice.
      */
     private function checkedAlone(
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         string $source,
@@ -545,7 +544,7 @@ trait WriteLossAndStandaloneChecks
     /**
      * The risky groups where there are at least two and every other block is plain, else null.
      *
-     * @param array<int, mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param array<int, array{int, int, int, int, bool}> $groups
      *
      * @return array<int, true>|null
@@ -560,9 +559,9 @@ trait WriteLossAndStandaloneChecks
             for ($i = $first; $i <= $last; $i++) {
                 $grouped[$i] = true;
                 $child = $children[$i] ?? null;
-                $risk = $risk || (($child instanceof Node || is_array($child))
+                $risk = $risk || (($child instanceof Node)
                     && $this->nodeHasRoundRisk($child, false, false));
-                $plain = $plain && ($child instanceof Node || is_array($child)) && $this->plain($child);
+                $plain = $plain && ($child instanceof Node) && $this->plain($child);
             }
             if (!$risk && !$plain) {
                 return null;
@@ -572,7 +571,7 @@ trait WriteLossAndStandaloneChecks
         foreach ($children as $i => $child) {
             if (
                 !isset($grouped[$i])
-                && (!($child instanceof Node || is_array($child)) || !$this->plain($child))
+                && (!$this->plain($child))
             ) {
                 return null;
             }
@@ -585,7 +584,7 @@ trait WriteLossAndStandaloneChecks
      * The checked form of one risky group written as its own document, null where it reports a loss or writes the
      * group otherwise than the local write of the whole document did.
      *
-     * @param array<string, mixed> $sub
+     * @param \MarkupCarve\Carve\Ast\Node $sub
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param string $text The group in the local write of the whole document.
@@ -596,7 +595,7 @@ trait WriteLossAndStandaloneChecks
      *   `formatWithDiagnostics()` gives it, and the group's part of the layout with the verbatim reference texts.
      */
     private function aloneForm(
-        Node|array $sub,
+        Node $sub,
         ?Layout $layout,
         array $options,
         string $text,

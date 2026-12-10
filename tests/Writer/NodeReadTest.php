@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\NodeReads;
 use MarkupCarve\Carve\Writer\NodeRead;
-use MarkupCarve\Carve\Writer\ReadonlyInput;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The read layer gives the same value for the writer's decoded array and for the readonly node it was read from.
+ * The read layer gives for a readonly node what it gave for the writer's former decoded array (#6658).
  */
 final class NodeReadTest extends TestCase
 {
@@ -56,26 +55,21 @@ final class NodeReadTest extends TestCase
         CRV;
 
     /**
-     * C2-A-228: the writer ignores node ids, so a typed node equals a read-back that has none.
+     * C2-A-228: the writer ignores node ids, so a typed node equals one that has none.
      */
     public function testEqualIgnoresNodeIds(): void
     {
-        $json = '{"type":"document","astVersion":"3.0","children":[{"type":"paragraph","id":"p",'
+        $withIds = '{"type":"document","astVersion":"3.0","children":[{"type":"paragraph","id":"p",'
             . '"children":[{"type":"text","id":"t","value":"a"}]}]}';
-        $paragraph = Carve::decodeTree($json)->children[0];
-        $read = (new ReadonlyInput(kinds: true, nodeIds: false))->subtree($paragraph);
+        $withoutIds = '{"type":"document","astVersion":"3.0","children":[{"type":"paragraph",'
+            . '"children":[{"type":"text","value":"a"}]}]}';
 
-        self::assertTrue((new NodeRead())->equal($paragraph, $read));
+        self::assertTrue((new NodeRead())->equal(Carve::decodeTree($withIds)->children[0], Carve::decodeTree($withoutIds)->children[0]));
     }
 
-    public function testArrayAndReadonlyFormsAgree(): void
+    public function testReadsAsTheFormerArrayForm(): void
     {
-        $document = Carve::parse(self::SOURCE);
-        $input = new ReadonlyInput(kinds: true);
-        $array = $input->tree($document);
-        $checked = $this->compare($array, $document);
-
-        $this->assertGreaterThan(30, $checked);
+        $this->assertSame(NodeReads::recorded('blocks'), NodeReads::blocks(new NodeRead(), Carve::parse(self::SOURCE)));
     }
 
     public function testAbsentNodeReadsAsNothing(): void
@@ -86,42 +80,5 @@ final class NodeReadTest extends TestCase
         $this->assertSame([], $read->childList(null));
         $this->assertSame('', $read->value(null));
         $this->assertFalse($read->has(null, 'marker'));
-    }
-
-    /**
-     * @param array<string, mixed> $array
-     * @param \MarkupCarve\Carve\Ast\Node $node
-     */
-    private function compare(array $array, Node $node): int
-    {
-        $read = new NodeRead();
-        $this->assertSame($read->kind($node), $read->kind($array));
-        foreach (['value', 'spacing', 'dir', 'lang', 'level', 'tight', 'marker', 'caption', 'title'] as $field) {
-            $this->assertSame($read->string($node, $field), $read->string($array, $field), $field);
-            $this->assertSame($read->int($node, $field), $read->int($array, $field), $field);
-            $this->assertSame($read->bool($node, $field), $read->bool($array, $field), $field);
-            $this->assertSame($read->has($node, $field), $read->has($array, $field), $field);
-        }
-        $methods = [
-            'markerKind', 'markerDelimiter', 'markerChar', 'markerStart', 'markerStyle', 'taskMark', 'isTask', 'classes',
-            'hasId', 'sourceForm', 'sourceName', 'sourceBody', 'sourceTitle', 'sourceGroupLabel', 'endLine',
-        ];
-        foreach ($methods as $method) {
-            $this->assertSame($read->{$method}($node), $read->{$method}($array), $method);
-        }
-        $this->assertSame($read->node($node, 'caption') === null, $read->node($array, 'caption') === null);
-        $this->assertSame($read->nodes($node, 'title') === null, $read->nodes($array, 'title') === null);
-        $children = $read->children($node);
-        $arrayChildren = $read->children($array);
-        $this->assertSame($children === null, $arrayChildren === null);
-        $count = 1;
-        foreach ($children ?? [] as $at => $child) {
-            $arrayChild = $arrayChildren[$at] ?? null;
-            $this->assertIsArray($arrayChild);
-            $this->assertInstanceOf(Node::class, $child);
-            $count += $this->compare($arrayChild, $child);
-        }
-
-        return $count;
     }
 }

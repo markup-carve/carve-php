@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -80,7 +81,7 @@ trait RepairPlannerRules6
         $kept = [];
         foreach ($trials as $k => $trial) {
             $leaf = $this->leafOf($trial[0][0]);
-            if (!isset($small[$k]) || $prints[$leaf] !== TreeEquality::fingerprint(self::nodeAt($read, $leaf))) {
+            if (!isset($small[$k]) || $prints[$leaf] !== $this->readPrint(self::nodeAt($read, $leaf))) {
                 $kept[] = $trial;
             }
         }
@@ -98,13 +99,7 @@ trait RepairPlannerRules6
         }
     }
 
-    /**
-     * @param array<mixed>|null $read
-     * @param int $count
-     *
-     * @return array<mixed>|null
-     */
-    private function matchingRootBlockRead(?array $read, int $count): ?array
+    private function matchingRootBlockRead(?Document $read, int $count): ?Document
     {
         return $read !== null && $count === count(self::childrenOf($this->nodeRead, $read)) ? $read : null;
     }
@@ -119,7 +114,7 @@ trait RepairPlannerRules6
             return false;
         }
 
-        return !$this->readsNoOtherNode($this->tree, $this->writer->compare->tree($this->roundRead[2]));
+        return !$this->readsNoOtherNode($this->tree, $this->writer->compare->withForms($this->roundRead[2]));
     }
 
     /**
@@ -127,10 +122,10 @@ trait RepairPlannerRules6
      * the same order as a construct of the tree. A different construct gives its kind before the trials of that round
      * are tested.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $expected
-     * @param array<mixed> $actual
+     * @param \MarkupCarve\Carve\Ast\Node $expected
+     * @param \MarkupCarve\Carve\Ast\Node $actual A node of a read-back `CompareSession::withForms()` gave.
      */
-    private function readsNoOtherNode(Node|array $expected, array $actual): bool
+    private function readsNoOtherNode(Node $expected, Node $actual): bool
     {
         $wanted = $this->inlineLeaves($expected);
         $read = $this->inlineLeaves($actual);
@@ -144,7 +139,7 @@ trait RepairPlannerRules6
                 if (in_array($this->nodeRead->kind($node), self::KINDS_TEXT_SOFT_BREAK_HARD_BREAK, true)) {
                     continue;
                 }
-                while (isset($held[$index]) && !$this->nodeRead->equal($held[$index], $node)) {
+                while (isset($held[$index]) && !$this->writer->compare->readEquals($node, $held[$index])) {
                     $index++;
                 }
                 if (!isset($held[$index])) {
@@ -158,11 +153,11 @@ trait RepairPlannerRules6
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $root
+     * @param \MarkupCarve\Carve\Ast\Node $root
      *
-     * @return array<\MarkupCarve\Carve\Ast\Node|array<mixed>>
+     * @return array<\MarkupCarve\Carve\Ast\Node>
      */
-    private function inlineLeaves(Node|array $root): array
+    private function inlineLeaves(Node $root): array
     {
         $leaves = [];
         $pending = array_reverse(self::childrenOf($this->nodeRead, $root));
@@ -203,7 +198,7 @@ trait RepairPlannerRules6
         $prints = [];
         foreach ($trials as $trial) {
             $leaf = $this->leafOf($trial[0][0]);
-            $prints[$leaf] = ($leaf !== '' ? $parts[$leaf] ?? null : null) ?? TreeEquality::fingerprint(self::nodeAt($read, $leaf));
+            $prints[$leaf] = ($leaf !== '' ? $parts[$leaf] ?? null : null) ?? $this->readPrint(self::nodeAt($read, $leaf));
         }
 
         return [count(self::childrenOf($this->nodeRead, $read)), $prints];
@@ -231,17 +226,15 @@ trait RepairPlannerRules6
      *
      * @param array<string, array<int, true>> $escapes
      * @param bool $keep Keep the read for the next round, which takes it where it writes the same source.
-     *
-     * @return array<mixed>|null
      */
-    private function readTree(array $escapes, bool $keep = false): ?array
+    private function readTree(array $escapes, bool $keep = false): ?Document
     {
         // The source of the round's own escapes is the round's candidate, read already; it is charged all the same.
         if ($this->roundRead !== null && $this->roundRead[0] === $escapes) {
             [, $source, $read] = $this->roundRead;
             $this->roundRead = null;
 
-            return $this->charge($source) ? $this->writer->compare->tree($read) : null;
+            return $this->charge($source) ? $this->writer->compare->withForms($read) : null;
         }
         $source = $this->writer->bareSource($this->tree, $this->layout, $this->options, $escapes);
         if (!$this->charge($source)) {
@@ -252,7 +245,15 @@ trait RepairPlannerRules6
             $this->nextRead = [$source, $read];
         }
 
-        return $this->writer->compare->tree($read);
+        return $this->writer->compare->withForms($read);
+    }
+
+    /**
+     * `TreeEquality::fingerprint()` of the array form of a read-back node, as the read-back's `tree()` gave it.
+     */
+    private function readPrint(?Node $node): string
+    {
+        return TreeEquality::fingerprint($node === null ? null : $this->writer->compare->form($node));
     }
 
     /**
@@ -309,12 +310,12 @@ trait RepairPlannerRules6
      *     nodes: array<int, array{string, string, int, int}>,
      *     ranges?: array<string, array{int, int}>
      * } $candidate
-     * @param array<mixed> $actual
+     * @param \MarkupCarve\Carve\Ast\Node $actual
      * @param bool $sourceBacked
      *
      * @return array<array{string, string}>
      */
-    private function missingSiblings(array $candidate, array $actual, bool $sourceBacked): array
+    private function missingSiblings(array $candidate, Node $actual, bool $sourceBacked): array
     {
         // Two flat maps, not an array per node: these are held beside the candidate and the read-back.
         $ends = [];
@@ -411,12 +412,12 @@ trait RepairPlannerRules6
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string|null $parent The `type:start` key of the nearest positioned ancestor.
      * @param array<string, int> $ends The end of each positioned node, by its `type:start` key.
      * @param array<string, string|null> $parents
      */
-    private function actualSpans(Node|array $node, ?string $parent, array &$ends, array &$parents): void
+    private function actualSpans(Node $node, ?string $parent, array &$ends, array &$parents): void
     {
         $pos = $this->nodeRead->offsets($node);
         $type = Kinds::name($node);
@@ -438,7 +439,7 @@ trait RepairPlannerRules6
      *     paths: array<int, string>,
      *     nodes: array<int, array{string, string, int, int}>
      * } $candidate
-     * @param array<mixed> $actual
+     * @param \MarkupCarve\Carve\Ast\Node $actual
      * @param string $prior
      * @param string $path
      * @param int $step
@@ -446,7 +447,7 @@ trait RepairPlannerRules6
      *
      * @return array<array{string, int}>|null
      */
-    private function trial(array $candidate, array $actual, string $path, string $prior, int &$step, ?array &$across = null): ?array
+    private function trial(array $candidate, Node $actual, string $path, string $prior, int &$step, ?array &$across = null): ?array
     {
         $node = self::nodeAt($this->tree, $path);
         if ($node === null) {
@@ -518,13 +519,13 @@ trait RepairPlannerRules6
      * Brackets left open by the text of a note need the case-five escape before a trial can show whether an earlier
      * text note opener was swallowing this note. Bracketed child nodes have their own independent pair stack.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param array<string, array<int, true>> $escapes
      *
      * @return array<array{string, int}>
      */
-    private function loneNoteBrackets(Node|array $node, string $path, array $escapes): array
+    private function loneNoteBrackets(Node $node, string $path, array $escapes): array
     {
         $open = [];
         $this->noteBracketWalk(self::childrenOf($this->nodeRead, $node), $path . '/children', $open);
@@ -533,16 +534,13 @@ trait RepairPlannerRules6
     }
 
     /**
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $path
      * @param array<array{string, int}> $open
      */
     private function noteBracketWalk(array $children, string $path, array &$open): void
     {
         foreach ($children as $index => $child) {
-            if (!$child instanceof Node && !is_array($child)) {
-                continue;
-            }
             $atPath = $path . '/' . $index;
             $value = $this->nodeRead->is($child, NodeType::Text) ? $this->nodeRead->string($child, 'value') : null;
             if ($value !== null) {

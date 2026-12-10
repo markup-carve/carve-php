@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\NodeReads;
 use MarkupCarve\Carve\Writer\NodeRead;
-use MarkupCarve\Carve\Writer\ReadonlyInput;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The table reads of the writer's read layer give the same value for the decoded array and for the readonly node.
+ * The table reads of readonly nodes give what the writer's former decoded array read (#6658).
  */
 final class NodeReadTablesTest extends TestCase
 {
@@ -32,55 +31,18 @@ final class NodeReadTablesTest extends TestCase
     }
 
     #[DataProvider('sources')]
-    public function testArrayAndReadonlyFormsAgree(string $source): void
+    public function testReadsAsTheFormerArrayForm(string $source): void
     {
-        $document = Carve::parse($source);
-        $array = (new ReadonlyInput(kinds: true))->tree($document);
+        $recorded = NodeReads::recorded('tables');
+        $reads = NodeReads::tables(new NodeRead(), Carve::parse($source));
 
-        $this->assertGreaterThan(3, $this->compare(new NodeRead(), $array, $document));
+        $this->assertSame(is_array($recorded) ? $recorded[$this->dataName()] ?? null : null, $reads);
     }
 
     public function testImportedSpanCounts(): void
     {
         $document = Carve::importDocument('<table><tr><td colspan="2" rowspan="2">a</td><td>b</td></tr></table>')->tree;
-        $array = (new ReadonlyInput(kinds: true))->tree($document);
 
-        $this->assertGreaterThan(3, $this->compare(new NodeRead(), $array, $document));
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Writer\NodeRead $read
-     * @param array<mixed> $array
-     * @param \MarkupCarve\Carve\Ast\Node $node
-     */
-    private function compare(NodeRead $read, array $array, Node $node): int
-    {
-        $this->assertSame($read->kind($node), $read->kind($array));
-        $this->assertSame($read->header($node), $read->header($array));
-        $this->assertSame($read->span($node), $read->span($array));
-        $this->assertSame($read->colspan($node), $read->colspan($array));
-        $this->assertSame($read->rowspan($node), $read->rowspan($array));
-        $this->assertSame($read->align($node), $read->align($array));
-        $this->assertSame($read->valign($node), $read->valign($array));
-        $this->assertSame($read->width($node), $read->width($array));
-        $this->assertSame($read->rowHeadColumns($node), $read->rowHeadColumns($array));
-        $this->assertSame($read->keyValues($node), $read->keyValues($array));
-        $this->assertSame($read->fieldNames($node), $read->fieldNames($array));
-        $count = 1;
-        $columns = $read->columns($array);
-        foreach ($read->columns($node) as $at => $column) {
-            $this->assertIsArray($columns[$at] ?? null);
-            $this->assertInstanceOf(Node::class, $column);
-            $count += $this->compare($read, $columns[$at], $column);
-        }
-        $children = $read->childList($array);
-        foreach ($read->childList($node) as $at => $child) {
-            $arrayChild = $children[$at] ?? null;
-            $this->assertIsArray($arrayChild);
-            $this->assertInstanceOf(Node::class, $child);
-            $count += $this->compare($read, $arrayChild, $child);
-        }
-
-        return $count;
+        $this->assertSame(NodeReads::recorded('importedTable'), NodeReads::tables(new NodeRead(), $document));
     }
 }

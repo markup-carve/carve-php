@@ -261,7 +261,7 @@ trait TextFormatRules4
             return true;
         }
 
-        $type = $this->read->kind($node);
+        $type = $node instanceof Node ? $this->read->kind($node) : null;
         if ($type instanceof NodeType && isset(self::SEALED[$type->value])) {
             return false;
         }

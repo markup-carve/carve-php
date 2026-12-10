@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Writer\NodeRead;
-use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\RepairPlanner;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
@@ -24,11 +23,10 @@ final class ReadonlyTextWalkTest extends TestCase
     public function testTextOrderAndLeavesMatchInBothForms(): void
     {
         $tree = Carve::parse(self::SOURCE);
-        $array = (new ReadonlyInput(kinds: true))->tree($tree);
 
-        $this->assertSame(self::order($array), self::order($tree));
+        $this->assertSame(self::arrayFormReads('order'), self::order($tree));
         $this->assertNotSame([], self::order($tree));
-        $this->assertSame(self::leaves($array), self::leaves($tree));
+        $this->assertSame(self::arrayFormReads('leaves'), self::leaves($tree));
     }
 
     /**
@@ -58,5 +56,15 @@ final class ReadonlyTextWalkTest extends TestCase
         (new ReflectionMethod(RepairPlanner::class, 'textLeaves'))->invokeArgs(null, $args);
 
         return [$order, $leaves];
+    }
+
+    /**
+     * What the deleted array form of the writer's input read here, from `tests/fixtures/writer/array-form-reads.json`.
+     */
+    private static function arrayFormReads(string $key): mixed
+    {
+        $reads = json_decode((string)file_get_contents(dirname(__DIR__) . '/fixtures/writer/array-form-reads.json'), true);
+
+        return is_array($reads) ? $reads[$key] ?? null : null;
     }
 }

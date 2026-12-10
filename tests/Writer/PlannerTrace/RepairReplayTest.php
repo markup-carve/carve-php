@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer\PlannerTrace;
 
-use MarkupCarve\Carve\Writer\Check\Node;
+use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Test\Support\ReadonlyTree;
 use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
 use MarkupCarve\Carve\Writer\Check\TreeSpell;
 use MarkupCarve\Carve\Writer\Check\WriterState;
@@ -49,6 +50,17 @@ final class RepairReplayTest extends TestCase
     #[DataProvider('records')]
     public function testRepairMatchesCarveJs(string $id, array $children, string $source, bool $lost): void
     {
+        // carve-js writes such a link with a loss; no readonly node holds it, so the writer refuses the tree (#6658).
+        if (self::holdsLinkWithoutHref($children)) {
+            try {
+                ReadonlyTree::document(['type' => 'document', 'children' => $children]);
+            } catch (CarveTreeError) {
+                $this->addToAssertionCount(1);
+
+                return;
+            }
+            self::fail("{$id}: a link without an href is no readonly node");
+        }
         $actual = self::repair($children);
         $expected = [$source, $lost];
         if (isset(self::held()[$id])) {
@@ -69,7 +81,7 @@ final class RepairReplayTest extends TestCase
      */
     private static function repair(array $children): array
     {
-        $document = Node::mirror(['type' => 'document', 'children' => array_map(self::trimmed(...), $children)]);
+        $document = ReadonlyTree::written(['type' => 'document', 'children' => array_map(self::trimmed(...), $children)]);
         $written = [];
         $lost = false;
         foreach ($document->children() as $at => $group) {
@@ -126,6 +138,26 @@ final class RepairReplayTest extends TestCase
         }
 
         return $fields;
+    }
+
+    /**
+     * Whether a node at any depth is a link without an `href`, which older carve-js traces spell `destination`.
+     */
+    private static function holdsLinkWithoutHref(mixed $value): bool
+    {
+        if (!is_array($value)) {
+            return false;
+        }
+        if (($value['type'] ?? null) === 'link' && !isset($value['href'])) {
+            return true;
+        }
+        foreach ($value as $item) {
+            if (self::holdsLinkWithoutHref($item)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

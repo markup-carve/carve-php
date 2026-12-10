@@ -91,7 +91,7 @@ trait TextFormatRules3
         foreach ($c->flatTypes as $at => $type) {
             $node = $c->flatNodes[$at] ?? null;
             if (
-                $type !== NodeType::Link || (!$node instanceof Node && !is_array($node))
+                $type !== NodeType::Link || (!$node instanceof Node)
                 || $this->read->has($node, 'key') || !$this->read->has($node, 'href')
             ) {
                 continue;
@@ -143,7 +143,7 @@ trait TextFormatRules3
         foreach ($c->flatTypes as $at => $type) {
             $node = $c->flatNodes[$at] ?? null;
             if (
-                isset($c->flatAtoms[$at]) || (($node instanceof Node || is_array($node)) && !$this->read->has($node, 'attrs')
+                isset($c->flatAtoms[$at]) || (($node instanceof Node) && !$this->read->has($node, 'attrs')
                 && (
                     ($type !== null && isset(self::SEALED[$type->value]) && !$this->openComment($node))
                     || !$this->read->textHolds($node, ']')
@@ -160,9 +160,9 @@ trait TextFormatRules3
      * C2-I-074: a line comment runs to the line end as the bare parse reads it, so a `]` in it can close a bracket
      * before it.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    protected function openComment(Node|array $node): bool
+    protected function openComment(Node $node): bool
     {
         return $this->read->is($node, NodeType::Comment) && $this->read->string($node, 'form') === 'line';
     }
@@ -229,7 +229,7 @@ trait TextFormatRules3
     protected function mayOpenBlock(string $next, mixed $node): bool
     {
         if ($next === '') {
-            return (!$node instanceof Node && !is_array($node))
+            return !$node instanceof Node
                 || !$this->read->isAny($node, self::KINDS_EMPHASIS_STRONG);
         }
 
@@ -258,7 +258,7 @@ trait TextFormatRules3
      *
      * @param string $value
      * @param int $i
-     * @param array{0: string, 1: bool, 2: bool, 3: bool, 4: int, 5: array<mixed>} $span
+     * @param array{0: string, 1: bool, 2: bool, 3: bool, 4: int, 5: array<int, \MarkupCarve\Carve\Ast\Node>} $span
      * @param string $later The texts behind the text, '' where no node stands behind it.
      */
     protected static function gluedBeforeOwnCloser(string $value, int $i, array $span, string $later): bool
@@ -296,7 +296,7 @@ trait TextFormatRules3
      * The texts of the siblings behind a span text, led by `\0`, where a brace before `/` or `*` reads its closer; ''
      * without siblings behind, and null where a sibling spells that mark bare or the brace opens another mark.
      *
-     * @param array{0: string, 1: bool, 2: bool, 3: bool, 4: int, 5: array<mixed>} $span
+     * @param array{0: string, 1: bool, 2: bool, 3: bool, 4: int, 5: array<int, \MarkupCarve\Carve\Ast\Node>} $span
      * @param string $next
      */
     protected static function laterSpanText(array $span, string $next): ?string
@@ -357,19 +357,19 @@ trait TextFormatRules3
             $written .= "\0";
             $type = $c->flatTypes[$node] ?? null;
             $typeName = $type->value ?? '';
-            $flatNode = $c->flatNodes[$node] ?? [];
-            $held = Inline::strings($flatNode);
+            $flatNode = $c->flatNodes[$node] ?? null;
+            $held = $flatNode === null ? '' : Inline::strings($flatNode);
             $bare = ($flat[$k] ?? '') === '}' ? Inline::bareMark($typeName) : null;
-            $opened[$this->openingCloser($flatNode)] = $node;
+            $opened[$flatNode === null ? '' : $this->openingCloser($flatNode)] = $node;
             foreach ($marks as $mark) {
                 $raw = $mark === '#' || $mark === '%';
                 $supplies = !Inline::known($typeName)
                     || ($mark === '%' && $type === NodeType::Comment)
                     || ($mark === '#' && $type === NodeType::CriticComment)
                     || ($raw && (str_contains($held, $mark . '}')
-                        || str_contains(BraceBlock::of($flatNode), $mark . '}')))
+                        || ($flatNode !== null && str_contains(BraceBlock::of($flatNode), $mark . '}'))))
                     || (!$raw && $type !== NodeType::CriticComment
-                        && self::lastCloser(Inline::openText($flatNode, $mark), $mark) >= 0);
+                        && $flatNode !== null && self::lastCloser(Inline::openText($flatNode, $mark), $mark) >= 0);
                 if ($supplies) {
                     $forced[$mark] = $node;
                 } elseif ($bare === $mark) {
@@ -406,11 +406,11 @@ trait TextFormatRules3
     /**
      * The bare opening mark of emphasis or strong whose text starts with `}`, which spells a closer of that mark, or ''.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return string
      */
-    protected function openingCloser(Node|array $node): string
+    protected function openingCloser(Node $node): string
     {
         $lead = $this->read->childList($node)[0] ?? null;
         $value = $this->read->is($lead, NodeType::Text) ? $this->read->string($lead, 'value') : null;

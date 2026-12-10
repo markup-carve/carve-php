@@ -26,11 +26,11 @@ final class LinkFallback
      * openers left open. A nested link bounds no pairs (carve#6544): its brackets stand only as counts in the link
      * around it, and it takes its own lone brackets. Second, the text paths that hold them, by link path.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return array{array<string, array<int, true>>, array<string, array<string, true>>}
      */
-    public function positions(Node|array $node): array
+    public function positions(Node $node): array
     {
         $out = [];
         $links = [];
@@ -40,12 +40,12 @@ final class LinkFallback
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param array<string, array<int, true>> $out
      * @param array<string, array<string, true>> $links
      */
-    private function walk(Node|array $node, string $path, array &$out, array &$links): void
+    private function walk(Node $node, string $path, array &$out, array &$links): void
     {
         if ($this->read->is($node, NodeType::Link)) {
             $scan = ['open' => [], 'size' => 0, 'lone' => [], 'loneCount' => 0];
@@ -63,7 +63,7 @@ final class LinkFallback
     }
 
     /**
-     * @param array<string, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $nodes The nodes by path.
+     * @param array<string, \MarkupCarve\Carve\Ast\Node> $nodes The nodes by path.
      * @param array{open: array<int, array{string, int}|int>, size: int, lone: array<int, array{string, int}>, loneCount: int} $scan
      */
     private function scan(array $nodes, array &$scan): void
@@ -139,12 +139,12 @@ final class LinkFallback
      * The inline content of `$node` at `$path` in written order, by path; a ruby gives each base, then its annotation
      * (C2-A-175, carve-js `writtenInlines`).
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
-     * @return array<string, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>>
+     * @return array<string, \MarkupCarve\Carve\Ast\Node>
      */
-    private function written(Node|array $node, string $path): array
+    private function written(Node $node, string $path): array
     {
         if (!$this->read->is($node, NodeType::Ruby)) {
             return self::listed($this->read->childList($node), $path . '/children/');
@@ -152,7 +152,7 @@ final class LinkFallback
         $nodes = [];
         $pairs = $this->read->step($node, 'pairs');
         foreach (is_array($pairs) ? $pairs : [] as $k => $pair) {
-            if ($pair instanceof Node || is_array($pair)) {
+            if ($pair instanceof Node) {
                 $nodes += self::listed($this->read->step($pair, 'base') ?? [], "{$path}/pairs/{$k}/base/");
                 $nodes += self::listed($this->read->step($pair, 'annotation') ?? [], "{$path}/pairs/{$k}/annotation/");
             }
@@ -162,16 +162,16 @@ final class LinkFallback
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $list
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $list A list of nodes; a single node gives none.
      * @param string $prefix
      *
-     * @return array<string, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>>
+     * @return array<string, \MarkupCarve\Carve\Ast\Node>
      */
     private static function listed(Node|array $list, string $prefix): array
     {
         $nodes = [];
         foreach (is_array($list) ? $list : [] as $index => $child) {
-            if ($child instanceof Node || is_array($child)) {
+            if ($child instanceof Node) {
                 $nodes[$prefix . $index] = $child;
             }
         }

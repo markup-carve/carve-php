@@ -400,9 +400,6 @@ final class PlusFree
             [$node, $inline] = array_pop($pending);
             $inline = $inline || $read->holdsInlines($node->type());
             foreach ($read->childList($node) as $child) {
-                if (!$child instanceof AstNode) {
-                    continue;
-                }
                 [$start, $end] = $this->span($read, $child);
                 if ($end <= $from || $start >= $to) {
                     continue;

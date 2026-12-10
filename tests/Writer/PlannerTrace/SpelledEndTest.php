@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer\PlannerTrace;
 
-use MarkupCarve\Carve\Writer\Check\Node;
+use MarkupCarve\Carve\Test\Support\ReadonlyTree;
 use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
 use MarkupCarve\Carve\Writer\Check\TreeSpell;
 use MarkupCarve\Carve\Writer\Check\WriterState;
@@ -29,7 +29,7 @@ final class SpelledEndTest extends TestCase
 
     private static function repaired(string $value): string
     {
-        $document = Node::mirror([
+        $document = ReadonlyTree::written([
             'type' => 'document',
             'children' => [
                 ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => $value]]],

@@ -53,7 +53,7 @@ final class SourcePatcher
         }
         try {
             $layout = $snapshot->layout->toArray();
-            $planner = new SourcePlanner($snapshot->source, $base, $targetTree, $layout, $options, $this->identity, $this->units);
+            $planner = new SourcePlanner($snapshot->source, $base, $targetTree, $target, $layout, $options, $this->identity, $this->units);
             $edits = $planner->edits();
         } catch (CarveWriteError $e) {
             return $this->unresolved($e->diagnostics);

@@ -19,11 +19,11 @@ use MarkupCarve\Carve\Layout\Layout;
 trait WriteWrappedLinkTicks
 {
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      *
      * @return array<string, string> The mark wrapping a link, by heading path.
      */
-    private function wrappedHeadingLinkTickPaths(Node|array $tree): array
+    private function wrappedHeadingLinkTickPaths(Node $tree): array
     {
         $paths = [];
         foreach ($this->leafPaths($tree, '') as $path => $leaf) {
@@ -48,14 +48,14 @@ trait WriteWrappedLinkTicks
     /**
      * @param array<DecodedValue> $inlines
      * @param int $at
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $link
+     * @param \MarkupCarve\Carve\Ast\Node $link
      */
-    private function wrappedLinkTickAt(array $inlines, int $at, Node|array $link): ?string
+    private function wrappedLinkTickAt(array $inlines, int $at, Node $link): ?string
     {
         $previous = $inlines[$at - 1] ?? null;
         $following = $inlines[$at + 1] ?? null;
-        $before = $previous instanceof Node || is_array($previous) ? $this->nodeRead->string($previous, 'value') : null;
-        $after = $following instanceof Node || is_array($following) ? $this->nodeRead->string($following, 'value') : null;
+        $before = $previous instanceof Node ? $this->nodeRead->string($previous, 'value') : null;
+        $after = $following instanceof Node ? $this->nodeRead->string($following, 'value') : null;
         if ($before === null || $after === null) {
             return null;
         }
@@ -71,9 +71,9 @@ trait WriteWrappedLinkTicks
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $link
+     * @param \MarkupCarve\Carve\Ast\Node $link
      */
-    private function linkHasLiteralTick(Node|array $link): bool
+    private function linkHasLiteralTick(Node $link): bool
     {
         foreach ($this->nodeRead->childList($link) as $child) {
             if (!$this->nodeRead->is($child, NodeType::Text)) {
@@ -93,7 +93,7 @@ trait WriteWrappedLinkTicks
      *
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      * @param string $source
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, DecodedValue> $options
      * @param array<string, string> $paths
@@ -101,7 +101,7 @@ trait WriteWrappedLinkTicks
     private function withWrappedLinkTicks(
         WriteResult $written,
         string $source,
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         array $paths,
@@ -124,11 +124,11 @@ trait WriteWrappedLinkTicks
      * literal tick changes no other inline or block; unusual spellings still use the kind rounds.
      *
      * @param \MarkupCarve\Carve\Writer\WriteResult $authored
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, string> $paths
      */
-    private function quickWrappedLinkTick(WriteResult $authored, Node|array $tree, ?Layout $layout, array $paths): ?WriteResult
+    private function quickWrappedLinkTick(WriteResult $authored, Node $tree, ?Layout $layout, array $paths): ?WriteResult
     {
         $spans = $this->blockSpans($layout);
         $taken = [];
@@ -161,7 +161,7 @@ trait WriteWrappedLinkTicks
      *
      * @param \MarkupCarve\Carve\Writer\WriteResult $authored
      * @param \MarkupCarve\Carve\Writer\WriteResult $candidate
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, DecodedValue> $options
      * @param array<string, string> $paths
@@ -169,7 +169,7 @@ trait WriteWrappedLinkTicks
     private function recoverWrappedLinkTick(
         WriteResult $authored,
         WriteResult $candidate,
-        Node|array $tree,
+        Node $tree,
         ?Layout $layout,
         array $options,
         array $paths,

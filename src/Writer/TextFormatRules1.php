@@ -28,53 +28,6 @@ trait TextFormatRules1
     }
 
     /**
-     * Expand a reported hash kind in a single text leaf from its first write. The existing spelling is checked
-     * against the escape map before reuse, so a text with another spelling still takes the ordinary round.
-     *
-     * @return array{string, array<int, true>}|null
-     */
-    // Both loops retain the ordered escape choices of the writer.
-
-    public static function expandedHashKind(string $value, string $written, Context $c): ?array
-    {
-        $expanded = '';
-        $added = [];
-        $escapes = array_keys(array_filter($c->escapedAt));
-        if (strlen($written) !== strlen($value) + count($escapes)) {
-            return null;
-        }
-        $escapeIndex = 0;
-        $from = 0;
-        for ($i = strpos($value, '#'); $i !== false; $i = strpos($value, '#', $i + 1)) {
-            while (isset($escapes[$escapeIndex]) && $escapes[$escapeIndex] < $i) {
-                $escapeIndex++;
-            }
-            if (isset($c->escapedAt[$i]) && $c->escapedAt[$i] === true) {
-                continue;
-            }
-            if ($i > 0 && $value[$i - 1] === '#') {
-                continue;
-            }
-            $writtenAt = $i + $escapeIndex;
-            if (($written[$writtenAt] ?? '') !== '#') {
-                return null;
-            }
-            $expanded .= substr($written, $from, $writtenAt - $from) . '\\';
-            $from = $writtenAt;
-            $added[$i] = true;
-        }
-        if ($added === []) {
-            return null;
-        }
-        $expanded .= substr($written, $from);
-        foreach ($added as $i => $_) {
-            $c->escapedAt[$i] = true;
-        }
-
-        return [$expanded, $added];
-    }
-
-    /**
      * @template T
      *
      * @param array<int, T> $offsets
@@ -413,7 +366,7 @@ trait TextFormatRules1
      * Appends the text of `$nodes` to `$flat`, a break as a line feed and other markup as `\1`, and records the text
      * and offset of each backtick. False where a verbatim node or another node that holds a backtick stands in it.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      * @param string $flat
      * @param array<int, array{string, int}> $owners
@@ -435,9 +388,6 @@ trait TextFormatRules1
         array &$tails = [],
     ): bool {
         foreach ($nodes as $k => $node) {
-            if (!$node instanceof Node && !is_array($node)) {
-                continue;
-            }
             $type = $this->read->kind($node);
             $value = $this->read->string($node, 'value');
             if ($type === NodeType::Text && $value !== null) {
@@ -472,11 +422,11 @@ trait TextFormatRules1
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $flat
      * @param array<int, true> $tails
      */
-    protected function appendPlannedImage(Node|array $node, string &$flat, array &$tails): bool
+    protected function appendPlannedImage(Node $node, string &$flat, array &$tails): bool
     {
         $image = $this->plannedImage($node);
         if ($image === null) {
@@ -493,9 +443,9 @@ trait TextFormatRules1
     /**
      * The image's written backticks take part in the same lexical runs as neighboring text, but have no text owner.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    protected function plannedImage(Node|array $node): ?string
+    protected function plannedImage(Node $node): ?string
     {
         $alt = $this->read->alt($node) ?? '';
         $src = $this->read->string($node, 'src');
@@ -510,8 +460,8 @@ trait TextFormatRules1
      * The content of a span node in the leaf plan. C2-W-088: a code span of a link's text reads across the bracket
      * into the tail, whose backticks are written bare; a tail tick opens no span once the link forms, so it only closes.
      *
-     * @param array<mixed> $node
-     * @param array<mixed> $children
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $path
      * @param string $flat
      * @param array<int, array{string, int}> $owners
@@ -521,7 +471,7 @@ trait TextFormatRules1
      * @param array<int, true> $tails
      */
     protected function planSpan(
-        Node|array $node,
+        Node $node,
         array $children,
         string $path,
         string &$flat,
@@ -551,9 +501,9 @@ trait TextFormatRules1
     /**
      * The destination and title of an inline link whose tail holds a backtick and whose other fields hold none.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    protected function linkTail(Node|array $node): ?string
+    protected function linkTail(Node $node): ?string
     {
         $href = $this->read->string($node, 'href');
         $tooltip = $this->read->str($node, 'tooltip');
@@ -564,10 +514,9 @@ trait TextFormatRules1
             return null;
         }
 
-        $fields = $node instanceof Node
-            ? (new ReadonlyInput(kinds: true, nodeIds: false))->fields($node) : $node;
+        $fields = (new ReadonlyInput(kinds: true, nodeIds: false))->fields($node);
 
-        return $this->read->textHolds(array_diff_key($fields, ['children' => 0, 'href' => 0, 'tooltip' => 0]), '`')
+        return $this->read->valuesHold(array_diff_key($fields, ['children' => 0, 'href' => 0, 'tooltip' => 0]), '`')
             ? null : $href . ' ' . $tooltip;
     }
 
@@ -654,11 +603,11 @@ trait TextFormatRules1
      * The spelling of a code span, math or literal node without attributes, whose ticks a leaf plan reads but does not
      * escape; null for another node.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return string|null
      */
-    protected function plannedAtom(Node|array $node): ?string
+    protected function plannedAtom(Node $node): ?string
     {
         $type = $this->read->kind($node);
         if (!$type instanceof NodeType || !in_array($type, self::TICK_ATOMS, true) || $this->read->has($node, 'attrs')) {

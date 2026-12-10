@@ -8,7 +8,6 @@ use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Writer\NodeRead;
-use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\TableShape;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -37,10 +36,10 @@ final class ReadonlyTableShapeTest extends TestCase
     {
         $table = self::firstTable(Carve::parse($source));
         $this->assertNotNull($table);
-        $array = (new ReadonlyInput(kinds: true))->subtree($table);
         $shape = new TableShape(new NodeRead());
+        $reads = self::arrayFormReads('table');
 
-        $this->assertSame(self::facts($shape, $array), self::facts($shape, $table));
+        $this->assertSame(is_array($reads) ? $reads[$this->dataName()] ?? null : null, self::facts($shape, $table));
     }
 
     /**
@@ -79,5 +78,15 @@ final class ReadonlyTableShapeTest extends TestCase
         }
 
         return null;
+    }
+
+    /**
+     * What the deleted array form of the writer's input read here, from `tests/fixtures/writer/array-form-reads.json`.
+     */
+    private static function arrayFormReads(string $key): mixed
+    {
+        $reads = json_decode((string)file_get_contents(dirname(__DIR__) . '/fixtures/writer/array-form-reads.json'), true);
+
+        return is_array($reads) ? $reads[$key] ?? null : null;
     }
 }

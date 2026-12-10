@@ -26,7 +26,7 @@ trait InlineRules6
     /**
      * Whether the visible child beside a transparent comment allows the bare opener or closer.
      *
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $mark
      * @param bool $leading
      *
@@ -63,7 +63,7 @@ trait InlineRules6
      * whatever its texts are escaped to: beside a word character or its own mark, with content that starts or ends with
      * its mark, a space or a joining mark, or that holds its own kind or its mark where it pairs.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param int $before
      * @param int $after The character behind the node, or -1 where it is not known.
      * @param string|null $path The path of the node's children, to look up `$braced`; null where it is not known.
@@ -73,7 +73,7 @@ trait InlineRules6
      * @return bool
      */
     public function bracedAlways(
-        Node|array $node,
+        Node $node,
         int $before,
         int $after = -1,
         ?string $path = null,
@@ -134,7 +134,7 @@ trait InlineRules6
      * takes (C2-I-055, C2-I-058). A node behind the text that spells no bare `$mark` keeps it, and its texts may hold
      * the closer.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string|int $k
      * @param string $value
      * @param int $at
@@ -185,7 +185,7 @@ trait InlineRules6
     /**
      * C2-W-070: the content holds its own kind.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param \MarkupCarve\Carve\Ast\NodeType $type
      *
      * @return bool
@@ -207,7 +207,7 @@ trait InlineRules6
      * characters inside a braced span is text for the pair around it (C2-I-053). A mark between two spaces and a run of
      * two (C2-I-049) are text, unless a brace beside the run takes an escape that leaves one mark alone.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $mark
      * @param bool $words Whether a mark between two word characters counts.
      * @param string $path The path of `$nodes`, to look up `$braced`.
@@ -306,7 +306,7 @@ trait InlineRules6
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $mark
      *
      * @return bool
@@ -343,7 +343,7 @@ trait InlineRules6
     /**
      * At the end of a pair's content a mark stands next to that pair's own delimiter, elsewhere what `breakAfter` reads.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string|int $k
      * @param bool $last
      * @param int $edge
@@ -361,7 +361,7 @@ trait InlineRules6
      * lets a mark before it open (C2-I-047), else a line edge. Written as the bare line ending (C2-W-080), a hard
      * break is a line edge too.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<mixed>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string|int $k
      * @param bool $bareBreaks
      *
@@ -373,24 +373,24 @@ trait InlineRules6
 
         // A smart punctuation node writes its source character directly beside the preceding text. Treat that
         // character as the flank of a trailing pair mark when choosing the form before the repair rounds.
-        $source = ($next instanceof Node || is_array($next)) && $this->read->is($next, NodeType::SmartPunctuation)
+        $source = ($next instanceof Node) && $this->read->is($next, NodeType::SmartPunctuation)
             ? $this->read->source($next) : null;
         if ($source !== null) {
             return Chars::at($source, 0);
         }
 
-        return ($next instanceof Node || is_array($next)) && $this->read->is($next, NodeType::HardBreak) ? 0x5C : 0x20;
+        return ($next instanceof Node) && $this->read->is($next, NodeType::HardBreak) ? 0x5C : 0x20;
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $mark
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      *
      * @return string
      */
-    private function braced(Node|array $node, string $mark, string $path, Context $c): string
+    private function braced(Node $node, string $mark, string $path, Context $c): string
     {
         $children = $this->read->childList($node);
         if ($children === []) {
@@ -418,13 +418,13 @@ trait InlineRules6
      * Content between brackets, as a span or an inline footnote (C2-W-116).
      *
      * @param string $open
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      *
      * @return string
      */
-    private function bracketed(string $open, Node|array $node, string $path, Context $c): string
+    private function bracketed(string $open, Node $node, string $path, Context $c): string
     {
         $children = $this->read->childList($node);
         $afterBang = $this->spanAfterBang;
@@ -450,12 +450,12 @@ trait InlineRules6
     /**
      * Whether a span whose text starts with a caret follows a bare `!` in `$out`.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $out
      *
      * @return bool
      */
-    private function followsBareBang(Node|array $node, string $out): bool
+    private function followsBareBang(Node $node, string $out): bool
     {
         if (!str_ends_with($out, '!') || !$this->leadsWithCaretText($this->read->childList($node))) {
             return false;
@@ -473,7 +473,7 @@ trait InlineRules6
     /**
      * C2-W-125 case five escapes the caret of text only: an inline footnote that starts the content stays one.
      *
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      *
      * @return bool
      */
@@ -481,12 +481,12 @@ trait InlineRules6
     {
         $first = $children[0] ?? null;
 
-        return ($first instanceof Node || is_array($first)) && $this->read->is($first, NodeType::Text)
+        return ($first instanceof Node) && $this->read->is($first, NodeType::Text)
             && str_starts_with($this->read->str($first, 'value'), '^');
     }
 
     /**
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param bool $notes Whether a footnote can form in the content: not inside an inline footnote.

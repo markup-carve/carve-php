@@ -49,7 +49,7 @@ final class FlatSlots
     /**
      * The only paragraph below the only block of a caption, by the path of the paragraph written for it.
      *
-     * @var array<string, array{string, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>}>
+     * @var array<string, array{string, \MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Ast\Node}>
      *   Its path, the paragraph and the written paragraph.
      */
     private array $wrapped = [];
@@ -57,7 +57,7 @@ final class FlatSlots
     /**
      * The children of the root with the text of the blocks in place; the caller copies the root with them.
      *
-     * @var array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>>
+     * @var array<int, \MarkupCarve\Carve\Ast\Node>
      */
     public array $children = [];
 
@@ -70,9 +70,9 @@ final class FlatSlots
      * in their place, or null where there is none.
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      */
-    public static function of(NodeRead $nodeRead, Node|array $tree): ?self
+    public static function of(NodeRead $nodeRead, Node $tree): ?self
     {
         $flat = new self($nodeRead);
         $children = $nodeRead->children($tree);
@@ -180,12 +180,12 @@ final class FlatSlots
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
-     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null Null when nothing changed.
+     * @return \MarkupCarve\Carve\Ast\Node|null Null when nothing changed.
      */
-    private function fields(Node|array $node, string $path): Node|array|null
+    private function fields(Node $node, string $path): ?Node
     {
         $changes = [];
         foreach (self::FIELDS as $field) {
@@ -212,10 +212,10 @@ final class FlatSlots
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      *
-     * @return array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>>|null Null when nothing changed, so an
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>|null Null when nothing changed, so an
      *   unchanged part is not copied.
      */
     private function list(array $nodes, string $path): ?array
@@ -233,12 +233,12 @@ final class FlatSlots
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
-     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>|null
+     * @return \MarkupCarve\Carve\Ast\Node|null
      */
-    private function changed(Node|array $node, string $path): Node|array|null
+    private function changed(Node $node, string $path): ?Node
     {
         $type = $this->nodeRead->kind($node);
         // A slot that source can hold has one leaf of inline content, so nothing below it is a slot.
@@ -257,7 +257,7 @@ final class FlatSlots
     /**
      * Whether the writer writes nothing for `$nodes` but blanks.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      */
     private function areBlank(array $nodes): bool
     {
@@ -271,9 +271,9 @@ final class FlatSlots
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private function isBlank(Node|array $node): bool
+    private function isBlank(Node $node): bool
     {
         $type = $this->nodeRead->kind($node);
         if ($type === NodeType::Text || $type === NodeType::SoftBreak) {
@@ -302,9 +302,9 @@ final class FlatSlots
     /**
      * Whether source can hold the blocks of the slot as they are. C2-B-146: a caption line needs content.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $slot
+     * @param \MarkupCarve\Carve\Ast\Node $slot
      */
-    private function isSpelled(Node|array $slot): bool
+    private function isSpelled(Node $slot): bool
     {
         $blocks = $this->nodeRead->childList($slot);
         if (count($blocks) !== 1) {
@@ -321,12 +321,12 @@ final class FlatSlots
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $slot
+     * @param \MarkupCarve\Carve\Ast\Node $slot
      * @param string $path
      *
-     * @return \MarkupCarve\Carve\Ast\Node|array<DecodedValue>
+     * @return \MarkupCarve\Carve\Ast\Node
      */
-    private function replaced(Node|array $slot, string $path): Node|array
+    private function replaced(Node $slot, string $path): Node
     {
         $slot = LineEndBlanks::below($slot, $path, $this->removed);
         $blocks = $this->nodeRead->childList($slot);
@@ -378,14 +378,14 @@ final class FlatSlots
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $slot
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $blocks
+     * @param \MarkupCarve\Carve\Ast\Node $slot
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $blocks
      * @param string $path
      * @param bool $inCell
      *
      * @return array<\MarkupCarve\Carve\Writer\SlotInline>
      */
-    private function flattened(Node|array $slot, array $blocks, string $path, bool $inCell): array
+    private function flattened(Node $slot, array $blocks, string $path, bool $inCell): array
     {
         $sole = count($blocks) === 1;
         if ($inCell || !$sole) {
@@ -406,11 +406,11 @@ final class FlatSlots
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string|null $field
      */
-    private function lose(Node|array $node, string $path, ?string $field = null): void
+    private function lose(Node $node, string $path, ?string $field = null): void
     {
         $this->lost[] = [$path, Kinds::name($node), $field];
     }
@@ -419,12 +419,12 @@ final class FlatSlots
      * The parts of `$node` in the order a page shows them: its label and title, the caption of a table, its content, its
      * caption.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return array<array<\MarkupCarve\Carve\Writer\SlotInline>>
      */
-    private function parts(Node|array $node, string $path): array
+    private function parts(Node $node, string $path): array
     {
         $parts = [];
         $label = $this->nodeRead->string($node, 'groupLabel');
@@ -453,12 +453,12 @@ final class FlatSlots
     /**
      * C2-A-175: an extension is its fallback.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return array<\MarkupCarve\Carve\Writer\SlotInline>
      */
-    private function blocks(Node|array $node, string $path): array
+    private function blocks(Node $node, string $path): array
     {
         $field = $this->nodeRead->is($node, NodeType::BlockExtension) ? 'fallback' : 'children';
         $parts = [];
@@ -472,12 +472,12 @@ final class FlatSlots
     /**
      * The content of a block below the slot. A line comment would take the block behind it, so it is left out.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return array<\MarkupCarve\Carve\Writer\SlotInline>
      */
-    private function nested(Node|array $node, string $path): array
+    private function nested(Node $node, string $path): array
     {
         $type = $this->nodeRead->kind($node);
         $isComment = $type === NodeType::Comment;
@@ -518,12 +518,12 @@ final class FlatSlots
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return array<\MarkupCarve\Carve\Writer\SlotInline>
      */
-    private function verbatim(Node|array $node, string $path): array
+    private function verbatim(Node $node, string $path): array
     {
         if (!$this->nodeRead->is($node, NodeType::CodeBlock) && !$this->nodeRead->is($node, NodeType::RawBlock)) {
             return [];
@@ -655,7 +655,7 @@ final class FlatSlots
      * @param array<\MarkupCarve\Carve\Writer\SlotInline> $items
      * @param string $path
      *
-     * @return array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>>
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>
      */
     private function placed(array $items, string $path): array
     {
@@ -676,12 +676,12 @@ final class FlatSlots
     /**
      * The only paragraph below `$block` and its path, or null.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $block
+     * @param \MarkupCarve\Carve\Ast\Node $block
      * @param string $path
      *
-     * @return array{string, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>}|null
+     * @return array{string, \MarkupCarve\Carve\Ast\Node}|null
      */
-    private function soleParagraph(Node|array $block, string $path): ?array
+    private function soleParagraph(Node $block, string $path): ?array
     {
         $found = null;
         $pending = [[$path, $block]];
@@ -703,7 +703,7 @@ final class FlatSlots
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node|array<DecodedValue>> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      *
      * @return array<\MarkupCarve\Carve\Writer\SlotInline>

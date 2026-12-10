@@ -56,8 +56,10 @@ final class TypedReadbackTest extends TestCase
         $engine = WriterTree::withOffsets(Engine::parse($source), $source, kinds: true);
 
         $this->assertSame(TreeEquality::fingerprint($engine), $compare->print($read));
-        $this->assertSame(RepairPlanner::readPrints($engine), $compare->parts($read));
-        $this->assertTrue($compare->equal($read, $engine));
+        $this->assertSame(
+            TreeEquality::fingerprintParts($engine, array_fill_keys(RepairPlanner::INLINE_CONTAINERS, true)),
+            $compare->parts($read),
+        );
         $this->assertSame(TreeEquality::fingerprint($engine), $compare->print($compare->unpositioned($source)));
     }
 

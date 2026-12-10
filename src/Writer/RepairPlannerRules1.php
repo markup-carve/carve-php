@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -25,24 +24,21 @@ trait RepairPlannerRules1
     ];
 
     /**
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $seed The escapes of the local write, which the rounds go on from.
-     * @param string|null $treePrint `TreeEquality::fingerprint()` of `$tree`, when the caller has it.
+     * @param string|null $treePrint `CompareSession::fingerprint()` of `$tree`, when the caller has it.
      * @param \MarkupCarve\Carve\Writer\WriteSession|null $writer
      */
     public function __construct(
-        private Node|array $tree,
+        private Node $tree,
         private ?Layout $layout,
         private array $options = [],
         array $seed = [],
         ?string $treePrint = null,
         ?WriteSession $writer = null,
     ) {
-        if (is_array($tree) && is_string($tree['type'] ?? null)) {
-            $tree = $this->tree = (new Kinds())->tree($tree);
-        }
         $this->writer = $writer ?? new WriteSession();
         $this->nodeRead = $this->writer->nodeRead;
         foreach ($seed as $path => $offsets) {
@@ -58,7 +54,7 @@ trait RepairPlannerRules1
         $allowance = $encoded === false ? 0 : strlen($encoded) * 4;
         $this->limit = max(24_000_000, 1000 * $allowance);
         self::textOrder($this->nodeRead, $tree, '', $this->textOrder);
-        $this->treePrint = $treePrint ?? TreeEquality::fingerprint($tree);
+        $this->treePrint = $treePrint ?? $this->writer->compare->fingerprint($tree);
     }
 
     /**
@@ -82,13 +78,13 @@ trait RepairPlannerRules1
      * (carve-js `escapeGluedBacktick`).
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param array<string, array<int, true>> $out
      *
      * @return array<string, array<int, true>>
      */
-    public static function gluedTicks(NodeRead $nodeRead, Node|array $node, string $path = '', array $out = []): array
+    public static function gluedTicks(NodeRead $nodeRead, Node $node, string $path = '', array $out = []): array
     {
         $children = $nodeRead->childList($node);
         $before = null;
@@ -113,13 +109,13 @@ trait RepairPlannerRules1
      * backtick that starts a run in the text of the cell takes a backslash (carve-js `escapeBacktickKind`).
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $block
+     * @param \MarkupCarve\Carve\Ast\Node $block
      * @param string $path
      * @param array<string, array<int, true>> $out
      *
      * @return array<string, array<int, true>>
      */
-    private static function cellTickKind(NodeRead $nodeRead, Node|array $block, string $path, array $out): array
+    private static function cellTickKind(NodeRead $nodeRead, Node $block, string $path, array $out): array
     {
         $bare = ['text' => '', 'fromText' => [], 'leaves' => [], 'spans' => [], 'glued' => false];
         self::flattenTicks($nodeRead, $block, $path, $bare);
@@ -139,7 +135,7 @@ trait RepairPlannerRules1
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
-     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param array{
      *     text: string,
@@ -149,7 +145,7 @@ trait RepairPlannerRules1
      *     glued: bool
      * } $bare
      */
-    private static function flattenTicks(NodeRead $nodeRead, Node|array $node, string $path, array &$bare): void
+    private static function flattenTicks(NodeRead $nodeRead, Node $node, string $path, array &$bare): void
     {
         $before = null;
         foreach ($nodeRead->childList($node) as $at => $child) {
@@ -529,7 +525,7 @@ trait RepairPlannerRules1
      * `retestedLeaf()`, run once per isolated block, escapes, log and write state: blocks of the same content in one
      * write take the same retest.
      *
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, array<int, true>> $escapes
      * @param array<array{string, int}> $log
@@ -538,7 +534,7 @@ trait RepairPlannerRules1
      *
      * @return array<string, array<int, true>>|null
      */
-    private function rememberedRetest(Node|array $tree, ?Layout $layout, array $escapes, array $log, string $leaf, string $want): ?array
+    private function rememberedRetest(Node $tree, ?Layout $layout, array $escapes, array $log, string $leaf, string $want): ?array
     {
         $flag = $this->writer->repairFlag();
         if ($flag === null) {
@@ -564,12 +560,12 @@ trait RepairPlannerRules1
      * (`ControlLines::keepAbove()`) and the byte offsets only in the authored-block fallback, so the key leaves out the
      * source and holds the offsets relative to the block.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      *
      * @return \MarkupCarve\Carve\Layout\Layout|null
      */
-    private static function retestLayoutKey(Node|array $tree, ?Layout $layout): ?Layout
+    private static function retestLayoutKey(Node $tree, ?Layout $layout): ?Layout
     {
         if ($layout === null || str_contains(serialize($tree), 'carve-lint-disable-next-line')) {
             return $layout;
