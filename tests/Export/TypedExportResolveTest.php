@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\Typed\TypedExports;
@@ -326,6 +327,30 @@ final class TypedExportResolveTest extends TestCase
         ]));
 
         self::assertSame($markdown, (new MarkdownExporter())->write($doc));
+    }
+
+    /**
+     * C2-N-094: a copy counts the pairs of a supplied ruby and what they hold. Past the budget the use is refused, at
+     * the byte the engine export refused it.
+     */
+    public function testACopyCountsTheRubyPairsAgainstTheBudget(): void
+    {
+        $doc = static function (int $size): Document {
+            $strong = ['type' => 'strong', 'children' => [['type' => 'text', 'value' => 's']]];
+            $pair = [
+                'type' => 'ruby_pair',
+                'base' => [['type' => 'text', 'value' => str_repeat('x', $size)]],
+                'annotation' => [['type' => 'text', 'value' => 'k'], $strong],
+                'attrs' => ['classes' => ['c'], 'id' => 'p'],
+            ];
+            $definition = ['type' => 'snippet_definition', 'name' => 's', 'children' => [['type' => 'ruby', 'pairs' => [$pair, $pair]]]];
+            $use = ['type' => 'paragraph', 'children' => [['type' => 'snippet_use', 'name' => 's', 'mode' => 'inline']]];
+
+            return Carve::decodeTree((string)json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => [$definition, $use]]));
+        };
+
+        self::assertStringStartsWith('<ruby', (new MarkdownExporter())->write($doc(499792)));
+        self::assertSame("{{ \$s }}\n", (new MarkdownExporter())->write($doc(499793)));
     }
 
     /**

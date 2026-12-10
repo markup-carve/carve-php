@@ -29,6 +29,7 @@ use MarkupCarve\Carve\Ast\Generated\Mention;
 use MarkupCarve\Carve\Ast\Generated\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Generated\RawInline;
 use MarkupCarve\Carve\Ast\Generated\Ruby;
+use MarkupCarve\Carve\Ast\Generated\RubyPair;
 use MarkupCarve\Carve\Ast\Generated\SmallCaps;
 use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
@@ -131,7 +132,7 @@ final class TypedMarkdownCopy
     /**
      * The string fields the engine counts: each one but the result fields a copy drops.
      */
-    private function strings(InlineContent $node): int
+    private function strings(InlineContent|RubyPair $node): int
     {
         $type = $node->type()->value;
         $results = Tables::AST_RESULTS[$type] ?? [];
@@ -157,6 +158,9 @@ final class TypedMarkdownCopy
 
     private function withChildren(InlineContent $node): InlineContent
     {
+        if ($node instanceof Ruby) {
+            return $node->withPairs(array_map($this->pair(...), $node->pairs));
+        }
         if (
             $node instanceof Emphasis || $node instanceof Strong || $node instanceof Delete || $node instanceof Insert
             || $node instanceof Highlight || $node instanceof Strike || $node instanceof Subscript
@@ -172,6 +176,25 @@ final class TypedMarkdownCopy
         }
 
         return $node;
+    }
+
+    /**
+     * A supplied ruby's pair, copied and counted as the engine copies every node a field holds.
+     */
+    private function pair(RubyPair $pair): RubyPair
+    {
+        $this->count++;
+        $this->bytes += strlen($pair->type()->value) + $this->strings($pair);
+        $attrs = $pair->attrs;
+        if ($attrs !== null && $attrs->id !== null) {
+            $attrs = ($attrs->classes ?? []) === [] && ($attrs->keyValues ?? []) === [] ? null : $attrs->withId(null);
+        }
+        $this->bytes += $this->attrsBytes($attrs);
+
+        return $pair->withBase(array_map($this->inline(...), $pair->base))
+            ->withAnnotation(array_map($this->inline(...), $pair->annotation))
+            ->withAttrs($attrs)
+            ->withPos(null);
     }
 
     /**
