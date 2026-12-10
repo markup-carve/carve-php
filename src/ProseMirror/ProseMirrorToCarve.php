@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedTree;
@@ -379,8 +380,13 @@ final class ProseMirrorToCarve
         $out = [];
         foreach ($this->blocks(Kit::nodes($content), $pointer) as $child) {
             $path = $child['$pointer'] ?? null;
-            $node = is_string($path) && isset($this->mappedBlocks[$path])
-                ? $this->mappedBlocks[$path] : TypedTree::fromEncoded($child);
+            if (is_string($path) && isset($this->mappedBlocks[$path])) {
+                $node = $this->mappedBlocks[$path];
+            } else {
+                $prepared = $child;
+                $this->reuseMappedDescendants($prepared);
+                $node = TypedTree::fromEncoded($prepared);
+            }
             if (is_string($path)) {
                 unset($this->mappedBlocks[$path]);
             }
@@ -396,6 +402,30 @@ final class ProseMirrorToCarve
         }
 
         return $out;
+    }
+
+    /**
+     * Reuse callback nodes inside a built-in container before decoding that container.
+     *
+     * @phpstan-param CallbackTree $fields
+     *
+     * @param array<array-key, array|bool|float|int|string|null|object> $fields
+     */
+    private function reuseMappedDescendants(array &$fields): void
+    {
+        foreach ($fields as $key => &$value) {
+            if (!is_array($value) || isset(TreeDepth::OPAQUE_FIELDS[$key]) || in_array($key, ['attrs', 'pos', 'metadata'], true)) {
+                continue;
+            }
+            $path = $value['$pointer'] ?? null;
+            if (is_string($value['type'] ?? null) && is_string($path) && isset($this->mappedBlocks[$path])) {
+                $value = $this->mappedBlocks[$path];
+                unset($this->mappedBlocks[$path]);
+
+                continue;
+            }
+            $this->reuseMappedDescendants($value);
+        }
     }
 
     /**

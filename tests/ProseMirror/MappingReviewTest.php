@@ -132,6 +132,25 @@ final class MappingReviewTest extends TestCase
         self::assertSame('/content/0/content/0', $pointers['/children/0/title/0']);
     }
 
+    public function testCustomBlocksNestedThroughBuiltInContainers(): void
+    {
+        $mapping = [
+            'nodes' => [
+                'host' => MappingEntry::custom(
+                    toTree: static fn (array $pm, array $helpers): Div => new Div($helpers['blocks']($pm['content'])),
+                ),
+            ],
+        ];
+        $child = ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'kept']]];
+        for ($depth = 0; $depth < 12; $depth++) {
+            $child = ['type' => $depth % 2 === 0 ? 'host' : 'blockquote', 'content' => [$child]];
+        }
+        $doc = ['type' => 'doc', 'content' => [$child]];
+
+        $pointers = (new ProseMirrorToCarve($mapping))->toTreeWithOrigins($doc)->pointers;
+        self::assertSame('/content/0' . str_repeat('/content/0', 12), $pointers['/children/0' . str_repeat('/children/0', 12)]);
+    }
+
     public function testReusedTypedBlocksGetOccurrencePointers(): void
     {
         $shared = new Div([]);
