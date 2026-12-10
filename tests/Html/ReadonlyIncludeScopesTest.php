@@ -27,7 +27,7 @@ use PHPUnit\Framework\TestCase;
 final class ReadonlyIncludeScopesTest extends TestCase
 {
     /**
-     * @var array
+     * @var array<string, string>
      */
     private const FILES = [
         'a.crv' => "A [k] B[^n] HTML.\n\n[k]: /inner\n\n[^n]: Inner note with [^o].\n\n*[HTML]: Inner Markup\n",
