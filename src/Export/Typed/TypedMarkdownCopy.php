@@ -71,6 +71,7 @@ final class TypedMarkdownCopy
      * @param \MarkupCarve\Carve\Export\Typed\TypedMarkdownCopyRefs $refs
      * @param \MarkupCarve\Carve\Export\Typed\TypedStandIns $standIns Each copy and the
      *   definition node it was copied from.
+     * @param \MarkupCarve\Carve\Html\Typed\TypedCopyFiles|null $files The file of each copied reference (C2-N-092).
      */
     public function __construct(
         private TypedMarkdownCopyRefs $refs,

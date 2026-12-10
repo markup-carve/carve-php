@@ -19,6 +19,8 @@ use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Export\MarkdownAutolinks;
 use MarkupCarve\Carve\Html\Typed\TypedChildren;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
@@ -75,6 +77,7 @@ final class TypedMarkdownScan
             }
         }
         $this->collectDefinitions($doc->children, []);
+        $walker = new NodeWalker($doc);
         /** @var array<array{0: object, 1: bool}> $pending */
         $pending = [];
         foreach (array_reverse($doc->children) as $child) {
@@ -89,14 +92,24 @@ final class TypedMarkdownScan
                 $this->visit($node);
             }
             $note = $inNote || $node instanceof Footnote;
-            try {
-                $kids = $this->childrenOf($node)[1];
-            } catch (UnsupportedNode $unknown) {
-                $kids = $this->extensionKids($node) ?? throw $unknown;
-            }
-            foreach (array_reverse($kids) as $child) {
+            foreach (array_reverse($this->kids($node, $walker)) as $child) {
                 $pending[] = [$child, $note];
             }
+        }
+    }
+
+    /**
+     * The nodes the walk visits below a node: a kind only a supplied tree holds (a section, ruby, a citation) through its
+     * schema slots, as Exporter::eachNode() visits every node a field holds.
+     *
+     * @return array<object>
+     */
+    private function kids(object $node, NodeWalker $walker): array
+    {
+        try {
+            return $this->childrenOf($node)[1];
+        } catch (UnsupportedNode $unknown) {
+            return $this->extensionKids($node) ?? ($node instanceof Node ? $walker->children($node) : throw $unknown);
         }
     }
 

@@ -142,7 +142,10 @@ final class TypedExportResolveTest extends TestCase
         $stripped = Carve::decodeTree((string)json_encode($this->stripped(json_decode(Carve::encodeTree($doc), true))));
 
         foreach ([$doc, $stripped] as $tree) {
-            self::assertSame("```\ncode\n```\nListing 1: first\n\n```js\nb\n```\nListing 2: second\n", (new MarkdownExporter())->write($tree));
+            self::assertSame(
+                "```\ncode\n```\nListing 1: first\n\n```js\nb\n```\nListing 2: second\n",
+                (new MarkdownExporter())->write($tree),
+            );
             self::assertStringContainsString('Listing 1: first', Carve::render($tree));
         }
     }
@@ -193,6 +196,46 @@ final class TypedExportResolveTest extends TestCase
             'plain under comment without results' => ['plain', new Options(profile: RenderProfile::Comment), true],
             'ansi without results' => ['ansi', null, true],
         ];
+    }
+
+    /**
+     * Kinds only a supplied tree holds, from the pinned spec trees, with the Markdown and plain text the engine export
+     * wrote for them.
+     *
+     * @return array<string, array{0: string, 1: string, 2: string, 3: list<string>}>
+     */
+    public static function suppliedKinds(): array
+    {
+        return [
+            'citations' => ['citations', "[see @doe, p. 4\\]\n", "[see @doe, p. 4]\n", []],
+            'section' => ['section', "# H\n\na\n", "H\n\na\n", []],
+            'ruby and small caps' => [
+                'ruby-small-caps',
+                "<ruby>漢<rp>(</rp><rt>kan</rt><rp>)</rp></ruby><span class=\"smallcaps\">Small</span>\n",
+                "漢(kan)Small\n",
+                ['ruby-flattened'],
+            ],
+            'table with derived column results' => ['table-fields', "|  |  |\n| --- | --- |\n| r | x |\n", "r | x\n", []],
+        ];
+    }
+
+    /**
+     * @param string $id
+     * @param string $markdown
+     * @param string $plain
+     * @param list<string> $plainCodes
+     */
+    #[DataProvider('suppliedKinds')]
+    public function testASuppliedKindIsExportedOnReadonlyNodes(string $id, string $markdown, string $plain, array $plainCodes): void
+    {
+        $data = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/trees/nodes.json'), true);
+        $tree = array_values(array_filter($data['trees'], static fn (array $entry): bool => $entry['id'] === $id))[0]['tree'];
+        $doc = Carve::decodeTree((string)json_encode($tree));
+
+        self::assertSame($markdown, (new MarkdownExporter())->write($doc));
+        $text = (new TypedExports())->text($doc, null, TypedTextTarget::Plain);
+        self::assertSame($plain, $text->output);
+        self::assertSame($plainCodes, $text->codes());
     }
 
     /**

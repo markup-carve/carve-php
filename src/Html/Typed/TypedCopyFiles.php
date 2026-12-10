@@ -61,21 +61,13 @@ final class TypedCopyFiles
         $this->placed[$authored] = $view;
     }
 
-    public function has(object $node): bool
-    {
-        return isset($this->files[$node]);
-    }
-
     /**
-     * The view's include node of a copy's file, or null for the top-level file.
+     * The file of a copied reference, its include node as the view holds it or the document; null for any other node.
      */
-    public function include(object $node): ?IncludeNode
+    public function fileOf(object $node): IncludeNode|Document|null
     {
         $file = $this->files[$node] ?? null;
-        if (!$file instanceof IncludeNode) {
-            return null;
-        }
 
-        return $this->placed[$file] ?? $file;
+        return $file instanceof IncludeNode ? $this->placed[$file] ?? $file : $file;
     }
 }

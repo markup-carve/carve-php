@@ -81,13 +81,6 @@ final class TypedViewResolver
     private WeakMap $scopes;
 
     /**
-     * The snippet copy references, which resolve in the file of their definition (C2-N-092).
-     *
-     * @var \WeakMap<object, true>
-     */
-    private WeakMap $copied;
-
-    /**
      * Notes in number order: a footnote definition or an inline footnote.
      *
      * @var list<\MarkupCarve\Carve\Ast\Generated\Footnote|\MarkupCarve\Carve\Ast\Generated\InlineFootnote>
@@ -169,6 +162,9 @@ final class TypedViewResolver
 
     private ?NodeWalker $walker = null;
 
+    // Walks a kind the view refuses through its schema slots, on a whole tree and for an export.
+    private ?NodeWalker $slots = null;
+
     /**
      * C2-H-062: a claimed fence's caption belongs to its extension node, whether or not a renderer is registered.
      */
@@ -218,12 +214,15 @@ final class TypedViewResolver
      *   the editor bridge keeps the authored uses, which read as no text.
      * @param \MarkupCarve\Carve\Html\Typed\TypedCopyFiles|null $copyFiles The file of each reference in a snippet
      *   copy of an expanded view.
+     * @param bool $export Resolve for an export, which writes every kind: a kind the readonly renderer does not write
+     *   is walked through its schema slots, and the table columns are left to the export (C2-A-089).
      */
     public function __construct(
         private readonly Options $o,
         private readonly bool $wholeTree = false,
         private readonly bool $expandUses = true,
         private readonly ?TypedCopyFiles $copyFiles = null,
+        private readonly bool $export = false,
     ) {
         // C2-X-032: an extension node a renderer claims is walked through its view, as the renderer walks it.
         $this->extensionView = $o->rendered === [] ? null : new TypedExtensionView($o->rendered);
@@ -237,13 +236,13 @@ final class TypedViewResolver
     public function resolve(Document $view): TypedResolution
     {
         $this->walker = $this->wholeTree ? new NodeWalker($view) : null;
+        $this->slots = $this->walker ?? ($this->export ? new NodeWalker($view) : null);
         $this->results = new WeakMap();
         $this->noteNumbers = new WeakMap();
         $this->seen = new WeakMap();
         $this->visited = new WeakMap();
         $this->headings = new WeakMap();
         $this->scopes = new WeakMap();
-        $this->copied = new WeakMap();
         $this->resolution = new TypedResolution($this->results, $this->o->parseIds, $this->visited, $this->extensionView);
         $quotes = $this->o->smartTypography ? $this->o->quotes : null;
         // Results not derived yet read as unresolved, as the engine clears them before it resolves again.
@@ -323,7 +322,7 @@ final class TypedViewResolver
             } elseif ($node instanceof FootnoteRef) {
                 $this->inScope($node);
             } elseif ($node instanceof Table) {
-                if ($this->walker === null) {
+                if ($this->walker === null && !$this->export) {
                     $this->checkAlignment($node);
                 }
                 $this->collect($node->columns, $headings);
@@ -342,20 +341,17 @@ final class TypedViewResolver
      */
     private function inScope(object $node): void
     {
-        if ($this->copyFiles?->has($node) === true) {
-            $this->copied[$node] = true;
-        } elseif ($this->scope !== $this->top) {
+        if ($this->scope !== $this->top) {
             $this->scopes[$node] = $this->scope;
         }
     }
 
     private function scopeOf(object $node): TypedViewScope
     {
-        if (isset($this->copied[$node])) {
-            // C2-N-092: a copy resolves in the file of its snippet definition.
-            $include = $this->copyFiles?->include($node);
-
-            return $include === null ? $this->top : $this->scopes[$include] ?? $this->top;
+        // C2-N-092: a copy resolves in the file of its snippet definition.
+        $file = $this->copyFiles?->fileOf($node);
+        if ($file !== null) {
+            return $file instanceof IncludeNode ? $this->scopes[$file] ?? $this->top : $this->top;
         }
 
         return $this->scopes[$node] ?? $this->top;
@@ -451,13 +447,13 @@ final class TypedViewResolver
             if (!$claimed && ($node instanceof LeafExtension || $node instanceof InlineExtension)) {
                 return $this->unclaimedChildren($node, $refused);
             }
-            if ($this->walker === null) {
+            if ($this->slots === null) {
                 throw $refused;
             }
 
             return [
                 $node instanceof Attributed ? $node->attributes() : null,
-                $node instanceof Node ? $this->walker->children($node) : [],
+                $node instanceof Node ? $this->slots->children($node) : [],
             ];
         }
     }

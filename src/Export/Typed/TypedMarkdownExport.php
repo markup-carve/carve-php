@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
 use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
+use MarkupCarve\Carve\Ast\Generated\Section;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Message;
@@ -27,7 +28,6 @@ use MarkupCarve\Carve\Export\ExportText;
 use MarkupCarve\Carve\Export\MarkdownSyntax;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Html\HeadingShift;
-use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Json\ParseOrigin;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
@@ -73,19 +73,14 @@ final class TypedMarkdownExport
     }
 
     /**
-     * The export and its losses, or null for the engine path. Without the parse `$doc` came from, the export resolves
-     * the tree again.
+     * The export and its losses. Without the parse `$doc` came from, the export resolves the tree again.
      */
-    public function export(Document $doc, ?ParseOrigin $origin): ?ExportResult
+    public function export(Document $doc, ?ParseOrigin $origin): ExportResult
     {
-        try {
-            $view = $origin === null ? new TypedResolvedView($doc, $this->o, TypedSources::resolvedHeadingIds($doc)) : null;
-            $output = $view === null ? $this->write($doc, $origin) : $this->write($view->document, null, $view->standIns);
-        } catch (UnsupportedNode) {
-            return null;
-        }
+        $view = $origin === null ? new TypedResolvedView($doc, $this->o, TypedSources::resolvedHeadingIds($doc)) : null;
+        $output = $view === null ? $this->write($doc, $origin) : $this->write($view->document, null, $view->standIns);
 
-        return $output === null ? null : $this->run->losses->finish($this->doc, $output, $this->o, $doc);
+        return $this->run->losses->finish($this->doc, $output, $this->o, $doc);
     }
 
     /**
@@ -93,7 +88,7 @@ final class TypedMarkdownExport
      * @param \MarkupCarve\Carve\Json\ParseOrigin|null $origin
      * @param \MarkupCarve\Carve\Export\Typed\TypedStandIns|null $standIns Set where `$doc` has its uses expanded.
      */
-    private function write(Document $doc, ?ParseOrigin $origin, ?TypedStandIns $standIns = null): ?string
+    private function write(Document $doc, ?ParseOrigin $origin, ?TypedStandIns $standIns = null): string
     {
         $expanded = $standIns !== null;
         $this->start($doc, $standIns);
@@ -222,7 +217,7 @@ final class TypedMarkdownExport
     private function writeBlock(BlockRun $run, BlockContent $node): void
     {
         $flat = $node instanceof ListNode || $node instanceof Admonition || $node instanceof Directive || $node instanceof Div
-            || $node instanceof DefinitionList || $node instanceof IncludeNode
+            || $node instanceof DefinitionList || $node instanceof IncludeNode || $node instanceof Section
             || ($this->run->nodes->extensions && $node instanceof BlockExtension);
         $degraded = $flat ? $this->profiled($node) : null;
         if ($degraded !== null) {
@@ -262,6 +257,12 @@ final class TypedMarkdownExport
         if ($node instanceof DefinitionList) {
             $this->attributesLoss($node, $node->attrs);
             $this->definitionList($run, $node);
+
+            return true;
+        }
+        if ($node instanceof Section) {
+            $this->attributesLoss($node, $node->attrs);
+            $this->writeBlocks($run, $node->children);
 
             return true;
         }

@@ -7,8 +7,6 @@ namespace MarkupCarve\Carve\Export;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Export\Typed\TypedExports;
 use MarkupCarve\Carve\Generated\Options;
-use MarkupCarve\Carve\Generated\OptionsConverter;
-use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Output\OutputWriter;
 
 /**
@@ -31,8 +29,7 @@ final class MarkdownExporter implements OutputWriter
      */
     public function export(Document $tree, ?Options $options = null): ExportResult
     {
-        return (new TypedExports())->markdown($tree, $options)
-            ?? Exports::run('markdown', TypedSources::internal($tree), (new OptionsConverter($options))->toSelectedArray());
+        return (new TypedExports())->markdown($tree, $options);
     }
 
     public function target(): string

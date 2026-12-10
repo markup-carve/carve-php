@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\CitationDefinition;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\DefinitionList;
@@ -39,6 +40,7 @@ use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\RawBlock;
+use MarkupCarve\Carve\Ast\Generated\Section;
 use MarkupCarve\Carve\Ast\Generated\SmallCaps;
 use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\Span;
@@ -80,7 +82,8 @@ trait TypedMarkdownBlocks
     {
         if (
             $node instanceof Admonition || $node instanceof Directive || $node instanceof Div || $node instanceof DefinitionList
-            || $node instanceof IncludeNode || ($this->run->nodes->extensions && $node instanceof BlockExtension)
+            || $node instanceof IncludeNode || $node instanceof Section
+            || ($this->run->nodes->extensions && $node instanceof BlockExtension)
         ) {
             $run = new BlockRun();
             $this->writeBlock($run, $node);
@@ -122,6 +125,7 @@ trait TypedMarkdownBlocks
             $node instanceof LeafExtension => $this->leafExtension($node),
             $node instanceof Footnote, $node instanceof Comment, $node instanceof Frontmatter,
             $node instanceof SnippetDefinition => '',
+            $node instanceof CitationDefinition => $this->attributed($node, $node->attrs, static fn (): string => ''),
             default => throw new UnsupportedNode(),
         };
     }

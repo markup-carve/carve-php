@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
+use MarkupCarve\Carve\Ast\DistinctNodes;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Html\Typed\TypedResultWriter;
 use MarkupCarve\Carve\Html\Typed\TypedViewResolver;
+use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Json\TypedDepth;
 use MarkupCarve\Carve\Options;
 
@@ -56,8 +58,21 @@ final class TypedResolvedView
             $resolve->parseIds = $ids === null;
             $resolve->headingIds = $ids ?? $o->headingIds;
         }
-        $writer = new TypedResultWriter((new TypedViewResolver($resolve, expandUses: $export, copyFiles: $files))->resolve($view));
-        $this->document = $writer->document($view);
+        $resolver = new TypedViewResolver($resolve, expandUses: $export, copyFiles: $files, export: $export);
+        try {
+            $resolution = $resolver->resolve($view);
+        } catch (UnsupportedNode $shared) {
+            // A host tree may hold one node object twice; results go by identity, so each place gets its own copy.
+            $distinct = (new DistinctNodes())->of($view);
+            if ($distinct === $view) {
+                throw $shared;
+            }
+            $view = $distinct;
+            $resolution = $resolver->resolve($view);
+        }
+        $writer = new TypedResultWriter($resolution);
+        $written = $writer->document($view);
+        $this->document = $export ? (new TypedExportColumns())->of($written) : $written;
         if ($this->document !== $view && !$this->standIns->isEmpty()) {
             foreach ($writer->replaced($this->document, $view) as $v => $r) {
                 $this->standIns->carry($v, $r);
