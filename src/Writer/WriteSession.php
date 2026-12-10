@@ -34,6 +34,7 @@ final class WriteSession
     use WriteCheckInitialization;
     use WriteKindAndLegacyChecks;
     use WriteLocalAndUnspelledRepair;
+    use WriteBareSettledGroups;
     use WriteUnspelledGroupChecks;
     use WriteGroupPasses;
     use WriteBareEscapeChecks;

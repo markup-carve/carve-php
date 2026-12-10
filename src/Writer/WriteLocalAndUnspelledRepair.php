@@ -84,6 +84,12 @@ trait WriteLocalAndUnspelledRepair
         bool $bareFails,
         bool $cellTicks,
     ): WriteResult|array {
+        $local = $localEscapes === [] || $pairsOnly;
+        // C2-W-088: where the local plan placed escapes, only the passes settle the tree; the bare read-back and its
+        // marked candidate below serve the local form and the legacy repair alone.
+        if (!$local && getenv('CARVE_LEGACY_REPAIR') === false) {
+            return [null, null, null, null, null, $markedBare, $localEscapes];
+        }
         [$bareSource, $bareRanges, $read, $readPrint, $readParts] = $this->checkedInitialBare(
             $tree,
             $layout,
@@ -112,7 +118,6 @@ trait WriteLocalAndUnspelledRepair
             unset($bareCompared, $bare);
         }
         $noteRound = $noteSource && $localDecided !== [];
-        $local = $localEscapes === [] || $pairsOnly;
         if ($local && !$needsKindRound && !$noteRound && $this->takesLocalForm($unchecked, $undecided, $localDecided)) {
             $procedure = $parsed === null && $removed === []
                 ? $this->suppliedProcedure($tree, $layout, $options, $result, $localEscapes, $localOwn, $pairEscapes, $treePrint)
@@ -359,10 +364,6 @@ trait WriteLocalAndUnspelledRepair
             $bare = $this->recordedBare($tree, $layout, $options, [], $ranges);
         }
         $children = array_values($this->nodeRead->childList($tree));
-        $settled ??= $local !== null && $ranges !== null
-            ? $this->unspelledSettled($tree, $layout, $options, $local[0], $local[1], $bare, $ranges)
-            : [];
-        $ranges ??= $children === [] ? [] : [[0, count($children) - 1, 0, strlen($bare), false]];
         $positions = $this->parsedSource === null;
         $document = Node::mirrorReadonly(
             $tree,
@@ -371,6 +372,13 @@ trait WriteLocalAndUnspelledRepair
             SpanMarkRows::of($this->nodeRead, $tree),
         );
         $nodes = $document->children();
+        if ($ranges !== null) {
+            $settled ??= $local !== null
+                ? $this->unspelledSettled($tree, $layout, $options, $local[0], $local[1], $bare, $ranges)
+                : $this->bareSettledGroups($tree, $layout, $options, $bare, $ranges, $nodes);
+        }
+        $settled ??= [];
+        $ranges ??= $children === [] ? [] : [[0, count($children) - 1, 0, strlen($bare), false]];
         [$linkKeys, $abbreviations, $foldedScope] = $this->passesScope($children, $options);
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
         $joined = '';
@@ -391,6 +399,9 @@ trait WriteLocalAndUnspelledRepair
         $rewritten = 0;
         foreach ($ranges as [$first, $last, $start, $end]) {
             if (isset($settled[$first])) {
+                // C2-W-133: the pass this group skips would have written it and read it once.
+                $rewritten += $end - $start + 1;
+                $charged += $end - $start + ($written ? 2 : 1);
                 $joined .= substr($bare, $at, $end - $at);
                 $joinedAuthored .= substr($bare, $at, $end - $at);
                 $at = $end;
