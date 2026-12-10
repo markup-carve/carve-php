@@ -410,7 +410,10 @@ final class ReadonlyTransformsTest extends TestCase
                 new Paragraph([new Text('After.')]),
             ])),
             new DocumentTransform('reverse', static fn (Document $view): Document => $view->withChildren(array_reverse($view->children))),
-            new DocumentTransform('dropFirst', static fn (Document $view): Document => $view->withChildren(array_slice($view->children, 1))),
+            new DocumentTransform(
+                'dropFirst',
+                static fn (Document $view): Document => $view->withChildren(array_slice($view->children, 1)),
+            ),
         ];
         $inputs = [$source, Carve::parse($source), Carve::decodeTree(Carve::encodeTree(Carve::parse($source)))];
         foreach ($transforms as $transform) {
