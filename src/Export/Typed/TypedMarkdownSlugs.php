@@ -26,6 +26,9 @@ use MarkupCarve\Carve\Ast\Generated\LiteralInline;
 use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\Mention;
 use MarkupCarve\Carve\Ast\Generated\NonBreakingSpace;
+use MarkupCarve\Carve\Ast\Generated\Ruby;
+use MarkupCarve\Carve\Ast\Generated\RubyPair;
+use MarkupCarve\Carve\Ast\Generated\Section;
 use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
 use MarkupCarve\Carve\Ast\Generated\Symbol;
@@ -72,7 +75,7 @@ final class TypedMarkdownSlugs
                 }
             } elseif (
                 $child instanceof BlockQuote || $child instanceof Div || $child instanceof Admonition || $child instanceof Directive
-                || $child instanceof ListNode || $child instanceof ListItem
+                || $child instanceof ListNode || $child instanceof ListItem || $child instanceof Section
             ) {
                 $this->collect($child->children);
             } elseif ($child instanceof IncludeNode) {
@@ -146,6 +149,7 @@ final class TypedMarkdownSlugs
             $node instanceof Mention => $node->label ?? '@' . $node->target,
             $node instanceof Xref => ($node->href === null ? null : $this->leaves->xrefText($node->key)) ?? '</#' . $node->key . '>',
             $node instanceof CaptionNumber => $node->n === null ? '#' : (string)$node->n,
+            $node instanceof Ruby => implode('', array_map(fn (RubyPair $pair): string => $this->plain($pair->base, false), $node->pairs)),
             default => $this->plain($this->nodes->children($node) ?? [], $gfm),
         };
     }

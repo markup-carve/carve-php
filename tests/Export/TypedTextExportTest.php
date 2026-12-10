@@ -10,7 +10,6 @@ use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\CarveExportError;
 use MarkupCarve\Carve\Export\ExportHost;
-use MarkupCarve\Carve\Export\Exports;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Export\Typed\TypedExports;
 use MarkupCarve\Carve\Export\Typed\TypedTextExport;
@@ -23,16 +22,17 @@ use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Option\UrlPolicy;
 use MarkupCarve\Carve\Generated\Options;
-use MarkupCarve\Carve\Generated\OptionsConverter;
-use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options as EngineOptions;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\EngineExportOracle;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Throwable;
 
 final class TypedTextExportTest extends TestCase
 {
+    use EngineExportOracle;
+
     /**
      * Every clause case and example writes the bytes and the losses of the engine export.
      */
@@ -51,10 +51,9 @@ final class TypedTextExportTest extends TestCase
             foreach (TypedTextTarget::cases() as $target) {
                 $typed = (new TypedExports())->text($doc, null, $target);
                 self::assertNotNull($typed, $target->value . ' ' . $id);
-                $taken++;
-                $engine = Exports::run($target->value, TypedSources::internal($doc), []);
-                self::assertSame($engine->output, $typed->output, $target->value . ' ' . $id);
-                self::assertEquals($engine->diagnostics, $typed->diagnostics, $target->value . ' ' . $id);
+                if ($this->assertEngineExportDigest($typed, $target->value . ' ' . $id)) {
+                    $taken++;
+                }
             }
         }
         self::assertGreaterThan(3000, $taken);
@@ -90,18 +89,16 @@ final class TypedTextExportTest extends TestCase
     public function testThePublicExportersReadTheReadonlyNodes(string $source, ?Options $options): void
     {
         $doc = Carve::parse($source);
-        $selected = (new OptionsConverter($options))->toSelectedArray();
-
         $plain = (new TypedExports())->text($doc, $options, TypedTextTarget::Plain);
         $ansi = (new TypedExports())->text($doc, $options, TypedTextTarget::Ansi);
 
         self::assertNotNull($plain);
         self::assertNotNull($ansi);
-        self::assertSame(Exports::run('plain', TypedSources::internal($doc), $selected)->output, $plain->output);
-        self::assertSame(Exports::run('ansi', TypedSources::internal($doc), $selected)->output, $ansi->output);
+        self::assertSame($this->engineExport('plain')['output'], $plain->output);
+        self::assertSame($this->engineExport('ansi')['output'], $ansi->output);
         self::assertSame($plain->output, (new PlainTextExporter())->write($doc, $options));
         self::assertSame(
-            Exports::run('ansi', TypedSources::internal($doc), $selected + ['useColors' => false])->output,
+            $this->engineExport('ansi without colors')['output'],
             (new AnsiExporter(false))->write($doc, $options),
         );
     }
@@ -117,7 +114,7 @@ final class TypedTextExportTest extends TestCase
         $plain = (new TypedExports())->text($raw, null, TypedTextTarget::Plain);
         self::assertNotNull($plain);
         self::assertSame(['raw-format-dropped'], $plain->codes());
-        self::assertEquals(Exports::run('plain', TypedSources::internal($raw), [])->diagnostics, $plain->diagnostics);
+        self::assertSame($this->engineExport()['diagnostics'], self::exportJson($plain)['diagnostics']);
         self::assertSame(['raw-format-dropped'], (new PlainTextExporter())->export($raw)->codes());
         self::assertNotNull((new TypedExports())->text($raw, null, TypedTextTarget::Ansi));
 
@@ -148,7 +145,7 @@ final class TypedTextExportTest extends TestCase
             $typed = (new TypedExports())->text($doc, null, TypedTextTarget::Plain);
 
             self::assertNotNull($typed, $mode->value);
-            self::assertSame(Exports::run('plain', TypedSources::internal($doc), [])->output, $typed->output, $mode->value);
+            self::assertSame($this->engineExport($mode->value)['output'], $typed->output, $mode->value);
         }
     }
 
@@ -179,12 +176,9 @@ final class TypedTextExportTest extends TestCase
         $doc = Carve::parse($source);
         foreach (TypedTextTarget::cases() as $target) {
             $typed = (new TypedExports())->text($doc, $options, $target);
-            $engine = Exports::run($target->value, TypedSources::internal($doc), (new OptionsConverter($options))->toSelectedArray());
 
             self::assertNotNull($typed);
-            self::assertSame($engine->output, $typed->output, $target->value);
-            self::assertEquals($engine->diagnostics, $typed->diagnostics, $target->value);
-            self::assertSame($engine->suppressedDiagnostics, $typed->suppressedDiagnostics, $target->value);
+            $this->assertEngineExport($typed, $target->value, $target->value);
         }
     }
 
@@ -224,7 +218,7 @@ final class TypedTextExportTest extends TestCase
         self::assertSame("See [[the page]].\n", (new PlainTextExporter())->write($doc, $options));
         self::assertSame("See ansi.\n", (new AnsiExporter(false))->write($doc, $options));
         self::assertSame(
-            Exports::run('plain', TypedSources::internal($doc), ['extensions' => [$definition]])->output,
+            $this->engineExport()['output'],
             (new TypedExports())->text($doc, $options, TypedTextTarget::Plain)?->output,
         );
     }

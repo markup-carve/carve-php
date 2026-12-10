@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\CitationDefinition;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Comment;
 use MarkupCarve\Carve\Ast\Generated\DefinitionList;
@@ -28,6 +29,7 @@ use MarkupCarve\Carve\Ast\Generated\HardBreak;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Highlight;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Insert;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
@@ -39,6 +41,7 @@ use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\RawBlock;
+use MarkupCarve\Carve\Ast\Generated\Section;
 use MarkupCarve\Carve\Ast\Generated\SmallCaps;
 use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Generated\Span;
@@ -80,7 +83,8 @@ trait TypedMarkdownBlocks
     {
         if (
             $node instanceof Admonition || $node instanceof Directive || $node instanceof Div || $node instanceof DefinitionList
-            || $node instanceof IncludeNode || ($this->run->nodes->extensions && $node instanceof BlockExtension)
+            || $node instanceof IncludeNode || $node instanceof Section
+            || ($this->run->nodes->extensions && $node instanceof BlockExtension)
         ) {
             $run = new BlockRun();
             $this->writeBlock($run, $node);
@@ -122,6 +126,7 @@ trait TypedMarkdownBlocks
             $node instanceof LeafExtension => $this->leafExtension($node),
             $node instanceof Footnote, $node instanceof Comment, $node instanceof Frontmatter,
             $node instanceof SnippetDefinition => '',
+            $node instanceof CitationDefinition => $this->attributed($node, $node->attrs, static fn (): string => ''),
             default => throw new UnsupportedNode(),
         };
     }
@@ -281,7 +286,7 @@ trait TypedMarkdownBlocks
             $node instanceof Emphasis, $node instanceof Strong, $node instanceof Strike, $node instanceof Delete,
             $node instanceof Underline, $node instanceof Subscript, $node instanceof Superscript, $node instanceof Highlight,
             $node instanceof Insert, $node instanceof SmallCaps => $node->withChildren($children),
-            $node instanceof Span, $node instanceof Link => $node->withChildren($children),
+            $node instanceof Span, $node instanceof Link, $node instanceof InlineExtension => $node->withChildren($children),
             default => throw new UnsupportedNode(),
         };
         $this->run->losses->copied($copy, $node);

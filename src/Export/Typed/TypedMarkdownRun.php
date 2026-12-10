@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Export\ExportText;
-use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 
 /**
  * The state one readonly Markdown export shares between its block and inline writers (Exporter's for the engine path).
@@ -58,12 +58,14 @@ final class TypedMarkdownRun
     }
 
     /**
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     * Exporter::nested(): a supplied tree nested past the bound is refused.
+     *
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     public function enter(): void
     {
         if ($this->depth >= ExportText::MAX_DEPTH) {
-            throw new UnsupportedNode();
+            throw new CarveOptionError('document', 'nested deeper than ' . ExportText::MAX_DEPTH . ' levels');
         }
         $this->depth++;
     }

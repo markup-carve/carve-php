@@ -10,7 +10,6 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\Export\CarveExportError;
 use MarkupCarve\Carve\Export\ExportHost;
-use MarkupCarve\Carve\Export\Exports;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\Typed\TypedExports;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownExport;
@@ -24,10 +23,10 @@ use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Option\Social;
 use MarkupCarve\Carve\Generated\Options;
-use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options as EngineOptions;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\EngineExportOracle;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -35,6 +34,8 @@ use Throwable;
 
 final class TypedMarkdownExportTest extends TestCase
 {
+    use EngineExportOracle;
+
     /**
      * Every clause case and example the readonly export takes writes the bytes and the losses of the engine export.
      */
@@ -54,11 +55,9 @@ final class TypedMarkdownExportTest extends TestCase
             if ($markdown === null) {
                 continue;
             }
-            $taken++;
-            $engine = Exports::run('markdown', TypedSources::internal($doc), []);
-            self::assertSame($engine->output, $markdown->output, (string)$id);
-            self::assertEquals($engine->diagnostics, $markdown->diagnostics, (string)$id);
-            self::assertSame($engine->suppressedDiagnostics, $markdown->suppressedDiagnostics, (string)$id);
+            if ($this->assertEngineExportDigest($markdown, (string)$id)) {
+                $taken++;
+            }
         }
         self::assertGreaterThan(1900, $taken);
     }
@@ -100,15 +99,11 @@ final class TypedMarkdownExportTest extends TestCase
     public function testThePublicExporterReadsTheReadonlyNodes(string $source, ?Options $options): void
     {
         $doc = Carve::parse($source);
-        $selected = (new OptionsConverter($options))->toSelectedArray();
 
         $markdown = (new TypedExports())->markdown($doc, $options);
 
-        $engine = Exports::run('markdown', TypedSources::internal($doc), $selected);
-
         self::assertNotNull($markdown);
-        self::assertSame($engine->output, $markdown->output);
-        self::assertEquals($engine->diagnostics, $markdown->diagnostics);
+        $this->assertEngineExport($markdown);
         self::assertSame($markdown->output, (new MarkdownExporter())->write($doc, $options));
         self::assertSame($markdown->output, Carve::writeTo('markdown', $doc, $options));
     }
@@ -125,12 +120,9 @@ final class TypedMarkdownExportTest extends TestCase
 
         foreach ([null, new Options(maxLosses: 2)] as $options) {
             $typed = (new TypedExports())->markdown($doc, $options);
-            $engine = Exports::run('markdown', TypedSources::internal($doc), (new OptionsConverter($options))->toSelectedArray());
 
             self::assertNotNull($typed);
-            self::assertSame($engine->output, $typed->output);
-            self::assertEquals($engine->diagnostics, $typed->diagnostics);
-            self::assertSame($engine->suppressedDiagnostics, $typed->suppressedDiagnostics);
+            $this->assertEngineExport($typed);
         }
         self::assertSame(
             [
@@ -184,12 +176,9 @@ final class TypedMarkdownExportTest extends TestCase
         $doc = Carve::parse($source, $parse);
 
         $typed = (new TypedExports())->markdown($doc, $options);
-        $engine = Exports::run('markdown', TypedSources::internal($doc), (new OptionsConverter($options))->toSelectedArray());
 
         self::assertNotNull($typed);
-        self::assertSame($engine->output, $typed->output);
-        self::assertEquals($engine->diagnostics, $typed->diagnostics);
-        self::assertSame($engine->suppressedDiagnostics, $typed->suppressedDiagnostics);
+        $this->assertEngineExport($typed);
     }
 
     public function testAProfileByteLimitRefusesTheSourceAsTheEnginePathDoes(): void
@@ -211,11 +200,9 @@ final class TypedMarkdownExportTest extends TestCase
         $doc = Carve::parse($source, new Options(extensions: [ListTable::bundle()]));
 
         $typed = (new TypedExports())->markdown($doc, null);
-        $engine = Exports::run('markdown', TypedSources::internal($doc), []);
 
         self::assertNotNull($typed);
-        self::assertSame($engine->output, $typed->output);
-        self::assertEquals($engine->diagnostics, $typed->diagnostics);
+        $this->assertEngineExport($typed);
     }
 
     /**
@@ -255,11 +242,9 @@ final class TypedMarkdownExportTest extends TestCase
         $doc = Carve::parse($source, Opts::of($parse));
 
         $typed = (new TypedExports())->markdown($doc, null);
-        $engine = Exports::run('markdown', TypedSources::internal($doc), []);
 
         self::assertNotNull($typed);
-        self::assertSame($engine->output, $typed->output);
-        self::assertEquals($engine->diagnostics, $typed->diagnostics);
+        $this->assertEngineExport($typed);
     }
 
     /**
@@ -297,7 +282,7 @@ final class TypedMarkdownExportTest extends TestCase
 
         self::assertNotNull($readonly);
         self::assertSame("See [[x.wiki|the **page**]].\n", $readonly->output);
-        self::assertSame($readonly->output, Exports::run('markdown', TypedSources::internal($doc), ['extensions' => [$typed]])->output);
+        self::assertSame($this->engineExport()['output'], $readonly->output);
         self::assertSame("See object.\n", (new TypedExports())->markdown($doc, new Options(extensions: [$object]))?->output);
         self::assertSame("See object.\n", Carve::writeTo('markdown', $doc, new Options(extensions: [$object])));
     }
