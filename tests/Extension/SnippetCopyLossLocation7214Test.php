@@ -39,6 +39,31 @@ final class SnippetCopyLossLocation7214Test extends TestCase
         self::assertSame(['/children/0/children/1', 8, 12], self::losses($readonly->diagnostics)[0]);
     }
 
+    public function testEditedReferenceItselfKeepsTheEngineLocation(): void
+    {
+        $source = "{\$x}: a [^n]\n\n{{ \$x }}\n\n[^n]: Note\n";
+        $options = new Options(roundtrip: true, profile: RenderProfile::Comment);
+        $edit = new DocumentTransform('reference', static function (Document $view): Document {
+            $blocks = $view->children;
+            $copy = $blocks[1] ?? null;
+            self::assertInstanceOf(Paragraph::class, $copy);
+            $children = $copy->children;
+            $reference = $children[1] ?? null;
+            self::assertInstanceOf(FootnoteRef::class, $reference);
+            $children[1] = $reference->withKey('other');
+            $blocks[1] = $copy->withChildren($children);
+
+            return $view->withChildren($blocks);
+        });
+
+        $readonly = (new ReadonlyTransforms())->of($source, [$edit], $options, null);
+        $engine = Engine::renderWithDocumentTransforms($source, [$edit], $options);
+
+        self::assertNotNull($readonly);
+        self::assertSame($engine->html, $readonly->html);
+        self::assertSame(self::losses($engine->diagnostics), self::losses($readonly->diagnostics));
+    }
+
     /**
      * @param list<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      *
