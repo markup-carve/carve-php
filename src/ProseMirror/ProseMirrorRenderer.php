@@ -290,8 +290,8 @@ final class ProseMirrorRenderer
         $fromTree = $entry->fromTree;
         $pm = $fromTree !== null ? $fromTree($node, [
             'position' => $position,
-            'blocks' => fn (array $children): array => $this->blocks($children),
-            'inlines' => fn (array $children): array => $this->inlines($children),
+            'blocks' => $this->blocks(...),
+            'inlines' => $this->inlines(...),
         ]) : null;
 
         return is_array($pm) ? Kit::map($pm) : null;

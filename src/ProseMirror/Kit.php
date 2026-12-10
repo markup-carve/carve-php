@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\ProseMirror;
 
-use InvalidArgumentException;
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\OptionErrorReason;
 use stdClass;
 
 /**
@@ -104,7 +102,6 @@ final class Kit
     /**
      * The host's `mapping` option, checked: `nodes` and `marks`, each ProseMirror name => typed entry.
      *
-     * @throws \InvalidArgumentException
      * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array{
@@ -114,99 +111,11 @@ final class Kit
      */
     public static function mapping(mixed $mapping): array
     {
-        $out = ['nodes' => [], 'marks' => []];
-        if ($mapping === null) {
-            return $out;
-        }
-        if (!is_array($mapping)) {
-            throw new InvalidArgumentException('mapping: expected an array with "nodes" and "marks"');
-        }
-        foreach (array_keys($mapping) as $key) {
-            if ($key !== 'nodes' && $key !== 'marks') {
-                throw new CarveOptionError(
-                    'mapping',
-                    sprintf('unknown key "%s"; pass the table itself to the constructor (new ProseMirrorRenderer($mapping))', $key),
-                    OptionErrorReason::UnknownOption,
-                    '/' . str_replace(['~', '/'], ['~0', '~1'], (string)$key),
-                );
-            }
-        }
-        foreach (['nodes', 'marks'] as $kind) {
-            $entries = array_key_exists($kind, $mapping) ? $mapping[$kind] : [];
-            if (!is_array($entries)) {
-                throw new CarveOptionError('mapping', sprintf('"%s" must be a map of MappingEntry objects', $kind));
-            }
-            foreach ($entries as $name => $entry) {
-                $out[$kind][(string)$name] = self::mappingEntry($kind, (string)$name, $entry);
-            }
+        if ($mapping !== null && !is_array($mapping)) {
+            throw new CarveOptionError('mapping', 'expected nodes and marks maps of MappingEntry objects');
         }
 
-        return $out;
-    }
-
-    /**
-     * @throws \MarkupCarve\Carve\CarveOptionError
-     */
-    private static function mappingEntry(string $kind, string $name, mixed $entry): MappingEntry
-    {
-        $path = '/' . $kind . '/' . str_replace(['~', '/'], ['~0', '~1'], $name);
-        if (!$entry instanceof MappingEntry) {
-            throw new CarveOptionError(
-                'mapping',
-                sprintf('the %s "%s" must be a MappingEntry object', $kind === 'marks' ? 'mark' : 'node', $name),
-                below: $path,
-            );
-        }
-        if ($entry->as !== null) {
-            self::declaredEntry($kind, $name, $entry);
-        } elseif ($entry->toTree === null && $entry->fromTree === null) {
-            throw new CarveOptionError(
-                'mapping',
-                sprintf('the %s "%s" needs toTree or fromTree', $kind === 'marks' ? 'mark' : 'node', $name),
-                below: $path,
-            );
-        }
-
-        return $entry;
-    }
-
-    /**
-     * @param string $kind
-     * @param string $name
-     * @param \MarkupCarve\Carve\ProseMirror\MappingEntry $entry
-     *
-     * @throws \MarkupCarve\Carve\CarveOptionError
-     */
-    private static function declaredEntry(string $kind, string $name, MappingEntry $entry): void
-    {
-        $allowed = $kind === 'marks' ? ['span'] : ['span', 'div'];
-        $as = $entry->as;
-        $attributes = $entry->attributes;
-        $class = $entry->class;
-        $names = is_array($attributes) && array_is_list($attributes) ? array_values(array_filter($attributes, 'is_string')) : null;
-        if (
-            !in_array($as, $allowed, true) || $class === '' || $names === null || $names !== $attributes
-        ) {
-            throw new CarveOptionError('mapping', sprintf(
-                'the %s "%s" needs "as" (%s), a "class" and string "attributes", or "toTree" and "fromTree"',
-                $kind === 'marks' ? 'mark' : 'node',
-                $name,
-                implode(' or ', $allowed),
-            ), below: '/' . $kind . '/' . $name);
-        }
-
-        foreach ($names as $attribute) {
-            if (preg_match('/^(?:id|class)$/iD', $attribute) === 1) {
-                throw new CarveOptionError('mapping', sprintf(
-                    'the %s "%s" cannot keep the attribute "%s": '
-                        . 'Carve folds a key named id or class into the node\'s id and classes (C2-A-034). '
-                        . 'Map it with toTree and fromTree, for example as data-id.',
-                    $kind === 'marks' ? 'mark' : 'node',
-                    $name,
-                    $attribute,
-                ), below: '/' . $kind . '/' . $name);
-            }
-        }
+        return (new MappingValidator($mapping))->entries();
     }
 
     /**

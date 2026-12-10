@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\ProseMirror;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\CarveOptionError;
 
 /**
@@ -232,7 +233,10 @@ trait ProseMirrorToCarveBlocks
                 'blocks' => fn (array $content): array => $this->typedBlocks($content, $pointer),
                 'inlines' => fn (array $content): array => $this->typedInlines($content, $pointer),
             ]);
-            if ($position === 'block' ? !$node instanceof BlockContent : !$node instanceof InlineContent) {
+            if (
+                !$node instanceof Node || ($position === 'block'
+                    ? !$node instanceof BlockContent : !$node instanceof InlineContent)
+            ) {
                 throw new CarveOptionError(
                     'mapping',
                     sprintf('toTree for "%s" must return a typed %s node, not an array', $type, $position),
@@ -242,7 +246,7 @@ trait ProseMirrorToCarveBlocks
             $encoded = $this->json->node($node);
             $this->restoreCallbackPointers($node, $encoded);
 
-            return $encoded;
+            return Kit::map($encoded);
         }
         $want = $position === 'block' ? 'div' : 'span';
         if ($entry->as !== $want) {

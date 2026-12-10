@@ -360,7 +360,7 @@ final class ProseMirrorToCarve
     }
 
     /**
-     * @param array<array<string, mixed>> $content
+     * @param array<array-key, mixed> $content
      * @param string $pointer
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
@@ -383,7 +383,7 @@ final class ProseMirrorToCarve
     }
 
     /**
-     * @param array<array<string, mixed>> $content
+     * @param array<array-key, mixed> $content
      * @param string $pointer
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
@@ -411,7 +411,7 @@ final class ProseMirrorToCarve
      * @phpstan-param CallbackTree $encoded
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
-     * @param array $encoded
+     * @param array<array-key, array|bool|float|int|string|null|object> $encoded
      */
     private function restoreCallbackPointers(Node $node, array &$encoded): void
     {
@@ -433,8 +433,8 @@ final class ProseMirrorToCarve
      * @phpstan-param CallbackTree $encoded
      * @phpstan-param CallbackTree $nodes
      *
-     * @param array $nodes
-     * @param array $encoded
+     * @param array<array-key, array|bool|float|int|string|null|object> $nodes
+     * @param array<array-key, array|bool|float|int|string|null|object> $encoded
      */
     private function restoreCallbackItems(array $nodes, array &$encoded): void
     {
@@ -451,8 +451,8 @@ final class ProseMirrorToCarve
      * @phpstan-param CallbackTree $encoded
      * @phpstan-param CallbackTree $source
      *
-     * @param array $source
-     * @param array $encoded
+     * @param array<array-key, array|bool|float|int|string|null|object> $source
+     * @param array<array-key, array|bool|float|int|string|null|object> $encoded
      */
     private function copyPointers(array $source, array &$encoded): void
     {
