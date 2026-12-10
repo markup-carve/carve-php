@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Inline;
 
 use MarkupCarve\Carve\Ast\Generated\Code;
+use MarkupCarve\Carve\Ast\Generated\Emphasis;
+use MarkupCarve\Carve\Ast\Generated\Strong;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
@@ -988,11 +990,11 @@ final class Scanner
                 return $this->emit([self::NODE, $node, $start, $raw[1], false, null]);
             }
         }
-        $closed = $kind === 'code' ? $this->closedCode($value, $start, $end) : null;
-        if ($closed !== null) {
-            return $this->emit([self::NODE, $closed, $start, $end, true, null]);
-        }
         if ($kind === 'code') {
+            $closed = $this->closedCode($value, $start, $end);
+            if ($closed !== null) {
+                return $this->emit([self::NODE, $closed, $start, $end, true, null]);
+            }
             $node = $this->node(NodeType::Code, $start, $end);
         } elseif ($kind === 'literal') {
             $node = $this->node(NodeType::LiteralInline, $start, $end);
@@ -1019,6 +1021,28 @@ final class Scanner
         return $base >= 0
             ? $this->closer->code($value, $base + $start, $base + $end)
             : $this->closer->code($value, $this->c->src($start), $this->c->src($end));
+    }
+
+    /**
+     * A plain pair the finisher would close as it is (`closedCode()`), when its text has nothing to replace.
+     */
+    private function closedPair(string $m, int $i, int $j): Strong|Emphasis|null
+    {
+        if ($this->closer === null || $this->ctx->abbreviations !== [] || ($this->t[$j + 1] ?? '') === '{') {
+            return null;
+        }
+        $length = $j - $i - 1;
+        if ($length === 0 || strcspn($this->t, Tables::SMART_TRIGGERS, $i + 1, $length) !== $length) {
+            return null;
+        }
+        $value = substr($this->t, $i + 1, $length);
+        $base = $this->c->base;
+        if ($base >= 0) {
+            return $this->closer->wrapped($m === '*', $value, $base + $i, $base + $j + 1, $base + $i + 1, $base + $j);
+        }
+        $c = $this->c;
+
+        return $this->closer->wrapped($m === '*', $value, $c->src($i), $c->src($j + 1), $c->src($i + 1), $c->src($j));
     }
 
     /**
@@ -1337,6 +1361,10 @@ final class Scanner
         }
         if (!$this->flanks($j, $j + 1)[1]) {
             return -1;
+        }
+        $closed = $this->closedPair($m, $i, $j);
+        if ($closed !== null) {
+            return $this->emit([self::NODE, $closed, $i, $j + 1, true, null]);
         }
         $inner = new TokenList([[self::TEXT, substr($t, $i + 1, $j - $i - 1), $i + 1, $j, false]]);
 

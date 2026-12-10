@@ -154,11 +154,12 @@ final class InlineCloser implements InlineLeaves
     }
 
     /**
-     * A cell's formatting around one text (`InlineRunner::singleToken()`): the text closes first, as in `closesNow()`.
+     * Formatting around one plain text (`InlineRunner::singleToken()`, `Scanner::closedPair()`): the text closes first,
+     * as in `closesNow()`.
      */
-    public function wrapped(bool $strong, string $value, int $start, int $end): Strong|Emphasis
+    public function wrapped(bool $strong, string $value, int $start, int $end, int $textStart, int $textEnd): Strong|Emphasis
     {
-        $children = [$this->text($value, $start + 1, $end - 1)];
+        $children = [$this->text($value, $textStart, $textEnd)];
         $pos = $this->position($start, $end);
 
         return $strong ? new Strong($children, null, null, $pos) : new Emphasis($children, null, null, $pos);

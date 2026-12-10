@@ -354,7 +354,7 @@ final class InlineRunner
             return null;
         }
         if ($closer !== null) {
-            return $closer->wrapped($mark === '*', $inner, $start, $end);
+            return $closer->wrapped($mark === '*', $inner, $start, $end, $start + 1, $end - 1);
         }
         $node = $mark === '*' ? new InlineBuilder(NodeType::Strong, 'strong') : new InlineBuilder(NodeType::Emphasis, 'emphasis');
         $node->start = $start;

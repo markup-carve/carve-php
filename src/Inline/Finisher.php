@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
+use MarkupCarve\Carve\Ast\Generated\Code;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -120,8 +121,8 @@ final class Finisher
             }
             $node = $item[1];
             if ($node instanceof InlineContent) {
-                // Closed as it was read (`Scanner::withCloser()`): a code span, which `nodeItem()` reads so.
-                $this->visible = -1;
+                assert(is_int($item[3]));
+                $this->closedItem($node, $item[3]);
                 $prev = self::NODE_END;
                 $out[] = $node;
                 $k++;
@@ -139,6 +140,22 @@ final class Finisher
         }
 
         return $out;
+    }
+
+    /**
+     * A node closed as it was read (`Scanner::withCloser()`) leaves the state `nodeItem()` leaves for it: a code span
+     * no visible character, a plain pair that of its text, as `plainNode()` reads it.
+     */
+    private function closedItem(InlineContent $node, int $te): void
+    {
+        if ($node instanceof Code) {
+            $this->visible = -1;
+
+            return;
+        }
+        $this->smartEnd = -2;
+        $last = ord($this->t[$te - 2]);
+        $this->visible = $last < 0x80 ? $last : Chars::before($this->t, $te - 1);
     }
 
     /**
