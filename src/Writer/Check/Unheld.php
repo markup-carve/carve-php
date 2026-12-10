@@ -69,27 +69,56 @@ final class Unheld
      */
     private function reportMarked(Node $parsed, ?Node $stop, string $source, array $candidate, int $shift): void
     {
-        $ranges = $candidate['ranges'] ?? null;
-        if (!is_array($ranges)) {
+        [$ranges, $types] = $this->traced($candidate);
+        if ($ranges === null) {
             return;
         }
         $rebase = $this->groupRebase();
         $stageB = $this->c->stageB;
         $span = $stop === null ? null : ($ranges[$rebase($stop->path)] ?? null);
-        if (!$stageB && (!is_array($span) || !is_int($span[1] ?? null))) {
+        if (!$stageB && $span === null) {
             return;
         }
         // C2-W-088 Stage B: every construct of the block is reported, also before and behind the stop.
         $behind = $stageB ? 0 : $span[1] + $shift;
         $texts = $this->writtenTexts($this->c->w->group, $ranges, $rebase, $shift);
         $held = is_string($candidate['compactNodes'] ?? null) ? $candidate['compactNodes'] : '';
-        $types = self::typeIds(is_array($candidate['nodeTypes'] ?? null) ? $candidate['nodeTypes'] : []);
         $pending = array_reverse($parsed->children());
         while (($node = array_pop($pending)) !== null) {
             if (!$this->reportNode($node, $texts, $held, $types, $shift, $source, $behind) || $stageB) {
                 array_push($pending, ...array_reverse($node->children()));
             }
         }
+    }
+
+    /**
+     * The byte range of each written node of the trace by path, null where the trace records none, and the id of each
+     * node type of the trace.
+     *
+     * @param array<string, mixed> $candidate
+     *
+     * @return array{array<string, array{int, int}>|null, array<string, int>}
+     */
+    private function traced(array $candidate): array
+    {
+        $types = [];
+        foreach (is_array($candidate['nodeTypes'] ?? null) ? $candidate['nodeTypes'] : [] as $id => $type) {
+            if (is_string($type) && is_int($id)) {
+                $types[$type] = $id;
+            }
+        }
+        $raw = $candidate['ranges'] ?? null;
+        if (!is_array($raw)) {
+            return [null, $types];
+        }
+        $ranges = [];
+        foreach ($raw as $path => $range) {
+            if (is_string($path) && is_array($range) && is_int($range[0] ?? null) && is_int($range[1] ?? null)) {
+                $ranges[$path] = [$range[0], $range[1]];
+            }
+        }
+
+        return [$ranges, $types];
     }
 
     /**
@@ -107,23 +136,6 @@ final class Unheld
             static fn (array $match): string => '/children/' . ((int)$match[1] - $first),
             $path,
         ) ?? $path;
-    }
-
-    /**
-     * @param array<mixed> $nodeTypes
-     *
-     * @return array<string, int> The id of each node type of the trace.
-     */
-    private static function typeIds(array $nodeTypes): array
-    {
-        $types = [];
-        foreach ($nodeTypes as $id => $type) {
-            if (is_string($type) && is_int($id)) {
-                $types[$type] = $id;
-            }
-        }
-
-        return $types;
     }
 
     /**
@@ -206,7 +218,7 @@ final class Unheld
 
     /**
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param array<mixed> $ranges
+     * @param array<string, array{int, int}> $ranges
      * @param \Closure(string): string $rebase
      * @param int $shift
      *
@@ -222,7 +234,7 @@ final class Unheld
         while (($item = array_pop($pending)) !== null) {
             [$node, $owner] = $item;
             $range = $ranges[$rebase($node->path)] ?? null;
-            if ($node->kind === NodeType::Text && is_array($range) && is_int($range[0] ?? null) && is_int($range[1] ?? null)) {
+            if ($node->kind === NodeType::Text && $range !== null) {
                 $texts[] = [$node, $owner, $range[0] + $shift, $range[1] + $shift];
             }
             // C2-A-175: as in carve-js `mapWritten`, ruby pair text is no text of the map.
@@ -242,7 +254,7 @@ final class Unheld
      * a node written into another (C2-W-112) leaves the texts behind it unmapped.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $children
-     * @param array<mixed> $ranges
+     * @param array<string, array{int, int}> $ranges
      * @param \Closure(string): string $rebase
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Node>
@@ -260,7 +272,7 @@ final class Unheld
         $at = 0;
         foreach ($children as $k => $child) {
             $range = $ranges[$rebase($child->path)] ?? null;
-            if ($child->kind === NodeType::Text && is_array($range) && is_int($range[1] ?? null)) {
+            if ($child->kind === NodeType::Text && $range !== null) {
                 $at = max($at, $range[1]);
 
                 continue;
