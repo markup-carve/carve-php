@@ -5604,7 +5604,6 @@
             "static summarizeTreeChanges(MarkupCarve\\Carve\\Ast\\Generated\\Document $before, MarkupCarve\\Carve\\Ast\\Generated\\Document $after, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL): array",
             "static tableGrid(MarkupCarve\\Carve\\Ast\\Node $table): array",
             "static treeFingerprint(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree): string",
-            "static tryRenderHtmlStreaming(string $source, Closure $sink, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\StreamOutcome",
             "static validateTree(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $tree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, ?MarkupCarve\\Carve\\Json\\AnnotationRanges $annotations = NULL): void",
             "static version(): ?string",
             "static write(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Generated\\Options $options = NULL, MarkupCarve\\Carve\\Layout\\Layout|string|null $layout = NULL): string",
@@ -5652,7 +5651,6 @@
             "renderWithTablePreservation(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $sourceOrTree, MarkupCarve\\Carve\\Preservation\\TableTarget $target, ?MarkupCarve\\Carve\\Preservation\\TablePreservationOptions $run = NULL): MarkupCarve\\Carve\\Preservation\\TablePreservationOutput",
             "smartTypographyTree(MarkupCarve\\Carve\\Ast\\Generated\\Document $document, string $locale = 'en'): MarkupCarve\\Carve\\Ast\\Generated\\Document",
             "summarizeTreeChanges(MarkupCarve\\Carve\\Ast\\Generated\\Document $before, MarkupCarve\\Carve\\Ast\\Generated\\Document $after): array",
-            "tryRenderHtmlStreaming(string $source, Closure $sink, ?MarkupCarve\\Carve\\Generated\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\StreamOutcome",
             "validateTree(MarkupCarve\\Carve\\Ast\\Generated\\Document|string $tree): void",
             "write(MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, MarkupCarve\\Carve\\Layout\\Layout|string|null $layout = NULL): string",
             "writeTo(string $target, MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, ?MarkupCarve\\Carve\\Output\\WriterRegistry $registry = NULL): string",
@@ -9954,32 +9952,6 @@
         "properties": [
             "readonly int $column",
             "readonly int $line"
-        ]
-    },
-    "MarkupCarve\\Carve\\StreamOutcome": {
-        "kind": "enum",
-        "modifiers": [
-            "final"
-        ],
-        "parent": null,
-        "interfaces": [
-            "BackedEnum",
-            "UnitEnum"
-        ],
-        "traits": [],
-        "backing": "string",
-        "constants": [
-            "case Complete = \"complete\"",
-            "case NeedsAst = \"needs-ast\""
-        ],
-        "methods": [
-            "static cases(): array",
-            "static from(string|int $value): static",
-            "static tryFrom(string|int $value): ?static"
-        ],
-        "properties": [
-            "readonly string $name",
-            "readonly string $value"
         ]
     },
     "MarkupCarve\\Carve\\Writer\\CarveWriteError": {

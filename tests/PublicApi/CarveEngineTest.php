@@ -14,7 +14,6 @@ use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\OptionErrorReason;
 use MarkupCarve\Carve\ReversiblePatch\PatchDirection;
-use MarkupCarve\Carve\StreamOutcome;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use ReflectionMethod;
@@ -109,9 +108,6 @@ final class CarveEngineTest extends TestCase
             PatchDirection::Forward,
         )));
         self::assertSame(Carve::encodeTree($after), Carve::encodeTree($engine->decodeTree(Carve::encodeTree($after))));
-        self::assertSame(StreamOutcome::Complete, $engine->tryRenderHtmlStreaming("hi\n", static function (string $html): void {
-            self::assertSame('<p>hi</p>', $html);
-        }));
         self::assertSame('<p>hi</p>', $engine->writeTo('html', $engine->parse("hi\n")));
     }
 }

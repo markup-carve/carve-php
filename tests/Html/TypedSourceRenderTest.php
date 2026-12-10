@@ -17,7 +17,7 @@ use PHPUnit\Framework\TestCase;
 use Throwable;
 
 /**
- * `render(string)`, `renderWithDiagnostics(string)` and `tryRenderHtmlStreaming()` take the typed parse and the
+ * * `render(string)` and `renderWithDiagnostics(string)` take the typed parse and the
  * readonly renderer (carve-php#6691, ruling A); each result equals the engine path's.
  */
 final class TypedSourceRenderTest extends TestCase
@@ -62,18 +62,6 @@ final class TypedSourceRenderTest extends TestCase
             }
         }
         self::assertGreaterThan(1000, $taken);
-    }
-
-    public function testStreamingDeliversTheReadonlyRender(): void
-    {
-        $source = "# T\n\nSome *text* with a note[^n].\n\n[^n]: Note.\n";
-        $chunks = [];
-        Carve::tryRenderHtmlStreaming($source, static function (string $html) use (&$chunks): void {
-            $chunks[] = $html;
-        });
-
-        self::assertNotNull((new ReadonlyHtml())->ofSource($source, null, false));
-        self::assertSame([Engine::render($source)], $chunks);
     }
 
     /**

@@ -247,7 +247,7 @@ is now a readonly `Document`, or a readonly `Ast\Node` where 0.2.0 took any node
 | `renderWithDiagnostics(Node\|array\|string, array)` | `renderWithDiagnostics(Document\|string, ?Options, ?PhpRender)` |
 | `renderWithDocumentTransforms(Node\|array\|string, array $transforms, array)` | `renderWithDocumentTransforms(Document\|string, array $transforms, ?Options, ?PhpRender)` |
 | `toHtml(string, array)` | removed: `render(string, ?Options, ?PhpRender)` gives the same HTML |
-| `tryRenderHtmlStreaming(string, callable, array): 'complete'` | `tryRenderHtmlStreaming(string, Closure, ?Options, ?PhpRender): StreamOutcome`; this engine returns `StreamOutcome::Complete` or throws the refusal of `render()` |
+| `tryRenderHtmlStreaming(string, callable, array): 'complete'` | removed: 0.2 has no streaming renderer; call `render()` and pass the HTML on (markup-carve/carve#7842) |
 | `toJson(string, array)` | removed: `encodeTree(parse($source, $options))` |
 | `supportsIncrementalParagraphReuse()` | removed; it always returned `true` |
 | none | `smartTypographyTree(Document, string $locale = 'en', ?Options): Document` (C2-T-061); only `extensions` is read |
@@ -289,7 +289,7 @@ is now a readonly `Document`, or a readonly `Ast\Node` where 0.2.0 took any node
 
 Beyond the calls of C2-T-005, `Carve` keeps `SPEC_VERSION`, `NODE_TYPES`, `version()`, `headingId()`,
 `includeRegion()`, `plainText()`, `tableGrid()`, `safeCodeFence()`, `writers()`, `writeTo()`,
-`createEditorSession()`, `renderWithDocumentTransforms()` and `tryRenderHtmlStreaming()`, which
+`createEditorSession()` and `renderWithDocumentTransforms()`, which
 carve-js and carve-rs offer too. `lint()` keeps one call for source and a `PreparedLint` handle, as the specification
 lists it; options passed with a handle throw `CarveOptionError` because they belong to `prepareLint()`.
 
@@ -309,7 +309,7 @@ $second = $engine->render("More text.\n");
 
 It offers every call of `Carve` that takes options, without the options argument: `parse()`,
 `parseWithDiagnostics()`, `parseWithLayout()`, `createEditorSession()`, `render()`, `renderWithDiagnostics()`,
-`renderWithDocumentTransforms()`, `renderView()`, `renderDiff()`, `tryRenderHtmlStreaming()`, `write()`,
+`renderWithDocumentTransforms()`, `renderView()`, `renderDiff()`, `write()`,
 `writeWithDiagnostics()`, `writeTo()`, `format()`, `formatWithDiagnostics()`, `lint()`, `prepareLint()`,
 `importDocument()`, `includeDependencies()`, `decodeTree()`, `validateTree()`, `smartTypographyTree()`, `mergeTree()`,
 `createReversibleTreePatch()`, `applyReversibleTreePatch()`, `summarizeTreeChanges()`, `createSourcePatch()`,

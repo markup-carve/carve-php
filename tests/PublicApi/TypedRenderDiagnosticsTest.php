@@ -9,7 +9,6 @@ use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
-use MarkupCarve\Carve\StreamOutcome;
 use MarkupCarve\Carve\Test\Support\DependencyArrays;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
@@ -91,13 +90,5 @@ final class TypedRenderDiagnosticsTest extends TestCase
             Carve::renderWithDocumentTransforms($source, [], ...Opts::render($legacy)),
             Carve::renderWithDocumentTransforms($source, [], Opts::of($typed), $host),
         );
-        $streamed = '';
-        self::assertSame(
-            StreamOutcome::Complete,
-            Carve::tryRenderHtmlStreaming($source, static function (string $html) use (&$streamed): void {
-                $streamed = $html;
-            }, Opts::of($typed), $host),
-        );
-        self::assertSame(Carve::render($source, ...Opts::render($legacy)), $streamed);
     }
 }

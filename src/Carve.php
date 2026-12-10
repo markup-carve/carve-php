@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
-use Closure;
 use MarkupCarve\Carve\Ast\EditorSession;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Table;
@@ -264,26 +263,6 @@ final class Carve
                 TypedSources::internal($after),
                 (new OptionsConverter($options))->toSelectedArray(),
             );
-    }
-
-    /**
-     * Renders the complete document, then hands the HTML to `$sink` in one call. A refused render throws as `render()`
-     * does and never calls the sink, so this engine returns `StreamOutcome::Complete` only.
-     *
-     * @param string $source
-     * @param \Closure(string): void $sink
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
-     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
-     */
-    public static function tryRenderHtmlStreaming(
-        string $source,
-        Closure $sink,
-        ?TypedOptions $options = null,
-        ?PhpRender $host = null,
-    ): StreamOutcome {
-        $sink(self::render($source, $options, $host));
-
-        return StreamOutcome::Complete;
     }
 
     /**
