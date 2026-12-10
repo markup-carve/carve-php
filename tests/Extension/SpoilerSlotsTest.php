@@ -11,7 +11,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * markup-carve/carve#6983, C2-X-064: the catalog row of `carve.spoiler` declares no slots.
+ * markup-carve/carve#6983, C2-X-064: the catalog row of `carve.spoiler` declares no slots; its content is in `children`
+ * and a copy in the fallback (markup-carve/carve#8009).
  */
 final class SpoilerSlotsTest extends TestCase
 {
@@ -30,7 +31,7 @@ final class SpoilerSlotsTest extends TestCase
             [
                 ['type' => 'text', 'value' => 'A '],
                 [
-                    'children' => [],
+                    'children' => [['type' => 'text', 'value' => 'secret']],
                     'fallback' => [['type' => 'text', 'value' => 'secret']],
                     'name' => 'carve.spoiler',
                     'source' => ['body' => 'secret', 'form' => 'inline', 'name' => 'spoiler'],
@@ -53,6 +54,11 @@ final class SpoilerSlotsTest extends TestCase
             'markup' => [
                 "Plot :spoiler[*the* [butler](b)]{.x}.\n",
                 '<p>Plot <span class="spoiler x"><strong>the</strong> <a href="b">butler</a></span>.</p>',
+                '',
+            ],
+            'reference link' => [
+                "A :spoiler[hi [k]] b.\n\n[k]: /url\n",
+                '<p>A <span class="spoiler">hi <a href="/url">k</a></span> b.</p>',
                 '',
             ],
             'static' => [

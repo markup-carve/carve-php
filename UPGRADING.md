@@ -107,6 +107,11 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
     lists for carve-php (C2-T-003). `carve format` is gone; use `carve fmt`. `--tree` is gone; use `carve ast`, which
     takes the same `--positions` and `--no-positions`. `carve --version` still prints `carve-php X.Y.Z`, the form
     every engine now uses (C2-T-081).
+18. **Inline spoiler tree.** A `carve.spoiler` node holds the bracket content in `children`, and the standard
+    renderer writes `children`; the fallback keeps a copy for a host without the renderer (C2-X-064, carve#8009).
+    In 0.2.0 `children` was empty. A reference or footnote inside a spoiler now resolves on every path, from source,
+    from a parsed tree and from a decoded tree, and a spoiler nested in a spoiler renders as a spoiler. A host
+    renderer for `carve.spoiler` that read `fallback` reads `children` instead.
 
 ## New
 

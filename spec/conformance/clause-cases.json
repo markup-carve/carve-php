@@ -22583,7 +22583,7 @@
     "C2-X-009",
     "C2-X-024"
    ],
-   "why": "C2-X-009: The div matcher receives that name, the quoted title, the bracket label, parsed attributes and parsed body blocks. C2-X-024: A source transform carries a `source` record with `form`, `name`, canonical `body` text, and any quoted title or bracket label, plus the core node's attributes on the extension node.",
+   "why": "C2-X-009: The div matcher receives that name, the quoted title, the bracket label, parsed attributes and parsed body blocks, and also the claimed core node itself, read-only, and its source record (C2-X-024), which the extension node it makes may keep as its `source`. C2-X-024: A source transform carries a `source` record with `form`, `name`, canonical `body` text, and any quoted title or bracket label, plus the core node's attributes on the extension node.",
    "summary": "the attributes of the claimed tabs div move to the extension node and stay out of the source body",
    "kind": "parse",
    "input": "{#t}\n:::: tabs\n::: tab \"A\"\nx\n:::\n::::\n",
@@ -128388,6 +128388,573 @@
   },
   "expected": {
    "carve": "x\n"
+  },
+  "from": []
+ },
+  {
+  "id": "CC-3531",
+  "clauses": [
+   "C2-W-069",
+   "C2-W-088"
+  ],
+  "why": "C2-W-088: The bare text gives each emphasis and strong its C2-W-069 form: where that parse shows a bare pair's own delimiter in its content pairing, or its content reading on past it, write that pair braced and parse the bare text again, and take that parse as the bare parse where it reads back or still reports a kind or asks for a form; otherwise the pair stays unbraced and the first parse stands.",
+  "summary": "an emphasis behind a strong whose bare form closes early stays bare: the bare parse holds it (carve-js#6462)",
+  "kind": "format",
+  "input": "{*a*/*} /b/\n",
+  "options": {},
+  "expected": {
+   "carve": "{*a*/*} /b/\n"
+  },
+  "from": []
+ },
+  {
+  "id": "CC-3532",
+  "clauses": [
+   "C2-W-069",
+   "C2-W-088"
+  ],
+  "why": "C2-W-088: The bare text gives each emphasis and strong its C2-W-069 form: where that parse shows a bare pair's own delimiter in its content pairing, or its content reading on past it, write that pair braced and parse the bare text again, and take that parse as the bare parse where it reads back or still reports a kind or asks for a form; otherwise the pair stays unbraced and the first parse stands.",
+  "summary": "in a quote, an emphasis behind a strong whose bare form closes early stays bare (carve-js#6462)",
+  "kind": "format",
+  "input": "> {*a*/*} /b*/+\n",
+  "options": {},
+  "expected": {
+   "carve": "> {*a*/*} /b*/+\n"
+  },
+  "from": []
+ },
+  {
+  "id": "CC-3533",
+  "clauses": [
+   "C2-W-069",
+   "C2-W-088"
+  ],
+  "why": "C2-W-088: The bare text gives each emphasis and strong its C2-W-069 form: where that parse shows a bare pair's own delimiter in its content pairing, or its content reading on past it, write that pair braced and parse the bare text again, and take that parse as the bare parse where it reads back or still reports a kind or asks for a form; otherwise the pair stays unbraced and the first parse stands.",
+  "summary": "in a quote in an item, a strong behind an emphasis whose bare form closes early stays bare (carve-js#6462)",
+  "kind": "format",
+  "input": "- > {/a/*/} *b* c\n",
+  "options": {},
+  "expected": {
+   "carve": "- > {/a/*/} *b* c\n"
+  },
+  "from": []
+ },
+  {
+  "id": "CC-3537",
+  "clauses": [
+   "C2-X-011",
+   "C2-X-024"
+  ],
+  "why": "C2-X-011: The fence matcher receives that language, the title, the bracket label, parsed attributes and the code text value, and also the claimed core node itself, read-only, and its source record (C2-X-024), which the extension node it makes may keep as its `source`. C2-X-024: Where the fallback is the claimed core node, it is that node without these attributes, which the extension node holds",
+  "summary": "a claimed math fence keeps the claimed code block, without its attributes, as its fallback and its source spelling as `source` (carve#8002)",
+  "kind": "parse",
+  "input": "{#m .wide}\n``` math \"Area *of* a circle\"\nA = \\pi r^2\n```\n",
+  "options": {
+   "extensions": [
+    "carve.mathBlock"
+   ]
+  },
+  "expected": {
+   "children": [
+    {
+     "type": "block_extension",
+     "name": "carve.mathBlock",
+     "version": "1",
+     "children": [],
+     "payload": [
+      {
+       "format": "application/x-tex",
+       "value": "A = \\pi r^2\n"
+      }
+     ],
+     "fallback": [
+      {
+       "type": "code_block",
+       "value": "A = \\pi r^2\n",
+       "syntax": "math",
+       "title": [
+        {
+         "type": "text",
+         "value": "Area *of* a circle"
+        }
+       ]
+      }
+     ],
+     "source": {
+      "form": "fence",
+      "name": "math",
+      "body": "A = \\pi r^2\n",
+      "title": "Area *of* a circle"
+     },
+     "attrs": {
+      "id": "m",
+      "classes": [
+       "wide"
+      ]
+     }
+    }
+   ]
+  },
+  "from": []
+ },
+ {
+  "id": "CC-3542",
+  "clauses": [
+   "C2-X-064",
+   "C2-A-122"
+  ],
+  "why": "C2-X-064: The `carve.spoiler` node holds the bracket content in `children`, which its renderer writes, and a copy of it in its fallback, so resolution visits the content on every path (C2-X-032, C2-A-122).",
+  "summary": "the inline spoiler holds its content in `children` and a copy in its fallback (carve#8009, replaces the tree of carve#6983)",
+  "kind": "parse",
+  "input": "A :spoiler[secret] word.\n",
+  "options": {
+   "extensions": [
+    "carve.spoiler",
+    "carve.spoilerBlock"
+   ]
+  },
+  "expected": {
+   "children": [
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "text",
+       "value": "A "
+      },
+      {
+       "type": "inline_extension",
+       "name": "carve.spoiler",
+       "version": "1",
+       "children": [
+        {
+         "type": "text",
+         "value": "secret"
+        }
+       ],
+       "fallback": [
+        {
+         "type": "text",
+         "value": "secret"
+        }
+       ],
+       "source": {
+        "form": "inline",
+        "name": "spoiler",
+        "body": "secret"
+       }
+      },
+      {
+       "type": "text",
+       "value": " word."
+      }
+     ]
+    }
+   ]
+  },
+  "from": []
+ },
+ {
+  "id": "CC-3543",
+  "clauses": [
+   "C2-X-064",
+   "C2-X-032"
+  ],
+  "why": "C2-X-064: The `carve.spoiler` node holds the bracket content in `children`, which its renderer writes, and a copy of it in its fallback, so resolution visits the content on every path (C2-X-032, C2-A-122). C2-X-032: Resolution visits one view of an extension node: its `children` and named slots when a renderer is registered in the selected mode's channel (C2-X-033, C2-X-052) for its name and version or for an extension node whose slots hold it, and the profile admits the node (C2-H-163), and its fallback otherwise.",
+  "summary": "a reference link in a top-level inline spoiler writes the link from source (carve#8009)",
+  "kind": "render",
+  "input": "A :spoiler[hi [k]] b.\n\n[k]: /url\n",
+  "options": {
+   "extensions": [
+    "carve.spoiler",
+    "carve.spoilerBlock"
+   ],
+   "renderers": {
+    "carve.spoiler": "standard",
+    "carve.spoilerBlock": "standard"
+   }
+  },
+  "expected": {
+   "html": "<p>A <span class=\"spoiler\">hi <a href=\"/url\">k</a></span> b.</p>"
+  },
+  "from": []
+ },
+ {
+  "id": "CC-3544",
+  "clauses": [
+   "C2-X-064",
+   "C2-X-032"
+  ],
+  "why": "C2-X-064: The `carve.spoiler` node holds the bracket content in `children`, which its renderer writes, and a copy of it in its fallback, so resolution visits the content on every path (C2-X-032, C2-A-122). C2-X-032: Resolution visits one view of an extension node: its `children` and named slots when a renderer is registered in the selected mode's channel (C2-X-033, C2-X-052) for its name and version or for an extension node whose slots hold it, and the profile admits the node (C2-H-163), and its fallback otherwise.",
+  "summary": "a reference link in a top-level inline spoiler writes the link from a parsed tree whose `children` are unresolved (carve#8009)",
+  "kind": "render",
+  "tree": {
+   "type": "document",
+   "astVersion": "3.0",
+   "extensions": [
+    {
+     "name": "carve.spoiler",
+     "required": false,
+     "slots": [],
+     "version": "1"
+    }
+   ],
+   "children": [
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "text",
+       "value": "A "
+      },
+      {
+       "type": "inline_extension",
+       "name": "carve.spoiler",
+       "version": "1",
+       "source": {
+        "name": "spoiler",
+        "body": "hi [k]",
+        "form": "inline"
+       },
+       "children": [
+        {
+         "type": "text",
+         "value": "hi "
+        },
+        {
+         "type": "link",
+         "key": "k",
+         "namespace": "link",
+         "refForm": "shortcut",
+         "children": [
+          {
+           "type": "text",
+           "value": "k"
+          }
+         ]
+        }
+       ],
+       "fallback": [
+        {
+         "type": "text",
+         "value": "hi "
+        },
+        {
+         "type": "link",
+         "key": "k",
+         "namespace": "link",
+         "refForm": "shortcut",
+         "href": "/url",
+         "children": [
+          {
+           "type": "text",
+           "value": "k"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "value": " b."
+      }
+     ]
+    },
+    {
+     "type": "link_reference_definition",
+     "key": "k",
+     "namespace": "link",
+     "href": "/url"
+    }
+   ]
+  },
+  "options": {
+   "extensions": [
+    "carve.spoiler",
+    "carve.spoilerBlock"
+   ],
+   "renderers": {
+    "carve.spoiler": "standard",
+    "carve.spoilerBlock": "standard"
+   }
+  },
+  "expected": {
+   "html": "<p>A <span class=\"spoiler\">hi <a href=\"/url\">k</a></span> b.</p>"
+  },
+  "from": []
+ },
+ {
+  "id": "CC-3545",
+  "clauses": [
+   "C2-X-064",
+   "C2-X-032"
+  ],
+  "why": "C2-X-064: The `carve.spoiler` node holds the bracket content in `children`, which its renderer writes, and a copy of it in its fallback, so resolution visits the content on every path (C2-X-032, C2-A-122). C2-X-032: Resolution visits one view of an extension node: its `children` and named slots when a renderer is registered in the selected mode's channel (C2-X-033, C2-X-052) for its name and version or for an extension node whose slots hold it, and the profile admits the node (C2-H-163), and its fallback otherwise.",
+  "summary": "a reference link in an inline spoiler inside a tab slot writes the link from source (carve#8009)",
+  "kind": "render",
+  "input": ":::: tabs\n::: tab \"One\"\n:spoiler[hi [k]]\n:::\n::::\n\n[k]: /url\n",
+  "options": {
+   "extensions": [
+    "carve.tabs",
+    "carve.spoiler",
+    "carve.spoilerBlock"
+   ],
+   "renderers": {
+    "carve.tabs": "standard",
+    "carve.spoiler": "standard",
+    "carve.spoilerBlock": "standard"
+   }
+  },
+  "expected": {
+   "html": "<div class=\"tabs\" role=\"group\" aria-label=\"Tabs\"><input type=\"radio\" name=\"tabs-1\" id=\"tabs-1-0\" checked><label for=\"tabs-1-0\">One</label><div class=\"tab-panel\" role=\"group\" aria-label=\"One\"><p><span class=\"spoiler\">hi <a href=\"/url\">k</a></span></p></div></div>"
+  },
+  "from": []
+ },
+ {
+  "id": "CC-3546",
+  "clauses": [
+   "C2-X-064",
+   "C2-X-032"
+  ],
+  "why": "C2-X-064: The `carve.spoiler` node holds the bracket content in `children`, which its renderer writes, and a copy of it in its fallback, so resolution visits the content on every path (C2-X-032, C2-A-122). C2-X-032: Resolution visits one view of an extension node: its `children` and named slots when a renderer is registered in the selected mode's channel (C2-X-033, C2-X-052) for its name and version or for an extension node whose slots hold it, and the profile admits the node (C2-H-163), and its fallback otherwise.",
+  "summary": "a reference link in an inline spoiler inside a tab slot writes the link from a parsed tree whose `children` are unresolved (carve#8009)",
+  "kind": "render",
+  "tree": {
+   "type": "document",
+   "astVersion": "3.0",
+   "extensions": [
+    {
+     "name": "carve.spoiler",
+     "required": false,
+     "slots": [],
+     "version": "1"
+    },
+    {
+     "name": "carve.tab",
+     "required": false,
+     "slots": [
+      "title",
+      "body"
+     ],
+     "version": "1"
+    },
+    {
+     "name": "carve.tabs",
+     "required": false,
+     "slots": [
+      "tabs"
+     ],
+     "version": "1"
+    }
+   ],
+   "children": [
+    {
+     "type": "block_extension",
+     "name": "carve.tabs",
+     "version": "1",
+     "source": {
+      "name": "tabs",
+      "body": "::: tab \"One\"\n:spoiler[hi [k]]\n:::\n",
+      "form": "div"
+     },
+     "children": [],
+     "fallback": [
+      {
+       "type": "paragraph",
+       "children": [
+        {
+         "type": "strong",
+         "children": [
+          {
+           "type": "text",
+           "value": "One"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "children": [
+        {
+         "type": "span",
+         "attrs": {
+          "classes": [
+           "ext-spoiler"
+          ]
+         },
+         "children": [
+          {
+           "type": "text",
+           "value": "hi "
+          },
+          {
+           "type": "link",
+           "key": "k",
+           "namespace": "link",
+           "refForm": "shortcut",
+           "href": "/url",
+           "children": [
+            {
+             "type": "text",
+             "value": "k"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "slots": {
+      "tabs": [
+       {
+        "type": "block_extension",
+        "name": "carve.tab",
+        "version": "1",
+        "source": {
+         "name": "tab",
+         "body": ":spoiler[hi [k]]\n",
+         "form": "div",
+         "title": "One"
+        },
+        "children": [],
+        "fallback": [
+         {
+          "type": "paragraph",
+          "children": [
+           {
+            "type": "strong",
+            "children": [
+             {
+              "type": "text",
+              "value": "One"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "paragraph",
+          "children": [
+           {
+            "type": "span",
+            "attrs": {
+             "classes": [
+              "ext-spoiler"
+             ]
+            },
+            "children": [
+             {
+              "type": "text",
+              "value": "hi "
+             },
+             {
+              "type": "link",
+              "key": "k",
+              "namespace": "link",
+              "refForm": "shortcut",
+              "href": "/url",
+              "children": [
+               {
+                "type": "text",
+                "value": "k"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ],
+        "slots": {
+         "body": [
+          {
+           "type": "paragraph",
+           "children": [
+            {
+             "type": "inline_extension",
+             "name": "carve.spoiler",
+             "version": "1",
+             "source": {
+              "name": "spoiler",
+              "body": "hi [k]",
+              "form": "inline"
+             },
+             "children": [
+              {
+               "type": "text",
+               "value": "hi "
+              },
+              {
+               "type": "link",
+               "key": "k",
+               "namespace": "link",
+               "refForm": "shortcut",
+               "children": [
+                {
+                 "type": "text",
+                 "value": "k"
+                }
+               ]
+              }
+             ],
+             "fallback": [
+              {
+               "type": "text",
+               "value": "hi "
+              },
+              {
+               "type": "link",
+               "key": "k",
+               "namespace": "link",
+               "refForm": "shortcut",
+               "href": "/url",
+               "children": [
+                {
+                 "type": "text",
+                 "value": "k"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ],
+         "title": [
+          {
+           "type": "text",
+           "value": "One"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "type": "link_reference_definition",
+     "key": "k",
+     "namespace": "link",
+     "href": "/url"
+    }
+   ]
+  },
+  "options": {
+   "extensions": [
+    "carve.tabs",
+    "carve.spoiler",
+    "carve.spoilerBlock"
+   ],
+   "renderers": {
+    "carve.tabs": "standard",
+    "carve.spoiler": "standard",
+    "carve.spoilerBlock": "standard"
+   }
+  },
+  "expected": {
+   "html": "<div class=\"tabs\" role=\"group\" aria-label=\"Tabs\"><input type=\"radio\" name=\"tabs-1\" id=\"tabs-1-0\" checked><label for=\"tabs-1-0\">One</label><div class=\"tab-panel\" role=\"group\" aria-label=\"One\"><p><span class=\"spoiler\">hi <a href=\"/url\">k</a></span></p></div></div>"
   },
   "from": []
  }

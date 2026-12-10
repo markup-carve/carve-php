@@ -165,7 +165,8 @@ $result = Carve::renderWithDocumentTransforms(
 unless the author wrote it.
 
 `Spoiler::bundle()` claims `:spoiler[text]` (`carve.spoiler`, a `<span class="spoiler">`) and `::: spoiler "Title"`
-(`carve.spoilerBlock`, a `<details class="spoiler">`). Static mode reveals both: the span gains `spoiler-revealed`,
+(`carve.spoilerBlock`, a `<details class="spoiler">`). The inline node holds its content in `children`, which the
+renderer writes, and a copy in its fallback. Static mode reveals both: the span gains `spoiler-revealed`,
 and the block becomes a `<section class="spoiler spoiler-revealed">` headed by `<h3 class="spoiler-title">`.
 
 Without a renderer, a titled div falls back to its title as a strong paragraph and then its body.
