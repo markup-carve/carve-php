@@ -163,6 +163,11 @@ final class TypedViewResolver
     private ?NodeWalker $walker = null;
 
     /**
+     * C2-H-062: a claimed fence's caption belongs to its extension node, whether or not a renderer is registered.
+     */
+    private TypedExtensionView $fences;
+
+    /**
      * C2-N-090: the first definition of each name, for the plain text of a use's copy.
      *
      * @var array<string, \MarkupCarve\Carve\Ast\Generated\SnippetDefinition>
@@ -212,10 +217,11 @@ final class TypedViewResolver
     ) {
         // C2-X-032: an extension node a renderer claims is walked through its view, as the renderer walks it.
         $this->extensionView = $o->rendered === [] ? null : new TypedExtensionView($o->rendered);
+        $this->fences = $this->extensionView ?? new TypedExtensionView([]);
     }
 
     /**
-     *   object twice, a kind the readonly renderer does not write, a claimed fence's caption, or a table whose column
+     *   object twice, a kind the readonly renderer does not write, or a table whose column
      *   alignment no longer follows its head.
      */
     public function resolve(Document $view): TypedResolution
@@ -310,8 +316,6 @@ final class TypedViewResolver
                     $this->checkAlignment($node);
                 }
                 $this->collect($node->columns, $headings);
-            } elseif ($node instanceof BlockExtension && $this->walker === null) {
-                $this->refuseClaimedFence($node);
             }
             if ($node instanceof IncludeNode && $node->children !== null) {
                 $this->collectInclude($node, $children, $headings);
@@ -418,6 +422,9 @@ final class TypedViewResolver
             // A definition resolves for its copies, through every list of an extension node it holds.
             return [$node->attrs, $this->walker->children($node)];
         }
+        if ($node instanceof BlockExtension && $this->extensionView === null && $this->fences->captionedFence($node) !== null) {
+            return [$node->attrs, $this->fences->kids($node)];
+        }
         try {
             return $this->viewChildrenOf($node, $claimed);
         } catch (UnsupportedNode $refused) {
@@ -460,20 +467,6 @@ final class TypedViewResolver
         foreach ($table->columns as $at => $column) {
             $resolved = $alignment->column($at, $column->align, $column->valign, $column->width);
             if ($resolved->resolvedAlign !== $column->resolvedAlign || $resolved->resolvedValign !== $column->resolvedValign) {
-                throw new UnsupportedNode();
-            }
-        }
-    }
-
-    /**
-     * The engine numbers a claimed fence's caption through the extension node; this renderer writes none.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
-     */
-    private function refuseClaimedFence(BlockExtension $node): void
-    {
-        foreach ($node->fallback ?? [] as $block) {
-            if ($block instanceof CodeBlock && $block->caption !== null) {
                 throw new UnsupportedNode();
             }
         }
@@ -684,8 +677,8 @@ final class TypedViewResolver
     private function captionOf(object $node): ?Caption
     {
         if ($node instanceof BlockExtension) {
-            // A whole tree numbers a claimed fence's caption through its extension node, as the engine does.
-            return $this->walker === null ? null : $this->extensionView?->captionedFence($node)?->caption;
+            // A claimed fence's caption is numbered through its extension node, as the engine does.
+            return $this->fences->captionedFence($node)?->caption;
         }
 
         return $node instanceof Paragraph || $node instanceof CodeBlock || $node instanceof BlockQuote || $node instanceof Table
@@ -698,7 +691,8 @@ final class TypedViewResolver
     private function isPanel(object $node): bool
     {
         return $node instanceof Table
-            || ($node instanceof Paragraph || $node instanceof CodeBlock || $node instanceof BlockQuote) && $node->caption !== null;
+            || ($node instanceof Paragraph || $node instanceof CodeBlock || $node instanceof BlockQuote || $node instanceof BlockExtension)
+                && $this->captionOf($node) !== null;
     }
 
     /**
@@ -716,7 +710,7 @@ final class TypedViewResolver
     private function panelId(object $panel): ?string
     {
         return $panel instanceof Table || $panel instanceof Paragraph || $panel instanceof CodeBlock || $panel instanceof BlockQuote
-            ? $panel->attrs?->id : null;
+            || $panel instanceof BlockExtension ? $panel->attrs?->id : null;
     }
 
     private function target(?string $id): void
