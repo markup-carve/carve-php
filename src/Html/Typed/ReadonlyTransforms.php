@@ -597,14 +597,12 @@ final class ReadonlyTransforms
 
     /**
      * The kinds the engine expands again on a changed view, which the readonly renderer reads as the parse expanded
-     * them: snippets and expanded includes. An include the parse left unresolved has nothing to expand again.
-     * TypedViewResolver derives every other result again.
+     * them: snippets. TypedViewResolver derives every other result again, per file of an expanded include (C2-N-053).
      */
     private function resolvedAgain(object $node): bool
     {
         return $node instanceof SnippetUse
-            || ($node instanceof SnippetDefinition && ($this->authored === null || !isset($this->authored[$node])))
-            || ($node instanceof IncludeNode && $node->children !== null && $this->definesOwn($node->children));
+            || ($node instanceof SnippetDefinition && ($this->authored === null || !isset($this->authored[$node])));
     }
 
     /**

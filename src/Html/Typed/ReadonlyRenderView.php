@@ -183,16 +183,11 @@ final class ReadonlyRenderView
 
     /**
      * Whether the tree holds a snippet use.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode An expanded include.
      */
     private function scan(Document $doc): bool
     {
         $uses = false;
         foreach ((new NodeWalker($doc))->walk() as $node) {
-            if ($node instanceof IncludeNode && $node->children !== null) {
-                throw new UnsupportedNode();
-            }
             $uses = $uses || $node instanceof SnippetUse;
         }
 

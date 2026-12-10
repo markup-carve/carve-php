@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Html\Typed;
 use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
-use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\BlockQuote;
 use MarkupCarve\Carve\Ast\Generated\Caption;
@@ -24,7 +23,6 @@ use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\LeafExtension;
 use MarkupCarve\Carve\Ast\Generated\Link;
-use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
@@ -66,21 +64,21 @@ final class TypedViewResolver
     private TypedResolution $resolution;
 
     /**
-     * C2-B-085: the first definition of each key among the document's blocks.
+     * C2-B-085: the definitions of the document's blocks.
+     */
+    private TypedViewScope $top;
+
+    /**
+     * The scope of the file the walk is in (C2-N-053).
+     */
+    private TypedViewScope $scope;
+
+    /**
+     * The scope of each use, expanded include and footnote definition that stands in an included file.
      *
-     * @var array<string, \MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition>
+     * @var \WeakMap<object, \MarkupCarve\Carve\Html\Typed\TypedViewScope>
      */
-    private array $links = [];
-
-    /**
-     * @var array<string, \MarkupCarve\Carve\Ast\Generated\Footnote>
-     */
-    private array $footnotes = [];
-
-    /**
-     * @var array<string, \MarkupCarve\Carve\Ast\Generated\AbbreviationDef>
-     */
-    private array $abbreviations = [];
+    private WeakMap $scopes;
 
     /**
      * Notes in number order: a footnote definition or an inline footnote.
@@ -228,6 +226,7 @@ final class TypedViewResolver
         $this->seen = new WeakMap();
         $this->visited = new WeakMap();
         $this->headings = new WeakMap();
+        $this->scopes = new WeakMap();
         $this->resolution = new TypedResolution($this->results, $this->o->parseIds, $this->visited);
         $quotes = $this->o->smartTypography ? $this->o->quotes : null;
         // Results not derived yet read as unresolved, as the engine clears them before it resolves again.
@@ -252,14 +251,25 @@ final class TypedViewResolver
 
     private function definitions(Document $view): void
     {
-        foreach ($view->children as $block) {
-            if ($block instanceof LinkReferenceDefinition) {
-                $this->links[$block->key] ??= $block;
-            } elseif ($block instanceof Footnote) {
-                $this->footnotes[$block->key] ??= $block;
-            } elseif ($block instanceof AbbreviationDef) {
-                $this->abbreviations[$block->key] ??= $block;
-            }
+        $this->top = new TypedViewScope($view->children);
+        $this->scope = $this->top;
+    }
+
+    /**
+     * C2-N-053: the blocks of an expanded include are a file of their own, whose definitions its uses look up first.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\IncludeNode $include
+     * @param array<object> $blocks
+     * @param list<\MarkupCarve\Carve\Ast\Generated\Heading> $headings
+     */
+    private function collectInclude(IncludeNode $include, array $blocks, array &$headings): void
+    {
+        $outer = $this->scope;
+        $this->scope = $this->scopes[$include] = new TypedViewScope($blocks, $outer);
+        try {
+            $this->collect($blocks, $headings);
+        } finally {
+            $this->scope = $outer;
         }
     }
 
@@ -292,6 +302,9 @@ final class TypedViewResolver
                 $headings[] = $node;
             } elseif ($node instanceof Link || $node instanceof Image || $node instanceof Xref || $node instanceof Abbreviation) {
                 $this->uses[] = $node;
+                $this->inScope($node);
+            } elseif ($node instanceof FootnoteRef) {
+                $this->inScope($node);
             } elseif ($node instanceof Table) {
                 if ($this->walker === null) {
                     $this->checkAlignment($node);
@@ -300,8 +313,28 @@ final class TypedViewResolver
             } elseif ($node instanceof BlockExtension && $this->walker === null) {
                 $this->refuseClaimedFence($node);
             }
+            if ($node instanceof IncludeNode && $node->children !== null) {
+                $this->collectInclude($node, $children, $headings);
+
+                continue;
+            }
             $this->collect($children, $headings);
         }
+    }
+
+    /**
+     * Records the file of a node that stands in an included file.
+     */
+    private function inScope(object $node): void
+    {
+        if ($this->scope !== $this->top) {
+            $this->scopes[$node] = $this->scope;
+        }
+    }
+
+    private function scopeOf(object $node): TypedViewScope
+    {
+        return $this->scopes[$node] ?? $this->top;
     }
 
     /**
@@ -485,7 +518,7 @@ final class TypedViewResolver
 
     private function noteRef(FootnoteRef $mark): void
     {
-        $definition = $this->footnotes[$mark->key] ?? null;
+        $definition = $this->scopeOf($mark)->footnote($mark->key);
         if ($definition === null) {
             return;
         }
@@ -712,7 +745,7 @@ final class TypedViewResolver
                     $this->results[$node] = '#' . $target;
                 }
             } elseif ($node instanceof Abbreviation) {
-                $definition = $this->abbreviations[$node->key] ?? null;
+                $definition = $this->scopeOf($node)->abbreviation($node->key);
                 if ($definition !== null) {
                     $this->results[$node] = $definition->expansion;
                 }
@@ -727,7 +760,7 @@ final class TypedViewResolver
      */
     private function linkReference(Link|Image $node, string $key): void
     {
-        $definition = $this->links[$key] ?? null;
+        $definition = $this->scopeOf($node)->link($key);
         if ($definition !== null) {
             $this->results[$node] = new TypedReference($definition->href, $definition->tooltip);
 
