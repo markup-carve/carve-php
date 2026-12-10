@@ -144,8 +144,6 @@ Class. Include resolver and limits; the legacy validator preserves the normative
 
 Fields: `IncludeResolver|Closure $resolver`, `?string $file`, `?int $depth`, `?int $bytes`, `?int $maxDiagnostics`.
 
-- `toArray(): array`
-
 ### `MarkupCarve\Carve\Generated\Option\OptionDefault`
 
 Enum. Distinguishes an omitted named option from an explicitly supplied default value.
@@ -165,8 +163,6 @@ Fields: `ImportFormat $from`, `?array $preserveHeadingIds`, `?bool $math`, `?boo
 Class. PHP host render switches outside the normative options table.
 
 Fields: `bool $xhtml`, `bool $stripAuthoredStyle`.
-
-- `toArray(): array`
 
 ### `MarkupCarve\Carve\Preservation\TablePreservationOptions`
 
@@ -209,8 +205,6 @@ Fields: `string $name`, `string $value`.
 Class. Named extension renderer registrations (C2-H-123).
 
 Fields: `array $byName`.
-
-- `toArray(): array`
 
 ### `MarkupCarve\Carve\Generated\Option\RuleState`
 
@@ -266,15 +260,11 @@ Class. A standard extension renderer, optionally configured with a mode or local
 
 Fields: `?string $mode`, `?string $locale`.
 
-- `toLegacy(): array|string`
-
 ### `MarkupCarve\Carve\Generated\Option\UrlPolicy`
 
 Class. A single allow or deny list of URL schemes (C2-H-128).
 
 Fields: `?array $allow`, `?array $deny`.
-
-- `toArray(): array`
 
 ## Tree
 

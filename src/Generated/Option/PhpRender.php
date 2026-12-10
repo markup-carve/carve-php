@@ -16,12 +16,6 @@ final readonly class PhpRender
     {
     }
 
-    /** @return array{xhtml: bool, stripAuthoredStyle: bool} */
-    public function toArray(): array
-    {
-        return ['xhtml' => $this->xhtml, 'stripAuthoredStyle' => $this->stripAuthoredStyle];
-    }
-
     /** @internal Apply host-only flags after normative options validation. */
     public function apply(LegacyOptions $options): void
     {

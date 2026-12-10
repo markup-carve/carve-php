@@ -7539,8 +7539,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(MarkupCarve\\Carve\\Include\\IncludeResolver|Closure $resolver, ?string $file = NULL, ?int $depth = NULL, ?int $bytes = NULL, ?int $maxDiagnostics = NULL)",
-            "toArray(): array"
+            "__construct(MarkupCarve\\Carve\\Include\\IncludeResolver|Closure $resolver, ?string $file = NULL, ?int $depth = NULL, ?int $bytes = NULL, ?int $maxDiagnostics = NULL)"
         ],
         "properties": [
             "readonly ?int $bytes",
@@ -7585,7 +7584,6 @@
         "methods": [
             "__construct(MarkupCarve\\Carve\\Generated\\Option\\ImportFormat $from = MarkupCarve\\Carve\\Generated\\Option\\ImportFormat::Html, ?array $preserveHeadingIds = NULL, ?bool $math = NULL, ?bool $highlight = NULL, ?bool $fencedDivs = NULL, ?bool $attributes = NULL, ?bool $inlineFootnotes = NULL, ?bool $abbreviations = NULL)",
             "assertTypedOptions(bool $typed): void",
-            "toArray(): array",
             "usesSimpleGfm(MarkupCarve\\Carve\\Generated\\Options $options): bool"
         ],
         "properties": [
@@ -7612,8 +7610,7 @@
         "constants": [],
         "methods": [
             "__construct(bool $xhtml = false, bool $stripAuthoredStyle = false)",
-            "apply(MarkupCarve\\Carve\\Options $options): void",
-            "toArray(): array"
+            "apply(MarkupCarve\\Carve\\Options $options): void"
         ],
         "properties": [
             "readonly bool $stripAuthoredStyle",
@@ -7711,8 +7708,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(array $byName = array (\n))",
-            "toArray(): array"
+            "__construct(array $byName = array (\n))"
         ],
         "properties": [
             "readonly array $byName"
@@ -7756,8 +7752,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(?string $mentionUrl = NULL, ?string $tagUrl = NULL, MarkupCarve\\Carve\\Generated\\Option\\SocialResolver|Closure|null $resolveMention = NULL, MarkupCarve\\Carve\\Generated\\Option\\SocialResolver|Closure|null $resolveTag = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\JsonValue $context = NULL)",
-            "toArray(): array"
+            "__construct(?string $mentionUrl = NULL, ?string $tagUrl = NULL, MarkupCarve\\Carve\\Generated\\Option\\SocialResolver|Closure|null $resolveMention = NULL, MarkupCarve\\Carve\\Generated\\Option\\SocialResolver|Closure|null $resolveTag = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\JsonValue $context = NULL)"
         ],
         "properties": [
             "readonly ?MarkupCarve\\Carve\\Ast\\Value\\JsonValue $context",
@@ -7867,8 +7862,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(?string $mode = NULL, ?string $locale = NULL)",
-            "toLegacy(): array|string"
+            "__construct(?string $mode = NULL, ?string $locale = NULL)"
         ],
         "properties": [
             "readonly ?string $locale",
@@ -7887,8 +7881,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(?array $allow = NULL, ?array $deny = NULL)",
-            "toArray(): array"
+            "__construct(?array $allow = NULL, ?array $deny = NULL)"
         ],
         "properties": [
             "readonly ?array $allow",

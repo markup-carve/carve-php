@@ -18,17 +18,4 @@ final readonly class StandardRenderer
             throw new CarveOptionError('renderers', 'one standard renderer setting at a time');
         }
     }
-
-    /** @return string|array{standard: array{mode: string}|array{locale: string}} */
-    public function toLegacy(): string|array
-    {
-        if ($this->mode !== null) {
-            return ['standard' => ['mode' => $this->mode]];
-        }
-        if ($this->locale !== null) {
-            return ['standard' => ['locale' => $this->locale]];
-        }
-
-        return 'standard';
-    }
 }
