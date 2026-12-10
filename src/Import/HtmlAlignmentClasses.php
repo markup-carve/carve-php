@@ -72,7 +72,8 @@ final class HtmlAlignmentClasses
      */
     public function forStyle(?string $style): ?string
     {
-        if ($style === null || $this->classes === [] || str_contains($style, '/*')) {
+        // A semicolon inside a CSS string or comment is not a declaration boundary; keep that style as authored.
+        if ($style === null || $this->classes === [] || str_contains($style, '/*') || strpbrk($style, "\"'") !== false) {
             return null;
         }
         $class = null;

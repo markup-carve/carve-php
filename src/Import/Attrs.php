@@ -119,10 +119,10 @@ final class Attrs
         if ($alignmentClass !== null) {
             $omit[] = 'style';
         }
-        $styleAlign = $alignmentClass === null && $alignStyle ? self::alignOf($node->attr('style')) : null;
+        $styleTakesPrecedence = $alignmentClass !== null || ($alignStyle && self::alignOf($node->attr('style')) !== null);
         foreach ($node->attrs as $name => $value) {
             $name = (string)$name;
-            $entry = self::authoredEntry($node, $name, $value, $omit, $styleAlign, $alignStyle, $context);
+            $entry = self::authoredEntry($node, $name, $value, $omit, $styleTakesPrecedence, $alignStyle, $context);
             if ($entry !== null) {
                 $entries[] = $entry;
             }
@@ -152,7 +152,7 @@ final class Attrs
      * @param string $name
      * @param string $value
      * @param array<string> $omit
-     * @param string|null $styleAlign
+     * @param bool $styleTakesPrecedence
      * @param bool $alignStyle
      * @param \MarkupCarve\Carve\Import\ImportContext $context
      *
@@ -163,14 +163,14 @@ final class Attrs
         string $name,
         string $value,
         array $omit,
-        ?string $styleAlign,
+        bool $styleTakesPrecedence,
         bool $alignStyle,
         ImportContext $context,
     ): ?array {
         if ($node->isElement('img') && $name === $context->djotImageAlt) {
             return ['alt', $value];
         }
-        if ($name === 'align' && $styleAlign !== null) {
+        if ($name === 'align' && $styleTakesPrecedence) {
             $context->report($node, 'import-attribute-dropped', 'Align attribute dropped: style takes precedence');
 
             return null;

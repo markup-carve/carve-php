@@ -116,4 +116,27 @@ final class AlignmentClasses6666Test extends TestCase
 
         self::assertSame("{.text-left}\nx\n", $source);
     }
+
+    public function testQuotedCssSemicolonDoesNotCreateAnAlignment(): void
+    {
+        $html = '<p style=\'--label:"foo; text-align:right; bar"; color:red\'>x</p>';
+        $source = Carve::importDocument(
+            $html,
+            new Options(),
+            new PhpImport(alignmentClasses: ['right' => 'text-right']),
+        )->source;
+
+        self::assertSame(Carve::importDocument($html)->source, $source);
+    }
+
+    public function testMappedStyleOverridesAuthoredAlignAttribute(): void
+    {
+        $source = Carve::importDocument(
+            '<p align="right" style="text-align: center;">x</p>',
+            new Options(),
+            new PhpImport(alignmentClasses: ['center' => 'text-center']),
+        )->source;
+
+        self::assertSame("{.text-center}\nx\n", $source);
+    }
 }
