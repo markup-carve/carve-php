@@ -256,10 +256,10 @@ enum Name: string
      */
     private function refused(
         string $detail,
-        string $key = '',
+        ?string $key = null,
         OptionErrorReason $reason = OptionErrorReason::InvalidValue,
     ): CarveOptionError {
-        $below = $key === '' ? '' : '/' . str_replace(['~', '/'], ['~0', '~1'], $key);
+        $below = $key === null ? '' : '/' . str_replace(['~', '/'], ['~0', '~1'], $key);
 
         return new CarveOptionError($this->value, $detail, $reason, $below);
     }

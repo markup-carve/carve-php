@@ -32,6 +32,18 @@ final class ExtensionOptionError7172Test extends TestCase
                 '/color_swatch/colour',
                 OptionErrorReason::UnknownOption,
             ],
+            'empty key' => [
+                static fn (): mixed => Name::Tabs->create(['' => 1]),
+                'tabs',
+                '/tabs/',
+                OptionErrorReason::UnknownOption,
+            ],
+            'key with a slash' => [
+                static fn (): mixed => Name::ColorSwatch->create(['a/b' => 1]),
+                'color_swatch',
+                '/color_swatch/a~1b',
+                OptionErrorReason::UnknownOption,
+            ],
             'wrong type' => [
                 static fn (): mixed => Name::ExternalLinks->create(['nofollow' => 'yes']),
                 'external_links',
