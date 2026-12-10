@@ -70,6 +70,11 @@ final class Context
     public array $layoutEntries = [];
 
     /**
+     * @var array<string, string>|null C2-L-022: the `rawRef` of each layout entry, by start and end byte.
+     */
+    private ?array $rawRefsBySpan = null;
+
+    /**
      * @var array<string, true>
      */
     private array $dataIds = [];
@@ -294,5 +299,30 @@ final class Context
         $message = Message::fill($id, $values, $index);
         $this->diagnostics[] = new Diagnostic($id, $severity, Channel::Lint, $message, $path, new ByteRange($start, $end));
         $this->findingLines[] = $this->lineOf($start);
+    }
+
+    /**
+     * C2-L-022: the `rawRef` of the reference at a path; a fallback copy of a claimed node, which the source layout
+     * does not record, reads the entry of the copy at the same span.
+     */
+    public function rawRef(string $path, int $start, int $end): ?string
+    {
+        $raw = $this->layoutEntries[$path]['rawRef'] ?? null;
+        if (is_string($raw)) {
+            return $raw;
+        }
+        if ($this->rawRefsBySpan === null) {
+            $this->rawRefsBySpan = [];
+            foreach ($this->layoutEntries as $entry) {
+                $raw = $entry['rawRef'] ?? null;
+                $from = $entry['startByte'] ?? null;
+                $to = $entry['endByte'] ?? null;
+                if (is_string($raw) && is_int($from) && is_int($to)) {
+                    $this->rawRefsBySpan[$from . ':' . $to] = $raw;
+                }
+            }
+        }
+
+        return $this->rawRefsBySpan[$start . ':' . $end] ?? null;
     }
 }

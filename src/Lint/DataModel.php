@@ -1653,11 +1653,13 @@ final class DataModel
         $nextBound = 0;
         $openBounds = [];
         $colon = [];
+        // The source layout records one view of a claimed node; a fallback copy of its source opens no container.
+        $layout = $this->context->layoutEntries;
         $colonBlocks = array_values(array_filter($pathBlocks, static fn (stdClass $block): bool => in_array(
             $block->type,
             ['div', 'directive', 'admonition', 'figure_group', 'line_block'],
             true,
-        )));
+        ) && isset($layout[$block->path])));
         self::orderBlocks($colonBlocks, 'opener_start', false);
         foreach ($colonBlocks as $block) {
             if (

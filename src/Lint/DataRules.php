@@ -1606,8 +1606,8 @@ final class DataRules
         if ($part === 'layout' && property_exists($record, 'opener_start')) {
             $record->layout = $this->context->layoutEntries[$record->path] ?? null;
         } elseif ($part === 'raw_ref' && property_exists($record, 'leaf') && isset($record->path)) {
-            $raw = $this->context->layoutEntries[$record->path]['rawRef'] ?? null;
-            $record->raw_ref = is_string($raw) ? $raw : $this->field('text', $record);
+            $raw = $this->context->rawRef($record->path, (int)($record->start ?? -1), (int)($record->end ?? -1));
+            $record->raw_ref = $raw ?? $this->field('text', $record);
         } elseif ($part === 'key_text' && property_exists($record, 'leaf')) {
             // C2-I-084: the stored key of a reference read as inline content, as plain text.
             $key = $this->field('node.key', $record);
