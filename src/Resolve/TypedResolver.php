@@ -97,6 +97,8 @@ final class TypedResolver
      * @param \MarkupCarve\Carve\Generated\Option\HeadingIds $headingIds
      * @param int $sourceLength
      * @param array<string, string> $symbols
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes The quote glyphs of the render the
+     *   parse runs in: heading ids and keys are made from the plain text that render writes (C2-H-143).
      */
     public function __construct(
         private TypedLeafFactory $leaves,
@@ -104,6 +106,7 @@ final class TypedResolver
         private HeadingIds $headingIds,
         private int $sourceLength,
         private array $symbols = [],
+        private ?array $quotes = null,
     ) {
     }
 
@@ -261,7 +264,7 @@ final class TypedResolver
             if ($heading === null || $heading->authoredId() !== null) {
                 continue;
             }
-            $slug = Slug::of(PlainText::of($content->nodes), $this->headingIds);
+            $slug = Slug::of($this->plain($content->nodes), $this->headingIds);
             $next = $this->suffix[$slug] ?? 2;
             $id = $slug;
             while (isset($this->taken[$id])) {
@@ -285,7 +288,7 @@ final class TypedResolver
             if ($id === null) {
                 continue;
             }
-            $plain = Resolver::nfc(Chars::fold(PlainText::of($content->nodes)));
+            $plain = Resolver::nfc(Chars::fold($this->plain($content->nodes)));
             if ($plain !== '') {
                 $this->headingKeys[$plain] ??= $id;
             }
@@ -327,7 +330,7 @@ final class TypedResolver
         if ($definition !== null || $node->kind === NodeType::Image || $node->refForm === 'shortcut' || $this->headingKeys === []) {
             return;
         }
-        $plain = $this->plainKeys[$key] ??= Resolver::nfc(Chars::fold(PlainText::of(
+        $plain = $this->plainKeys[$key] ??= Resolver::nfc(Chars::fold($this->plain(
             InlineRunner::builders($key, [0, strlen($key)], new InlineContext()),
         )));
         if ($plain !== '' && isset($this->headingKeys[$plain])) {
@@ -344,5 +347,15 @@ final class TypedResolver
     private function abbreviation(InlineBuilder $node, string $key, TypedDefinitions $scope): void
     {
         $node->text = $scope->abbreviation($key)?->expansion;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     */
+    private function plain(array $nodes): string
+    {
+        return $this->quotes === null
+            ? PlainText::of($nodes)
+            : PlainText::withTextTypography(true, $this->quotes, static fn (): string => PlainText::of($nodes));
     }
 }

@@ -303,8 +303,8 @@ final class TypedInlineRenderer
         if ($node instanceof HardBreak) {
             return $this->hardBreak;
         }
-        if ($node instanceof SmartPunctuation && $this->o->quotes === null) {
-            return Escape::text($this->o->smartTypography ? $node->glyph : $node->source);
+        if ($node instanceof SmartPunctuation) {
+            return Escape::text($this->plain->of([$node]));
         }
         if ($node instanceof FootnoteRef || $node instanceof InlineFootnote) {
             return $this->noteMark($node);

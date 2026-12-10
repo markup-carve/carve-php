@@ -38,8 +38,9 @@ final readonly class TypedParse
 {
     /**
      * @param \MarkupCarve\Carve\Options $options
-     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $claimQuotes The quote glyphs of the render
-     *   a claim runs in (`Claim::$quotes`).
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $renderQuotes The quote glyphs of the render
+     *   the parse runs in: a claim writes plain text with them (`Claim::$quotes`), and heading ids and keys resolve with
+     *   them as the render resolves them.
      * @param bool $claimPositions A parse without positions still gives them to the nodes a claim transform is handed,
      *   as the engine parse does (C2-A-138).
      * @param \MarkupCarve\Carve\Extension\SlotCopies $slotCopies What a claim does with the caption and slot copies the
@@ -49,7 +50,7 @@ final readonly class TypedParse
      */
     public function __construct(
         private Options $options,
-        private ?array $claimQuotes = null,
+        private ?array $renderQuotes = null,
         private bool $claimPositions = false,
         private SlotCopies $slotCopies = SlotCopies::Refused,
         private ?ClaimLog $claimLog = null,
@@ -136,6 +137,7 @@ final readonly class TypedParse
                 $origin->snippets,
                 $origin->includeSources,
                 $origin->rendered,
+                quotes: $origin->quotes,
             );
         }
 
@@ -158,7 +160,9 @@ final readonly class TypedParse
             // A claim in an included file, which the scan of the source does not see, hands its transform a positioned
             // node as the engine does (C2-A-138): such a parse reads positions and drops them after the claims.
             $placed = !$positions && $this->claimPositions && $includes && $this->options->extensions !== [];
-            $expander = $includes ? new TypedExpander($this->options, $positions || $placed, $this->options->headingIds) : null;
+            $expander = $includes
+                ? new TypedExpander($this->options, $positions || $placed, $this->options->headingIds, $this->renderQuotes)
+                : null;
             $claimScope = !$positions && !$placed && $this->claimPositions ? $this->claimScope($source) : null;
             $sink = new TypedTreeSink(
                 $source,
@@ -171,6 +175,7 @@ final readonly class TypedParse
                 scope: $scope,
                 symbols: $this->options->symbols,
                 claimScope: $claimScope,
+                quotes: $this->renderQuotes,
             );
             $parser = new BlockParser($sink);
             $parser->parse($source);
@@ -208,6 +213,7 @@ final readonly class TypedParse
             $expander->sources ?? [],
             $claimed === null ? null : [],
             $positions ? $ownLines : null,
+            $this->renderQuotes,
         );
 
         return new ParseResult($doc, $entries, $suppressed);
@@ -251,7 +257,7 @@ final readonly class TypedParse
             $extensions,
             $names,
             $linkKeys,
-            $this->claimQuotes,
+            $this->renderQuotes,
             $this->slotCopies,
             $expander !== null,
             $this->options->rendered,

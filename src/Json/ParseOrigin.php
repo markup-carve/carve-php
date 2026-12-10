@@ -26,6 +26,8 @@ final readonly class ParseOrigin
      *   the tree with, by name and version; a render resolves it alike only with the same set (C2-X-032).
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines The own lines of the captioned blocks of a parse with
      *   positions (C2-H-062).
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes The quote glyphs its heading ids
+     *   resolved with, those of the render it was parsed for.
      */
     public function __construct(
         public ?string $source,
@@ -35,6 +37,7 @@ final readonly class ParseOrigin
         public array $includeSources = [],
         public ?array $rendered = null,
         public ?OwnLines $ownLines = null,
+        public ?array $quotes = null,
     ) {
     }
 }

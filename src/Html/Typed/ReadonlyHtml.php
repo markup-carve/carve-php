@@ -387,7 +387,7 @@ final class ReadonlyHtml
         // A claim of the render writes plain text with the render's quotes, as the engine's claim pass does.
         $parse = new TypedParse(
             $opts,
-            claimQuotes: $opts->smartTypography ? $opts->quotes : null,
+            renderQuotes: $opts->smartTypography ? $opts->quotes : null,
             claimPositions: true,
             // C2-X-032: a host renderer sees the view the engine resolves at render, which the typed parse resolved
             // before the claims; a claim it would read keeps the engine path.
@@ -504,12 +504,15 @@ final class ReadonlyHtml
     }
 
     /**
-     * Whether the render options resolve a `parse()` result as its parse did: the same heading ids, and the default
-     * `symbols`, which a parse does not read, so caption numbers stay (C2-H-150, C2-B-208).
+     * Whether the render options resolve a `parse()` result as its parse did: the same heading ids from the same quote
+     * glyphs, and the default `symbols`, which a parse does not read, so caption numbers stay (C2-H-150, C2-B-208).
      */
     private function resolvedAlike(Options $opts, ParseOrigin $parsed, Document $doc): bool
     {
-        if ($parsed->headingIds === null || $opts->headingIds !== $parsed->headingIds || $opts->symbols !== []) {
+        if (
+            $parsed->headingIds === null || $opts->headingIds !== $parsed->headingIds || $opts->symbols !== []
+            || ($opts->smartTypography ? $opts->quotes : null) !== $parsed->quotes
+        ) {
             return false;
         }
         if ($parsed->rendered === null) {
