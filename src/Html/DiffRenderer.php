@@ -57,8 +57,6 @@ final class DiffRenderer
 
     private DiffDefinitions $nextDefinitions;
 
-    private ?bool $definitionsDiffer = null;
-
     /**
      * Hold both render views and the options for this diff call.
      *
@@ -646,16 +644,6 @@ final class DiffRenderer
         return str_replace($match[0], $match[1] . $content . $match[3], $html);
     }
 
-    private function definitionsDiffer(): bool
-    {
-        $select = static fn (DiffDefinitions $definitions): array => array_values(array_filter(
-            $definitions->all(),
-            static fn (array $node): bool => $node['type'] === 'link_reference_definition',
-        ));
-
-        return $this->definitionsDiffer ??= !self::equal($select($this->oldDefinitions), $select($this->nextDefinitions));
-    }
-
     /**
      * blockStep diff rendering step.
      *
@@ -717,17 +705,9 @@ final class DiffRenderer
             return $this->listDiff($old, $next, $after);
         }
         if ($next['type'] === 'table') {
-            if ($this->definitionsDiffer()) {
-                return $this->markup->replaced($before, $after);
-            }
-
             return $this->captionDiff($this->tableDiff($old, $next, $after), $old, $next);
         }
         if ($next['type'] === 'definition_list') {
-            if ($this->definitionsDiffer()) {
-                return $this->markup->replaced($before, $after);
-            }
-
             return $this->definitionDiff($old, $next, $after);
         }
 

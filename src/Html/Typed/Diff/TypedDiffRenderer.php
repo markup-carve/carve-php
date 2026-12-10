@@ -12,7 +12,6 @@ use MarkupCarve\Carve\Ast\Generated\DefinitionList;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
 use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\SoftBreak;
@@ -54,8 +53,6 @@ final class TypedDiffRenderer
     private FragmentDefinitions $oldDefinitions;
 
     private FragmentDefinitions $nextDefinitions;
-
-    private ?bool $definitionsDiffer = null;
 
     /**
      * @var array<int, \MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer> The renderers without heading sections, old first.
@@ -458,10 +455,9 @@ final class TypedDiffRenderer
             $next instanceof BlockQuote && $old instanceof BlockQuote
                 => $this->captionDiff($this->structures->quote($old, $next, $after), $old, $next),
             $next instanceof ListNode && $old instanceof ListNode => $this->structures->list($old, $next, $after),
-            $next instanceof Table && $old instanceof Table => $this->definitionsDiffer() ? $this->markup->replaced($before, $after)
-                : $this->captionDiff($this->structures->table($old, $next, $after), $old, $next),
-            $next instanceof DefinitionList && $old instanceof DefinitionList => $this->definitionsDiffer()
-                ? $this->markup->replaced($before, $after) : $this->structures->definitions($old, $next, $after),
+            $next instanceof Table && $old instanceof Table
+                => $this->captionDiff($this->structures->table($old, $next, $after), $old, $next),
+            $next instanceof DefinitionList && $old instanceof DefinitionList => $this->structures->definitions($old, $next, $after),
             default => $this->markup->replaced($before, $after),
         };
     }
@@ -517,43 +513,5 @@ final class TypedDiffRenderer
         $first = $caption?->children[0] ?? null;
 
         return $first instanceof Node ? $this->children($first) : null;
-    }
-
-    private function definitionsDiffer(): bool
-    {
-        return $this->definitionsDiffer ??= $this->linkDefinitionsDiffer();
-    }
-
-    private function linkDefinitionsDiffer(): bool
-    {
-        $a = $this->linkDefinitions($this->oldDefinitions->all());
-        $b = $this->linkDefinitions($this->nextDefinitions->all());
-        if (count($a) !== count($b)) {
-            return true;
-        }
-        foreach ($a as $i => $definition) {
-            if (!$this->keys->equal($definition, $b[$i])) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * @param list<\MarkupCarve\Carve\Ast\BlockContent> $definitions
-     *
-     * @return list<\MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition>
-     */
-    private function linkDefinitions(array $definitions): array
-    {
-        $out = [];
-        foreach ($definitions as $definition) {
-            if ($definition instanceof LinkReferenceDefinition) {
-                $out[] = $definition;
-            }
-        }
-
-        return $out;
     }
 }
