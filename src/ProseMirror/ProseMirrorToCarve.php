@@ -567,6 +567,10 @@ final class ProseMirrorToCarve
      */
     private function strip(array $node, string $path): array
     {
+        // The role can remove blank children, so update it before assigning child paths.
+        if (($node['type'] ?? null) === 'paragraph' && array_key_exists('role', $node)) {
+            $node = Kit::map($this->withRole($node));
+        }
         if (array_key_exists('$pointer', $node)) {
             $this->pointers[$path] = Kit::str($node['$pointer']);
             unset($node['$pointer']);
@@ -590,8 +594,6 @@ final class ProseMirrorToCarve
             $node[$key] = $value;
         }
 
-        // A loaded role stays in `carve` after an edit; the content decides it.
-        return ($node['type'] ?? null) === 'paragraph' && array_key_exists('role', $node)
-            ? $this->withRole($node) : $node;
+        return $node;
     }
 }
