@@ -8,6 +8,7 @@ use Closure;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeSlotOrder;
@@ -87,50 +88,34 @@ final class TypedDepth
         }
         $refuse = TypedSources::origin($doc) === null;
         // Parallel lists: each value, then the block and inline counts of the node that holds it.
-        /** @var array<object|array<mixed>> $values */
         $values = [$doc];
         $levels = [0, 0];
         while ($values !== []) {
             $value = array_pop($values);
             $inlines = (int)array_pop($levels);
             $blocks = (int)array_pop($levels);
-            if (!$value instanceof Node) {
-                $this->push(is_array($value) ? $value : get_object_vars($value), $blocks, $inlines, $values, $levels);
-
-                continue;
+            if ($value instanceof Node) {
+                if (!$this->counted($value, $blocks, $inlines) && $refuse) {
+                    TreeReader::checkTreeOf(TypedTree::toInternal($doc));
+                    $refuse = false;
+                }
+                if ($visit !== null) {
+                    $visit($value);
+                }
+                $this->checkSlots($value);
+                $fields = [];
+                foreach ($this->kinds[$value::class]->fields as $name) {
+                    $fields[] = $value->{$name} ?? null;
+                }
+            } else {
+                $fields = is_array($value) ? $value : get_object_vars($value);
             }
-            if (!$this->counted($value, $blocks, $inlines) && $refuse) {
-                TreeReader::checkTreeOf(TypedTree::toInternal($doc));
-                $refuse = false;
-            }
-            if ($visit !== null) {
-                $visit($value);
-            }
-            $this->checkSlots($value);
-            $fields = [];
-            foreach ($this->kinds[$value::class]->fields as $name) {
-                $fields[] = $value->{$name} ?? null;
-            }
-            $this->push($fields, $blocks, $inlines, $values, $levels);
-        }
-    }
-
-    /**
-     * Pushes the values that can hold nodes, with the counts of the node that holds them.
-     *
-     * @param array<mixed> $fields
-     * @param int $blocks
-     * @param int $inlines
-     * @param array<object|array<mixed>> $values
-     * @param array<int> $levels
-     */
-    private function push(array $fields, int $blocks, int $inlines, array &$values, array &$levels): void
-    {
-        foreach ($fields as $field) {
-            if ((is_object($field) && !$field instanceof UnitEnum) || (is_array($field) && $field !== [])) {
-                $values[] = $field;
-                $levels[] = $blocks;
-                $levels[] = $inlines;
+            foreach ($fields as $field) {
+                if ((is_object($field) && !$field instanceof UnitEnum) || (is_array($field) && $field !== [])) {
+                    $values[] = $field;
+                    $levels[] = $blocks;
+                    $levels[] = $inlines;
+                }
             }
         }
     }
@@ -185,6 +170,6 @@ final class TypedDepth
         $inline = isset(TreeReader::INLINE[$type]);
         $step = $inline ? (property_exists($node, 'children') ? 1 : 0) : (isset(TreeReader::CONTAINERS[$type]) ? 1 : 0);
 
-        return new TypedDepthKind($inline, $step, $type === 'include', array_keys($fields));
+        return new TypedDepthKind($inline, $step, $node instanceof IncludeNode, array_keys($fields));
     }
 }
