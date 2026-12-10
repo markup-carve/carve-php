@@ -1,19 +1,11 @@
 {
- "source": "carve-js 2b8b95c1 v2/lint/lint.test.mjs CASES and corpus-cases.json; findings of that engine; 0.2 pinned lint corrections",
+ "source": "carve-js 217038f7 lint/lint.test.mjs CASES and lint/corpus-cases.json; findings of that engine (scripts/refresh-lint-cases.mts)",
  "cases": {
   "deprecated-continuation-marker": {
    "trigger": "- a\n+\nb",
    "near": "- a\n\nb",
    "options": {},
-   "findings": [
-    [
-     "deprecated-continuation-marker",
-     "/children/0/children/0/children/0",
-     4,
-     5,
-     "The plus continuation marker was removed in 0.2 and is text here. Put the block after a blank line, indented past the list marker."
-    ]
-   ]
+   "findings": []
   },
   "thematic-break-spelling": {
    "trigger": "___",
@@ -39,7 +31,7 @@
      "/children/0",
      2,
      5,
-     "Carve has no underline heading: this run of hyphens is text. Write the heading with a leading `=`."
+     "Carve has no underline heading: this marker run is text. Write the heading with a leading `=`."
     ]
    ]
   },
@@ -123,7 +115,7 @@
      "/children/0",
      0,
      4,
-     "This line is a label and a colon with nothing after it, so it is text and defines nothing. Add a destination, or remove the line."
+     "This line is a label and colon with no destination, so it is text and defines no link. Add a destination after the colon, or remove the line."
     ]
    ]
   },
@@ -137,7 +129,7 @@
      "/children/0",
      0,
      7,
-     "This table-shaped line lacks a closing pipe and renders as paragraph text; close the table row."
+     "This table-shaped line lacks a closing pipe and stays as paragraph text. If a table row was intended, write a complete row where a table can start."
     ]
    ]
   },
@@ -151,7 +143,7 @@
      "/children/0",
      0,
      2,
-     "A blockquote marker must be either bare \">\" or followed by a space. This line renders as literal text; write \"> x\" to quote it."
+     "A blockquote marker must be bare `>` or followed by a space. This line is literal text; write `> x` to quote it."
     ]
    ]
   },
@@ -261,9 +253,9 @@
     [
      "link-gap-before-destination",
      "/children/0",
-     2,
-     5,
-     "The gap after this link label keeps the link as text; write ]( with no space."
+     0,
+     8,
+     "The gap after this label prevents the parenthesized destination from attaching; write `](` with no space for an inline link. A defined shortcut reference can still resolve the label."
     ]
    ]
   },
@@ -396,7 +388,11 @@
   "duplicate-reference-url": {
    "trigger": "[a]: /u\n\n[b]: /u",
    "near": "[a]: /u\n\n[b]: /v",
-   "options": {},
+   "options": {
+    "rules": {
+     "duplicate-reference-url": "on"
+    }
+   },
    "findings": [
     [
      "duplicate-reference-url",
@@ -425,15 +421,7 @@
    "trigger": "---",
    "near": "---\ntitle: x\n---",
    "options": {},
-   "findings": [
-    [
-     "frontmatter-shaped-thematic-break",
-     "/children/0",
-     0,
-     3,
-     "Three hyphens on line 1 open frontmatter, not a thematic break. Write three stars for a break."
-    ]
-   ]
+   "findings": []
   },
   "unused-link-reference-definition": {
    "trigger": "[a]: /u",
@@ -459,7 +447,7 @@
      "/children/0/children/0",
      0,
      6,
-     "Reference link [a][b] has no matching link definition or heading; it renders as literal text."
+     "Reference link [a][b] has no matching link definition or heading; its brackets and label remain literal, while link-text children render normally."
     ]
    ]
   },
@@ -585,7 +573,7 @@
      "/children/0/children/0",
      11,
      25,
-     "A \"::: figure\" inside a figure group is a figure group of its own and not a panel of the outer group. Move it out of the enclosing group."
+     "A \"::: figure\" inside a composite figure does not nest; it renders as a generic container. Move it out of the enclosing group."
     ]
    ]
   },
@@ -631,7 +619,7 @@
      "/children/0/children/0",
      4,
      8,
-     "GitHub re-linkifies a hash-number in published output, so \"#123\" becomes a link that notifies or references something unrelated; move the example into a fenced code block, or rewrite it as \"item 1\" / \"point 1\""
+     "GitHub re-linkifies a hash-number in published output, so \"#123\" becomes a link that notifies or references something unrelated; move the example into a fenced code block, or rewrite it as \"item 1\" / \"point 1\"."
     ]
    ]
   },
@@ -649,7 +637,7 @@
      "/children/0/children/1",
      4,
      8,
-     "GitHub re-linkifies a mention token in published output, so \"@bob\" becomes a link that notifies or references something unrelated; move the example into a fenced code block, or strip the sigil and rephrase"
+     "GitHub re-linkifies an at-prefixed word in published output, so \"@bob\" becomes a link that notifies or references something unrelated; move the example into a fenced code block, or strip the sigil and rephrase."
     ]
    ]
   },
@@ -676,8 +664,8 @@
      "caption-looking-paragraph",
      "/children/1",
      6,
-     16,
-     "This caption-looking paragraph sits next to a table or image; use a ^ caption line."
+     7,
+     "This caption-looking paragraph sits next to a table or image-looking marker; use a ^ caption line."
     ]
    ]
   },
@@ -689,9 +677,9 @@
     [
      "carve-version-unsupported",
      "/children/0",
-     0,
-     18,
-     "document declares Carve 0.3; this engine implements 0.2, so constructs added after that version will not render as intended"
+     11,
+     14,
+     "This engine implements 0.2; features of the declared 0.3 version may be unsupported. Write `carve: 0.2` only if the source uses 0.2 features."
     ]
    ]
   },
@@ -767,9 +755,9 @@
     [
      "djot-heading-continuation",
      "/children/1",
-     4,
+     0,
      8,
-     "Djot folds the line(s) below a heading INTO it (a plain line, or one with the same number of `#`); Carve takes only lines indented past the heading marker into the heading (C2-B-154), so a line at the marker column is a separate block and the heading id changes."
+     "Djot folds the line(s) below a heading INTO it (a plain line, or one with the same number of `#`); Carve takes only lines indented past the heading marker into the heading (C2-B-154), so a line at the marker column starts a separate block. A generated heading id is computed from the shorter Carve heading, so it can differ from Djot's id."
     ]
    ]
   },
@@ -905,7 +893,7 @@
      "/children/1",
      13,
      25,
-     "Footnote definition [^a  b] normalizes to the same key as [^a b]; the first definition wins. Normalized key: a b."
+     "Footnote definition [^a  b] normalizes to the same key as [^a b]; the first definition wins. Normalized key: \"a b\"."
     ]
    ]
   },
@@ -930,10 +918,10 @@
    "findings": [
     [
      "quote-fence-ends-the-quote-above",
-     "",
+     "/children/1",
      4,
      9,
-     "A \"::: >\" opener at the column of the quote above it ENDS that quote and opens a sibling one; the two render as adjacent blockquotes, not one nested in the other. Write \"> ::: >\" to nest it, or leave a blank line to make two quotes deliberate."
+     "A \"::: >\" opener ENDS that quote and opens a sibling one; the two render as adjacent blockquotes, not one nested in the other. Write \"> ::: >\" to nest it, or leave a blank line to make two quotes deliberate."
     ]
    ]
   },
@@ -947,7 +935,7 @@
      "/children/0",
      0,
      9,
-     "This line renders as text and is not a region marker for a Carve include. Use \"%% #region name\"."
+     "This line renders as text and is not a region marker for a Carve include. Write `%% #region name` for a region start or `%% #endregion` for its end."
     ]
    ]
   },
@@ -955,29 +943,13 @@
    "trigger": "{mark=foo}\n# H",
    "near": "[x]{mark=foo}",
    "options": {},
-   "findings": [
-    [
-     "semantic-attribute-outside-span",
-     "/children/0",
-     0,
-     14,
-     "\"mark\" is a semantic span attribute (PART 9 §10) and only applies to an ordinary [content]{attrs} span; on heading it stays a raw attribute and renders as mark=\"foo\"."
-    ]
-   ]
+   "findings": []
   },
   "semantic-attribute-value-ignored": {
    "trigger": "[x]{mark=foo}",
    "near": "[x]{mark}",
    "options": {},
-   "findings": [
-    [
-     "semantic-attribute-value-ignored",
-     "/children/0/children/0",
-     0,
-     13,
-     "Value on the semantic attribute \"mark\" is discarded: it selects the <mark> element and reaches no output. Only abbr, dfn and time carry a value (as title or datetime)."
-    ]
-   ]
+   "findings": []
   },
   "table-column-arity": {
    "trigger": "{widths=10}\n| a | b |",
@@ -1030,8 +1002,8 @@
      "table-marker-run-padding",
      "/children/0/children/0/children/0/children/0",
      1,
-     9,
-     "\"{.x}>\" writes a cell's attribute block before its alignment marker, which Carve no longer reads as one. The block is part of the cell's marker run and the run ends at a space, so with the \">\" glued to it there is no run: the braces are content and the cell is neither attributed nor aligned. Write \">{.x} \" to align it, or \"{.x} >\" to keep the \">\" as content deliberately."
+     6,
+     "\"{.x}>\" attaches the cell attribute block, but the following \">\" is text and does not align the cell. Write \"{> .x}\" with the marker inside the first brace block to align it, or \"{.x} >\" to keep the mark as text."
     ]
    ]
   },
@@ -1143,15 +1115,7 @@
    "trigger": "- a\n   - b\n",
    "near": "- a\n   \n",
    "options": {},
-   "findings": [
-    [
-     "block-opener-overindented",
-     "/children/0/children/0/children/1",
-     7,
-     10,
-     "This list is indented 1 column(s) past the content column of list item, and it still opens a list, measured from its own line. Remove the indentation to make the structure explicit, or escape the opener to keep the line as text."
-    ]
-   ]
+   "findings": []
   },
   "block-opener-without-blank-line": {
    "trigger": "- a\n# H\n",
@@ -1177,7 +1141,7 @@
      "/children/0",
      0,
      2,
-     "A blockquote marker must be either bare \">\" or followed by a space. This line renders as literal text; write \"> +\" to quote it."
+     "A blockquote marker must be bare `>` or followed by a space. This line is literal text; write `> +` to quote it."
     ]
    ]
   },
@@ -1185,15 +1149,7 @@
    "trigger": "{*a {**} b*}\n",
    "near": "{*a *} b*}\n",
    "options": {},
-   "findings": [
-    [
-     "braced-span-opener-as-text",
-     "/children/0/children/0/children/0",
-     4,
-     6,
-     "This braced span did not open: the delimiter inside it closed a span that started before it. Escape that delimiter."
-    ]
-   ]
+   "findings": []
   },
   "broken-crossref#2": {
    "trigger": "{^</#{^>^}\n",
@@ -1289,7 +1245,7 @@
      "/children/0/children/0",
      0,
      5,
-     "This emphasis looks like a C comment; use Carve comment syntax if you meant a comment."
+     "This span looks like a C comment; use Carve comment syntax if you meant a comment."
     ]
    ]
   },
@@ -1302,8 +1258,8 @@
      "definition-in-container",
      "/children/0/children/0/children/0",
      6,
-     13,
-     "A definition is recognized only at column 0 outside every container, so this line is text. Move it to the top level."
+     10,
+     "A definition is recognized only at column 0 outside every container, so this line is text. Put it at column 0 outside every container."
     ]
    ]
   },
@@ -1422,7 +1378,7 @@
      "/children/0/children/0",
      4,
      5,
-     "The plus continuation marker was removed in 0.2 and is text here. Put the block after a blank line, indented past the list marker."
+     "This 0.1 plus continuation reads as text in 0.2; write its intended block with indentation."
     ]
    ]
   },
@@ -1519,7 +1475,11 @@
   "emphasis-as-heading": {
    "trigger": "{#p}\n::: noprint\n/x/\n:::\n\na\n\n:: t\n: d\n",
    "near": "{#p}\n::: noprint\n\n:::\n\na\n\n:: t\n: d\n",
-   "options": {},
+   "options": {
+    "rules": {
+     "emphasis-as-heading": "on"
+    }
+   },
    "findings": [
     [
      "emphasis-as-heading",
@@ -1568,7 +1528,7 @@
      "/children/0",
      0,
      5,
-     "This line is a label and a colon with nothing after it, so it is text and defines nothing. Add a destination, or remove the line."
+     "This line is a footnote label and colon with no body, so it is text and defines no footnote. Add body content after the colon, or remove the line."
     ]
    ]
   },
@@ -1610,7 +1570,7 @@
      "/children/0/children/0",
      11,
      51,
-     "A \"::: figure\" inside a figure group is a figure group of its own and not a panel of the outer group. Move it out of the enclosing group."
+     "A \"::: figure\" inside a composite figure does not nest; it renders as a generic container. Move it out of the enclosing group."
     ]
    ]
   },
@@ -1680,7 +1640,7 @@
      "/children/2/children/0",
      142,
      152,
-     "This github alert marker stays literal in a Carve quote; use an admonition fence."
+     "This spelling does not create a GitHub alert in Carve; use an admonition fence for an alert."
     ]
    ]
   },
@@ -1762,9 +1722,9 @@
     [
      "link-gap-before-destination",
      "/children/0",
-     39,
-     42,
-     "The gap after this link label keeps the link as text; write ]( with no space."
+     37,
+     44,
+     "The gap after this label prevents the parenthesized destination from attaching; write `](` with no space for an inline link. A defined shortcut reference can still resolve the label."
     ]
    ]
   },
@@ -1869,7 +1829,11 @@
   "non-descriptive-link-text": {
    "trigger": "[click here]() and [a named one]{#k}\n\n![logo]()\n",
    "near": " and [a named one]{#k}\n\n![logo]()\n",
-   "options": {},
+   "options": {
+    "rules": {
+     "non-descriptive-link-text": "on"
+    }
+   },
    "findings": [
     [
      "non-descriptive-link-text",
@@ -1887,10 +1851,10 @@
    "findings": [
     [
      "ordered-list-kind-split",
-     "/children/1",
-     6,
-     11,
-     "A lone i starts a roman list and any other single letter an alphabetic one, so this list splits after its first item."
+     "/children/0",
+     0,
+     5,
+     "This one-letter marker fixes its list style, so the next marker starts another list."
     ]
    ]
   },
@@ -1924,7 +1888,7 @@
      "/children/1",
      7,
      10,
-     "Carve has no underline heading: this run of hyphens is text. Write the heading with a leading `=`."
+     "Carve has no underline heading: this marker run is text. Write the heading with a leading `=`."
     ]
    ]
   },
@@ -1966,7 +1930,7 @@
      "/children/0/children/1/children/0",
      7,
      13,
-     "This table row has 2 cells; the header has 1. Add or remove a cell to match the table."
+     "This table row has 2 cells; the first row has 1. Add or remove a cell to match the table."
     ]
    ]
   },
@@ -1980,7 +1944,7 @@
      "/children/0",
      0,
      3,
-     "This table-shaped line lacks a closing pipe and renders as paragraph text; close the table row."
+     "This table-shaped line lacks a closing pipe and stays as paragraph text. If a table row was intended, write a complete row where a table can start."
     ]
    ]
   },
@@ -2081,10 +2045,10 @@
    "findings": [
     [
      "unclosed-inline-emphasis",
-     "/children/0/children/0",
+     "/children/0",
      0,
      1,
-     "This strong (or: emphasis) opener is unclosed in its paragraph; add a closer."
+     "This strong opener is unclosed in its paragraph; add a closer."
     ]
    ]
   },
@@ -2112,7 +2076,7 @@
      "/children/0/children/0",
      2,
      8,
-     "Reference link [g][h] has no matching link definition or heading; it renders as literal text."
+     "Reference link [g][h] has no matching link definition or heading; its brackets and label remain literal, while link-text children render normally."
     ]
    ]
   },
@@ -2147,7 +2111,7 @@
   "block-opener-without-blank-line#6198": {
    "trigger": "para\n>",
    "near": "para\nplain",
-   "options": [],
+   "options": {},
    "findings": [
     [
      "block-opener-without-blank-line",
@@ -2161,13 +2125,13 @@
   "caption-looking-paragraph#6200": {
    "trigger": ": key\n|",
    "near": ": key\nplain",
-   "options": [],
+   "options": {},
    "findings": []
   },
   "blockquote-marker-without-space#6202": {
    "trigger": ">\t",
    "near": "> ",
-   "options": [],
+   "options": {},
    "findings": [
     [
      "blockquote-marker-without-space",
@@ -2181,7 +2145,7 @@
   "block-opener-without-blank-line#6203": {
    "trigger": "para\n*[x]: y",
    "near": "para\nplain",
-   "options": [],
+   "options": {},
    "findings": [
     [
      "block-opener-without-blank-line",
@@ -2195,13 +2159,13 @@
   "fence-closer-indented#6213": {
    "trigger": "````\n  ```",
    "near": "````\n````",
-   "options": [],
+   "options": {},
    "findings": []
   },
   "bare-html-tag#6214": {
    "trigger": "| <i> |",
    "near": "| text |",
-   "options": [],
+   "options": {},
    "findings": [
     [
      "bare-html-tag",
@@ -2215,31 +2179,31 @@
   "bare-html-tag#6215": {
    "trigger": ":: a <b>",
    "near": ":: a text",
-   "options": [],
+   "options": {},
    "findings": []
   },
   "indented-code-block#6216": {
    "trigger": "\t1. w.\n\n    :",
    "near": "1. w.\n\n:",
-   "options": [],
+   "options": {},
    "findings": []
   },
   "list-marker-without-blank-line#6217": {
    "trigger": "| w | w |\n^ w\n- ::",
    "near": "| w | w |\n^ w\nplain",
-   "options": [],
+   "options": {},
    "findings": []
   },
   "definition-in-container#6218": {
    "trigger": "| w | w |\n^ w\n[^w]: %%",
    "near": "| w | w |\n^ w\nplain",
-   "options": [],
+   "options": {},
    "findings": []
   },
   "comment-fence-closer-with-text#6219": {
    "trigger": "> %%%%\n> %%%% x",
    "near": "> %%%%\n> plain",
-   "options": [],
+   "options": {},
    "findings": [
     [
      "comment-fence-closer-with-text",
@@ -2253,7 +2217,7 @@
   "description-term-multi-line#6220": {
    "trigger": "> :: w\n>    : w",
    "near": "> :: w\n> : w",
-   "options": [],
+   "options": {},
    "findings": [
     [
      "description-term-multi-line",
@@ -2267,7 +2231,7 @@
   "fence-closer-indented#6221": {
    "trigger": "> ```\n>   ```",
    "near": "> ```\n> ```",
-   "options": [],
+   "options": {},
    "findings": [
     [
      "fence-closer-indented",
@@ -2281,13 +2245,13 @@
   "blockquote-marker-without-space#6226": {
    "trigger": "a\n> %% x",
    "near": "a\n> text",
-   "options": [],
+   "options": {},
    "findings": []
   },
   "github-alert-marker#6227": {
    "trigger": "> :: a\n> :: t2\n>: key\n> > [!NOTE]",
    "near": "> :: a\n> plain",
-   "options": [],
+   "options": {},
    "findings": [
     [
      "github-alert-marker",
@@ -2301,7 +2265,7 @@
   "unattached-block-attribute#6255": {
    "trigger": "{#id .c k=v}\n{#id .c k=v}\n\n",
    "near": "{#id}\n# heading",
-   "options": [],
+   "options": {},
    "findings": [
     [
      "unattached-block-attribute",
@@ -2323,6 +2287,746 @@
    "near": "a\nplain",
    "options": {},
    "findings": []
+  },
+  "inline-attribute-as-text": {
+   "trigger": "[x]{#café}",
+   "near": "[x]{#ok}",
+   "options": {},
+   "findings": [
+    [
+     "inline-attribute-as-text",
+     "/children/0",
+     3,
+     11,
+     "This brace block follows a span but is not a valid attribute block, so it renders as text and a span gets no attributes. Check the id, class and key spelling: names are ASCII letters, digits, _ and -."
+    ]
+   ]
+  },
+  "deprecated-continuation-marker#3": {
+   "trigger": "- a\n\n+\nb",
+   "near": "- a\n\nb",
+   "options": {},
+   "findings": [
+    [
+     "deprecated-continuation-marker",
+     "/children/1",
+     5,
+     6,
+     "This 0.1 plus continuation reads as text in 0.2; write its intended block with indentation."
+    ]
+   ]
+  },
+  "plus-attach": {
+   "trigger": "- a\n+\ntext",
+   "near": "- a\n\n+\ntext",
+   "options": {},
+   "findings": [
+    [
+     "plus-attach",
+     "",
+     4,
+     10,
+     "This `+` attaches a block; write the plus-free form."
+    ]
+   ]
+  },
+  "plus-refused": {
+   "trigger": "- +\n  b",
+   "near": "- +\ntext",
+   "options": {},
+   "findings": [
+    [
+     "plus-refused",
+     "",
+     2,
+     3,
+     "This `+` is text: the next line is indented and needs no `+`."
+    ]
+   ]
+  },
+  "indented-code-block#3": {
+   "trigger": "    code",
+   "near": "```\ncode\n```",
+   "options": {},
+   "findings": []
+  },
+  "reserved-syntax": {
+   "trigger": "{#dj}: x",
+   "near": "{#dj}\nx",
+   "options": {},
+   "findings": []
+  },
+  "continuation-reading-changed": {
+   "trigger": ":: term\n  more\n: desc",
+   "near": ":: term\nmore\n: desc",
+   "options": {
+    "upgrade": true
+   },
+   "findings": [
+    [
+     "continuation-reading-changed",
+     "/children/0/children/0",
+     8,
+     14,
+     "This indented line continues the term above in 0.2; in 0.1 it started a paragraph. Remove the indent to make it a separate block again."
+    ]
+   ]
+  },
+  "description-term-multi-line#3": {
+   "trigger": ":: term\nmore\n: desc",
+   "near": ":: term\n: desc",
+   "options": {},
+   "findings": []
+  },
+  "carve-version-unsupported#2": {
+   "trigger": "---\ncarve-version: 0.3\n---",
+   "near": "---\ncarve-version: 0.2\n---",
+   "options": {},
+   "findings": [
+    [
+     "carve-version-unsupported",
+     "/children/0",
+     19,
+     22,
+     "This engine implements 0.2; features of the declared 0.3 version may be unsupported. Write `carve: 0.2` only if the source uses 0.2 features."
+    ]
+   ]
+  },
+  "unclosed-inline-emphasis#2": {
+   "trigger": "a /b c",
+   "near": "a /b/ c",
+   "options": {},
+   "findings": [
+    [
+     "unclosed-inline-emphasis",
+     "/children/0",
+     2,
+     3,
+     "This emphasis opener is unclosed in its paragraph; add a closer."
+    ]
+   ]
+  },
+  "consumed-key-near-miss#2": {
+   "trigger": "{align=left}\n| a |",
+   "near": "{aligns=left}\n| a |",
+   "options": {},
+   "findings": []
+  },
+  "djot-definition-list": {
+   "trigger": ": term\n\n  definition",
+   "near": "term\n\n  definition",
+   "options": {
+    "rules": {
+     "djot-definition-list": "on"
+    }
+   },
+   "findings": [
+    [
+     "djot-definition-list",
+     "/children/0",
+     0,
+     6,
+     "Djot reads a line that starts with `: ` as the term of a definition list; Carve reads it as paragraph text. Write the term as `:: term` and the definition as `: definition` on the line below it."
+    ]
+   ]
+  },
+  "djot-emphasis-underscore-braced": {
+   "trigger": "{_x_}",
+   "near": "_x_",
+   "options": {
+    "rules": {
+     "djot-emphasis-underscore-braced": "on"
+    }
+   },
+   "findings": [
+    [
+     "djot-emphasis-underscore-braced",
+     "/children/0/children/0",
+     0,
+     5,
+     "Djot emphasis `{_x_}` is underline in Carve. Carve emphasis is `/x/` or the braced `{/x/}`."
+    ]
+   ]
+  },
+  "djot-ordered-marker": {
+   "trigger": "(1) x",
+   "near": "- x",
+   "options": {
+    "rules": {
+     "djot-ordered-marker": "on"
+    }
+   },
+   "findings": [
+    [
+     "djot-ordered-marker",
+     "/children/0",
+     0,
+     5,
+     "Djot reads this line as an ordered list item; Carve reads it as paragraph text. Carve has no marker in parentheses such as `(1)`, and an uppercase marker with a dot needs two spaces before its text."
+    ]
+   ]
+  },
+  "djot-tag-mention": {
+   "trigger": "a #word b",
+   "near": "a word b",
+   "options": {
+    "rules": {
+     "djot-tag-mention": "on"
+    }
+   },
+   "findings": [
+    [
+     "djot-tag-mention",
+     "/children/0/children/1",
+     2,
+     7,
+     "Djot reads `#word` and `@word` as text; Carve reads them as a tag or a mention. Escape the sigil as `\\#` or `\\@` to keep it as text."
+    ]
+   ]
+  },
+  "djot-typography-sign": {
+   "trigger": "a --> b",
+   "near": "a - b",
+   "options": {
+    "rules": {
+     "djot-typography-sign": "on"
+    }
+   },
+   "findings": [
+    [
+     "djot-typography-sign",
+     "/children/0/children/1",
+     2,
+     5,
+     "Djot keeps this run as typed; Carve smart typography writes it as a sign. Escape its punctuation characters to keep it as typed."
+    ]
+   ]
+  },
+  "semantic-attribute-outside-span#2": {
+   "trigger": "{kbd=Ctrl}\n# H",
+   "near": "[x]{kbd=Ctrl}",
+   "options": {},
+   "findings": [
+    [
+     "semantic-attribute-outside-span",
+     "/children/0",
+     1,
+     4,
+     "\"kbd\" is a semantic span attribute (PART 9 §10) and only applies to an ordinary [content]{attrs} span; on heading it stays a raw attribute and is subject to HTML attribute filtering."
+    ]
+   ]
+  },
+  "semantic-attribute-outside-span#3": {
+   "trigger": "{mark=foo}\n{time=2024}\n# H",
+   "near": "{mark=foo}\n# H",
+   "options": {},
+   "findings": [
+    [
+     "semantic-attribute-outside-span",
+     "/children/0",
+     12,
+     16,
+     "\"time\" is a semantic span attribute (PART 9 §10) and only applies to an ordinary [content]{attrs} span; on heading it stays a raw attribute and is subject to HTML attribute filtering."
+    ]
+   ]
+  },
+  "blank-reference-label": {
+   "trigger": "[^ ]: x\n\na[^ ]",
+   "near": "[^n]: x\n\na[^n]",
+   "options": {},
+   "findings": [
+    [
+     "blank-reference-label",
+     "/children/0/children/0",
+     0,
+     4,
+     "This label holds only spaces, tabs or a line break, so it is no label and \"[^ ]\" stays text; 0.1 read it as a label. Give the label a character that is not whitespace."
+    ],
+    [
+     "blank-reference-label",
+     "/children/1/children/0",
+     10,
+     14,
+     "This label holds only spaces, tabs or a line break, so it is no label and \"[^ ]\" stays text; 0.1 read it as a label. Give the label a character that is not whitespace."
+    ]
+   ]
+  },
+  "blank-reference-label#2": {
+   "trigger": "[t][ ]\n\n[ ]: /u",
+   "near": "[t][]\n\n[t]: /u",
+   "options": {},
+   "findings": [
+    [
+     "blank-reference-label",
+     "/children/0/children/0",
+     3,
+     6,
+     "This label holds only spaces, tabs or a line break, so it is no label and \"[ ]\" stays text; 0.1 read it as a label. Give the label a character that is not whitespace."
+    ],
+    [
+     "blank-reference-label",
+     "/children/1/children/0",
+     8,
+     12,
+     "This label holds only spaces, tabs or a line break, so it is no label and \"[ ]:\" stays text; 0.1 read it as a label. Give the label a character that is not whitespace."
+    ]
+   ]
+  },
+  "table-attribute-invalid#2": {
+   "trigger": "{body-rows=1}\n| a |\n| b |",
+   "near": "{body-rows=1,1}\n| a |\n| b |",
+   "options": {},
+   "findings": [
+    [
+     "table-attribute-invalid",
+     "/children/0",
+     1,
+     12,
+     "The value of body-rows is not valid, so the table ignores the whole attribute. Correct every entry, or remove the attribute."
+    ]
+   ]
+  },
+  "definition-term-block-folded#2": {
+   "trigger": ":: c\n# H\n",
+   "near": ":: c\n\n",
+   "options": {},
+   "findings": []
+  },
+  "description-separator-below-content-column#2": {
+   "trigger": ":: t\n: a\n : b\n",
+   "near": ":: t\n: a\n \n",
+   "options": {},
+   "findings": []
+  },
+  "description-term-multi-line#4": {
+   "trigger": ":: t\n: \n",
+   "near": ":: t\n\n",
+   "options": {},
+   "findings": []
+  },
+  "fence-closer-indented#2": {
+   "trigger": "- ```\n x\n ```\n",
+   "near": "- ```\n x\n \n",
+   "options": {},
+   "findings": []
+  },
+  "indented-code-block#4": {
+   "trigger": "{title=\"😀\"}{.b\n           .c}\np\n",
+   "near": "{title=\"😀\"}{.b\n           \np\n",
+   "options": {},
+   "findings": []
+  },
+  "list-item-block-overindented#2": {
+   "trigger": "- a\n   - b\n",
+   "near": "- a\n   \n",
+   "options": {},
+   "findings": []
+  },
+  "list-item-body-below-content-column#2": {
+   "trigger": "- a\n\n\tb",
+   "near": "- a\n\n\t",
+   "options": {},
+   "findings": []
+  },
+  "list-marker-below-content-column#2": {
+   "trigger": "- - b\n - c\n",
+   "near": "- - b\n\n",
+   "options": {},
+   "findings": [
+    [
+     "list-marker-below-content-column",
+     "/children/0/children/0/children/0/children/1",
+     7,
+     10,
+     "This list marker starts at column 2, between the columns of two open lists, so it is read at the column of the deeper list. Start it at column 3 to make that explicit, or at column 1 to put it in the outer list."
+    ]
+   ]
+  },
+  "markdown-definition-paragraph#2": {
+   "trigger": "> :: t\n : d\n",
+   "near": "> :: t\n \n",
+   "options": {},
+   "findings": []
+  },
+  "sigil-after-letter#2": {
+   "trigger": "<a@b.c1>\n",
+   "near": "<ab.c1>\n",
+   "options": {},
+   "findings": []
+  },
+  "table-row-attribute-as-cell#2": {
+   "trigger": "| Value |\n| {^2^} |\n",
+   "near": "| Value |\n\n",
+   "options": {},
+   "findings": []
+  },
+  "block-opener-without-blank-line#2": {
+   "trigger": "para\n>",
+   "near": "para\n>x",
+   "options": {},
+   "findings": [
+    [
+     "block-opener-without-blank-line",
+     "/children/0",
+     5,
+     6,
+     "This line looks like a quote but directly follows text, so it is part of the paragraph or caption above it. Add a blank line before it."
+    ]
+   ]
+  },
+  "caption-looking-paragraph#2": {
+   "trigger": ": key\n| x |",
+   "near": ": key\n|",
+   "options": {},
+   "findings": [
+    [
+     "caption-looking-paragraph",
+     "/children/0",
+     0,
+     1,
+     "This caption-looking paragraph is above the table. Move it directly below the table and start it with `^ ` to make a caption."
+    ]
+   ]
+  },
+  "block-opener-without-blank-line#3": {
+   "trigger": "para\n*[x]: y",
+   "near": "para\n*[x] y",
+   "options": {},
+   "findings": [
+    [
+     "block-opener-without-blank-line",
+     "/children/0",
+     5,
+     10,
+     "This line looks like a definition but directly follows text, so it is part of the paragraph or caption above it. Add a blank line before it."
+    ]
+   ]
+  },
+  "github-alert-marker#2": {
+   "trigger": "> [!NOTE]",
+   "near": ">> [!NOTE]",
+   "options": {},
+   "findings": [
+    [
+     "github-alert-marker",
+     "/children/0/children/0",
+     2,
+     9,
+     "This spelling does not create a GitHub alert in Carve; use an admonition fence for an alert."
+    ]
+   ]
+  },
+  "fence-closer-indented#3": {
+   "trigger": "````\n  ````",
+   "near": "````\n  ```",
+   "options": {},
+   "findings": [
+    [
+     "fence-closer-indented",
+     "/children/0",
+     7,
+     11,
+     "This line closes the block opened on line 1 although it is indented differently. If it is content, make the outer fence longer."
+    ]
+   ]
+  },
+  "bare-html-tag#3": {
+   "trigger": "| <i> |",
+   "near": "| x |",
+   "options": {},
+   "findings": [
+    [
+     "bare-html-tag",
+     "/children/0/children/0/children/0",
+     2,
+     5,
+     "This bare HTML tag is escaped as text; use a raw HTML block if markup is intended."
+    ]
+   ]
+  },
+  "bare-html-tag#4": {
+   "trigger": "<b>",
+   "near": ":: a <b>",
+   "options": {},
+   "findings": [
+    [
+     "bare-html-tag",
+     "/children/0",
+     0,
+     3,
+     "This bare HTML tag is escaped as text; use a raw HTML block if markup is intended."
+    ]
+   ]
+  },
+  "indented-code-block#5": {
+   "trigger": "a\n\n    :",
+   "near": "\t1. w.\n\n    :",
+   "options": {},
+   "findings": [
+    [
+     "indented-code-block",
+     "/children/1",
+     7,
+     8,
+     "Four-space indentation does not make a code block in Carve; this renders as a paragraph. Use a ``` fence."
+    ]
+   ]
+  },
+  "list-marker-without-blank-line#2": {
+   "trigger": "a\n- ::",
+   "near": "| w | w |\n^ w\n- ::",
+   "options": {},
+   "findings": [
+    [
+     "list-marker-without-blank-line",
+     "/children/0",
+     2,
+     6,
+     "This list marker is part of the preceding paragraph; add a blank line before the list."
+    ]
+   ]
+  },
+  "definition-in-container#2": {
+   "trigger": "> [^w]: x",
+   "near": "| w | w |\n^ w\n[^w]: %%",
+   "options": {},
+   "findings": [
+    [
+     "definition-in-container",
+     "/children/0/children/0",
+     2,
+     7,
+     "A definition is recognized only at column 0 outside every container, so this line is text. Put it at column 0 outside every container."
+    ]
+   ]
+  },
+  "comment-fence-closer-with-text#2": {
+   "trigger": "> %%%%\n> %%%% x",
+   "near": "> %%%%\n> %%%%",
+   "options": {},
+   "findings": [
+    [
+     "comment-fence-closer-with-text",
+     "/children/0/children/0",
+     7,
+     15,
+     "This line starts with a percent run and holds other text, so it is content of the comment block and does not close it. Put the closing run alone on its line."
+    ]
+   ]
+  },
+  "blockquote-marker-without-space#3": {
+   "trigger": "a\n>%% x",
+   "near": "a\n> %% x",
+   "options": {},
+   "findings": [
+    [
+     "blockquote-marker-without-space",
+     "/children/0",
+     2,
+     7,
+     "A blockquote marker must be bare `>` or followed by a space. This line is literal text; write `> %% x` to quote it."
+    ]
+   ]
+  },
+  "unattached-block-attribute#3": {
+   "trigger": "{#id .c k=v}\n{#id .c k=v}\n\n",
+   "near": "{#id .c k=v}\n# H",
+   "options": {},
+   "findings": [
+    [
+     "unattached-block-attribute",
+     "/children/0",
+     0,
+     12,
+     "A blank line follows this attribute line, so it is text. Remove the blank line if you mean to attach it to a following block."
+    ]
+   ]
+  },
+  "definition-in-container#3": {
+   "trigger": "> - [x]: y",
+   "near": "> - x",
+   "options": {},
+   "findings": [
+    [
+     "definition-in-container",
+     "/children/0/children/0/children/0/children/0",
+     4,
+     8,
+     "A definition is recognized only at column 0 outside every container, so this line is text. Put it at column 0 outside every container."
+    ]
+   ]
+  },
+  "block-opener-overindented#CC-2606": {
+   "trigger": "x[^f]\n\n{.c}\n[^f]: n\n\n      ***\n",
+   "near": "- a\n\n  > b\n",
+   "options": {},
+   "findings": [
+    [
+     "block-opener-overindented",
+     "/children/1/children/1",
+     27,
+     30,
+     "This thematic break is indented 4 columns past the content column of its footnote body, and it still opens a thematic break, measured from its own line. Remove the indentation to make the structure explicit, or escape the opener to keep the line as text."
+    ]
+   ]
+  },
+  "braced-span-opener-as-text#CC-966": {
+   "trigger": "*bold {/note*/} more*\n",
+   "near": "*a {/b\\*/}\n",
+   "options": {},
+   "findings": [
+    [
+     "braced-span-opener-as-text",
+     "/children/0/children/0/children/0",
+     6,
+     8,
+     "This braced span did not open: the delimiter inside it closed a span that started before it. Escape that delimiter."
+    ]
+   ]
+  },
+  "code-span-padding-kept#CC-2006": {
+   "trigger": "a ` x `{=html} b\n",
+   "near": "a `` `x` `` b\n",
+   "options": {
+    "upgrade": true
+   },
+   "findings": [
+    [
+     "code-span-padding-kept",
+     "/children/0/children/1",
+     2,
+     14,
+     "The spaces at the ends of this span read otherwise than in 0.1, which removed one space from each end when both ends held one; 0.2 removes only a space next to a backtick. Check the spaces at the ends of the span."
+    ]
+   ]
+  },
+  "deprecated-semantic-name-form#CC-3332": {
+   "trigger": "| :var[n] | x |\n",
+   "near": ":cite[doe] [Tab]{kbd} :Kbd[Tab] :key[x]\n",
+   "options": {
+    "upgrade": true
+   },
+   "findings": [
+    [
+     "deprecated-semantic-name-form",
+     "/children/0/children/0/children/0/children/0/children/0/children/0",
+     2,
+     9,
+     "The 0.1 spelling :var[...] is an inline extension in 0.2 and renders as a span with the class ext-var. Write the span key: [...]{var}."
+    ]
+   ]
+  },
+  "frontmatter-crossref#CC-1663": {
+   "trigger": "Text\n\n{id=\"é\"}\n---yaml\na: 1\n---\n\nSee </#é>.\n",
+   "near": "a\n\n{#m}\n---yaml\nk: v\n---\n\nSee </#other>.\n",
+   "options": {},
+   "findings": [
+    [
+     "frontmatter-crossref",
+     "/children/2/children/1",
+     39,
+     45,
+     "Cross-reference </#é> names a metadata key, which has no HTML target. Read the block through the tree instead."
+    ]
+   ]
+  },
+  "link-definition-indented-line#CC-1916": {
+   "trigger": "[a]: /u\n  \"T\" {#}\n\nSee [a].\n",
+   "near": "[a]: /u\n  \"T\"\n\nSee [a].\n",
+   "options": {},
+   "findings": [
+    [
+     "link-definition-indented-line",
+     "/children/0",
+     10,
+     17,
+     "This indented line is not a title or attribute block, so it does not continue the link definition above; it starts a new block."
+    ]
+   ]
+  },
+  "reserved-syntax#CC-2397": {
+   "trigger": "{$v}: X\n\n{{ $v }} {{ #v }}\n",
+   "near": "\\{{ #dj }}\n",
+   "options": {},
+   "findings": [
+    [
+     "reserved-syntax",
+     "/children/1",
+     18,
+     26,
+     "This \"{{ #v }}\" is reserved and renders as literal text. Write \\{{ to keep the text."
+    ]
+   ]
+  },
+  "semantic-attribute-value-ignored#CC-1174": {
+   "trigger": "[x]{kbd=\"V\"}\n",
+   "near": "[x]{kbd}\n",
+   "options": {},
+   "findings": [
+    [
+     "semantic-attribute-value-ignored",
+     "/children/0/children/0",
+     4,
+     11,
+     "Value on the semantic attribute \"kbd\" is discarded: it selects the <kbd> element and reaches no output. Only abbr and time carry a value (as title or datetime)."
+    ]
+   ]
+  },
+  "slash-emphasis-across-lines#CC-3062": {
+   "trigger": "an /italic phrase that\nwraps/ here\n",
+   "near": "an /italic/ word and his/her account\n",
+   "options": {},
+   "findings": [
+    [
+     "slash-emphasis-across-lines",
+     "/children/0/children/1",
+     3,
+     29,
+     "This emphasis runs across a line break. If the slashes are text, escape one (`\\/`); if the emphasis is meant, write `{/ /}`."
+    ]
+   ]
+  },
+  "snippet-definition-id#CC-2466": {
+   "trigger": "{#i .k}\n{$v .c}: X\n",
+   "near": "{.c #v}: X\n",
+   "options": {},
+   "findings": [
+    [
+     "snippet-definition-id",
+     "/children/0",
+     8,
+     16,
+     "A snippet definition is no anchor and takes no id, so this line is text. Remove the id."
+    ]
+   ]
+  },
+  "snippet-in-heading-id#CC-3026": {
+   "trigger": "{$v}: 2.4.0\n\n= A *{{ $v }}* and {{ $v }}\n",
+   "near": "{$v}: 2.4.0\n\n{#upgrade}\n= Upgrade {{ $v }}\n",
+   "options": {},
+   "findings": [
+    [
+     "snippet-in-heading-id",
+     "/children/1",
+     18,
+     26,
+     "The id of this heading comes from text with the snippet \"$v\", so it changes when the snippet does. Put an id line such as {#my-id} above the heading."
+    ]
+   ]
+  },
+  "unused-snippet#CC-2386": {
+   "trigger": "{$a}: {{ $b }}\n{$b}: X\n",
+   "near": "{.c #v}: X\n",
+   "options": {},
+   "findings": [
+    [
+     "unused-snippet",
+     "/children/0",
+     1,
+     3,
+     "Snippet \"$a\" is defined but never used."
+    ]
+   ]
   }
  }
 }
