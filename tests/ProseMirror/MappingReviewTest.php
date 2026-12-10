@@ -6,9 +6,13 @@ namespace MarkupCarve\Carve\Test\ProseMirror;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\Div;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\ProseMirror\MappingEntry;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
+use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
 use PHPUnit\Framework\TestCase;
 
 final class MappingReviewTest extends TestCase
@@ -58,5 +62,49 @@ final class MappingReviewTest extends TestCase
                 self::assertSame($expected, $error->path);
             }
         }
+    }
+
+    public function testCustomMarkRejectsLeafThatWouldLoseMarkedText(): void
+    {
+        $mapping = ['marks' => ['marker' => MappingEntry::custom(toTree: static fn (): Text => new Text('replacement'))]];
+        $doc = [
+            'type' => 'doc',
+            'content' => [
+                [
+                    'type' => 'paragraph',
+                    'content' => [['type' => 'text', 'text' => 'original', 'marks' => [['type' => 'marker']]]],
+                ],
+            ],
+        ];
+
+        $this->expectException(CarveOptionError::class);
+        $this->expectExceptionMessage('typed inline container node');
+        (new ProseMirrorToCarve($mapping))->toTree($doc);
+    }
+
+    public function testNestedCustomBlocksKeepTheirContent(): void
+    {
+        $mapping = [
+            'nodes' => [
+                'host' => MappingEntry::custom(
+                    toTree: static fn (array $pm, array $helpers): Div => new Div($helpers['blocks']($pm['content'])),
+                ),
+            ],
+        ];
+        $child = ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'kept']]];
+        for ($depth = 0; $depth < 12; $depth++) {
+            $child = ['type' => 'host', 'content' => [$child]];
+        }
+        $doc = ['type' => 'doc', 'content' => [$child]];
+
+        $tree = (new ProseMirrorToCarve($mapping))->toTreeWithOrigins($doc);
+        self::assertSame('/content/0' . str_repeat('/content/0', 12), $tree->pointers['/children/0' . str_repeat('/children/0', 12)]);
+        $node = $tree->tree->children[0];
+        for ($depth = 0; $depth < 12; $depth++) {
+            self::assertInstanceOf(Div::class, $node);
+            $node = $node->children[0];
+        }
+        self::assertInstanceOf(Paragraph::class, $node);
+        self::assertSame('kept', $node->children[0]->value);
     }
 }

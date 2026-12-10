@@ -157,6 +157,7 @@ trait ProseMirrorToCarveBlocks
      */
     private function block(array $pm, string $pointer): ?array
     {
+        unset($this->mappedBlocks[$pointer]);
         $host = $this->mapping['nodes'][Kit::str($pm['type'] ?? null)] ?? null;
         $node = $host !== null ? $this->saveMapped($pm, $host, 'block', $pointer) : $this->blockOf($pm, $pointer);
 
@@ -245,6 +246,9 @@ trait ProseMirrorToCarveBlocks
 
             $encoded = $this->json->node($node);
             $this->restoreCallbackPointers($node, $encoded);
+            if ($position === 'block') {
+                $this->mappedBlocks[$pointer] = $node;
+            }
 
             return Kit::map($encoded);
         }

@@ -586,10 +586,13 @@ trait ProseMirrorToCarveTablesAndMarks
         }
 
         $node = $toTree($mark);
-        if (!$node instanceof InlineContent) {
+        if (!$node instanceof InlineContent || !is_array(get_object_vars($node)['children'] ?? null)) {
             throw new CarveOptionError(
                 'mapping',
-                sprintf('toTree for mark "%s" must return a typed inline node, not an array', Kit::str($mark['type'] ?? null)),
+                sprintf(
+                    'toTree for mark "%s" must return a typed inline container node, not an array or leaf',
+                    Kit::str($mark['type'] ?? null),
+                ),
             );
         }
 

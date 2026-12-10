@@ -136,9 +136,16 @@ final class ProseMirrorToCarve
     private TreeJson $json;
 
     /**
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, CallbackTree>
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, true>
      */
     private WeakMap $callbackPointers;
+
+    /**
+     * Callback blocks available to the typed child helper during the current save.
+     *
+     * @var array<string, \MarkupCarve\Carve\Ast\BlockContent>
+     */
+    private array $mappedBlocks = [];
 
     /**
      * @param array<string, mixed>|null $mapping The host's own ProseMirror nodes and marks (docs/prosemirror.md).
@@ -371,11 +378,17 @@ final class ProseMirrorToCarve
     {
         $out = [];
         foreach ($this->blocks(Kit::nodes($content), $pointer) as $child) {
-            $node = TypedTree::fromEncoded($child);
-            if (!$node instanceof BlockContent) {
+            $path = $child['$pointer'] ?? null;
+            $node = is_string($path) && isset($this->mappedBlocks[$path])
+                ? $this->mappedBlocks[$path] : TypedTree::fromEncoded($child);
+            if (is_string($path)) {
+                unset($this->mappedBlocks[$path]);
+            }
+            if (!$node instanceof Node || !$node instanceof BlockContent) {
                 throw new CarveOptionError('mapping', 'blocks helper must produce block nodes');
             }
-            $this->callbackPointers[$node] = $child;
+            $this->callbackPointers[$node] = true;
+            $this->json->remember($node, $child);
             $out[] = $node;
         }
 
@@ -398,7 +411,8 @@ final class ProseMirrorToCarve
             if (!$node instanceof InlineContent) {
                 throw new CarveOptionError('mapping', 'inlines helper must produce inline nodes');
             }
-            $this->callbackPointers[$node] = $child;
+            $this->callbackPointers[$node] = true;
+            $this->json->remember($node, $child);
             $out[] = $node;
         }
 
@@ -416,8 +430,6 @@ final class ProseMirrorToCarve
     private function restoreCallbackPointers(Node $node, array &$encoded): void
     {
         if (isset($this->callbackPointers[$node])) {
-            $this->copyPointers($this->callbackPointers[$node], $encoded);
-
             return;
         }
         foreach (get_object_vars($node) as $field => $value) {
@@ -448,25 +460,6 @@ final class ProseMirrorToCarve
     }
 
     /**
-     * @phpstan-param CallbackTree $encoded
-     * @phpstan-param CallbackTree $source
-     *
-     * @param array<array-key, array|bool|float|int|string|null|object> $source
-     * @param array<array-key, array|bool|float|int|string|null|object> $encoded
-     */
-    private function copyPointers(array $source, array &$encoded): void
-    {
-        if (array_key_exists('$pointer', $source)) {
-            $encoded['$pointer'] = $source['$pointer'];
-        }
-        foreach ($source as $key => $value) {
-            if (is_array($value) && is_array($encoded[$key] ?? null)) {
-                $this->copyPointers($value, $encoded[$key]);
-            }
-        }
-    }
-
-    /**
      * The tree as the kit saves it (`tiptap/tree.js`), in its key order, with the origins and pointers of
      * `toTreeWithOrigins()`.
      *
@@ -487,6 +480,7 @@ final class ProseMirrorToCarve
         if (!is_array($doc) || ($doc['type'] ?? null) !== 'doc') {
             throw new InvalidArgumentException('ProseMirrorToCarve expects a ProseMirror doc node');
         }
+        $this->mappedBlocks = [];
         $children = [];
         $origins = [];
         foreach (self::content($doc) as $at => $pm) {
@@ -510,6 +504,7 @@ final class ProseMirrorToCarve
         // A loaded role stays in `carve` after an edit; the content decides it. A paragraph without one stays as the kit saves it.
         $tree = $this->withRoles($tree, false);
         $this->pointers = [];
+        $this->mappedBlocks = [];
         $tree = $this->strip($tree, '');
         $this->ignored = [];
         $this->collectIgnored(Kit::map($doc), '');
