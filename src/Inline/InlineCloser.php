@@ -146,16 +146,22 @@ final class InlineCloser implements InlineLeaves
     }
 
     /**
-     * The readonly form of a cell's single code span or formatting around one text (`InlineRunner::singleToken()`).
+     * A cell's single code span (`InlineRunner::singleToken()`), as `closesNow()` closes it.
      */
-    public function closeSingle(InlineBuilder $single): InlineBuilder|InlineContent
+    public function code(string $value, int $start, int $end): Code
     {
-        $text = $single->children[0] ?? null;
-        if ($text instanceof InlineBuilder) {
-            $single->children = [$this->text((string)$text->value, $text->start, $text->end)];
-        }
+        return new Code($value, null, null, $this->position($start, $end));
+    }
 
-        return $this->closesNow($single, $single->children) ?? $single;
+    /**
+     * A cell's formatting around one text (`InlineRunner::singleToken()`): the text closes first, as in `closesNow()`.
+     */
+    public function wrapped(bool $strong, string $value, int $start, int $end): Strong|Emphasis
+    {
+        $children = [$this->text($value, $start + 1, $end - 1)];
+        $pos = $this->position($start, $end);
+
+        return $strong ? new Strong($children, null, null, $pos) : new Emphasis($children, null, null, $pos);
     }
 
     /**
