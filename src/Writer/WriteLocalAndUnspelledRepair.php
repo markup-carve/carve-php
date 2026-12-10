@@ -362,7 +362,8 @@ trait WriteLocalAndUnspelledRepair
      * @param array{string, array<int, array{int, int, int, int, bool}>|null, array<int, true>|null}|null $form A source with its
      *   group ranges and the groups, by first block, that keep their range in it; the bare write is not made.
      *
-     * @return array{string, bool, bool} The source, whether a group lost a node or field, and whether one refused.
+     * @return array{string, bool, bool, string|null} The source, whether a group lost a node or field, whether one
+     *   refused, and the source where every lossy group whose authored source reads back takes it (null if none does).
      */
     private function passesRepair(
         AstNode $tree,
@@ -392,6 +393,8 @@ trait WriteLocalAndUnspelledRepair
         [$linkKeys, $abbreviations, $foldedScope] = $this->passesScope($children, $options);
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
         $joined = '';
+        $joinedAuthored = '';
+        $authoredUsed = false;
         $at = 0;
         $written = false;
         $lost = false;
@@ -407,6 +410,7 @@ trait WriteLocalAndUnspelledRepair
         foreach ($ranges as [$first, $last, $start, $end]) {
             if (isset($settled[$first])) {
                 $joined .= substr($bare, $at, $end - $at);
+                $joinedAuthored .= substr($bare, $at, $end - $at);
                 $at = $end;
                 $written = $written || $end > $start;
 
@@ -433,7 +437,7 @@ trait WriteLocalAndUnspelledRepair
             $groupNodes = array_slice($nodes, $first, $last - $first + 1);
             $w->passes()->writeGroup($document, $groupNodes, !$written);
             $span = [$blockSpans["/children/{$first}"][0] ?? null, $blockSpans["/children/{$last}"][1] ?? null];
-            $this->deferredKindRescue($w, $groupNodes, !$written, $authored, $span);
+            $authoredLines = $this->deferredKindRescue($w, $groupNodes, !$written, $authored, $span);
             $charged = $w->shared->chars;
             $rewritten = $w->shared->rewritten;
             $lost = $lost || $w->lost !== [];
@@ -443,43 +447,48 @@ trait WriteLocalAndUnspelledRepair
             $form = implode("\n", $w->lines);
             // A standalone group can need a line-one guard that the document's existing gap already supplies.
             $joined .= $between . $this->groupFormAfterGap($form, $between);
+            $joinedAuthored .= $between . $this->groupFormAfterGap($authoredLines === null ? $form : implode("\n", $authoredLines), $between);
+            $authoredUsed = $authoredUsed || $authoredLines !== null;
             $at = $end;
             $written = $written || $w->lines !== [];
         }
 
-        return [$joined . substr($bare, $at), $lost, $refused];
+        return [$joined . substr($bare, $at), $lost, $refused, $authoredUsed ? $joinedAuthored . substr($bare, $at) : null];
     }
 
     /**
-     * C2-W-088 (carve#7872): a group the Stage B fallback left with a loss keeps it where its authored source reads back,
-     * which the document write then settles; only where it does not, the deferred kind rescue runs, and a rescue that
-     * reads back takes the losses back.
+     * C2-W-088 (carve#7872): a group the Stage B fallback left with a loss can take its authored source where that reads
+     * back, whose lines are returned; only where it does not, the deferred kind rescue runs, and a rescue that reads back
+     * takes the losses back.
      *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      * @param string|null $authored
      * @param array{int|null, int|null} $span The byte span of the group's blocks in the authored source.
+     *
+     * @return list<string>|null
      */
-    private function deferredKindRescue(Check\WriterState $w, array $group, bool $first, ?string $authored, array $span): void
+    private function deferredKindRescue(Check\WriterState $w, array $group, bool $first, ?string $authored, array $span): ?array
     {
         if ($w->lost === []) {
             $w->deferredRescue = null;
 
-            return;
+            return null;
         }
-        // The document write settles a loss with the authored leaves first, then the authored group; the kind rescue
-        // waits for both to fail.
-        if ($authored !== null && $this->authoredGroupLines($w, $group, $first, $authored, $span) !== null) {
+        $lines = $authored === null ? null : $this->authoredGroupLines($w, $group, $first, $authored, $span);
+        if ($lines !== null) {
             $w->deferredRescue = null;
 
-            return;
+            return $lines;
         }
         if ($w->deferredRescue !== null && $w->passes()->deferredKindRescue($group, $first)) {
             $w->lossLog = [];
             $w->lost = [];
             $w->lostKeys = [];
         }
+
+        return null;
     }
 
     /**
@@ -589,7 +598,7 @@ trait WriteLocalAndUnspelledRepair
             [$bare, $ranges, $this->bareRepaired] = $plainBare;
             $form = [$bare, $ranges, null];
         }
-        [$repaired, $lost, $refused] = $this->passesRepair($tree, $layout, $options, $losses, null, $form);
+        [$repaired, $lost, $refused, $authoredForm] = $this->passesRepair($tree, $layout, $options, $losses, null, $form);
         if (!$lost) {
             return $repaired;
         }
@@ -600,6 +609,8 @@ trait WriteLocalAndUnspelledRepair
         }
 
         // carve-js `refuseRepair`: the group keeps the form of its last round and reports the loss.
+        $this->authoredGroupForm = $authoredForm;
+
         return $this->unrepaired($tree, new WriteResult($repaired, []), $options);
     }
 

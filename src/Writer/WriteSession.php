@@ -152,6 +152,12 @@ final class WriteSession
     private ?Closure $lossSettles = null;
 
     /**
+     * C2-W-088 (carve#7872): the write in which every lossy group whose authored source reads back takes it, kept for
+     * when no other fallback settles the loss (carve-js `authoredGroupReadsBack`).
+     */
+    private ?string $authoredGroupForm = null;
+
+    /**
      * Whether the write already reports a loss before its local write, so its read-back is skipped as carve-js skips
      * the check of a group with a loss.
      */

@@ -89,6 +89,11 @@ final class Context
     public bool $headingHost = false;
 
     /**
+     * C2-B-090: the paragraph carries attributes, so an attribute line as its last line would stack on them.
+     */
+    public bool $attributed = false;
+
+    /**
      * C2-W-121: the paragraph follows a description list, so a description mark at its start would join the list.
      */
     public bool $afterDescriptions = false;
