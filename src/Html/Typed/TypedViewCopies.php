@@ -11,25 +11,35 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
 use MarkupCarve\Carve\Export\Typed\TypedSnippetRefusal;
+use MarkupCarve\Carve\Extension\View\ViewRewrite;
 use MarkupCarve\Carve\Html\RenderLoss;
 use MarkupCarve\Carve\Snippet\Expander;
 use WeakMap;
 
 /**
  * A changed view of snippet copies, as the engine renders it: the uses the expansion refused are reported before the
- * render's own losses (C2-N-093), and a loss is located in the tree before the expansion, a copied node at the
- * authored node it stands for (C2-N-092).
+ * render's own losses (C2-N-093), and a loss is located in the final view as if each copy still stood as its use: a
+ * container the expansion rebuilt counts as its authored form, and a copied node names the authored node it stands
+ * for (C2-N-092).
  *
  * @internal
  */
 final class TypedViewCopies
 {
     /**
-     * The authored node of `$tree` each node of the view stands for.
+     * The authored node each node of the view stands for: a copied node, a node of a decoded view, or a container the
+     * expansion rebuilt.
      *
      * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Ast\Node>
      */
     private WeakMap $authored;
+
+    /**
+     * The authored form of each container of the view the expansion rebuilt.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Ast\Node>
+     */
+    private WeakMap $rebuilt;
 
     /**
      * The position of each node of the expanded view in its walk.
@@ -48,12 +58,12 @@ final class TypedViewCopies
     public function __construct(private readonly Document $tree)
     {
         $this->authored = new WeakMap();
+        $this->rebuilt = new WeakMap();
     }
 
     /**
-     * The losses of the uses the expansion of `$expanded` refused, each on the node that stands for it in `$view` (the
-     * same tree or its decoded copy). Null where the engine's expansion carries a budget this render does not (C2-N-094)
-     * or a node cannot be placed.
+     * The losses of the uses the expansion of `$expanded` refused, each on the authored use. Null where the engine's
+     * expansion carries a budget this render does not (C2-N-094).
      *
      * @return array<\MarkupCarve\Carve\Html\RenderLoss>|null
      */
@@ -65,18 +75,17 @@ final class TypedViewCopies
         $this->map($expansion, $expanded, $view);
         $losses = [];
         foreach ($expansion->refusals as $refusal) {
-            $loss = $this->loss($refusal);
-            if ($loss === null) {
+            if ($refusal->code === 'snippet-budget') {
                 return null;
             }
-            $losses[] = $loss;
+            $losses[] = $this->loss($refusal);
         }
 
         return $losses;
     }
 
     /**
-     * The render losses as diagnostics, located as the engine locates the losses of a view of copies.
+     * The render losses as diagnostics, located in `$doc` as the engine locates the losses of a view of copies.
      *
      * @param \MarkupCarve\Carve\Html\Typed\TypedRenderLosses $losses
      * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
@@ -93,8 +102,15 @@ final class TypedViewCopies
 
             return $node === null ? $loss : $loss->locatedAt($node);
         }, $counted));
+        $rebuilt = $this->rebuilt;
+        $paths = ViewRewrite::document(
+            $doc,
+            static fn (Node $node): ?array => isset($rebuilt[$node]) ? [$rebuilt[$node]] : null,
+            true,
+            false,
+        );
 
-        return $losses->diagnostics($doc, $mapped, $source, $this->tree);
+        return $losses->diagnostics($paths, $mapped, $source);
     }
 
     private function map(TypedMarkdownSnippets $expansion, Document $expanded, Document $view): void
@@ -116,6 +132,31 @@ final class TypedViewCopies
                 $this->authored[$placed] = $authored;
             }
         }
+        $this->pair($this->tree, $expanded, new NodeWalker($this->tree), new NodeWalker($expanded));
+    }
+
+    /**
+     * Walks the authored tree and the expanded one together while their shapes agree. A node of the view that is not the
+     * authored node is recorded with its authored form: a container whose lists the expansion changed (a block use made
+     * a paragraph, an inline use its copy), or any node of a decoded view.
+     */
+    private function pair(Node $authored, Node $expanded, NodeWalker $authoredWalker, NodeWalker $expandedWalker): void
+    {
+        $placed = $this->placed($expanded);
+        if ($placed instanceof Node && $placed !== $authored) {
+            $this->rebuilt[$placed] = $authored;
+        }
+        if ($authored === $expanded || $authored::class !== $expanded::class) {
+            return;
+        }
+        $kids = $authoredWalker->children($authored);
+        $copies = $expandedWalker->children($expanded);
+        if (count($kids) !== count($copies)) {
+            return;
+        }
+        foreach ($kids as $i => $kid) {
+            $this->pair($kid, $copies[$i], $authoredWalker, $expandedWalker);
+        }
     }
 
     /**
@@ -124,20 +165,19 @@ final class TypedViewCopies
     private function placed(object $node): ?object
     {
         $at = $this->index[spl_object_id($node)] ?? null;
+        if ($at === null) {
+            return null;
+        }
 
-        return $this->nodes === null || $at === null ? ($at === null ? null : $node) : $this->nodes[$at] ?? null;
+        return $this->nodes === null ? $node : $this->nodes[$at] ?? null;
     }
 
-    private function loss(TypedSnippetRefusal $refusal): ?RenderLoss
+    /**
+     * A use refused inside a copy is reported at the authored use's range with no path; any other at the use itself.
+     */
+    private function loss(TypedSnippetRefusal $refusal): RenderLoss
     {
-        if ($refusal->code === 'snippet-budget') {
-            return null;
-        }
-        // A use refused inside a copy is reported at the authored use's range, with no path.
-        $node = $refusal->authored !== null ? new Text('', pos: $refusal->authored->pos) : $this->placed($refusal->placed);
-        if (!$node instanceof Node || $refusal->authored === null && $node::class !== $refusal->placed::class) {
-            return null;
-        }
+        $node = $refusal->authored !== null ? new Text('', pos: $refusal->authored->pos) : $refusal->use;
         $slots = ['name' => $refusal->use->name, 'limit' => Expander::DEPTH];
 
         return new RenderLoss(
