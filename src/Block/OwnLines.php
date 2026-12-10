@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Block;
 
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Position;
 use WeakMap;
 
@@ -36,6 +42,33 @@ final class OwnLines
     public function of(?Position $block): ?Position
     {
         return $block === null ? null : ($this->lines[$block] ?? $block);
+    }
+
+    /**
+     * The own lines of the same blocks in a view built from copies of the parse's nodes (a heading shift, a claimed
+     * extension resolved again): the captioned blocks (C2-H-062) and the claimed fences around them found by their
+     * offsets, as `EngineOwnStarts` finds them.
+     */
+    public function along(Document $view): self
+    {
+        $byOffsets = [];
+        foreach ($this->lines as $block => $own) {
+            $byOffsets[$block->startOffset . ':' . $block->endOffset] = $own;
+        }
+        $copy = new self();
+        if ($byOffsets === []) {
+            return $copy;
+        }
+        foreach ((new NodeWalker($view))->walk() as $node) {
+            $captioned = $node instanceof Paragraph || $node instanceof CodeBlock || $node instanceof BlockQuote;
+            $pos = $captioned || $node instanceof BlockExtension ? $node->pos : null;
+            $own = $pos === null ? null : $byOffsets[$pos->startOffset . ':' . $pos->endOffset] ?? null;
+            if ($own !== null) {
+                $copy->record($pos, $own);
+            }
+        }
+
+        return $copy;
     }
 
     /**
