@@ -35,9 +35,6 @@ final class ImportCorpusTest extends TestCase
     {
         $out = [];
         foreach (Corpus::examples('import') as $id => $example) {
-            if (Held::has($id)) {
-                continue;
-            }
             $out[$id] = [$example];
         }
 
@@ -55,16 +52,18 @@ final class ImportCorpusTest extends TestCase
         if (!HtmlParser::html5() && isset(self::LEGACY_DIFFERS[$example['id']])) {
             $this->markTestSkipped(self::LEGACY_DIFFERS[$example['id']]);
         }
-        $result = HtmlImporter::import($example['html'], $example['options']);
-        $this->assertSame(Corpus::sorted($example['expected']['children']), Corpus::sorted(ImportTree::array($result)['children']));
-        foreach ($example['expected']['diagnostics'] ?? [] as $code) {
-            $this->assertContains($code, $result->codes());
-        }
-        $this->assertSame($example['expected']['carve'], $result->source);
+        Held::run($example['id'], function () use ($example): void {
+            $result = HtmlImporter::import($example['html'], $example['options']);
+            $this->assertSame(Corpus::sorted($example['expected']['children']), Corpus::sorted(ImportTree::array($result)['children']));
+            foreach ($example['expected']['diagnostics'] ?? [] as $code) {
+                $this->assertContains($code, $result->codes());
+            }
+            $this->assertSame($example['expected']['carve'], $result->source);
+        });
     }
 
     /**
-     * The libxml fallback gives the same trees, except the entries of `LEGACY_DIFFERS`.
+     * The libxml fallback gives the same trees; an older libxml may differ on the entries of `LEGACY_DIFFERS`.
      *
      * @param array<string, mixed> $example
      *
@@ -78,14 +77,10 @@ final class ImportCorpusTest extends TestCase
         }
         $html5 = HtmlImporter::import($example['html'], $example['options']);
         $legacy = HtmlImporter::import($example['html'], $example['options'], true);
-        if (isset(self::LEGACY_DIFFERS[$example['id']])) {
-            $this->assertNotSame(
-                Corpus::sorted(ImportTree::array($html5)),
-                Corpus::sorted(ImportTree::array($legacy)),
-                self::LEGACY_DIFFERS[$example['id']],
-            );
-
-            return;
+        // A newer libxml (2.15) reads these entries as the HTML Standard does.
+        $differs = Corpus::sorted(ImportTree::array($html5)) !== Corpus::sorted(ImportTree::array($legacy));
+        if ($differs && isset(self::LEGACY_DIFFERS[$example['id']])) {
+            $this->markTestSkipped(self::LEGACY_DIFFERS[$example['id']]);
         }
         $this->assertSame(Corpus::sorted(ImportTree::array($html5)), Corpus::sorted(ImportTree::array($legacy)));
         $this->assertSame($html5->codes(), $legacy->codes());

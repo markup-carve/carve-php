@@ -23,9 +23,6 @@ final class LayoutTest extends TestCase
     {
         $out = [];
         foreach (Corpus::file('trees/layouts.json')['layouts'] as $entry) {
-            if (Held::has('layout/' . $entry['id'])) {
-                continue;
-            }
             $out[$entry['id']] = [$entry];
         }
 
@@ -38,32 +35,34 @@ final class LayoutTest extends TestCase
     #[DataProvider('layouts')]
     public function testC2L058LayoutCorpusIsReadOrRefused(array $entry): void
     {
-        $json = (string)json_encode($entry['layout'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        $input = isset($entry['input']) ? (string)hex2bin(str_replace(' ', '', $entry['input'])) : $entry['layout']['source'];
-        // C2-W-001: the write calls read the sidecar, given the tree of its source (trees/README.md).
-        $tree = Carve::parse($input);
-        if (isset($entry['refused'])) {
-            try {
-                Carve::writeWithDiagnostics($tree, null, $json);
-                $this->fail($entry['id'] . ' is read');
-            } catch (CarveLayoutError $e) {
-                $this->assertStringContainsString(' at ', $e->getMessage());
+        Held::run('layout/' . $entry['id'], function () use ($entry): void {
+            $json = (string)json_encode($entry['layout'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            $input = isset($entry['input']) ? (string)hex2bin(str_replace(' ', '', $entry['input'])) : $entry['layout']['source'];
+            // C2-W-001: the write calls read the sidecar, given the tree of its source (trees/README.md).
+            $tree = Carve::parse($input);
+            if (isset($entry['refused'])) {
+                try {
+                    Carve::writeWithDiagnostics($tree, null, $json);
+                    $this->fail($entry['id'] . ' is read');
+                } catch (CarveLayoutError $e) {
+                    $this->assertStringContainsString(' at ', $e->getMessage());
 
-                return;
+                    return;
+                }
             }
-        }
-        // The typed record keeps every fact; its toArray() orders the keys by field.
-        $record = (new LayoutReader(new TreeSlots($tree)))->json($json)->toArray();
-        $this->assertEquals($entry['layout']['nodes'], $record['nodes']);
-        $produced = Carve::parseWithLayout($input)->layout->toArray();
-        // A fixture may show only the entries under discussion (C2-L-047, layout-wrap-columns): each must be produced.
-        $byPath = array_column($produced['nodes'], null, 'path');
-        $nodes = array_map(static fn (array $node): mixed => $byPath[$node['path']] ?? null, $entry['layout']['nodes']);
-        $this->assertEquals(
-            ['nodes' => $entry['layout']['nodes']] + $entry['layout'],
-            ['nodes' => $nodes] + $produced,
-            'the producer writes the record of this input',
-        );
+            // The typed record keeps every fact; its toArray() orders the keys by field.
+            $record = (new LayoutReader(new TreeSlots($tree)))->json($json)->toArray();
+            $this->assertEquals($entry['layout']['nodes'], $record['nodes']);
+            $produced = Carve::parseWithLayout($input)->layout->toArray();
+            // A fixture may show only the entries under discussion (C2-L-047, layout-wrap-columns): each must be produced.
+            $byPath = array_column($produced['nodes'], null, 'path');
+            $nodes = array_map(static fn (array $node): mixed => $byPath[$node['path']] ?? null, $entry['layout']['nodes']);
+            $this->assertEquals(
+                ['nodes' => $entry['layout']['nodes']] + $entry['layout'],
+                ['nodes' => $nodes] + $produced,
+                'the producer writes the record of this input',
+            );
+        });
     }
 
     /**

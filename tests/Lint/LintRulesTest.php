@@ -27,7 +27,7 @@ final class LintRulesTest extends TestCase
         $data = json_decode((string)file_get_contents(dirname(__DIR__) . '/fixtures/lint-cases.json'), true, 512, JSON_THROW_ON_ERROR);
         $out = [];
         foreach (is_array($data) && is_array($data['cases'] ?? null) ? $data['cases'] : [] as $name => $case) {
-            if (!is_array($case) || Held::has('lint-rules/' . $name)) {
+            if (!is_array($case)) {
                 continue;
             }
             // The shared fixture still pins a bare opener; the 0.2 catalog needs a value line for this warning.
@@ -61,20 +61,21 @@ final class LintRulesTest extends TestCase
     #[DataProvider('rules')]
     public function testRule(string $id, string $trigger, string $near, array $options, array $expected): void
     {
-        $this->assertSame($expected, self::found($trigger, $options, $id));
-        $this->assertSame([], self::found($near, $options, $id));
+        Held::run('lint-rules/' . $this->dataName(), function () use ($id, $trigger, $near, $options, $expected): void {
+            $this->assertSame($expected, self::found($trigger, $options, $id));
+            $this->assertSame([], self::found($near, $options, $id));
+        });
     }
 
     public function testEveryCatalogRuleHasACase(): void
     {
-        if (Held::has('lint-rules/catalog')) {
-            $this->markTestSkipped('Lint catalog held at candidate 12');
-        }
-        $ids = array_unique(array_map(static fn (array $row): string => $row[0], self::rules()));
-        sort($ids);
-        $catalog = array_keys(Linter::catalog());
-        sort($catalog);
-        $this->assertSame($catalog, array_values($ids));
+        Held::run('lint-rules/catalog', function (): void {
+            $ids = array_unique(array_map(static fn (array $row): string => $row[0], self::rules()));
+            sort($ids);
+            $catalog = array_keys(Linter::catalog());
+            sort($catalog);
+            $this->assertSame($catalog, array_values($ids));
+        });
     }
 
     /**

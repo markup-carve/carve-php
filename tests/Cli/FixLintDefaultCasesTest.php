@@ -54,14 +54,10 @@ final class FixLintDefaultCasesTest extends TestCase
         $status = Command::main($case['args'], $in, $out, $err);
         rewind($out);
         $expected = $case['expected'];
-        $actual = [(string)stream_get_contents($out), $status];
-        if (Held::has($case['id'])) {
-            // A held case must keep failing, so its hold goes the moment the spec case is fixed.
-            $this->assertNotSame([$expected['stdout'], $expected['status']], $actual, $case['id'] . ' passes: remove its HELD.md line');
-
-            return;
-        }
-        $this->assertSame($expected['stdout'], $actual[0]);
-        $this->assertSame($expected['status'], $actual[1]);
+        $stdout = (string)stream_get_contents($out);
+        Held::run($case['id'], function () use ($expected, $stdout, $status): void {
+            $this->assertSame($expected['stdout'], $stdout);
+            $this->assertSame($expected['status'], $status);
+        });
     }
 }

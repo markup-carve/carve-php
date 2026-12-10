@@ -30,9 +30,6 @@ final class RoundTripTest extends TestCase
     {
         $out = [];
         foreach (Corpus::examples('render') as $id => $example) {
-            if (Held::has('import-roundtrip/' . $id)) {
-                continue;
-            }
             $out[$id] = [$example['input'], $example['options']];
         }
 
@@ -47,27 +44,28 @@ final class RoundTripTest extends TestCase
     public function testCorpusRenderInput(string $source, array $options): void
     {
         $this->requireHtml5();
-        [$verdict, $expected, $got] = RoundTrip::check($source, $options);
+        Held::run('import-roundtrip/' . $this->dataName(), function () use ($source, $options): void {
+            [$verdict, $expected, $got] = RoundTrip::check($source, $options);
 
-        $this->assertNotSame('differs', $verdict);
-        $this->assertSame($expected, $got);
+            $this->assertNotSame('differs', $verdict);
+            $this->assertSame($expected, $got);
+        });
     }
 
     public function testGeneratedDocuments(): void
     {
-        if (Held::has('import-roundtrip/generated')) {
-            $this->markTestSkipped('HTML importer round trip held at candidate 12');
-        }
         $this->requireHtml5();
-        $differs = [];
-        for ($seed = 1; $seed <= self::SEEDS; $seed++) {
-            [$verdict] = RoundTrip::check((new DocGenerator($seed))->document());
-            if ($verdict === 'differs') {
-                $differs[] = $seed;
+        Held::run('import-roundtrip/generated', function (): void {
+            $differs = [];
+            for ($seed = 1; $seed <= self::SEEDS; $seed++) {
+                [$verdict] = RoundTrip::check((new DocGenerator($seed))->document());
+                if ($verdict === 'differs') {
+                    $differs[] = $seed;
+                }
             }
-        }
 
-        $this->assertSame([], $differs, 'Seeds whose round trip differs');
+            $this->assertSame([], $differs, 'Seeds whose round trip differs');
+        });
     }
 
     private function requireHtml5(): void

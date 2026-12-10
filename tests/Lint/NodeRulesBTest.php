@@ -587,7 +587,7 @@ final class NodeRulesBTest extends TestCase
             ],
         ];
 
-        return array_filter($cases, static fn (string $id): bool => !Held::has('node-rules-b/' . $id), ARRAY_FILTER_USE_KEY);
+        return $cases;
     }
 
     /**
@@ -601,8 +601,10 @@ final class NodeRulesBTest extends TestCase
     #[DataProvider('rules')]
     public function testRule(string $source, array $expected, string $near, array $options): void
     {
-        $this->assertSame([$expected], $this->findings($source, $expected[0], $options));
-        $this->assertSame([], $this->findings($near, $expected[0], $options));
+        Held::run('node-rules-b/' . $this->dataName(), function () use ($source, $expected, $near, $options): void {
+            $this->assertSame([$expected], $this->findings($source, $expected[0], $options));
+            $this->assertSame([], $this->findings($near, $expected[0], $options));
+        });
     }
 
     public function testNonDescriptiveLinkText(): void

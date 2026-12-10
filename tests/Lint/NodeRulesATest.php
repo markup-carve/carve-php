@@ -720,7 +720,7 @@ final class NodeRulesATest extends TestCase
             ],
         ];
 
-        return array_filter($cases, static fn (string $id): bool => !Held::has('node-rules-a/' . $id), ARRAY_FILTER_USE_KEY);
+        return $cases;
     }
 
     /**
@@ -734,15 +734,17 @@ final class NodeRulesATest extends TestCase
     #[DataProvider('rules')]
     public function testRule(string $trigger, string $near, array $options, array $expected): void
     {
-        if ($expected === []) {
-            $this->assertSame([], self::findings($trigger, $options, 'references-placement-in-container'));
+        Held::run('node-rules-a/' . $this->dataName(), function () use ($trigger, $near, $options, $expected): void {
+            if ($expected === []) {
+                $this->assertSame([], self::findings($trigger, $options, 'references-placement-in-container'));
 
-            return;
-        }
-        $found = self::findings($trigger, $options, $expected[0]);
-        $this->assertNotSame([], $found);
-        $this->assertSame($expected, $found[0]);
-        $this->assertSame([], self::findings($near, $options, $expected[0]));
+                return;
+            }
+            $found = self::findings($trigger, $options, $expected[0]);
+            $this->assertNotSame([], $found);
+            $this->assertSame($expected, $found[0]);
+            $this->assertSame([], self::findings($near, $options, $expected[0]));
+        });
     }
 
     /**
