@@ -46,6 +46,7 @@ use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Html\Typed\TypedCopyFiles;
 use MarkupCarve\Carve\Html\Typed\TypedViewOrigins;
 
 /**
@@ -71,8 +72,11 @@ final class TypedMarkdownCopy
      * @param \MarkupCarve\Carve\Export\Typed\TypedStandIns $standIns Each copy and the
      *   definition node it was copied from.
      */
-    public function __construct(private TypedMarkdownCopyRefs $refs, private TypedStandIns $standIns)
-    {
+    public function __construct(
+        private TypedMarkdownCopyRefs $refs,
+        private TypedStandIns $standIns,
+        private ?TypedCopyFiles $files = null,
+    ) {
     }
 
     /**
@@ -103,6 +107,9 @@ final class TypedMarkdownCopy
         }
         $copy = $this->refs->resolved($this->placed($this->withChildren($node)));
         $this->standIns->set($copy, $node);
+        if ($copy instanceof Link || $copy instanceof Image || $copy instanceof Abbreviation || $copy instanceof FootnoteRef) {
+            $this->files?->set($copy, $this->refs->includes[0] ?? null);
+        }
 
         return $copy;
     }

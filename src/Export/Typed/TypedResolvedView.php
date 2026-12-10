@@ -5,13 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Html\Typed\TypedResultWriter;
 use MarkupCarve\Carve\Html\Typed\TypedViewResolver;
-use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Json\TypedDepth;
 use MarkupCarve\Carve\Options;
 
@@ -42,12 +40,14 @@ final class TypedResolvedView
     {
         $this->standIns = new TypedStandIns();
         $view = $doc;
+        $files = null;
         if ($this->scan($doc) && $export) {
             $refs = new TypedMarkdownCopyRefs($doc, $o);
             $snippets = new TypedMarkdownSnippets($doc, $refs);
             $refs->targets = new TypedMarkdownTargets($snippets, $doc);
             $view = $snippets->expand($doc);
             $this->standIns = $snippets->standIns();
+            $files = $snippets->copyFiles();
         }
         $resolve = $o;
         if ($export) {
@@ -56,7 +56,7 @@ final class TypedResolvedView
             $resolve->parseIds = $ids === null;
             $resolve->headingIds = $ids ?? $o->headingIds;
         }
-        $writer = new TypedResultWriter((new TypedViewResolver($resolve, expandUses: $export))->resolve($view));
+        $writer = new TypedResultWriter((new TypedViewResolver($resolve, expandUses: $export, copyFiles: $files))->resolve($view));
         $this->document = $writer->document($view);
         if ($this->document !== $view && !$this->standIns->isEmpty()) {
             foreach ($writer->replaced($this->document, $view) as $v => $r) {
@@ -67,18 +67,12 @@ final class TypedResolvedView
 
     /**
      * Whether the tree holds a snippet use.
-     *
-     * Throws `UnsupportedNode` from the walk for an expanded include, whose definitions resolve per file (C2-N-053),
-     * which the readonly resolver does not do.
      */
     private function scan(Document $doc): bool
     {
         $uses = false;
         // C2-A-171: the walk refuses a host's tree past the depth, as the engine path does.
         (new TypedDepth())->visit($doc, static function (Node $node) use (&$uses): void {
-            if ($node instanceof IncludeNode && $node->children !== null) {
-                throw new UnsupportedNode();
-            }
             $uses = $uses || $node instanceof SnippetUse;
         });
 

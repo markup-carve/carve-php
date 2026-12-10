@@ -61,6 +61,7 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Html\Typed\TypedCopyCarriers;
+use MarkupCarve\Carve\Html\Typed\TypedCopyFiles;
 use MarkupCarve\Carve\Html\Typed\TypedViewOrigins;
 use MarkupCarve\Carve\Snippet\Expander;
 use MarkupCarve\Carve\Snippet\Syntax;
@@ -149,6 +150,8 @@ final class TypedMarkdownSnippets
      */
     private ?TypedViewOrigins $origins = null;
 
+    private TypedCopyFiles $copyFiles;
+
     public function __construct(Document $doc, TypedMarkdownCopyRefs $refs)
     {
         $limits = Expander::$testLimits ?? [];
@@ -157,13 +160,22 @@ final class TypedMarkdownSnippets
         $this->budget = Expander::budgetFor($doc->srcByteLength ?? 0);
         $this->left = $this->budget;
         $this->standIns = new TypedStandIns();
-        $this->copier = new TypedMarkdownCopy($refs, $this->standIns);
+        $this->copyFiles = new TypedCopyFiles($doc);
+        $this->copier = new TypedMarkdownCopy($refs, $this->standIns, $this->copyFiles);
         $this->register($doc->children, []);
     }
 
     public function expand(Document $doc): Document
     {
         return $doc->withChildren($this->blocks($doc->children));
+    }
+
+    /**
+     * The file of each reference in a placed copy (C2-N-092).
+     */
+    public function copyFiles(): TypedCopyFiles
+    {
+        return $this->copyFiles;
     }
 
     /**
@@ -289,6 +301,7 @@ final class TypedMarkdownSnippets
             $walked = $this->inline($node);
             if ($walked !== $node) {
                 $this->standIns->carry($node, $walked);
+                $this->copyFiles->carry($node, $walked);
             }
             $changed = $changed || $walked !== $node;
             $out[] = $walked;
@@ -526,9 +539,15 @@ final class TypedMarkdownSnippets
     {
         if ($node instanceof IncludeNode) {
             $children = $node->children === null ? null : $this->blocks($node->children);
+            $authored = $node;
             $node = $children === $node->children ? $node : $node->withChildren($children);
 
-            return $node->caption === null ? $node : $node->withCaption($this->caption($node->caption));
+            $node = $node->caption === null ? $node : $node->withCaption($this->caption($node->caption));
+            if ($node !== $authored) {
+                $this->copyFiles->rebuilt($authored, $node);
+            }
+
+            return $node;
         }
         if ($node instanceof CodeBlock) {
             $title = $node->title === null ? null : $this->inlines($node->title);

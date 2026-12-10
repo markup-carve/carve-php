@@ -5,14 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Export;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Export\Exports;
+use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\Typed\TypedExports;
 use MarkupCarve\Carve\Export\Typed\TypedTextTarget;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
-use MarkupCarve\Carve\Generated\OptionsConverter;
-use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\EngineExportOracle;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -24,6 +23,8 @@ use Throwable;
  */
 final class TypedExportResolveTest extends TestCase
 {
+    use EngineExportOracle;
+
     /**
      * @var int
      */
@@ -43,8 +44,8 @@ final class TypedExportResolveTest extends TestCase
 
         self::assertNotNull($markdown);
         self::assertNotNull($plain);
-        self::assertSame(Exports::run('markdown', TypedSources::internal($doc), [])->output, $markdown->output);
-        self::assertSame(Exports::run('plain', TypedSources::internal($doc), [])->output, $plain->output);
+        self::assertSame($this->engineExport('markdown')['output'], $markdown->output);
+        self::assertSame($this->engineExport('plain')['output'], $plain->output);
         self::assertStringContainsString('[x](/u)', $markdown->output);
     }
 
@@ -72,14 +73,78 @@ final class TypedExportResolveTest extends TestCase
     }
 
     /**
-     * An expanded include resolves its definitions per file, which the readonly resolver does not do.
+     * An expanded include resolves its definitions per file (C2-N-053).
      */
-    public function testADecodedTreeWithAnExpandedIncludeTakesTheEnginePath(): void
+    public function testADecodedTreeWithAnExpandedIncludeResolvesPerFile(): void
     {
         $resolver = static fn (array $request): array => ['text' => "[r]: /child\n\n[x][r]\n", 'id' => $request['path']];
-        $doc = Carve::decodeTree(Carve::encodeTree(Carve::parse("{{ part.crv }}\n", Opts::of(['includes' => ['resolver' => $resolver]]))));
+        $doc = Carve::decodeTree(Carve::encodeTree(Carve::parse(
+            "[r]: /parent\n\n{{ part.crv }}\n\n[x][r]\n",
+            Opts::of(['includes' => ['resolver' => $resolver]]),
+        )));
+        $stripped = Carve::decodeTree((string)json_encode($this->stripped(json_decode(Carve::encodeTree($doc), true))));
 
-        self::assertNull((new TypedExports())->markdown($doc, null));
+        foreach ([$doc, $stripped] as $tree) {
+            self::assertSame("[x](/child)\n\n[x](/parent)\n", (new TypedExports())->markdown($tree, null)?->output);
+        }
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function copiesAcrossFiles(): array
+    {
+        return [
+            'definition outside, use inside' => [
+                "{\$s}: out [k] HTML ![i][k]\n\n{{ inner.crv }}\n\n[k]: /top\n\n*[HTML]: Top\n",
+                "out [k](/top) <abbr title=\"Top\">HTML</abbr> ![i](/top) in inner.\n\n*[HTML]: Inner\n\n*[HTML]: Top\n",
+            ],
+            'definition inside, use outside' => [
+                "{{ def.crv }}\n\n{{ \$s }} top.\n\n[k]: /top\n\n*[HTML]: Top\n",
+                "*[HTML]: Def\n\nin [k](/def) <abbr title=\"Def\">HTML</abbr> top.\n\n*[HTML]: Top\n",
+            ],
+            'definition in one include, use in a sibling include' => [
+                "{{ def.crv }}\n\n{{ inner.crv }}\n\n[k]: /top\n",
+                "*[HTML]: Def\n\nin [k](/def) <abbr title=\"Def\">HTML</abbr> in inner.\n\n*[HTML]: Inner\n",
+            ],
+        ];
+    }
+
+    /**
+     * C2-N-092: a reference in a snippet copy resolves against the file that holds the definition, not the file the
+     * copy is placed in.
+     */
+    #[DataProvider('copiesAcrossFiles')]
+    public function testACopyResolvesInTheFileOfItsDefinition(string $source, string $expected): void
+    {
+        $files = [
+            'inner.crv' => "{{ \$s }} in inner.\n\n[k]: /inner\n\n*[HTML]: Inner\n",
+            'def.crv' => "{\$s}: in [k] HTML\n\n[k]: /def\n\n*[HTML]: Def\n",
+        ];
+        $resolver = static fn (array $request): array => ['text' => $files[$request['path']], 'id' => $request['path']];
+        $parsed = Carve::parse($source, Opts::of(['includes' => ['resolver' => $resolver]]));
+        $decoded = Carve::decodeTree(Carve::encodeTree($parsed));
+        $stripped = Carve::decodeTree((string)json_encode($this->stripped(json_decode(Carve::encodeTree($parsed), true))));
+
+        foreach (['parsed' => $parsed, 'decoded' => $decoded, 'stripped' => $stripped] as $form => $tree) {
+            self::assertSame($expected, (new MarkdownExporter())->write($tree), $form);
+        }
+    }
+
+    /**
+     * C2-N-073: the caption of an expanded code include is numbered once, on the child it is copied to.
+     */
+    public function testAnExpandedCodeIncludeCaptionIsNumberedOnce(): void
+    {
+        $resolver = static fn (array $request): array => ['text' => "code\n", 'id' => $request['path']];
+        $source = "{{ a.txt @code }}\n^ Listing #: first\n\n``` js\nb\n```\n^ Listing #: second\n";
+        $doc = Carve::decodeTree(Carve::encodeTree(Carve::parse($source, Opts::of(['includes' => ['resolver' => $resolver]]))));
+        $stripped = Carve::decodeTree((string)json_encode($this->stripped(json_decode(Carve::encodeTree($doc), true))));
+
+        foreach ([$doc, $stripped] as $tree) {
+            self::assertSame("```\ncode\n```\nListing 1: first\n\n```js\nb\n```\nListing 2: second\n", (new MarkdownExporter())->write($tree));
+            self::assertStringContainsString('Listing 1: first', Carve::render($tree));
+        }
     }
 
     /**
@@ -90,7 +155,6 @@ final class TypedExportResolveTest extends TestCase
     public function testDecodedCorpusTreesMatchTheEngineExport(string $target, ?Options $options, bool $strip): void
     {
         $taken = 0;
-        $selected = (new OptionsConverter($options))->toSelectedArray();
         foreach (Corpus::clauseCases() + Corpus::examples() as $id => $case) {
             if (!is_string($case['input'] ?? null) || ($case['options'] ?? []) !== []) {
                 continue;
@@ -110,10 +174,9 @@ final class TypedExportResolveTest extends TestCase
                 ? (new TypedExports())->markdown($doc, $options)
                 : (new TypedExports())->text($doc, $options, TypedTextTarget::from($target));
             self::assertNotNull($typed, (string)$id);
-            $taken++;
-            $engine = Exports::run($target, TypedSources::internal($doc), $selected);
-            self::assertSame($engine->output, $typed->output, (string)$id);
-            self::assertEquals($engine->diagnostics, $typed->diagnostics, (string)$id);
+            if ($this->assertEngineExportDigest($typed, (string)$id)) {
+                $taken++;
+            }
         }
         self::assertGreaterThan(500, $taken);
     }

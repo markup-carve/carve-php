@@ -81,6 +81,13 @@ final class TypedViewResolver
     private WeakMap $scopes;
 
     /**
+     * The snippet copy references, which resolve in the file of their definition (C2-N-092).
+     *
+     * @var \WeakMap<object, true>
+     */
+    private WeakMap $copied;
+
+    /**
      * Notes in number order: a footnote definition or an inline footnote.
      *
      * @var list<\MarkupCarve\Carve\Ast\Generated\Footnote|\MarkupCarve\Carve\Ast\Generated\InlineFootnote>
@@ -209,11 +216,14 @@ final class TypedViewResolver
      *   are skipped.
      * @param bool $expandUses A snippet use in a heading reads as its definition's text, as in the expanded view;
      *   the editor bridge keeps the authored uses, which read as no text.
+     * @param \MarkupCarve\Carve\Html\Typed\TypedCopyFiles|null $copyFiles The file of each reference in a snippet
+     *   copy of an expanded view.
      */
     public function __construct(
         private readonly Options $o,
         private readonly bool $wholeTree = false,
         private readonly bool $expandUses = true,
+        private readonly ?TypedCopyFiles $copyFiles = null,
     ) {
         // C2-X-032: an extension node a renderer claims is walked through its view, as the renderer walks it.
         $this->extensionView = $o->rendered === [] ? null : new TypedExtensionView($o->rendered);
@@ -233,6 +243,7 @@ final class TypedViewResolver
         $this->visited = new WeakMap();
         $this->headings = new WeakMap();
         $this->scopes = new WeakMap();
+        $this->copied = new WeakMap();
         $this->resolution = new TypedResolution($this->results, $this->o->parseIds, $this->visited, $this->extensionView);
         $quotes = $this->o->smartTypography ? $this->o->quotes : null;
         // Results not derived yet read as unresolved, as the engine clears them before it resolves again.
@@ -331,13 +342,22 @@ final class TypedViewResolver
      */
     private function inScope(object $node): void
     {
-        if ($this->scope !== $this->top) {
+        if ($this->copyFiles?->has($node) === true) {
+            $this->copied[$node] = true;
+        } elseif ($this->scope !== $this->top) {
             $this->scopes[$node] = $this->scope;
         }
     }
 
     private function scopeOf(object $node): TypedViewScope
     {
+        if (isset($this->copied[$node])) {
+            // C2-N-092: a copy resolves in the file of its snippet definition.
+            $include = $this->copyFiles?->include($node);
+
+            return $include === null ? $this->top : $this->scopes[$include] ?? $this->top;
+        }
+
         return $this->scopes[$node] ?? $this->top;
     }
 
@@ -659,7 +679,8 @@ final class TypedViewResolver
      */
     private function mark(object $node): ?array
     {
-        $caption = $this->captionOf($node);
+        // C2-N-073: an expanded include's caption is numbered on the child it was copied to.
+        $caption = $node instanceof IncludeNode && $node->children !== null ? null : $this->captionOf($node);
         foreach ($caption === null ? [] : $caption->children as $block) {
             $before = [];
             $inlines = $block instanceof Paragraph || $block instanceof Heading || $block instanceof LeafExtension ? $block->children : [];
