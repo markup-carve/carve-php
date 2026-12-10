@@ -74,6 +74,7 @@ final class LeafExtension
      * bracket (carve-js `escapeLabelBackticks`, carve-js#6076).
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param string $path
      */
     private function escapeLabelBackticks(array $nodes, string $path): void
     {

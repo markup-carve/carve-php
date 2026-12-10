@@ -101,10 +101,7 @@ trait WriteLocalAndUnspelledRepair
         $needsKindRound = (new OwnMarkPair($this->nodeRead))->atRisk($tree, $localEscapes);
         $conservativeLater = false;
         if ($read !== null && $bareSource !== null && $readPrint !== $treePrint) {
-            // The kind check above marked this same bare form of the same tree.
-            $bare = $removed === [] && $markedBare !== null && $markedBare[0] === $bareSource
-                ? $markedBare[1]
-                : $this->markedCandidate($tree, $layout, $options, [], $bareSource);
+            $bare = $this->markedCandidate($tree, $layout, $options, [], $bareSource);
             $markedBare = [$bareSource, $bare];
             $bareCompared = $this->compare->compare($bare, $read, $tree, $treePrint, false);
             $reported = $bareCompared['openers'];
@@ -116,7 +113,8 @@ trait WriteLocalAndUnspelledRepair
             unset($bareCompared, $bare);
         }
         $noteRound = $noteSource && $localDecided !== [];
-        if (($localEscapes === [] || $pairsOnly || $this->localLayers($parsed, $tree)) && !$needsKindRound && !$noteRound && $this->takesLocalForm($unchecked, $undecided, $localDecided)) {
+        $local = $localEscapes === [] || $pairsOnly || $this->localLayers($parsed, $tree);
+        if ($local && !$needsKindRound && !$noteRound && $this->takesLocalForm($unchecked, $undecided, $localDecided)) {
             $procedure = $parsed === null && $removed === []
                 ? $this->suppliedProcedure($tree, $layout, $options, $result, $localEscapes, $localOwn, $pairEscapes, $treePrint)
                 : null;

@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Writer\Blocks;
 
 /**
+ * @phpstan-import-type OpenerStarts from \MarkupCarve\Carve\Writer\Check\Compare
+ *
  * @internal
  */
 trait CompareRules6
@@ -487,10 +489,12 @@ trait CompareRules6
      * Records the start of `block`, in a container that starts on the line `container` (carve-js `Starts`: paragraphs
      * by place, other blocks by column, and the line of the container of each paragraph).
      *
+     * @phpstan-param OpenerStarts $starts
+     *
      * @param \MarkupCarve\Carve\Writer\Check\Node $block
      * @param int $offset
      * @param int $container
-     * @param array{paragraphs: array<int, true>, columns: array<int, array<int, true>>, containers: array<int, array{int, int}>, firstDiv: int, lineBlockLines: array<int, true>} $starts
+     * @param array<string, array<int, array<int, int|true>|true>|int> $starts
      */
     private static function readStart(Node $block, int $offset, int $container, array &$starts): void
     {
@@ -518,9 +522,11 @@ trait CompareRules6
     /**
      * The starts of the blocks below the parse `node`.
      *
+     * @phpstan-param OpenerStarts $starts
+     *
      * @param \MarkupCarve\Carve\Writer\Check\Node $node
      * @param int $offset
-     * @param array{paragraphs: array<int, true>, columns: array<int, array<int, true>>, containers: array<int, array{int, int}>, firstDiv: int, lineBlockLines: array<int, true>} $starts
+     * @param array<string, array<int, array<int, int|true>|true>|int> $starts
      */
     private static function readStarts(Node $node, int $offset, array &$starts): void
     {

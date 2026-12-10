@@ -9,6 +9,8 @@ use LogicException;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
+ * @phpstan-import-type OpenerStarts from \MarkupCarve\Carve\Writer\Check\Compare
+ *
  * @internal
  */
 trait CompareRules7
@@ -16,9 +18,11 @@ trait CompareRules7
     /**
      * Escapes the opener of each line of the paragraph `e`, written at `place`, at which the parse has a block.
      *
+     * @phpstan-param OpenerStarts $starts
+     *
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param int $place
-     * @param array{paragraphs: array<int, true>, columns: array<int, array<int, true>>, containers: array<int, array{int, int}>, firstDiv: int, lineBlockLines: array<int, true>} $starts
+     * @param array<string, array<int, array<int, int|true>|true>|int> $starts
      */
     private function escapeOpenerLines(Node $e, int $place, array $starts): void
     {
@@ -37,11 +41,13 @@ trait CompareRules7
     }
 
     /**
+     * @phpstan-param OpenerStarts $starts
+     *
      * @param \MarkupCarve\Carve\Writer\Check\Node|null $node
      * @param int $line
      * @param int $firstLine
      * @param int $place
-     * @param array{paragraphs: array<int, true>, columns: array<int, array<int, true>>, containers: array<int, array{int, int}>, firstDiv: int, lineBlockLines: array<int, true>} $starts
+     * @param array<string, array<int, array<int, int|true>|true>|int> $starts
      */
     private function escapeNestedOpener(
         ?Node $node,
@@ -73,10 +79,12 @@ trait CompareRules7
     /**
      * The walk of `escapeOpenerLines` over the inlines `nodes`: each line break moves to the next line.
      *
+     * @phpstan-param OpenerStarts $starts
+     *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      * @param int $firstLine
      * @param int $line
-     * @param array{paragraphs: array<int, true>, columns: array<int, array<int, true>>, containers: array<int, array{int, int}>, firstDiv: int, lineBlockLines: array<int, true>} $starts
+     * @param array<string, array<int, array<int, int|true>|true>|int> $starts
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param \Closure(\MarkupCarve\Carve\Writer\Check\Node|null): void $nested
      */
@@ -112,7 +120,11 @@ trait CompareRules7
      * nothing where its container holds the first line too, unless it stands below the first div, whose later colon
      * fences take their escape in this round. A line led by a bracket there is no potential opener (C2-W-088).
      *
-     * @param array{paragraphs: array<int, true>, columns: array<int, array<int, true>>, containers: array<int, array{int, int}>, firstDiv: int, lineBlockLines: array<int, true>} $starts
+     * @phpstan-param OpenerStarts $starts
+     *
+     * @param array<string, array<int, array<int, int|true>|true>|int> $starts
+     * @param int $first
+     * @param int $line
      */
     private function opensOn(array $starts, int $line, int $first): bool
     {
@@ -135,8 +147,12 @@ trait CompareRules7
      * C2-W-092: a line of a line block has no opener of its own; it is one only where it would interrupt the paragraph
      * the tree holds.
      *
-     * @param array{paragraphs: array<int, true>, columns: array<int, array<int, true>>, containers: array<int, array{int, int}>, firstDiv: int, lineBlockLines: array<int, true>} $starts
+     * @phpstan-param OpenerStarts $starts
+     *
+     * @param array<string, array<int, array<int, int|true>|true>|int> $starts
+     * @param int $line
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * @param int $from
      */
     private function interruptsAsLine(array $starts, int $line, array $nodes, int $from): bool
     {
@@ -148,7 +164,11 @@ trait CompareRules7
      * A colon fence line at or below the first div of the parse is escaped in the same round as the div's opener
      * (carve#7936).
      *
-     * @param array{paragraphs: array<int, true>, columns: array<int, array<int, true>>, containers: array<int, array{int, int}>, firstDiv: int, lineBlockLines: array<int, true>} $starts
+     * @phpstan-param OpenerStarts $starts
+     *
+     * @param array<string, array<int, array<int, int|true>|true>|int> $starts
+     * @param \MarkupCarve\Carve\Writer\Check\Node|null $node
+     * @param int $line
      */
     private static function laterDivFence(array $starts, int $line, ?Node $node): bool
     {

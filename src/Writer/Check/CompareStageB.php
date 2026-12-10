@@ -328,6 +328,7 @@ trait CompareStageB
     /**
      * Whether the line `line`, led by the text `first`, is written as an attribute line.
      *
+     * @param \MarkupCarve\Carve\Writer\Check\Node $first
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $line
      */
     private function isWrittenBraceLine(Node $first, array $line): bool
@@ -341,6 +342,8 @@ trait CompareStageB
      * The brace line at `nodes[from]` reports its line kind `{`.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * @param \MarkupCarve\Carve\Writer\Check\Node $owner
+     * @param int $from
      */
     private function reportBraceLine(array $nodes, int $from, Node $owner): void
     {

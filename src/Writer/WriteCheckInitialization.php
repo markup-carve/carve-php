@@ -311,7 +311,8 @@ trait WriteCheckInitialization
         // punctuation in its strings takes no escape decision that could misread.
         // Without the source, a braced opener in the text of its span goes to the rounds as a parse's tree does, and any
         // other tree is read back (C2-W-002).
-        if ($unchecked && ($localEscapes === [] || $pairsOnly || $this->localLayers($parsed, $tree)) && $this->readsBackUnread($tree, $parsed, $result, $options)) {
+        $local = $localEscapes === [] || $pairsOnly || $this->localLayers($parsed, $tree);
+        if ($unchecked && $local && $this->readsBackUnread($tree, $parsed, $result, $options)) {
             $procedure = !$this->bareRepeats($tree, $localEscapes, $localOwn, $pairEscapes, $localSpelling, $pairsOnly)
                 ? $this->suppliedProcedure($tree, $layout, $options, $result, $localEscapes, $localOwn, $pairEscapes) : null;
 

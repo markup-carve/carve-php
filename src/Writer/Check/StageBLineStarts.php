@@ -16,10 +16,19 @@ use MarkupCarve\Carve\Block\LineShapes;
  */
 final class StageBLineStarts
 {
+    /**
+     * @var string
+     */
     public const CONTENT = 'content';
 
+    /**
+     * @var string
+     */
     public const OPENER = 'opener';
 
+    /**
+     * @var string
+     */
     public const LINE = 'line';
 
     /**
@@ -48,6 +57,7 @@ final class StageBLineStarts
 
     /**
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $roots
+     * @param string $source
      * @param array<string, true> $leafBlocks
      */
     public function __construct(array $roots, private readonly string $source, private readonly array $leafBlocks)
@@ -139,6 +149,7 @@ final class StageBLineStarts
      * The inlines of a paragraph that continues on `line`, from its start on.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $kids
+     * @param int $line
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Node>|null
      */

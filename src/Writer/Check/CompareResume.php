@@ -18,7 +18,9 @@ trait CompareResume
      * Behind a paragraph whose first line read as another block, the comparison goes on from the next line of the
      * paragraph that a parsed paragraph starts or continues too. Always false: the blocks behind are not compared.
      *
+     * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
+     * @param int $from
      */
     private function resumeLeafLine(Node $e, array $as, int $from): bool
     {
@@ -33,7 +35,9 @@ trait CompareResume
     /**
      * The same for a paragraph whose parse `as[at]` ended on an earlier line, as a block opener interrupted it.
      *
+     * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
+     * @param int $at
      */
     private function resumeEndedLeaf(Node $e, array $as, int $at): void
     {
@@ -65,6 +69,9 @@ trait CompareResume
      * Compares the inlines of paragraph `e` from its first line at or below `min` that a paragraph of `roots` reads
      * too. A line of `e` where `roots` opens another block reports its opener first (C2-W-092).
      *
+     * @param \MarkupCarve\Carve\Writer\Check\Node $e
+     * @param int $base
+     * @param int $min
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $roots
      */
     private function resumeLines(Node $e, int $base, int $min, array $roots): void
@@ -104,6 +111,7 @@ trait CompareResume
      * Whether the line at `nodes[from]` opens a block behind a paragraph line.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * @param int $from
      */
     private function interruptsParagraph(array $nodes, int $from): bool
     {
@@ -124,6 +132,8 @@ trait CompareResume
      * The line at `nodes[from]` opened a block in the parse; its opener takes the escape unless it holds one.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * @param \MarkupCarve\Carve\Writer\Check\Node $owner
+     * @param int $from
      */
     private function escapeOpenedLine(array $nodes, int $from, Node $owner): void
     {
@@ -140,6 +150,9 @@ trait CompareResume
      * bulk candidate. Its constructs are reported only where `opened` holds the line as inline content.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * @param \MarkupCarve\Carve\Writer\Check\Check|null $opener
+     * @param \MarkupCarve\Carve\Writer\Check\Node|null $opened
+     * @param \MarkupCarve\Carve\Writer\Check\Node $owner
      */
     private function repairOpenedLine(array $nodes, Node $owner, ?Node $opened, ?Check $opener = null): void
     {
@@ -193,6 +206,8 @@ trait CompareResume
      * no reported construct; its repairs are read behind the escape a bulk kind or a verify parse would give it.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * @param \MarkupCarve\Carve\Writer\Check\Node $owner
+     * @param int $from
      */
     private function repairContentLine(array $nodes, int $from, Node $owner): void
     {

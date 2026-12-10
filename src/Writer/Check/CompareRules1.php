@@ -402,6 +402,8 @@ trait CompareRules1
      * Escapes a block opener at the leading text or attribute lines of this tree line.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * @param \MarkupCarve\Carve\Writer\Check\Node $owner
+     * @param int $from
      */
     private function escapeLeadingLineMarkup(array $nodes, int $from, Node $owner): bool
     {
