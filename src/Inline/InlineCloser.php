@@ -140,7 +140,9 @@ final class InlineCloser implements InlineLeaves
             $closed[] = $child;
         }
 
-        return $this->closed($node, null, $this->position($node->start, $node->end), $closed);
+        $pos = $node->start < 0 || $this->positions === null ? null : $this->positions->typedPosition($node->start, $node->end);
+
+        return $this->closed($node, null, $pos, $closed);
     }
 
     /**
