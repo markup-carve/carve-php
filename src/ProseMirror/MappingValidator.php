@@ -69,7 +69,7 @@ final class MappingValidator
             throw new CarveOptionError('mapping', sprintf('the %s "%s" must be a MappingEntry object', $what, $name), below: $path);
         }
         if ($entry->as !== null) {
-            $this->declared($kind, $name, $what, $entry);
+            $this->declared($kind, $name, $what, $entry, $path);
         } elseif ($entry->toTree === null && $entry->fromTree === null) {
             throw new CarveOptionError('mapping', sprintf('the %s "%s" needs toTree or fromTree', $what, $name), below: $path);
         }
@@ -80,7 +80,7 @@ final class MappingValidator
     /**
      * @throws \MarkupCarve\Carve\CarveOptionError
      */
-    private function declared(string $kind, string $name, string $what, MappingEntry $entry): void
+    private function declared(string $kind, string $name, string $what, MappingEntry $entry, string $path): void
     {
         $allowed = $kind === 'marks' ? ['span'] : ['span', 'div'];
         $attributes = $entry->attributes;
@@ -92,7 +92,7 @@ final class MappingValidator
                 $what,
                 $name,
                 implode(' or ', $allowed),
-            ), below: '/' . $kind . '/' . $name);
+            ), below: $path);
         }
         foreach ($names as $attribute) {
             if (preg_match('/^(?:id|class)$/iD', $attribute) === 1) {
@@ -103,7 +103,7 @@ final class MappingValidator
                     $what,
                     $name,
                     $attribute,
-                ), below: '/' . $kind . '/' . $name);
+                ), below: $path);
             }
         }
     }

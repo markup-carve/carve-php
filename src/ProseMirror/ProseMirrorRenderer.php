@@ -260,11 +260,13 @@ final class ProseMirrorRenderer
         array $marks = [],
         bool $uncaptioned = false,
     ): ?array {
+        $callbackNode = null;
         foreach ($this->mapping['nodes'] as $name => $entry) {
             if ($entry->as === null) {
-                $mappedNode = $uncaptioned
-                    ? TypedTree::fromEncoded(array_diff_key($this->json->node($node), ['caption' => true])) : $node;
-                $pm = $this->fromTree($entry, $mappedNode, $position);
+                if ($uncaptioned) {
+                    $callbackNode ??= TypedTree::fromEncoded(array_diff_key($this->json->node($node), ['caption' => true]));
+                }
+                $pm = $this->fromTree($entry, $uncaptioned ? $callbackNode : $node, $position);
             } else {
                 $pm = $this->loadDeclared($name, $entry, $node, $position);
             }
