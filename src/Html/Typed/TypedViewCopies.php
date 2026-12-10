@@ -183,9 +183,6 @@ final class TypedViewCopies
             }
             $oldChildren = $walker->children($before);
             $newChildren = $walker->children($after);
-            if (count($oldChildren) !== count($newChildren)) {
-                continue;
-            }
             array_push($pending, ...$this->pairedChildren($oldChildren, $newChildren));
         }
 
@@ -193,7 +190,7 @@ final class TypedViewCopies
     }
 
     /**
-     * Match nodes a transform kept by identity before matching its rewritten nodes in their remaining order.
+     * Match nodes a transform kept by identity, then rewritten containers that retain a child identity.
      *
      * @param list<\MarkupCarve\Carve\Ast\Node> $before
      * @param list<\MarkupCarve\Carve\Ast\Node> $after
@@ -215,12 +212,37 @@ final class TypedViewCopies
             $used[$at] = true;
             $pairs[] = [$old, $after[$at]];
         }
-        $remaining = array_values(array_filter($after, static fn (Node $node, int $at): bool => !isset($used[$at]), ARRAY_FILTER_USE_BOTH));
-        foreach ($unmatched as $at => $old) {
-            $pairs[] = [$old, $remaining[$at]];
+        foreach ($unmatched as $old) {
+            $match = null;
+            foreach ($after as $at => $new) {
+                if (!isset($used[$at]) && $old::class === $new::class && $this->sharesDescendant($old, $new)) {
+                    $match = $match === null ? $at : false;
+                }
+            }
+            if (is_int($match)) {
+                $used[$match] = true;
+                $pairs[] = [$old, $after[$match]];
+            }
         }
 
         return $pairs;
+    }
+
+    private function sharesDescendant(Node $before, Node $after): bool
+    {
+        $seen = [];
+        foreach ((new NodeWalker($before))->walk() as $node) {
+            if ($node !== $before) {
+                $seen[spl_object_id($node)] = true;
+            }
+        }
+        foreach ((new NodeWalker($after))->walk() as $node) {
+            if ($node !== $after && isset($seen[spl_object_id($node)])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
