@@ -30,6 +30,17 @@ use MarkupCarve\Carve\Html\RenderLog;
 trait TypedHtmlRareBlocks
 {
     /**
+     * C2-X-052: with nothing registered, no renderer claims an extension node, which writes its fallback.
+     */
+    private ?TypedExtensionRenderer $unclaimed = null;
+
+    private function extensions(): TypedExtensionRenderer
+    {
+        return $this->inline->extensionRenderer
+            ?? $this->unclaimed ??= new TypedExtensionRenderer($this, $this->inline, $this->aw, $this->log, $this->figures);
+    }
+
+    /**
      * The HTML of `$doc`, or null when a node or an option needs the engine renderer, or when a loss occurs while
      * losses are reported. `$doc` must be resolved with the heading ids of the options (an unchanged `parse()` result);
      * nothing here resolves it again.
