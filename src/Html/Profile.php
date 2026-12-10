@@ -437,7 +437,16 @@ final class Profile
 
         $display = $this->o?->xrefDisplay ? PlainText::str($node->f['display'] ?? '') : '';
 
-        return isset($node->f['href']) ? ($this->renderState?->xrefText($key, $display) ?? $key) : '</#' . $key . '>';
+        if (!isset($node->f['href'])) {
+            return '</#' . $key . '>';
+        }
+        $text = $this->renderState?->xrefText($key, $display);
+        // C2-H-201: the label draws on the render's budget as written, escaped; past it, the key.
+        if ($text === null || !$this->renderState->derived->fits(strlen(Escape::text($text)), $this->log, $node)) {
+            return $key;
+        }
+
+        return $text;
     }
 
     /**
@@ -546,7 +555,7 @@ final class Profile
     {
         $out = [];
         foreach ($caption->children ?? [] as $block) {
-            $out[] = Escape::text(PlainText::written($block->children ?? []));
+            $out[] = Escape::text($this->blockInlineText($block->children ?? []));
         }
 
         return $out;
@@ -611,7 +620,7 @@ final class Profile
     private function titledText(Node $node, array $kids): string
     {
         $title = $node->f['title'] ?? null;
-        $parts = [is_array($title) ? PlainText::written(PlainText::nodes($title)) : '', $this->joined($kids)];
+        $parts = [is_array($title) ? $this->blockInlineText(PlainText::nodes($title)) : '', $this->joined($kids)];
 
         return implode(' ', array_filter($parts, static fn (string $part): bool => $part !== ''));
     }
@@ -704,7 +713,7 @@ final class Profile
             // C2-H-165: a caption follows the text of its block.
             $caption = $block->type === 'definition_list' ? null : $block->f['caption'] ?? null;
             foreach ($caption instanceof Node ? $caption->children ?? [] : [] as $para) {
-                $text = PlainText::written($para->children ?? []);
+                $text = $this->blockInlineText($para->children ?? []);
                 if ($text !== '') {
                     $parts[] = $text;
                 }

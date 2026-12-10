@@ -439,6 +439,7 @@ trait TypedInlineLeaves
 
     /**
      * C2-H-165: the text a degraded cross-reference writes: its target's text, or its source when unresolved.
+     * C2-H-201: the target's text draws on the derived-text budget, escaped as written; past it, the key.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
@@ -448,8 +449,12 @@ trait TypedInlineLeaves
             return '</#' . $node->key . '>';
         }
         $this->xrefs ??= $this->targets ?? $this->xrefsOf($this->document ?? throw new UnsupportedNode());
+        $text = $this->xrefs->plain($node->key, $this->o->xrefDisplay ? $node->display->value ?? '' : '');
+        if ($text === null || !$this->spans->fits(strlen(Escape::text($text)), $node)) {
+            return $node->key;
+        }
 
-        return $this->xrefs->plain($node->key, $this->o->xrefDisplay ? $node->display->value ?? '' : '') ?? $node->key;
+        return $text;
     }
 
     public function xrefsOf(Document $doc): TypedXrefs
