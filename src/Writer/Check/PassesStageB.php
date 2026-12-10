@@ -45,8 +45,17 @@ trait PassesStageB
         if ($first && $this->stageBInitialBlank($bare, $group, $lossStart)) {
             $w->blankFirst = true;
         }
+        // The fallback needs neither the bare tree nor more than the bare losses, and a long group would hold that tree
+        // through the verify parse.
+        $parsed = $w->parsed;
+        $w->parsed = null;
         $original = $this->save();
+        $w->parsed = $parsed;
+        unset($parsed);
         $choices = $this->stageBBareChoices($bare, $group);
+        $bareLosses = $bare->losses;
+        unset($bare, $unformed);
+        $w->parsed = null;
         $this->rewrite($group);
         if (!$this->withinBudget($group)) {
             return;
@@ -58,7 +67,7 @@ trait PassesStageB
 
             return;
         }
-        $this->stageBFallback($document, $bare, $verified, $original, $group, $first, $lossStart, $choices);
+        $this->stageBFallback($document, $bareLosses, $verified, $original, $group, $first, $lossStart, $choices);
     }
 
     /**

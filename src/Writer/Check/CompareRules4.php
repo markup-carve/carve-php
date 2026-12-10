@@ -184,9 +184,34 @@ trait CompareRules4
         if (self::treesEqual($expected, $actual) || self::sourceCoreEquivalent($expected, $actual)) {
             return true;
         }
+        // The array copy of a long group is large, so it is only built where standard data can make a difference.
+        if (!self::holdsStandardData($expected)) {
+            return false;
+        }
         $plain = self::withoutStandardData($expected->toArray());
 
         return $plain !== null && TreeEquality::fingerprint($plain) === $actual->print();
+    }
+
+    /**
+     * Whether a node at or below `root` holds data in a standard namespace.
+     */
+    private static function holdsStandardData(Node $root): bool
+    {
+        $pending = [$root];
+        while (($node = array_pop($pending)) !== null) {
+            $data = $node->field('data');
+            if (is_array($data) && array_intersect_key($data, self::IGNORED_DATA) !== []) {
+                return true;
+            }
+            foreach ($node->slotLists() as $list) {
+                foreach ($list as $child) {
+                    $pending[] = $child;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

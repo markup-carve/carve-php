@@ -18,11 +18,11 @@ trait PassesStageBLosses
      * Uses the final parse to report every inline sibling that collapsed into text.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param \MarkupCarve\Carve\Writer\Check\Check $bare
+     * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, string|null}> $bareLosses
      * @param \MarkupCarve\Carve\Writer\Check\Check $verified
      * @param int $lossStart
      */
-    private function reportStageBLosses(array $group, Check $bare, Check $verified, int $lossStart): void
+    private function reportStageBLosses(array $group, array $bareLosses, Check $verified, int $lossStart): void
     {
         foreach ($group as $node) {
             $this->w->roundState()->refuseLeafLines($node, 0);
@@ -31,7 +31,7 @@ trait PassesStageBLosses
         $parsed = $this->w->parsed?->children() ?? [];
         $this->reportCollapsedInlines($group, $parsed, $surviving);
         $losses = [];
-        foreach ($verified->losses !== [] ? $verified->losses : $bare->losses as $loss) {
+        foreach ($verified->losses !== [] ? $verified->losses : $bareLosses as $loss) {
             if (!isset($surviving[spl_object_id($loss[0])])) {
                 $losses[] = $loss;
             }

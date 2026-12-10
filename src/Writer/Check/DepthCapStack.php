@@ -15,8 +15,14 @@ use MarkupCarve\Carve\Ast\NodeType;
  */
 final class DepthCapStack
 {
+    /**
+     * @var int
+     */
     private const CAP = 200;
 
+    /**
+     * @var array<string, true>
+     */
     private const LEAF_BLOCKS = [
         'paragraph' => true,
         'cell_paragraph' => true,
@@ -26,6 +32,9 @@ final class DepthCapStack
         'citation_definition' => true,
     ];
 
+    /**
+     * @var string
+     */
     private const BRACED_MARKS = '/*_~=^,+-';
 
     /**
@@ -73,10 +82,10 @@ final class DepthCapStack
         }
         $opens = isset(Compare::CLOSING_MARKS[$node->type]) || $node->type === 'image';
         if ($opens) {
-            while (count($this->open) >= self::CAP) {
-                $escape = array_pop($this->open);
-                $this->escapes[spl_object_id($escape->node)][0] = $escape->node;
-                $this->escapes[spl_object_id($escape->node)][1][] = $escape->at;
+            $excess = count($this->open) - self::CAP + 1;
+            foreach ($excess > 0 ? array_splice($this->open, -$excess) : [] as $escape) {
+                $id = spl_object_id($escape->node);
+                $this->escapes[$id] = [$escape->node, [...$this->escapes[$id][1] ?? [], $escape->at]];
             }
         }
         $depth = count($this->open);

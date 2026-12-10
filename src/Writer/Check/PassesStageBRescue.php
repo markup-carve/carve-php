@@ -26,7 +26,7 @@ trait PassesStageBRescue
      * Keeps only reported openers when the complete candidate did not read back.
      *
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
-     * @param \MarkupCarve\Carve\Writer\Check\Check $bare
+     * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, string|null}> $bareLosses
      * @param \MarkupCarve\Carve\Writer\Check\Check $verified
      * @param \MarkupCarve\Carve\Writer\Check\GroupSnapshot $original
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
@@ -36,7 +36,7 @@ trait PassesStageBRescue
      */
     private function stageBFallback(
         Node $document,
-        Check $bare,
+        array $bareLosses,
         Check $verified,
         GroupSnapshot $original,
         array $group,
@@ -87,7 +87,7 @@ trait PassesStageBRescue
             $this->uniqueNodes([...$verified->forms, ...$fallback->forms]),
         );
         if (!$this->kindRescueNowOrLater($group, $first, $rescue)) {
-            $this->reportStageBLosses($group, $bare, $verified, $lossStart);
+            $this->reportStageBLosses($group, $bareLosses, $verified, $lossStart);
         }
     }
 

@@ -47,6 +47,8 @@ trait KindsRules1
     {
         $owners = [];
         $slots = new KindSlots();
+        // Markup leaves hold no node, so one object serves every leaf of the same shape.
+        $markups = [];
         $pending = array_map(static fn (Node $node): array => [$node, false], $group);
         while (($item = array_pop($pending)) !== null) {
             [$node, $bareBreaks] = $item;
@@ -56,7 +58,7 @@ trait KindsRules1
             }
             foreach ($slots->inlineLists($node) as $nodes) {
                 $block = new KindBlock();
-                self::flatten($nodes, $block->leaves, $bareBreaks);
+                self::flatten($nodes, $block->leaves, $bareBreaks, $markups);
                 foreach ($block->leaves as $index => $leaf) {
                     if ($leaf->text !== null) {
                         $owners[spl_object_id($leaf->text)] = $block;
@@ -107,8 +109,9 @@ trait KindsRules1
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      * @param list<\MarkupCarve\Carve\Writer\Check\KindLeaf> $out
      * @param bool $bareBreaks
+     * @param array<string, \MarkupCarve\Carve\Writer\Check\KindLeaf> $markups
      */
-    private static function flatten(array $nodes, array &$out, bool $bareBreaks): void
+    private static function flatten(array $nodes, array &$out, bool $bareBreaks, array &$markups): void
     {
         foreach ($nodes as $node) {
             if ($node->kind === NodeType::Text) {
@@ -116,15 +119,15 @@ trait KindsRules1
                 $out[] = self::leaf($node, $before === null || ($before->text === null && $before->kind === 'break'));
             } elseif ($node->isBreak()) {
                 // C2-I-047: the backslash of a written hard break is no whitespace, so a delimiter before it can open.
-                $out[] = self::markup('break', false, null, $node->kind === NodeType::HardBreak && !$bareBreaks);
+                $out[] = self::markup($markups, 'break', false, null, $node->kind === NodeType::HardBreak && !$bareBreaks);
             } else {
                 // The source of a smart dash is hyphens that the written text joins (C2-W-099).
                 $dash = $node->kind === NodeType::SmartPunctuation && preg_match('/^-+$/', $node->string('source') ?? '') === 1;
-                $out[] = self::markup('markup', $dash, null, false);
-                self::flatten($node->children(), $out, $bareBreaks);
+                $out[] = self::markup($markups, 'markup', $dash, null, false);
+                self::flatten($node->children(), $out, $bareBreaks, $markups);
                 // The closer of a paired node starts with its mark in either form.
                 $mark = isset(Compare::BRACKETED[$node->type]) ? null : (Compare::CLOSING_MARKS[$node->type] ?? null);
-                $out[] = self::markup('markup', $dash, $mark, false);
+                $out[] = self::markup($markups, 'markup', $dash, $mark, false);
             }
         }
     }
@@ -138,11 +141,17 @@ trait KindsRules1
     }
 
     /**
+     * @param array<string, \MarkupCarve\Carve\Writer\Check\KindLeaf> $markups
+     * @param string $kind
+     * @param bool $dash
+     * @param string|null $mark
+     * @param bool $backslash
+     *
      * @return \MarkupCarve\Carve\Writer\Check\KindLeaf
      */
-    private static function markup(string $kind, bool $dash, ?string $mark, bool $backslash): KindLeaf
+    private static function markup(array &$markups, string $kind, bool $dash, ?string $mark, bool $backslash): KindLeaf
     {
-        return new KindLeaf(null, false, $kind, $dash, $mark, $backslash);
+        return $markups[$kind . (int)$dash . (int)$backslash . ($mark ?? '')] ??= new KindLeaf(null, false, $kind, $dash, $mark, $backslash);
     }
 
     /**

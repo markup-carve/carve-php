@@ -295,7 +295,11 @@ trait CompareRules7
         $check->stageB = $stageB;
         $check->rescueRound = $rescueRound;
         $check->source = $source;
-        $parsed ??= self::parseChunk($w, $source);
+        if ($parsed === null) {
+            // The previous parse is not needed past this point, and a long group holds two full trees otherwise.
+            $w->parsed = null;
+            $parsed = self::parseChunk($w, $source);
+        }
         $w->parsed = $parsed;
         if ($stageB && $w->roundState()->groupEqual($group, $parsed->children())) {
             $check->readsBack = true;
